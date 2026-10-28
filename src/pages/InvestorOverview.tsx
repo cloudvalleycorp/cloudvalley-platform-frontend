@@ -29,7 +29,7 @@ export default function InvestorOverview() {
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return null;
 
   if (!fund_id) {

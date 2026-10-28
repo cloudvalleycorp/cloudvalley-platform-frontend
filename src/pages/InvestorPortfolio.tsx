@@ -54,7 +54,7 @@ export default function InvestorPortfolio() {
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
 

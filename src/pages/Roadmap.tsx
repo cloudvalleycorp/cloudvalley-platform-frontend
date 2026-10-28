@@ -19,6 +19,7 @@ import { RoadmapTaskList } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { FolderPickerDialog } from "@/components/dataRoom/FolderPickerDialog";
+import { LoadingState } from "@/components/LoadingState";
 
 export default function Roadmap() {
   const navigate = useNavigate();
@@ -112,7 +113,7 @@ export default function Roadmap() {
   // pendiente de verificar en Dashboard.tsx y el resto de las pantallas de
   // founder (Metrics/GrowthTrackerSheets/Reporting/DataRoom comparten el
   // mismo patrón de guard).
-  if (authLoading) return null;
+  if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;

@@ -725,7 +725,7 @@ export default function ReportEditor() {
   const monthName = MONTHS_LOWER_ES[period.month - 1];
   const prevMonthName = MONTHS_LOWER_ES[viewPrevMonth.m - 1];
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (role !== "user") return <Navigate to="/dashboard" replace />;
   if (!company_id) return <Navigate to="/reporting" replace />;

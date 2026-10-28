@@ -22,6 +22,7 @@ import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { ExploreSection } from "@/components/dashboard/ExploreSection";
+import { LoadingState } from "@/components/LoadingState";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
 // de KPIs mientras está abierto.
@@ -143,7 +144,7 @@ export default function Dashboard() {
 
   // Guardas de rol: van después de todos los hooks (rules-of-hooks). Esperar
   // authLoading antes de evaluar el rol evita rebotes a /admin en una recarga.
-  if (authLoading) return null;
+  if (authLoading) return <LoadingState variant="fullScreen" />;
   // Sin sesión se va a login, nunca se rebota entre rutas.
   if (!user) return <Navigate to="/login" replace />;
   if (role === "investor") return <Navigate to="/overview" replace />;

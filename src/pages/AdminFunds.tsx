@@ -31,6 +31,7 @@ import { handleGatewayError } from "@/lib/adminGateway";
 import { REQUEST_CONNECTION_URL, DECIDE_CONNECTION_URL } from "@/lib/connections";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
+import { LoadingState } from "@/components/LoadingState";
 
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
 const MANAGE_FUNDS_URL = `${API_BASE_URL}/manage-funds`;
@@ -253,7 +254,7 @@ export default function AdminFunds() {
   const update = () => updateMutation.mutate();
   const remove = () => removeMutation.mutate();
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

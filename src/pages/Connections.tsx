@@ -276,7 +276,7 @@ export default function Connections() {
     }
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (isAdmin) return <Navigate to="/admin" replace />;
 

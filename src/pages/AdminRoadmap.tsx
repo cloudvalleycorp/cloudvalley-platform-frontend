@@ -27,6 +27,7 @@ import {
 } from "@/lib/roadmap";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { Plus, Pencil, Trash2, Map as MapIcon } from "lucide-react";
+import { LoadingState } from "@/components/LoadingState";
 
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 
@@ -131,7 +132,7 @@ export default function AdminRoadmap() {
   const [deletingTask, setDeletingTask] = useState<CatalogTask | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const openNewPillar = () => setPillarDialog({ editing: null, draft: emptyPillarDraft(pillars.length) });

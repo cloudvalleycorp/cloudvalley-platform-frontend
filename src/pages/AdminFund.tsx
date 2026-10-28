@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { Link2, Users as UsersIcon, Building2 } from "lucide-react";
+import { LoadingState } from "@/components/LoadingState";
 
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
 const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
@@ -84,7 +85,7 @@ export default function AdminFund() {
     if (ok) setConfirmingResend(false);
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

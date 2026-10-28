@@ -319,7 +319,7 @@ export default function AdminFinancialData() {
     }
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   const visibleCompanies = companyFilter === "all" ? companies : companies.filter((c) => c.company_id === companyFilter);

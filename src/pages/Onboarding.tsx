@@ -19,6 +19,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { EmptyState } from "@/components/EmptyState";
 import { Link2Off } from "lucide-react";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { LoadingState } from "@/components/LoadingState";
 
 const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
 
@@ -94,7 +95,7 @@ export default function Onboarding() {
     );
   }
 
-  if (authLoading || startupLoading) return null;
+  if (authLoading || startupLoading) return <LoadingState variant="fullScreen" />;
   if (isOrgViewer) return <Navigate to="/portfolio" replace />;
   if (company_id) return <Navigate to="/dashboard" replace />;
   if (startup) return <Navigate to="/dashboard" replace />;

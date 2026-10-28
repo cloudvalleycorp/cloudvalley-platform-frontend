@@ -12,6 +12,7 @@ import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
 import { MetricsDataSourcesTab } from "@/components/metrics/MetricsDataSourcesTab";
 import { MetricsDataHealthTab } from "@/components/metrics/MetricsDataHealthTab";
 import { MetricsExplorerTab } from "@/components/metrics/MetricsExplorerTab";
+import { LoadingState } from "@/components/LoadingState";
 
 // La navegación entre secciones vive en el grupo colapsable "Métricas" del
 // sidebar (AppSidebar.tsx) — este título/subtítulo por tab reemplaza al tab
@@ -61,7 +62,7 @@ export default function Metrics() {
   // `role !== "user"` como true por un instante. Reporting.tsx/
   // GrowthTrackerSheets.tsx/DataRoom.tsx ya tenían este guard bien puesto,
   // solo Dashboard/Roadmap/Metrics lo tenían faltante.
-  if (authLoading) return null;
+  if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;

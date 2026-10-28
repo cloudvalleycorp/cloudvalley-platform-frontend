@@ -3,6 +3,7 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/LoadingState";
 
 const COOLDOWN_SECONDS = 60;
 
@@ -21,7 +22,7 @@ export default function Login() {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (user) return <Navigate to="/" replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {

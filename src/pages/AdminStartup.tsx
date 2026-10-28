@@ -23,6 +23,7 @@ import { currentPeriod, type ReportStatus } from "@/lib/financialData";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
 import { Link2, Users as UsersIcon, Landmark, DollarSign, Network } from "lucide-react";
+import { LoadingState } from "@/components/LoadingState";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
@@ -173,7 +174,7 @@ export default function AdminStartup() {
     if (ok) setConfirmingResend(false);
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

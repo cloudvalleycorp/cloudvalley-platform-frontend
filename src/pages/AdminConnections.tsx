@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Network } from "lucide-react";
+import { LoadingState } from "@/components/LoadingState";
 
 type StatusFilter = "all" | ConnectionStatus;
 
@@ -91,7 +92,7 @@ export default function AdminConnections() {
 
   const pendingCount = connections.filter((c) => c.status === "pending").length;
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

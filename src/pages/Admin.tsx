@@ -121,7 +121,7 @@ export default function Admin() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

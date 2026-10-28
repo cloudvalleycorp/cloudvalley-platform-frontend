@@ -366,7 +366,7 @@ export default function InvestorCompany() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openInfo, metrics.entries, rawFieldValuesByPeriod]);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
 

@@ -22,6 +22,7 @@ import { useDataRoomTasks } from "@/hooks/useDataRoomTasks";
 import { useAllDocumentShares } from "@/hooks/useAllDocumentShares";
 import { LEGACY_CATEGORY_LABELS, type DataRoomDocument } from "@/lib/dataRoom";
 import InvestorDataRoom from "@/pages/InvestorDataRoom";
+import { LoadingState } from "@/components/LoadingState";
 
 // Sentinel de UI para el bucket de documentos legacy (folder_id: null,
 // subidos antes de que existieran las carpetas reales) — nunca se manda al
@@ -116,7 +117,7 @@ export default function DataRoom() {
 
   const totalUploaded = documents.filter((d) => d.status !== "missing").length;
 
-  if (authLoading) return null;
+  if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   // Rediseño Investor (2026-08-23): misma ruta /data-room, role-branched —
   // useDocuments/useDataRoomTasks arriba no pisan nada del lado investor

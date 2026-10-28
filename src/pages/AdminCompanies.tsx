@@ -30,6 +30,7 @@ import { Plus, Pencil, Trash2, Building2, Link2 } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
+import { LoadingState } from "@/components/LoadingState";
 
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 const MANAGE_COMPANIES_URL = `${API_BASE_URL}/manage-companies`;
@@ -247,7 +248,7 @@ export default function AdminCompanies() {
   const update = () => updateMutation.mutate();
   const remove = () => removeMutation.mutate();
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

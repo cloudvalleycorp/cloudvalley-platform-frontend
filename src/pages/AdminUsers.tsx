@@ -28,6 +28,7 @@ import { Plus, Pencil, Trash2, Link2, Copy, Check, Users as UsersIcon } from "lu
 import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
+import { LoadingState } from "@/components/LoadingState";
 
 const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
 const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
@@ -380,7 +381,7 @@ export default function AdminUsers() {
   const deactivate = (u: User) => deactivateMutation.mutate(u);
   const remove = () => removeMutation.mutate();
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return (

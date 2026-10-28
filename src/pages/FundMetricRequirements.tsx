@@ -39,6 +39,7 @@ import {
   type TargetOperator,
 } from "@/lib/metricRequirements";
 import { SlidersHorizontal, Plus, MoreVertical, Pencil, Trash2, Building2 } from "lucide-react";
+import { LoadingState } from "@/components/LoadingState";
 
 function currentPeriodString() {
   const now = new Date();
@@ -93,7 +94,7 @@ export default function FundMetricRequirements() {
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
 
