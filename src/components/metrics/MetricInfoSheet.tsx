@@ -108,12 +108,6 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 <p className="text-sm">{metric.why_it_matters}</p>
               </div>
             )}
-            {metric.benchmark && (
-              <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Benchmark</h4>
-                <p className="text-sm">{metric.benchmark}</p>
-              </div>
-            )}
             {/* Antes esta métrica se quedaba en "carga a mano" sin ningún
                 acceso directo — había que ir a Editar y encontrar la sección
                 "Fuente de datos" a ciegas (ver AnnualGrid.tsx/InputsPanel.tsx

@@ -33,7 +33,7 @@ import { toPeriodString } from "@/lib/metricPeriod";
 import { Building2, Download, Plus, SlidersHorizontal, ArrowRight } from "lucide-react";
 
 type ViewMode = "list" | "compare";
-type CompareMode = "snapshot" | "trend" | "benchmark";
+type CompareMode = "snapshot" | "trend" | "average";
 // company con logo opcional — solo el catálogo lo usa, Comparar/Trend lo
 // ignoran (siguen recibiendo la misma forma {id,name}).
 type PortfolioCompany = { id: string; name: string; logo_url?: string | null };
@@ -342,7 +342,7 @@ function PortfolioCatalogView({
   );
 }
 
-// Modo Comparar — Snapshot/Trend/Benchmark como el mismo mecanismo (un
+// Modo Comparar — Snapshot/Trend/Promedio como el mismo mecanismo (un
 // toggle, no tres pantallas), sobre el rango relativo nuevo. Reemplaza lo
 // que antes era /analiticas. Selección de empresas/métricas queda en "todas
 // las obligatorias comparables" por ahora — el picker manual queda como
@@ -442,7 +442,7 @@ function PortfolioCompareView({
         <ToggleGroup type="single" value={compareMode} onValueChange={(v) => v && setCompareMode(v as CompareMode)} className="justify-start">
           <ToggleGroupItem value="snapshot" size="sm" className="text-xs px-3">Snapshot</ToggleGroupItem>
           <ToggleGroupItem value="trend" size="sm" className="text-xs px-3">Trend</ToggleGroupItem>
-          <ToggleGroupItem value="benchmark" size="sm" className="text-xs px-3">Benchmark</ToggleGroupItem>
+          <ToggleGroupItem value="average" size="sm" className="text-xs px-3">Promedio</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -494,7 +494,7 @@ function PortfolioCompareView({
                     {cov ? `${cov.ok_count}/${cov.target_count} al día` : "—"}
                     {" · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
-                    {compareMode === "benchmark" && average !== undefined && ` · promedio ${formatRequirementValue(average, metric)}`}
+                    {compareMode === "average" && average !== undefined && ` · promedio ${formatRequirementValue(average, metric)}`}
                   </p>
                 }
               >
