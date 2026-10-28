@@ -1936,7 +1936,7 @@ export default function GrowthTrackerSheets() {
     }
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <Navigate to="/login" replace />;
   // Bug real (auditado 2026-09-21): sin guard de rol, investor/admin caían
   // acá con company_id null y todo el wizard renderizaba vacío/roto sin
