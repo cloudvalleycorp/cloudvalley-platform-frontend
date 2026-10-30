@@ -1,0 +1,91 @@
+// Configuración regional por startup: cómo se escriben los números y en qué
+// huso horario se leen las fechas. Contrato del backend (get/set-company-settings):
+// sin documento guardado viene configured=false y ambos valores en null, no
+// hay un valor por defecto escondido. Los campos ausentes en el POST no se tocan.
+import { API_BASE_URL } from "@/lib/apiConfig";
+
+export const GET_COMPANY_SETTINGS_URL = `${API_BASE_URL}/get-company-settings`;
+export const SET_COMPANY_SETTINGS_URL = `${API_BASE_URL}/set-company-settings`;
+
+export type NumberFormat = "es" | "en";
+
+export type CompanySettings = {
+  configured: boolean;
+  number_format: NumberFormat | null;
+  timezone: string | null;
+};
+
+export class CompanySettingsError extends Error {
+  status: number | null;
+  field?: string;
+  constructor(message: string, status: number | null, field?: string) {
+    super(message);
+    this.name = "CompanySettingsError";
+    this.status = status;
+    this.field = field;
+  }
+}
+
+const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo.";
+
+function invalidMessage(field?: string): string {
+  if (field === "number_format") return "El formato de números no es válido.";
+  if (field === "timezone") return "El huso horario no es válido.";
+  return "Algún valor de la configuración no es válido. Revisalo y probá de nuevo.";
+}
+
+async function request(url: string, init: RequestInit, forbiddenMessage: string, fallback: string): Promise<CompanySettings> {
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, credentials: "include" });
+  } catch {
+    throw new CompanySettingsError(NETWORK_MESSAGE, null);
+  }
+  if (res.status === 401) {
+    window.location.assign("/login");
+    throw new CompanySettingsError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
+  }
+  if (res.status === 403) throw new CompanySettingsError(forbiddenMessage, 403);
+  if (res.status === 400) {
+    let field: string | undefined;
+    try {
+      const body = await res.json();
+      if (typeof body?.field === "string") field = body.field;
+    } catch {
+      // cuerpo ilegible: mensaje genérico
+    }
+    throw new CompanySettingsError(invalidMessage(field), 400, field);
+  }
+  if (!res.ok) throw new CompanySettingsError(fallback, res.status);
+  const data = await res.json();
+  return {
+    configured: data?.configured === true,
+    number_format: data?.number_format === "es" || data?.number_format === "en" ? data.number_format : null,
+    timezone: typeof data?.timezone === "string" && data.timezone ? data.timezone : null,
+  };
+}
+
+export function getCompanySettings(companyId: string): Promise<CompanySettings> {
+  return request(
+    `${GET_COMPANY_SETTINGS_URL}?company_id=${encodeURIComponent(companyId)}`,
+    {},
+    "No tenés permiso para ver la configuración de esta startup.",
+    "No pudimos cargar la configuración. Probá de nuevo en un momento.",
+  );
+}
+
+export function saveCompanySettings(
+  companyId: string,
+  patch: Partial<Pick<CompanySettings, "number_format" | "timezone">>,
+): Promise<CompanySettings> {
+  return request(
+    SET_COMPANY_SETTINGS_URL,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company_id: companyId, ...patch }),
+    },
+    "Solo el dueño de la startup puede cambiar esta configuración.",
+    "No pudimos guardar la configuración. Probá de nuevo en un momento.",
+  );
+}

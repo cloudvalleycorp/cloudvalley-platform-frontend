@@ -12,6 +12,7 @@ import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
 import { SectionCard } from "@/components/SectionCard";
+import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
 // Rango mínimo — acá solo hace falta el catálogo de métricas (largo +
 // privacidad), no sus valores por período.
@@ -80,6 +81,7 @@ export default function Settings() {
             startup se gestiona en /conexiones, no acá. */}
         {role === "user" && (
           <>
+            {!!company_id && <RegionalSettingsSection />}
             <IntegrationsSection />
 
             {/* Privacidad */}
