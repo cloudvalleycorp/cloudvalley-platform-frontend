@@ -71,6 +71,7 @@ export default function Settings() {
         {((role === "user" && !!company_id) || (role === "investor" && !!fund_id)) && (
           <>
             <MyOrganization />
+            {role === "user" && <RegionalSettingsSection />}
             <OrganizationSection />
           </>
         )}
@@ -81,7 +82,6 @@ export default function Settings() {
             startup se gestiona en /conexiones, no acá. */}
         {role === "user" && (
           <>
-            {!!company_id && <RegionalSettingsSection />}
             <IntegrationsSection />
 
             {/* Privacidad */}

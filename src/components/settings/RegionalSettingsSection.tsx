@@ -1,20 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
-import { Globe } from "lucide-react";
+import { AlertCircle, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SectionCard } from "@/components/SectionCard";
 import { LoadingState } from "@/components/LoadingState";
 import { FormField } from "@/components/FormField";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
+import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
 import type { NumberFormat } from "@/lib/companySettings";
 
 const FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: "es", label: "Punto para miles y coma para decimales", example: "1.234,56" },
   { value: "en", label: "Coma para miles y punto para decimales", example: "1,234.56" },
 ];
+
+const OWNER_ONLY = "Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta.";
+
+// Nunca se muestra texto crudo del servidor: el mensaje sale de la causa.
+function messageFor(err: unknown, action: "cargar" | "guardar"): string {
+  const status = (err as { status?: number | null } | null)?.status ?? null;
+  if (status === 403) return OWNER_ONLY;
+  if (status === 404) return "Esta opción todavía no está disponible.";
+  if (status === 401) return "Tu sesión terminó. Iniciá sesión de nuevo.";
+  if (status === 400 && err instanceof Error && err.message) return err.message;
+  return `No pudimos ${action} tu configuración. Probá de nuevo en un momento.`;
+}
+
+function ErrorNote({ children }: { children: string }) {
+  return (
+    <p role="alert" className="flex items-start gap-2 text-sm text-destructive-dark">
+      <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
 
 function browserTimezone(): string | null {
   try {
@@ -42,7 +63,6 @@ export function RegionalSettingsSection() {
   const [format, setFormat] = useState<NumberFormat | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
 
   useEffect(() => {
     if (settings) {
@@ -64,13 +84,11 @@ export function RegionalSettingsSection() {
 
   const onSave = async () => {
     setSaveError(null);
-    setJustSaved(false);
     try {
       await save(patch);
-      setJustSaved(true);
       toast.success("Configuración guardada.");
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "No pudimos guardar la configuración. Probá de nuevo.");
+      setSaveError(messageFor(e, "guardar"));
     }
   };
 
@@ -80,7 +98,7 @@ export function RegionalSettingsSection() {
       Números y huso horario
     </span>
   );
-  const description = "Define cómo se leen los números que cargues de ahora en más y en qué huso horario se interpretan las fechas.";
+  const description = "Definí cómo se escriben los números de tu startup y en qué huso horario se interpretan las fechas.";
 
   if (isLoading) {
     return (
@@ -93,11 +111,9 @@ export function RegionalSettingsSection() {
   if (error || !settings) {
     return (
       <SectionCard title={title} description={description}>
-        <div className="space-y-3" role="alert">
-          <p className="text-sm text-destructive-dark">
-            {error?.message ?? "No pudimos cargar la configuración. Probá de nuevo en un momento."}
-          </p>
-          <Button variant="outline" onClick={() => refetch()}>
+        <div className="space-y-3">
+          <ErrorNote>{messageFor(error, "cargar")}</ErrorNote>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={() => refetch()}>
             Reintentar
           </Button>
         </div>
@@ -117,28 +133,32 @@ export function RegionalSettingsSection() {
           </p>
         )}
         {!canEdit && (
-          <p className="text-xs text-muted-foreground">Solo el dueño de la startup puede cambiar esto.</p>
+          <p className="text-sm text-muted-foreground">
+            Solo el dueño de la startup puede cambiar esto. Pedíselo a la persona que creó la cuenta.
+          </p>
         )}
 
         <fieldset className="space-y-2" disabled={disabled}>
-          <legend className="text-xs mb-2">Formato de números</legend>
+          <legend className="text-sm font-medium mb-2">Formato de números</legend>
           <RadioGroup
             value={format ?? ""}
-            onValueChange={(v) => {
-              setFormat(v as NumberFormat);
-              setJustSaved(false);
-            }}
+            onValueChange={(v) => setFormat(v as NumberFormat)}
             disabled={disabled}
+            aria-describedby="number-format-note"
           >
             {FORMATS.map((f) => (
-              <div key={f.value} className="flex items-center gap-3">
+              <div key={f.value} className="flex items-center gap-3 min-h-11">
                 <RadioGroupItem value={f.value} id={`number-format-${f.value}`} disabled={disabled} />
-                <Label htmlFor={`number-format-${f.value}`} className="text-sm font-normal">
-                  {f.label}: <span className="tabular-nums text-foreground">{f.example}</span>
+                <Label htmlFor={`number-format-${f.value}`} className="text-sm font-normal flex flex-wrap items-baseline gap-x-2">
+                  <span className="tabular-nums text-foreground font-medium">{f.example}</span>
+                  <span className="text-muted-foreground">{f.label}</span>
                 </Label>
               </div>
             ))}
           </RadioGroup>
+          <p id="number-format-note" className="text-xs text-muted-foreground">
+            Los valores ya cargados no cambian. Los números que cargues a partir de ahora se leen con este formato.
+          </p>
         </fieldset>
 
         <FormField
@@ -146,57 +166,29 @@ export function RegionalSettingsSection() {
           htmlFor="company-timezone"
           helpText={settings.timezone ? undefined : "Todavía no elegiste un huso horario."}
         >
-          <Select
-            value={timezone ?? undefined}
-            onValueChange={(v) => {
-              setTimezone(v);
-              setJustSaved(false);
-            }}
+          <TimezoneCombobox
+            id="company-timezone"
+            value={timezone}
+            zones={zones}
+            suggested={suggested}
+            onChange={setTimezone}
             disabled={disabled}
-          >
-            <SelectTrigger id="company-timezone" aria-label="Huso horario">
-              <SelectValue placeholder="Elegí un huso horario" />
-            </SelectTrigger>
-            <SelectContent>
-              {zones.map((z) => (
-                <SelectItem key={z} value={z}>
-                  {z}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
           {showSuggestion && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="text-xs text-muted-foreground">Tu navegador indica {suggested}.</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setTimezone(suggested);
-                  setJustSaved(false);
-                }}
-              >
+              <Button variant="outline" size="sm" onClick={() => setTimezone(suggested)}>
                 Usar este huso
               </Button>
             </div>
           )}
         </FormField>
 
-        {saveError && (
-          <p role="alert" className="text-sm text-destructive-dark">
-            {saveError}
-          </p>
-        )}
-        <div aria-live="polite">
-          {justSaved && (
-            <p className="text-sm text-muted-foreground">
-              Configuración guardada. Los valores ya cargados no cambian: el nuevo formato vale para lo que cargues desde ahora.
-            </p>
-          )}
-        </div>
+        {saveError && <ErrorNote>{saveError}</ErrorNote>}
 
         {canEdit && (
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-3">
+            {!dirty && !isSaving && <span className="text-xs text-muted-foreground">Sin cambios</span>}
             <Button onClick={onSave} disabled={!dirty || isSaving}>
               {isSaving ? "Guardando…" : "Guardar"}
             </Button>

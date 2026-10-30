@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RegionalSettingsSection } from "./RegionalSettingsSection";
 import { CompanySettingsError } from "@/lib/companySettings";
@@ -21,12 +22,21 @@ const renderIt = () =>
     </QueryClientProvider>,
   );
 
+globalThis.ResizeObserver =
+  globalThis.ResizeObserver ??
+  (class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver);
+
 const unconfigured = { configured: false, number_format: null, timezone: null };
 
 describe("RegionalSettingsSection", () => {
   beforeEach(() => {
     api.get.mockReset();
     api.save.mockReset();
+    vi.mocked(toast.success).mockClear();
     auth.value = { role: "user", company_id: "c1", is_owner: true };
   });
 
@@ -56,7 +66,7 @@ describe("RegionalSettingsSection", () => {
     auth.value = { role: "user", company_id: "c1", is_owner: false };
     api.get.mockResolvedValue({ configured: true, number_format: "es", timezone: "UTC" });
     renderIt();
-    await screen.findByText(/Solo el dueño de la startup puede cambiar esto/);
+    await screen.findByText(/Pedíselo a la persona que creó la cuenta/);
     expect(screen.getByRole("radio", { name: /1\.234,56/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
   });
@@ -86,32 +96,110 @@ describe("RegionalSettingsSection", () => {
     fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith("c1", { number_format: "en" }));
-    expect(await screen.findByText(/Los valores ya cargados no cambian/)).toBeInTheDocument();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Configuración guardada."));
+    expect(screen.getAllByText(/Los valores ya cargados no cambian/)).toHaveLength(1);
   });
 
-  it("error de red muestra mensaje con reintento", async () => {
-    api.get.mockRejectedValueOnce(
-      new CompanySettingsError("No pudimos cargar la configuración. Revisá tu conexión y probá de nuevo.", null),
-    );
+  it("el aviso de que lo cargado no cambia está visible antes de guardar y tras tocar otro control", async () => {
+    api.get.mockResolvedValue(unconfigured);
     renderIt();
-    expect(await screen.findByText(/Revisá tu conexión/)).toBeInTheDocument();
+    await screen.findByText(/Todavía no configuraste/);
+    expect(screen.getByText(/Los valores ya cargados no cambian/)).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
+    expect(screen.getByText(/Los valores ya cargados no cambian/)).toBeVisible();
+  });
+
+  it("el texto está en voseo y sin guiones largos", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    const { container } = renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Define ");
+    expect(text).toContain("Definí cómo se escriben");
+    expect(text).toContain("Los números que cargues a partir de ahora se leen con este formato.");
+    expect(text).not.toContain("—");
+  });
+
+  it("sin cambios lo dice junto al botón Guardar deshabilitado", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    expect(screen.getByText("Sin cambios")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  });
+
+  it("el combobox busca husos y guarda el nombre IANA", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockResolvedValue({ configured: true, number_format: null, timezone: "America/Argentina/Buenos_Aires" });
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("combobox", { name: "Huso horario" }));
+    fireEvent.change(screen.getByPlaceholderText("Buscar por ciudad o país"), { target: { value: "buenos aires" } });
+    const option = await screen.findByRole("option", { name: /Buenos Aires/ });
+    expect(option).toHaveTextContent(/UTC-3/);
+    expect(screen.queryByRole("option", { name: /Tokyo/ })).not.toBeInTheDocument();
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
+    // Se envía el nombre IANA (con guion bajo), no la etiqueta legible.
+    expect(api.save.mock.calls[0][1].timezone).toMatch(/^America\/(Argentina\/)?Buenos_Aires$/);
+  });
+
+  it("el combobox ofrece primero la sugerencia del navegador", async () => {
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone: "Asia/Tokyo",
+    } as Intl.ResolvedDateTimeFormatOptions);
+    api.get.mockResolvedValue(unconfigured);
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("combobox", { name: "Huso horario" }));
+    const options = await screen.findAllByRole("option");
+    expect(options[0]).toHaveTextContent(/Asia\/Tokyo/);
+    expect(screen.getByText("Sugerido por tu navegador")).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it.each([
+    [null, "No pudimos cargar tu configuración. Probá de nuevo en un momento."],
+    [500, "No pudimos cargar tu configuración. Probá de nuevo en un momento."],
+    [403, "Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta."],
+    [404, "Esta opción todavía no está disponible."],
+  ])("error de carga (status %s) muestra el mensaje por causa, nunca el texto crudo", async (status, expected) => {
+    api.get.mockRejectedValueOnce(new CompanySettingsError("TypeError: Failed to fetch /internal/trace", status));
+    renderIt();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(expected);
+    expect(alert.textContent).not.toMatch(/Failed to fetch|internal/);
+    expect(alert.querySelector("svg")).not.toBeNull();
     api.get.mockResolvedValue(unconfigured);
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText(/Todavía no configuraste/)).toBeInTheDocument();
   });
 
-  it("403 al guardar muestra su mensaje y no dice que se guardó", async () => {
+  it("403 al guardar muestra el mensaje del dueño y no dice que se guardó", async () => {
     api.get.mockResolvedValue(unconfigured);
-    api.save.mockRejectedValue(new CompanySettingsError("Solo el dueño de la startup puede cambiar esta configuración.", 403));
+    api.save.mockRejectedValue(new CompanySettingsError("forbidden raw", 403));
     renderIt();
     await screen.findByText(/Todavía no configuraste/);
     fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esta configuración.");
-    expect(screen.queryByText(/Los valores ya cargados no cambian/)).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta.");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("400 muestra el mensaje del backend", async () => {
+  it("5xx y red al guardar muestran el mensaje genérico sin texto crudo", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockRejectedValue(new CompanySettingsError("boom 502 upstream", 502));
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No pudimos guardar tu configuración. Probá de nuevo en un momento.");
+    expect(alert.textContent).not.toMatch(/boom|upstream/);
+  });
+
+  it("400 muestra el mensaje del campo", async () => {
     api.get.mockResolvedValue(unconfigured);
     api.save.mockRejectedValue(new CompanySettingsError("El huso horario no es válido.", 400, "timezone"));
     renderIt();
