@@ -7,6 +7,10 @@ import {
   type MetricScenario,
 } from "@/lib/financialData";
 
+// Motivo con el que se marcan las métricas cuando el servidor respondió con error (4xx/5xx): el fetch no lanza
+// para no cambiar el contrato de los demás consumidores, así que el hook reconoce el fallo por este motivo.
+export const EVALUATE_SERVER_ERROR_REASON = "No se pudo calcular (error del servidor).";
+
 async function fetchEvaluatedMetrics(
   companyId: string,
   metricIds: string[],
@@ -28,7 +32,7 @@ async function fetchEvaluatedMetrics(
     return {
       values: {},
       periods: [],
-      skipped: metricIds.map((metric_id) => ({ metric_id, reason: "No se pudo calcular (error del servidor)." })),
+      skipped: metricIds.map((metric_id) => ({ metric_id, reason: EVALUATE_SERVER_ERROR_REASON })),
       metric_metadata: {},
       scenario,
     };
@@ -70,7 +74,13 @@ export function useEvaluatedMetrics(
     queryKey: ["evaluate-metrics", companyId, idsKey, periodKeyStr, scenario] as const,
     queryFn: () => fetchEvaluatedMetrics(companyId!, ids, periodSpec!, scenario),
     enabled: !!companyId && ids.length > 0 && !!periodSpec,
+    // Un solo reintento rápido: con los 3 por defecto el aviso de error tardaría varios segundos.
+    retry: 1,
+    retryDelay: 1000,
   });
+  const skipped = data?.skipped ?? [];
+  const serverFailed =
+    ids.length > 0 && skipped.length > 0 && skipped.every((s) => s.reason === EVALUATE_SERVER_ERROR_REASON);
 
   return {
     values: data?.values ?? {},
@@ -78,7 +88,7 @@ export function useEvaluatedMetrics(
     metricMetadata: data?.metric_metadata ?? {},
     valuesActual: data?.values_actual,
     loading: isLoading,
-    error: isError,
+    error: isError || serverFailed,
     retry: () => void refetch(),
   };
 }

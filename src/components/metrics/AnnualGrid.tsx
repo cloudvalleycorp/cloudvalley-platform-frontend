@@ -184,10 +184,13 @@ export function AnnualGrid({
     if (d?.value_type === "money") return formatNumber(n, numberFormat);
     return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null });
   };
-  const inputSuffix = (d: MetricDef): string | null => rowSuffix(d);
+  // Si el nombre ya termina en el código ("Revenue USD"), el sufijo no se repite.
+  const withoutDup = (name: string, suffix: string | null): string | null =>
+    suffix && name.trim().toLowerCase().endsWith(` ${suffix.toLowerCase()}`) ? null : suffix;
+  const inputSuffix = (d: MetricDef): string | null => withoutDup(d.name, rowSuffix(d));
   const calcCell = (v: number, unit: string | null): string =>
     unit === "USD" ? formatNumber(v, numberFormat) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
-  const calcSuffix = (unit: string | null): string | null => (unit === "USD" || unit === "meses" ? unit : null);
+  const calcSuffix = (unit: string | null, name = ""): string | null => withoutDup(name, unit === "USD" || unit === "meses" ? unit : null);
 
   // Moneda de la fila: la declarada en la definición (currency, o una unidad que es un código de moneda).
   const rowCurrency = (d: MetricDef | undefined): string | null =>
@@ -461,9 +464,9 @@ export function AnnualGrid({
                             <span
                               className="block px-1.5 py-1 text-muted-foreground"
                               title="Este mes tiene valores en varias monedas. Corregilos desde la vista mensual."
-                              aria-label={`${def.name}, ${display}`}
                             >
                               {display}
+                              <span className="sr-only">. Este mes tiene valores en varias monedas. Corregilos desde la vista mensual.</span>
                             </span>
                           ) : isEditing ? (
                             <input
@@ -520,7 +523,7 @@ export function AnnualGrid({
                         )}
                         <span className="text-sm">
                           {def.name}
-                          {calcSuffix(def.unit) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit)}</span>}
+                          {calcSuffix(def.unit, def.name) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit, def.name)}</span>}
                         </span>
                         <button
                           onClick={() => onInfo(def)}

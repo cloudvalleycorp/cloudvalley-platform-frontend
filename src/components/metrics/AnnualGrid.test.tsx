@@ -167,8 +167,8 @@ describe("AnnualGrid: moneda por valor", () => {
   it("un mes con varias monedas muestra todas separadas por ' / ', sin elegir ni sumar, y no se edita", () => {
     renderGrid(false, { valuesByCurrency: { "2026-03": { cac: { USD: 100, ARS: 90000 } } } });
     const march = cells(cacRow())[2];
-    expect(march).toBe("USD 100 / ARS 90.000");
-    expect(within(cacRow()).getByLabelText("CAC, USD 100 / ARS 90.000")).toBeInTheDocument();
+    expect(march.startsWith("USD 100 / ARS 90.000")).toBe(true);
+    expect(within(cacRow()).getByText(/Corregilos desde la vista mensual/)).toHaveClass("sr-only");
     expect(within(cacRow()).queryByRole("button", { name: /USD 100/ })).toBeNull();
   });
 
@@ -221,5 +221,15 @@ describe("AnnualGrid: error al calcular", () => {
   it("la región con scroll deja espacio para la columna fija al enfocar con teclado", () => {
     renderGrid();
     expect(screen.getByRole("region", { name: /tabla anual/i })).toHaveClass("scroll-pl-[180px]");
+  });
+});
+
+describe("AnnualGrid: sufijo de moneda sin duplicar", () => {
+  it("un nombre que ya termina en el código no lo repite", () => {
+    const rev = def({ id: "m_r", name: "Revenue USD", input_key: "rev", currency: "USD" });
+    renderGrid(false, { inputs: [rev], entries: {} });
+    const row = screen.getByText(/Revenue USD/).closest("tr") as HTMLElement;
+    expect(row.querySelector("span.whitespace-nowrap")).toBeNull();
+    expect(row.textContent).toMatch(/Revenue USD(?!.*USD)/);
   });
 });
