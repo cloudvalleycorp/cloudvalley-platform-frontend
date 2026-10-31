@@ -8,6 +8,7 @@ import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
 import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
 import { missingInputsFor } from "@/lib/metricInputs";
+import { ScrollHint } from "@/components/metrics/ScrollHint";
 import type { NumberFormat } from "@/lib/companySettings";
 import { evalFormula } from "@/lib/formulaEngine";
 import { toPeriodString } from "@/lib/metricPeriod";
@@ -171,11 +172,16 @@ export function AnnualGrid({
     }
   };
 
+  // La moneda se dice una vez por fila (junto al nombre); las celdas llevan solo el número con el formateador único.
   const formatInput = (metricId: string, n: number): string => {
     const d = inputDefById[metricId];
-    if (d?.value_type === "money" && !d.currency) return formatNumber(n, numberFormat);
-    return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null, currency: d?.currency ?? null });
+    if (d?.value_type === "money") return formatNumber(n, numberFormat);
+    return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null });
   };
+  const inputSuffix = (d: MetricDef): string | null => (d.value_type === "money" ? (d.currency ?? "Sin moneda") : d.unit);
+  const calcCell = (v: number, unit: string | null): string =>
+    unit === "USD" ? formatNumber(v, numberFormat) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
+  const calcSuffix = (unit: string | null): string | null => (unit === "USD" || unit === "meses" ? unit : null);
 
   const cellValue = (metricId: string, month: number): { display: string; pending: boolean } => {
     const pendKey = `${metricId}|${month}`;
@@ -198,7 +204,7 @@ export function AnnualGrid({
     () => calcDefs.filter((d) => d.query && !d.formula_expression).map((d) => d.id),
     [calcDefs]
   );
-  const { values: evaluatedValues } = useEvaluatedMetrics(
+  const { values: evaluatedValues, loading: evaluating } = useEvaluatedMetrics(
     companyId,
     queryCalcIds,
     queryCalcIds.length > 0 ? { period_from: toPeriodString(1, year), period_to: toPeriodString(12, year) } : null
@@ -225,7 +231,7 @@ export function AnnualGrid({
           // sin cargar.
           const qv = evaluatedValues[def.id]?.[toPeriodString(month, year)] ?? null;
           row.push(qv);
-          carriedRow.push(qv !== null && missingInputsFor(def, allDefs, inputsForMonth(month)).length > 0);
+          carriedRow.push(qv !== null && missingInputsFor(def, allDefs, inputsForMonth(month), (off) => (month + off >= 1 && month + off <= 12 ? inputsForMonth(month + off) : null)).length > 0);
           continue;
         }
         const inputs = inputsForMonth(month);
@@ -275,7 +281,7 @@ export function AnnualGrid({
         <div className="flex items-center gap-2">
           <button
             onClick={() => onYearChange(year - 1)}
-            className="p-1.5 rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Año anterior"
           >
             <ChevronLeft size={14} strokeWidth={1.5} />
@@ -283,7 +289,7 @@ export function AnnualGrid({
           <span className="text-sm font-medium tabular-nums w-12 text-center">{year}</span>
           <button
             onClick={() => onYearChange(year + 1)}
-            className="p-1.5 rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Año siguiente"
           >
             <ChevronRight size={14} strokeWidth={1.5} />
@@ -291,20 +297,19 @@ export function AnnualGrid({
         </div>
       </div>
 
-      <div
-        role="region"
-        aria-label="Tabla anual de métricas"
-        tabIndex={0}
-        className="border border-border rounded-lg bg-card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
+      <ScrollHint
+        label="Tabla anual de métricas"
+        className="border border-border rounded-lg bg-card"
+        scrollClassName="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
       >
-        <table className="w-full min-w-max text-sm">
+        <table className="w-full text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground border-b border-border">
-              <th className="text-left font-normal px-4 py-3 sticky left-0 bg-card z-10 min-w-[220px]">
+              <th className="text-left font-normal px-3 py-3 sticky left-0 bg-card z-10 min-w-[180px]">
                 Métrica
               </th>
               {months.map((m, i) => (
-                <th key={i} className="text-right font-normal px-3 py-3 tabular-nums min-w-[6.5rem]">
+                <th key={i} className="text-right font-normal px-1.5 py-3 tabular-nums min-w-[4.5rem]">
                   {m}
                 </th>
               ))}
@@ -323,8 +328,8 @@ export function AnnualGrid({
                   const settingsPath = sourceSettingsPath(def.source, def.source_connection_id);
                   return (
                   <tr key={def.id} className="border-t border-border/40">
-                    <td className="px-4 py-2 sticky left-0 bg-card">
-                      <div className="flex items-center gap-2">
+                    <td className="px-3 py-2 sticky left-0 z-[1] bg-card">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
                             isPublic={privacy[def.id] ?? true}
@@ -332,9 +337,7 @@ export function AnnualGrid({
                           />
                         )}
                         <span className="text-sm">{def.name}</span>
-                        {def.unit && (
-                          <span className="text-xs text-muted-foreground">({def.unit})</span>
-                        )}
+                        {inputSuffix(def) && <span className="text-xs text-muted-foreground">· {inputSuffix(def)}</span>}
                         {syncedFrom ? (
                           settingsPath ? (
                             <Link
@@ -392,7 +395,7 @@ export function AnnualGrid({
                         <td
                           key={month}
                           className={cn(
-                            "px-2 py-1 text-right tabular-nums min-w-[6.5rem]",
+                            "px-1 py-1 text-right tabular-nums min-w-[4.5rem]",
                             isPending && "border border-foreground"
                           )}
                         >
@@ -445,8 +448,8 @@ export function AnnualGrid({
                 </tr>
                 {calcDefs.map((def) => (
                   <tr key={def.id} className="border-t border-border/40">
-                    <td className="px-4 py-2 sticky left-0 bg-card">
-                      <div className="flex items-center gap-2">
+                    <td className="px-3 py-2 sticky left-0 z-[1] bg-card">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
                             isPublic={privacy[def.id] ?? true}
@@ -454,6 +457,7 @@ export function AnnualGrid({
                           />
                         )}
                         <span className="text-sm">{def.name}</span>
+                        {calcSuffix(def.unit) && <span className="text-xs text-muted-foreground">· {calcSuffix(def.unit)}</span>}
                         <button
                           onClick={() => onInfo(def)}
                           className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"
@@ -466,17 +470,20 @@ export function AnnualGrid({
                     {months.map((_, i) => {
                       const month = i + 1;
                       const v = calcGrid.table[def.id][i];
-                      const text = v === null ? "—" : formatMetricUnit(v, def.unit, numberFormat);
+                      const text = v === null ? "—" : calcCell(v, def.unit);
+                      const pendingEval = v === null && evaluating && !!def.query && !def.formula_expression;
                       const isCarried = calcGrid.carried[def.id]?.[i] === true;
                       return (
-                        <td key={month} className="px-2 py-2 text-right tabular-nums min-w-[6.5rem] text-muted-foreground">
-                          {isCarried ? (
+                        <td key={month} className="px-1.5 py-2 text-right tabular-nums min-w-[4.5rem] text-muted-foreground">
+                          {pendingEval ? (
+                            <span role="status" aria-label="Calculando" className="inline-block h-3 w-10 rounded bg-muted animate-pulse align-middle" />
+                          ) : isCarried ? (
                             <span
-                              className="opacity-60 italic"
-                              aria-label={`${text}, arrastrado de un mes anterior`}
+                              className="italic underline decoration-dotted underline-offset-4"
                               title="Arrastrado: valor de un mes anterior, este mes no tiene todos los datos cargados"
                             >
                               {text}
+                              <span className="sr-only"> arrastrado del mes anterior</span>
                             </span>
                           ) : (
                             text
@@ -490,11 +497,11 @@ export function AnnualGrid({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollHint>
 
       {anyCarried && (
         <p className="text-xs text-muted-foreground mt-2">
-          Arrastrado: valor de un mes anterior, en tenue. Ese mes no tiene todos los datos cargados.
+          Arrastrado (cursiva y subrayado punteado): valor de un mes anterior. Ese mes no tiene todos los datos cargados.
         </p>
       )}
 

@@ -1,21 +1,39 @@
 // Qué datos de carga necesita una métrica calculada y cómo se lee su fórmula
 // sin identificadores internos. Funciones puras: no evalúan nada (el cálculo
 // es del motor de fórmulas o del backend), solo recorren la definición.
+//
+// Limitación conocida (no se resuelve sin backend): una métrica puramente
+// agregada (agregación de campos crudos de una fuente, sin `metric_ref` a una
+// métrica de carga) no aporta referencias, así que acá no se sabe qué le falta:
+// nunca se marca "arrastrada" ni dice "te falta cargar". Lo honesto en ese caso
+// es el estado por defecto de la interfaz, "Sin dato en este período.".
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { requiredInputs } from "@/lib/formulaEngine";
 import { summarizeQuery, type QuerySpec } from "@/lib/querySpec";
 
-function collectRefs(q: QuerySpec, out: string[]): void {
+type Ref = { id: string; offset: number };
+
+function collectRefs(q: QuerySpec, out: Ref[]): void {
   if (q.type === "metric_ref") {
-    if (q.metric_id) out.push(q.metric_id);
+    if (q.metric_id) out.push({ id: q.metric_id, offset: q.period_offset ?? 0 });
   } else if (q.type === "arithmetic") {
     collectRefs(q.left, out);
     collectRefs(q.right, out);
   }
 }
 
-/** Métricas de carga que esta métrica calculada necesita y no tienen valor en el período. Recorre la fórmula o la query y las calculadas que referencia, sin ciclos. */
-export function missingInputsFor(metric: MetricDef, definitions: MetricDef[], values: InputsMap): MetricDef[] {
+/**
+ * Métricas de carga que esta métrica calculada necesita y no tienen valor en el período. Recorre la fórmula o la query y las
+ * calculadas que referencia, sin ciclos. Una referencia con `period_offset` se mira en el período desplazado: `valuesAt(offset)`
+ * devuelve los valores de ese período, o null si no se conocen. Sin `valuesAt` (o con null) esa referencia no se marca:
+ * no se declara "falta" lo que no se puede comprobar.
+ */
+export function missingInputsFor(
+  metric: MetricDef,
+  definitions: MetricDef[],
+  values: InputsMap,
+  valuesAt?: (offset: number) => InputsMap | null
+): MetricDef[] {
   const byId = new Map(definitions.map((d) => [d.id, d]));
   const inputByKey = new Map(
     definitions.filter((d) => d.metric_type === "input" && d.input_key).map((d) => [d.input_key as string, d])
@@ -23,8 +41,11 @@ export function missingInputsFor(metric: MetricDef, definitions: MetricDef[], va
   const visited = new Set<string>();
   const found = new Map<string, MetricDef>();
 
-  const addInput = (d: MetricDef) => {
-    const v = d.input_key ? values[d.input_key] : undefined;
+  const addInput = (d: MetricDef, offset = 0) => {
+    let source: InputsMap | null = values;
+    if (offset !== 0) source = valuesAt ? valuesAt(offset) : null;
+    if (!source) return;
+    const v = d.input_key ? source[d.input_key] : undefined;
     if (d.input_key && !(typeof v === "number" && Number.isFinite(v))) found.set(d.id, d);
   };
 
@@ -44,13 +65,13 @@ export function missingInputsFor(metric: MetricDef, definitions: MetricDef[], va
         else visit(ref);
       }
     } else if (m.query) {
-      const refs: string[] = [];
+      const refs: Ref[] = [];
       collectRefs(m.query, refs);
-      for (const id of refs) {
+      for (const { id, offset } of refs) {
         const ref = byId.get(id);
         if (!ref) continue;
-        if (ref.metric_type === "input") addInput(ref);
-        else visit(ref);
+        if (ref.metric_type === "input") addInput(ref, offset);
+        else if (offset === 0) visit(ref);
       }
     }
   };

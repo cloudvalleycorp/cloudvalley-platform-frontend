@@ -59,7 +59,7 @@ describe("missingInputsFor", () => {
   });
 
   it("recorre una query estructurada", () => {
-    expect(missingInputsFor(porQuery, defs, { cac: 5 }).map((m) => m.name)).toEqual(["Clientes nuevos"]);
+    expect(missingInputsFor(porQuery, defs, { cac: 5 }, () => ({})).map((m) => m.name)).toEqual(["Clientes nuevos"]);
   });
 
   it("no se cuelga con referencias circulares", () => {
@@ -104,5 +104,28 @@ describe("humanFormula", () => {
 
   it("devuelve texto vacío sin fórmula", () => {
     expect(humanFormula(cac, defs)).toBe("");
+  });
+});
+
+describe("missingInputsFor con period_offset", () => {
+  const conOffset = def({
+    id: "qo",
+    name: "Variación de CAC",
+    metric_type: "calculated",
+    query: { type: "metric_ref", metric_id: "m_cac", period_offset: -1 },
+  });
+  const all = [cac, conOffset];
+
+  it("con el dato en el mes anterior no dice que falta", () => {
+    expect(missingInputsFor(conOffset, all, {}, (o) => (o === -1 ? { cac: 5 } : null))).toEqual([]);
+  });
+
+  it("con el dato ausente en el mes anterior sí dice que falta", () => {
+    expect(missingInputsFor(conOffset, all, { cac: 5 }, () => ({})).map((m) => m.name)).toEqual(["CAC"]);
+  });
+
+  it("si el período desplazado no se puede resolver, no marca nada", () => {
+    expect(missingInputsFor(conOffset, all, {})).toEqual([]);
+    expect(missingInputsFor(conOffset, all, {}, () => null)).toEqual([]);
   });
 });

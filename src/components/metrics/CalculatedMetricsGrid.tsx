@@ -181,7 +181,7 @@ export function CalculatedMetricsGrid({
   ): React.ReactNode => {
     if (detailed.missing.includes(QUERY_EVALUATING)) return "Calculando…";
     if (readOnly) return "Métrica no disponible.";
-    const needed = missingInputsFor(m, allDefs, currentInputs);
+    const needed = missingInputsFor(m, allDefs, currentInputs, (off) => (off === -1 ? prevInputs : null));
     if (needed.length > 0) {
       return <MissingInputsNotice names={needed.map((d) => d.name)} onLoad={onLoadInput ? () => onLoadInput(needed[0]) : undefined} />;
     }
