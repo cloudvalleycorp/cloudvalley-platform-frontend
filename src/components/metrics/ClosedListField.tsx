@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input";
 
 const CREATE = "__crear__";
 
+const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+
 type Props = {
   label: string;
   value: string;
@@ -51,7 +53,14 @@ export function ClosedListField({ label, value, options, onChange, newPlaceholde
         <Input
           autoFocus={creating && value === ""}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            // Si lo escrito es una opción que ya existe (sin importar mayúsculas ni tildes), se elige esa y no se crea un duplicado.
+            const same = options.find((o) => norm(o.value) === norm(e.target.value) || norm(o.label) === norm(e.target.value));
+            if (same) {
+              setCreating(false);
+              onChange(same.value);
+            } else onChange(e.target.value);
+          }}
           placeholder={newPlaceholder}
           aria-label={`${label}: nueva`}
         />

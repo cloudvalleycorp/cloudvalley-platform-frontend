@@ -43,10 +43,10 @@ export function freshnessBadgeVariant(label: FreshnessLabel): "success" | "secon
   }
 }
 
-// Un solo estado por fuente — antes dos columnas, "Estado" y otra, eran dos columnas
+// Un solo estado por fuente — antes eran dos columnas separadas
 // con dos cálculos independientes que podían contradecirse (ej: una conexión
 // nunca sincronizada podía mostrar "Nunca sincronizada" en una y "Al
-// día" en Estado, porque Estado no miraba el timestamp en absoluto). Un solo
+// día" en la otra, porque la otra no miraba el timestamp en absoluto). Un solo
 // cálculo con prioridad de severidad elimina esa contradicción de raíz.
 export type SourceStatus = "reconnect_required" | "sync_error" | "never_synced" | "critical" | "stale" | "recent" | "up_to_date";
 

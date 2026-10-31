@@ -6,7 +6,7 @@ import { join, relative, sep } from "node:path";
 // Se mantienen, por decisión expresa, el aviso previo del envío a un modelo externo (D36)
 // y el indicador de uso de IA del encabezado (D40): no coinciden con ninguno de estos patrones.
 const PROHIBIDOS: { nombre: string; patron: RegExp }[] = [
-  { nombre: "rótulo de autoría de IA (D48)", patron: /con IA/ },
+  { nombre: "rótulo de autoría de IA (D48)", patron: /con IA\b/ },
   { nombre: "porcentaje de confianza (D49)", patron: /de confianza/ },
   { nombre: "Muy desactualizada en una carga puntual (D49)", patron: /Muy desactualizada/ },
   { nombre: "Aplicada como etiqueta del historial (D49)", patron: /\bAplicada\b/ },
@@ -14,7 +14,8 @@ const PROHIBIDOS: { nombre: string; patron: RegExp }[] = [
   { nombre: "MANUAL_FORM a la vista", patron: /\bMANUAL_FORM\b/ },
   { nombre: "WORKBOOK_IMPORT a la vista", patron: /\bWORKBOOK_IMPORT\b/ },
   { nombre: "WORKBOOK_UNDO a la vista", patron: /\bWORKBOOK_UNDO\b/ },
-  { nombre: "Conectar fuente en una fila de carga (D49)", patron: /Conectar fuente/ },
+  // Veto global a propósito: la acción de conectar vive en el detalle de la métrica, no en ninguna fila.
+  { nombre: "Conectar fuente (D49)", patron: /Conectar fuente/ },
 ];
 
 // Las líneas del aviso previo al modelo externo (D36) pueden nombrar a la IA.
@@ -38,7 +39,10 @@ function archivos(dir: string, out: string[] = []): string[] {
 
 // Los comentarios cuentan la historia del código y pueden nombrar lo que se quitó.
 function sinComentarios(texto: string): string {
-  return texto.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/(^|\s)\/\/.*$/gm, "$1");
+  // El `/*` de un comentario nunca va pegado a una palabra o a `/` (así `accept="image/*"` no cuenta).
+  return texto
+    .replace(/(^|[\s{(;,])\/\*[\s\S]*?\*\//g, (m, pre: string) => pre + m.slice(pre.length).replace(/[^\n]/g, " "))
+    .replace(/(^|\s)\/\/.*$/gm, "$1");
 }
 
 export function infracciones(texto: string): string[] {
@@ -81,5 +85,7 @@ describe("patrones del guardia", () => {
     expect(infracciones("/* Frescura */ const x = 1;")).toEqual([]);
     expect(infracciones("export const UNDO_WORKBOOK_IMPORT_URL = 'x';")).toEqual([]);
     expect(infracciones("Aplicada la regla")).not.toEqual([]);
+    expect(infracciones("Acceso con IAM")).toEqual([]);
+    expect(infracciones('<input accept="image/*" /> Sugerido con IA')).not.toEqual([]);
   });
 });

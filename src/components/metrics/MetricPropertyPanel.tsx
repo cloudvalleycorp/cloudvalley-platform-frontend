@@ -514,12 +514,7 @@ export function MetricPropertyPanel({
                 ? "Los valores que ya cargaste quedan guardados pero dejan de mostrarse, salvo que elijas borrarlos también abajo."
                 : "Como es una métrica calculada, no tiene valores propios que borrar."}
             </p>
-            {metric && fundRequired && (
-              <p>
-                {usageSentence(usageOf(metric, allMetrics, fundRequired))} Revisá tus reportes: desde acá no podemos ver si la
-                incluyen.
-              </p>
-            )}
+            {metric && fundRequired && <p>{usageSentence(usageOf(metric, allMetrics, fundRequired))}</p>}
             {metric?.metric_type === "input" && (
               <label className="flex items-start gap-2 text-sm cursor-pointer">
                 <Checkbox

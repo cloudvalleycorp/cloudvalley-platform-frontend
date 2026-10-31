@@ -15,6 +15,10 @@ function identifiersIn(expression: string): Set<string> {
   return new Set(expression.match(/[a-z_][a-z0-9_]*/gi) ?? []);
 }
 
+// No vemos los KPIs del Overview ni los reportes armados: no se afirma que no se use en ningún lado.
+export const NO_USAGE =
+  "No la usa ninguna otra métrica ni pedido de un fondo que veamos desde acá. Revisá también tus KPIs y reportes.";
+
 export type MetricUsage = {
   // Otras métricas calculadas que usan esta en su cuenta.
   calculatedBy: MetricDef[];
@@ -47,5 +51,5 @@ export function usageSentence(usage: MetricUsage): string {
   if (usage.requirements.length > 0) {
     parts.push(`en ${usage.requirements.length === 1 ? "el pedido" : "los pedidos"} ${usage.requirements.map((r) => `«${r.name}» de ${r.source_fund_name}`).join(", ")}`);
   }
-  return parts.length > 0 ? `Se usa ${parts.join(" y ")}.` : "No la usa ninguna otra métrica ni pedido de un fondo.";
+  return parts.length > 0 ? `Se usa ${parts.join(" y ")}. Revisá también tus KPIs y reportes.` : NO_USAGE;
 }

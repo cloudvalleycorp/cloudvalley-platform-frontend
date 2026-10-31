@@ -1,7 +1,7 @@
 import { humanFormula } from "@/lib/metricInputs";
 import { sourceLabel, type MetricDef } from "@/lib/metrics";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
-import { usageOf } from "@/lib/metricUsage";
+import { NO_USAGE, usageOf } from "@/lib/metricUsage";
 
 type Props = {
   metric: MetricDef;
@@ -13,7 +13,7 @@ type Props = {
 // Lectura primero: cómo se calcula y dónde se usa, con nombres legibles. La edición viene después.
 export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
   const synced = sourceLabel(metric.source);
-  const formula = allMetrics ? humanFormula(metric, allMetrics) : "";
+  const formula = humanFormula(metric, allMetrics ?? []);
   const usage = allMetrics && fundRequired ? usageOf(metric, allMetrics, fundRequired) : null;
 
   let how: string | null = null;
@@ -50,7 +50,7 @@ export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No la usa ninguna otra métrica ni pedido de un fondo.</p>
+            <p className="text-sm text-muted-foreground">{NO_USAGE}</p>
           )}
         </section>
       )}

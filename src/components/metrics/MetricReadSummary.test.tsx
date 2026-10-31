@@ -37,6 +37,14 @@ describe("MetricReadSummary", () => {
 
   it("sin usos lo dice", () => {
     render(<MetricReadSummary metric={margen} allMetrics={[ventas, margen]} fundRequired={[]} />);
-    expect(screen.getByText("No la usa ninguna otra métrica ni pedido de un fondo.")).toBeTruthy();
+    expect(screen.getByText(/No la usa ninguna otra métrica ni pedido de un fondo que veamos desde acá/)).toBeTruthy();
+  });
+
+  it("sin allMetrics (inversor, editor de reportes) igual muestra la definición, sin ids internos", () => {
+    render(<MetricReadSummary metric={margen} />);
+    expect(screen.getByText("Cómo se calcula")).toBeTruthy();
+    expect(document.body.textContent).toMatch(/÷ 2/);
+    expect(document.body.textContent).not.toMatch(/m-ventas|_/);
+    expect(screen.queryByText("Dónde se usa")).toBeNull();
   });
 });

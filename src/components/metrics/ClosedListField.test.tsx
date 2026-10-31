@@ -24,6 +24,14 @@ describe("ClosedListField", () => {
     expect(screen.getByLabelText("Unidad: nueva")).toBeTruthy();
   });
 
+  it("lo escrito que coincide con una opción existente la elige en vez de duplicarla", () => {
+    const onChange = vi.fn();
+    render(<ClosedListField label="Categoría" value="" options={options} onChange={onChange} newPlaceholder="Ej" />);
+    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "__crear__" } });
+    fireEvent.change(screen.getByLabelText("Categoría: nueva"), { target: { value: "OPERACIONES" } });
+    expect(onChange).toHaveBeenLastCalledWith("ops");
+  });
+
   it("un valor que no está en la lista se muestra como nuevo, sin perderlo", () => {
     render(<ClosedListField label="Unidad" value="meses" options={[{ value: "USD", label: "USD" }]} onChange={() => {}} newPlaceholder="Ej" />);
     expect((screen.getByLabelText("Unidad: nueva") as HTMLInputElement).value).toBe("meses");

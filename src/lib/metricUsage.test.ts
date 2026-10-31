@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { usageOf, usageSentence } from "@/lib/metricUsage";
+import { NO_USAGE, usageOf, usageSentence } from "@/lib/metricUsage";
 import type { MetricDef } from "@/lib/metrics";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 
@@ -24,7 +24,7 @@ describe("usageOf", () => {
   });
   it("sin usos, la frase lo dice sin inventar reportes", () => {
     const u = usageOf(other, [revenue, other], []);
-    expect(usageSentence(u)).toBe("No la usa ninguna otra métrica ni pedido de un fondo.");
+    expect(usageSentence(u)).toBe(NO_USAGE);
   });
   it("la frase nombra métricas y pedidos", () => {
     const s = usageSentence(usageOf(revenue, [revenue, margin], [req]));
