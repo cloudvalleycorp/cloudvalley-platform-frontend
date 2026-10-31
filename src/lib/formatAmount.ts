@@ -44,3 +44,44 @@ export function toPlainNumber(text: string, numberFormat: NumberFormat | null): 
   if (!/^-?\d+(\.\d+)?$/.test(normalized)) return null;
   return Number(normalized);
 }
+
+const SCALE_TIERS = [
+  { divisor: 1_000_000_000_000, suffix: "T" },
+  { divisor: 1_000_000_000, suffix: "B" },
+  { divisor: 1_000_000, suffix: "M" },
+  { divisor: 1_000, suffix: "k" },
+] as const;
+
+function fixed(value: number, numberFormat: NumberFormat | null, digits: number): string {
+  return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+function abbreviate(value: number, numberFormat: NumberFormat | null): string {
+  for (let i = 0; i < SCALE_TIERS.length; i++) {
+    const { divisor, suffix } = SCALE_TIERS[i];
+    if (Math.abs(value) < divisor) continue;
+    if (Math.abs(value / divisor) >= 999.95 && i > 0) {
+      const up = SCALE_TIERS[i - 1];
+      return `${fixed(value / up.divisor, numberFormat, 1)}${up.suffix}`;
+    }
+    return `${fixed(value / divisor, numberFormat, 1)}${suffix}`;
+  }
+  return formatNumber(value, numberFormat, 0);
+}
+
+/**
+ * Valor de una métrica según su unidad ("USD", "%", "x", "meses" o ninguna) con el formato de la
+ * startup. `compact` abrevia miles y millones para tarjetas ("$1,7M"); sin `compact` es el valor
+ * completo para tablas ("USD 12.500"). Los faltantes no pasan por acá: se dicen "Sin dato".
+ */
+export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false): string {
+  if (unit === "USD") {
+    if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
+    return `USD ${formatNumber(value, numberFormat)}`;
+  }
+  if (unit === "%") return `${fixed(value, numberFormat, 1)}%`;
+  if (unit === "x") return `${fixed(value, numberFormat, 2)}x`;
+  if (unit === "meses") return `${fixed(value, numberFormat, 1)} meses`;
+  if (compact && Math.abs(value) >= 1_000) return abbreviate(value, numberFormat);
+  return formatNumber(value, numberFormat);
+}

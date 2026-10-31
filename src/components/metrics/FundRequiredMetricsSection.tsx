@@ -58,7 +58,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, onChanged, onCrea
                       <Landmark size={11} strokeWidth={1.5} aria-hidden="true" />
                       {r.source_fund_name}
                     </span>
-                    <ComplianceStatusPill status={r.compliance_status} />
+                    {r.compliance_status !== "not_required_then" && <ComplianceStatusPill status={r.compliance_status} />}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5 break-words">
                     {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
@@ -81,7 +81,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, onChanged, onCrea
                         Vincular métrica
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setMarkingNa(r)}>
-                        No aplica
+                        Marcar como no aplica
                       </Button>
                     </>
                   )}

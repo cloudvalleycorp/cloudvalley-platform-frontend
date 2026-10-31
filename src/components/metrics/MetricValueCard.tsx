@@ -1,7 +1,8 @@
 import { memo, type ReactNode } from "react";
 import { Info, ArrowUp, ArrowDown } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
-import { formatMetricValue } from "@/lib/metrics";
+import { formatMetricUnit, formatNumber } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 
 type Props = {
   name: string;
@@ -20,6 +21,8 @@ type Props = {
   error?: string | null;
   change: number | null;
   sparkData: { v: number | null }[];
+  // Formato de numeración de la startup; sin configurar se lee como es-AR.
+  numberFormat?: NumberFormat | null;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -34,7 +37,9 @@ export const MetricValueCard = memo(function MetricValueCard({
   error,
   change,
   sparkData,
+  numberFormat = null,
 }: Props) {
+  const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
   return (
     <div className="border border-border rounded-lg bg-card p-5">
       <div className="flex items-start justify-between">
@@ -70,15 +75,18 @@ export const MetricValueCard = memo(function MetricValueCard({
           </div>
         ) : (
           <>
-            <div className="text-3xl font-medium tracking-tight">{formatMetricValue(current, unit)}</div>
-            {change != null && (
+            <div className="text-3xl font-medium tracking-tight">{current == null ? "Sin dato" : formatMetricUnit(current, unit, numberFormat, true)}</div>
+            {change != null && changeAbs === 0 && (
+              <div className="text-xs text-muted-foreground mt-1">Sin cambios vs mes anterior</div>
+            )}
+            {change != null && changeAbs !== 0 && (
               <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                 {change >= 0 ? (
                   <ArrowUp size={12} strokeWidth={1.5} aria-hidden="true" />
                 ) : (
                   <ArrowDown size={12} strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {Math.abs(change).toFixed(1)}% vs mes anterior
+                {formatNumber(changeAbs as number, numberFormat, 1)}% vs mes anterior
               </div>
             )}
           </>

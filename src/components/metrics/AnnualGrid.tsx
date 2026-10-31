@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import type { MetricDef, InputsMap } from "@/lib/metrics";
-import { formatMetricValue, formatValueByType, sourceLabel, sourceSettingsPath } from "@/lib/metrics";
+import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
+import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
+import { missingInputsFor } from "@/lib/metricInputs";
+import type { NumberFormat } from "@/lib/companySettings";
 import { evalFormula } from "@/lib/formulaEngine";
 import { toPeriodString } from "@/lib/metricPeriod";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
@@ -44,6 +47,8 @@ type Props = {
   // evaluate-metrics (ver useEvaluatedMetrics) — las 12 columnas del año en
   // un solo request (el máximo permitido por el backend es 12 períodos).
   companyId: string | null;
+  // Formato de numeración de la startup; sin configurar se lee como es-AR.
+  numberFormat?: NumberFormat | null;
 };
 
 const k = (y: number, m: number) => `${y}-${m}`;
@@ -62,6 +67,7 @@ export function AnnualGrid({
   onInfo,
   rawFieldValuesByPeriod = {},
   companyId,
+  numberFormat = null,
 }: Props) {
   // pending edits keyed `metric_id|month` -> raw string
   const [pending, setPending] = useState<Record<string, string>>({});
@@ -165,16 +171,22 @@ export function AnnualGrid({
     }
   };
 
+  const formatInput = (metricId: string, n: number): string => {
+    const d = inputDefById[metricId];
+    if (d?.value_type === "money" && !d.currency) return formatNumber(n, numberFormat);
+    return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null, currency: d?.currency ?? null });
+  };
+
   const cellValue = (metricId: string, month: number): { display: string; pending: boolean } => {
-    const valueType = inputDefById[metricId]?.value_type ?? null;
     const pendKey = `${metricId}|${month}`;
     const pendVal = pending[pendKey];
     if (pendVal !== undefined) {
-      return { display: pendVal === "" ? "—" : formatValueByType(Number(pendVal), valueType), pending: true };
+      const n = Number(pendVal);
+      return { display: pendVal === "" || isNaN(n) ? "—" : formatInput(metricId, n), pending: true };
     }
     const v = entries[metricId]?.[k(year, month)];
     return {
-      display: v === undefined ? "—" : formatValueByType(v, valueType),
+      display: v === undefined ? "—" : formatInput(metricId, v),
       pending: false,
     };
   };
@@ -199,27 +211,36 @@ export function AnnualGrid({
   // `entries` until commit).
   const calcGrid = useMemo(() => {
     const table: Record<string, (number | null)[]> = {};
+    // Un valor que llega aunque falte un dato que la métrica necesita ese mes es de un mes anterior.
+    const carried: Record<string, boolean[]> = {};
+    const allDefs = [...allInputDefs, ...allCalcDefs];
     for (const def of calcDefs) {
       const row: (number | null)[] = [];
+      const carriedRow: boolean[] = [];
       for (let month = 1; month <= 12; month++) {
         if (!def.formula_expression) {
           // Query-based (cambio de contrato 2026-08-10) — leído de
           // evaluate-metrics en vez de evaluado acá. Sin dato para ese mes
           // (o metric_id todavía sin pedir) renderiza "—", igual que un mes
           // sin cargar.
-          row.push(evaluatedValues[def.id]?.[toPeriodString(month, year)] ?? null);
+          const qv = evaluatedValues[def.id]?.[toPeriodString(month, year)] ?? null;
+          row.push(qv);
+          carriedRow.push(qv !== null && missingInputsFor(def, allDefs, inputsForMonth(month)).length > 0);
           continue;
         }
         const inputs = inputsForMonth(month);
         const rawFieldValues = rawFieldValuesByPeriod[toPeriodString(month, year)] ?? {};
         row.push(evalFormula(def.formula_expression, inputs, [], allCalcDefs, rawFieldValues));
+        carriedRow.push(false);
       }
       table[def.id] = row;
+      carried[def.id] = carriedRow;
     }
-    return table;
+    return { table, carried };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calcDefs, allCalcDefs, allInputDefs, entries, pending, year, rawFieldValuesByPeriod, evaluatedValues]);
 
+  const anyCarried = Object.values(calcGrid.carried).some((r) => r.some(Boolean));
   const pendingCount = Object.keys(pending).length;
 
   const save = async () => {
@@ -270,15 +291,20 @@ export function AnnualGrid({
         </div>
       </div>
 
-      <div className="border border-border rounded-lg bg-card overflow-x-auto">
-        <table className="w-full text-sm">
+      <div
+        role="region"
+        aria-label="Tabla anual de métricas"
+        tabIndex={0}
+        className="border border-border rounded-lg bg-card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
+      >
+        <table className="w-full min-w-max text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground border-b border-border">
               <th className="text-left font-normal px-4 py-3 sticky left-0 bg-card z-10 min-w-[220px]">
                 Métrica
               </th>
               {months.map((m, i) => (
-                <th key={i} className="text-right font-normal px-3 py-3 tabular-nums">
+                <th key={i} className="text-right font-normal px-3 py-3 tabular-nums min-w-[6.5rem]">
                   {m}
                 </th>
               ))}
@@ -366,7 +392,7 @@ export function AnnualGrid({
                         <td
                           key={month}
                           className={cn(
-                            "px-2 py-1 text-right tabular-nums w-20",
+                            "px-2 py-1 text-right tabular-nums min-w-[6.5rem]",
                             isPending && "border border-foreground"
                           )}
                         >
@@ -439,10 +465,22 @@ export function AnnualGrid({
                     </td>
                     {months.map((_, i) => {
                       const month = i + 1;
-                      const v = calcGrid[def.id][i];
+                      const v = calcGrid.table[def.id][i];
+                      const text = v === null ? "—" : formatMetricUnit(v, def.unit, numberFormat);
+                      const isCarried = calcGrid.carried[def.id]?.[i] === true;
                       return (
-                        <td key={month} className="px-2 py-2 text-right tabular-nums w-20 text-muted-foreground">
-                          {v === null ? "—" : formatMetricValue(v, def.unit)}
+                        <td key={month} className="px-2 py-2 text-right tabular-nums min-w-[6.5rem] text-muted-foreground">
+                          {isCarried ? (
+                            <span
+                              className="opacity-60 italic"
+                              aria-label={`${text}, arrastrado de un mes anterior`}
+                              title="Arrastrado: valor de un mes anterior, este mes no tiene todos los datos cargados"
+                            >
+                              {text}
+                            </span>
+                          ) : (
+                            text
+                          )}
                         </td>
                       );
                     })}
@@ -453,6 +491,12 @@ export function AnnualGrid({
           </tbody>
         </table>
       </div>
+
+      {anyCarried && (
+        <p className="text-xs text-muted-foreground mt-2">
+          Arrastrado: valor de un mes anterior, en tenue. Ese mes no tiene todos los datos cargados.
+        </p>
+      )}
 
       {pendingCount > 0 && (
         <div

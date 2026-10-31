@@ -2,7 +2,9 @@ import { useMemo } from "react";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { evalFormula, evalFormulaDetailed, type CalcDefLike } from "@/lib/formulaEngine";
-import { summarizeQuery } from "@/lib/querySpec";
+import { humanFormula, missingInputsFor } from "@/lib/metricInputs";
+import type { NumberFormat } from "@/lib/companySettings";
+import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
 import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
@@ -39,6 +41,9 @@ type Props = {
   // unavailable (the owner hasn't loaded that public input yet, or the
   // input itself isn't marked public even though the formula is).
   readOnly?: boolean;
+  // Lleva a la fila de una métrica de carga ("Cargar" en "Te falta cargar"). Sin esto no hay botón.
+  onLoadInput?: (m: MetricDef) => void;
+  numberFormat?: NumberFormat | null;
 };
 
 export function CalculatedMetricsGrid({
@@ -57,7 +62,10 @@ export function CalculatedMetricsGrid({
   privacy,
   onTogglePrivacy,
   readOnly,
+  onLoadInput,
+  numberFormat = null,
 }: Props) {
+  const allDefs = useMemo(() => [...inputDefs, ...metrics, ...(calcDefs as MetricDef[])], [inputDefs, metrics, calcDefs]);
   const inputNameByKey = Object.fromEntries(
     inputDefs.map((d) => [d.input_key!, d.name])
   );
@@ -167,6 +175,20 @@ export function CalculatedMetricsGrid({
     ]
   );
 
+  const missingMessageFor = (
+    m: MetricDef,
+    detailed: { missing: string[]; reason?: string }
+  ): React.ReactNode => {
+    if (detailed.missing.includes(QUERY_EVALUATING)) return "Calculando…";
+    if (readOnly) return "Métrica no disponible.";
+    const needed = missingInputsFor(m, allDefs, currentInputs);
+    if (needed.length > 0) {
+      return <MissingInputsNotice names={needed.map((d) => d.name)} onLoad={onLoadInput ? () => onLoadInput(needed[0]) : undefined} />;
+    }
+    if (detailed.missing.includes(QUERY_NO_DATA)) return detailed.reason ?? "Sin dato en este período.";
+    return `Falta cargar: ${detailed.missing.map((k) => inputNameByKey[k] ?? k.replace(/_/g, " ")).join(", ")}`;
+  };
+
   if (metrics.length === 0) return null;
 
   return (
@@ -178,7 +200,8 @@ export function CalculatedMetricsGrid({
             key={m.id}
             name={m.name}
             unit={m.unit}
-            subtitle={m.formula ?? (m.query ? summarizeQuery(m.query) : null)}
+            subtitle={humanFormula(m, allDefs) || null}
+            numberFormat={numberFormat}
             privacyToggle={
               onTogglePrivacy && (
                 <PrivacyToggle isPublic={privacy?.[m.id] ?? true} onChange={(next) => onTogglePrivacy(m.id, next)} />
@@ -187,23 +210,7 @@ export function CalculatedMetricsGrid({
             onInfo={() => onInfo(m)}
             current={detailed.value}
             missing={detailed.missing}
-            missingMessage={
-              detailed.missing.includes(QUERY_EVALUATING) ? (
-                "Calculando…"
-              ) : detailed.missing.includes(QUERY_NO_DATA) ? (
-                detailed.reason ?? "Sin datos suficientes para este período."
-              ) : readOnly ? (
-                "Métrica no disponible."
-              ) : (
-                <>
-                  Cargá{" "}
-                  <span className="text-foreground font-medium">
-                    {detailed.missing.map((k) => inputNameByKey[k] ?? k).join(" y ")}
-                  </span>{" "}
-                  para ver esta métrica.
-                </>
-              )
-            }
+            missingMessage={missingMessageFor(m, detailed)}
             error={detailed.error}
             change={change}
             sparkData={sparkData}

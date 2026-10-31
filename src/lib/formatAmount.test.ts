@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
+import { formatAmount, formatMetricUnit, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
 
 describe("formatAmount: un solo formateador con el formato de la startup", () => {
   it("formato es: punto de miles y coma decimal", () => {
@@ -41,5 +41,27 @@ describe("toPlainNumber: solo para corregir un valor existente (update-record re
     expect(toPlainNumber("1.234,5", "es")).toBeNull();
     expect(toPlainNumber("abc", "es")).toBeNull();
     expect(toPlainNumber("", "es")).toBeNull();
+  });
+});
+
+describe("formatMetricUnit: valores de métricas con el formato de la startup", () => {
+  it("compacto con coma decimal (es)", () => {
+    expect(formatMetricUnit(1_700_000, "USD", "es", true)).toBe("$1,7M");
+    expect(formatMetricUnit(155_000, "USD", "es", true)).toBe("$155,0k");
+    expect(formatMetricUnit(72, "%", "es", true)).toBe("72,0%");
+  });
+  it("completo con miles (es) y moneda como parte del valor", () => {
+    expect(formatMetricUnit(12_500, "USD", "es")).toBe("USD 12.500");
+    expect(formatMetricUnit(155_000, "USD", "es")).toBe("USD 155.000");
+    expect(formatMetricUnit(72, "%", "es")).toBe("72,0%");
+    expect(formatMetricUnit(1234, null, "es")).toBe("1.234");
+  });
+  it("formato en y sin formato configurado", () => {
+    expect(formatMetricUnit(1_700_000, "USD", "en", true)).toBe("$1.7M");
+    expect(formatMetricUnit(1234.5, null, null)).toBe("1.234,5");
+  });
+  it("otras unidades", () => {
+    expect(formatMetricUnit(3.456, "x", "es")).toBe("3,46x");
+    expect(formatMetricUnit(14.25, "meses", "es")).toBe("14,3 meses");
   });
 });
