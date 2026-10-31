@@ -27,7 +27,7 @@ type Props = {
   onUndone: () => Promise<boolean>;
 };
 
-const ACTION_LABEL: Record<HistoryEntry["action"], string> = { update: "Corregido", delete: "Eliminado", undo: "Deshecho" };
+const ACTION_LABEL: Record<HistoryEntry["action"], string> = { update: "Corregido", delete: "Eliminado", undo: "Deshecho", unknown: "Cambio" };
 const FALLBACK_NAME = "Un miembro del equipo";
 const NO_OWNER_REASON = "Solo el dueño puede deshacer";
 
@@ -51,19 +51,27 @@ export function RecordHistoryDialog({
   const [busy, setBusy] = useState(false);
   const [undoError, setUndoError] = useState<{ message: string; stale: boolean } | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  // Error de una recarga posterior a un deshacer: se muestra aparte y no pisa el resultado.
+  const [reloadError, setReloadError] = useState<string | null>(null);
   const runRef = useRef(0);
+  const busyRef = useRef(false);
 
   const fmt = useCallback((v: number) => formatAmount(v, { numberFormat, valueType, currency }), [numberFormat, valueType, currency]);
 
-  const load = useCallback(async () => {
+  // quiet = recarga después de un deshacer: mantiene la lista y el resultado a la vista y, si falla, avisa aparte.
+  const load = useCallback(async (quiet = false) => {
     const run = ++runRef.current;
     setLoadError(null);
-    setEntries(null);
+    setReloadError(null);
+    if (!quiet) setEntries(null);
     try {
       const list = await getRecordHistory(companyId, recordId);
       if (run === runRef.current) setEntries(list);
     } catch (err) {
-      if (run === runRef.current) setLoadError(err instanceof Error ? err.message : "No pudimos cargar el historial. Probá de nuevo en un momento.");
+      if (run !== runRef.current) return;
+      const message = err instanceof Error ? err.message : "No pudimos cargar el historial. Probá de nuevo en un momento.";
+      if (quiet) setReloadError(message);
+      else setLoadError(message);
     }
   }, [companyId, recordId]);
 
@@ -80,16 +88,18 @@ export function RecordHistoryDialog({
 
   const latest = entries && entries.length > 0 ? entries[0] : null;
   // Un deshacer no se deshace: solo la última entrada de tipo corrección o borrado.
-  const undoable = latest && latest.action !== "undo" && latest.previous_value !== null ? latest : null;
+  const undoable = latest && (latest.action === "update" || latest.action === "delete") && latest.previous_value !== null ? latest : null;
   const restoreText = undoable ? fmt(undoable.previous_value as number) : "";
 
   const confirmUndo = async () => {
-    if (!undoable || busy) return;
+    if (!undoable || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setUndoError(null);
     try {
       await undoRecordChange(companyId, undoable.audit_id);
     } catch (err) {
+      busyRef.current = false;
       setBusy(false);
       setConfirming(false);
       const status = (err as { status?: number | null }).status;
@@ -98,7 +108,7 @@ export function RecordHistoryDialog({
     }
     // El servidor ya confirmó: recién ahora se recarga el valor y se informa el resultado.
     const refreshed = await onUndone();
-    await load();
+    busyRef.current = false;
     setBusy(false);
     setConfirming(false);
     setResult(
@@ -106,6 +116,7 @@ export function RecordHistoryDialog({
         ? `Volviste el ${label} a ${restoreText}.`
         : "Se deshizo en el servidor, pero no pudimos actualizar la pantalla. Recargá la página para ver el valor.",
     );
+    await load(true);
   };
 
   const reloadAll = async () => {
@@ -141,8 +152,16 @@ export function RecordHistoryDialog({
                 const when = formatWhen(e.at, timezone, true);
                 return (
                   <li key={e.audit_id} className="py-3 first:pt-0">
-                    <p className="text-sm font-medium">{ACTION_LABEL[e.action]}</p>
-                    <p className="text-xs text-muted-foreground">{`Por ${who}${when ? `, ${when}` : ""}`}</p>
+                    <h3 className="text-sm font-medium">{ACTION_LABEL[e.action]}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {`Por ${who}`}
+                      {when ? (
+                        <>
+                          {", "}
+                          <time dateTime={e.at}>{when}</time>
+                        </>
+                      ) : null}
+                    </p>
                     <p className="mt-1 text-sm">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
                     <p className="text-sm">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
                     {e.reason && <p className="text-xs text-muted-foreground">{`Motivo: ${e.reason}`}</p>}
@@ -169,6 +188,14 @@ export function RecordHistoryDialog({
                   Recargar
                 </Button>
               )}
+            </div>
+          )}
+          {reloadError && (
+            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
+              <p className="text-sm">{`No pudimos actualizar el historial. ${reloadError}`}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void load(true)}>
+                Reintentar
+              </Button>
             </div>
           )}
           {result && (

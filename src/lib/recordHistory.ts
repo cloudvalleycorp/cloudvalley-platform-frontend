@@ -11,7 +11,8 @@ export const UNDO_RECORD_CHANGE_URL = `${API_BASE_URL}/undo-record-change`;
 
 export type HistoryEntry = {
   audit_id: string;
-  action: "update" | "delete" | "undo";
+  // "unknown" = una acción que este cliente no conoce: se muestra neutra y no se puede deshacer.
+  action: "update" | "delete" | "undo" | "unknown";
   at: string;
   by_user_id: string | null;
   reason: string | null;
@@ -56,7 +57,7 @@ function toNumberOrNull(v: unknown): number | null {
 }
 
 function toEntry(raw: Record<string, unknown>): HistoryEntry {
-  const action = raw.action === "delete" || raw.action === "undo" ? raw.action : "update";
+  const action = raw.action === "update" || raw.action === "delete" || raw.action === "undo" ? raw.action : "unknown";
   return {
     audit_id: String(raw.audit_id ?? ""),
     action,

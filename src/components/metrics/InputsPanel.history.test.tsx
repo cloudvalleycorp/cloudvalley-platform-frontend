@@ -59,11 +59,10 @@ describe("InputsPanel: origen e historial", () => {
     expect(String(spy.mock.calls[0][0])).toContain("record_id=rec-1");
   });
 
-  it("un pedido de historial (aviso Deshacer) abre el diálogo aunque el valor ya no esté", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ history: [] }), { status: 200 })));
-    const { update } = setup();
-    update({ values: {}, recordIds: {}, historyRequest: { n: 1, key: "cac", recordId: "rec-9", currency: "USD" } });
-    expect(await screen.findByText("Este valor no tiene cambios")).toBeInTheDocument();
+  it("con varias monedas no promete un historial ni una corrección que no existen", () => {
+    setup({ values: {}, valuesByCurrency: { cac: { USD: 10, ARS: 2000 } } });
+    expect(screen.getByText("Este valor tiene más de una moneda. Todavía no se puede corregir desde acá.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ver historial|Corregir/ })).toBeNull();
   });
 
   it("sin companyId no ofrece historial", () => {

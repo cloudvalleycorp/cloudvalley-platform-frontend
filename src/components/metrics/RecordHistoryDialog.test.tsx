@@ -136,4 +136,48 @@ describe("RecordHistoryDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(screen.getByText(/Volvés el CAC de oct 2026 a USD 900\./)).toBeInTheDocument();
   });
+
+  it("cada entrada lleva un encabezado y la fecha en un elemento time", async () => {
+    mockFetch(() => json(200, { history: [update] }));
+    setup();
+    await screen.findByText(/Mario/);
+    expect(screen.getByRole("heading", { level: 3, name: "Corregido" })).toBeInTheDocument();
+    expect(document.querySelector("time")?.getAttribute("datetime")).toBe(update.at);
+  });
+
+  it("una acción desconocida se muestra neutra y no se puede deshacer", async () => {
+    mockFetch(() => json(200, { history: [{ ...update, action: "merge" }] }));
+    setup();
+    expect(await screen.findByRole("heading", { level: 3, name: "Cambio" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
+  it("el doble clic en confirmar manda un solo deshacer", async () => {
+    const spy = mockFetch((url) => (url.includes("undo-record-change") ? json(200, { record_id: "r1", audit_id: "x", notes: [] }) : json(200, { history: [update] })));
+    setup();
+    await screen.findByText(/Mario/);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    const confirm = screen.getByRole("button", { name: "Volver al valor anterior" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await screen.findByText(/Volviste/);
+    expect(spy.mock.calls.filter(([u]) => String(u).includes("undo-record-change"))).toHaveLength(1);
+  });
+
+  it("si falla la recarga tras un deshacer exitoso se mantiene el resultado y el error va aparte con Reintentar, sin Cargando", async () => {
+    let historyCalls = 0;
+    mockFetch((url) => {
+      if (url.includes("undo-record-change")) return json(200, { record_id: "r1", audit_id: "x", notes: [] });
+      return ++historyCalls === 1 ? json(200, { history: [update] }) : json(500, {});
+    });
+    setup();
+    await screen.findByText(/Mario/);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Volver al valor anterior" }));
+    expect(await screen.findByText(/Volviste el CAC de oct 2026 a USD 1\.000/)).toBeInTheDocument();
+    expect(await screen.findByText(/No pudimos actualizar el historial/)).toBeInTheDocument();
+    expect(screen.getByText(/Volviste/)).toBeInTheDocument();
+    expect(screen.queryByText(/Cargando/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
 });
