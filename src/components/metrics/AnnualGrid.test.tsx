@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AnnualGrid } from "@/components/metrics/AnnualGrid";
 import type { MetricDef } from "@/lib/metrics";
 
-const evalState = vi.hoisted(() => ({ loading: false }));
+const evalState = vi.hoisted(() => ({ loading: false, error: false, retry: vi.fn() }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
   useEvaluatedMetrics: () => ({
     values: evalState.loading
@@ -16,6 +16,8 @@ vi.mock("@/hooks/useEvaluatedMetrics", () => ({
         },
     skipped: [],
     loading: evalState.loading,
+    error: evalState.error,
+    retry: evalState.retry,
   }),
 }));
 
@@ -61,18 +63,21 @@ const varcac = def({
 });
 const margen = def({ id: "margen", name: "Margen", metric_type: "calculated", unit: "%", query: { type: "metric_ref", metric_id: "m_cac" } });
 
-function renderGrid(loading = false) {
+type GridExtra = { currencies?: Record<string, Record<string, string | null>>; valuesByCurrency?: Record<string, Record<string, Record<string, number>>>; entries?: Record<string, Record<string, number>>; inputs?: MetricDef[] };
+function renderGrid(loading = false, extra: GridExtra = {}) {
   evalState.loading = loading;
   render(
     <MemoryRouter>
       <AnnualGrid
         year={2026}
         onYearChange={() => {}}
-        inputDefs={[revenue, cac]}
+        inputDefs={extra.inputs ?? [revenue, cac]}
         calcDefs={[mrr, margen, varcac]}
-        allInputDefs={[revenue, cac]}
+        allInputDefs={extra.inputs ?? [revenue, cac]}
         allCalcDefs={[mrr, margen, varcac]}
-        entries={{ m_rev: { "2026-1": 155000, "2026-2": 155000 }, m_cac: { "2026-1": 12500, "2026-2": 12500, "2026-3": 12500 } }}
+        entries={extra.entries ?? { m_rev: { "2026-1": 155000, "2026-2": 155000 }, m_cac: { "2026-1": 12500, "2026-2": 12500, "2026-3": 12500 } }}
+        currencies={extra.currencies}
+        valuesByCurrency={extra.valuesByCurrency}
         onSaveBatch={async () => []}
         privacy={{}}
         onInfo={() => {}}
@@ -96,8 +101,8 @@ describe("AnnualGrid: un solo formato y valores arrastrados", () => {
     }
     const cacRow = screen.getByText("CAC").closest("tr") as HTMLElement;
     const mrrRow = screen.getByText("MRR").closest("tr") as HTMLElement;
-    expect(within(cacRow).getByText("· USD")).toBeInTheDocument();
-    expect(within(mrrRow).getByText("· USD")).toBeInTheDocument();
+    expect(within(cacRow).getByText("USD")).toBeInTheDocument();
+    expect(within(mrrRow).getByText("USD")).toBeInTheDocument();
   });
 
   it("un valor calculado de un mes en que falta un dato necesario se marca como arrastrado, con texto para lector de pantalla", () => {
@@ -139,5 +144,82 @@ describe("AnnualGrid: un solo formato y valores arrastrados", () => {
     renderGrid();
     expect(screen.getByRole("button", { name: "Año anterior" })).toHaveClass("h-11", "w-11");
     expect(screen.getByRole("button", { name: "Año siguiente" })).toHaveClass("h-11", "w-11");
+  });
+});
+
+describe("AnnualGrid: moneda por valor", () => {
+  const cacRow = () => screen.getByText("CAC").closest("tr") as HTMLElement;
+  const cells = (row: HTMLElement) => Array.from(row.querySelectorAll("td")).slice(1).map((c) => c.textContent ?? "");
+
+  it("una fila de una sola moneda no repite el código en ninguna celda", () => {
+    renderGrid(false, { currencies: { "2026-01": { cac: "USD" }, "2026-02": { cac: "USD" } } });
+    expect(cells(cacRow()).join("|")).not.toMatch(/USD/);
+  });
+
+  it("un mes en otra moneda lleva su código; los demás no", () => {
+    renderGrid(false, { currencies: { "2026-01": { cac: "USD" }, "2026-02": { cac: "EUR" } } });
+    const c = cells(cacRow());
+    expect(c[0]).toBe("12.500");
+    expect(c[1]).toBe("EUR 12.500");
+    expect(within(cacRow()).getByRole("button", { name: "CAC, EUR 12.500" })).toBeInTheDocument();
+  });
+
+  it("un mes con varias monedas muestra todas separadas por ' / ', sin elegir ni sumar, y no se edita", () => {
+    renderGrid(false, { valuesByCurrency: { "2026-03": { cac: { USD: 100, ARS: 90000 } } } });
+    const march = cells(cacRow())[2];
+    expect(march).toBe("USD 100 / ARS 90.000");
+    expect(within(cacRow()).getByLabelText("CAC, USD 100 / ARS 90.000")).toBeInTheDocument();
+    expect(within(cacRow()).queryByRole("button", { name: /USD 100/ })).toBeNull();
+  });
+
+  it("un valor cargado sin moneda en una fila con moneda lo dice", () => {
+    renderGrid(false, { currencies: { "2026-02": { cac: null } } });
+    expect(cells(cacRow())[1]).toBe("12.500 sin moneda");
+  });
+
+  it("sin datos de moneda por valor, la fila toma la moneda de su definición y ninguna celda dice 'sin moneda'", () => {
+    renderGrid();
+    expect(within(cacRow()).getByText("USD")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/sin moneda/i);
+  });
+
+  it("'Sin moneda' en la fila solo si ni la definición ni los valores declaran una", () => {
+    const sinMoneda = def({ id: "m_x", name: "Gasto", input_key: "gasto" });
+    renderGrid(false, { inputs: [sinMoneda], entries: { m_x: { "2026-1": 5 } } });
+    expect(within(screen.getByText("Gasto").closest("tr") as HTMLElement).getByText("Sin moneda")).toBeInTheDocument();
+  });
+
+  it("el sufijo de moneda va pegado al nombre, sin partirse solo en otra línea", () => {
+    const largo = def({ id: "m_l", name: "MRR Perdido (Churn) de clientes empresa con contrato anual", input_key: "churn", currency: "USD" });
+    renderGrid(false, { inputs: [largo], entries: {} });
+    const row = screen.getByText(/MRR Perdido/).closest("tr") as HTMLElement;
+    const suffix = within(row).getByText("USD", { selector: "span.whitespace-nowrap" });
+    expect(suffix.textContent?.startsWith(" ")).toBe(true);
+    expect(suffix.textContent).not.toMatch(/·/);
+    expect(suffix.parentElement?.textContent).toMatch(/anual USD$/);
+  });
+});
+
+describe("AnnualGrid: error al calcular", () => {
+  it("muestra una línea con Reintentar de 44 px que vuelve a pedir las métricas", () => {
+    evalState.error = true;
+    evalState.retry.mockClear();
+    renderGrid();
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos calcular las métricas.");
+    const btn = screen.getByRole("button", { name: "Reintentar" });
+    expect(btn).toHaveClass("min-h-11");
+    fireEvent.click(btn);
+    expect(evalState.retry).toHaveBeenCalledTimes(1);
+    evalState.error = false;
+  });
+
+  it("sin error no hay aviso", () => {
+    renderGrid();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("la región con scroll deja espacio para la columna fija al enfocar con teclado", () => {
+    renderGrid();
+    expect(screen.getByRole("region", { name: /tabla anual/i })).toHaveClass("scroll-pl-[180px]");
   });
 });

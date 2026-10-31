@@ -7,6 +7,15 @@
 // métrica de carga) no aporta referencias, así que acá no se sabe qué le falta:
 // nunca se marca "arrastrada" ni dice "te falta cargar". Lo honesto en ese caso
 // es el estado por defecto de la interfaz, "Sin dato en este período.".
+// Ejemplo: MRR y ARR (acumulados de campos crudos) repiten el último valor en meses
+// sin datos y no se pueden marcar "arrastrado". Pendiente de backend: evaluate-metrics
+// debería indicar por período si hay datos de origen (`has_source_data`). No se intenta
+// con heurísticas: darían falsos positivos.
+//
+// Limitaciones de `period_offset`: la grilla anual solo resuelve el período desplazado
+// dentro del mismo año (en enero, un offset -1 cae en diciembre del año anterior: no se
+// puede comprobar y no se marca); las tarjetas mensuales solo resuelven el offset -1
+// (mes anterior); cualquier otro offset no se marca.
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { requiredInputs } from "@/lib/formulaEngine";
 import { summarizeQuery, type QuerySpec } from "@/lib/querySpec";

@@ -66,7 +66,7 @@ export function useEvaluatedMetrics(
   const idsKey = [...ids].sort().join(",");
   const periodKeyStr = periodSpec ? ("period" in periodSpec ? periodSpec.period : `${periodSpec.period_from}:${periodSpec.period_to}`) : null;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["evaluate-metrics", companyId, idsKey, periodKeyStr, scenario] as const,
     queryFn: () => fetchEvaluatedMetrics(companyId!, ids, periodSpec!, scenario),
     enabled: !!companyId && ids.length > 0 && !!periodSpec,
@@ -78,5 +78,7 @@ export function useEvaluatedMetrics(
     metricMetadata: data?.metric_metadata ?? {},
     valuesActual: data?.values_actual,
     loading: isLoading,
+    error: isError,
+    retry: () => void refetch(),
   };
 }

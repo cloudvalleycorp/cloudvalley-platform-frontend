@@ -50,6 +50,10 @@ type Props = {
   companyId: string | null;
   // Formato de numeración de la startup; sin configurar se lee como es-AR.
   numberFormat?: NumberFormat | null;
+  // currencies[período][input_key]: moneda del valor (null = el valor se cargó sin moneda); sin la clave, no hay dato de moneda.
+  currencies?: Record<string, Record<string, string | null>>;
+  // valuesByCurrency[período][input_key][moneda] cuando el mes tiene valores en 2 o más monedas.
+  valuesByCurrency?: Record<string, Record<string, Record<string, number>>>;
 };
 
 const k = (y: number, m: number) => `${y}-${m}`;
@@ -69,6 +73,8 @@ export function AnnualGrid({
   rawFieldValuesByPeriod = {},
   companyId,
   numberFormat = null,
+  currencies = {},
+  valuesByCurrency = {},
 }: Props) {
   // pending edits keyed `metric_id|month` -> raw string
   const [pending, setPending] = useState<Record<string, string>>({});
@@ -178,23 +184,60 @@ export function AnnualGrid({
     if (d?.value_type === "money") return formatNumber(n, numberFormat);
     return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null });
   };
-  const inputSuffix = (d: MetricDef): string | null => (d.value_type === "money" ? (d.currency ?? "Sin moneda") : d.unit);
+  const inputSuffix = (d: MetricDef): string | null => rowSuffix(d);
   const calcCell = (v: number, unit: string | null): string =>
     unit === "USD" ? formatNumber(v, numberFormat) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
   const calcSuffix = (unit: string | null): string | null => (unit === "USD" || unit === "meses" ? unit : null);
 
-  const cellValue = (metricId: string, month: number): { display: string; pending: boolean } => {
+  // Moneda de la fila: la declarada en la definición (currency, o una unidad que es un código de moneda).
+  const rowCurrency = (d: MetricDef | undefined): string | null =>
+    d?.currency ?? (d?.unit && /^[A-Z]{3}$/.test(d.unit) ? d.unit : null);
+
+  const cellValue = (
+    metricId: string,
+    month: number
+  ): { display: string; pending: boolean; multi: boolean; annotated: boolean } => {
     const pendKey = `${metricId}|${month}`;
     const pendVal = pending[pendKey];
     if (pendVal !== undefined) {
       const n = Number(pendVal);
-      return { display: pendVal === "" || isNaN(n) ? "—" : formatInput(metricId, n), pending: true };
+      return { display: pendVal === "" || isNaN(n) ? "—" : formatInput(metricId, n), pending: true, multi: false, annotated: false };
     }
+    const def = inputDefById[metricId];
+    const key = def?.input_key ?? "";
+    const period = toPeriodString(month, year);
     const v = entries[metricId]?.[k(year, month)];
+    if (def?.value_type === "money") {
+      // Varias monedas en el mes: todas con su código, nunca se elige una ni se suman.
+      const multi = valuesByCurrency[period]?.[key];
+      if (multi && Object.keys(multi).length > 1) {
+        const text = Object.entries(multi)
+          .map(([cur, n]) => `${cur} ${formatNumber(n, numberFormat)}`)
+          .join(" / ");
+        return { display: text, pending: false, multi: true, annotated: true };
+      }
+      if (v !== undefined && currencies[period] && key in currencies[period]) {
+        const cur = currencies[period][key];
+        const base = formatInput(metricId, v);
+        if (cur === null) return { display: `${base} sin moneda`, pending: false, multi: false, annotated: rowCurrency(def) !== null };
+        if (cur !== rowCurrency(def)) return { display: `${cur} ${base}`, pending: false, multi: false, annotated: true };
+      }
+    }
     return {
       display: v === undefined ? "—" : formatInput(metricId, v),
       pending: false,
+      multi: false,
+      annotated: false,
     };
+  };
+  // "Sin moneda" en la fila solo si ni la definición ni algún valor del año declaran una.
+  const rowSuffix = (d: MetricDef): string | null => {
+    if (d.value_type !== "money") return d.unit;
+    const declared = rowCurrency(d);
+    if (declared) return declared;
+    const key = d.input_key ?? "";
+    const anyValueCurrency = Object.entries(currencies).some(([p, byKey]) => p.startsWith(`${year}-`) && !!byKey[key]);
+    return anyValueCurrency ? null : "Sin moneda";
   };
 
   // Métricas query-based (sin formula_expression) — el cálculo lo hace el
@@ -204,7 +247,7 @@ export function AnnualGrid({
     () => calcDefs.filter((d) => d.query && !d.formula_expression).map((d) => d.id),
     [calcDefs]
   );
-  const { values: evaluatedValues, loading: evaluating } = useEvaluatedMetrics(
+  const { values: evaluatedValues, loading: evaluating, error: evaluationError, retry: retryEvaluation } = useEvaluatedMetrics(
     companyId,
     queryCalcIds,
     queryCalcIds.length > 0 ? { period_from: toPeriodString(1, year), period_to: toPeriodString(12, year) } : null
@@ -297,10 +340,19 @@ export function AnnualGrid({
         </div>
       </div>
 
+      {evaluationError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 mb-3 text-sm text-destructive-dark">
+          <span>No pudimos calcular las métricas.</span>
+          <Button variant="outline" size="sm" className="min-h-11" onClick={retryEvaluation}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+
       <ScrollHint
         label="Tabla anual de métricas"
         className="border border-border rounded-lg bg-card"
-        scrollClassName="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
+        scrollClassName="scroll-pl-[180px] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
       >
         <table className="w-full text-sm">
           <thead>
@@ -336,8 +388,10 @@ export function AnnualGrid({
                             onChange={(next) => onTogglePrivacy(def.id, next)}
                           />
                         )}
-                        <span className="text-sm">{def.name}</span>
-                        {inputSuffix(def) && <span className="text-xs text-muted-foreground">· {inputSuffix(def)}</span>}
+                        <span className="text-sm">
+                          {def.name}
+                          {inputSuffix(def) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{inputSuffix(def)}</span>}
+                        </span>
                         {syncedFrom ? (
                           settingsPath ? (
                             <Link
@@ -390,7 +444,7 @@ export function AnnualGrid({
                       const isEditing = !syncedFrom && editing?.metricId === def.id && editing?.month === month;
                       const pendKey = `${def.id}|${month}`;
                       const isPending = !syncedFrom && pending[pendKey] !== undefined;
-                      const { display } = cellValue(def.id, month);
+                      const { display, multi, annotated } = cellValue(def.id, month);
                       return (
                         <td
                           key={month}
@@ -401,6 +455,14 @@ export function AnnualGrid({
                         >
                           {syncedFrom ? (
                             <span className={cn("block px-1.5 py-1 text-muted-foreground", display === "—" && "text-tertiary")}>
+                              {display}
+                            </span>
+                          ) : multi ? (
+                            <span
+                              className="block px-1.5 py-1 text-muted-foreground"
+                              title="Este mes tiene valores en varias monedas. Corregilos desde la vista mensual."
+                              aria-label={`${def.name}, ${display}`}
+                            >
                               {display}
                             </span>
                           ) : isEditing ? (
@@ -422,7 +484,7 @@ export function AnnualGrid({
                                 "w-full text-right px-1.5 py-1 rounded-sm hover:bg-surface transition-all inline-flex items-center justify-end gap-1",
                                 display === "—" && "text-tertiary"
                               )}
-                              aria-label={isPending ? `${display}, cambio sin guardar` : undefined}
+                              aria-label={isPending ? `${display}, cambio sin guardar` : annotated ? `${def.name}, ${display}` : undefined}
                             >
                               {display}
                               {isPending && (
@@ -456,8 +518,10 @@ export function AnnualGrid({
                             onChange={(next) => onTogglePrivacy(def.id, next)}
                           />
                         )}
-                        <span className="text-sm">{def.name}</span>
-                        {calcSuffix(def.unit) && <span className="text-xs text-muted-foreground">· {calcSuffix(def.unit)}</span>}
+                        <span className="text-sm">
+                          {def.name}
+                          {calcSuffix(def.unit) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit)}</span>}
+                        </span>
                         <button
                           onClick={() => onInfo(def)}
                           className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"
