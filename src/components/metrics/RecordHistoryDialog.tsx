@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { LoadingState } from "@/components/LoadingState";
+import { formatAmount } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
+import { getRecordHistory, undoRecordChange, formatWhen, type HistoryEntry } from "@/lib/recordHistory";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  companyId: string;
+  recordId: string;
+  /** Cómo se nombra el valor en las frases ("CAC de oct 2026"). */
+  label: string;
+  numberFormat: NumberFormat | null;
+  valueType?: string | null;
+  currency?: string | null;
+  /** Huso de la empresa; sin configurar se usa el del navegador. */
+  timezone: string | null;
+  /** Solo el dueño o un admin deshace; el backend es la autoridad. */
+  canUndo: boolean;
+  /** Nombre del miembro a partir de su id; null si no se pudo resolver. Nunca se muestra un id. */
+  memberName: (userId: string | null) => string | null;
+  /** Vuelve a pedir los valores al servidor; false si falló. */
+  onUndone: () => Promise<boolean>;
+};
+
+const ACTION_LABEL: Record<HistoryEntry["action"], string> = { update: "Corregido", delete: "Eliminado", undo: "Deshecho" };
+const FALLBACK_NAME = "Un miembro del equipo";
+const NO_OWNER_REASON = "Solo el dueño puede deshacer";
+
+export function RecordHistoryDialog({
+  open,
+  onOpenChange,
+  companyId,
+  recordId,
+  label,
+  numberFormat,
+  valueType,
+  currency,
+  timezone,
+  canUndo,
+  memberName,
+  onUndone,
+}: Props) {
+  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [undoError, setUndoError] = useState<{ message: string; stale: boolean } | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const runRef = useRef(0);
+
+  const fmt = useCallback((v: number) => formatAmount(v, { numberFormat, valueType, currency }), [numberFormat, valueType, currency]);
+
+  const load = useCallback(async () => {
+    const run = ++runRef.current;
+    setLoadError(null);
+    setEntries(null);
+    try {
+      const list = await getRecordHistory(companyId, recordId);
+      if (run === runRef.current) setEntries(list);
+    } catch (err) {
+      if (run === runRef.current) setLoadError(err instanceof Error ? err.message : "No pudimos cargar el historial. Probá de nuevo en un momento.");
+    }
+  }, [companyId, recordId]);
+
+  useEffect(() => {
+    if (!open) return;
+    setConfirming(false);
+    setUndoError(null);
+    setResult(null);
+    void load();
+    return () => {
+      runRef.current += 1;
+    };
+  }, [open, load]);
+
+  const latest = entries && entries.length > 0 ? entries[0] : null;
+  // Un deshacer no se deshace: solo la última entrada de tipo corrección o borrado.
+  const undoable = latest && latest.action !== "undo" && latest.previous_value !== null ? latest : null;
+  const restoreText = undoable ? fmt(undoable.previous_value as number) : "";
+
+  const confirmUndo = async () => {
+    if (!undoable || busy) return;
+    setBusy(true);
+    setUndoError(null);
+    try {
+      await undoRecordChange(companyId, undoable.audit_id);
+    } catch (err) {
+      setBusy(false);
+      setConfirming(false);
+      const status = (err as { status?: number | null }).status;
+      setUndoError({ message: err instanceof Error ? err.message : "No pudimos deshacer el cambio. Probá de nuevo.", stale: status === 409 || status === 404 });
+      return;
+    }
+    // El servidor ya confirmó: recién ahora se recarga el valor y se informa el resultado.
+    const refreshed = await onUndone();
+    await load();
+    setBusy(false);
+    setConfirming(false);
+    setResult(
+      refreshed
+        ? `Volviste el ${label} a ${restoreText}.`
+        : "Se deshizo en el servidor, pero no pudimos actualizar la pantalla. Recargá la página para ver el valor.",
+    );
+  };
+
+  const reloadAll = async () => {
+    setUndoError(null);
+    await onUndone();
+    await load();
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
+        <DialogContent className="max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:overflow-y-auto sm:max-h-[85vh] sm:overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{`Historial de ${label}`}</DialogTitle>
+            <DialogDescription>Cada cambio de este valor, del más nuevo al más viejo.</DialogDescription>
+          </DialogHeader>
+
+          {loadError ? (
+            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
+              <p className="text-sm">{loadError}</p>
+              <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void load()}>
+                Reintentar
+              </Button>
+            </div>
+          ) : entries === null ? (
+            <LoadingState variant="inline" label="Cargando el historial…" />
+          ) : entries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Este valor no tiene cambios</p>
+          ) : (
+            <ol className="divide-y divide-border">
+              {entries.map((e) => {
+                const who = memberName(e.by_user_id) ?? FALLBACK_NAME;
+                const when = formatWhen(e.at, timezone, true);
+                return (
+                  <li key={e.audit_id} className="py-3 first:pt-0">
+                    <p className="text-sm font-medium">{ACTION_LABEL[e.action]}</p>
+                    <p className="text-xs text-muted-foreground">{`Por ${who}${when ? `, ${when}` : ""}`}</p>
+                    <p className="mt-1 text-sm">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
+                    <p className="text-sm">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
+                    {e.reason && <p className="text-xs text-muted-foreground">{`Motivo: ${e.reason}`}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {undoable && (
+            <div className="flex flex-col gap-1">
+              <Button type="button" variant="outline" className="min-h-11 self-start" disabled={!canUndo || busy} onClick={() => setConfirming(true)}>
+                Deshacer
+              </Button>
+              {!canUndo && <p className="text-xs text-muted-foreground">{NO_OWNER_REASON}</p>}
+            </div>
+          )}
+
+          {undoError && (
+            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
+              <p className="text-sm">{undoError.message}</p>
+              {undoError.stale && (
+                <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void reloadAll()}>
+                  Recargar
+                </Button>
+              )}
+            </div>
+          )}
+          {result && (
+            <p role="status" className="text-sm text-success-dark">
+              {result}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+      <ConfirmationDialog
+        open={confirming}
+        onOpenChange={(o) => !busy && setConfirming(o)}
+        title={`Deshacer el último cambio de ${label}`}
+        description={`Volvés el ${label} a ${restoreText}. Los reportes ya compartidos no cambian.`}
+        confirmLabel="Volver al valor anterior"
+        busy={busy}
+        onConfirm={() => void confirmUndo()}
+      />
+    </>
+  );
+}
