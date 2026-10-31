@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SUBMIT_FINANCIAL_RECORD_URL, SUPPORTED_CURRENCIES, submitRecordText } from "@/lib/financialData";
+
+function mockFetch(status: number, body: unknown) {
+  const f = vi.fn().mockResolvedValue({ ok: status >= 200 && status < 300, status, json: async () => body });
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+afterEach(() => vi.unstubAllGlobals());
+
+const base = { companyId: "c1", period: "2026-01", inputKey: "cac" };
+const ok = { import_log_id: "l", period: "2026-01", rows_processed: 1, rows_rejected: 0, row_errors: [], warnings: [] };
+
+describe("submitRecordText", () => {
+  it("manda el monto como texto tal cual y la moneda", async () => {
+    const f = mockFetch(200, ok);
+    const out = await submitRecordText({ ...base, text: "1.234,56", currency: "USD" });
+    expect(out).toEqual({ status: "saved", currencyMissing: false });
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe(SUBMIT_FINANCIAL_RECORD_URL);
+    expect(JSON.parse(init.body)).toEqual({ company_id: "c1", period: "2026-01", currency: "USD", cac: "1.234,56" });
+  });
+  it("sin moneda no manda currency y avisa que quedó sin moneda", async () => {
+    const f = mockFetch(200, { ...ok, warnings: [{ field: "cac", reason: "currency_missing" }] });
+    const out = await submitRecordText({ ...base, text: "500", currency: null });
+    expect(JSON.parse(f.mock.calls[0][1].body)).not.toHaveProperty("currency");
+    expect(out).toEqual({ status: "saved", currencyMissing: true });
+  });
+  it("ambiguous devuelve las dos lecturas y no cuenta como guardado", async () => {
+    mockFetch(200, { ...ok, rows_processed: 0, rows_rejected: 1, row_errors: [{ field: "cac", reason: "ambiguous", candidates: ["1.234", "1234"] }] });
+    expect(await submitRecordText({ ...base, text: "1.234", currency: "USD" })).toEqual({ status: "ambiguous", candidates: ["1.234", "1234"] });
+  });
+  it("value_exists devuelve el id y el valor existente", async () => {
+    mockFetch(200, { ...ok, rows_processed: 0, rows_rejected: 1, row_errors: [{ field: "cac", reason: "value_exists", record_id: "r9", existing_value: 100 }] });
+    expect(await submitRecordText({ ...base, text: "200", currency: "USD" })).toEqual({ status: "exists", recordId: "r9", existingValue: 100 });
+  });
+  it("invalid se dice con palabras, sin el código", async () => {
+    mockFetch(200, { ...ok, rows_processed: 0, rows_rejected: 1, row_errors: [{ field: "cac", reason: "invalid" }] });
+    const out = await submitRecordText({ ...base, text: "abc", currency: "USD" });
+    expect(out.status).toBe("error");
+    expect((out as { message: string }).message).not.toMatch(/invalid/);
+  });
+  it("un 400 muestra el message del servidor, nunca el código", async () => {
+    mockFetch(400, { error: "invalid_currency", message: "La moneda no es válida." });
+    expect(await submitRecordText({ ...base, text: "5", currency: "XXX" })).toEqual({ status: "error", message: "La moneda no es válida." });
+  });
+  it("un 403 explica que no tiene permiso", async () => {
+    mockFetch(403, {});
+    const out = await submitRecordText({ ...base, text: "5", currency: "USD" });
+    expect(out.status).toBe("forbidden");
+  });
+  it("un fallo de red es un error recuperable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("x")));
+    expect((await submitRecordText({ ...base, text: "5", currency: "USD" })).status).toBe("error");
+  });
+  it("las monedas soportadas son las del servidor", () => {
+    expect([...SUPPORTED_CURRENCIES]).toEqual(["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"]);
+  });
+});

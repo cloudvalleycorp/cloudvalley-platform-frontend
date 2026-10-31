@@ -59,7 +59,16 @@ export type ValueType = "money" | "count" | "percentage";
 // row/period are present on sync-sheets' row_errors (pinpoint which sheet
 // row and which period a rejected value came from) — absent on
 // submit-record's, which is always a single period the caller already knows.
-export type RowError = { field: string; reason: string; row?: number; period?: string };
+// candidates / record_id / existing_value los manda submit-record para "ambiguous" y "value_exists".
+export type RowError = {
+  field: string;
+  reason: string;
+  row?: number;
+  period?: string;
+  candidates?: string[];
+  record_id?: string;
+  existing_value?: number;
+};
 
 // A bulk sync (sheets, and eventually other integrations) commonly rejects
 // every row for the SAME reason (one bad column format, one missing
@@ -90,7 +99,77 @@ export type SubmitFinancialRecordResponse = {
   rows_processed: number;
   rows_rejected: number;
   row_errors: RowError[];
+  // "currency_missing": una métrica de dinero se guardó sin moneda (queda "sin moneda", nunca USD).
+  warnings?: { field: string; reason: string }[];
 };
+
+// Monedas que acepta el servidor (submit-record).
+export const SUPPORTED_CURRENCIES = ["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"] as const;
+export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
+
+// Las funciones del backend responden { error: <código>, message: <español llano> }: se muestra `message`, nunca el código.
+function serverMessage(data: unknown, fallback: string): string {
+  const d = data as { error?: unknown; message?: unknown } | null | undefined;
+  if (typeof d?.message === "string" && d.message.trim()) return d.message;
+  if (typeof d?.error === "string" && /\s/.test(d.error.trim())) return d.error;
+  return fallback;
+}
+
+export type SubmitTextOutcome =
+  | { status: "saved"; currencyMissing: boolean }
+  | { status: "ambiguous"; candidates: string[] }
+  | { status: "exists"; recordId: string | null; existingValue: number | null }
+  | { status: "forbidden"; message: string }
+  | { status: "error"; message: string };
+
+/**
+ * Carga un valor con submit-record. El monto viaja como texto tal cual se escribió: el servidor es el único
+ * parser y usa el formato de numeración de la startup. Devuelve el resultado del campo sin avisar nada en pantalla.
+ */
+export async function submitRecordText(args: {
+  companyId: string;
+  period: string;
+  inputKey: string;
+  text: string;
+  currency: string | null;
+}): Promise<SubmitTextOutcome> {
+  const fallback = "No pudimos guardar el valor. Probá de nuevo.";
+  let res: Response;
+  try {
+    res = await fetch(SUBMIT_FINANCIAL_RECORD_URL, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        company_id: args.companyId,
+        period: args.period,
+        ...(args.currency ? { currency: args.currency } : {}),
+        [args.inputKey]: args.text,
+      }),
+    });
+  } catch {
+    return { status: "error", message: "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo." };
+  }
+  if (res.status === 401) {
+    window.location.assign("/login");
+    return { status: "error", message: "Tu sesión terminó. Iniciá sesión de nuevo." };
+  }
+  if (res.status === 403) return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { status: "error", message: serverMessage(data, fallback) };
+  const body = data as SubmitFinancialRecordResponse;
+  const err = (body.row_errors ?? []).find((e) => e.field === args.inputKey) ?? (body.row_errors ?? [])[0];
+  if (err) {
+    if (err.reason === "ambiguous" && Array.isArray(err.candidates) && err.candidates.length > 0) {
+      return { status: "ambiguous", candidates: err.candidates };
+    }
+    if (err.reason === "value_exists") {
+      return { status: "exists", recordId: err.record_id ?? null, existingValue: err.existing_value ?? null };
+    }
+    return { status: "error", message: "No pudimos leer ese valor. Revisá cómo lo escribiste y probá de nuevo." };
+  }
+  return { status: "saved", currencyMissing: (body.warnings ?? []).some((w) => w.reason === "currency_missing") };
+}
 
 export type ReportStatusEntry = {
   company_id: string;

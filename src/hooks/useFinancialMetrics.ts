@@ -9,6 +9,8 @@ import {
   UPDATE_FINANCIAL_METRIC_PRIVACY_URL,
   LIST_FINANCIAL_IMPORT_LOG_URL,
   SUBMIT_FINANCIAL_RECORD_URL,
+  submitRecordText,
+  type SubmitTextOutcome,
   type FinancialMetricDef,
   type ImportLogEntry,
   type MetricClassWarning,
@@ -29,6 +31,11 @@ type FinancialData = {
   // financialData.ts). Backend ya arma el agrupamiento y, cuando puede, una
   // sugerencia de source_role — no se recalcula client-side.
   warnings: MetricClassWarning[];
+  // Moneda del valor cargado: período -> input_key -> código ISO (null = cargado sin moneda). Sale de record_meta.
+  currencies: Record<string, Record<string, string | null>>;
+  // Con varias monedas en un mismo período y métrica, list-records deja el valor en null y trae cada uno acá:
+  // período -> input_key -> { USD: 10, none: 5 } ("none" = sin moneda).
+  valuesByCurrency: Record<string, Record<string, Record<string, number>>>;
 };
 
 async function fetchFinancialData(companyId: string, range: PeriodRange): Promise<FinancialData> {
@@ -73,10 +80,29 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
   }));
 
   let entries: Record<string, Record<string, number>> = {};
+  const currencies: FinancialData["currencies"] = {};
+  const valuesByCurrency: FinancialData["valuesByCurrency"] = {};
   if (recordsRes.ok) {
     const data = await recordsRes.json();
     const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
     entries = buildEntriesFromRecords(mapped, records);
+    const meta = data?.record_meta;
+    if (meta && typeof meta === "object") {
+      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null }>>)) {
+        for (const [key, m] of Object.entries(byKey ?? {})) {
+          (currencies[period] ??= {})[key] = m?.currency ?? null;
+        }
+      }
+    }
+    const multi = data?.records_by_currency;
+    if (multi && typeof multi === "object") {
+      for (const [period, byKey] of Object.entries(multi as Record<string, Record<string, Record<string, number>>>)) {
+        for (const [key, byCur] of Object.entries(byKey ?? {})) {
+          // Solo los casos con 2+ monedas: con una sola, el valor ya viene en `records`.
+          if (byCur && Object.keys(byCur).length > 1) (valuesByCurrency[period] ??= {})[key] = byCur;
+        }
+      }
+    }
   }
 
   const privacy: Record<string, boolean> = {};
@@ -86,7 +112,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     for (const p of list) privacy[p.metric_id] = p.is_public;
   }
 
-  return { metrics: mapped, entries, privacy, fundRequired, warnings };
+  return { metrics: mapped, entries, privacy, fundRequired, warnings, currencies, valuesByCurrency };
 }
 
 async function fetchImportLog(companyId: string): Promise<ImportLogEntry[]> {
@@ -124,6 +150,8 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const privacy = data?.privacy ?? {};
   const fundRequired = data?.fundRequired ?? [];
   const warnings = data?.warnings ?? [];
+  const currencies = data?.currencies ?? {};
+  const valuesByCurrency = data?.valuesByCurrency ?? {};
 
   const logsQueryKey = ["financial-import-log", companyId] as const;
   const { data: logs = [], isLoading: loadingLogs } = useQuery({
@@ -142,6 +170,21 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
 
   const reload = () => queryClient.invalidateQueries({ queryKey: dataQueryKey });
   const reloadLogs = () => queryClient.invalidateQueries({ queryKey: logsQueryKey });
+
+  /**
+   * Carga un valor nuevo con el texto tal cual se escribió y su moneda (submit-record). No avisa en pantalla:
+   * devuelve el resultado para que la fila lo muestre junto al campo. Refresca desde el servidor solo si se guardó.
+   */
+  const submitText = async (periodStr: string, inputKey: string, text: string, currency: string | null): Promise<SubmitTextOutcome> => {
+    if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
+    const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
+    if (outcome.status === "saved") {
+      setNotEnabled(false);
+      reload();
+      reloadLogs();
+    }
+    return outcome;
+  };
 
   /** POST submit-financial-record for one período. Returns false on failure (already toasted, except the "not enabled" case — see `notEnabled`). scenario default "actual" (comportamiento idéntico a siempre). */
   const submitValues = async (
@@ -244,6 +287,9 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     logs,
     loadingLogs,
     submitValues,
+    submitText,
+    currencies,
+    valuesByCurrency,
     applyLocalEntry,
     togglePrivacy,
     inputKeyByMetricId,
