@@ -13,8 +13,8 @@ export type FormatAmountOptions = {
   currency?: string | null;
 };
 
-export function formatNumber(value: number, numberFormat: NumberFormat | null): string {
-  return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { maximumFractionDigits: 2 }).format(value);
+export function formatNumber(value: number, numberFormat: NumberFormat | null, maxFractionDigits = 2): string {
+  return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
 export function formatAmount(value: number, { numberFormat, valueType, currency }: FormatAmountOptions): string {

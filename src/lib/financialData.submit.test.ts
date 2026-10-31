@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SUBMIT_FINANCIAL_RECORD_URL, SUPPORTED_CURRENCIES, submitRecordText } from "@/lib/financialData";
+import { SUBMIT_FINANCIAL_RECORD_URL, SUPPORTED_CURRENCIES, loginUrlWithNext, submitRecordText } from "@/lib/financialData";
 
 function mockFetch(status: number, body: unknown) {
   const f = vi.fn().mockResolvedValue({ ok: status >= 200 && status < 300, status, json: async () => body });
@@ -52,6 +52,27 @@ describe("submitRecordText", () => {
   it("un fallo de red es un error recuperable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("x")));
     expect((await submitRecordText({ ...base, text: "5", currency: "USD" })).status).toBe("error");
+  });
+  it("un número (resolución de una ambigüedad) viaja como número JSON", async () => {
+    const f = mockFetch(200, ok);
+    await submitRecordText({ ...base, text: 1.234, currency: "USD" });
+    expect(JSON.parse(f.mock.calls[0][1].body).cac).toBe(1.234);
+  });
+  it("un 200 sin filas procesadas no cuenta como guardado", async () => {
+    mockFetch(200, { ...ok, rows_processed: 0 });
+    expect((await submitRecordText({ ...base, text: "5", currency: "USD" })).status).toBe("error");
+  });
+  it("un 401 lleva a login conservando la ruta actual como next", async () => {
+    mockFetch(401, {});
+    const assign = vi.fn();
+    vi.stubGlobal("location", { pathname: "/metrics", search: "?tab=explorer", assign });
+    await submitRecordText({ ...base, text: "5", currency: "USD" });
+    expect(assign).toHaveBeenCalledWith("/login?next=%2Fmetrics%3Ftab%3Dexplorer");
+  });
+  it("next solo acepta rutas internas", () => {
+    expect(loginUrlWithNext("//evil.com")).toBe("/login");
+    expect(loginUrlWithNext("https://evil.com")).toBe("/login");
+    expect(loginUrlWithNext("/data-room")).toBe("/login?next=%2Fdata-room");
   });
   it("las monedas soportadas son las del servidor", () => {
     expect([...SUPPORTED_CURRENCIES]).toEqual(["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"]);

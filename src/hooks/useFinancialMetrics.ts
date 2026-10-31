@@ -169,19 +169,30 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   }, [metrics]);
 
   const reload = () => queryClient.invalidateQueries({ queryKey: dataQueryKey });
+  /** Vuelve a pedir los valores al servidor y espera la respuesta. false si la recarga falló. */
+  const refresh = async (): Promise<boolean> => {
+    try {
+      await queryClient.refetchQueries({ queryKey: dataQueryKey }, { throwOnError: true });
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const reloadLogs = () => queryClient.invalidateQueries({ queryKey: logsQueryKey });
 
   /**
    * Carga un valor nuevo con el texto tal cual se escribió y su moneda (submit-record). No avisa en pantalla:
-   * devuelve el resultado para que la fila lo muestre junto al campo. Refresca desde el servidor solo si se guardó.
+   * devuelve el resultado para que la fila lo muestre junto al campo. Si se guardó, espera la recarga del valor antes
+   * de devolver (la fila no dice "Guardado" hasta que el valor se ve); si la recarga falla lo informa en `refreshFailed`.
    */
-  const submitText = async (periodStr: string, inputKey: string, text: string, currency: string | null): Promise<SubmitTextOutcome> => {
+  const submitText = async (periodStr: string, inputKey: string, text: string | number, currency: string | null): Promise<SubmitTextOutcome> => {
     if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
     const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
     if (outcome.status === "saved") {
       setNotEnabled(false);
-      reload();
       reloadLogs();
+      const refreshed = await refresh();
+      return refreshed ? outcome : { ...outcome, refreshFailed: true };
     }
     return outcome;
   };
@@ -288,6 +299,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     loadingLogs,
     submitValues,
     submitText,
+    refresh,
     currencies,
     valuesByCurrency,
     applyLocalEntry,

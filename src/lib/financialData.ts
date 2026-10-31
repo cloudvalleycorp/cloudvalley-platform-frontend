@@ -107,6 +107,12 @@ export type SubmitFinancialRecordResponse = {
 export const SUPPORTED_CURRENCIES = ["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
+// Un 401 lleva a login conservando el destino; `next` solo se manda si es una ruta interna (nunca una URL externa).
+export function loginUrlWithNext(path: string): string {
+  const internal = path.startsWith("/") && !path.startsWith("//") && !path.includes("\\") && !path.startsWith("/login");
+  return internal ? `/login?next=${encodeURIComponent(path)}` : "/login";
+}
+
 // Las funciones del backend responden { error: <código>, message: <español llano> }: se muestra `message`, nunca el código.
 function serverMessage(data: unknown, fallback: string): string {
   const d = data as { error?: unknown; message?: unknown } | null | undefined;
@@ -116,7 +122,7 @@ function serverMessage(data: unknown, fallback: string): string {
 }
 
 export type SubmitTextOutcome =
-  | { status: "saved"; currencyMissing: boolean }
+  | { status: "saved"; currencyMissing: boolean; refreshFailed?: boolean }
   | { status: "ambiguous"; candidates: string[] }
   | { status: "exists"; recordId: string | null; existingValue: number | null }
   | { status: "forbidden"; message: string }
@@ -130,7 +136,8 @@ export async function submitRecordText(args: {
   companyId: string;
   period: string;
   inputKey: string;
-  text: string;
+  // Texto tal cual se escribió. Un número solo se manda al resolver una ambigüedad: el servidor lo acepta sin dudar.
+  text: string | number;
   currency: string | null;
 }): Promise<SubmitTextOutcome> {
   const fallback = "No pudimos guardar el valor. Probá de nuevo.";
@@ -151,7 +158,7 @@ export async function submitRecordText(args: {
     return { status: "error", message: "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo." };
   }
   if (res.status === 401) {
-    window.location.assign("/login");
+    window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
     return { status: "error", message: "Tu sesión terminó. Iniciá sesión de nuevo." };
   }
   if (res.status === 403) return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
@@ -167,6 +174,9 @@ export async function submitRecordText(args: {
       return { status: "exists", recordId: err.record_id ?? null, existingValue: err.existing_value ?? null };
     }
     return { status: "error", message: "No pudimos leer ese valor. Revisá cómo lo escribiste y probá de nuevo." };
+  }
+  if (!(body.rows_processed > 0)) {
+    return { status: "error", message: "El servidor no guardó ningún valor. Probá de nuevo." };
   }
   return { status: "saved", currencyMissing: (body.warnings ?? []).some((w) => w.reason === "currency_missing") };
 }
