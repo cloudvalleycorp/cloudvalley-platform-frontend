@@ -3,11 +3,10 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
-import { Badge } from "@/components/ui/badge";
 import type { MetricDef, RawField } from "@/lib/metrics";
 import type { MetricClassWarning, ImportLogEntry } from "@/lib/financialData";
 import type { SheetConnection, GoogleAccount } from "@/lib/sheetsIntegration";
-import { collectDataHealthIssues, summarizeHealth, type HealthIssueSeverity } from "@/lib/dataHealthIssues";
+import { collectDataHealthIssues, type HealthIssueSeverity } from "@/lib/dataHealthIssues";
 import { LIST_DATA_HEALTH_ISSUES_URL, type DataHealthIssue } from "@/lib/metricIntelligence";
 import { cn } from "@/lib/utils";
 
@@ -59,19 +58,13 @@ export function MetricsDataHealthTab({ companyId, metrics, warnings, rawFields, 
   if (loading) return <LoadingState variant="centered" className="py-16" />;
 
   const issues = collectDataHealthIssues({ accounts, connections, metrics, importLogs, rawFields, warnings, backendIssues });
-  const summary = summarizeHealth(issues);
 
   return (
     <div className="space-y-6">
+      {/* Un solo número: cuántas cosas hay para revisar. La severidad se ve en el ícono de cada fila (D49). */}
       <div className="flex items-center gap-4 text-sm">
-        <span className="flex items-center gap-1.5 text-destructive-dark font-medium">
-          <AlertCircle size={14} strokeWidth={1.5} /> {summary.critical} crítico{summary.critical === 1 ? "" : "s"}
-        </span>
-        <span className="flex items-center gap-1.5 text-warning-dark font-medium">
-          <AlertTriangle size={14} strokeWidth={1.5} /> {summary.warning} advertencia{summary.warning === 1 ? "" : "s"}
-        </span>
-        <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-          <Info size={14} strokeWidth={1.5} /> {summary.info} informativo{summary.info === 1 ? "" : "s"}
+        <span className={cn("font-medium", issues.length > 0 ? "text-foreground" : "text-muted-foreground")}>
+          {issues.length === 0 ? "Nada para revisar" : `${issues.length} ${issues.length === 1 ? "cosa" : "cosas"} para revisar`}
         </span>
         {loadingBackend && <span className="text-xs text-muted-foreground ml-auto">Cargando señales adicionales…</span>}
       </div>
@@ -88,12 +81,7 @@ export function MetricsDataHealthTab({ companyId, metrics, warnings, rawFields, 
                   <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">{issue.title}</p>
-                    <Badge variant="outline" className="text-xs shrink-0">
-                      {issue.category}
-                    </Badge>
-                  </div>
+                  <p className="text-sm font-medium">{issue.title}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{issue.description}</p>
                 </div>
                 {issue.targetPath && (

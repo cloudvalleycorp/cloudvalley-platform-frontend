@@ -906,7 +906,7 @@ export function PlatformAgentPanel({
                       key={`n-${index}`}
                       className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1"
                     >
-                      <p className="text-xs font-medium text-primary-dark mb-1">Propuesta generada con IA, revisala antes de guardar</p>
+                      <p className="text-xs font-medium text-primary-dark mb-1">Revisá la propuesta antes de guardar</p>
                       <p className="text-xs text-muted-foreground">
                         Sección: {fields.section_title?.trim() || `${fields.section_index + 1}`}
                       </p>

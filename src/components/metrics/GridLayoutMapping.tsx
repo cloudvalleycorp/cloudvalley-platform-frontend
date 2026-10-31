@@ -1,6 +1,5 @@
 import { AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ConceptAxisEntry, PeriodAxisEntry } from "@/lib/sheetsIntegration";
 
@@ -27,13 +26,8 @@ export function GridLayoutMapping({ periodOrientation, periodAxis, conceptAxis, 
         <p className="text-xs font-medium mb-1.5">
           Períodos detectados ({periodOrientation === "columns" ? "en columnas" : "en filas"})
         </p>
-        <div className="flex flex-wrap gap-1.5">
-          {periodAxis.map((p) => (
-            <Badge key={p.index} variant="outline" className="text-xs font-mono">
-              {p.period}
-            </Badge>
-          ))}
-        </div>
+        {/* Texto corrido, no una pastilla por período: no se puede tocar ni cambia nada (D49). */}
+        {periodAxis.length > 0 && <p className="text-xs text-muted-foreground">{periodAxis.map((p) => p.period).join(", ")}</p>}
         {periodAxis.length === 0 && (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
             <AlertTriangle size={12} strokeWidth={1.5} /> No se detectó ningún período. Revisá manualmente antes de confirmar.

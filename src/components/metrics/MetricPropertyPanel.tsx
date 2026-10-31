@@ -9,6 +9,10 @@ import { FormActions } from "@/components/FormActions";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PropertyField, type PropertyFieldDef } from "@/components/metrics/PropertyField";
+import { ClosedListField } from "@/components/metrics/ClosedListField";
+import { MetricReadSummary } from "@/components/metrics/MetricReadSummary";
+import { usageOf, usageSentence } from "@/lib/metricUsage";
+import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 import { QueryBuilder } from "@/components/metrics/query-builder/QueryBuilder";
 import { SimpleSourceList, flattenSimpleSources } from "@/components/metrics/query-builder/SimpleSourceList";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
@@ -40,6 +44,8 @@ type Props = {
   // guardar crea y vincula en un solo paso (fulfills_requirement_id).
   fulfillsRequirementId?: string | null;
   prefill?: Partial<Draft>;
+  // Pedidos de fondos de la startup: con ellos se dice dónde se usa la métrica. Sin ellos esa parte se omite.
+  fundRequired?: FundRequiredMetricRow[];
 };
 
 // El panel lateral estilo AppSheet: secciones agrupadas en un Accordion.
@@ -70,6 +76,7 @@ export function MetricPropertyPanel({
   onDeleted,
   fulfillsRequirementId = null,
   prefill,
+  fundRequired,
 }: Props) {
   // El Asistente vive solo en el header desde 2026-09-06 — esto abre ESE
   // panel con el draft actual (sin guardar) como contexto extra, en vez de
@@ -131,20 +138,17 @@ export function MetricPropertyPanel({
     setAdvancedMode(false);
   }, [metric?.id, creating]);
 
-  const generalFields: PropertyFieldDef[] = [
-    { key: "name", label: "Nombre", type: "text", placeholder: "Ej: Revenue por empleado" },
-    {
-      key: "category",
-      label: "Categoría (tab donde aparece)",
-      type: "text",
-      placeholder: "Ej: revenue, cash_efficiency, o una nueva como ops",
-      helpText: "Si escribís una que no existe todavía, se crea un tab nuevo.",
-      datalistOptions: categories.map((c) => c.id),
-    },
-    { key: "unit", label: "Unidad", type: "text", placeholder: "USD, %, x, meses…" },
+  // Categoría y Unidad son listas cerradas con "Crear nueva": un texto libre creaba una categoría o una
+  // unidad distinta con cada error de tipeo (D49).
+  const nameField: PropertyFieldDef = { key: "name", label: "Nombre", type: "text", placeholder: "Ej: Revenue por empleado" };
+  const otherGeneralFields: PropertyFieldDef[] = [
     { key: "description", label: "Descripción", type: "textarea", placeholder: "Qué es esta métrica" },
     { key: "why_it_matters", label: "Por qué importa", type: "textarea", placeholder: "Opcional: por qué vale la pena mirar esta métrica" },
   ];
+  const categoryOptions = categories.map((c) => ({ value: c.id, label: c.label }));
+  const unitOptions = Array.from(new Set(allMetrics.map((m) => m.unit).filter((u): u is string => !!u)))
+    .sort((x, y) => x.localeCompare(y, "es"))
+    .map((u) => ({ value: u, label: u }));
 
   const typeFields: PropertyFieldDef[] = [
     {
@@ -273,6 +277,12 @@ export function MetricPropertyPanel({
           </SheetHeader>
 
           <div className="flex-1 overflow-y-auto px-6">
+            {/* Primero se lee (cómo se calcula, dónde se usa) y después se edita. */}
+            {metric && !creating && (
+              <div className="pt-4 pb-2">
+                <MetricReadSummary metric={metric} allMetrics={allMetrics} fundRequired={fundRequired} />
+              </div>
+            )}
             {/* key fuerza a remontar el accordion al cambiar de métrica —
                 sin esto defaultValue solo se lee una vez y "Fuente de
                 datos" quedaría colapsada al abrir la segunda métrica
@@ -286,7 +296,23 @@ export function MetricPropertyPanel({
               <AccordionItem value="general">
                 <AccordionTrigger>General</AccordionTrigger>
                 <AccordionContent className="space-y-4">
-                  {generalFields.map((f) => (
+                  <PropertyField field={nameField} value={draft.name} onChange={setField} />
+                  <ClosedListField
+                    label="Categoría"
+                    value={draft.category}
+                    options={categoryOptions}
+                    onChange={(v) => setField("category", v)}
+                    newPlaceholder="Ej: operaciones"
+                    helpText="Dónde aparece la métrica. Si creás una nueva, se agrega una solapa."
+                  />
+                  <ClosedListField
+                    label="Unidad"
+                    value={draft.unit}
+                    options={unitOptions}
+                    onChange={(v) => setField("unit", v)}
+                    newPlaceholder="Ej: USD, %, meses"
+                  />
+                  {otherGeneralFields.map((f) => (
                     <PropertyField
                       key={f.key}
                       field={f}
@@ -450,8 +476,9 @@ export function MetricPropertyPanel({
             </Accordion>
           </div>
 
-          <div className="px-6 py-4 border-t border-border shrink-0">
+          <div className="px-4 sm:px-6 py-4 border-t border-border shrink-0">
             <FormActions
+              className="flex-wrap justify-end"
               onCancel={onClose}
               onSubmit={handleSave}
               submitLabel={creating ? "Agregar" : "Guardar"}
@@ -487,6 +514,12 @@ export function MetricPropertyPanel({
                 ? "Los valores que ya cargaste quedan guardados pero dejan de mostrarse, salvo que elijas borrarlos también abajo."
                 : "Como es una métrica calculada, no tiene valores propios que borrar."}
             </p>
+            {metric && fundRequired && (
+              <p>
+                {usageSentence(usageOf(metric, allMetrics, fundRequired))} Revisá tus reportes: desde acá no podemos ver si la
+                incluyen.
+              </p>
+            )}
             {metric?.metric_type === "input" && (
               <label className="flex items-start gap-2 text-sm cursor-pointer">
                 <Checkbox

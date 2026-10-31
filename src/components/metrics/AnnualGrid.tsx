@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Info, ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
@@ -395,44 +395,20 @@ export function AnnualGrid({
                           {def.name}
                           {inputSuffix(def) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{inputSuffix(def)}</span>}
                         </span>
-                        {syncedFrom ? (
-                          settingsPath ? (
+                        {/* La acción de conectar una fuente vive en el detalle de la métrica: acá solo
+                            se escribe de dónde viene, sin pastilla (D49). */}
+                        {syncedFrom &&
+                          (settingsPath ? (
                             <Link
                               to={settingsPath}
-                              className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-border rounded-full px-2 py-0.5 hover:text-foreground hover:border-foreground/30 transition-colors"
-                              title={`Se sincroniza desde ${syncedFrom}. Click para ir a la conexión.`}
+                              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                              title="Ir a la conexión"
                             >
-                              <Zap size={10} strokeWidth={2} aria-hidden="true" />
-                              {syncedFrom}
+                              Viene de la planilla {syncedFrom}
                             </Link>
                           ) : (
-                            <span
-                              className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-border rounded-full px-2 py-0.5"
-                              title={`Se sincroniza desde ${syncedFrom}.`}
-                            >
-                              <Zap size={10} strokeWidth={2} aria-hidden="true" />
-                              {syncedFrom}
-                            </span>
-                          )
-                        ) : (
-                          // Antes no había ningún acceso directo acá para
-                          // conectar un input a una fuente ya conectada — el
-                          // único camino era abrir "Editar" y encontrar la
-                          // sección "Fuente de datos" a ciegas. Reusa onInfo
-                          // (MetricInfoSheet ya tiene el CTA "Conectar con
-                          // una fuente" cuando el metric_type es input sin
-                          // source, ver MetricInfoSheet.tsx) en vez de sumar
-                          // un prop nuevo solo para esto.
-                          <button
-                            type="button"
-                            onClick={() => onInfo(def)}
-                            className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-dashed border-border rounded-full px-2 py-0.5 hover:text-primary-dark hover:border-primary/50 transition-colors"
-                            title="Este dato se carga a mano. Conectalo a una fuente si ya la tenés."
-                          >
-                            <Zap size={10} strokeWidth={2} aria-hidden="true" />
-                            Conectar fuente
-                          </button>
-                        )}
+                            <span className="text-xs text-muted-foreground">Viene de la planilla {syncedFrom}</span>
+                          ))}
                         <button
                           onClick={() => onInfo(def)}
                           className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"

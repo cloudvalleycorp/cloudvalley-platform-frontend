@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { formatMetricValue, type MetricDef, type RawField } from "@/lib/metrics";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { MetricHistoryChart, type MetricHistoryPoint } from "@/components/metrics/MetricHistoryChart";
-import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
 import { MetricLineagePanel } from "@/components/metrics/MetricLineagePanel";
 import { MetricVersionHistoryPanel } from "@/components/metrics/MetricVersionHistoryPanel";
+import { MetricReadSummary } from "@/components/metrics/MetricReadSummary";
+import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 
 export type { MetricHistoryPoint };
 
@@ -32,9 +33,11 @@ type Props = {
   // "input"/carga manual referenciadas dentro de una query multi-fuente) —
   // ver MetricLineagePanel. Opcional, sin cambiar nada si no se pasa.
   entries?: Record<string, Record<string, number>>;
+  // Pedidos de fondos: con ellos "Dónde se usa" dice qué pedido cumple la métrica. Sin ellos esa parte se omite.
+  fundRequired?: FundRequiredMetricRow[];
 };
 
-export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries }: Props) {
+export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired }: Props) {
   const sorted = useMemo(
     () =>
       (history ?? [])
@@ -54,9 +57,6 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
           <div className="mt-6 space-y-6">
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2 text-xs">
-                <span className="px-2 py-0.5 rounded-full bg-surface border border-border text-muted-foreground">
-                  {metric.metric_type === "input" ? "Input" : "Calculada"}
-                </span>
                 {metric.unit && <span className="text-muted-foreground">{metric.unit}</span>}
               </div>
               <div className="flex items-center gap-1">
@@ -73,6 +73,13 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               </div>
             </div>
 
+            {metric.description && (
+              <div>
+                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Qué es</h4>
+                <p className="text-sm">{metric.description}</p>
+              </div>
+            )}
+            <MetricReadSummary metric={metric} allMetrics={allMetrics} fundRequired={fundRequired} />
             {sorted.length >= 2 && <MetricHistoryChart key={metric.id} metric={metric} history={history} size="sm" />}
 
             {sorted.length === 1 && (
@@ -82,26 +89,6 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               </div>
             )}
 
-            {metric.formula && (
-              <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Fórmula</h4>
-                <p className="text-sm font-mono bg-surface p-3 rounded-md">{metric.formula}</p>
-              </div>
-            )}
-            {!metric.formula && metric.query && (
-              <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Definición</h4>
-                <div className="bg-surface p-3 rounded-md">
-                  <QuerySummary query={metric.query} className="text-sm" />
-                </div>
-              </div>
-            )}
-            {metric.description && (
-              <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Qué es</h4>
-                <p className="text-sm">{metric.description}</p>
-              </div>
-            )}
             {metric.why_it_matters && (
               <div>
                 <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Por qué importa</h4>
@@ -116,7 +103,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 para este caso, ver MetricPropertyPanel.tsx. */}
             {metric.metric_type === "input" && !metric.source && onEdit && (
               <div className="border border-dashed border-border rounded-md p-3">
-                <p className="text-sm font-medium mb-1">Se carga a mano.</p>
+                <p className="text-sm font-medium mb-1">¿Ya tenés este dato en una planilla?</p>
                 <p className="text-xs text-muted-foreground mb-2">
                   Si ya conectaste una fuente con este dato, no hace falta seguir cargándolo a mano.
                 </p>

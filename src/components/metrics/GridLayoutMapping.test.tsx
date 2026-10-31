@@ -22,10 +22,9 @@ const CONCEPT_AXIS: ConceptAxisEntry[] = [
 // @testing-library/user-event, no instalado en el repo) — alcanza para
 // Input nativo y para el trigger/option de Select vía click sintético.
 describe("GridLayoutMapping", () => {
-  it("muestra los períodos detectados como badges", () => {
+  it("muestra los períodos detectados como texto", () => {
     render(<GridLayoutMapping periodOrientation="columns" periodAxis={PERIOD_AXIS} conceptAxis={CONCEPT_AXIS} onChange={() => {}} />);
-    expect(screen.getByText("2026-01")).toBeInTheDocument();
-    expect(screen.getByText("2026-02")).toBeInTheDocument();
+    expect(screen.getByText("2026-01, 2026-02")).toBeInTheDocument();
   });
 
   it("sin períodos detectados, muestra el aviso de revisión manual", () => {

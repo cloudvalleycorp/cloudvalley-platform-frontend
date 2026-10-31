@@ -25,7 +25,7 @@ export const FRESHNESS_LABELS: Record<FreshnessLabel, string> = {
   live: "Al día",
   recent: "Reciente",
   stale: "Desactualizada",
-  critical: "Muy desactualizada",
+  critical: "Hace mucho que no se actualiza",
   never: "Nunca sincronizada",
 };
 
@@ -43,9 +43,9 @@ export function freshnessBadgeVariant(label: FreshnessLabel): "success" | "secon
   }
 }
 
-// Un solo estado por fuente — antes "Frescura" y "Estado" eran dos columnas
+// Un solo estado por fuente — antes dos columnas, "Estado" y otra, eran dos columnas
 // con dos cálculos independientes que podían contradecirse (ej: una conexión
-// nunca sincronizada podía mostrar "Nunca sincronizada" en Frescura y "Al
+// nunca sincronizada podía mostrar "Nunca sincronizada" en una y "Al
 // día" en Estado, porque Estado no miraba el timestamp en absoluto). Un solo
 // cálculo con prioridad de severidad elimina esa contradicción de raíz.
 export type SourceStatus = "reconnect_required" | "sync_error" | "never_synced" | "critical" | "stale" | "recent" | "up_to_date";
@@ -54,7 +54,7 @@ export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
   reconnect_required: "Reconectar",
   sync_error: "Error de sync",
   never_synced: "Nunca sincronizada",
-  critical: "Muy desactualizada",
+  critical: "Hace mucho que no se actualiza",
   stale: "Desactualizada",
   recent: "Reciente",
   up_to_date: "Al día",
