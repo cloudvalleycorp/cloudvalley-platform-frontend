@@ -4,26 +4,21 @@ import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { SheetConnection, GoogleAccount, DataRole } from "@/lib/sheetsIntegration";
+import type { SheetConnection, GoogleAccount } from "@/lib/sheetsIntegration";
+import { useSources } from "@/hooks/useSources";
+import { QUIET_STATES, STATE_PILL, excelLine, googleKindLine, excelLoads, isLegacyConnection, lastResultLine, targetState } from "@/lib/sources";
+import { StatusPill } from "@/components/sources/SourceBits";
 import { fieldCountLabel } from "@/lib/sheetsIntegration";
 import type { MetricDef, RawField } from "@/lib/metrics";
 import { computeSourceStatus } from "@/lib/dataFreshness";
 import { SourceStatusPill } from "@/components/metrics/SourceStatusPill";
 import { resolveMetricSources } from "@/lib/metricLineage";
 
-const DATA_ROLE_LABELS: Record<DataRole, string> = {
-  source_of_truth: "Fuente de verdad",
-  operational_input: "Input operativo",
-  financial_model: "Modelo financiero",
-  historical_snapshot: "Snapshot histórico",
-  report_export: "Exportación de reporte",
-};
-
 type Props = {
   companyId: string | null;
+  isOwner: boolean;
   connections: SheetConnection[];
   accounts: GoogleAccount[];
   metrics: MetricDef[];
@@ -36,11 +31,17 @@ type Props = {
 // del backend (list-sheet-connections, contrato 2026-08-30); Freshness es
 // el único cálculo client-side, un heurístico honesto sobre un timestamp
 // real (ver dataFreshness.ts), no un dato inventado.
-export function MetricsDataSourcesTab({ connections, accounts, metrics, rawFields, loading }: Props) {
+export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConnections, accounts, metrics, rawFields, loading }: Props) {
   const navigate = useNavigate();
   const needsReconnect = accounts.filter((a) => a.reconnect_required);
+  // Las planillas cargadas con el flujo de planillas (Google y Excel) y las conexiones anteriores salen del mismo origen que Fuentes.
+  const sources = useSources(companyId, isOwner);
+  const reconnectIds = new Set(needsReconnect.map((a) => a.account_id));
+  const sheets = sources.targets.map((t) => ({ t, state: targetState(t, reconnectIds, null, { noUsableAccount: accounts.length === 0 }) }));
+  const excel = excelLoads(sources.imports);
+  const connections = allConnections.filter(isLegacyConnection);
 
-  if (loading) return <LoadingState variant="centered" className="py-16" />;
+  if (loading || sources.loading) return <LoadingState variant="centered" className="py-16" />;
 
   const columns: DataTableColumn<SheetConnection>[] = [
     {
@@ -94,40 +95,24 @@ export function MetricsDataSourcesTab({ connections, accounts, metrics, rawField
       ),
     },
     {
-      header: "Tipo",
-      cell: (c) => <Badge variant="outline">{c.source === "excel" ? "Excel" : "Google Sheets"}</Badge>,
-    },
-    {
-      header: (
-        <span className="inline-flex items-center gap-1">
-          Rol
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
-                aria-label="Qué tan confiable es esta fuente si otra mide lo mismo y no coincide. Fuente de verdad gana en caso de conflicto."
-              >
-                <Info size={11} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top" className="text-xs max-w-64">
-              Qué tan confiable es esta fuente si otra mide lo mismo y no coincide. Fuente de verdad gana en caso de conflicto.
-            </TooltipContent>
-          </Tooltip>
+      header: "Cómo se actualiza",
+      cell: (c) => (
+        <span className="text-xs text-muted-foreground">
+          {c.source === "excel" || c.sync_mode === "manual" || c.sync_mode === "snapshot" ? "Subida una vez" : "Se actualiza sola"}
         </span>
       ),
-      cell: (c) => (c.data_role ? <Badge variant="secondary">{DATA_ROLE_LABELS[c.data_role]}</Badge> : <span className="text-muted-foreground text-xs">—</span>),
     },
     {
-      header: "Última sync",
+      header: "Última lectura",
       cell: (c) => <span className="text-xs text-muted-foreground">{c.last_synced_at ? new Date(c.last_synced_at).toLocaleString("es-AR") : "Nunca"}</span>,
     },
     {
       header: "Estado",
       cell: (c) => {
         const account = accounts.find((a) => a.account_id === c.account_id);
-        return <SourceStatusPill status={computeSourceStatus(c, account)} />;
+        const status = computeSourceStatus(c, account);
+        // Al día es el estado normal: solo se marca lo que pide atención (D49).
+        return status === "up_to_date" ? null : <SourceStatusPill status={status} />;
       },
     },
     {
@@ -156,33 +141,82 @@ export function MetricsDataSourcesTab({ connections, accounts, metrics, rawField
         </div>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {connections.length} fuente{connections.length === 1 ? "" : "s"} conectada{connections.length === 1 ? "" : "s"}
+          {sheets.length + excel.length + connections.length} planilla{sheets.length + excel.length + connections.length === 1 ? "" : "s"} cargada{sheets.length + excel.length + connections.length === 1 ? "" : "s"}
         </p>
-        <Button size="sm" onClick={() => navigate("/growth-tracker/sheets")}>
+        <Button size="sm" className="min-h-11" onClick={() => navigate("/growth-tracker/sheets")}>
           Gestionar fuentes <ArrowRight size={13} className="ml-1.5" />
         </Button>
       </div>
 
-      {connections.length === 0 ? (
+      {sheets.length + excel.length + connections.length === 0 ? (
         <EmptyState
           icon={FileSpreadsheet}
-          title="Todavía no conectaste ninguna fuente de datos."
-          description="Conectá Google Sheets o subí un Excel para que tus métricas se sincronicen automáticamente."
-          action={{ label: "Conectar una fuente", onClick: () => navigate("/growth-tracker/sheets") }}
+          title="Todavía no cargaste ninguna planilla."
+          description="Conectá una hoja de Google o subí un Excel y armamos tus métricas a partir de tus datos."
+          action={{ label: "Cargar una planilla", onClick: () => navigate("/growth-tracker/sheets") }}
         />
       ) : (
-        <DataTable
-          columns={columns}
-          rows={connections}
-          rowKey={(c) => c.connection_id}
-          emptyLabel="Sin fuentes conectadas."
-          // Antes mandaba siempre a la página genérica de conexiones sin
-          // importar en qué fila se hacía click — encontrado en vivo
-          // 2026-09-03 junto con el gap de "campos mapeados" de arriba.
-          onRowClick={(c) => navigate(`/growth-tracker/sheets?connection_id=${encodeURIComponent(c.connection_id)}`)}
-        />
+        <>
+          {(sheets.length > 0 || excel.length > 0) && (
+            <section aria-labelledby="src-sheets" className="space-y-2">
+              <h2 id="src-sheets" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Planillas</h2>
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                {sheets.map(({ t, state }) => (
+                  <li key={t.target_id}>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/growth-tracker/sheets")}
+                      className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface"
+                    >
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <FileSpreadsheet size={13} strokeWidth={1.5} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span className="break-words">{t.file_name ?? "Planilla de Google"}</span>
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {googleKindLine(t)}. {lastResultLine(t)}
+                        </span>
+                      </span>
+                      {!QUIET_STATES.includes(state) && <StatusPill tone={STATE_PILL[state].tone}>{STATE_PILL[state].label}</StatusPill>}
+                    </button>
+                  </li>
+                ))}
+                {excel.map((l) => (
+                  <li key={l.key}>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/growth-tracker/sheets")}
+                      className="flex min-h-11 w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface"
+                    >
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="flex items-center gap-2 text-sm font-medium">
+                          <FileSpreadsheet size={13} strokeWidth={1.5} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span className="break-words">{l.fileName}</span>
+                        </span>
+                        <span className="block text-xs text-muted-foreground">Subida una vez. {excelLine(l)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {connections.length > 0 && (
+            <section aria-labelledby="src-legacy" className="space-y-2">
+              <h2 id="src-legacy" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Conexiones anteriores</h2>
+              <DataTable
+                columns={columns}
+                rows={connections}
+                rowKey={(c) => c.connection_id}
+                emptyLabel="Sin conexiones anteriores."
+                onRowClick={(c) => navigate(`/growth-tracker/sheets?connection_id=${encodeURIComponent(c.connection_id)}`)}
+              />
+            </section>
+          )}
+        </>
       )}
     </div>
   );

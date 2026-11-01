@@ -69,7 +69,7 @@ export function collectDataHealthIssues(input: {
       issues.push({
         id: `stale-${conn.connection_id}`,
         severity: label === "critical" ? "critical" : "warning",
-        category: "Frescura",
+        category: "Actualización",
         title: `${conn.spreadsheet_name} · ${conn.sheet_name} está desactualizada`,
         description: ageDays != null ? `Última sincronización hace ${Math.floor(ageDays)} día${Math.floor(ageDays) === 1 ? "" : "s"}.` : "Nunca se sincronizó.",
         targetPath: `/growth-tracker/sheets?connection_id=${encodeURIComponent(conn.connection_id)}`,
@@ -134,7 +134,7 @@ export function collectDataHealthIssues(input: {
       severity: "warning",
       category: "Conflicto de métrica",
       title: `${w.count} métricas miden lo mismo (${w.standard_key})`,
-      description: `${names}. Asigná un rol de fuente para elegir cuál usar, o revisá por qué difieren.`,
+      description: `${names}. Revisá por qué difieren o eliminá la que sobra.`,
       targetPath: "/metrics",
     });
   }
