@@ -22,7 +22,7 @@ const TAB_HEADER: Record<MetricsTab, { title: string; subtitle: string }> = {
   overview: { title: "Overview", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
   sources: { title: "Fuentes de datos", subtitle: "Revisá qué tan al día está cada fuente y cuántas métricas dependen de ella." },
   health: { title: "Salud de datos", subtitle: "Problemas reales agrupados por severidad. Nada inventado." },
-  explorer: { title: "Explorador", subtitle: "Creá, editá y entendé de dónde sale cada métrica." },
+  explorer: { title: "Explorador", subtitle: "Cargá tus números y entendé de dónde sale cada métrica." },
 };
 
 const now = new Date();
@@ -88,7 +88,8 @@ export default function Metrics() {
               const params = fulfillRequirementId ? { tab: "explorer", fulfill: fulfillRequirementId } : { tab: "explorer" };
               setSearchParams(params);
             }}
-            onGoToScenario={() => setSearchParams({ tab: "explorer", scenario: "1" })}
+            entries={financial.entries}
+            onGoToInput={(m) => setSearchParams({ tab: "explorer", load: m.id })}
             onOpenMetric={(id) => navigate(`/metrics/${id}`)}
           />
         )}
@@ -96,6 +97,7 @@ export default function Metrics() {
         {activeTab === "sources" && (
           <MetricsDataSourcesTab
             companyId={company_id}
+            isOwner={is_owner}
             connections={connections}
             accounts={accounts}
             metrics={financial.metrics}

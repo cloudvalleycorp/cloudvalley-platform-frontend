@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { MetricsExplorerTab } from "@/components/metrics/MetricsExplorerTab";
+import type { MetricDef } from "@/lib/metrics";
+
+function def(p: Partial<MetricDef> & { id: string; name: string }): MetricDef {
+  return {
+    category: "revenue",
+    metric_type: "input",
+    input_key: null,
+    value_type: "money",
+    source: null,
+    source_connection_id: null,
+    formula_expression: null,
+    query: null,
+    unit: null,
+    formula: null,
+    description: null,
+    why_it_matters: null,
+    benchmark: null,
+    order_index: 0,
+    metric_class: "custom",
+    standard_key: null,
+    currency: null,
+    source_role: null,
+    ...p,
+  };
+}
+
+const cac = def({ id: "m_cac", name: "CAC", input_key: "cac" });
+const equipo = def({ id: "m_eq", name: "Headcount", input_key: "headcount", value_type: "count", category: "metricas", order_index: 5 });
+
+const financial = vi.hoisted(() => ({
+  value: null as unknown,
+}));
+
+vi.mock("@/hooks/useFinancialMetrics", () => ({
+  useFinancialMetrics: () => financial.value,
+}));
+vi.mock("@/hooks/useCompanySettings", () => ({
+  useCompanySettings: () => ({ settings: { number_format: "es", timezone: null }, isLoading: false }),
+}));
+vi.mock("@/hooks/useMemberNames", () => ({ useMemberNames: () => () => null }));
+vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
+vi.mock("@/components/metrics/AnnualGrid", () => ({ AnnualGrid: () => <div>grilla anual</div> }));
+vi.mock("@/components/metrics/InputsPanel", () => ({
+  InputsPanel: ({ inputs }: { inputs: { id: string; name: string }[] }) => (
+    <div>
+      panel de carga
+      {inputs.map((m) => (
+        <div key={m.id} id={`fila-${m.id}`} tabIndex={-1}>
+          {m.name}
+        </div>
+      ))}
+    </div>
+  ),
+}));
+vi.mock("@/components/metrics/CalculatedMetricsGrid", () => ({ CalculatedMetricsGrid: () => <div>tarjetas calculadas</div> }));
+vi.mock("@/components/metrics/MetricInfoSheet", () => ({ MetricInfoSheet: () => null }));
+vi.mock("@/components/metrics/MetricPropertyPanel", () => ({ MetricPropertyPanel: () => null }));
+vi.mock("@/components/metrics/MetricsManager", () => ({ MetricsManager: () => <div>catálogo de métricas</div> }));
+
+function renderExplorer(url = "/metrics?tab=explorer") {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <MetricsExplorerTab
+        companyId="c1"
+        isOwner
+        navigate={vi.fn()}
+        rawFields={[]}
+        onOpenAssistant={() => {}}
+        onDataChanged={() => {}}
+      />
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  Element.prototype.scrollIntoView = vi.fn();
+  financial.value = {
+    loading: false,
+    refreshing: false,
+    notEnabled: false,
+    metrics: [cac, equipo],
+    entries: {},
+    privacy: {},
+    fundRequired: [],
+    recordIds: {},
+    recordIdsByCurrency: {},
+    inputKeyByMetricId: {},
+    currencies: {},
+    valuesByCurrency: {},
+    recordMeta: {},
+    logs: [],
+    loadingLogs: false,
+    togglePrivacy: vi.fn(),
+    reload: vi.fn(),
+    refresh: vi.fn(),
+  };
+});
+
+describe("Explorador: la carga es la pantalla por defecto", () => {
+  it("abre en la carga aunque la última vez se haya dejado el catálogo (la clave vieja ya no se lee)", () => {
+    localStorage.setItem("cv:metrics:pageMode", "manage");
+    renderExplorer();
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+    expect(screen.queryByText("catálogo de métricas")).not.toBeInTheDocument();
+  });
+
+  it("el catálogo no se recuerda: entrar a Todas las métricas no deja nada guardado", () => {
+    renderExplorer();
+    fireEvent.click(screen.getByRole("button", { name: /Todas las métricas/ }));
+    expect(localStorage.getItem("cv:metrics:pageMode")).toBeNull();
+  });
+
+  it("el catálogo se llama Todas las métricas y la vuelta a la carga, Cargar mis números", () => {
+    renderExplorer();
+    fireEvent.click(screen.getByRole("button", { name: /Todas las métricas/ }));
+    expect(screen.getByText("catálogo de métricas")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Cargar mis números/ }));
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+  });
+
+  it("la categoría se muestra con el nombre guardado en los datos, sin retocarlo", () => {
+    renderExplorer();
+    expect(screen.getByRole("button", { name: "Metricas" })).toBeInTheDocument();
+  });
+
+  it("el selector Anual/Mensual tiene 44 px de alto", () => {
+    renderExplorer();
+    expect(screen.getByRole("button", { name: /Anual/ }).parentElement).toHaveClass("h-11");
+  });
+});
+
+describe("Explorador: handoff ?load=<id> desde 'Te falta cargar'", () => {
+  it("pasa a la carga, vista mensual, cambia de categoría y enfoca la fila", () => {
+    localStorage.setItem("cv:metrics:view", "annual");
+    renderExplorer("/metrics?tab=explorer&load=m_eq");
+    expect(screen.getByText(/panel de carga/)).toBeInTheDocument();
+    expect(screen.queryByText("grilla anual")).not.toBeInTheDocument();
+    const row = document.getElementById("fila-m_eq");
+    expect(row).not.toBeNull();
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("un id que no existe no rompe nada ni queda pendiente", () => {
+    renderExplorer("/metrics?tab=explorer&load=no_existe");
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+  });
+});
+
+describe("Explorador sin escenarios ni historial", () => {
+  it("no hay 'Cargar escenario', ni Forecast ni Presupuesto, ni el historial de cargas", () => {
+    renderExplorer();
+    expect(document.body.textContent).not.toMatch(/Cargar escenario|Forecast|Presupuesto|Historial de cargas/);
+  });
+
+  it("un ?scenario=1 viejo en la URL no rompe nada ni abre un diálogo", () => {
+    renderExplorer("/metrics?tab=explorer&scenario=1");
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});

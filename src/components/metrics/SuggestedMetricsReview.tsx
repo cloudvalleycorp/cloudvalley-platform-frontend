@@ -1,3 +1,4 @@
+import { backendMessage } from "@/lib/apiErrors";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FormActions } from "@/components/FormActions";
@@ -189,7 +190,7 @@ export function SuggestedMetricsReview({
             continue;
           }
           const data = await res.json().catch(() => null);
-          rowErrorMessages.push(typeof data?.error === "string" ? data.error : `No se pudo conectar "${target.name}".`);
+          rowErrorMessages.push(backendMessage(data, `No pudimos conectar "${target.name}". Probá de nuevo.`));
           nextRows.push(row);
         } catch {
           failedSilently++;
@@ -266,12 +267,12 @@ export function SuggestedMetricsReview({
             nextRows.push({ ...row, possibleDuplicate: target, duplicateFromServer: true });
             continue;
           }
-          rowErrorMessages.push(typeof data?.error === "string" ? data.error : `"${row.name}" no se pudo guardar.`);
+          rowErrorMessages.push(backendMessage(data, `No pudimos guardar "${row.name}". Probá de nuevo.`));
           nextRows.push(row);
           continue;
         }
         const data = await res.json().catch(() => null);
-        rowErrorMessages.push(typeof data?.error === "string" ? data.error : `"${row.name}" no se pudo guardar.`);
+        rowErrorMessages.push(backendMessage(data, `No pudimos guardar "${row.name}". Probá de nuevo.`));
         nextRows.push(row);
       } catch {
         // Fallo de red real (ej. el gap de CORS intermitente de
@@ -363,7 +364,7 @@ export function SuggestedMetricsReview({
       }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        toast.error(typeof data?.error === "string" ? data.error : `No se pudo ${verb} "${target.name}".`);
+        toast.error(backendMessage(data, `No pudimos ${verb} "${target.name}". Probá de nuevo.`));
         setRow(i, { combining: false });
         return;
       }

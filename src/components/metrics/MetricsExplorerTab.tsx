@@ -7,20 +7,24 @@ import { MetricInfoSheet, type MetricHistoryPoint } from "@/components/metrics/M
 import { AnnualGrid } from "@/components/metrics/AnnualGrid";
 import { MetricsManager } from "@/components/metrics/MetricsManager";
 import { MetricPropertyPanel } from "@/components/metrics/MetricPropertyPanel";
-import { ScenarioEntryDialog } from "@/components/metrics/ScenarioEntryDialog";
-import { ImportLogTable } from "@/components/financial/ImportLogTable";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
+import { ScrollHint } from "@/components/metrics/ScrollHint";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
-import { LayoutGrid, Table2, Settings2, BarChart3, GitCompare } from "lucide-react";
+import { LayoutGrid, Table2, ListChecks, PencilLine, BarChart3 } from "lucide-react";
 import { type MetricDef, type RawField, sourceLabel } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { periodKey, prevMonth, toPeriodString, periodRange } from "@/lib/metricPeriod";
+import { periodLabel } from "@/lib/workbookDecisions";
 import { RAW_INPUT_KEYS } from "@/lib/financialReports";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
-import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
+import { useFinancialMetrics, type UndoOffer } from "@/hooks/useFinancialMetrics";
+import { usageOf } from "@/lib/metricUsage";
+import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
+import { useCompanySettings } from "@/hooks/useCompanySettings";
+import { useMemberNames } from "@/hooks/useMemberNames";
 import { cn } from "@/lib/utils";
 
 const FINANCIAL_CATEGORY_LABELS: Record<string, string> = {
@@ -36,12 +40,10 @@ const now = new Date();
 type ViewMode = "annual" | "monthly";
 const VIEW_KEY = "cv:metrics:view";
 
-// "data" = cargar/ver valores (tabs, anual/mensual). "manage" = editor de
-// esquema de métricas estilo AppSheet (lista + panel). Antes eran los dos
-// "modos" de la página entera de Metrics.tsx — ahora son el List/Grid
-// interno de este tab (Explorador), relocalizado sin reescribir.
+// "data" = cargar/ver valores (tabs, anual/mensual), la pantalla por defecto:
+// quien entra al Explorador viene a cargar sus números. "manage" = "Todas las
+// métricas" (catálogo + panel de una métrica); no se recuerda entre visitas.
 type PageMode = "data" | "manage";
-const PAGE_MODE_KEY = "cv:metrics:pageMode";
 
 type Props = {
   companyId: string | null;
@@ -72,22 +74,23 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     const stored = (typeof window !== "undefined" && localStorage.getItem(VIEW_KEY)) as ViewMode | null;
     return stored === "monthly" ? "monthly" : "annual";
   });
-  const [pageMode, setPageMode] = useState<PageMode>(() => {
-    const stored = (typeof window !== "undefined" && localStorage.getItem(PAGE_MODE_KEY)) as PageMode | null;
-    return stored === "manage" ? "manage" : "data";
-  });
+  const [pageMode, setPageMode] = useState<PageMode>("data");
   const [creatingNew, setCreatingNew] = useState(false);
   const [year, setYear] = useState(now.getFullYear());
   const [period, setPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
   const [openInfo, setOpenInfo] = useState<MetricDef | null>(null);
   const [fulfillingRequirement, setFulfillingRequirement] = useState<import("@/lib/metricRequirements").FundRequiredMetricRow | null>(null);
-  const [scenarioDialogOpen, setScenarioDialogOpen] = useState(false);
 
   const financialRange = useMemo(
     () => periodRange(view === "annual" ? { month: 12, year } : period, 24),
     [view, year, period]
   );
   const financial = useFinancialMetrics(companyId, financialRange);
+  const companySettings = useCompanySettings();
+  const memberName = useMemberNames(companyId);
+  // Valor ofrecido para deshacer desde el aviso. Lleva su propio rótulo: cambiar de mes o de vista no lo reescribe.
+  const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
+  const offerUndo = (o: UndoOffer) => setUndoOffer(o);
 
   // Handoff desde Overview > FundRequiredMetricsSection ("Crear métrica para
   // cumplir esto"): llega acá como ?tab=explorer&fulfill=<requirement_id> en
@@ -110,31 +113,46 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, financial.loading, financial.fundRequired]);
 
-  // Handoff desde Overview ("Cargar {escenario} en el Explorador"): llega
-  // como ?tab=explorer&scenario=1 — antes el único acceso a "Cargar
-  // escenario" vivía acá sin ningún link desde Overview pese a que su
-  // selector de escenario ya te deja mirar Forecast/Presupuesto.
-  useEffect(() => {
-    if (!searchParams.get("scenario")) return;
-    setPageMode("data");
-    setScenarioDialogOpen(true);
-    const next = new URLSearchParams(searchParams);
-    next.delete("scenario");
-    setSearchParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
   useEffect(() => {
     localStorage.setItem(VIEW_KEY, view);
   }, [view]);
 
   useEffect(() => {
-    localStorage.setItem(PAGE_MODE_KEY, pageMode);
-  }, [pageMode]);
-
-  useEffect(() => {
     if (metricId) setPageMode("manage");
   }, [metricId]);
+
+  // "Cargar" en una tarjeta calculada que no tiene datos: lleva a la fila de la métrica que falta.
+  const [rowToFocus, setRowToFocus] = useState<string | null>(null);
+  const goToInputRow = (m: MetricDef) => {
+    setActiveCat(m.category);
+    setView("monthly");
+    setRowToFocus(m.id);
+  };
+  useEffect(() => {
+    if (!rowToFocus || financial.loading || view !== "monthly") return;
+    const el = document.getElementById(`fila-${rowToFocus}`);
+    if (!el) {
+      setRowToFocus(null);
+      return;
+    }
+    el.scrollIntoView({ block: "center" });
+    el.focus({ preventScroll: true });
+    setRowToFocus(null);
+  }, [rowToFocus, financial.loading, view, activeCat]);
+
+  // Handoff desde Overview ("Cargar" en "Te falta cargar"): ?tab=explorer&load=<metric_id>
+  // lleva a la fila de esa métrica de carga. Un ?scenario=1 viejo en la URL no hace nada.
+  useEffect(() => {
+    const loadId = searchParams.get("load");
+    if (!loadId || financial.loading) return;
+    const target = financial.metrics.find((m) => m.id === loadId);
+    setPageMode("data");
+    if (target) goToInputRow(target);
+    const next = new URLSearchParams(searchParams);
+    next.delete("load");
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, financial.loading, financial.metrics]);
 
   const selectedMetric = metricId ? (financial.metrics.find((m) => m.id === metricId) ?? null) : null;
 
@@ -166,25 +184,13 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     return Array.from(keys);
   }, [financial.metrics]);
 
-  const allCalcDefs = useMemo(() => financial.metrics.filter((m) => m.metric_type === "calculated"), [financial.metrics]);
-
-  const financialSaveInput = async (inputKey: string, value: number | null) => {
-    if (value === null) {
-      toast.error("Todavía no se puede vaciar un campo ya cargado. Solo se puede corregir con un valor nuevo.");
-      return;
-    }
+  // Métricas calculadas que usan directamente un dato de carga (se recalculan si ese dato cambia).
+  const calculatedUsing = (inputKey: string | null | undefined): string[] => {
     const def = financial.metrics.find((m) => m.metric_type === "input" && m.input_key === inputKey);
-    if (!def) return;
-    const syncedFrom = sourceLabel(def.source);
-    if (syncedFrom) {
-      toast.error(`Este campo se sincroniza desde ${syncedFrom}, no se puede cargar a mano.`);
-      return;
-    }
-    const ok = await financial.submitValues(toPeriodString(period.month, period.year), { [inputKey]: value });
-    if (!ok) return;
-    financial.applyLocalEntry(def.id, period.month, period.year, value);
-    toast.success("Guardado");
+    return def ? usageOf(def, financial.metrics, []).calculatedBy.map((m) => m.name) : [];
   };
+
+  const allCalcDefs = useMemo(() => financial.metrics.filter((m) => m.metric_type === "calculated"), [financial.metrics]);
 
   const financialSaveAnnualBatch = async (
     changes: { metricId: string; year: number; month: number; value: number | null }[]
@@ -200,13 +206,27 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
       );
     }
     const cleared = editable.filter((c) => c.value === null);
-    const toSave = editable.filter((c) => c.value !== null);
-    if (cleared.length > 0) {
-      toast.error(
-        cleared.length === 1
-          ? "1 campo no se pudo vaciar. El módulo nuevo solo permite corregir con un valor nuevo, no borrar."
-          : `${cleared.length} campos no se pudieron vaciar. El módulo nuevo solo permite corregir con un valor nuevo, no borrar.`
-      );
+    const nonNull = editable.filter((c) => c.value !== null);
+    const idFor = (c: { metricId: string; year: number; month: number }) => {
+      const key = financial.inputKeyByMetricId[c.metricId];
+      return key ? financial.recordIds[toPeriodString(c.month, c.year)]?.[key] : undefined;
+    };
+    // Un valor que ya existe se corrige o se elimina por su id (queda auditado); el resto se carga como valor nuevo.
+    const toSave = nonNull.filter((c) => !idFor(c));
+    const failedExisting: { metricId: string; month: number }[] = [];
+    let existingDone = 0;
+    for (const c of nonNull.filter((c) => idFor(c))) {
+      const key = financial.inputKeyByMetricId[c.metricId];
+      const ok = await financial.correctValue(toPeriodString(c.month, c.year), key, c.value as number, { silent: true });
+      if (ok) existingDone++;
+      else failedExisting.push({ metricId: c.metricId, month: c.month });
+    }
+    for (const c of cleared) {
+      if (!idFor(c)) continue; // sin valor cargado no hay nada para eliminar
+      const key = financial.inputKeyByMetricId[c.metricId];
+      const ok = await financial.removeValue(toPeriodString(c.month, c.year), key, { silent: true });
+      if (ok) existingDone++;
+      else failedExisting.push({ metricId: c.metricId, month: c.month });
     }
     const byPeriod = new Map<string, { year: number; month: number; values: Record<string, number> }>();
     for (const c of toSave) {
@@ -240,10 +260,11 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
         if (def) financial.applyLocalEntry(def.id, m, y, value);
       }
     }
-    if (!anyFailed && toSave.length > 0) {
-      toast.success(`${toSave.length} cambio${toSave.length === 1 ? "" : "s"} guardado${toSave.length === 1 ? "" : "s"}`);
+    const savedCount = toSave.length + existingDone;
+    if (!anyFailed && failedExisting.length === 0 && savedCount > 0) {
+      toast.success(`${savedCount} cambio${savedCount === 1 ? "" : "s"} guardado${savedCount === 1 ? "" : "s"}`);
     }
-    return failed;
+    return [...failed, ...failedExisting];
   };
 
   const inputDefs = useMemo(
@@ -294,7 +315,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
         <div className="flex items-center gap-2 flex-wrap">
           {pageMode === "data" && view === "monthly" && <PeriodSelect period={period} onChange={setPeriod} />}
           {pageMode === "data" && (
-            <div className="inline-flex border border-border rounded-md overflow-hidden h-9">
+            <div className="inline-flex border border-border rounded-md overflow-hidden h-11">
               <button
                 onClick={() => setView("annual")}
                 aria-pressed={view === "annual"}
@@ -322,36 +343,33 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
         </div>
         {pageMode === "data" ? (
           <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="outline" onClick={() => setScenarioDialogOpen(true)}>
-              <GitCompare size={14} className="mr-1" /> Cargar escenario
-            </Button>
-            <Button variant="outline" onClick={() => setPageMode("manage")}>
-              <Settings2 size={14} className="mr-1" /> Administrar métricas
+            <Button variant="outline" className="min-h-11 sm:min-h-0" onClick={() => setPageMode("manage")}>
+              <ListChecks size={14} className="mr-1" /> Todas las métricas
             </Button>
           </div>
         ) : (
           <Button
-            variant="outline"
+            className="min-h-11 sm:min-h-0"
             onClick={() => {
               setPageMode("data");
               if (metricId) navigate("/metrics?tab=explorer");
             }}
           >
-            <LayoutGrid size={14} className="mr-1" /> Cargar datos
+            <PencilLine size={14} className="mr-1" /> Cargar mis números
           </Button>
         )}
       </div>
 
       {pageMode === "data" && (
         <>
-          <div className="flex gap-1 border-b border-border mb-8 overflow-x-auto">
+          <ScrollHint className="border-b border-border mb-8" scrollClassName="flex gap-1">
             {financialCategoryTabs.map((c) => (
               <button
                 key={c.id}
                 onClick={() => setActiveCat(c.id)}
                 aria-pressed={activeCat === c.id}
                 className={cn(
-                  "px-3 py-2 text-sm rounded-md transition-all duration-150 shrink-0 whitespace-nowrap",
+                  "px-3 min-h-11 sm:min-h-0 sm:py-2 text-sm rounded-md transition-all duration-150 shrink-0 whitespace-nowrap",
                   activeCat === c.id
                     ? "bg-surface text-foreground font-medium"
                     : "text-muted-foreground hover:text-foreground hover:bg-surface/60"
@@ -360,7 +378,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                 {c.label}
               </button>
             ))}
-          </div>
+          </ScrollHint>
 
           {financial.notEnabled && (
             <div className="border border-border rounded-lg p-4 mb-6 text-sm text-muted-foreground bg-surface" aria-live="polite">
@@ -403,18 +421,54 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                   onInfo={setOpenInfo}
                   rawFieldValuesByPeriod={rawFieldValuesByPeriod}
                   companyId={companyId}
+                  numberFormat={companySettings.settings?.number_format ?? null}
+                  currencies={financial.currencies}
+                  valuesByCurrency={financial.valuesByCurrency}
                 />
               )
             ) : (
               <div className="space-y-10">
                 {inputDefs.length > 0 && (
                   <InputsPanel
+                    key={toPeriodString(period.month, period.year)}
+                    period={toPeriodString(period.month, period.year)}
                     inputs={inputDefs}
                     values={currentInputs}
-                    onSave={financialSaveInput}
+                    numberFormat={companySettings.settings?.number_format ?? null}
+                    settingsLoading={companySettings.isLoading}
+                    onSubmit={(key, text, currency, editPeriod) => financial.submitText(editPeriod, key, text, currency)}
+                    onReload={financial.refresh}
+                    currencies={financial.currencies[toPeriodString(period.month, period.year)]}
+                    valuesByCurrency={financial.valuesByCurrency[toPeriodString(period.month, period.year)]}
+                    companyId={companyId}
+                    recordMeta={financial.recordMeta[toPeriodString(period.month, period.year)]}
+                    timezone={companySettings.settings?.timezone ?? null}
+                    memberName={memberName}
+                    canUndo={isOwner}
                     onInfo={setOpenInfo}
                     privacy={financial.privacy}
                     onTogglePrivacy={isOwner ? financial.togglePrivacy : undefined}
+                    recordIds={financial.recordIds[toPeriodString(period.month, period.year)]}
+                    recordIdsByCurrency={financial.recordIdsByCurrency[toPeriodString(period.month, period.year)]}
+                    calculatedUsing={calculatedUsing}
+                    periodLabel={periodLabel(toPeriodString(period.month, period.year))}
+                    onCorrect={
+                      isOwner
+                        ? async (key, value, recordId, currency) => {
+                            const failure: { message: string | null } = { message: null };
+                            const ok = await financial.correctValue(toPeriodString(period.month, period.year), key, value, {
+                              recordId,
+                              currency,
+                              onUndo: offerUndo,
+                              onError: (m) => {
+                                failure.message = m;
+                              },
+                            });
+                            return ok ? true : failure.message ?? false;
+                          }
+                        : undefined
+                    }
+                    onRemove={isOwner ? (key, recordId, currency) => financial.removeValue(toPeriodString(period.month, period.year), key, { recordId, currency, onUndo: offerUndo }) : undefined}
                   />
                 )}
 
@@ -434,6 +488,8 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                     onInfo={setOpenInfo}
                     privacy={financial.privacy}
                     onTogglePrivacy={isOwner ? financial.togglePrivacy : undefined}
+                    onLoadInput={goToInputRow}
+                    numberFormat={companySettings.settings?.number_format ?? null}
                   />
                 )}
 
@@ -448,16 +504,6 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
             )}
           </div>
 
-          {!financial.loading && (
-            <section className="mt-10">
-              <h2 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">Historial de cargas</h2>
-              {financial.loadingLogs ? (
-                <LoadingState />
-              ) : (
-                <ImportLogTable logs={financial.logs} emptyLabel="Todavía no reportaste ningún dato." />
-              )}
-            </section>
-          )}
         </>
       )}
 
@@ -470,6 +516,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
             categories={financialCategoryTabs}
             allMetrics={financial.metrics}
             rawFields={rawFields}
+            entries={financial.entries}
             onSelect={(m) => {
               setCreatingNew(false);
               setFulfillingRequirement(null);
@@ -482,12 +529,23 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
           />
         ))}
 
-      <ScenarioEntryDialog
-        open={scenarioDialogOpen}
-        onOpenChange={setScenarioDialogOpen}
-        inputDefs={allInputDefs}
-        onSubmit={financial.submitValues}
-      />
+      {undoOffer && companyId && (
+        <RecordHistoryDialog
+          open
+          onOpenChange={(o) => !o && setUndoOffer(null)}
+          companyId={companyId}
+          recordId={undoOffer.recordId}
+          label={undoOffer.label}
+          numberFormat={companySettings.settings?.number_format ?? null}
+          valueType={undoOffer.valueType}
+          currency={undoOffer.currency}
+          timezone={companySettings.settings?.timezone ?? null}
+          canUndo={isOwner}
+          memberName={memberName}
+          affectedMetrics={calculatedUsing(undoOffer.inputKey)}
+          onUndone={financial.refresh}
+        />
+      )}
 
       <MetricInfoSheet
         metric={pageMode === "data" ? openInfo : null}
@@ -502,6 +560,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
         rawFields={rawFields}
         companyId={companyId}
         entries={financial.entries}
+        fundRequired={financial.fundRequired}
       />
 
       {pageMode === "manage" && (
@@ -516,6 +575,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
           inputKeySuggestions={inputKeySuggestions}
           defaultCategory={activeCat}
           rawFields={rawFields}
+          fundRequired={financial.fundRequired}
           privacy={financial.privacy}
           onTogglePrivacy={financial.togglePrivacy}
           onClose={() => {

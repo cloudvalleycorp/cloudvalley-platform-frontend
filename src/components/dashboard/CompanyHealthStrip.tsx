@@ -6,7 +6,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { KpiPickerDialog } from "@/components/metrics/KpiPickerDialog";
-import { formatMetricValue, percentChange, type MetricDef } from "@/lib/metrics";
+import { formatMetricValue, latestReading, percentChange, periodMonthName, type MetricDef } from "@/lib/metrics";
 import { DASHBOARD_KPI_MAX, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { cn } from "@/lib/utils";
 
@@ -35,10 +35,8 @@ type Props = {
 };
 
 function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Record<string, number>; monthLabel: string }) {
-  const periods = Object.keys(series).sort();
-  const current = periods.length > 0 ? series[periods[periods.length - 1]] : null;
-  const prev = periods.length > 1 ? series[periods[periods.length - 2]] : null;
-  const change = current == null ? null : percentChange(current, prev ?? null);
+  const { period, current, prev, stale } = latestReading(series);
+  const change = current == null ? null : percentChange(current, prev);
   const goodUp = metric.standard_key ? (GOOD_DIRECTION_UP[metric.standard_key] ?? true) : null;
   const isGood = change == null || change === 0 || goodUp == null ? null : (change > 0) === goodUp;
 
@@ -55,7 +53,12 @@ function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Re
             para que aparezca.
           </p>
         ) : (
-          <div className="text-xl font-medium tabular-nums">{formatMetricValue(current, metric.unit)}</div>
+          <div>
+            <div className="text-xl font-medium tabular-nums">{formatMetricValue(current, metric.unit)}</div>
+            {stale && period && (
+              <div className="text-xs text-muted-foreground">Dato de {periodMonthName(period)}</div>
+            )}
+          </div>
         )}
         {change == null ? (
           current != null && (

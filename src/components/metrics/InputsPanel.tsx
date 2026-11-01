@@ -1,41 +1,238 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Info, Zap } from "lucide-react";
+import { Info, Pencil, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
-import { formatValueByType, sourceLabel, sourceSettingsPath, type MetricDef, type InputsMap } from "@/lib/metrics";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { sourceLabel, type MetricDef, type InputsMap } from "@/lib/metrics";
+import { SUPPORTED_CURRENCIES, type SubmitTextOutcome } from "@/lib/financialData";
+import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
+import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
+import { formatWhen } from "@/lib/recordHistory";
 
 type Props = {
   inputs: MetricDef[];
   values: InputsMap;
-  onSave: (inputKey: string, value: number | null) => Promise<void>;
+  // Formato de numeración de la startup (null = todavía sin configurar). Sale de useCompanySettings.
+  numberFormat: NumberFormat | null;
+  settingsLoading?: boolean;
+  // Período del que se muestran y cargan los valores ("YYYY-MM"). Al cambiar, la edición abierta se descarta.
+  period: string;
+  // Carga un valor nuevo: el texto viaja tal cual se escribió, el servidor es el único parser. Un número solo
+  // se manda al resolver una ambigüedad. `period` es el período con el que se abrió la edición.
+  onSubmit: (inputKey: string, text: string | number, currency: string | null, period: string) => Promise<SubmitTextOutcome>;
+  // Vuelve a pedir los valores al servidor; false si falló.
+  onReload?: () => Promise<boolean>;
   onInfo: (m: MetricDef) => void;
   privacy?: Record<string, boolean>;
   onTogglePrivacy?: (metricId: string, next: boolean) => Promise<void>;
+  // Ids de los valores ya cargados en el período (input_key -> id). Con ellos un valor se corrige o se elimina con auditoría.
+  recordIds?: Record<string, string>;
+  // Moneda del valor cargado (input_key -> código ISO, null = sin moneda).
+  currencies?: Record<string, string | null>;
+  // Valores del período en varias monedas a la vez (input_key -> { USD: 10, ARS: 2000, none: 5 }).
+  valuesByCurrency?: Record<string, Record<string, number>>;
+  // Id de cada valor cuando hay varias monedas (input_key -> { USD: id, none: id }); sin él esa moneda no se corrige.
+  recordIdsByCurrency?: Record<string, Record<string, string>>;
+  // Nombres de las métricas calculadas que usan este dato (para avisar qué se recalcula).
+  calculatedUsing?: (inputKey: string) => string[];
+  periodLabel?: string;
+  // true = corregido; false o un texto = falló (el texto es el mensaje real del servidor).
+  onCorrect?: (inputKey: string, value: number, recordId?: string, currency?: string | null) => Promise<boolean | string>;
+  // `recordId` y `currency` identifican el valor cuando la fila tiene más de una moneda.
+  onRemove?: (inputKey: string, recordId?: string, currency?: string | null) => Promise<boolean>;
+  // Empresa de los valores: con ella cada valor cargado ofrece "Ver historial".
+  companyId?: string | null;
+  // Origen de cada valor (input_key -> quién y cuándo lo cargó). Sin origen no se escribe nada.
+  recordMeta?: Record<string, { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null }>;
+  // Huso de la empresa para las fechas (null = el del navegador).
+  timezone?: string | null;
+  // Nombre del miembro a partir de su id (null = no se pudo resolver; nunca se muestra el id).
+  memberName?: (userId: string | null) => string | null;
+  // Solo el dueño o un admin deshace; el resto lo ve deshabilitado con el motivo.
+  canUndo?: boolean;
 };
 
-export function InputsPanel({ inputs, values, onSave, onInfo, privacy, onTogglePrivacy }: Props) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+// El rótulo se fija al abrir: un cambio de mes después no lo reescribe.
+type HistoryTarget = { key: string; recordId: string; currency: string | null; label: string };
 
-  const startEdit = (key: string, current: number | undefined) => {
-    setEditing(key);
-    setDraft(current?.toString() ?? "");
+// La clave de "sin moneda" en los mapas por moneda del servidor.
+const NONE = "none";
+
+type Edit = { key: string; mode: "new" | "correct"; recordId?: string; currency: string | null; period: string; byCurrency?: boolean };
+
+const NO_OWNER = "Solo el dueño de la startup puede corregirlo.";
+
+export function InputsPanel({
+  inputs,
+  values,
+  numberFormat,
+  settingsLoading = false,
+  period,
+  onSubmit,
+  onReload,
+  onInfo,
+  privacy,
+  onTogglePrivacy,
+  recordIds,
+  currencies,
+  valuesByCurrency,
+  recordIdsByCurrency,
+  calculatedUsing,
+  periodLabel,
+  onCorrect,
+  onRemove,
+  companyId,
+  recordMeta,
+  timezone = null,
+  memberName,
+  canUndo = false,
+}: Props) {
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<string[] | null>(null);
+  const [exists, setExists] = useState<{ recordId: string | null } | null>(null);
+  const [savedKey, setSavedKey] = useState<string | null>(null);
+  // Se guardó en el servidor pero no se pudo actualizar la pantalla.
+  const [staleKey, setStaleKey] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
+  // Id de la última operación: una respuesta de una corrida vieja se descarta.
+  const runRef = useRef(0);
+  const [removing, setRemoving] = useState<{ key: string; name: string; recordId?: string; currency?: string | null; curLabel?: string } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [history, setHistory] = useState<HistoryTarget | null>(null);
+  const resolveName = memberName ?? (() => null);
+
+  // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
+  const originLine = (key: string): string | null => {
+    const meta = recordMeta?.[key];
+    if (!meta || meta.origin !== "manual") return null;
+    const who = meta.submitted_by_user_id ? ` por ${resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
+    const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
+    return `Cargado a mano${who}${when ? ` el ${when}` : ""}`;
   };
 
-  const commit = async (key: string, valueType: MetricDef["value_type"]) => {
-    const trimmed = draft.trim();
-    if (trimmed === "") {
-      await onSave(key, null);
+  const example = formatNumberExample(numberFormat);
+  const ofPeriod = periodLabel ? ` de ${periodLabel}` : "";
+
+  const reset = () => {
+    runRef.current += 1;
+    setEdit(null);
+    setDraft("");
+    setError(null);
+    setCandidates(null);
+    setExists(null);
+    setBusy(false);
+  };
+
+  // Otro período es otro conjunto de valores: nada de lo escrito para el anterior sobrevive.
+  useEffect(() => {
+    reset();
+    setSavedKey(null);
+    setStaleKey(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [period]);
+
+  // Cancelar y Escape no actúan mientras se guarda: la fila no puede quedar en un estado distinto al del servidor.
+  const cancel = () => {
+    if (!busy) reset();
+  };
+
+  const clearFeedback = () => {
+    setError(null);
+    setCandidates(null);
+    setExists(null);
+  };
+
+  const startNew = (m: MetricDef) => {
+    reset();
+    setSavedKey(null);
+    setStaleKey(null);
+    // La moneda solo se propone si la métrica ya la declara; si no, queda sin elegir y a la vista.
+    setEdit({ key: m.input_key!, mode: "new", currency: m.value_type === "money" ? m.currency ?? null : null, period });
+  };
+
+  const startCorrect = (key: string, current: number, recordId?: string, currency?: string | null) => {
+    reset();
+    setSavedKey(null);
+    setStaleKey(null);
+    const plain = numberFormat === "en" ? String(current) : String(current).replace(".", ",");
+    setDraft(plain);
+    setEdit({ key, mode: "correct", recordId: recordId ?? recordIds?.[key], currency: currency !== undefined ? currency : (currencies?.[key] ?? null), period, byCurrency: currency !== undefined });
+  };
+
+  const finishSaved = (key: string, out: Extract<SubmitTextOutcome, { status: "saved" }>) => {
+    reset();
+    if (out.refreshFailed) setStaleKey(key);
+    else setSavedKey(key);
+  };
+
+  const submitNew = async (m: MetricDef, text: string | number, currency: string | null, editPeriod: string) => {
+    const key = m.input_key!;
+    const run = ++runRef.current;
+    setBusy(true);
+    clearFeedback();
+    const out = await onSubmit(key, text, currency, editPeriod);
+    if (run !== runRef.current) return; // llegó tarde: la pantalla ya está en otra cosa
+    setBusy(false);
+    if (out.status === "saved") {
+      finishSaved(key, out);
+    } else if (out.status === "ambiguous") {
+      setCandidates(out.candidates);
+    } else if (out.status === "exists") {
+      setExists({ recordId: out.recordId });
     } else {
-      let num = Number(trimmed);
-      if (!isNaN(num)) {
-        if (valueType === "count") num = Math.round(num);
-        await onSave(key, num);
-      }
+      setError(out.message);
     }
-    setEditing(null);
+  };
+
+  const retryReload = async (key: string) => {
+    if (!onReload || reloading) return;
+    setReloading(true);
+    const ok = await onReload();
+    setReloading(false);
+    if (ok) {
+      setStaleKey(null);
+      setSavedKey(key);
+    }
+  };
+
+  const commit = async (m: MetricDef) => {
+    if (!edit || busy) return;
+    const text = draft.trim();
+    const key = m.input_key!;
+    if (text === "") {
+      // Un valor cargado no se borra por dejar el campo vacío: para eliminarlo está el botón con confirmación.
+      reset();
+      return;
+    }
+    if (edit.mode === "correct") {
+      if (!onCorrect) return;
+      const num = toPlainNumber(text, numberFormat);
+      if (num === null) {
+        setError(`Para corregir, escribí el número sin separadores de miles (por ejemplo ${numberFormat === "en" ? "1234.5" : "1234,5"}).`);
+        return;
+      }
+      const run = ++runRef.current;
+      setBusy(true);
+      setError(null);
+      const result = edit.byCurrency ? await onCorrect(key, num, edit.recordId, edit.currency) : await onCorrect(key, num, edit.recordId);
+      if (run !== runRef.current) return;
+      setBusy(false);
+      if (result === true) {
+        reset();
+        setSavedKey(key);
+      } else {
+        setError(typeof result === "string" && result ? result : "No pudimos corregir el valor. Probá de nuevo.");
+      }
+      return;
+    }
+    await submitNew(m, text, edit.currency, edit.period);
   };
 
   return (
@@ -43,126 +240,360 @@ export function InputsPanel({ inputs, values, onSave, onInfo, privacy, onToggleP
       <header className="px-5 py-4 border-b border-border">
         <h2 className="text-sm font-medium">Datos del mes</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Cargá los datos crudos. Las métricas calculadas se actualizan automáticamente.
+          Cargá tus números del mes. Las métricas calculadas se actualizan solas.
         </p>
+        {numberFormat === null && !settingsLoading && (
+          <p className="text-xs text-muted-foreground mt-2">
+            Todavía no dijiste cómo escribís los números ({example} o {formatNumberExample("en")}). Si algún monto es dudoso, te lo vamos a preguntar.{" "}
+            <Link to="/settings" className="text-primary-dark underline underline-offset-2">
+              Configurá cómo escribís los números
+            </Link>
+          </p>
+        )}
       </header>
       <div className="divide-y divide-border">
         {inputs.map((m) => {
           const key = m.input_key!;
           const current = values[key];
-          const isEditing = editing === key;
+          const multi = valuesByCurrency?.[key];
+          const isEditing = edit?.key === key;
           const syncedFrom = sourceLabel(m.source);
-          const settingsPath = sourceSettingsPath(m.source, m.source_connection_id);
+          const existingId = recordIds?.[key];
+          const isMoney = m.value_type === "money";
+          const fmt = (v: number, currency: string | null) => formatAmount(v, { numberFormat, valueType: m.value_type, currency });
+          const unitSuffix = m.value_type === "count" && m.unit ? ` ${m.unit}` : "";
           return (
             <div
               key={m.id}
-              className="flex items-center justify-between px-5 py-3 hover:bg-surface/50 transition-colors"
+              id={`fila-${m.id}`}
+              tabIndex={-1}
+              className="flex flex-col gap-3 px-5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface/50 transition-colors sm:flex-row sm:items-start sm:justify-between"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                {onTogglePrivacy && (
-                  <PrivacyToggle
-                    isPublic={privacy?.[m.id] ?? true}
-                    onChange={(next) => onTogglePrivacy(m.id, next)}
-                  />
-                )}
-                <span className="text-sm">{m.name}</span>
-                {m.unit && (
-                  <span className="text-xs text-muted-foreground">({m.unit})</span>
-                )}
+              <div className="min-w-0 sm:flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  {onTogglePrivacy && (
+                    <PrivacyToggle isPublic={privacy?.[m.id] ?? true} onChange={(next) => onTogglePrivacy(m.id, next)} />
+                  )}
+                  <span className="text-sm font-medium">{m.name}</span>
+                </div>
+                {m.description && <p className="text-xs text-muted-foreground mt-0.5">{m.description}</p>}
                 {syncedFrom ? (
-                  settingsPath ? (
-                    <Link
-                      to={settingsPath}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-border rounded-full px-2 py-0.5 hover:text-foreground hover:border-foreground/30 transition-colors"
-                      title={`Se sincroniza desde ${syncedFrom}. Click para ir a la conexión.`}
+                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                    Viene de la planilla {syncedFrom}.
+                    <button
+                      type="button"
+                      onClick={() => onInfo(m)}
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`Ver el detalle de ${m.name}`}
                     >
-                      <Zap size={10} strokeWidth={2} />
-                      {syncedFrom}
-                    </Link>
-                  ) : (
-                    <span
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-border rounded-full px-2 py-0.5"
-                      title={`Se sincroniza desde ${syncedFrom}.`}
-                    >
-                      <Zap size={10} strokeWidth={2} />
-                      {syncedFrom}
-                    </span>
-                  )
+                      <Info size={14} strokeWidth={1.5} aria-hidden="true" />
+                    </button>
+                  </p>
                 ) : (
-                  // Mismo criterio que AnnualGrid.tsx: acceso directo para
-                  // conectar este input a una fuente ya conectada, en vez de
-                  // solo el ícono de info genérico.
                   <button
                     type="button"
                     onClick={() => onInfo(m)}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground border border-dashed border-border rounded-full px-2 py-0.5 hover:text-primary-dark hover:border-primary/50 transition-colors"
-                    title="Este dato se carga a mano. Conectalo a una fuente si ya la tenés."
+                    className="mt-1 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-left text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   >
-                    <Zap size={10} strokeWidth={2} />
-                    Conectar fuente
+                    Se carga a mano. Conectalo a una fuente
                   </button>
                 )}
-                <button
-                  onClick={() => onInfo(m)}
-                  className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"
-                  aria-label={`Info sobre ${m.name}`}
-                >
-                  <Info size={14} strokeWidth={1.5} />
-                </button>
               </div>
-              <div className="w-40">
+
+              <div className="flex flex-col gap-1 sm:items-end sm:min-w-[16rem]">
                 {syncedFrom ? (
-                  <div className="w-full text-right text-sm font-medium px-3 py-1.5">
-                    {current !== undefined ? formatValueByType(current, m.value_type) : "—"}
+                  <div className="min-h-11 flex items-center text-sm font-medium">
+                    {current !== undefined ? `${fmt(current, currencies?.[key] ?? null)}${unitSuffix}` : "Sin dato"}
                   </div>
                 ) : isEditing ? (
-                  <div className="relative">
-                    {m.value_type === "money" && (
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
-                        $
-                      </span>
-                    )}
-                    <Input
-                      autoFocus
-                      type="number"
-                      step={m.value_type === "count" ? 1 : "any"}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      onBlur={() => commit(key, m.value_type)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") commit(key, m.value_type);
-                        if (e.key === "Escape") setEditing(null);
-                      }}
-                      className={cn(
-                        "h-8 text-sm text-right",
-                        m.value_type === "money" && "pl-6",
-                        m.value_type === "percentage" && "pr-6"
+                  <div
+                    className="flex w-full flex-col gap-2 sm:items-end"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") cancel();
+                    }}
+                  >
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:justify-end">
+                      {isMoney && edit.mode === "new" && (
+                        <select
+                          aria-label={`Moneda de ${m.name}`}
+                          value={edit.currency ?? ""}
+                          disabled={busy}
+                          onChange={(e) => setEdit({ ...edit, currency: e.target.value || null })}
+                          className="h-11 rounded-lg border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <option value="">Elegí la moneda</option>
+                          {SUPPORTED_CURRENCIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
                       )}
-                      placeholder="0"
-                      aria-label={m.name}
-                    />
-                    {m.value_type === "percentage" && (
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-events-none">
-                        %
-                      </span>
+                      {isMoney && edit.mode === "correct" && (
+                        <span className="text-sm text-muted-foreground">{edit.currency ?? "Sin moneda"}</span>
+                      )}
+                      <Input
+                        autoFocus
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={draft}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setDraft(e.target.value);
+                          clearFeedback();
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            commit(m);
+                          }
+                        }}
+                        placeholder={example}
+                        className="h-11 min-w-0 flex-1 text-right text-sm sm:w-40 sm:flex-none"
+                        aria-label={m.name}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={`ejemplo-${key}`}
+                      />
+                    </div>
+                    <p id={`ejemplo-${key}`} className="text-xs text-muted-foreground sm:text-right">
+                      Ejemplo: {example}
+                      {m.value_type === "percentage" ? ". Sin el símbolo %" : ""}
+                    </p>
+                    {isMoney && edit.mode === "new" && edit.currency === null && draft.trim() !== "" && (
+                      <p className="text-xs text-warning-dark sm:text-right">
+                        Sin moneda elegida el valor queda sin moneda. Elegí una para que se vea con su código.
+                      </p>
                     )}
+                    {candidates && (
+                      <div role="alert" className="w-full rounded-lg border border-border bg-surface p-3 sm:text-right">
+                        <p className="text-sm">{`¿Quisiste escribir ${candidates.join(" o ")}?`}</p>
+                        <div className="mt-2 flex flex-wrap gap-2 sm:justify-end">
+                          {candidates.map((c) => {
+                            // Se manda el número: reenviar la cadena "1.234" volvería a ser ambiguo.
+                            const n = Number(c);
+                            const readable = Number.isFinite(n);
+                            const label = readable ? `${formatNumber(n, "es", 6)} (${Number.isInteger(n) ? "sin decimales" : "con decimales"})` : c;
+                            return (
+                              <Button
+                                key={c}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setDraft(c);
+                                  submitNew(m, readable ? n : c, edit.currency, edit.period);
+                                }}
+                              >
+                                {label}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {exists && (
+                      <div role="alert" className="w-full rounded-lg border border-border bg-surface p-3 sm:text-right">
+                        <p className="text-sm">Ya hay un valor cargado para este mes.</p>
+                        {onCorrect ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-2"
+                            onClick={() => {
+                              // update-record conserva la moneda del registro y recibe un número: el borrador pasa a
+                              // número sin separadores (o se vacía si no se puede leer sin dudas).
+                              const plain = toPlainNumber(draft, numberFormat);
+                              setDraft(plain === null ? "" : numberFormat === "en" ? String(plain) : String(plain).replace(".", ","));
+                              setExists(null);
+                              setError(null);
+                              setEdit({ ...edit, mode: "correct", recordId: exists.recordId ?? existingId, currency: currencies?.[key] ?? null });
+                            }}
+                          >
+                            Corregirlo
+                          </Button>
+                        ) : (
+                          <p className="mt-1 text-xs text-muted-foreground">{NO_OWNER}</p>
+                        )}
+                      </div>
+                    )}
+                    {error && (
+                      <p role="alert" className="text-xs text-destructive-dark sm:text-right">
+                        {error}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
+                        Cancelar
+                      </Button>
+                      <Button type="button" size="sm" disabled={busy} onClick={() => commit(m)}>
+                        {busy ? "Guardando…" : error ? "Reintentar" : "Guardar"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : multi ? (
+                  <ul className="flex flex-col gap-1 sm:items-end" aria-label={`Valores de ${m.name}${ofPeriod} por moneda`}>
+                    {Object.entries(multi).map(([cur, v]) => {
+                      const code = cur === NONE ? null : cur;
+                      const id = recordIdsByCurrency?.[key]?.[cur];
+                      const curLabel = code ?? "sin moneda";
+                      return (
+                        <li key={cur} className="flex flex-wrap items-center gap-1 sm:justify-end">
+                          <span className="text-sm font-medium">{fmt(v, code)}</span>
+                          {onCorrect && id ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="min-h-11"
+                              onClick={() => startCorrect(key, v, id, code)}
+                              aria-label={`Corregir ${m.name}${ofPeriod} en ${curLabel}`}
+                            >
+                              <Pencil size={14} aria-hidden="true" />
+                              Corregir
+                            </Button>
+                          ) : null}
+                          {companyId && id ? (
+                            <button
+                              type="button"
+                              onClick={() => setHistory({ key, recordId: id, currency: code, label: `${m.name}${ofPeriod} en ${curLabel}` })}
+                              className="inline-flex min-h-11 items-center text-xs text-primary-dark underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              aria-label={`Ver historial de ${m.name}${ofPeriod} en ${curLabel}`}
+                            >
+                              Ver historial
+                            </button>
+                          ) : null}
+                          {onRemove && id ? (
+                            <button
+                              type="button"
+                              onClick={() => setRemoving({ key, name: m.name, recordId: id, currency: code, curLabel })}
+                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-destructive-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              aria-label={`Eliminar el valor de ${m.name}${ofPeriod} en ${curLabel}`}
+                            >
+                              <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                            </button>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                    <li className="text-xs text-muted-foreground sm:text-right list-none">
+                      Hay un valor por moneda; no se suman ni se elige uno.
+                      {!onCorrect ? ` ${NO_OWNER}` : ""}
+                    </li>
+                  </ul>
+                ) : current !== undefined ? (
+                  <div className="flex items-center gap-1">
+                    <span className="text-sm font-medium">{`${fmt(current, currencies?.[key] ?? null)}${unitSuffix}`}</span>
+                    {onCorrect && existingId ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startCorrect(key, current)}
+                        aria-label={`Corregir ${m.name}${ofPeriod}`}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                        Corregir
+                      </Button>
+                    ) : null}
                   </div>
                 ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Sin dato</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => startNew(m)} aria-label={`Cargar ${m.name}${ofPeriod}`}>
+                      <Pencil size={14} aria-hidden="true" />
+                      Cargar valor
+                    </Button>
+                  </div>
+                )}
+                {!syncedFrom && !isEditing && current !== undefined && !multi && originLine(key) && (
+                  <p className="text-xs text-muted-foreground sm:text-right">{originLine(key)}</p>
+                )}
+                {!syncedFrom && !isEditing && current !== undefined && !multi && companyId && existingId && (
                   <button
-                    onClick={() => startEdit(key, current)}
-                    className={cn(
-                      "w-full text-right text-sm font-medium px-3 py-1.5 rounded-md hover:bg-surface transition-colors",
-                      current === undefined && "text-muted-foreground"
-                    )}
+                    type="button"
+                    onClick={() => setHistory({ key, recordId: existingId, currency: currencies?.[key] ?? null, label: `${m.name}${ofPeriod}` })}
+                    className="inline-flex min-h-11 items-center self-start text-xs text-primary-dark underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-end"
+                    aria-label={`Ver historial de ${m.name}${ofPeriod}`}
                   >
-                    {current !== undefined ? formatValueByType(current, m.value_type) : "—"}
+                    Ver historial
                   </button>
                 )}
+                {!syncedFrom && !isEditing && current !== undefined && !onCorrect && !multi && (
+                  <p className="text-xs text-muted-foreground sm:text-right">{NO_OWNER}</p>
+                )}
+                {staleKey === key && !isEditing && (
+                  <div role="alert" className="text-xs text-warning-dark sm:text-right">
+                    <p>Guardado en el servidor, no pudimos actualizar la pantalla. Recargá.</p>
+                    {onReload && (
+                      <Button type="button" variant="outline" size="sm" className="mt-1" disabled={reloading} onClick={() => retryReload(key)}>
+                        {reloading ? "Recargando…" : "Reintentar"}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {savedKey === key && !isEditing && (current !== undefined || !!multi) && (
+                  <p role="status" className="text-xs text-success-dark sm:text-right">
+                    Guardado
+                  </p>
+                )}
               </div>
+
+              {onRemove && existingId && !isEditing ? (
+                <button
+                  type="button"
+                  onClick={() => setRemoving({ key, name: m.name })}
+                  className={cn(
+                    "inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-lg text-muted-foreground hover:bg-surface hover:text-destructive-dark sm:self-start",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  )}
+                  aria-label={`Eliminar el valor de ${m.name}${ofPeriod}`}
+                >
+                  <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
           );
         })}
       </div>
+      <ConfirmationDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && !removeBusy && setRemoving(null)}
+        title={removing ? `Eliminar el valor de ${removing.name}${ofPeriod}${removing.curLabel ? ` en ${removing.curLabel}` : ""}` : ""}
+        description="Se elimina solo este valor. Queda registrado en el historial y las métricas que lo usan van a mostrar sin dato en este período."
+        confirmLabel="Eliminar valor"
+        variant="destructive"
+        busy={removeBusy}
+        onConfirm={async () => {
+          if (!removing || !onRemove) return;
+          setRemoveBusy(true);
+          const ok = removing.recordId ? await onRemove(removing.key, removing.recordId, removing.currency) : await onRemove(removing.key);
+          setRemoveBusy(false);
+          if (ok) setRemoving(null);
+        }}
+      />
+      {history && companyId && (() => {
+        const def = inputs.find((i) => i.input_key === history.key);
+        return (
+          <RecordHistoryDialog
+            open
+            onOpenChange={(o) => !o && setHistory(null)}
+            companyId={companyId}
+            recordId={history.recordId}
+            label={history.label}
+            numberFormat={numberFormat}
+            valueType={def?.value_type}
+            currency={history.currency}
+            timezone={timezone}
+            canUndo={canUndo}
+            memberName={resolveName}
+            affectedMetrics={calculatedUsing?.(history.key)}
+            onUndone={onReload ?? (async () => true)}
+          />
+        );
+      })()}
     </section>
   );
 }

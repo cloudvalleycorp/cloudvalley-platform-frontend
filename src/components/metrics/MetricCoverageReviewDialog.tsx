@@ -1,3 +1,4 @@
+import { backendMessage } from "@/lib/apiErrors";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
@@ -52,6 +53,8 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
   const [category, setCategory] = useState("");
   const [unit, setUnit] = useState("");
   const [saving, setSaving] = useState(false);
+  // Ya existe una métrica parecida: se muestra cuál y el founder decide crear igual o cancelar.
+  const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
   // El "connect"/"enrich" que propone backend puede estar apuntando a la
   // métrica equivocada — antes la única salida era Cancelar (perder la
   // fuente por completo). Esto la pasa a crear una métrica propia nueva con
@@ -61,6 +64,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
   useEffect(() => {
     if (!item) return;
     setForceCreate(false);
+    setDuplicateMessage(null);
     if (item.kind === "new_standard") {
       setName(item.row.label);
       setCategory(defaultCategory);
@@ -90,7 +94,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
         ? "Esta métrica ya se calcula sola. Le vamos a sumar una fuente nueva que todavía no estaba usando."
         : `Todavía no trackeabas ${item.row.label} como métrica propia. La podemos crear con lo que ya conectaste.`;
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (confirmDuplicate = false) => {
     if (!companyId) return;
     let body: Record<string, unknown>;
     if (item.kind !== "new_standard" && forceCreate) {
@@ -160,6 +164,8 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       if (t.why_it_matters) body.why_it_matters = t.why_it_matters;
     }
 
+    if (confirmDuplicate) body.confirm_duplicate = true;
+    setDuplicateMessage(null);
     setSaving(true);
     try {
       const res = await fetch(UPSERT_FINANCIAL_METRIC_DEFINITION_URL, {
@@ -175,7 +181,12 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        toast.error(typeof data?.error === "string" ? data.error : "No se pudo confirmar la propuesta.");
+        if (res.status === 409 && data?.error === "duplicate_metric") {
+          setDuplicateMessage(backendMessage(data, "Ya existe una métrica que representa lo mismo."));
+          setSaving(false);
+          return;
+        }
+        toast.error(backendMessage(data, "No pudimos confirmar la propuesta. Probá de nuevo."));
         setSaving(false);
         return;
       }
@@ -194,10 +205,18 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      onSubmit={handleConfirm}
+      onSubmit={() => handleConfirm(false)}
       submitLabel={saving ? "Confirmando…" : "Confirmar"}
       busy={saving}
     >
+      {duplicateMessage && (
+        <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-3 text-sm">
+          <p>{duplicateMessage}</p>
+          <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={() => handleConfirm(true)}>
+            Crear igual
+          </Button>
+        </div>
+      )}
       {item.kind !== "new_standard" && !forceCreate && (
         <Button
           type="button"

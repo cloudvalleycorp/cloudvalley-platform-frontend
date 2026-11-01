@@ -16,8 +16,10 @@ import {
   type MetricClassWarning,
   type MetricScenario,
 } from "@/lib/financialData";
+import { updateRecord, deleteRecord } from "@/lib/workbookSync";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
 import { periodKey, buildEntriesFromRecords } from "@/lib/metricPeriod";
+import { periodLabel } from "@/lib/workbookDecisions";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 
 type PeriodRange = { from: string; to: string };
@@ -31,12 +33,24 @@ type FinancialData = {
   // financialData.ts). Backend ya arma el agrupamiento y, cuando puede, una
   // sugerencia de source_role — no se recalcula client-side.
   warnings: MetricClassWarning[];
+  // Id del documento de cada valor cargado: período -> input_key -> id. Lo piden update-record y delete-record.
+  recordIds: Record<string, Record<string, string>>;
+  // Con varias monedas en el mismo período y métrica: período -> input_key -> { USD: id, none: id } (record_ids_by_currency).
+  recordIdsByCurrency: Record<string, Record<string, Record<string, string>>>;
   // Moneda del valor cargado: período -> input_key -> código ISO (null = cargado sin moneda). Sale de record_meta.
   currencies: Record<string, Record<string, string | null>>;
   // Con varias monedas en un mismo período y métrica, list-records deja el valor en null y trae cada uno acá:
   // período -> input_key -> { USD: 10, none: 5 } ("none" = sin moneda).
   valuesByCurrency: Record<string, Record<string, Record<string, number>>>;
+  // Origen de cada valor cargado: período -> input_key -> { origin, submitted_by_user_id, submitted_at }. El investor no los recibe.
+  recordMeta: Record<string, Record<string, RecordMeta>>;
 };
+
+export type RecordMeta = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null };
+
+/** Dato para abrir el historial de un valor recién corregido o eliminado (aviso "Deshacer"). */
+// `label` ("CAC de oct 2026") se fija al ofrecer el deshacer, con el período del cambio y no el vigente después.
+export type UndoOffer = { inputKey: string; recordId: string; currency: string | null; label: string; valueType: string | null };
 
 async function fetchFinancialData(companyId: string, range: PeriodRange): Promise<FinancialData> {
   const qs = `?company_id=${encodeURIComponent(companyId)}`;
@@ -80,17 +94,34 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
   }));
 
   let entries: Record<string, Record<string, number>> = {};
+  let recordIds: Record<string, Record<string, string>> = {};
   const currencies: FinancialData["currencies"] = {};
   const valuesByCurrency: FinancialData["valuesByCurrency"] = {};
+  const recordIdsByCurrency: FinancialData["recordIdsByCurrency"] = {};
+  const recordMeta: FinancialData["recordMeta"] = {};
   if (recordsRes.ok) {
     const data = await recordsRes.json();
     const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
     entries = buildEntriesFromRecords(mapped, records);
+    if (data?.record_ids && typeof data.record_ids === "object") recordIds = data.record_ids as Record<string, Record<string, string>>;
     const meta = data?.record_meta;
     if (meta && typeof meta === "object") {
-      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null }>>)) {
+      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null; origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null }>>)) {
         for (const [key, m] of Object.entries(byKey ?? {})) {
           (currencies[period] ??= {})[key] = m?.currency ?? null;
+          (recordMeta[period] ??= {})[key] = {
+            origin: typeof m?.origin === "string" ? m.origin : null,
+            submitted_by_user_id: typeof m?.submitted_by_user_id === "string" ? m.submitted_by_user_id : null,
+            submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
+          };
+        }
+      }
+    }
+    const idsMulti = data?.record_ids_by_currency;
+    if (idsMulti && typeof idsMulti === "object") {
+      for (const [period, byKey] of Object.entries(idsMulti as Record<string, Record<string, Record<string, string>>>)) {
+        for (const [key, byCur] of Object.entries(byKey ?? {})) {
+          if (byCur && Object.keys(byCur).length > 1) (recordIdsByCurrency[period] ??= {})[key] = byCur;
         }
       }
     }
@@ -112,7 +143,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     for (const p of list) privacy[p.metric_id] = p.is_public;
   }
 
-  return { metrics: mapped, entries, privacy, fundRequired, warnings, currencies, valuesByCurrency };
+  return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta };
 }
 
 async function fetchImportLog(companyId: string): Promise<ImportLogEntry[]> {
@@ -150,8 +181,11 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const privacy = data?.privacy ?? {};
   const fundRequired = data?.fundRequired ?? [];
   const warnings = data?.warnings ?? [];
+  const recordIds = data?.recordIds ?? {};
+  const recordIdsByCurrency = data?.recordIdsByCurrency ?? {};
   const currencies = data?.currencies ?? {};
   const valuesByCurrency = data?.valuesByCurrency ?? {};
+  const recordMeta = data?.recordMeta ?? {};
 
   const logsQueryKey = ["financial-import-log", companyId] as const;
   const { data: logs = [], isLoading: loadingLogs } = useQuery({
@@ -179,23 +213,6 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     }
   };
   const reloadLogs = () => queryClient.invalidateQueries({ queryKey: logsQueryKey });
-
-  /**
-   * Carga un valor nuevo con el texto tal cual se escribió y su moneda (submit-record). No avisa en pantalla:
-   * devuelve el resultado para que la fila lo muestre junto al campo. Si se guardó, espera la recarga del valor antes
-   * de devolver (la fila no dice "Guardado" hasta que el valor se ve); si la recarga falla lo informa en `refreshFailed`.
-   */
-  const submitText = async (periodStr: string, inputKey: string, text: string | number, currency: string | null): Promise<SubmitTextOutcome> => {
-    if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
-    const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
-    if (outcome.status === "saved") {
-      setNotEnabled(false);
-      reloadLogs();
-      const refreshed = await refresh();
-      return refreshed ? outcome : { ...outcome, refreshFailed: true };
-    }
-    return outcome;
-  };
 
   /** POST submit-financial-record for one período. Returns false on failure (already toasted, except the "not enabled" case — see `notEnabled`). scenario default "actual" (comportamiento idéntico a siempre). */
   const submitValues = async (
@@ -230,7 +247,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           toast.error("Todavía no tenés el formulario manual habilitado. Pedile a CloudValley que lo active para tu startup.");
           return false;
         }
-        toast.error(msg || "Solicitud inválida");
+        toast.error(msg || "No pudimos guardar los datos. Revisá lo que cargaste y probá de nuevo.");
         return false;
       }
       if (await handleMembershipError(res)) return false;
@@ -242,7 +259,84 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       reloadLogs();
       return true;
     } catch {
-      toast.error("No se pudieron guardar los datos");
+      toast.error("No pudimos guardar los datos. Revisá tu conexión y probá de nuevo.");
+      return false;
+    }
+  };
+
+  /**
+   * Carga un valor nuevo con el texto tal cual se escribió y su moneda (submit-record). No avisa en pantalla:
+   * devuelve el resultado para que la fila lo muestre junto al campo. Si se guardó, espera la recarga del valor antes
+   * de devolver (la fila no dice "Guardado" hasta que el valor se ve); si la recarga falla lo informa en `refreshFailed`.
+   */
+  const submitText = async (periodStr: string, inputKey: string, text: string | number, currency: string | null): Promise<SubmitTextOutcome> => {
+    if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
+    const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
+    if (outcome.status === "saved") {
+      setNotEnabled(false);
+      reloadLogs();
+      const refreshed = await refresh();
+      return refreshed ? outcome : { ...outcome, refreshFailed: true };
+    }
+    return outcome;
+  };
+
+  const makeOffer = (periodStr: string, inputKey: string, recordId: string, currency?: string | null): UndoOffer => {
+    const def = metrics.find((m) => m.input_key === inputKey);
+    return {
+      inputKey,
+      recordId,
+      currency: currency !== undefined ? currency : (currencies[periodStr]?.[inputKey] ?? null),
+      label: `${def?.name ?? "Valor"} de ${periodLabel(periodStr)}`,
+      valueType: def?.value_type ?? null,
+    };
+  };
+
+  /** Corrige un valor ya cargado (update-record): conserva su origen y deja auditoría. Devuelve false si falló (ya avisó). `recordId` permite corregir un valor que acaba de informar submit-record (value_exists). */
+  const correctValue = async (periodStr: string, inputKey: string, value: number, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void } = {}): Promise<boolean> => {
+    const recordId = opts.recordId ?? recordIds[periodStr]?.[inputKey];
+    if (!companyId || !recordId) return false;
+    try {
+      const res = await updateRecord({ company_id: companyId, record_id: recordId, value });
+      await refresh();
+      reloadLogs();
+      if (!opts.silent) {
+        if (res.changed && opts.onUndo) {
+          const offer = makeOffer(periodStr, inputKey, recordId, opts.currency);
+          toast.success("Valor corregido.", { action: { label: "Deshacer", onClick: () => opts.onUndo?.(offer) } });
+        } else {
+          toast.success(res.changed ? "Valor corregido." : "El valor ya estaba así.");
+        }
+      }
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "No pudimos corregir el valor. Probá de nuevo.";
+      if (opts.onError) opts.onError(message);
+      else toast.error(message);
+      return false;
+    }
+  };
+
+  /** Elimina un valor cargado (delete-record). Un valor ya eliminado cuenta como éxito. */
+  const removeValue = async (periodStr: string, inputKey: string, opts: { silent?: boolean; recordId?: string; currency?: string | null; onUndo?: (offer: UndoOffer) => void } = {}): Promise<boolean> => {
+    const recordId = opts.recordId ?? recordIds[periodStr]?.[inputKey];
+    if (!companyId || !recordId) return false;
+    try {
+      const res = await deleteRecord({ company_id: companyId, record_id: recordId });
+      reload();
+      reloadLogs();
+      if (!opts.silent) {
+        if (opts.onUndo) {
+          const offer = makeOffer(periodStr, inputKey, recordId, opts.currency);
+          toast.success("Valor eliminado.", { action: { label: "Deshacer", onClick: () => opts.onUndo?.(offer) } });
+        } else {
+          toast.success("Valor eliminado.");
+        }
+      }
+      for (const n of res.notes ?? []) toast.message(n.message);
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No pudimos eliminar el valor. Probá de nuevo.");
       return false;
     }
   };
@@ -300,8 +394,13 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     submitValues,
     submitText,
     refresh,
+    correctValue,
+    removeValue,
+    recordIds,
+    recordIdsByCurrency,
     currencies,
     valuesByCurrency,
+    recordMeta,
     applyLocalEntry,
     togglePrivacy,
     inputKeyByMetricId,

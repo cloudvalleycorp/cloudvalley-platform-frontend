@@ -5,25 +5,26 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FundRequiredMetricsSection } from "@/components/metrics/FundRequiredMetricsSection";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
+import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
 import { MetricCoverageReviewDialog, type CoverageReviewItem } from "@/components/metrics/MetricCoverageReviewDialog";
 import { KpiPickerDialog } from "@/components/metrics/KpiPickerDialog";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useMetricHighlights } from "@/hooks/useMetricHighlights";
 import { STANDARD_KEY_LABELS, STANDARD_KEY_ORDER, type FundRequiredMetricRow } from "@/lib/metricRequirements";
 import { useDashboardKpis } from "@/hooks/useDashboardKpis";
-import { DASHBOARD_KPI_MAX, DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
-import { formatMetricValue, type MetricDef, type RawField } from "@/lib/metrics";
-import type { MetricClassWarning, MetricScenario } from "@/lib/financialData";
+import { DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
+import { latestReading, periodMonthName, type MetricDef, type RawField, type InputsMap } from "@/lib/metrics";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import { missingInputsFor } from "@/lib/metricInputs";
+import { useCompanySettings } from "@/hooks/useCompanySettings";
+import type { MetricClassWarning } from "@/lib/financialData";
 import { EXPLAIN_METRIC_DISCREPANCY_URL, type ExplainMetricDiscrepancyResponse, visibleHighlights } from "@/lib/metricIntelligence";
 import { LIST_METRIC_SOURCE_COVERAGE_URL, type ListMetricSourceCoverageResponse, type NewStandardKpiRow } from "@/lib/metricSourceCoverage";
 import { handleMembershipError } from "@/lib/membership";
-import { toPeriodString } from "@/lib/metricPeriod";
-
-const SCENARIO_LABELS: Record<MetricScenario, string> = { actual: "Real", forecast: "Forecast", budget: "Presupuesto" };
+import { periodKey, toPeriodString } from "@/lib/metricPeriod";
 
 type Props = {
   companyId: string | null;
@@ -34,11 +35,10 @@ type Props = {
   loading: boolean;
   onChanged: () => void;
   onGoToExplorer: (fulfillRequirementId?: string) => void;
-  // Deep-link directo a "Cargar escenario" del Explorador — antes el único
-  // acceso a forecast/presupuesto vivía en Explorador, sin ningún link desde
-  // acá pese a que el selector de escenario de esta pantalla ya te deja mirar
-  // Forecast/Presupuesto. Encontrado en vivo 2026-10-07.
-  onGoToScenario: () => void;
+  // entries[metric_id]["YYYY-M"] = valor cargado — para decir qué te falta cargar en una tarjeta sin datos.
+  entries?: Record<string, Record<string, number>>;
+  // "Cargar" en "Te falta cargar": lleva a la fila de esa métrica de carga en el Explorador.
+  onGoToInput?: (metric: MetricDef) => void;
   // Deep-link directo a una métrica puntual (/metrics/:id) — antes cualquier
   // click en "info" de una card llevaba al Explorador genérico, sin la
   // métrica preseleccionada.
@@ -69,9 +69,7 @@ const RANGE_PRESETS = [
 ] as const;
 
 function currentValueOf(m: MetricDef, values: Record<string, Record<string, number>>): number | null {
-  const series = values[m.id] ?? {};
-  const periods = Object.keys(series).sort();
-  return periods.length > 0 ? (series[periods[periods.length - 1]] ?? null) : null;
+  return latestReading(values[m.id] ?? {}).current;
 }
 
 // Diferencia entre el mínimo y el máximo del grupo en conflicto — mismo dato
@@ -100,7 +98,9 @@ function lastNPeriodSpec(months: number) {
 // Destacados real (list-metric-highlights, ver Notas generales del handoff
 // de backend — no bloqueante por rate limit). Cada highlight trae `description`
 // como string, lista para mostrar.
-export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, rawFields, loading, onChanged, onGoToExplorer, onGoToScenario, onOpenMetric }: Props) {
+export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
+  const companySettings = useCompanySettings();
+  const numberFormat = companySettings.settings?.number_format ?? null;
   const standardMetrics = useMemo(() => metrics.filter((m) => m.metric_class === "standard"), [metrics]);
   const byKey = useMemo(() => {
     const map = new Map<string, MetricDef[]>();
@@ -240,8 +240,23 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     () => [...standardMetrics.map((m) => m.id), ...customKpiMetrics.map((m) => m.id)],
     [standardMetrics, customKpiMetrics]
   );
-  const [scenario, setScenario] = useState<MetricScenario>("actual");
-  const { values, valuesActual, loading: loadingValues } = useEvaluatedMetrics(companyId, metricIds, periodSpec, scenario);
+  const { values, loading: loadingValues } = useEvaluatedMetrics(companyId, metricIds, periodSpec);
+  // Datos de carga que ya tiene algún período del rango elegido (por input_key): lo que no está, "te falta cargar".
+  const loadedInputs = useMemo<InputsMap>(() => {
+    const now = new Date();
+    const keys = new Set<string>();
+    for (let i = 0; i < rangeMonths; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      keys.add(periodKey(d.getMonth() + 1, d.getFullYear()));
+    }
+    const out: InputsMap = {};
+    for (const m of metrics) {
+      if (m.metric_type !== "input" || !m.input_key) continue;
+      const series = entries[m.id] ?? {};
+      if (Object.keys(series).some((k) => keys.has(k))) out[m.input_key] = 1;
+    }
+    return out;
+  }, [metrics, entries, rangeMonths]);
 
   const { highlights, loading: loadingHighlights, error: highlightsError, load: loadHighlights } = useMetricHighlights(companyId);
 
@@ -268,44 +283,59 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   // Tarjeta de una sola métrica — compartida entre el caso estándar sin
   // conflicto (una sola métrica para esa standard_key) y las métricas propias
   // elegidas como KPI, que no tienen clave ni lógica de conflicto.
+  const missingNotice = (m: MetricDef) => {
+    const needed = missingInputsFor(m, metrics, loadedInputs);
+    if (needed.length === 0) return "Sin dato en este período.";
+    return <MissingInputsNotice names={needed.map((d) => d.name)} onLoad={onGoToInput ? () => onGoToInput(needed[0]) : undefined} />;
+  };
+
   const metricCard = (m: MetricDef, label: string) => {
     const series = values[m.id] ?? {};
     const periods = Object.keys(series).sort();
-    const current = periods.length > 0 ? series[periods[periods.length - 1]] : null;
-    const prev = periods.length > 1 ? series[periods[periods.length - 2]] : null;
+    const { period: readingPeriod, current, prev, stale } = latestReading(series);
     const change = current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
     const sparkData = periods.map((p) => ({ v: series[p] ?? null }));
-    // scenario != "actual": evaluate-metrics devuelve values_actual en la
-    // misma respuesta (ver Notas del handoff de backend) — se compara sin un
-    // segundo request.
-    const actualSeries = scenario !== "actual" ? (valuesActual?.[m.id] ?? {}) : null;
-    const actualCurrent = actualSeries && periods.length > 0 ? (actualSeries[periods[periods.length - 1]] ?? null) : null;
+    const staleNote = stale && readingPeriod ? `Dato de ${periodMonthName(readingPeriod)}` : undefined;
     return (
       <MetricValueCard
         key={m.id}
         name={label}
         unit={m.unit}
-        subtitle={scenario !== "actual" ? `${SCENARIO_LABELS[scenario]} vs. real: ${formatMetricValue(actualCurrent, m.unit)}` : undefined}
+        subtitle={staleNote}
+        numberFormat={numberFormat}
         onInfo={() => onOpenMetric(m.id)}
         current={current}
         missing={loadingValues ? ["cargando"] : current == null ? ["sin datos"] : []}
-        missingMessage={loadingValues ? "Cargando…" : "Sin datos para este período."}
+        missingMessage={loadingValues ? "Cargando…" : missingNotice(m)}
         change={change}
         sparkData={sparkData}
       />
     );
   };
 
+  // Un solo botón busca mejoras y destacados del período.
+  const searchImprovements = () => {
+    void loadCoverage();
+    void loadHighlights();
+  };
+  const shownHighlights = highlights ? visibleHighlights(highlights) : [];
+
   if (loading) return <LoadingState variant="centered" className="py-16" />;
+
+  // Requisitos de los fondos: abajo de los KPIs, y arriba solo si hay alguno sin vincular (pide una acción).
+  const hasUnlinkedRequirement = fundRequired.some((r) => !r.linked_own_metric_id && r.compliance_status !== "not_applicable");
+  const requirements = (
+    <FundRequiredMetricsSection
+      rows={fundRequired}
+      ownMetrics={metrics}
+      onChanged={onChanged}
+      onCreateNew={(row) => onGoToExplorer(row.requirement_id)}
+    />
+  );
 
   return (
     <div className="space-y-8">
-      <FundRequiredMetricsSection
-        rows={fundRequired}
-        ownMetrics={metrics}
-        onChanged={onChanged}
-        onCreateNew={(row) => onGoToExplorer(row.requirement_id)}
-      />
+      {hasUnlinkedRequirement && requirements}
 
       <SectionCard
         title="KPIs principales"
@@ -318,38 +348,18 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               className="justify-start"
             >
               {RANGE_PRESETS.map((p) => (
-                <ToggleGroupItem key={p.months} value={String(p.months)} size="sm" aria-label={p.label} className="text-xs px-2.5">
+                <ToggleGroupItem key={p.months} value={String(p.months)} size="sm" aria-label={p.label} className="text-xs px-3 min-h-11 min-w-11">
                   {p.label}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <Select value={scenario} onValueChange={(v) => setScenario(v as MetricScenario)}>
-              <SelectTrigger className="h-8 w-36 text-xs" aria-label="Escenario">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(SCENARIO_LABELS) as MetricScenario[]).map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {SCENARIO_LABELS[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="sm" className="h-8 text-xs px-2.5" onClick={() => setKpiPickerOpen(true)}>
+            <Button variant="outline" size="sm" className="min-h-11 text-xs px-3" onClick={() => setKpiPickerOpen(true)}>
               <SlidersHorizontal size={12} className="mr-1.5" aria-hidden="true" />
-              KPIs ({kpiIds.length}/{DASHBOARD_KPI_MAX})
+              Elegir KPIs
             </Button>
           </div>
         }
       >
-        {scenario !== "actual" && (
-          <p className="text-xs text-muted-foreground mb-3">
-            Estás viendo {SCENARIO_LABELS[scenario]}.{" "}
-            <button type="button" onClick={onGoToScenario} className="text-primary-dark hover:underline">
-              Cargar {SCENARIO_LABELS[scenario].toLowerCase()} en el Explorador
-            </button>
-          </p>
-        )}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {visibleKpiOrder.map((key) => {
             const group = byKey.get(key) ?? [];
@@ -424,7 +434,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                             {m.name}
                             {m.source_role && <span className="ml-1.5 text-[0.6875rem] uppercase tracking-wide">({m.source_role})</span>}
                           </span>
-                          <span className="text-xs font-medium shrink-0">{formatMetricValue(gCurrent, m.unit)}</span>
+                          <span className="text-xs font-medium shrink-0">{gCurrent == null ? "Sin dato" : formatMetricUnit(gCurrent, m.unit, numberFormat, true)}</span>
                         </button>
                       );
                     })}
@@ -462,6 +472,8 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         </div>
       </SectionCard>
 
+      {!hasUnlinkedRequirement && requirements}
+
       <KpiPickerDialog
         open={kpiPickerOpen}
         onOpenChange={setKpiPickerOpen}
@@ -474,117 +486,81 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
 
       <SectionCard
         title="Qué podemos mejorar"
+        description="Revisamos tus métricas y tus fuentes conectadas, y te mostramos qué mejorar y qué cambió más en el período."
         action={
-          !loadingCoverage ? (
-            <Button variant="outline" size="sm" onClick={loadCoverage}>
-              <Wand2 size={13} className="mr-1.5" aria-hidden="true" /> {coverage ? "Volver a buscar" : "Buscar mejoras"}
+          !loadingCoverage && !loadingHighlights ? (
+            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={searchImprovements}>
+              <Wand2 size={13} className="mr-1.5" aria-hidden="true" /> {coverage || highlights ? "Volver a buscar" : "Buscar mejoras"}
             </Button>
           ) : undefined
         }
       >
         <div aria-live="polite">
-          {loadingCoverage ? (
-            <p className="text-sm text-muted-foreground">Revisando tus fuentes conectadas contra tus métricas…</p>
-          ) : coverageError ? (
+          {(loadingCoverage || loadingHighlights) && (
+            <p className="text-sm text-muted-foreground">Revisando tus fuentes conectadas y los cambios del período…</p>
+          )}
+          {!loadingCoverage && !loadingHighlights && (coverageError || highlightsError) && (
             <EmptyState
               bordered={false}
               icon={Wand2}
               title="No pudimos buscar mejoras ahora."
-              description={COVERAGE_ERROR_MESSAGES[coverageError]}
-              action={{ label: "Reintentar", onClick: loadCoverage }}
+              description={coverageError ? COVERAGE_ERROR_MESSAGES[coverageError] : "Puede ser un problema temporal del servicio. Probá de nuevo en un rato."}
+              action={{ label: "Reintentar", onClick: searchImprovements }}
             />
-          ) : !coverage ? (
-            <EmptyState
-              bordered={false}
-              icon={Wand2}
-              title="Todavía no buscaste mejoras con tus fuentes conectadas."
-              description="Revisamos tus métricas de carga manual y las que ya se calculan solas, y avisamos si hay una fuente ya conectada que las puede completar o mejorar."
-              action={{ label: "Buscar mejoras", onClick: loadCoverage }}
-            />
-          ) : improvableMetrics.length === 0 ? (
-            <EmptyState
-              bordered={false}
-              icon={Wand2}
-              title="Con tus fuentes conectadas no encontramos mejoras nuevas."
-              description="Volvé a buscar cuando conectes una fuente nueva."
-            />
-          ) : (
-            <div className="space-y-3">
-              {improvableMetrics.map((m) => (
-                <div key={m.metric_id} className="border border-border rounded-md p-3 flex items-center justify-between gap-3 flex-wrap">
-                  <div>
-                    <p className="text-sm font-medium">{m.name}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {m.status === "proposal_connect"
-                        ? "Se carga a mano. La podemos calcular sola con lo que ya conectaste."
-                        : "Ya se calcula sola. Hay una fuente nueva conectada para sumarle."}
-                    </p>
-                    {m.proposal?.low_confidence && (
-                      <Badge variant="warning" className="mt-1.5 gap-1">
-                        <AlertTriangle size={10} strokeWidth={1.5} aria-hidden="true" />
-                        Confianza baja
-                      </Badge>
-                    )}
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setReviewItem({ kind: m.status === "proposal_connect" ? "connect" : "enrich", row: m })}
-                  >
-                    Revisar y confirmar
-                  </Button>
-                </div>
-              ))}
-            </div>
           )}
-          {coverage && coverage.truncated_metric_ids.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-3">
-              Todavía no revisamos {coverage.truncated_metric_ids.length} métrica{coverage.truncated_metric_ids.length === 1 ? "" : "s"} más.
-              Volvé a buscar en un rato para cubrirlas.
-            </p>
-          )}
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        title="Destacados"
-        action={
-          !highlights && !loadingHighlights ? (
-            <Button variant="outline" size="sm" onClick={() => loadHighlights()}>
-              <Sparkles size={13} className="mr-1.5" /> Generar
-            </Button>
-          ) : undefined
-        }
-      >
-        <div aria-live="polite">
-          {loadingHighlights ? (
-            <p className="text-sm text-muted-foreground">Buscando los cambios más relevantes del período…</p>
-          ) : highlightsError ? (
-            <EmptyState
-              bordered={false}
-              icon={Sparkles}
-              title="No pudimos generar destacados ahora."
-              description="Puede ser un problema temporal del servicio. Probá de nuevo en un rato."
-              action={{ label: "Reintentar", onClick: () => loadHighlights() }}
-            />
-          ) : !highlights ? (
-            <EmptyState
-              bordered={false}
-              icon={Sparkles}
-              title="Todavía no generaste los destacados de este período."
-              description="Resume los cambios más grandes de tus métricas principales vs. el período anterior, con evidencia real."
-              action={{ label: "Generar destacados", onClick: () => loadHighlights() }}
-            />
-          ) : visibleHighlights(highlights).length === 0 ? (
-            <EmptyState bordered={false} icon={Sparkles} title="Sin cambios destacados este período." description="Ningún KPI principal tuvo una variación significativa." />
-          ) : (
-            <div className="space-y-3">
-              {visibleHighlights(highlights).map((h) => (
-                <div key={h.metric_id + h.title} className="border border-border rounded-md p-3">
-                  <p className="text-sm font-medium">{h.title}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{h.description}</p>
+          {!loadingCoverage && !loadingHighlights && !coverageError && !highlightsError && (coverage || highlights) && (
+            <div className="space-y-4">
+              {improvableMetrics.length === 0 && shownHighlights.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No encontramos mejoras nuevas ni cambios destacados. Volvé a buscar cuando conectes una fuente nueva.
+                </p>
+              )}
+              {improvableMetrics.length > 0 && (
+                <div className="space-y-3">
+                  {improvableMetrics.map((m) => (
+                    <div key={m.metric_id} className="border border-border rounded-md p-3 flex items-center justify-between gap-3 flex-wrap">
+                      <div>
+                        <p className="text-sm font-medium">{m.name}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {m.status === "proposal_connect"
+                            ? "Se carga a mano. La podemos calcular sola con lo que ya conectaste."
+                            : "Ya se calcula sola. Hay una fuente nueva conectada para sumarle."}
+                        </p>
+                        {m.proposal?.low_confidence && (
+                          <Badge variant="warning" className="mt-1.5 gap-1">
+                            <AlertTriangle size={10} strokeWidth={1.5} aria-hidden="true" />
+                            Confianza baja
+                          </Badge>
+                        )}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 sm:min-h-0"
+                        onClick={() => setReviewItem({ kind: m.status === "proposal_connect" ? "connect" : "enrich", row: m })}
+                      >
+                        Revisar y confirmar
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+              {shownHighlights.length > 0 && (
+                <div className="space-y-3">
+                  {shownHighlights.map((h) => (
+                    <div key={h.metric_id + h.title} className="border border-border rounded-md p-3">
+                      <p className="text-sm font-medium">{h.title}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{h.description}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {coverage && coverage.truncated_metric_ids.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Todavía no revisamos {coverage.truncated_metric_ids.length} métrica{coverage.truncated_metric_ids.length === 1 ? "" : "s"} más.
+                  Volvé a buscar en un rato para cubrirlas.
+                </p>
+              )}
             </div>
           )}
         </div>

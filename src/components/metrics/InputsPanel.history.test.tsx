@@ -61,7 +61,7 @@ describe("InputsPanel: origen e historial", () => {
 
   it("con varias monedas no promete un historial ni una corrección que no existen", () => {
     setup({ values: {}, valuesByCurrency: { cac: { USD: 10, ARS: 2000 } } });
-    expect(screen.getByText("Este valor tiene más de una moneda. Todavía no se puede corregir desde acá.")).toBeInTheDocument();
+    expect(screen.getByText(/Hay un valor por moneda/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ver historial|Corregir/ })).toBeNull();
   });
 
