@@ -13,7 +13,7 @@ export type FormatAmountOptions = {
   currency?: string | null;
 };
 
-export function formatNumber(value: number, numberFormat: NumberFormat | null, maxFractionDigits = 2): string {
+export function formatNumber(value: number, numberFormat: NumberFormat | null, maxFractionDigits = 6): string {
   return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
@@ -77,11 +77,11 @@ function abbreviate(value: number, numberFormat: NumberFormat | null): string {
 export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false): string {
   if (unit === "USD") {
     if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
-    return `USD ${formatNumber(value, numberFormat)}`;
+    return `USD ${formatNumber(value, numberFormat, 2)}`;
   }
   if (unit === "%") return `${fixed(value, numberFormat, 1)}%`;
   if (unit === "x") return `${fixed(value, numberFormat, 2)}x`;
   if (unit === "meses") return `${fixed(value, numberFormat, 1)} meses`;
   if (compact && Math.abs(value) >= 1_000) return abbreviate(value, numberFormat);
-  return formatNumber(value, numberFormat);
+  return formatNumber(value, numberFormat, 2);
 }

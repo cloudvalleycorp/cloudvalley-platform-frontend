@@ -181,3 +181,33 @@ describe("RecordHistoryDialog", () => {
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 });
+
+describe("RecordHistoryDialog: qué se recalcula al deshacer (H-4)", () => {
+  async function openConfirm(affected?: string[]) {
+    mockFetch(() => json(200, { history: [update] }));
+    setup(affected ? { affectedMetrics: affected } : {});
+    await screen.findByText(/Mario/);
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+  }
+
+  it("dice qué métricas calculadas se recalculan", async () => {
+    await openConfirm(["LTV/CAC", "Payback"]);
+    expect(screen.getByText(/Se recalculan las métricas LTV\/CAC, Payback\./)).toBeInTheDocument();
+  });
+
+  it("con una sola, en singular", async () => {
+    await openConfirm(["LTV/CAC"]);
+    expect(screen.getByText(/Se recalculan la métrica LTV\/CAC\./)).toBeInTheDocument();
+  });
+
+  it("si no se sabe, no inventa nada", async () => {
+    await openConfirm();
+    expect(screen.queryByText(/Se recalculan/)).toBeNull();
+  });
+
+  it("el valor con decimales significativos se muestra completo", async () => {
+    mockFetch(() => json(200, { history: [{ ...update, previous_value: 1.234, new_value: 1.5 }] }));
+    setup({ currency: "ARS" });
+    expect(await screen.findByText(/ARS 1,234/)).toBeInTheDocument();
+  });
+});

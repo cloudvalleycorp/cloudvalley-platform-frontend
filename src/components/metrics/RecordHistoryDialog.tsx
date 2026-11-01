@@ -23,6 +23,8 @@ type Props = {
   canUndo: boolean;
   /** Nombre del miembro a partir de su id; null si no se pudo resolver. Nunca se muestra un id. */
   memberName: (userId: string | null) => string | null;
+  /** Nombres de las métricas calculadas que usan este valor (se recalculan al deshacer). Sin saberlo, no se pasa y no se dice nada. */
+  affectedMetrics?: string[];
   /** Vuelve a pedir los valores al servidor; false si falló. */
   onUndone: () => Promise<boolean>;
 };
@@ -43,6 +45,7 @@ export function RecordHistoryDialog({
   timezone,
   canUndo,
   memberName,
+  affectedMetrics,
   onUndone,
 }: Props) {
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
@@ -209,7 +212,7 @@ export function RecordHistoryDialog({
         open={confirming}
         onOpenChange={(o) => !busy && setConfirming(o)}
         title={`Deshacer el último cambio de ${label}`}
-        description={`Volvés el ${label} a ${restoreText}. Los reportes ya compartidos no cambian.`}
+        description={`Volvés el ${label} a ${restoreText}.${affectedMetrics && affectedMetrics.length > 0 ? ` Se recalculan ${affectedMetrics.length === 1 ? "la métrica" : "las métricas"} ${affectedMetrics.join(", ")}.` : ""} Los reportes ya compartidos no cambian.`}
         confirmLabel="Volver al valor anterior"
         busy={busy}
         onConfirm={() => void confirmUndo()}

@@ -71,7 +71,7 @@ export const MetricValueCard = memo(function MetricValueCard({
           </div>
         ) : missing.length > 0 ? (
           <div className="border border-dashed border-border rounded-md p-3 mt-1">
-            <p className="text-xs text-muted-foreground">{missingMessage ?? "Métrica no disponible."}</p>
+            <div className="text-xs text-muted-foreground">{missingMessage ?? "Métrica no disponible."}</div>
           </div>
         ) : (
           <>

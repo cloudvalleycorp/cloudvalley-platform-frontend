@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
+import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
 
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -36,5 +37,27 @@ describe("MetricValueCard: variación", () => {
   it("el valor sale con formato es-AR", () => {
     card(null);
     expect(screen.getByText("$1,7M")).toBeInTheDocument();
+  });
+});
+
+describe("MetricValueCard: aviso de datos faltantes (H-1)", () => {
+  it("el aviso con párrafo y botón es HTML válido: sin <div> ni <p> dentro de un <p>", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <MetricValueCard
+        name="LTV/CAC"
+        unit={null}
+        onInfo={() => {}}
+        current={null}
+        missing={["x"]}
+        missingMessage={<MissingInputsNotice names={["CAC"]} onLoad={() => {}} />}
+        change={null}
+        sparkData={[]}
+      />
+    );
+    expect(screen.getByText("Te falta cargar: CAC")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cargar CAC" })).toBeInTheDocument();
+    expect(err.mock.calls.filter((c) => String(c[0]).includes("validateDOMNesting"))).toHaveLength(0);
+    err.mockRestore();
   });
 });

@@ -189,7 +189,7 @@ export function AnnualGrid({
     suffix && name.trim().toLowerCase().endsWith(` ${suffix.toLowerCase()}`) ? null : suffix;
   const inputSuffix = (d: MetricDef): string | null => withoutDup(d.name, rowSuffix(d));
   const calcCell = (v: number, unit: string | null): string =>
-    unit === "USD" ? formatNumber(v, numberFormat) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
+    unit === "USD" ? formatNumber(v, numberFormat, 2) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
   const calcSuffix = (unit: string | null, name = ""): string | null => withoutDup(name, unit === "USD" || unit === "meses" ? unit : null);
 
   // Moneda de la fila: la declarada en la definición (currency, o una unidad que es un código de moneda).
