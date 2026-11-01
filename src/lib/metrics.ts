@@ -163,6 +163,37 @@ export function percentChange(current: number | null, prev: number | null): numb
   return ((current - prev) / Math.abs(prev)) * 100;
 }
 
+export type LatestReading = {
+  period: string | null;
+  current: number | null;
+  prev: number | null;
+  // El último período del rango no tiene dato pero uno anterior sí.
+  stale: boolean;
+};
+
+// El backend devuelve null para períodos sin dato (a veces el mes en curso aún
+// no se sincronizó). La lectura vigente es el último período con valor, nunca
+// un cero inventado ni "sin dato" si un mes anterior sí lo tiene.
+export function latestReading(series: Record<string, number | null | undefined>): LatestReading {
+  const periods = Object.keys(series).sort();
+  const withData = periods.filter((p) => typeof series[p] === "number" && Number.isFinite(series[p] as number));
+  if (withData.length === 0) return { period: null, current: null, prev: null, stale: false };
+  const last = withData[withData.length - 1];
+  const prevPeriod = withData.length > 1 ? withData[withData.length - 2] : null;
+  return {
+    period: last,
+    current: series[last] as number,
+    prev: prevPeriod ? (series[prevPeriod] as number) : null,
+    stale: last !== periods[periods.length - 1],
+  };
+}
+
+// "2026-09" -> "septiembre"
+export function periodMonthName(period: string): string {
+  const [y, m] = period.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("es-AR", { month: "long" });
+}
+
 // Miles/millones/miles de millones/billones, en ese orden de magnitud —
 // antes se cortaba en "M" (millones), así que 12.345.678.910 se mostraba
 // "$12345.7M" en vez de "$12.3B". `i > 0` en el chequeo de borde evita

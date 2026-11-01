@@ -1,3 +1,4 @@
+import { backendMessage } from "@/lib/apiErrors";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
@@ -242,11 +243,11 @@ export function useMetricPropertyForm({
         if (data?.pending_confirmation && typeof data?.existing_metric_id === "string") {
           setPendingDuplicate({
             existingMetricId: data.existing_metric_id,
-            message: typeof data?.error === "string" ? data.error : "Ya existe una métrica que representa lo mismo.",
+            message: backendMessage(data, "Ya existe una métrica que representa lo mismo."),
           });
           return;
         }
-        toast.error(typeof data?.error === "string" ? data.error : "Ya existe un registro en conflicto.");
+        toast.error(backendMessage(data, "Hay un conflicto con otro registro. Revisalo y probá de nuevo."));
         return;
       }
       if (await handleMembershipError(res)) return;

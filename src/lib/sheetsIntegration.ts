@@ -241,6 +241,12 @@ export type SheetConnection = {
   sync_hour_utc: number | null;
   next_sync_at: string | null;
   freshness_sla: string | null;
+  // Planillas cargadas con el flujo de planillas (listados): se actualizan con su destino, no con la lectura anterior.
+  region_import?: boolean;
+  region_range?: string | null;
+  syncable?: boolean;
+  sync_target_id?: string | null;
+  resync_available?: boolean;
 };
 
 // field_mappings viene null para conexiones structure="grid"/"eav"
