@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_SHARED_FINANCIAL_REPORTS_URL,
   GET_FINANCIAL_REPORT_URL,
@@ -15,7 +16,7 @@ async function fetchSharedReports(companyId: string): Promise<ReportsResult> {
     credentials: "include",
   });
   if (res.status === 403) return { reports: [], forbidden: true };
-  if (!res.ok) return { reports: [], forbidden: false };
+  assertOk(res);
   const data = await res.json();
   return { reports: Array.isArray(data?.reports) ? data.reports : [], forbidden: false };
 }
@@ -27,7 +28,7 @@ async function fetchReportDetail(reportId: string): Promise<DetailResult> {
     credentials: "include",
   });
   if (res.status === 403) return { sections: null, period: null, forbidden: true };
-  if (!res.ok) return { sections: null, period: null, forbidden: false };
+  assertOk(res);
   const data = await res.json();
   return {
     sections: Array.isArray(data?.sections) ? data.sections : [],
@@ -44,10 +45,11 @@ async function fetchReportDetail(reportId: string): Promise<DetailResult> {
  * unchanged by report-sharing.
  */
 export function useSharedFinancialReports(companyId: string | null) {
-  const { data: reportsData, isLoading: loadingReports } = useQuery({
+  const { data: reportsData, isLoading: loadingReports, error: reportsError, refetch: refetchReports } = useQuery({
     queryKey: ["shared-financial-reports", companyId],
     queryFn: () => fetchSharedReports(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
   const reports = reportsData?.reports ?? [];
 
@@ -68,10 +70,11 @@ export function useSharedFinancialReports(companyId: string | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportsData]);
 
-  const { data: detailData, isLoading: loadingDetail } = useQuery({
+  const { data: detailData, isLoading: loadingDetail, error: detailError, refetch: refetchDetail } = useQuery({
     queryKey: ["financial-report-detail", selectedId],
     queryFn: () => fetchReportDetail(selectedId!),
     enabled: !!selectedId,
+    retry: retryUnlessClientError,
   });
 
   return {
@@ -83,5 +86,11 @@ export function useSharedFinancialReports(companyId: string | null) {
     period: detailData?.period ?? null,
     loadingDetail,
     forbidden: (reportsData?.forbidden ?? false) || (detailData?.forbidden ?? false),
+    isError: !!reportsError || !!detailError,
+    errorStatus: errorStatus(reportsError) ?? errorStatus(detailError),
+    retry: () => {
+      if (reportsError) refetchReports();
+      if (detailError) refetchDetail();
+    },
   };
 }

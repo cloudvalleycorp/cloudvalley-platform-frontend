@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Map, Download } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,6 +16,9 @@ import { useReportViewTracking } from "@/hooks/useReportViewTracking";
 import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/financialReports";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { FileText } from "lucide-react";
 import { ReportSectionView } from "@/components/metrics/ReportSectionView";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
@@ -45,7 +48,7 @@ import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useSharedDocuments } from "@/hooks/useSharedDocuments";
 import { useSharedRoadmap } from "@/hooks/useSharedRoadmap";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
-import { LIST_ROADMAP_PILLARS_URL, type RoadmapPillar, type RoadmapTask } from "@/lib/roadmap";
+import { type RoadmapTask } from "@/lib/roadmap";
 import { RoadmapTaskList } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
@@ -173,19 +176,12 @@ export default function InvestorCompany() {
   const metrics = useConnectedCompanyMetrics(company_id ?? null, metricsRange);
   const shared = useSharedFinancialReports(company_id ?? null);
   const sharedDocs = useSharedDocuments(company_id ?? null);
+  useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
   const { events: activityEvents, loading: activityLoading } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
   // Mismo pedido que ya usa InvestorPortfolio.tsx para armar "Agregar
   // requisito" — cualquier rol autenticado puede listar pilares.
-  const { data: roadmapPillars = [] } = useQuery({
-    queryKey: ["roadmap-pillars"],
-    queryFn: async () => {
-      const res = await fetch(LIST_ROADMAP_PILLARS_URL, { credentials: "include" });
-      if (!res.ok) return [] as RoadmapPillar[];
-      const data = await res.json();
-      return Array.isArray(data?.pillars) ? (data.pillars as RoadmapPillar[]) : [];
-    },
-  });
+  const { pillars: roadmapPillars } = useRoadmapPillars();
 
   // "No access" (403) is distinto de "la conexión está activa pero todavía
   // no se compartió nada" — solo se avisa una vez, en la transición.
@@ -520,6 +516,8 @@ export default function InvestorCompany() {
                     />
                   ) : shared.loadingReports ? (
                     <LoadingState />
+                  ) : shared.isError ? (
+                    <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} bordered={false} className="p-8" />
                   ) : shared.reports.length === 0 ? (
                     <EmptyState icon={FileText} title={`${profile.name} todavía no te compartió ningún update.`} className="p-8" />
                   ) : shared.loadingDetail || metrics.loading ? (
@@ -571,6 +569,8 @@ export default function InvestorCompany() {
                     />
                   ) : sharedDocs.loading ? (
                     <LoadingState />
+                  ) : sharedDocs.isError ? (
+                    <LoadError what="los documentos" status={sharedDocs.errorStatus} onRetry={sharedDocs.retry} bordered={false} className="p-8" />
                   ) : sharedDocs.documents.length === 0 ? (
                     <EmptyState
                       icon={FileText}

@@ -5,6 +5,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { assertOk, errorStatus } from "@/lib/loadError";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -112,22 +115,25 @@ export default function Reporting() {
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [loadingReports, setLoadingReports] = useState(true);
   const [shares, setShares] = useState<ReportShare[]>([]);
+  // Un fallo del servidor no es una lista vacía: se guarda el error (status null = red) y se muestra con "Reintentar".
+  const [reportsError, setReportsError] = useState<{ status: number | null } | null>(null);
+  const [sharesError, setSharesError] = useState(false);
+  useUnauthorizedRedirect(reportsError?.status);
 
   const loadReports = async () => {
     if (!company_id) return;
     setLoadingReports(true);
+    setReportsError(null);
     try {
       const res = await fetch(`${LIST_FINANCIAL_REPORTS_URL}?company_id=${encodeURIComponent(company_id)}`, {
         credentials: "include",
       });
-      if (!res.ok) {
-        setReports([]);
-        return;
-      }
+      assertOk(res);
       const data = await res.json();
       setReports(Array.isArray(data?.reports) ? data.reports : []);
-    } catch {
+    } catch (err) {
       setReports([]);
+      setReportsError({ status: errorStatus(err) });
     } finally {
       setLoadingReports(false);
     }
@@ -135,15 +141,17 @@ export default function Reporting() {
 
   const loadShares = async () => {
     if (!company_id || !is_owner) return;
+    setSharesError(false);
     try {
       const res = await fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}?company_id=${encodeURIComponent(company_id)}`, {
         credentials: "include",
       });
-      if (!res.ok) return;
+      assertOk(res);
       const data = await res.json();
       setShares(Array.isArray(data?.shares) ? data.shares : []);
     } catch {
-      // silencioso — el conteo de "compartido con" es informativo, no bloquea nada
+      // Sin los shares no se sabe con quién se compartió: se avisa y no se afirma "Sin compartir".
+      setSharesError(true);
     }
   };
 
@@ -306,7 +314,7 @@ export default function Reporting() {
           title="Reporting"
           subtitle="Armá un reporte con las métricas que quieras y compartilo con un fondo puntual."
           action={
-            is_owner && (
+            is_owner && !reportsError && (
               <Button className="rounded-lg" onClick={() => setCreateOpen(true)}>
                 Nuevo reporte
               </Button>
@@ -314,7 +322,7 @@ export default function Reporting() {
           }
         />
 
-        {!loadingReports && reports.length > 0 && (
+        {!loadingReports && !reportsError && reports.length > 0 && (
           <>
             <DataTableToolbar
               search={query}
@@ -349,8 +357,21 @@ export default function Reporting() {
           </>
         )}
 
+        {sharesError && !reportsError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 mb-3 text-sm text-destructive-dark">
+            <span>No pudimos cargar con quién compartiste cada reporte.</span>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={loadShares}>
+              Reintentar
+            </Button>
+          </div>
+        )}
+
         {loadingReports ? (
           <LoadingState />
+        ) : reportsError ? (
+          reportsError.status === 401 ? null : (
+            <LoadError what="los reportes" status={reportsError.status} onRetry={loadReports} />
+          )
         ) : reports.length === 0 ? (
           <EmptyState
             icon={FileText}
@@ -383,7 +404,7 @@ export default function Reporting() {
                       {is_owner && <ReportStatusPill report={r} />}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      {reportMeta(r, is_owner ? (shareCountByReport[r.report_id] ?? 0) : null)}
+                      {reportMeta(r, is_owner && !sharesError ? (shareCountByReport[r.report_id] ?? 0) : null)}
                     </div>
                   </div>
                 </Link>

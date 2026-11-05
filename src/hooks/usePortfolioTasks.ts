@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_PORTFOLIO_TASKS_URL,
   type ListPortfolioTasksParams,
@@ -18,9 +19,9 @@ async function fetchPortfolioTasks(params: ListPortfolioTasksParams): Promise<Li
   query.set("page", String(params.page ?? 1));
   query.set("page_size", String(params.page_size ?? 50));
   const res = await fetch(`${LIST_PORTFOLIO_TASKS_URL}?${query.toString()}`, { credentials: "include" });
-  // 200 con tasks:[] es la respuesta normal para un portfolio vacío o un
-  // filtro sin match — solo 401 (sesión) trata distinto, nunca 403 global.
-  if (!res.ok) return EMPTY;
+  // 200 con tasks:[] es la respuesta normal para un portfolio vacío o un filtro sin match;
+  // cualquier otro estado es un fallo y no se disfraza de lista vacía.
+  assertOk(res);
   const data = await res.json();
   return {
     tasks: Array.isArray(data?.tasks) ? (data.tasks as PortfolioTask[]) : [],
@@ -39,12 +40,13 @@ async function fetchPortfolioTasks(params: ListPortfolioTasksParams): Promise<Li
 // para founders en vez de pedirlo igual y descartar la respuesta.
 export function usePortfolioTasks(params: ListPortfolioTasksParams, enabled = true) {
   const key = JSON.stringify(params);
-  const { data = EMPTY, isLoading: loading } = useQuery({
+  const { data = EMPTY, isLoading: loading, error, refetch } = useQuery({
     queryKey: ["portfolio-tasks", key],
     queryFn: () => fetchPortfolioTasks(params),
     enabled,
+    retry: retryUnlessClientError,
   });
-  return { ...data, loading };
+  return { ...data, loading, isError: !!error, errorStatus: errorStatus(error), retry: () => refetch() };
 }
 
 // Escritura: usar useRoadmapCatalogMutations().upsertTask directamente (ya

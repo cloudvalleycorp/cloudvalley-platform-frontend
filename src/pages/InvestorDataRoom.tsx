@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,7 +20,6 @@ import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { groupSharedDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
 import { buildDataRoomTree, pathTo, findNode, ROOT_LEGACY_ID, type DataRoomTreeNode } from "@/lib/dataRoomTree";
-import { LIST_ROADMAP_PILLARS_URL, type RoadmapPillar } from "@/lib/roadmap";
 import { FolderOpen, Folder, ChevronDown, ChevronRight, Plus } from "lucide-react";
 
 // Vista portfolio-wide (nueva) — el tab "Data Room" del Company Workspace
@@ -75,20 +76,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   // el segmento, lo cual lee como bug. Se deshabilita, no se ignora.
   const segmentDisabled = companyFilter !== "all";
 
-  const { documents, loading } = usePortfolioDocuments({
+  const { documents, loading, isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = usePortfolioDocuments({
     companyIds: companyFilter === "all" ? undefined : [companyFilter],
     segmentId: segmentDisabled ? undefined : selectedSegmentId,
   });
+  useUnauthorizedRedirect(docsStatus);
 
-  const { data: pillars = [] } = useQuery({
-    queryKey: ["roadmap-pillars"],
-    queryFn: async () => {
-      const res = await fetch(LIST_ROADMAP_PILLARS_URL, { credentials: "include" });
-      if (!res.ok) return [] as RoadmapPillar[];
-      const data = await res.json();
-      return Array.isArray(data?.pillars) ? (data.pillars as RoadmapPillar[]) : [];
-    },
-  });
+  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
 
   const groups = useMemo(() => groupSharedDocuments(documents, companyFilter === "all"), [documents, companyFilter]);
 
@@ -150,8 +144,19 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               </p>
             )}
 
+            {pillarsFailed && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
+                <span>No pudimos cargar los pilares del roadmap, por eso no podés pedir documentos ahora.</span>
+                <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
+                  Reintentar
+                </Button>
+              </div>
+            )}
+
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
+            ) : docsFailed ? (
+              docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} />
             ) : companyFilter !== "all" ? (
               documents.length === 0 ? (
                 <EmptyState

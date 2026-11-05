@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
+import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -17,7 +17,6 @@ import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog"
 import { RangeSelect } from "@/components/investor/RangeSelect";
 import { PortfolioMetricBarChart } from "@/components/investor/PortfolioMetricBarChart";
 import { ComplianceStatusPill } from "@/components/investor/ComplianceStatusPill";
-import { LIST_ROADMAP_PILLARS_URL, type RoadmapPillar } from "@/lib/roadmap";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { useMetricRequirementCoverage } from "@/hooks/useMetricRequirementCoverage";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
@@ -108,15 +107,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
   // escalaba como un switch inline perdido arriba a la derecha.
   const mode: ViewMode = searchParams.get("mode") === "compare" ? "compare" : "list";
 
-  const { data: pillars = [] } = useQuery({
-    queryKey: ["roadmap-pillars"],
-    queryFn: async () => {
-      const res = await fetch(LIST_ROADMAP_PILLARS_URL, { credentials: "include" });
-      if (!res.ok) return [] as RoadmapPillar[];
-      const data = await res.json();
-      return Array.isArray(data?.pillars) ? (data.pillars as RoadmapPillar[]) : [];
-    },
-  });
+  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
 
   const [addingRequirement, setAddingRequirement] = useState(false);
   const { requirements } = useMetricRequirements();
@@ -150,6 +141,15 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             </div>
           }
         />
+
+        {pillarsFailed && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
+            <span>No pudimos cargar los pilares del roadmap, por eso no aparece "Agregar requisito de roadmap".</span>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
+              Reintentar
+            </Button>
+          </div>
+        )}
 
         {companies.length === 0 ? (
           <EmptyState

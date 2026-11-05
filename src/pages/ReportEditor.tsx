@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { BackLink } from "@/components/BackLink";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -147,7 +149,12 @@ export default function ReportEditor() {
   // jamás veía los valores reales de las métricas, solo sus nombres.
   const effectiveMode = is_owner ? mode : "preview";
   const [loadingReport, setLoadingReport] = useState(true);
+  // Solo un 404 es "no se encontró". Cualquier otro fallo del reporte es un error de carga con reintento
+  // (status null = red) y los datos auxiliares que fallaron se avisan en vez de ignorarse.
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState<{ status: number | null } | null>(null);
+  const [failedParts, setFailedParts] = useState<string[]>([]);
+  useUnauthorizedRedirect(loadError?.status);
   const [name, setName] = useState("");
   const [sections, setSections] = useState<ReportSection[]>([]);
   // Sección que está en modo "Renombrar" (título y subtítulo editables).
@@ -233,7 +240,11 @@ export default function ReportEditor() {
 
   const loadReport = async (opts: { showLoading: boolean }) => {
     if (!reportId || !company_id) return;
-    if (opts.showLoading) setLoadingReport(true);
+    if (opts.showLoading) {
+      setLoadingReport(true);
+      setLoadError(null);
+      setNotFound(false);
+    }
     try {
       const qs = `?company_id=${encodeURIComponent(company_id)}`;
       const [reportRes, metricsRes, recordsRes, connectionsRes, sharesRes] = await Promise.all([
@@ -247,7 +258,19 @@ export default function ReportEditor() {
         setNotFound(true);
         return;
       }
-      if (reportRes.ok) {
+      const unauthorized = [reportRes, metricsRes, recordsRes, connectionsRes, sharesRes].some((r) => r.status === 401);
+      if (unauthorized) {
+        setLoadError({ status: 401 });
+        return;
+      }
+      if (!reportRes.ok) {
+        // 500, 403, etc.: no es "no encontrado". Con el reporte ya abierto no se lo pisa, se avisa.
+        if (opts.showLoading) setLoadError({ status: reportRes.status });
+        else toast.error("No pudimos actualizar el reporte. Probá de nuevo.");
+        return;
+      }
+      const failed: string[] = [];
+      {
         const data = await reportRes.json();
         const loadedName = data.name ?? "";
         const loadedSections = Array.isArray(data.sections) ? data.sections : [];
@@ -270,8 +293,6 @@ export default function ReportEditor() {
             setPeriod({ month: m, year: y });
           }
         }
-      } else {
-        setNotFound(true);
       }
       let mappedMetrics: MetricDef[] = [];
       if (metricsRes.ok) {
@@ -282,23 +303,33 @@ export default function ReportEditor() {
         // aparezcan como opción para agregar a una sección.
         mappedMetrics = defs.filter((d) => d.active !== false).map(toMetricDef);
         setMetrics(mappedMetrics);
+      } else {
+        failed.push("las métricas");
       }
       if (recordsRes.ok) {
         const data = await recordsRes.json();
         const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
         setEntries(buildEntriesFromRecords(mappedMetrics, records));
+      } else {
+        failed.push("los valores cargados");
       }
       if (connectionsRes.ok) {
         const data = await connectionsRes.json();
         const list: Connection[] = Array.isArray(data?.connections) ? data.connections : [];
         setConnections(list.filter((c) => c.status === "connected"));
+      } else {
+        failed.push("los fondos conectados");
       }
       if (sharesRes.ok) {
         const data = await sharesRes.json();
         setShares(Array.isArray(data?.shares) ? data.shares : []);
+      } else {
+        failed.push("con quién compartiste el reporte");
       }
+      setFailedParts(failed);
     } catch {
-      setNotFound(true);
+      if (opts.showLoading) setLoadError({ status: null });
+      else toast.error("No pudimos actualizar el reporte. Probá de nuevo.");
     } finally {
       if (opts.showLoading) setLoadingReport(false);
     }
@@ -605,16 +636,22 @@ export default function ReportEditor() {
 
   // Métricas de entrada que hoy no tienen valor en el período del reporte. Las
   // calculadas no entran acá: su resolución vive en ReportSectionView.
-  const missingInputs = useMemo(
-    () =>
-      sections.flatMap((s) =>
-        s.blocks
-          .map((b) => metricById[b.metric_id])
-          .filter((d): d is MetricDef => !!d && d.metric_type === "input" && !!d.input_key && currentInputs[d.input_key] === undefined)
-          .map((d) => d.name)
-      ),
-    [sections, metricById, currentInputs]
-  );
+  // Una métrica repetida en dos secciones del mismo reporte cuenta una sola vez (y es un solo dato para cargar).
+  const missingInputs = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { id: string; name: string }[] = [];
+    for (const sec of sections) {
+      for (const b of sec.blocks) {
+        const d = metricById[b.metric_id];
+        if (!d || seen.has(d.id)) continue;
+        if (d.metric_type === "input" && !!d.input_key && currentInputs[d.input_key] === undefined) {
+          seen.add(d.id);
+          out.push({ id: d.id, name: d.name });
+        }
+      }
+    }
+    return out;
+  }, [sections, metricById, currentInputs]);
   const nextVersion = (publishedVersion ?? 0) + 1;
 
   const publish = async () => {
@@ -744,8 +781,20 @@ export default function ReportEditor() {
           <LoadingState />
         ) : notFound ? (
           <EmptyState icon={FileText} title="No se encontró el reporte." description="Puede que se haya eliminado o que el link ya no sea válido." />
+        ) : loadError ? (
+          loadError.status === 401 ? null : (
+            <LoadError what="el reporte" status={loadError.status} onRetry={() => loadReport({ showLoading: true })} />
+          )
         ) : (
           <>
+            {failedParts.length > 0 && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
+                <span>No pudimos cargar {failedParts.join(", ")}. Lo que ves puede estar incompleto.</span>
+                <Button variant="outline" size="sm" className="min-h-11" onClick={() => loadReport({ showLoading: false })}>
+                  Reintentar
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
                 <h1 className="text-[1.375rem] font-medium tracking-tight truncate">{name || "Reporte"}</h1>
@@ -830,7 +879,7 @@ export default function ReportEditor() {
                 <>
                   Los fondos con acceso van a ver la versión {nextVersion} con los números de este momento.
                   {missingInputs.length > 0
-                    ? <> Estos datos todavía no tienen valor y se van a ver como "Sin dato": <span className="text-foreground font-medium">{missingInputs.join(", ")}</span>.</>
+                    ? <> Estos datos todavía no tienen valor y se van a ver como "Sin dato": <span className="text-foreground font-medium">{missingInputs.map((m) => m.name).join(", ")}</span>.</>
                     : " Todas las métricas tienen valor."}
                 </>
               }
@@ -914,15 +963,15 @@ export default function ReportEditor() {
                       </p>
                     </div>
                     <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                      {missingInputs.map((metricName) => (
-                        <li key={metricName} className="flex items-center gap-2">
-                          <span>{metricName}</span>
+                      {missingInputs.map((m) => (
+                        <li key={m.id} className="flex items-center gap-2">
+                          <span>{m.name}</span>
                           <button
                             type="button"
-                            onClick={() => navigate("/metrics?tab=sources")}
+                            onClick={() => navigate(`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(m.id)}`)}
                             className="text-primary-dark text-xs font-medium underline underline-offset-2 hover:opacity-80"
                           >
-                            Cargar en Fuentes
+                            Cargar este dato
                           </button>
                         </li>
                       ))}

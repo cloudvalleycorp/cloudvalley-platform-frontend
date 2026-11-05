@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_DOCUMENTS_URL,
   CREATE_DOCUMENT_URL,
@@ -17,7 +18,7 @@ async function fetchDocuments(companyId: string): Promise<DataRoomDocument[]> {
   const res = await fetch(`${LIST_DOCUMENTS_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  assertOk(res); // un error del servidor no es "sin documentos"
   const data = await res.json();
   return Array.isArray(data?.documents) ? data.documents : [];
 }
@@ -33,10 +34,11 @@ export function useDocuments(companyId: string | null) {
   const queryClient = useQueryClient();
   const queryKey = ["data-room-documents", companyId] as const;
 
-  const { data: documents = [], isLoading: loading } = useQuery({
+  const { data: documents = [], isLoading: loading, error, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchDocuments(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
@@ -199,6 +201,10 @@ export function useDocuments(companyId: string | null) {
   return {
     documents,
     loading,
+    /** Estado HTTP del fallo de carga (null si fue de red); `isError` distingue "falló" de "vacío". */
+    isError: !!error,
+    errorStatus: errorStatus(error),
+    retry: () => refetch(),
     reload,
     createAndUpload,
     uploadFile,

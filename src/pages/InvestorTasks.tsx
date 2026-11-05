@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { AddRoadmapTaskDialog, type EditableTask } from "@/components/roadmap/AddRoadmapTaskDialog";
@@ -14,7 +17,7 @@ import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
-import { CRITICALITY_LABELS, LIST_ROADMAP_PILLARS_URL, type RoadmapPillar } from "@/lib/roadmap";
+import { CRITICALITY_LABELS } from "@/lib/roadmap";
 import type { PortfolioTask } from "@/lib/portfolioIntelligence";
 import { ListTodo, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -76,18 +79,11 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
   const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);
   const { deleteTask, deleting: cancelingSubmit } = useDeleteStartupTask();
 
-  const { tasks, loading } = usePortfolioTasks({ page_size: 200, segment_id: selectedSegmentId });
+  const { tasks, loading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 200, segment_id: selectedSegmentId });
+  useUnauthorizedRedirect(tasksStatus);
   const queryClient = useQueryClient();
 
-  const { data: pillars = [] } = useQuery({
-    queryKey: ["roadmap-pillars"],
-    queryFn: async () => {
-      const res = await fetch(LIST_ROADMAP_PILLARS_URL, { credentials: "include" });
-      if (!res.ok) return [] as RoadmapPillar[];
-      const data = await res.json();
-      return Array.isArray(data?.pillars) ? (data.pillars as RoadmapPillar[]) : [];
-    },
-  });
+  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
 
   const filtered = useMemo(() => {
     switch (tab) {
@@ -155,8 +151,19 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               ))}
             </div>
 
+            {pillarsFailed && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
+                <span>No pudimos cargar los pilares del roadmap, por eso no podés agregar tareas ahora.</span>
+                <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
+                  Reintentar
+                </Button>
+              </div>
+            )}
+
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
+            ) : tasksFailed ? (
+              tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} />
             ) : filtered.length === 0 ? (
               <EmptyState icon={ListTodo} title="Sin tareas acá." description="No hay tareas que coincidan con este filtro." />
             ) : (

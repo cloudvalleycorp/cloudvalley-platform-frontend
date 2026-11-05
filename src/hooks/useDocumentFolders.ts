@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_DOCUMENT_FOLDERS_URL,
   CREATE_DOCUMENT_FOLDER_URL,
@@ -14,7 +15,7 @@ async function fetchFolders(companyId: string): Promise<DataRoomFolder[]> {
   const res = await fetch(`${LIST_DOCUMENT_FOLDERS_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  assertOk(res); // un error del servidor no es "sin carpetas"
   const data = await res.json();
   return Array.isArray(data?.folders) ? data.folders : [];
 }
@@ -49,10 +50,11 @@ export function useDocumentFolders(companyId: string | null) {
   const queryClient = useQueryClient();
   const queryKey = ["data-room-folders", companyId] as const;
 
-  const { data: folders = [], isLoading: loading } = useQuery({
+  const { data: folders = [], isLoading: loading, error, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchFolders(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
@@ -200,6 +202,9 @@ export function useDocumentFolders(companyId: string | null) {
     byId,
     nodeById,
     loading,
+    isError: !!error,
+    errorStatus: errorStatus(error),
+    retry: () => refetch(),
     reload,
     pathTo,
     descendantIds,

@@ -23,6 +23,8 @@ import { useAllDocumentShares } from "@/hooks/useAllDocumentShares";
 import { LEGACY_CATEGORY_LABELS, type DataRoomDocument } from "@/lib/dataRoom";
 import InvestorDataRoom from "@/pages/InvestorDataRoom";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 
 // Sentinel de UI para el bucket de documentos legacy (folder_id: null,
 // subidos antes de que existieran las carpetas reales) — nunca se manda al
@@ -32,9 +34,17 @@ type BrowseTarget = string | typeof UNCATEGORIZED | null; // null = raíz
 
 export default function DataRoom() {
   const { company_id, role, is_owner, loading: authLoading, user } = useAuth();
-  const { documents, loading, uploadFile, createAndUpload, deleteDocument, togglePrivacy, setVerified, linkTask } =
-    useDocuments(company_id);
+  const docsQuery = useDocuments(company_id);
+  const { documents, loading, uploadFile, createAndUpload, deleteDocument, togglePrivacy, setVerified, linkTask } = docsQuery;
   const folders = useDocumentFolders(company_id);
+  const { isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = docsQuery;
+  const loadFailed = docsFailed || folders.isError;
+  const loadStatus = docsStatus ?? folders.errorStatus;
+  useUnauthorizedRedirect(loadStatus);
+  const retryAll = () => {
+    if (docsFailed) retryDocs();
+    if (folders.isError) folders.retry();
+  };
   const { tasks } = useDataRoomTasks(company_id);
   // Mismo query que AccessManagementTab (misma queryKey vía react-query,
   // sin request duplicado) — se reusa acá solo para saber qué carpetas ya
@@ -160,7 +170,7 @@ export default function DataRoom() {
         <PageHeader
           size="compact"
           title="Data Room"
-          subtitle={`${totalUploaded} de ${documents.length} documentos cargados`}
+          subtitle={loadFailed ? undefined : `${totalUploaded} de ${documents.length} documentos cargados`}
           action={
             <div className="flex flex-wrap items-center gap-2">
               {is_owner && (
@@ -240,6 +250,8 @@ export default function DataRoom() {
 
         {(loading || folders.loading) ? (
           <SkeletonSection rows={6} columns={3} />
+        ) : loadFailed ? (
+          loadStatus === 401 ? null : <LoadError what="el Data Room" status={loadStatus} onRetry={retryAll} />
         ) : (
           <>
             <div className="flex items-center gap-2 mb-4">

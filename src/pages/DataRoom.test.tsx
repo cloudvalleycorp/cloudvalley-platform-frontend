@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import DataRoom from "@/pages/DataRoom";
+
+vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" } }),
+}));
+
+const state = vi.hoisted(() => ({
+  docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
+  folders: { folders: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
+}));
+vi.mock("@/hooks/useDocuments", () => ({
+  useDocuments: () => ({
+    ...state.docs,
+    reload: vi.fn(),
+    uploadFile: vi.fn(),
+    createAndUpload: vi.fn(),
+    deleteDocument: vi.fn(),
+    togglePrivacy: vi.fn(),
+    setVerified: vi.fn(),
+    linkTask: vi.fn(),
+  }),
+}));
+vi.mock("@/hooks/useDocumentFolders", () => ({
+  useDocumentFolders: () => ({
+    ...state.folders,
+    tree: [],
+    byId: new Map(),
+    nodeById: new Map(),
+    reload: vi.fn(),
+    pathTo: () => [],
+    descendantIds: () => new Set<string>(),
+    createFolder: vi.fn(),
+    renameFolder: vi.fn(),
+    moveFolder: vi.fn(),
+    deleteFolder: vi.fn(),
+  }),
+}));
+vi.mock("@/hooks/useDataRoomTasks", () => ({ useDataRoomTasks: () => ({ tasks: [] }) }));
+vi.mock("@/hooks/useAllDocumentShares", () => ({ useAllDocumentShares: () => ({ shares: [] }) }));
+
+function Where() {
+  const l = useLocation();
+  return <div data-testid="where">{l.pathname + l.search}</div>;
+}
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={["/data-room"]}>
+      <DataRoom />
+      <Where />
+    </MemoryRouter>
+  );
+
+describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
+  beforeEach(() => {
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+  });
+
+  it("si falla la lista de documentos muestra el aviso con Reintentar y no el vacío", () => {
+    state.docs.isError = true;
+    state.docs.errorStatus = 500;
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar el Data Room");
+    expect(screen.queryByText(/Todavía no creaste ninguna carpeta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/documentos cargados/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(state.docs.retry).toHaveBeenCalledTimes(1);
+    expect(state.folders.retry).not.toHaveBeenCalled();
+  });
+
+  it("si fallan las carpetas reintenta las carpetas", () => {
+    state.folders.isError = true;
+    state.folders.errorStatus = 500;
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(state.folders.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("con 401 redirige a /login conservando el destino", async () => {
+    state.docs.isError = true;
+    state.docs.errorStatus = 401;
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/data-room")}`));
+  });
+
+  it("sin error y sin carpetas sigue mostrando el estado vacío", () => {
+    renderPage();
+    expect(screen.getByText(/Todavía no creaste ninguna carpeta/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

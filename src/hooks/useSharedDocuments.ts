@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_SHARED_DOCUMENTS_URL, type DataRoomDocument } from "@/lib/dataRoom";
 
 type Result = { documents: DataRoomDocument[]; forbidden: boolean };
@@ -18,7 +19,7 @@ async function fetchSharedDocuments(companyId: string): Promise<Result> {
     credentials: "include",
   });
   if (res.status === 403) return { documents: [], forbidden: true };
-  if (!res.ok) return { documents: [], forbidden: false };
+  assertOk(res);
   const data = await res.json();
   const documents = Array.isArray(data?.documents) ? data.documents : [];
   return { documents: documents.map(normalizeSharedDocument), forbidden: false };
@@ -26,12 +27,20 @@ async function fetchSharedDocuments(companyId: string): Promise<Result> {
 
 /** Lado inversor: solo los documentos que la startup marcó como visibles, validado server-side (nunca is_public filtrado en el cliente). */
 export function useSharedDocuments(companyId: string | null) {
-  const { data, isLoading: loading } = useQuery({
+  const { data, isLoading: loading, error, refetch } = useQuery({
     queryKey: ["shared-documents", companyId],
     queryFn: () => fetchSharedDocuments(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
-  return { documents: data?.documents ?? [], loading, forbidden: data?.forbidden ?? false };
+  return {
+    documents: data?.documents ?? [],
+    loading,
+    forbidden: data?.forbidden ?? false,
+    isError: !!error,
+    errorStatus: errorStatus(error),
+    retry: () => refetch(),
+  };
 }
 
 type PortfolioResult = { documents: DataRoomDocument[]; total: number; page: number; page_size: number };
@@ -53,7 +62,7 @@ async function fetchPortfolioDocuments(
   const res = await fetch(`${LIST_SHARED_DOCUMENTS_URL}?${query.toString()}`, { credentials: "include" });
   // Modo portfolio-wide nunca da 403 (empresas sin conexión simplemente no
   // aparecen) — a diferencia del modo legacy de una sola company_id.
-  if (!res.ok) return EMPTY_PORTFOLIO;
+  assertOk(res);
   const data = await res.json();
   const documents = Array.isArray(data?.documents) ? data.documents : [];
   return {
@@ -73,10 +82,11 @@ export function usePortfolioDocuments(opts: {
   pageSize?: number;
 }) {
   const key = JSON.stringify(opts);
-  const { data = EMPTY_PORTFOLIO, isLoading: loading } = useQuery({
+  const { data = EMPTY_PORTFOLIO, isLoading: loading, error, refetch } = useQuery({
     queryKey: ["portfolio-documents", key],
     queryFn: () =>
       fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, opts.page ?? 1, opts.pageSize ?? 50),
+    retry: retryUnlessClientError,
   });
-  return { ...data, loading };
+  return { ...data, loading, isError: !!error, errorStatus: errorStatus(error), retry: () => refetch() };
 }
