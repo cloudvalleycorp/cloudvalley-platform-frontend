@@ -544,7 +544,7 @@ function ScalarCard({ f, ctx }: { f: ScalarFinding; ctx: ReviewContext }) {
         </p>
         <p className="text-xs text-muted-foreground">Celda {f.cell}</p>
       </div>
-      <ConcernList f={f} hide={/mes|per[ií]odo/i} />
+      <ConcernList f={f} hide={/\bmes\b|per[ií]odo/i} />
       <p className="text-sm text-muted-foreground">
         {f.period.proposed ? `Proponemos ${periodLabel(f.period.proposed)}: ${f.period.reason}` : "Esta celda no dice a qué mes corresponde y no lo asumimos. Elegilo vos."}
       </p>
@@ -833,7 +833,7 @@ function DatasetCard({ f, ctx }: { f: DatasetFinding; ctx: ReviewContext }) {
   };
   const setAbsolute = (key: string, absolute: boolean) =>
     commit({ ...plan, choices: { ...plan.choices, [key]: { ...plan.choices[key], absolute } } });
-  const useOnly = (metricId: string, keepKey: string) => {
+  const keepOnly = (metricId: string, keepKey: string) => {
     const choices = { ...plan.choices };
     for (const [k, c] of Object.entries(choices)) if (c.metricId === metricId && k !== keepKey) choices[k] = { ...c, metricId: null };
     commit({ ...plan, choices });
@@ -909,7 +909,7 @@ function DatasetCard({ f, ctx }: { f: DatasetFinding; ctx: ReviewContext }) {
               </Button>
             )}
             {c.keys.map((k) => (
-              <Button key={k} type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-2 text-left" onClick={() => useOnly(c.metricId, k)}>
+              <Button key={k} type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-2 text-left" onClick={() => keepOnly(c.metricId, k)}>
                 Usar solo «{byKey.get(k)?.label}»
               </Button>
             ))}

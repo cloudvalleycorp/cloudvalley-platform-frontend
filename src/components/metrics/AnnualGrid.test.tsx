@@ -196,7 +196,7 @@ describe("AnnualGrid: moneda por valor", () => {
     const suffix = within(row).getByText("USD", { selector: "span.whitespace-nowrap" });
     expect(suffix.textContent?.startsWith(" ")).toBe(true);
     expect(suffix.textContent).not.toMatch(/·/);
-    expect(suffix.parentElement?.textContent).toMatch(/anual USD$/);
+    expect(suffix.parentElement?.textContent).toMatch(/anual\u00a0USD$/);
   });
 });
 

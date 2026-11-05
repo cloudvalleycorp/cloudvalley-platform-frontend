@@ -84,7 +84,9 @@ async function upsertMetric(
 }
 
 // ---- Stripe sync ----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON de la API de Stripe sin tipar
 async function fetchStripeAll(apiKey: string, path: string): Promise<any[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON de la API de Stripe sin tipar
   const out: any[] = [];
   let url = `https://api.stripe.com/v1/${path}${path.includes("?") ? "&" : "?"}limit=100`;
   while (url) {
@@ -100,6 +102,7 @@ async function fetchStripeAll(apiKey: string, path: string): Promise<any[]> {
   return out;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON de la API de Stripe sin tipar
 function priceToMonthlyCents(item: any): number {
   const price = item.price;
   if (!price?.unit_amount) return 0;
@@ -169,6 +172,7 @@ export async function syncMercury(admin: SupabaseClient, startupId: string, apiK
   if (!accR.ok) throw new Error(`Mercury accounts failed: ${accR.status}`);
   const accData = await accR.json();
   const accounts = accData.accounts ?? [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON de la API de Stripe sin tipar
   const cash = accounts.reduce((s: number, a: any) => s + (a.currentBalance ?? 0), 0);
 
   // Burn = avg net outflows over last 3 full months

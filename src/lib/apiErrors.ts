@@ -16,5 +16,5 @@ export function userText(text: string | null | undefined): string | null {
     return "Esta planilla tiene conexiones anteriores duplicadas. Eliminá las duplicadas en «Conexiones anteriores» y volvé a analizarla.";
   }
   if (/Ocurrió un error inesperado/i.test(t)) t = t.replace(/Ocurrió un error inesperado de nuestro lado\.?/i, "No pudimos terminar la actualización.");
-  return t.replace(/empresas/gi, "startups").replace(/empresa/gi, "startup").replace(/ \(UTC\)/g, "").replace(/«enabled»/g, "la actualización");
+  return t.replace(/\bempresas\b/gi, "startups").replace(/\bempresa\b/gi, "startup").replace(/ \(UTC\)/g, "").replace(/«enabled»/g, "la actualización");
 }
