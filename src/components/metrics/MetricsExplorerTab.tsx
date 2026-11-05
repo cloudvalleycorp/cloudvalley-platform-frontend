@@ -147,9 +147,17 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     if (!loadId || financial.loading) return;
     const target = financial.metrics.find((m) => m.id === loadId);
     setPageMode("data");
+    // ?period=YYYY-MM (desde el reporte): la carga se abre en ese mes. Un valor inválido se ignora.
+    const periodParam = searchParams.get("period");
+    if (periodParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodParam)) {
+      const [py, pm] = periodParam.split("-").map(Number);
+      setPeriod({ month: pm, year: py });
+      setYear(py);
+    }
     if (target) goToInputRow(target);
     const next = new URLSearchParams(searchParams);
     next.delete("load");
+    next.delete("period");
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, financial.loading, financial.metrics]);

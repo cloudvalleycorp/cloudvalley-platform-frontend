@@ -45,8 +45,8 @@ vi.mock("@/hooks/useMemberNames", () => ({ useMemberNames: () => () => null }));
 vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
 vi.mock("@/components/metrics/AnnualGrid", () => ({ AnnualGrid: () => <div>grilla anual</div> }));
 vi.mock("@/components/metrics/InputsPanel", () => ({
-  InputsPanel: ({ inputs }: { inputs: { id: string; name: string }[] }) => (
-    <div>
+  InputsPanel: ({ inputs, period }: { inputs: { id: string; name: string }[]; period: string }) => (
+    <div data-testid="panel" data-period={period}>
       panel de carga
       {inputs.map((m) => (
         <div key={m.id} id={`fila-${m.id}`} tabIndex={-1}>
@@ -143,6 +143,18 @@ describe("Explorador: handoff ?load=<id> desde 'Te falta cargar'", () => {
     const row = document.getElementById("fila-m_eq");
     expect(row).not.toBeNull();
     expect(document.activeElement).toBe(row);
+  });
+
+  it("con &period=YYYY-MM (desde el reporte) abre la carga en ese mes y enfoca la fila", () => {
+    renderExplorer("/metrics?tab=explorer&period=2026-03&load=m_eq");
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", "2026-03");
+    expect(document.activeElement).toBe(document.getElementById("fila-m_eq"));
+  });
+
+  it("un period inválido se ignora y no rompe la carga", () => {
+    renderExplorer("/metrics?tab=explorer&period=basura&load=m_eq");
+    expect(document.activeElement).toBe(document.getElementById("fila-m_eq"));
+    expect(screen.getByTestId("panel").getAttribute("data-period")).not.toBe("basura");
   });
 
   it("un id que no existe no rompe nada ni queda pendiente", () => {
