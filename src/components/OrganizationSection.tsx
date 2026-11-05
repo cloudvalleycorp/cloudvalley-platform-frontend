@@ -42,7 +42,7 @@ const roleLabel = (r: string) => {
 };
 
 export function OrganizationSection() {
-  const { user_id, company_name, fund_name, role, is_owner, refreshSession } = useAuth();
+  const { user_id, role, is_owner, refreshSession } = useAuth();
   const navigate = useNavigate();
 
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
@@ -53,8 +53,6 @@ export function OrganizationSection() {
   const [removeTarget, setRemoveTarget] = useState<OrgMember | null>(null);
   const [removing, setRemoving] = useState(false);
   const [ownerBusyId, setOwnerBusyId] = useState<string | null>(null);
-
-  const orgName = role === "investor" ? fund_name : company_name;
 
   useEffect(() => {
     (async () => {
@@ -177,7 +175,7 @@ export function OrganizationSection() {
       setMembers((ms) =>
         ms.map((m) => (m.user_id === member.user_id ? { ...m, is_owner: nextIsOwner } : m))
       );
-      toast.success(nextIsOwner ? "Ahora es owner" : "Ya no es owner");
+      toast.success(nextIsOwner ? "Ahora es dueño" : "Ya no es dueño");
       // Si me cambié el owner a mí mismo, la sesión (y el gating del resto de la
       // UI) queda desactualizada hasta refrescarla.
       if (member.user_id === user_id) await refreshSession();
@@ -194,12 +192,12 @@ export function OrganizationSection() {
         <div className="flex items-center gap-2">
           <Users size={14} strokeWidth={1.5} className="text-muted-foreground" />
           <h2 className="text-sm font-medium text-foreground">
-            {role === "investor" ? "Organización" : "Startup"}
+            Miembros {!loadingMembers && members.length > 0 && `(${members.length})`}
           </h2>
         </div>
-        {orgName && (
-          <p className="text-xs text-muted-foreground mt-1 ml-6">{orgName}</p>
-        )}
+        <p className="text-xs text-muted-foreground mt-1 ml-6">
+          Quiénes forman parte de {role === "investor" ? "tu organización" : "tu startup"}.
+        </p>
       </div>
 
       {requests.length > 0 && (
@@ -248,12 +246,9 @@ export function OrganizationSection() {
       )}
 
       <div className="px-6 py-5">
-        <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
-          Miembros {members.length > 0 && `(${members.length})`}
-        </h3>
         {!loadingMembers && members.length > 0 && !members.some((m) => m.is_owner) && (
           <p className="text-xs text-muted-foreground mb-3 border border-border rounded-md px-3 py-2 bg-muted/40">
-            Todavía no hay ningún owner asignado. Nadie puede aprobar solicitudes, invitar por
+            Todavía no hay ningún dueño asignado. Nadie puede aprobar solicitudes, invitar por
             email ni editar {role === "investor" ? "esta organización" : "esta startup"} hasta que
             un admin de CloudValley le asigne el rol a alguien.
           </p>
@@ -295,15 +290,17 @@ export function OrganizationSection() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    {m.is_owner && (
+                    {/* Un solo rol visible por persona: "Dueño" si lo es, si no su rol. */}
+                    {m.is_owner ? (
                       <Badge className="shrink-0 gap-1 text-xs font-medium">
                         <Crown size={10} strokeWidth={1.5} />
-                        Owner
+                        Dueño
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="shrink-0 text-xs font-medium">
+                        {roleLabel(m.role)}
                       </Badge>
                     )}
-                    <Badge variant="secondary" className="shrink-0 text-xs font-medium">
-                      {roleLabel(m.role)}
-                    </Badge>
                     {is_owner && (
                       <Button
                         size="sm"
@@ -311,8 +308,8 @@ export function OrganizationSection() {
                         className="shrink-0 text-muted-foreground hover:text-foreground"
                         disabled={ownerBusyId === m.user_id}
                         onClick={() => toggleOwner(m, !m.is_owner)}
-                        title={m.is_owner ? "Quitar owner" : "Hacer owner"}
-                        aria-label={m.is_owner ? "Quitar owner" : "Hacer owner"}
+                        title={m.is_owner ? "Quitar dueño" : "Hacer dueño"}
+                        aria-label={m.is_owner ? "Quitar dueño" : "Hacer dueño"}
                       >
                         <Crown size={14} strokeWidth={1.5} fill={m.is_owner ? "currentColor" : "none"} />
                       </Button>
