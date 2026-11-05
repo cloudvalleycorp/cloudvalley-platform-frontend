@@ -9,12 +9,15 @@ export function LoadError({
   what,
   status,
   onRetry,
+  forbiddenHint = "Si creés que es un error, pedile acceso al dueño de la startup.",
   bordered,
   className,
 }: {
   what: string;
   status?: number | null;
   onRetry: () => void;
+  /** Cierre del aviso de 403, según quién mira (founder o fondo). */
+  forbiddenHint?: string;
   bordered?: boolean;
   className?: string;
 }) {
@@ -26,10 +29,10 @@ export function LoadError({
         title={`No pudimos cargar ${what}.`}
         description={
           forbidden
-            ? "Tu usuario no tiene permiso para verlo. Si creés que es un error, pedile acceso al dueño de la startup."
+            ? `Tu usuario no tiene permiso para verlo. ${forbiddenHint}`
             : "Puede ser un problema de conexión o del servidor. Probá de nuevo en unos segundos."
         }
-        action={{ label: "Reintentar", onClick: onRetry }}
+        action={{ label: "Reintentar", onClick: onRetry, className: "min-h-11" }}
         bordered={bordered}
         className={className}
       />

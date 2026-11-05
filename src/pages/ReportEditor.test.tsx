@@ -4,8 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import ReportEditor from "@/pages/ReportEditor";
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+const auth = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" } }),
+  useAuth: () => ({ role: "user", company_id: "c1", is_owner: auth.is_owner, loading: false, user: { id: "u1" } }),
 }));
 vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
@@ -83,6 +84,7 @@ function renderPage(path = "/reporting/r1") {
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+  auth.is_owner = true;
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -142,6 +144,33 @@ describe("ReportEditor: errores de carga", () => {
     renderPage();
     expect(await screen.findByLabelText("Adquisición")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("ReportEditor: miembro que no es dueño", () => {
+  it("no pide los shares, no hay alerta y se abre en vista previa", async () => {
+    auth.is_owner = false;
+    const calls = mockFetch({ shares: () => json({ error: "No autorizado" }, 403 as number) });
+    renderPage();
+    expect((await screen.findAllByText("vista de sección")).length).toBe(2);
+    expect(calls.some((c) => c.endsWith("/list-financial-report-shares"))).toBe(false);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Modo del reporte" })).not.toBeInTheDocument();
+  });
+
+  it("un 403 de list-connections no es una falla", async () => {
+    auth.is_owner = false;
+    mockFetch({ connections: () => json({}, 403) });
+    renderPage();
+    await screen.findAllByText("vista de sección");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("el dueño sí pide los shares y un 500 de shares avisa", async () => {
+    const calls = mockFetch({ shares: () => json({}, 500) });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("con quién compartiste el reporte");
+    expect(calls.some((c) => c.endsWith("/list-financial-report-shares"))).toBe(true);
   });
 });
 

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 type EmptyStateAction = {
   label: string;
   onClick: () => void;
+  className?: string;
 };
 
 export function EmptyState({
@@ -45,11 +46,11 @@ export function EmptyState({
       {(action || secondaryAction) && (
         <div className="mt-5 flex items-center justify-center gap-2">
           {secondaryAction && (
-            <Button variant="outline" onClick={secondaryAction.onClick}>
+            <Button variant="outline" className={secondaryAction.className} onClick={secondaryAction.onClick}>
               {secondaryAction.label}
             </Button>
           )}
-          {action && <Button onClick={action.onClick}>{action.label}</Button>}
+          {action && <Button className={action.className} onClick={action.onClick}>{action.label}</Button>}
         </div>
       )}
     </div>

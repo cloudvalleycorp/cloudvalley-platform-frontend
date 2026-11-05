@@ -252,13 +252,14 @@ export default function ReportEditor() {
         fetch(`${LIST_FINANCIAL_METRICS_URL}${qs}`, { credentials: "include" }),
         fetch(`${LIST_FINANCIAL_RECORDS_URL}${qs}&from=${recordsRange.from}&to=${recordsRange.to}`, { credentials: "include" }),
         fetch(LIST_CONNECTIONS_URL, { credentials: "include" }),
-        fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}${qs}`, { credentials: "include" }),
+        // list-financial-report-shares responde 403 a quien no es dueño: solo el dueño lo pide.
+        is_owner ? fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}${qs}`, { credentials: "include" }) : Promise.resolve(null),
       ]);
       if (reportRes.status === 404) {
         setNotFound(true);
         return;
       }
-      const unauthorized = [reportRes, metricsRes, recordsRes, connectionsRes, sharesRes].some((r) => r.status === 401);
+      const unauthorized = [reportRes, metricsRes, recordsRes, connectionsRes, sharesRes].some((r) => r?.status === 401);
       if (unauthorized) {
         setLoadError({ status: 401 });
         return;
@@ -317,14 +318,17 @@ export default function ReportEditor() {
         const data = await connectionsRes.json();
         const list: Connection[] = Array.isArray(data?.connections) ? data.connections : [];
         setConnections(list.filter((c) => c.status === "connected"));
-      } else {
+      } else if (connectionsRes.status !== 403) {
+        // 403 = el rol no tiene conexiones: no es una falla.
         failed.push("los fondos conectados");
       }
-      if (sharesRes.ok) {
-        const data = await sharesRes.json();
-        setShares(Array.isArray(data?.shares) ? data.shares : []);
-      } else {
-        failed.push("con quién compartiste el reporte");
+      if (sharesRes) {
+        if (sharesRes.ok) {
+          const data = await sharesRes.json();
+          setShares(Array.isArray(data?.shares) ? data.shares : []);
+        } else if (sharesRes.status !== 403) {
+          failed.push("con quién compartiste el reporte");
+        }
       }
       setFailedParts(failed);
     } catch {

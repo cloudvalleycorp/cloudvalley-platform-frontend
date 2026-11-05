@@ -163,7 +163,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
             ) : tasksFailed ? (
-              tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} />
+              tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pedile acceso a la startup." />
             ) : filtered.length === 0 ? (
               <EmptyState icon={ListTodo} title="Sin tareas acá." description="No hay tareas que coincidan con este filtro." />
             ) : (

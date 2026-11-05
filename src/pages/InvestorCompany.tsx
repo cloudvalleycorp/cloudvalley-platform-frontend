@@ -181,7 +181,7 @@ export default function InvestorCompany() {
   const { events: activityEvents, loading: activityLoading } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
   // Mismo pedido que ya usa InvestorPortfolio.tsx para armar "Agregar
   // requisito" — cualquier rol autenticado puede listar pilares.
-  const { pillars: roadmapPillars } = useRoadmapPillars();
+  const { pillars: roadmapPillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
 
   // "No access" (403) is distinto de "la conexión está activa pero todavía
   // no se compartió nada" — solo se avisa una vez, en la transición.
@@ -517,7 +517,7 @@ export default function InvestorCompany() {
                   ) : shared.loadingReports ? (
                     <LoadingState />
                   ) : shared.isError ? (
-                    <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} bordered={false} className="p-8" />
+                    <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} forbiddenHint="Pedile acceso a la startup." bordered={false} className="p-8" />
                   ) : shared.reports.length === 0 ? (
                     <EmptyState icon={FileText} title={`${profile.name} todavía no te compartió ningún update.`} className="p-8" />
                   ) : shared.loadingDetail || metrics.loading ? (
@@ -570,7 +570,7 @@ export default function InvestorCompany() {
                   ) : sharedDocs.loading ? (
                     <LoadingState />
                   ) : sharedDocs.isError ? (
-                    <LoadError what="los documentos" status={sharedDocs.errorStatus} onRetry={sharedDocs.retry} bordered={false} className="p-8" />
+                    <LoadError what="los documentos" status={sharedDocs.errorStatus} onRetry={sharedDocs.retry} forbiddenHint="Pedile acceso a la startup." bordered={false} className="p-8" />
                   ) : sharedDocs.documents.length === 0 ? (
                     <EmptyState
                       icon={FileText}
@@ -671,10 +671,19 @@ export default function InvestorCompany() {
                     </>
                   }
                   action={
-                    roadmapPillars.length > 0 && (
-                      <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)}>
-                        <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Agregar requisito para esta empresa
-                      </Button>
+                    pillarsFailed ? (
+                      <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive-dark">
+                        <span>No pudimos cargar los pilares del roadmap, por eso no podés agregar ni editar tareas ahora.</span>
+                        <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
+                          Reintentar
+                        </Button>
+                      </div>
+                    ) : (
+                      roadmapPillars.length > 0 && (
+                        <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)}>
+                          <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Agregar requisito para esta empresa
+                        </Button>
+                      )
                     )
                   }
                 >

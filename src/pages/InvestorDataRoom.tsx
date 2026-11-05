@@ -156,7 +156,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
             ) : docsFailed ? (
-              docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} />
+              docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pedile acceso a la startup." />
             ) : companyFilter !== "all" ? (
               documents.length === 0 ? (
                 <EmptyState
