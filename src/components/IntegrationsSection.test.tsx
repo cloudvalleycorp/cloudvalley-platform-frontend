@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { IntegrationsSection } from "./IntegrationsSection";
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ company_id: "c1" }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const supabase = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: supabase.invoke } } }));
+
+const fetchMock = vi.fn();
+
+const renderIt = () =>
+  render(
+    <MemoryRouter>
+      <IntegrationsSection />
+    </MemoryRouter>,
+  );
+
+describe("IntegrationsSection", () => {
+  beforeEach(() => {
+    supabase.invoke.mockReset();
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ accounts: [], source_enabled: true }) });
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("no invoca la integración de Supabase al abrir Configuración (origen del toast 'Failed to send a request to the Edge Function')", async () => {
+    renderIt();
+    await screen.findByText("Google Sheets");
+    expect(supabase.invoke).not.toHaveBeenCalled();
+  });
+
+  it("no ofrece Stripe ni Mercury hasta que operen", async () => {
+    renderIt();
+    await screen.findByText("Google Sheets");
+    expect(screen.queryByText(/Stripe/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mercury/)).not.toBeInTheDocument();
+  });
+
+  it("deja visible el bloque de Google Sheets y apunta a Fuentes sin decir 'Métricas' como destino", async () => {
+    renderIt();
+    expect(await screen.findByText("Google Sheets")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Conectar cuenta de Google/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).toBeInTheDocument();
+  });
+
+  it("si falla la lectura de cuentas de Google lo dice con voseo y permite reintentar", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    renderIt();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/No pudimos consultar tus cuentas de Google/);
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ accounts: [], source_enabled: true }) });
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("el texto no usa guiones largos ni jerga en inglés de error", async () => {
+    const { container } = renderIt();
+    await screen.findByText("Google Sheets");
+    expect(container.textContent).not.toContain("—");
+    expect(container.textContent).not.toMatch(/Edge Function|Failed to send/);
+  });
+});
