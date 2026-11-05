@@ -65,9 +65,9 @@ describe("GoogleTargetCard", () => {
     const h = card("scheduled");
     expect(screen.queryByText("Al día")).toBeNull();
     expect(screen.getByText("Se actualiza sola")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Actualizar ahora" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar frecuencia" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Actualizar ahora/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Pausar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Cambiar frecuencia/ }));
     expect(h.onResync).toHaveBeenCalled();
     expect(h.onPause).toHaveBeenCalled();
     expect(h.onSchedule).toHaveBeenCalled();
@@ -77,23 +77,23 @@ describe("GoogleTargetCard", () => {
     const h = card("needs_review", target({ status: "needs_review", review: { reason: "labels_changed", message: "x", diff: [], diff_total: 0 } }));
     expect(screen.getByText("Necesita tu revisión")).toBeTruthy();
     expect(screen.getByText(/Cambió el nombre de alguna fila o columna/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Actualizar ahora" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cambios" }));
+    expect(screen.queryByRole("button", { name: /^Actualizar ahora/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Revisar cambios/ }));
     expect(h.onReview).toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: "Abrir en Google" }).getAttribute("href")).toContain("/spreadsheets/d/s1");
+    expect(screen.getByRole("link", { name: /^Abrir en Google/ }).getAttribute("href")).toContain("/spreadsheets/d/s1");
   });
 
   it("sin acceso a Google pide reconectar la cuenta", () => {
     const h = card("reconnect");
     expect(screen.getByText("Reconectá tu cuenta de Google")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reconectar cuenta" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Reconectar cuenta/ }));
     expect(h.onReconnect).toHaveBeenCalled();
   });
 
   it("en pausa se puede reanudar y muestra el motivo que dio el sistema", () => {
     const h = card("paused", target({ status: "paused", last_sync_error: "Pausamos la actualización automática después de 3 intentos fallidos." }));
     expect(screen.getByText(/después de 3 intentos fallidos/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reanudar" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Reanudar/ }));
     expect(h.onResume).toHaveBeenCalled();
   });
 
@@ -106,20 +106,20 @@ describe("GoogleTargetCard", () => {
 
   it("si la planilla no se puede actualizar sola, el paso es volver a analizarla", () => {
     const h = card("scheduled", target(), { outcome: { kind: "error", code: "resync_not_available", message: "Esta planilla no se puede actualizar.", at: 1 } });
-    fireEvent.click(screen.getByRole("button", { name: "Volver a analizar" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Volver a analizar/ }));
     expect(h.onReanalyze).toHaveBeenCalled();
   });
 
   it("mientras actualiza, el botón lo dice y no se puede apretar de nuevo", () => {
     card("scheduled", target(), { busy: true });
-    const b = screen.getByRole("button", { name: "Actualizando…" }) as HTMLButtonElement;
+    const b = screen.getByRole("button", { name: /^Actualizando/ }) as HTMLButtonElement;
     expect(b.disabled).toBe(true);
   });
 
   it("sin permiso no hay acciones, solo el historial", () => {
     card("scheduled", target(), { canAct: false });
-    expect(screen.queryByRole("button", { name: "Actualizar ahora" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Ver historial" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Actualizar ahora/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Ver historial/ })).toBeTruthy();
   });
 });
 
@@ -192,7 +192,7 @@ describe("ReviewSheet", () => {
 
   it("cada motivo trae un paso concreto", () => {
     render(<ReviewSheet target={target({ status: "needs_review", review: { reason: "magnitude_changed", message: "x", diff: [], diff_total: 0 } })} open busy={false} onOpenChange={vi.fn()} onReanalyze={vi.fn()} onRecheck={vi.fn()} />);
-    expect(screen.getByText(/10 veces más grandes o más chicos/)).toBeTruthy();
+    expect(screen.getByText(/mucho más grandes o más chicos/)).toBeTruthy();
   });
 });
 
@@ -234,7 +234,7 @@ describe("ScheduleDialog", () => {
     render(<ScheduleDialog target={target()} open busy={false} onOpenChange={vi.fn()} onSave={save(false, "needs_review_pending", "x")} onReview={onReview} />);
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await screen.findByText("Antes de programar, revisá los cambios de la planilla.");
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cambios" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Revisar cambios/ }));
     expect(onReview).toHaveBeenCalled();
   });
 
@@ -254,20 +254,20 @@ describe("SourcesHistory", () => {
   it("el dueño puede deshacer una carga deshacible", () => {
     const onUndo = vi.fn();
     render(<SourcesHistory {...base} imports={[row({})]} canUndo onUndo={onUndo} />);
-    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Deshacer/ }));
     expect(onUndo).toHaveBeenCalledWith("c1");
   });
 
   it("una carga a medio deshacer ofrece seguir y una ya deshecha no ofrece nada", () => {
     render(<SourcesHistory {...base} imports={[row({ id: "p", status: "partial", confirmationId: "p" }), row({ id: "u", status: "undone", undoable: false, confirmationId: "u" })]} canUndo />);
-    expect(screen.getByRole("button", { name: "Seguir deshaciendo" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Seguir deshaciendo/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Deshacer/ })).toBeNull();
     expect(screen.getByText("Deshecha")).toBeTruthy();
   });
 
   it("un miembro no ve deshacer y se le dice quién puede", () => {
     render(<SourcesHistory {...base} imports={[row({})]} canUndo={false} />);
-    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Deshacer/ })).toBeNull();
     expect(screen.getByText("Solo el dueño de la startup puede deshacer cargas.")).toBeTruthy();
   });
 
@@ -305,7 +305,7 @@ describe("LegacyConnectionCard", () => {
   it("eliminar pide confirmar y explica qué se pierde antes de volver a conectar", () => {
     const onReconnect = vi.fn();
     render(<LegacyConnectionCard connection={conn} busy={false} onSync={vi.fn()} onReconnect={onReconnect} />);
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar y volver a conectar" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Eliminar y volver a conectar/ }));
     const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByText(/Los valores mensuales que ya están en Métricas no cambian/)).toBeTruthy();
     expect(within(dialog).getByText(/no se puede deshacer/)).toBeTruthy();
