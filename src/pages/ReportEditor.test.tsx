@@ -320,3 +320,24 @@ describe("ReportEditor: compartir con un fondo (D55)", () => {
     expect(container.textContent).not.toMatch(/snapshot|\blive\b|\bfixed\b|congelad/i);
   });
 });
+
+describe("ReportEditor: jerarquía de la elección de modo", () => {
+  it("el selector de arriba dice que vale para los próximos fondos y un fondo ya compartido solo ofrece Cambiar a", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/get-financial-report")) return json({ ...REPORT, published_version: 2 });
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/list-connections")) return json({ connections: [{ connection_id: "k1", counterpart_name: "Fondo Norte", status: "connected" }] });
+        if (path.endsWith("/list-financial-report-shares"))
+          return json({ shares: [{ report_id: "r1", report_name: "x", connection_id: "k1", counterpart_name: "Fondo Norte", mode: "live", mode_chosen: true }] });
+        return json({ records: [] });
+      })
+    );
+    renderPage();
+    expect(await screen.findByText(/Para los fondos que compartas de ahora en adelante/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cambiar a Como lo enviaste para Fondo Norte" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Elegir/ })).not.toBeInTheDocument();
+  });
+});

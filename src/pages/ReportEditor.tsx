@@ -1230,7 +1230,10 @@ export default function ReportEditor() {
                   >
                     {connections.length > 0 && modeSupported && (
                       <div className="mb-4 space-y-2">
-                        <p className="text-sm font-medium">¿Qué ve el fondo?</p>
+                        <div>
+                          <p className="text-sm font-medium">¿Qué ve el fondo?</p>
+                          <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambiás en su fila.</p>
+                        </div>
                         <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
                       </div>
                     )}
