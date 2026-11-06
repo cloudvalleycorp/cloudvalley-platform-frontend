@@ -15,23 +15,34 @@ const AREAS: Record<string, string> = {
   Antarctica: "Antártida",
 };
 
-function offsetLabel(zone: string): string {
+// Desplazamiento respecto de UTC ("UTC-3"), o null si el huso no es válido o no se puede calcular:
+// nunca se inventa "UTC" para un huso desconocido.
+export function offsetLabel(zone: string): string | null {
   try {
     const part = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "shortOffset" })
       .formatToParts(new Date())
       .find((p) => p.type === "timeZoneName")?.value;
-    if (!part) return "UTC";
+    if (!part) return null;
     return part === "GMT" ? "UTC" : part.replace("GMT", "UTC");
   } catch {
-    return "UTC";
+    return null;
   }
+}
+
+// Búsqueda sin tildes ni mayúsculas: "México" encuentra America/Mexico_City.
+export function normalizeSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
 }
 
 // Nombre legible: "America/Argentina/Buenos_Aires" -> "América/Argentina/Buenos Aires (UTC-3)".
 function timezoneLabel(zone: string): string {
   const parts = zone.split("/").map((p) => p.replace(/_/g, " "));
   if (AREAS[parts[0]]) parts[0] = AREAS[parts[0]];
-  return `${parts.join("/")} (${offsetLabel(zone)})`;
+  const offset = offsetLabel(zone);
+  return offset ? `${parts.join("/")} (${offset})` : parts.join("/");
 }
 
 export function TimezoneCombobox({
@@ -54,13 +65,24 @@ export function TimezoneCombobox({
   const suggestedOption = options.find((o) => o.zone === suggested) ?? null;
   const rest = options.filter((o) => o.zone !== suggestedOption?.zone);
 
+  // Al abrir, la opción elegida queda a la vista (la lista tiene ~400 husos).
+  const scrollToCurrent = (el: HTMLElement | null) => {
+    el?.scrollIntoView?.({ block: "center" });
+  };
+
   const pick = (zone: string) => {
     onChange(zone);
     setOpen(false);
   };
 
   const item = (o: { zone: string; label: string }) => (
-    <CommandItem key={o.zone} value={`${o.label} ${o.zone}`} onSelect={() => pick(o.zone)} className="min-h-11">
+    <CommandItem
+      key={o.zone}
+      value={`${o.label} ${o.zone}`}
+      onSelect={() => pick(o.zone)}
+      className="min-h-11"
+      ref={value === o.zone ? scrollToCurrent : undefined}
+    >
       <Check className={cn("mr-2 h-4 w-4", value === o.zone ? "opacity-100" : "opacity-0")} aria-hidden />
       {o.label}
     </CommandItem>
@@ -75,7 +97,7 @@ export function TimezoneCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label="Huso horario"
+          aria-label={value ? `Huso horario: ${timezoneLabel(value)}` : "Huso horario: sin elegir"}
           disabled={disabled}
           className="w-full justify-between font-normal"
         >
@@ -84,7 +106,7 @@ export function TimezoneCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-        <Command>
+        <Command filter={(itemValue, search) => (normalizeSearch(itemValue).includes(normalizeSearch(search)) ? 1 : 0)}>
           <CommandInput placeholder="Buscar por ciudad o país" aria-label="Buscar huso horario" />
           <CommandList>
             <CommandEmpty>No encontramos ese huso. Probá con el nombre de una ciudad.</CommandEmpty>
