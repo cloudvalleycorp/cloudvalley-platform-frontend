@@ -9,9 +9,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { InfoRow } from "@/components/InfoRow";
 import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
-import { usePlatformAgent } from "@/hooks/usePlatformAgent";
+import { usePlatformAgent, type AskOptions } from "@/hooks/usePlatformAgent";
 import { slugify } from "@/hooks/useMetricPropertyForm";
 import { handleMembershipError } from "@/lib/membership";
+import { loginUrlWithNext } from "@/lib/financialData";
+import { proposalRef, type ProposalRef } from "@/lib/agentProposal";
 import { isQuerySpec, type QuerySpec } from "@/lib/querySpec";
 import { reportNotes, reportProposals } from "@/lib/reportProposal";
 import { cn } from "@/lib/utils";
@@ -123,6 +125,33 @@ function pendingConfirmations(trace: ObservabilityTraceEntry[]) {
       return Object.keys(proposed).length > 0 ? { index, proposed } : null;
     })
     .filter((x): x is { index: number; proposed: Record<string, unknown> } => !!x);
+}
+// Propuesta emitida por el servidor para la herramienta de ese índice del trace (contrato M5).
+function proposalAt(trace: ObservabilityTraceEntry[], index: number): ProposalRef | null {
+  return proposalRef(trace[index]?.result);
+}
+// Borrador de la pregunta: si la sesión vence (401) se redirige a /login y se recupera al volver.
+const DRAFT_KEY = "cv.assistant.draft";
+function saveDraft(text: string) {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, text);
+  } catch {
+    // sin sessionStorage no hay borrador: la pregunta sigue en el campo
+  }
+}
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // nada que limpiar
+  }
+}
+function readDraft(): string {
+  try {
+    return sessionStorage.getItem(DRAFT_KEY) ?? "";
+  } catch {
+    return "";
+  }
 }
 function createdLinks(trace: ObservabilityTraceEntry[]) {
   return trace
@@ -366,6 +395,10 @@ export function PlatformAgentPanel({
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  // Motivo del último fallo (pregunta, confirmación o historial) con su acción de reintento, si corresponde.
+  const [failure, setFailure] = useState<{ message: string; retry?: () => void } | null>(null);
+  // Bloquea el doble envío aun antes de que `asking` se refleje en el render (dos Enter seguidos, doble clic).
+  const inFlight = useRef(false);
 
   // Historial de chats múltiples (contrato 2026-09-11) — conversationId
   // null significa "todavía no se le mandó ninguna pregunta a este chat":
@@ -376,6 +409,7 @@ export function PlatformAgentPanel({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conversations, setConversations] = useState<AgentConversationSummary[]>([]);
   const [loadingConversations, setLoadingConversations] = useState(false);
+  const [conversationsError, setConversationsError] = useState(false);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -403,12 +437,24 @@ export function PlatformAgentPanel({
     if (open) closeBtnRef.current?.focus();
   }, [open]);
 
+  // Si la sesión venció a mitad de una pregunta, al volver se recupera lo que se había escrito.
+  useEffect(() => {
+    if (!open) return;
+    const draft = readDraft();
+    if (!draft) return;
+    clearDraft();
+    setQuestion((cur) => (cur.trim() ? cur : draft));
+  }, [open]);
+
   const send = async (text: string, opts?: { confirmDuplicate?: boolean }) => {
     const q = text.trim();
-    if (!q) return;
-    setQuestion("");
+    if (!q || inFlight.current) return;
+    inFlight.current = true;
+    setFailure(null);
+    setQuestion((cur) => (cur.trim() === q ? "" : cur));
     setPendingQuestion(q);
-    const response = await ask(q, {
+    saveDraft(q);
+    const result = await ask(q, {
       uiContext,
       formulaSyntax,
       metricFields,
@@ -417,13 +463,22 @@ export function PlatformAgentPanel({
       conversationId: conversationId ?? undefined,
       newConversation: !conversationId,
     });
+    inFlight.current = false;
     setPendingQuestion(null);
-    if (response) {
-      if (response.conversation_id && response.conversation_id !== conversationId) {
-        setConversationId(response.conversation_id);
-      }
-      setExchanges((prev) => [...prev, { question: q, response, resolvedTraceIndices: new Set() }]);
+    if ("failure" in result) {
+      // Lo escrito vuelve al campo (sin pisar lo que la persona haya empezado a escribir) y se ofrece reintentar.
+      // Con 401 el borrador queda guardado para recuperarlo después de iniciar sesión.
+      if (result.failure.status !== 401) clearDraft();
+      setQuestion((cur) => (cur.trim() ? cur : q));
+      setFailure({ message: result.failure.message, retry: () => void send(q, opts) });
+      return;
     }
+    clearDraft();
+    const { response } = result;
+    if (response.conversation_id && response.conversation_id !== conversationId) {
+      setConversationId(response.conversation_id);
+    }
+    setExchanges((prev) => [...prev, { question: q, response, resolvedTraceIndices: new Set() }]);
   };
 
   const handleAsk = () => send(question);
@@ -433,6 +488,17 @@ export function PlatformAgentPanel({
       prev.map((ex, i) =>
         i === exchangeIdx ? { ...ex, resolvedTraceIndices: new Set(ex.resolvedTraceIndices).add(traceIdx) } : ex
       )
+    );
+  };
+
+  const unresolveTrace = (exchangeIdx: number, traceIdx: number) => {
+    setExchanges((prev) =>
+      prev.map((ex, i) => {
+        if (i !== exchangeIdx) return ex;
+        const next = new Set(ex.resolvedTraceIndices);
+        next.delete(traceIdx);
+        return { ...ex, resolvedTraceIndices: next };
+      })
     );
   };
 
@@ -451,23 +517,33 @@ export function PlatformAgentPanel({
   // al servidor para "vaciar" — alcanza con soltar el conversationId actual,
   // la próxima pregunta real arranca uno nuevo (new_conversation:true).
   const handleNewConversation = () => {
+    setFailure(null);
     setExchanges([]);
     setQuestion("");
     setPendingQuestion(null);
     setConversationId(null);
   };
 
+  const redirectToLogin = () =>
+    window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
+
   const loadConversations = async () => {
     setLoadingConversations(true);
+    setConversationsError(false);
     try {
       const params = new URLSearchParams({ surface });
       if (companyId) params.set("company_id", companyId);
       const res = await fetch(`${LIST_AGENT_CONVERSATIONS_URL}?${params.toString()}`, { credentials: "include" });
-      if (await handleMembershipError(res)) return;
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as ListAgentConversationsResponse;
       setConversations(data.conversations ?? []);
     } catch {
-      toast.error("No se pudieron cargar tus conversaciones");
+      // Un error no es "no tenés conversaciones": se muestra con Reintentar dentro del menú.
+      setConversationsError(true);
     } finally {
       setLoadingConversations(false);
     }
@@ -480,12 +556,17 @@ export function PlatformAgentPanel({
 
   const loadConversation = async (id: string) => {
     setHistoryOpen(false);
+    setFailure(null);
     setLoadingConversation(true);
     try {
       const res = await fetch(`${GET_AGENT_CONVERSATION_URL}?conversation_id=${encodeURIComponent(id)}`, {
         credentials: "include",
       });
-      if (await handleMembershipError(res)) return;
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as GetAgentConversationResponse;
       // Los mensajes vienen planos (role/content) — se emparejan de a
       // user→assistant para reusar el mismo Exchange[] que arma send().
@@ -504,7 +585,8 @@ export function PlatformAgentPanel({
       setQuestion("");
       setPendingQuestion(null);
     } catch {
-      toast.error("No se pudo abrir esa conversación");
+      // Se conserva lo que había en pantalla y se ofrece reintentar esa misma conversación.
+      setFailure({ message: "No pudimos abrir esa conversación.", retry: () => void loadConversation(id) });
     } finally {
       setLoadingConversation(false);
     }
@@ -556,63 +638,89 @@ export function PlatformAgentPanel({
     }
   };
 
-  const handleConfirmWrite = async (exchangeIdx: number, traceIdx: number, proposed: Record<string, unknown>) => {
+  // Confirmación de una escritura del Asistente. Con la propuesta del servidor (proposal_id) solo viaja el id:
+  // el servidor ejecuta los parámetros que guardó, no los que reenvíe el cliente. Sin proposal_id (servidor
+  // anterior) se reenvía el payload como antes.
+  // Si la propuesta venció o ya se usó (404/409/410) o no hay permiso (403), la tarjeta no vuelve: se explica en
+  // la conversación. Con un fallo que sí admite otro intento (red, 429, 5xx) la tarjeta vuelve para confirmar de nuevo.
+  const confirmCall = async (
+    exchangeIdx: number,
+    traceIdx: number,
+    labels: { pending: string; question: string },
+    proposal: ProposalRef | null,
+    legacyOpts: Partial<AskOptions>,
+    commonOpts: Partial<AskOptions> = {}
+  ): Promise<PlatformAgentResponse | null> => {
+    if (inFlight.current) return null;
+    inFlight.current = true;
+    setFailure(null);
     resolveTrace(exchangeIdx, traceIdx);
-    setPendingQuestion("Confirmando…");
-    // Backend confirmó (2026-08-08): el confirm_write NO necesita repetir
-    // question/conversation_history — upsert-metric-definition/
-    // add-metric-to-report se fuerzan a correr por la sola presencia de
-    // confirm_write + los campos de la métrica, no depende de que el LLM
-    // reinterprete la pregunta original.
-    // add-metric-to-report con una métrica nueva manda proposed_metric SIN
-    // metric_id (ver pendingConfirmations) — el frontend genera el slug acá,
-    // mismo patrón que useMetricPropertyForm.slugify, sin chequeo de
-    // colisión contra el catálogo (best-effort: este panel no tiene la
-    // lista completa de métricas en todas las superficies donde se monta).
-    const metricId =
-      asString(proposed.metric_id) ?? (asString(proposed.name) ? slugify(String(proposed.name)) : undefined);
-    const response = await ask("", {
+    setPendingQuestion(labels.pending);
+    const result = await ask("", {
       uiContext,
       formulaSyntax,
       confirmWrite: true,
-      reportId: uiContext.selectedReportId ?? undefined,
-      metricFields: { ...proposed, ...(metricId ? { metric_id: metricId } : {}) } as PlatformAgentMetricFields,
+      ...commonOpts,
+      ...(proposal ? { proposalId: proposal.id } : legacyOpts),
       conversationId: conversationId ?? undefined,
       newConversation: !conversationId,
     });
+    inFlight.current = false;
     setPendingQuestion(null);
-    if (response) {
+    if (!("failure" in result)) {
+      const { response } = result;
       if (response.conversation_id && response.conversation_id !== conversationId) {
         setConversationId(response.conversation_id);
       }
+      return response;
+    }
+    const f = result.failure;
+    if (f.kind === "retry") {
+      unresolveTrace(exchangeIdx, traceIdx);
+      setFailure({ message: f.message });
+    } else {
       setExchanges((prev) => [
         ...prev,
-        { question: "Confirmado", response, resolvedTraceIndices: new Set() },
+        { question: labels.question, response: stubResponseFromHistory(f.message), resolvedTraceIndices: new Set() },
       ]);
+    }
+    return null;
+  };
+
+  const handleConfirmWrite = async (
+    exchangeIdx: number,
+    traceIdx: number,
+    proposed: Record<string, unknown>,
+    proposal: ProposalRef | null
+  ) => {
+    // Backend confirmó (2026-08-08): el confirm_write NO necesita repetir
+    // question/conversation_history. add-metric-to-report con una métrica nueva manda proposed_metric SIN
+    // metric_id (ver pendingConfirmations): sin proposal_id el frontend genera el slug acá, mismo patrón que
+    // useMetricPropertyForm.slugify, sin chequeo de colisión contra el catálogo.
+    const metricId =
+      asString(proposed.metric_id) ?? (asString(proposed.name) ? slugify(String(proposed.name)) : undefined);
+    const response = await confirmCall(exchangeIdx, traceIdx, { pending: "Confirmando…", question: "Confirmar" }, proposal, {
+      metricFields: { ...proposed, ...(metricId ? { metric_id: metricId } : {}) } as PlatformAgentMetricFields,
+    }, { reportId: uiContext.selectedReportId ?? undefined });
+    if (response) {
+      setExchanges((prev) => [...prev, { question: "Confirmado", response, resolvedTraceIndices: new Set() }]);
       onAgentWrote?.();
     }
   };
 
-  // Nota de sección propuesta por el agente: no se guarda hasta confirmar, y se
-  // reenvían exactos report_id, section_index, notes, section_title y
-  // expected_updated_at. Si el reporte cambió después, el backend responde
-  // conflict y no se guarda nada.
-  const handleConfirmNotes = async (exchangeIdx: number, traceIdx: number, fields: SectionNotesFields) => {
-    resolveTrace(exchangeIdx, traceIdx);
-    setPendingQuestion("Guardando la nota…");
-    const response = await ask("", {
-      uiContext,
-      formulaSyntax,
-      confirmWrite: true,
+  // Nota de sección propuesta por el agente: no se guarda hasta confirmar. Sin proposal_id se reenvían exactos
+  // report_id, section_index, notes, section_title y expected_updated_at; si el reporte cambió después, el
+  // backend responde conflict y no se guarda nada.
+  const handleConfirmNotes = async (
+    exchangeIdx: number,
+    traceIdx: number,
+    fields: SectionNotesFields,
+    proposal: ProposalRef | null
+  ) => {
+    const response = await confirmCall(exchangeIdx, traceIdx, { pending: "Guardando la nota…", question: "Guardar nota" }, proposal, {
       notesFields: fields,
-      conversationId: conversationId ?? undefined,
-      newConversation: !conversationId,
     });
-    setPendingQuestion(null);
     if (!response) return;
-    if (response.conversation_id && response.conversation_id !== conversationId) {
-      setConversationId(response.conversation_id);
-    }
     // El texto sale del resultado real: solo "saved" dice que la nota quedó guardada.
     const outcome = sectionNotesSaveOutcome(response.observability_trace ?? []);
     const text = outcome ? SECTION_NOTES_OUTCOME_TEXT[outcome.kind] : SECTION_NOTES_ERROR_TEXT;
@@ -623,24 +731,17 @@ export function PlatformAgentPanel({
     if (outcome?.kind === "saved") onAgentWrote?.();
   };
 
-  // Confirmación de un reporte propuesto: se reenvía EXACTO lo que vino en
-  // result.proposed, sin question y sin report_id (ver usePlatformAgent).
-  const handleConfirmReportCreate = async (exchangeIdx: number, traceIdx: number, proposal: ReportProposal) => {
-    resolveTrace(exchangeIdx, traceIdx);
-    setPendingQuestion("Creando el reporte…");
-    const response = await ask("", {
-      uiContext,
-      formulaSyntax,
-      confirmWrite: true,
-      reportFields: proposal,
-      conversationId: conversationId ?? undefined,
-      newConversation: !conversationId,
+  // Confirmación de un reporte propuesto. Sin proposal_id se reenvía EXACTO lo que vino en result.proposed.
+  const handleConfirmReportCreate = async (
+    exchangeIdx: number,
+    traceIdx: number,
+    reportProposal: ReportProposal,
+    proposal: ProposalRef | null
+  ) => {
+    const response = await confirmCall(exchangeIdx, traceIdx, { pending: "Creando el reporte…", question: "Crear reporte" }, proposal, {
+      reportFields: reportProposal,
     });
-    setPendingQuestion(null);
     if (response) {
-      if (response.conversation_id && response.conversation_id !== conversationId) {
-        setConversationId(response.conversation_id);
-      }
       setExchanges((prev) => [...prev, { question: "Crear reporte", response, resolvedTraceIndices: new Set() }]);
       onAgentWrote?.();
     }
@@ -731,6 +832,21 @@ export function PlatformAgentPanel({
                   <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Chats recientes</p>
                   {loadingConversations ? (
                     <p className="text-xs text-muted-foreground px-2 py-2">Cargando…</p>
+                  ) : conversationsError ? (
+                    <div role="alert" className="px-2 py-2 space-y-2">
+                      <p className="text-xs text-foreground">No pudimos cargar tus conversaciones.</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void loadConversations();
+                        }}
+                      >
+                        Reintentar
+                      </Button>
+                    </div>
                   ) : conversations.length === 0 ? (
                     <p className="text-xs text-muted-foreground px-2 py-2">Todavía no tuviste ninguna conversación.</p>
                   ) : (
@@ -887,7 +1003,7 @@ export function PlatformAgentPanel({
                       <ReportProposalCard
                         key={`rp-${index}`}
                         proposal={proposal}
-                        onCreate={() => handleConfirmReportCreate(exchangeIdx, index, proposal)}
+                        onCreate={() => handleConfirmReportCreate(exchangeIdx, index, proposal, proposalAt(trace, index))}
                         onRevise={() => handleReviseReport(exchangeIdx, index)}
                       />
                     ))}
@@ -912,7 +1028,7 @@ export function PlatformAgentPanel({
                       </p>
                       <p className="text-sm whitespace-pre-line">{fields.notes ?? "Sin nota"}</p>
                       <div className="flex items-center gap-2 pt-2">
-                        <Button size="sm" onClick={() => handleConfirmNotes(exchangeIdx, index, fields)}>
+                        <Button size="sm" onClick={() => handleConfirmNotes(exchangeIdx, index, fields, proposalAt(trace, index))}>
                           Guardar nota
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => handleDiscard(exchangeIdx, index)}>
@@ -954,7 +1070,7 @@ export function PlatformAgentPanel({
                           ))}
                       </div>
                       <div className="flex items-center gap-2 pt-2">
-                        <Button size="sm" onClick={() => handleConfirmWrite(exchangeIdx, index, proposed)}>
+                        <Button size="sm" onClick={() => handleConfirmWrite(exchangeIdx, index, proposed, proposalAt(trace, index))}>
                           Confirmar
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => handleDiscard(exchangeIdx, index)}>
@@ -1034,6 +1150,17 @@ export function PlatformAgentPanel({
               </div>
             </div>
           )}
+
+          {failure && !pendingQuestion && (
+            <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 space-y-2">
+              <p className="text-sm text-foreground">{failure.message}</p>
+              {failure.retry && (
+                <Button size="sm" variant="outline" className="min-h-11" onClick={failure.retry}>
+                  Reintentar
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-4 border-t border-border shrink-0 flex items-end gap-2">
@@ -1042,7 +1169,11 @@ export function PlatformAgentPanel({
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
+                // Enter que confirma una composición (IME) no envía.
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
+                // Con una consulta en curso, Enter no envía de nuevo.
+                if (asking || inFlight.current) return;
                 handleAsk();
               }
             }}

@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   PLATFORM_AGENT_URL,
-  handleAiError,
   type PlatformAgentSurface,
   type PlatformAgentUiContext,
   type PlatformAgentMetricFields,
@@ -10,7 +8,11 @@ import {
   type PlatformAgentResponse,
   type ReportProposal,
 } from "@/lib/aiInsights";
+import { agentFailureFromResponse, networkFailure, type AgentFailure } from "@/lib/agentProposal";
+import { loginUrlWithNext } from "@/lib/financialData";
 import type { SectionNotesFields } from "@/lib/reportSectionNotes";
+
+export type AskResult = { ok: true; response: PlatformAgentResponse } | { ok: false; failure: AgentFailure };
 
 // Surfaces cross-company (investor, sin un companyId singular — ver
 // company_ids opcional más abajo). Bug real encontrado en vivo 2026-08-24:
@@ -33,6 +35,9 @@ export type AskOptions = {
   uiContext: PlatformAgentUiContext;
   formulaSyntax?: FormulaSyntaxEntry[];
   confirmWrite?: boolean;
+  // Confirmación con la propuesta emitida por el servidor (contrato M5): el servidor ejecuta solo los
+  // parámetros que guardó, así que con proposalId no se reenvían metricFields/reportFields/notesFields.
+  proposalId?: string;
   // Reintenta el mismo pedido forzando la creación aunque exista una
   // métrica equivalente — ver "duplicado detectado" en PlatformAgentPanel.tsx.
   confirmDuplicate?: boolean;
@@ -75,11 +80,15 @@ export type AskOptions = {
 export function usePlatformAgent(companyId: string | null, surface: PlatformAgentSurface) {
   const [asking, setAsking] = useState(false);
 
-  const ask = async (question: string, opts: AskOptions): Promise<PlatformAgentResponse | null> => {
+  // Devuelve el resultado o el motivo del fallo: el panel muestra el motivo y conserva lo que la persona escribió.
+  // Un 401 lleva a /login conservando el destino (?next=).
+  const ask = async (question: string, opts: AskOptions): Promise<AskResult> => {
     // Las surfaces cross-company no tienen un companyId singular, así que no
     // bloquean acá (company_ids es opcional, ver abajo). El resto de
     // surfaces sí necesita un companyId real.
-    if (!companyId && !CROSS_COMPANY_SURFACES.includes(surface)) return null;
+    if (!companyId && !CROSS_COMPANY_SURFACES.includes(surface)) {
+      return { ok: false, failure: { status: null, kind: "retry", message: "Todavía no hay una startup seleccionada para consultar." } };
+    }
     setAsking(true);
     try {
       const res = await fetch(PLATFORM_AGENT_URL, {
@@ -100,6 +109,7 @@ export function usePlatformAgent(companyId: string | null, surface: PlatformAgen
           ...(opts.newConversation ? { new_conversation: true } : {}),
           ...(opts.formulaSyntax ? { formula_syntax: opts.formulaSyntax } : {}),
           ...(opts.confirmWrite ? { confirm_write: true } : {}),
+          ...(opts.proposalId ? { proposal_id: opts.proposalId } : {}),
           ...(opts.confirmDuplicate ? { confirm_duplicate: true } : {}),
           ...(opts.reportId ? { report_id: opts.reportId } : {}),
           ...(opts.companyIds && opts.companyIds.length > 0 ? { company_ids: opts.companyIds } : {}),
@@ -108,14 +118,16 @@ export function usePlatformAgent(companyId: string | null, surface: PlatformAgen
           ...(opts.notesFields ?? {}),
         }),
       });
-      if (!res.ok) {
-        await handleAiError(res, "No se pudo consultar al asistente");
-        return null;
+      if (res.status === 401) {
+        window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
+        return { ok: false, failure: { status: 401, kind: "retry", message: "Tu sesión terminó. Iniciá sesión de nuevo." } };
       }
-      return (await res.json()) as PlatformAgentResponse;
+      if (!res.ok) {
+        return { ok: false, failure: await agentFailureFromResponse(res, { confirming: !!opts.proposalId || !!opts.confirmWrite }) };
+      }
+      return { ok: true, response: (await res.json()) as PlatformAgentResponse };
     } catch {
-      toast.error("No se pudo consultar al asistente");
-      return null;
+      return { ok: false, failure: networkFailure() };
     } finally {
       setAsking(false);
     }

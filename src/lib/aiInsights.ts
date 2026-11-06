@@ -10,6 +10,7 @@
 //   sigue pasando por save-sheet-mapping/upsert-metric-definition.
 import { toast } from "sonner";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { loginUrlWithNext } from "@/lib/financialData";
 import type { FormulaSyntaxEntry } from "@/lib/formulaEngine";
 import type { QuerySpec } from "@/lib/querySpec";
 import type { ConceptAxisEntry, EavMetricMapping, PeriodAxisEntry } from "@/lib/sheetsIntegration";
@@ -39,7 +40,7 @@ export type AiErrorResponse = { error: string };
 // por useMetricInsights.ts y usePlatformAgent.ts.
 export async function handleAiError(res: Response, fallback: string): Promise<true> {
   if (res.status === 401) {
-    window.location.assign("/login");
+    window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
     return true;
   }
   try {
@@ -180,6 +181,9 @@ export type PlatformAgentRequest = {
   new_conversation?: boolean;
   formula_syntax?: FormulaSyntaxEntry[];
   confirm_write?: boolean;
+  // Contrato M5: id de la propuesta emitida por el servidor. Al confirmar, el servidor ejecuta
+  // solo los parámetros que guardó con esa propuesta.
+  proposal_id?: string;
   // Fuerza crear una métrica calculada nueva aunque el backend haya
   // detectado una equivalente ya existente (cambio de contrato 2026-08-14,
   // ver "duplicado detectado" en PlatformAgentPanel.tsx). Sin esto, un
