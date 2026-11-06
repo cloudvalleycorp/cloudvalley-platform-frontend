@@ -133,7 +133,7 @@ describe("RegionalSettingsSection", () => {
     api.save.mockResolvedValue({ configured: true, number_format: null, timezone: "America/Argentina/Buenos_Aires" });
     renderIt();
     await screen.findByText(/Todavía no configuraste/);
-    fireEvent.click(screen.getByRole("combobox", { name: "Huso horario" }));
+    fireEvent.click(screen.getByRole("combobox", { name: /^Huso horario/ }));
     fireEvent.change(screen.getByPlaceholderText("Buscar por ciudad o país"), { target: { value: "buenos aires" } });
     const option = await screen.findByRole("option", { name: /Buenos Aires/ });
     expect(option).toHaveTextContent(/UTC-3/);
@@ -152,7 +152,7 @@ describe("RegionalSettingsSection", () => {
     api.get.mockResolvedValue(unconfigured);
     renderIt();
     await screen.findByText(/Todavía no configuraste/);
-    fireEvent.click(screen.getByRole("combobox", { name: "Huso horario" }));
+    fireEvent.click(screen.getByRole("combobox", { name: /^Huso horario/ }));
     const options = await screen.findAllByRole("option");
     expect(options[0]).toHaveTextContent(/Asia\/Tokyo/);
     expect(screen.getByText("Sugerido por tu navegador")).toBeInTheDocument();
