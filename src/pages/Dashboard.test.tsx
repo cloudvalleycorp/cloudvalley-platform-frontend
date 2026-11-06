@@ -69,6 +69,11 @@ describe("Dashboard: errores de carga", () => {
     expect(screen.getByText("pantalla de login")).toBeInTheDocument();
   });
 
+  it("monta la guía de primer uso", () => {
+    renderPage();
+    expect(screen.getByText("guía de primeros pasos")).toBeInTheDocument();
+  });
+
   it("sin errores no hay avisos", () => {
     renderPage();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

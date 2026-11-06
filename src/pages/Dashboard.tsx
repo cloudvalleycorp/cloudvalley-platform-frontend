@@ -21,6 +21,7 @@ import type { RoadmapTask } from "@/lib/roadmap";
 import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
+import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
 import { ExploreSection } from "@/components/dashboard/ExploreSection";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
@@ -33,7 +34,7 @@ const NO_KPI_IDS: string[] = [];
 export default function Dashboard() {
   // user.id NO es el id real del usuario (alias legacy a company_id, ver
   // AuthContext.tsx) — para comparar "es mi propia tarea" hace falta user_id.
-  const { role, company_id, user_id, email, full_name, loading: authLoading, user } = useAuth();
+  const { role, company_id, user_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -187,6 +188,8 @@ export default function Dashboard() {
     <AppLayout>
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-6">
         <PageHeader size="compact" title={greeting} subtitle={today} className="mb-0" />
+
+        {company_id && <FirstUseGuide companyId={company_id} isOwner={!!is_owner} />}
 
         {pageLoading ? (
           <div className="space-y-6" aria-hidden="true">
