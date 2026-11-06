@@ -100,7 +100,8 @@ export function collectDataHealthIssues(input: {
     }
   }
 
-  const ownMetrics = metrics.filter((m) => m.metric_type === "calculated");
+  // Una startup que carga a mano no tiene planillas: "sin fuente" solo tiene sentido si hay al menos una conexión.
+  const ownMetrics = connections.length > 0 ? metrics.filter((m) => m.metric_type === "calculated") : [];
   for (const m of ownMetrics) {
     const sources = resolveMetricSources(m, metrics, rawFields);
     if (sources.length === 0 && m.query) {
