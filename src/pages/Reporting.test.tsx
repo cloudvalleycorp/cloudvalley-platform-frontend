@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Reporting from "@/pages/Reporting";
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -27,12 +28,16 @@ function mockFetch(handlers: { reports: () => Response | Promise<Response>; shar
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
+let client: QueryClient;
 function renderPage(path = "/reporting") {
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Reporting />
-      <Where />
-    </MemoryRouter>
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Reporting />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 
@@ -76,7 +81,7 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
 
   it("Reintentar vuelve a pedir la lista y muestra los reportes", async () => {
     let calls = 0;
-    mockFetch({ reports: () => (++calls === 1 ? new Response("{}", { status: 500 }) : ok({ reports: [REPORT] })) });
+    mockFetch({ reports: () => (++calls <= 2 ? new Response("{}", { status: 500 }) : ok({ reports: [REPORT] })) });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();
@@ -96,5 +101,22 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
     expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar con quién compartiste");
     expect(screen.queryByText(/Sin compartir/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Reporting: se actualiza tras una escritura del Asistente", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("al invalidar las consultas (onAgentWrote) la lista muestra el reporte nuevo", async () => {
+    let created = false;
+    mockFetch({ reports: () => ok({ reports: created ? [REPORT] : [] }) });
+    renderPage();
+    expect(await screen.findByText(/Todavía no armaste ningún reporte/)).toBeInTheDocument();
+    created = true;
+    await client.invalidateQueries();
+    expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();
   });
 });

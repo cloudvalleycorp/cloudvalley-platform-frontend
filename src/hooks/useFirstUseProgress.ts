@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_FINANCIAL_RECORDS_URL } from "@/lib/financialData";
-import { LIST_FINANCIAL_REPORTS_URL, LIST_FINANCIAL_REPORT_SHARES_URL } from "@/lib/financialReports";
+import { fetchReports, fetchReportShares, reportsKey, reportSharesKey } from "@/hooks/useReportsList";
 import { LIST_CONNECTIONS_URL } from "@/lib/connections";
 
 const qs = (companyId: string) => `?company_id=${encodeURIComponent(companyId)}`;
@@ -19,16 +19,6 @@ async function fetchHasValue(companyId: string): Promise<boolean> {
   return records.some((row) => Object.entries(row).some(([key, v]) => key !== "period" && typeof v === "number"));
 }
 
-async function fetchHasReport(companyId: string): Promise<boolean> {
-  const data = await getJson(`${LIST_FINANCIAL_REPORTS_URL}${qs(companyId)}`);
-  return Array.isArray(data.reports) && data.reports.length > 0;
-}
-
-async function fetchHasShare(companyId: string): Promise<boolean> {
-  const data = await getJson(`${LIST_FINANCIAL_REPORT_SHARES_URL}${qs(companyId)}`);
-  return Array.isArray(data.shares) && data.shares.length > 0;
-}
-
 async function fetchFundConnected(): Promise<boolean> {
   const data = await getJson(LIST_CONNECTIONS_URL);
   return Array.isArray(data.connections) && (data.connections as { status?: string }[]).some((c) => c.status === "connected");
@@ -43,8 +33,8 @@ const opts = { retry: retryUnlessClientError } as const;
 export function useFirstUseProgress(companyId: string | null, isOwner: boolean, enabled: boolean) {
   const on = enabled && !!companyId;
   const values = useQuery({ queryKey: ["first-use", "values", companyId], queryFn: () => fetchHasValue(companyId!), enabled: on, ...opts });
-  const reports = useQuery({ queryKey: ["first-use", "reports", companyId], queryFn: () => fetchHasReport(companyId!), enabled: on, ...opts });
-  const shares = useQuery({ queryKey: ["first-use", "shares", companyId], queryFn: () => fetchHasShare(companyId!), enabled: on && isOwner, ...opts });
+  const reports = useQuery({ queryKey: reportsKey(companyId), queryFn: () => fetchReports(companyId!), select: (r) => r.length > 0, enabled: on, ...opts });
+  const shares = useQuery({ queryKey: reportSharesKey(companyId), queryFn: () => fetchReportShares(companyId!), select: (r) => r.length > 0, enabled: on && isOwner, ...opts });
   const connections = useQuery({
     queryKey: ["first-use", "connections", companyId],
     queryFn: fetchFundConnected,

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useReportsList, useReportShares, reportsKey, reportSharesKey } from "@/hooks/useReportsList";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -7,7 +9,6 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { assertOk, errorStatus } from "@/lib/loadError";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,11 +19,8 @@ import { FormField } from "@/components/FormField";
 import { handleMembershipError } from "@/lib/membership";
 import {
   CREATE_FINANCIAL_REPORT_URL,
-  LIST_FINANCIAL_REPORTS_URL,
   DELETE_FINANCIAL_REPORT_URL,
-  LIST_FINANCIAL_REPORT_SHARES_URL,
   type ReportSummary,
-  type ReportShare,
 } from "@/lib/financialReports";
 import { MONTH_LABELS, toPeriodString } from "@/lib/metricPeriod";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
@@ -112,54 +110,19 @@ export default function Reporting() {
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
-  const [reports, setReports] = useState<ReportSummary[]>([]);
-  const [loadingReports, setLoadingReports] = useState(true);
-  const [shares, setShares] = useState<ReportShare[]>([]);
-  // Un fallo del servidor no es una lista vacía: se guarda el error (status null = red) y se muestra con "Reintentar".
-  const [reportsError, setReportsError] = useState<{ status: number | null } | null>(null);
-  const [sharesError, setSharesError] = useState(false);
+  // Listas con TanStack Query y clave invalidable: tras una escritura del Asistente se vuelven a pedir solas.
+  const reportsQuery = useReportsList(company_id ?? null);
+  const sharesQuery = useReportShares(company_id ?? null, !!is_owner);
+  const reports = reportsQuery.reports;
+  const shares = sharesQuery.shares;
+  const loadingReports = reportsQuery.loading;
+  // Un fallo del servidor no es una lista vacía: se muestra con "Reintentar" (status null = red).
+  const reportsError = reportsQuery.isError ? { status: reportsQuery.errorStatus } : null;
+  const sharesError = sharesQuery.isError;
+  const loadReports = reportsQuery.reload;
+  const loadShares = sharesQuery.reload;
   useUnauthorizedRedirect(reportsError?.status);
-
-  const loadReports = async () => {
-    if (!company_id) return;
-    setLoadingReports(true);
-    setReportsError(null);
-    try {
-      const res = await fetch(`${LIST_FINANCIAL_REPORTS_URL}?company_id=${encodeURIComponent(company_id)}`, {
-        credentials: "include",
-      });
-      assertOk(res);
-      const data = await res.json();
-      setReports(Array.isArray(data?.reports) ? data.reports : []);
-    } catch (err) {
-      setReports([]);
-      setReportsError({ status: errorStatus(err) });
-    } finally {
-      setLoadingReports(false);
-    }
-  };
-
-  const loadShares = async () => {
-    if (!company_id || !is_owner) return;
-    setSharesError(false);
-    try {
-      const res = await fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}?company_id=${encodeURIComponent(company_id)}`, {
-        credentials: "include",
-      });
-      assertOk(res);
-      const data = await res.json();
-      setShares(Array.isArray(data?.shares) ? data.shares : []);
-    } catch {
-      // Sin los shares no se sabe con quién se compartió: se avisa y no se afirma "Sin compartir".
-      setSharesError(true);
-    }
-  };
-
-  useEffect(() => {
-    loadReports();
-    loadShares();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company_id, is_owner]);
+  const queryClient = useQueryClient();
 
   const shareCountByReport = shares.reduce<Record<string, number>>((acc, s) => {
     acc[s.report_id] = (acc[s.report_id] ?? 0) + 1;
@@ -261,7 +224,8 @@ export default function Reporting() {
       });
       if (await handleMembershipError(res)) return;
       toast.success("Reporte eliminado");
-      setReports((rs) => rs.filter((r) => r.report_id !== deleteTarget.report_id));
+      await queryClient.invalidateQueries({ queryKey: reportsKey(company_id ?? null) });
+      await queryClient.invalidateQueries({ queryKey: reportSharesKey(company_id ?? null) });
       setDeleteTarget(null);
     } catch {
       toast.error("No se pudo eliminar el reporte");
