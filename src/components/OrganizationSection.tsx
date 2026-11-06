@@ -290,13 +290,16 @@ export function OrganizationSection() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    {/* Un solo rol visible por persona: "Dueño" si lo es, si no su rol. */}
-                    {m.is_owner ? (
+                    {/* "Dueño" y el rol son privilegios independientes: la insignia
+                        de dueño se suma al rol, y solo se omite el rol de fundador
+                        ordinario ("user") de un dueño para no repetir "Dueño" + "Miembro". */}
+                    {m.is_owner && (
                       <Badge className="shrink-0 gap-1 text-xs font-medium">
                         <Crown size={10} strokeWidth={1.5} />
                         Dueño
                       </Badge>
-                    ) : (
+                    )}
+                    {!(m.is_owner && m.role === "user") && (
                       <Badge variant="secondary" className="shrink-0 text-xs font-medium">
                         {roleLabel(m.role)}
                       </Badge>

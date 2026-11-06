@@ -82,4 +82,33 @@ describe("OrganizationSection", () => {
     renderIt();
     expect(await screen.findByText(/Todavía no hay ningún dueño asignado/)).toBeInTheDocument();
   });
+
+  it("la insignia de rol es aditiva: admin dueño muestra Dueño y Admin; user dueño solo Dueño; user Miembro; investor su rol", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("list-users"))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            users: [
+              { user_id: "a1", email: "a@x.com", full_name: "Admina", role: "admin", is_owner: true },
+              { user_id: "o1", email: "o@x.com", full_name: "Fundadora", role: "user", is_owner: true },
+              { user_id: "m1", email: "m@x.com", full_name: "Miembra", role: "user", is_owner: false },
+              { user_id: "i1", email: "i@x.com", full_name: "Inversora", role: "investor", is_owner: false },
+            ],
+          }),
+        };
+      return { ok: true, status: 200, json: async () => ({ requests: [] }) };
+    });
+    renderIt();
+    const row = async (n: string) => (await screen.findByText(n)).closest("li") as HTMLElement;
+    const admin = await row("Admina");
+    expect(within(admin).getByText("Dueño")).toBeInTheDocument();
+    expect(within(admin).getByText("Admin")).toBeInTheDocument();
+    const fundadora = await row("Fundadora");
+    expect(within(fundadora).getByText("Dueño")).toBeInTheDocument();
+    expect(within(fundadora).queryByText("Miembro")).not.toBeInTheDocument();
+    expect(within(await row("Miembra")).getByText("Miembro")).toBeInTheDocument();
+    expect(within(await row("Inversora")).getByText("Inversor")).toBeInTheDocument();
+  });
 });
