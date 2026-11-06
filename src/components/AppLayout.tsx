@@ -236,18 +236,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="app-shell min-h-screen flex w-full bg-background">
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 h-14 flex items-center justify-between border-b border-border bg-background/95 backdrop-blur px-4 gap-3">
+          <header className="sticky top-0 z-40 h-14 overflow-hidden flex items-center justify-between border-b border-border bg-background/95 backdrop-blur px-4 gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="md:hidden">
                 <SidebarTrigger />
               </div>
-              <Link to="/" className="md:hidden inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground shrink-0">
+              <Link to="/" aria-label="CloudValley" className="md:hidden inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground shrink-0">
                 <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-                CloudValley
+                <span className="hidden sm:inline">CloudValley</span>
               </Link>
               {orgLabel && (
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="text-muted-foreground/50 md:hidden">/</span>
+                <span className="hidden sm:flex items-center gap-2 min-w-0">
                   <Avatar className="h-6 w-6 rounded-md shrink-0 hidden md:flex">
                     <AvatarImage src={orgLogoUrl ?? undefined} alt="" />
                     <AvatarFallback className="rounded-md text-xs font-semibold">
@@ -265,7 +264,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   size="sm"
                   onClick={() => setSearchOpen(true)}
                   aria-label="Buscar (Ctrl/Cmd K)"
-                  className="text-muted-foreground hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground max-sm:w-11 max-sm:px-0"
                 >
                   <Search size={14} className="sm:mr-1.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Buscar</span>
@@ -277,7 +276,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   size="sm"
                   onClick={() => setAssistantOpen(true)}
                   aria-label="Asistente"
-                  className="border-primary/40 bg-primary-subtle text-primary-dark hover:bg-primary-subtle/70 gap-1.5"
+                  className="border-primary/40 bg-primary-subtle text-primary-dark hover:bg-primary-subtle/70 gap-1.5 max-sm:w-11 max-sm:px-0"
                 >
                   <Sparkles size={14} aria-hidden="true" />
                   <span className="hidden sm:inline">Asistente</span>
