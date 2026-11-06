@@ -10,6 +10,8 @@ import {
   LIST_FINANCIAL_IMPORT_LOG_URL,
   SUBMIT_FINANCIAL_RECORD_URL,
   submitRecordText,
+  MANUAL_FORM_DISABLED_CODE,
+  MANUAL_FORM_PAUSED_MESSAGE,
   type SubmitTextOutcome,
   type FinancialMetricDef,
   type ImportLogEntry,
@@ -252,21 +254,18 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           ...values,
         }),
       });
-      if (res.status === 400) {
-        const data = await res.json().catch(() => ({}));
-        const msg: string = data?.error ?? "";
-        if (/manual_form/i.test(msg) || /habilitad/i.test(msg)) {
-          // Antes no mostraba ningún toast acá, solo el banner persistente
-          // (ver MetricsExplorerTab.tsx) — pero ese banner vive arriba de la
-          // grilla, fuera de vista si el founder está parado en una
-          // categoría/fila más abajo (encontrado en vivo 2026-09-03,
-          // "Team" > Headcount). El valor tipeado no se guarda igual, pero
-          // ahora al menos hay una señal inmediata en el momento del intento.
+      if (res.status === 403) {
+        // La pausa de la carga manual se reconoce por `code`, no por el texto del mensaje.
+        const data = await res.clone().json().catch(() => ({}));
+        if (data?.code === MANUAL_FORM_DISABLED_CODE) {
           setNotEnabled(true);
-          toast.error("Todavía no tenés el formulario manual habilitado. Pedile a CloudValley que lo active para tu startup.");
+          toast.error(MANUAL_FORM_PAUSED_MESSAGE);
           return false;
         }
-        toast.error(msg || "No pudimos guardar los datos. Revisá lo que cargaste y probá de nuevo.");
+      }
+      if (res.status === 400) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data?.error || "No pudimos guardar los datos. Revisá lo que cargaste y probá de nuevo.");
         return false;
       }
       if (await handleMembershipError(res)) return false;
@@ -291,6 +290,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const submitText = async (periodStr: string, inputKey: string, text: string | number, currency: string | null): Promise<SubmitTextOutcome> => {
     if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
     const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
+    if (outcome.status === "forbidden" && outcome.code === MANUAL_FORM_DISABLED_CODE) setNotEnabled(true);
     if (outcome.status === "saved") {
       setNotEnabled(false);
       reloadLogs();

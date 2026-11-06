@@ -67,6 +67,63 @@ describe("useFinancialMetrics.submitText", () => {
   });
 });
 
+describe("useFinancialMetrics: carga manual pausada (M30)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const respond = (submit: () => Response) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((u) => {
+      const url = String(u);
+      if (url.includes("submit-record")) return Promise.resolve(submit());
+      if (url.includes("list-records")) return Promise.resolve(new Response(JSON.stringify({ records: [], record_ids: {} }), { status: 200 }));
+      if (url.includes("list-metrics")) return Promise.resolve(new Response(JSON.stringify({ metrics: [] }), { status: 200 }));
+      return Promise.resolve(new Response(JSON.stringify({ privacy: [], logs: [] }), { status: 200 }));
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    return renderHook(() => useFinancialMetrics("c1", { from: "2026-01", to: "2026-01" }), { wrapper });
+  };
+  const paused = () => new Response(JSON.stringify({ error: "forbidden", code: "manual_form_disabled", message: "x" }), { status: 403 });
+
+  it("submitText con 403 manual_form_disabled marca notEnabled", async () => {
+    const { result } = respond(paused);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let outcome: { status: string; message?: string } | undefined;
+    await act(async () => {
+      outcome = await result.current.submitText("2026-01", "cac", "5", "USD");
+    });
+    expect(outcome?.message).toBe("La carga manual está pausada para tu empresa. Hablá con el equipo de soporte.");
+    await waitFor(() => expect(result.current.notEnabled).toBe(true));
+  });
+
+  it("submitText con un 403 sin code no marca notEnabled", async () => {
+    const { result } = respond(() => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await result.current.submitText("2026-01", "cac", "5", "USD");
+    });
+    expect(result.current.notEnabled).toBe(false);
+  });
+
+  it("submitValues con 403 manual_form_disabled marca notEnabled y falla", async () => {
+    const { result } = respond(paused);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.submitValues("2026-01", { cac: 5 });
+    });
+    expect(ok).toBe(false);
+    await waitFor(() => expect(result.current.notEnabled).toBe(true));
+  });
+
+  it("submitValues con un 400 que menciona manual_form ya no se interpreta por el texto", async () => {
+    const { result } = respond(() => new Response(JSON.stringify({ error: "manual_form habilitado" }), { status: 400 }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await result.current.submitValues("2026-01", { cac: 5 });
+    });
+    expect(result.current.notEnabled).toBe(false);
+  });
+});
+
 describe("useFinancialMetrics: record_meta_by_currency (M1)", () => {
   afterEach(() => vi.restoreAllMocks());
   const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));

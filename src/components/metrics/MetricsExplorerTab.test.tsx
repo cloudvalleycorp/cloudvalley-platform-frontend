@@ -101,6 +101,19 @@ beforeEach(() => {
   };
 });
 
+describe("Explorador: carga manual pausada (M30)", () => {
+  it("con notEnabled avisa la pausa y que hable con soporte, sin pedir que lo activen", () => {
+    financial.value = { ...financial.value, notEnabled: true };
+    renderExplorer();
+    expect(screen.getByText("La carga manual está pausada para tu empresa. Hablá con el equipo de soporte.")).toBeInTheDocument();
+    expect(screen.queryByText(/Pedile a CloudValley/)).not.toBeInTheDocument();
+  });
+  it("sin pausa no muestra el aviso", () => {
+    renderExplorer();
+    expect(screen.queryByText(/carga manual está pausada/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Explorador: la carga es la pantalla por defecto", () => {
   it("abre en la carga aunque la última vez se haya dejado el catálogo (la clave vieja ya no se lee)", () => {
     localStorage.setItem("cv:metrics:pageMode", "manage");

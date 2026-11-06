@@ -121,11 +121,15 @@ function serverMessage(data: unknown, fallback: string): string {
   return fallback;
 }
 
+// submit-record responde 403 con este `code` cuando un admin pausó la carga manual de la empresa. Se reconoce por el code, nunca por el texto.
+export const MANUAL_FORM_DISABLED_CODE = "manual_form_disabled";
+export const MANUAL_FORM_PAUSED_MESSAGE = "La carga manual está pausada para tu empresa. Hablá con el equipo de soporte.";
+
 export type SubmitTextOutcome =
   | { status: "saved"; currencyMissing: boolean; refreshFailed?: boolean }
   | { status: "ambiguous"; candidates: string[] }
   | { status: "exists"; recordId: string | null; existingValue: number | null }
-  | { status: "forbidden"; message: string }
+  | { status: "forbidden"; message: string; code?: typeof MANUAL_FORM_DISABLED_CODE }
   | { status: "error"; message: string };
 
 /**
@@ -161,7 +165,13 @@ export async function submitRecordText(args: {
     window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
     return { status: "error", message: "Tu sesión terminó. Iniciá sesión de nuevo." };
   }
-  if (res.status === 403) return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
+  if (res.status === 403) {
+    const body = await res.json().catch(() => ({}));
+    if ((body as { code?: unknown } | null)?.code === MANUAL_FORM_DISABLED_CODE) {
+      return { status: "forbidden", code: MANUAL_FORM_DISABLED_CODE, message: MANUAL_FORM_PAUSED_MESSAGE };
+    }
+    return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) return { status: "error", message: serverMessage(data, fallback) };
   const body = data as SubmitFinancialRecordResponse;

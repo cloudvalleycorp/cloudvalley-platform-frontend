@@ -26,6 +26,7 @@ import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { useMemberNames } from "@/hooks/useMemberNames";
 import { cn } from "@/lib/utils";
+import { MANUAL_FORM_PAUSED_MESSAGE } from "@/lib/financialData";
 
 const FINANCIAL_CATEGORY_LABELS: Record<string, string> = {
   revenue: "Revenue",
@@ -248,7 +249,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     // explicado en el toast de arriba) — no tiene sentido dejarlos
     // "pendientes" para reintentar. Los de toSave que fallen sí quedan en
     // `failed`: son la única categoría con chance real de guardarse después
-    // (ej. una vez que CloudValley habilite el formulario manual, ver
+    // (ej. una vez que soporte reactive la carga manual, ver
     // useFinancialMetrics.ts `notEnabled`) — perder el valor tipeado ahí
     // obligaba a escribirlo de nuevo a ciegas. Encontrado en vivo 2026-09-03.
     const failed: { metricId: string; month: number }[] = [];
@@ -390,8 +391,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
 
           {financial.notEnabled && (
             <div className="border border-border rounded-lg p-4 mb-6 text-sm text-muted-foreground bg-surface" aria-live="polite">
-              Todavía no tenés el formulario manual habilitado para reportar datos financieros. Pedile a CloudValley que lo
-              active para tu startup.
+              {MANUAL_FORM_PAUSED_MESSAGE}
             </div>
           )}
 
