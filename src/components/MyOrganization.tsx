@@ -89,6 +89,41 @@ const getJoinCode = (raw: OrganizationResponse | null | undefined) =>
     raw?.inviteCode
   );
 
+// Un dato vacío invita a completarlo (dueño) o dice que falta (resto); nunca un guion suelto.
+function DetailRow({
+  label,
+  value,
+  canEdit,
+  onComplete,
+}: {
+  label: string;
+  value: string | null | undefined;
+  canEdit: boolean;
+  onComplete: () => void;
+}) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-foreground truncate">
+        {value ? (
+          value
+        ) : canEdit ? (
+          <button
+            type="button"
+            onClick={onComplete}
+            aria-label={`Completar ${label}`}
+            className="inline-flex min-h-11 items-center text-xs text-primary-dark hover:underline"
+          >
+            Completar
+          </button>
+        ) : (
+          <span className="text-muted-foreground">Sin completar</span>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export function MyOrganization() {
   const { refreshSession, role, company_id } = useAuth();
   // Para company: logo_url/vertical/linkedin_url/website_url siguen
@@ -396,6 +431,7 @@ export function MyOrganization() {
                 onClick={() => setEditingName(true)}
                 className="inline-flex min-h-[1.5rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
                 title="Editar nombre"
+                aria-label="Editar nombre"
               >
                 <Pencil size={12} strokeWidth={1.5} />
                 Editar
@@ -503,15 +539,16 @@ export function MyOrganization() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Rocket size={14} strokeWidth={1.5} className="text-muted-foreground" />
-              <h2 className="text-sm font-medium text-foreground">
+              <h3 className="text-sm font-medium text-foreground">
                 {org.type === "company" ? "Detalles de la startup" : "Detalles del fondo"}
-              </h2>
+              </h3>
             </div>
             {!editingDetails && org.is_owner && (
               <button
                 type="button"
                 onClick={() => setEditingDetails(true)}
-                className="inline-flex min-h-[1.5rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                aria-label={org.type === "company" ? "Editar detalles de la startup" : "Editar detalles del fondo"}
+                className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 <Pencil size={12} strokeWidth={1.5} />
                 Editar
@@ -533,19 +570,21 @@ export function MyOrganization() {
 
           {editingDetails ? (
             <div className="space-y-3">
-              <FormField label="Industria">
-                <Input value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-9" />
+              <FormField label="Industria" htmlFor="org-industry">
+                <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-9" />
               </FormField>
-              <FormField label={org.type === "fund" ? "Tesis de inversión" : "Vertical"}>
+              <FormField label={org.type === "fund" ? "Tesis de inversión" : "Vertical"} htmlFor="org-vertical">
                 <Input
+                  id="org-vertical"
                   placeholder={org.type === "fund" ? "Ej: Seed · B2B SaaS Latam" : "Ej: Fintech B2B"}
                   value={verticalDraft}
                   onChange={(e) => setVerticalDraft(e.target.value)}
                   className="h-9"
                 />
               </FormField>
-              <FormField label="Website">
+              <FormField label="Sitio web" htmlFor="org-website">
                 <Input
+                  id="org-website"
                   type="url"
                   placeholder="https://"
                   value={websiteDraft}
@@ -553,8 +592,9 @@ export function MyOrganization() {
                   className="h-9"
                 />
               </FormField>
-              <FormField label="Sitio web (público)">
+              <FormField label="Sitio web público" htmlFor="org-website-url">
                 <Input
+                  id="org-website-url"
                   type="url"
                   placeholder="https://tuempresa.com"
                   value={websiteUrlDraft}
@@ -562,8 +602,9 @@ export function MyOrganization() {
                   className="h-9"
                 />
               </FormField>
-              <FormField label="LinkedIn">
+              <FormField label="LinkedIn" htmlFor="org-linkedin">
                 <Input
+                  id="org-linkedin"
                   placeholder="linkedin.com/company/tu-startup"
                   value={linkedinDraft}
                   onChange={(e) => setLinkedinDraft(e.target.value)}
@@ -571,8 +612,9 @@ export function MyOrganization() {
                 />
               </FormField>
               {org.type === "company" && (
-              <FormField label="Objetivo de ronda (USD)">
+              <FormField label="Objetivo de ronda (USD)" htmlFor="org-target-raise">
                 <Input
+                  id="org-target-raise"
                   type="number"
                   value={targetDraft}
                   onChange={(e) => setTargetDraft(e.target.value)}
@@ -582,8 +624,9 @@ export function MyOrganization() {
               )}
               {org.type === "company" && (
               <div className="grid grid-cols-2 gap-3">
-                <FormField label="Nº de cohort">
+                <FormField label="Número de cohort" htmlFor="org-cohort-number">
                   <Input
+                    id="org-cohort-number"
                     type="number"
                     min="1"
                     value={cohortNumberDraft}
@@ -591,8 +634,9 @@ export function MyOrganization() {
                     className="h-9"
                   />
                 </FormField>
-                <FormField label="Año del cohort">
+                <FormField label="Año del cohort" htmlFor="org-cohort-year">
                   <Input
+                    id="org-cohort-year"
                     type="number"
                     min="2000"
                     max="2100"
@@ -627,42 +671,46 @@ export function MyOrganization() {
               />
             </div>
           ) : (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Industria</dt>
-                <dd className="text-foreground">{org.industry || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">{org.type === "fund" ? "Tesis de inversión" : "Vertical"}</dt>
-                <dd className="text-foreground">{(org.type === "fund" ? org.vertical : startup?.vertical) || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Website</dt>
-                <dd className="text-foreground truncate">{org.website || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Sitio web</dt>
-                <dd className="text-foreground truncate">{(org.type === "fund" ? org.website_url : startup?.website_url) || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">LinkedIn</dt>
-                <dd className="text-foreground truncate">{(org.type === "fund" ? org.linkedin_url : startup?.linkedin_url) || "—"}</dd>
-              </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <DetailRow label="Industria" value={org.industry} canEdit={org.is_owner} onComplete={() => setEditingDetails(true)} />
+              <DetailRow
+                label={org.type === "fund" ? "Tesis de inversión" : "Vertical"}
+                value={org.type === "fund" ? org.vertical : startup?.vertical}
+                canEdit={org.is_owner}
+                onComplete={() => setEditingDetails(true)}
+              />
+              <DetailRow label="Sitio web" value={org.website} canEdit={org.is_owner} onComplete={() => setEditingDetails(true)} />
+              <DetailRow
+                label="Sitio web público"
+                value={org.type === "fund" ? org.website_url : startup?.website_url}
+                canEdit={org.is_owner}
+                onComplete={() => setEditingDetails(true)}
+              />
+              <DetailRow
+                label="LinkedIn"
+                value={org.type === "fund" ? org.linkedin_url : startup?.linkedin_url}
+                canEdit={org.is_owner}
+                onComplete={() => setEditingDetails(true)}
+              />
               {org.type === "company" && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Objetivo de ronda</dt>
-                <dd className="text-foreground">
-                  {org.target_raise_usd != null ? `USD ${org.target_raise_usd.toLocaleString()}` : "—"}
-                </dd>
-              </div>
+                <DetailRow
+                  label="Objetivo de ronda"
+                  value={org.target_raise_usd != null ? `USD ${org.target_raise_usd.toLocaleString()}` : null}
+                  canEdit={org.is_owner}
+                  onComplete={() => setEditingDetails(true)}
+                />
               )}
               {org.type === "company" && (
-              <div>
-                <dt className="text-xs text-muted-foreground">Cohort</dt>
-                <dd className="text-foreground">
-                  {org.cohort_number != null ? `#${org.cohort_number}${org.cohort_year ? ` · ${org.cohort_year}` : ""}` : "—"}
-                </dd>
-              </div>
+                <DetailRow
+                  label="Cohort"
+                  value={
+                    org.cohort_number != null
+                      ? `#${org.cohort_number}${org.cohort_year ? ` · ${org.cohort_year}` : ""}`
+                      : null
+                  }
+                  canEdit={org.is_owner}
+                  onComplete={() => setEditingDetails(true)}
+                />
               )}
             </dl>
           )}
