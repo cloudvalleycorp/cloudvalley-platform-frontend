@@ -8,6 +8,7 @@ import { DataTable } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { ImportLogTable } from "@/components/financial/ImportLogTable";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,14 +52,14 @@ const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 
 type Company = { company_id: string; name: string; is_active: boolean };
 
-// Fuentes que un admin puede habilitar por company. "stripe" no está acá
-// todavía a propósito: la integración de Stripe en Settings > Integraciones
-// todavía no escribe en el módulo financiero de GCP (ver memoria de
-// "stale integrations"), así que exponer el toggle sería prometer algo que
-// no hace nada. Agregarlo en cuanto esté realmente wireado.
-const AVAILABLE_SOURCES: { id: string; label: string }[] = [
-  { id: "manual_form", label: "Formulario manual" },
-  { id: "sheet", label: "Google Sheets" },
+// El panel se lee como plan: la carga manual viene incluida en toda startup (el admin solo puede
+// pausarla) y las planillas con IA son premium. "stripe" no está porque su integración todavía no
+// escribe en el módulo financiero: exponer el toggle sería prometer algo que no hace nada.
+type PlanFlag = "manual_form" | "sheet";
+type PlanState = { manual_form: boolean; sheet: boolean };
+const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off: string }[] = [
+  { id: "manual_form", label: "Carga manual (incluida)", help: "Incluida en todos los planes. Pausala solo si hace falta.", on: "activa", off: "pausada" },
+  { id: "sheet", label: "Planillas con IA (premium)", help: "Plan Premium", on: "activas", off: "desactivadas" },
 ];
 
 // Revisado 2026-09-21 (Fase 5): antes texto de color plano — el estado
@@ -77,8 +78,9 @@ export default function AdminFinancialData() {
   const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [statuses, setStatuses] = useState<Record<string, ReportStatusEntry>>({});
   const [loadingStatuses, setLoadingStatuses] = useState(true);
-  const [sources, setSources] = useState<Record<string, string[]>>({});
+  const [plans, setPlans] = useState<Record<string, PlanState>>({});
   const [loadingSources, setLoadingSources] = useState(true);
+  const [sourcesError, setSourcesError] = useState<number | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
 
   const { data: companies = [] } = useQuery({
@@ -112,19 +114,23 @@ export default function AdminFinancialData() {
     }
   };
 
-  const loadSources = async () => {
-    setLoadingSources(true);
+  // `silent` vuelve a leer el estado del servidor sin tapar la tabla con el cargando.
+  const loadSources = async (silent = false) => {
+    if (!silent) setLoadingSources(true);
     try {
       const res = await fetch(LIST_FINANCIAL_SOURCES_URL, { credentials: "include" });
       if (!res.ok) {
-        setSources({});
+        if (!silent) setPlans({});
+        setSourcesError(res.status);
         return;
       }
       const data = await res.json();
-      const list: { company_id: string; sources: string[] }[] = Array.isArray(data?.sources) ? data.sources : [];
-      setSources(Object.fromEntries(list.map((s) => [s.company_id, s.sources])));
+      const list: { company_id: string; manual_form_enabled?: boolean; sheet_enabled?: boolean }[] = Array.isArray(data?.sources) ? data.sources : [];
+      setPlans(Object.fromEntries(list.map((s) => [s.company_id, { manual_form: s.manual_form_enabled === true, sheet: s.sheet_enabled === true }])));
+      setSourcesError(null);
     } catch {
-      setSources({});
+      if (!silent) setPlans({});
+      setSourcesError(0);
     } finally {
       setLoadingSources(false);
     }
@@ -141,27 +147,38 @@ export default function AdminFinancialData() {
     loadSources();
   }, [isAdmin]);
 
-  // assign-source reemplaza el set completo de fuentes de la company, así
-  // que cada toggle tiene que mandar manual_form + sheet (+ lo que siga)
-  // juntos, no solo la que se tocó — si no, prender Sheets apagaría
-  // Formulario manual sin querer.
-  const assignSource = async (company_id: string, source: string, enable: boolean) => {
-    const current = sources[company_id] ?? [];
-    const next = enable ? Array.from(new Set([...current, source])) : current.filter((s) => s !== source);
-    const label = AVAILABLE_SOURCES.find((s) => s.id === source)?.label ?? source;
+  // assign-source con `set` toca solo la fuente indicada: apagar una nunca apaga la otra. El interruptor
+  // se mueve al instante y vuelve atrás si el servidor no confirma; después se relee el estado real.
+  const assignSource = async (company_id: string, source: PlanFlag, enable: boolean) => {
+    const opt = PLAN_OPTIONS.find((o) => o.id === source)!;
+    const before = plans[company_id];
+    if (!before) return;
+    const revert = () => setPlans((p) => ({ ...p, [company_id]: { ...(p[company_id] ?? before), [source]: before[source] } }));
+    setPlans((p) => ({ ...p, [company_id]: { ...before, [source]: enable } }));
     setAssigningId(company_id);
     try {
       const res = await fetch(ASSIGN_FINANCIAL_SOURCE_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_id, sources: next }),
+        body: JSON.stringify({ company_id, set: { [source]: enable } }),
       });
-      if (await handleGatewayError(res)) return;
-      setSources((s) => ({ ...s, [company_id]: next }));
-      toast.success(`${label} ${enable ? "habilitado" : "deshabilitado"}`);
+      if (!res.ok) {
+        revert();
+        const body = await res.json().catch(() => ({}));
+        const detail = typeof body?.message === "string" ? body.message : res.status === 403 ? "Solo un admin puede cambiar el plan." : "";
+        toast.error(`No pudimos actualizar el plan. El interruptor volvió a su estado anterior.${detail ? ` ${detail}` : ""}`);
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      const changed: { source: string; is_active: boolean }[] = Array.isArray(body?.changed) ? body.changed : [];
+      const mine = changed.find((c) => c.source === source);
+      if (mine) toast.success(`Plan actualizado: ${opt.label} ${mine.is_active ? opt.on : opt.off}.`);
+      else toast.info(`${opt.label} ya estaba así, no hubo cambios.`);
+      await loadSources(true);
     } catch {
-      toast.error("No se pudo actualizar");
+      revert();
+      toast.error("No pudimos actualizar el plan. Revisá tu conexión: el interruptor volvió a su estado anterior.");
     } finally {
       setAssigningId(null);
     }
@@ -353,6 +370,10 @@ export default function AdminFinancialData() {
           }
         />
 
+        {sourcesError !== null && !loadingSources && (
+          <LoadError what="el plan de cada empresa" status={sourcesError} onRetry={() => loadSources()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+        )}
+
         {loadingStatuses ? (
           <SkeletonSection rows={5} columns={4} />
         ) : (
@@ -378,24 +399,29 @@ export default function AdminFinancialData() {
                 },
               },
               {
-                header: "Fuentes habilitadas",
-                cell: (c: Company) =>
-                  loadingSources ? (
-                    <LoadingState variant="inline" className="text-xs" />
-                  ) : (
-                    <div className="flex flex-col gap-1.5">
-                      {AVAILABLE_SOURCES.map((src) => (
-                        <label key={src.id} className="flex items-center gap-2 text-xs cursor-pointer">
+                header: "Plan",
+                cell: (c: Company) => {
+                  if (loadingSources) return <LoadingState variant="inline" className="text-xs" />;
+                  const plan = plans[c.company_id];
+                  if (!plan) return <span className="text-xs text-muted-foreground">Sin datos del plan</span>;
+                  return (
+                    <div className="flex flex-col gap-2">
+                      {PLAN_OPTIONS.map((opt) => (
+                        <label key={opt.id} className="flex items-start gap-2 text-xs cursor-pointer">
                           <Switch
-                            checked={(sources[c.company_id] ?? []).includes(src.id)}
+                            checked={plan[opt.id]}
                             disabled={assigningId === c.company_id}
-                            onCheckedChange={(checked) => assignSource(c.company_id, src.id, checked)}
+                            onCheckedChange={(checked) => assignSource(c.company_id, opt.id, checked)}
                           />
-                          {src.label}
+                          <span>
+                            <span className="block text-foreground">{opt.label}</span>
+                            <span className="block text-muted-foreground">{opt.help}</span>
+                          </span>
                         </label>
                       ))}
                     </div>
-                  ),
+                  );
+                },
               },
               {
                 header: "Acciones",
