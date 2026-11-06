@@ -208,19 +208,6 @@ export function MetricPropertyPanel({
       : []),
   ];
 
-  // Fuera del array genérico de typeFields a propósito: a diferencia de un
-  // <select> simple (categoría, moneda), estas opciones son jerga que no se
-  // entiende sola por el nombre — cada una necesita su propia descripción
-  // visible sin tener que abrir nada (mismo criterio que el resto del
-  // rediseño de esta pasada).
-  const SOURCE_ROLE_OPTIONS: { value: Draft["source_role"]; label: string; description: string }[] = [
-    { value: "", label: "Sin asignar", description: "No hace falta elegir nada si esta es tu única métrica para este concepto." },
-    { value: "primary", label: "Primaria (fuente de verdad)", description: "Es la que se va a mostrar en Overview. Elegí esta para tu número más confiable." },
-    { value: "secondary", label: "Secundaria", description: "Existe y la podés consultar, pero no se muestra en Overview mientras haya una Primaria." },
-    { value: "derived", label: "Derivada", description: "Se calcula a partir de otras métricas tuyas, no a partir de una fuente conectada." },
-    { value: "reporting", label: "De reporte", description: "Solo se usa para armar reportes a inversores, no aparece en el día a día de Overview." },
-  ];
-
   const syncedFrom = metric ? sourceLabel(metric.source) : null;
   const settingsPath = metric ? sourceSettingsPath(metric.source, metric.source_connection_id) : null;
   const isPublic = metric ? (privacy[metric.id] ?? true) : true;
@@ -334,39 +321,6 @@ export function MetricPropertyPanel({
                       onChange={setField}
                     />
                   ))}
-                  <div>
-                    <p className="text-sm font-medium mb-1">Rol de esta métrica</p>
-                    <p className="text-xs text-muted-foreground mb-2">
-                      Usalo solo si tenés más de una métrica midiendo lo mismo y no coinciden. Si es tu única métrica
-                      de este tipo, dejalo en "Sin asignar".
-                    </p>
-                    <div className="space-y-1.5">
-                      {SOURCE_ROLE_OPTIONS.map((opt) => (
-                        <button
-                          type="button"
-                          key={opt.value || "none"}
-                          onClick={() => setField("source_role", opt.value)}
-                          className={cn(
-                            "w-full flex items-start gap-2.5 text-left border rounded-md px-3 py-2 transition-colors",
-                            draft.source_role === opt.value ? "border-primary ring-1 ring-primary bg-primary/5" : "border-border hover:border-muted-foreground"
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "mt-0.5 shrink-0 w-3.5 h-3.5 rounded-full border flex items-center justify-center",
-                              draft.source_role === opt.value ? "border-primary" : "border-muted-foreground"
-                            )}
-                          >
-                            {draft.source_role === opt.value && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-                          </span>
-                          <span>
-                            <span className="block text-sm font-medium">{opt.label}</span>
-                            <span className="block text-xs text-muted-foreground mt-0.5">{opt.description}</span>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 </AccordionContent>
               </AccordionItem>
 

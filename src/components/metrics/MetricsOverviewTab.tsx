@@ -432,7 +432,6 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                         >
                           <span className="text-xs text-muted-foreground">
                             {m.name}
-                            {m.source_role && <span className="ml-1.5 text-[0.6875rem] uppercase tracking-wide">({m.source_role})</span>}
                           </span>
                           <span className="text-xs font-medium shrink-0">{gCurrent == null ? "Sin dato" : formatMetricUnit(gCurrent, m.unit, numberFormat, true)}</span>
                         </button>
