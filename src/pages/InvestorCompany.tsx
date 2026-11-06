@@ -12,6 +12,8 @@ import { StageBadge } from "@/components/StageBadge";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useConnectedCompanyMetrics } from "@/hooks/useConnectedCompanyMetrics";
 import { useSharedFinancialReports } from "@/hooks/useSharedFinancialReports";
+import { useCompanySettings } from "@/hooks/useCompanySettings";
+import { SharedReportView } from "@/components/investor/SharedReportView";
 import { useReportViewTracking } from "@/hooks/useReportViewTracking";
 import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/financialReports";
 import { LoadingState } from "@/components/LoadingState";
@@ -175,6 +177,9 @@ export default function InvestorCompany() {
   const metricsRange = useMemo(() => periodRange(period, 24), [period]);
   const metrics = useConnectedCompanyMetrics(company_id ?? null, metricsRange);
   const shared = useSharedFinancialReports(company_id ?? null);
+  // El fondo no puede leer la configuración regional de la startup (el servidor responde 403): sin ella, números en
+  // formato de la plataforma y fechas en el huso del navegador.
+  const { settings: regional } = useCompanySettings();
   const sharedDocs = useSharedDocuments(company_id ?? null);
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
@@ -498,7 +503,7 @@ export default function InvestorCompany() {
                         ) : (
                           <PeriodSelect period={period} onChange={setPeriod} />
                         ))}
-                      {shared.selectedId && (
+                      {shared.selectedId && shared.mode !== "fixed" && !shared.unavailable && !shared.snapshotMissing && (
                         <Button size="sm" variant="outline" onClick={handleExportPdf} disabled={exportingPdf}>
                           <Download size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />
                           {exportingPdf ? "Generando…" : "Exportar PDF"}
@@ -522,28 +527,41 @@ export default function InvestorCompany() {
                     <EmptyState icon={FileText} title={`${profile.name} todavía no te compartió ningún update.`} className="p-8" />
                   ) : shared.loadingDetail || metrics.loading ? (
                     <LoadingState />
-                  ) : !shared.sections || shared.sections.length === 0 ? (
-                    <EmptyState icon={FileText} title="Este update todavía no tiene secciones." className="p-8" />
                   ) : (
-                    <div className="space-y-10">
-                      {shared.sections.map((section, i) => (
-                        <ReportSectionView
-                          key={i}
-                          section={section}
-                          metricById={metricById}
-                          currentInputs={currentInputs}
-                          prevInputs={prevInputs}
-                          historyInputs={historyInputs}
-                          formulaHistory={formulaHistory}
-                          calcDefs={allCalcDefs}
-                          rawFieldValues={rawFieldValuesByPeriod[toPeriodString(period.month, period.year)] ?? {}}
-                          prevRawFieldValues={rawFieldValuesByPeriod[toPeriodString(prev.m, prev.y)] ?? {}}
-                          companyId={company_id ?? null}
-                          period={period}
-                          onInfo={setOpenInfo}
-                        />
-                      ))}
-                    </div>
+                    <SharedReportView
+                      unavailable={shared.unavailable}
+                      snapshotMissing={shared.snapshotMissing}
+                      mode={shared.mode}
+                      sections={shared.sections}
+                      publishedAt={shared.publishedAt}
+                      dataUpdatedAt={shared.dataUpdatedAt}
+                      valuesSnapshot={shared.valuesSnapshot}
+                      metricById={metricById}
+                      periodStr={shared.period ?? toPeriodString(period.month, period.year)}
+                      numberFormat={regional?.number_format ?? null}
+                      timezone={regional?.timezone ?? null}
+                      renderLive={() => (
+                        <div className="space-y-10">
+                          {(shared.sections ?? []).map((section, i) => (
+                            <ReportSectionView
+                              key={i}
+                              section={section}
+                              metricById={metricById}
+                              currentInputs={currentInputs}
+                              prevInputs={prevInputs}
+                              historyInputs={historyInputs}
+                              formulaHistory={formulaHistory}
+                              calcDefs={allCalcDefs}
+                              rawFieldValues={rawFieldValuesByPeriod[toPeriodString(period.month, period.year)] ?? {}}
+                              prevRawFieldValues={rawFieldValuesByPeriod[toPeriodString(prev.m, prev.y)] ?? {}}
+                              companyId={company_id ?? null}
+                              period={period}
+                              onInfo={setOpenInfo}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    />
                   )}
                 </SectionCard>
               )}

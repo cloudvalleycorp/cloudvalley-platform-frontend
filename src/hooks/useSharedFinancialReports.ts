@@ -7,6 +7,8 @@ import {
   type SharedReportSummary,
   type ReportPeriod,
   type ReportSection,
+  type ShareMode,
+  type ValuesSnapshot,
 } from "@/lib/financialReports";
 
 type ReportsResult = { reports: SharedReportSummary[]; forbidden: boolean };
@@ -21,19 +23,52 @@ async function fetchSharedReports(companyId: string): Promise<ReportsResult> {
   return { reports: Array.isArray(data?.reports) ? data.reports : [], forbidden: false };
 }
 
-type DetailResult = { sections: ReportSection[] | null; period: ReportPeriod; forbidden: boolean };
+type DetailResult = {
+  sections: ReportSection[] | null;
+  period: ReportPeriod;
+  // D55: el modo sale del share, no de la presencia del snapshot. Sin modo (backend viejo) se lee como "live".
+  mode: ShareMode;
+  publishedAt: string | null;
+  dataUpdatedAt: string | null;
+  valuesSnapshot: ValuesSnapshot | null;
+  // El reporte ya no se comparte (revocado) o no existe: se dice "Ya no está disponible", no un error técnico.
+  unavailable: boolean;
+  // 409 snapshot_missing: la startup está enviando una versión nueva.
+  snapshotMissing: boolean;
+};
+
+const EMPTY_DETAIL: DetailResult = {
+  sections: null,
+  period: null,
+  mode: "live",
+  publishedAt: null,
+  dataUpdatedAt: null,
+  valuesSnapshot: null,
+  unavailable: false,
+  snapshotMissing: false,
+};
 
 async function fetchReportDetail(reportId: string): Promise<DetailResult> {
   const res = await fetch(`${GET_FINANCIAL_REPORT_URL}?report_id=${encodeURIComponent(reportId)}`, {
     credentials: "include",
   });
-  if (res.status === 403) return { sections: null, period: null, forbidden: true };
+  // La lista ya cargó bien: un 403 o 404 acá es que el share se revocó mientras el fondo lo tenía abierto.
+  if (res.status === 403 || res.status === 404) return { ...EMPTY_DETAIL, unavailable: true };
+  if (res.status === 409) {
+    const body = await res.json().catch(() => null);
+    if (body?.code === "snapshot_missing") return { ...EMPTY_DETAIL, snapshotMissing: true };
+  }
   assertOk(res);
   const data = await res.json();
   return {
     sections: Array.isArray(data?.sections) ? data.sections : [],
     period: data?.period ?? null,
-    forbidden: false,
+    mode: data?.mode === "fixed" ? "fixed" : "live",
+    publishedAt: typeof data?.published_at === "string" ? data.published_at : null,
+    dataUpdatedAt: typeof data?.data_updated_at === "string" ? data.data_updated_at : null,
+    valuesSnapshot: data?.mode === "fixed" && data?.values_snapshot && typeof data.values_snapshot === "object" ? data.values_snapshot : null,
+    unavailable: false,
+    snapshotMissing: false,
   };
 }
 
@@ -84,8 +119,14 @@ export function useSharedFinancialReports(companyId: string | null) {
     setSelectedId,
     sections: detailData?.sections ?? null,
     period: detailData?.period ?? null,
+    mode: detailData?.mode ?? "live",
+    publishedAt: detailData?.publishedAt ?? null,
+    dataUpdatedAt: detailData?.dataUpdatedAt ?? null,
+    valuesSnapshot: detailData?.valuesSnapshot ?? null,
+    unavailable: detailData?.unavailable ?? false,
+    snapshotMissing: detailData?.snapshotMissing ?? false,
     loadingDetail,
-    forbidden: (reportsData?.forbidden ?? false) || (detailData?.forbidden ?? false),
+    forbidden: reportsData?.forbidden ?? false,
     isError: !!reportsError || !!detailError,
     errorStatus: errorStatus(reportsError) ?? errorStatus(detailError),
     retry: () => {
