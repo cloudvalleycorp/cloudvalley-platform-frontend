@@ -29,7 +29,22 @@ export type SharedReportSummary = {
   period: string | null;
   published_version: number | null;
   published_at: string | null;
+  // D55 (aditivos, pueden faltar contra un backend viejo): el modo se lee del share, no se infiere.
+  mode?: ShareMode;
+  data_updated_at?: string | null;
 };
+
+// D55: "live" = Siempre al día, "fixed" = Como lo enviaste. Son nombres de la API; la interfaz usa SHARE_MODE_LABEL.
+export type ShareMode = "live" | "fixed";
+export const DEFAULT_SHARE_MODE: ShareMode = "live";
+export const SHARE_MODE_LABEL: Record<ShareMode, string> = { live: "Siempre al día", fixed: "Como lo enviaste" };
+export const SHARE_MODE_HELP: Record<ShareMode, string> = {
+  live: "El fondo ve tus números más recientes. Si cargás o corregís un dato, lo ve corregido.",
+  fixed: "El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, enviás una versión nueva.",
+};
+
+// {período "YYYY-MM": {metric_id: {MONEDA | "none": valor | null}}}. Un metric_id ausente o un null = sin dato.
+export type ValuesSnapshot = Record<string, Record<string, Record<string, number | null>>>;
 
 // "YYYY-MM" fijado al crear el reporte. null = reporte legacy anterior a
 // este campo: no se asume el mes en curso, la UI muestra un estado explícito.
@@ -73,6 +88,11 @@ export type ReportShare = {
   report_name: string;
   connection_id: string;
   counterpart_name: string;
+  // D55 (aditivos): el modo y si el dueño lo eligió. Un backend viejo no los manda.
+  mode?: ShareMode;
+  mode_chosen?: boolean;
+  version_id?: string | null;
+  snapshot_missing?: boolean;
 };
 
 export type ExportReportPdfResponse = { download_url: string };

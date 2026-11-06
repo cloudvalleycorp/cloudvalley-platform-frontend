@@ -50,10 +50,14 @@ import {
   UNSHARE_FINANCIAL_REPORT_URL,
   LIST_FINANCIAL_REPORT_SHARES_URL,
   PUBLISH_FINANCIAL_REPORT_URL,
+  DEFAULT_SHARE_MODE,
+  SHARE_MODE_LABEL,
   type PublishReportResponse,
   type ReportSection,
   type ReportShare,
+  type ShareMode,
 } from "@/lib/financialReports";
+import { ShareModeField } from "@/components/reporting/ShareModeField";
 import { toast } from "sonner";
 import { MoreHorizontal, Plus, Save, GripVertical, Eye, Pencil, Share2, FileText, Sparkles, Download, BarChart3 } from "lucide-react";
 import {
@@ -184,6 +188,10 @@ export default function ReportEditor() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [shares, setShares] = useState<ReportShare[]>([]);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  // D55: modo con el que se comparte a un fondo nuevo. Siempre al día viene preseleccionado.
+  const [newShareMode, setNewShareMode] = useState<ShareMode>(DEFAULT_SHARE_MODE);
+  // Fondos a los que hay que reenviar "Como lo enviaste" apenas se publique la versión nueva que lo permite.
+  const pendingFixedRef = useRef<Set<string>>(new Set());
 
   // Período fijado en el reporte (null = legacy, sin período definido). `period`
   // es solo el período que se está previsualizando; por defecto arranca en el
@@ -678,12 +686,26 @@ export default function ReportEditor() {
         return;
       }
       if (await handleMembershipError(res)) return;
+      if (res.status === 409 || res.status === 500) {
+        const body = await res.clone().json().catch(() => null);
+        if (body?.code === "report_changed") {
+          toast.error("El reporte cambió mientras se publicaba. Recargá y probá de nuevo.");
+          return;
+        }
+        if (body?.code === "snapshot_failed") {
+          toast.error("No pudimos calcular los números para enviar. No se publicó nada. Probá de nuevo en unos minutos.");
+          return;
+        }
+      }
       if (!res.ok) throw new Error("publish_failed");
       const data = (await res.json()) as PublishReportResponse;
       setPublishedVersion(data.version);
       setHasUnpublishedChanges(false);
       setPublishOpen(false);
       toast.success(`Publicado v${data.version}.`);
+      const pending = [...pendingFixedRef.current];
+      pendingFixedRef.current = new Set();
+      for (const connectionId of pending) await postShare(connectionId, "fixed", data.version);
     } catch {
       toast.error("No pudimos publicar el reporte. Revisá tu conexión y probá de nuevo.");
     } finally {
@@ -692,51 +714,122 @@ export default function ReportEditor() {
   };
 
   const isShared = (connectionId: string) => shares.some((s) => s.connection_id === connectionId && s.report_id === reportId);
-  const toggleShare = async (connection: Connection, next: boolean) => {
-    if (!reportId) return;
-    // Compartir fija la última versión publicada: el fondo ve ese snapshot,
-    // nunca el borrador. Sin versión publicada no hay nada que compartir.
-    if (next && publishedVersion == null) {
-      toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
-      return;
-    }
-    setSharingId(connection.connection_id);
+  const shareOf = (connectionId: string) => shares.find((s) => s.connection_id === connectionId && s.report_id === reportId);
+  // D55: si ningún share trae mode ni mode_chosen, el backend no declara soporte y se comparte como siempre. Con la
+  // lista vacía no hay evidencia en contra y se ofrece el selector.
+  const modeSupported = shares.length === 0 || shares.some((s) => s.mode !== undefined || s.mode_chosen !== undefined);
+  const counterpartOf = (connectionId: string) => connections.find((c) => c.connection_id === connectionId)?.counterpart_name ?? "el fondo";
+
+  // Un POST a share-financial-report. Devuelve true solo si el servidor lo confirmó.
+  const postShare = async (connectionId: string, mode: ShareMode | undefined, version: number | undefined): Promise<boolean> => {
+    if (!reportId) return false;
+    const fund = counterpartOf(connectionId);
+    setSharingId(connectionId);
     try {
-      const url = next ? SHARE_FINANCIAL_REPORT_URL : UNSHARE_FINANCIAL_REPORT_URL;
-      const res = await fetch(url, {
+      const res = await fetch(SHARE_FINANCIAL_REPORT_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          next
-            ? { report_id: reportId, connection_id: connection.connection_id, version: publishedVersion }
-            : { report_id: reportId, connection_id: connection.connection_id }
-        ),
+        body: JSON.stringify({
+          report_id: reportId,
+          connection_id: connectionId,
+          ...(version !== undefined ? { version } : {}),
+          ...(mode ? { mode } : {}),
+        }),
       });
-      // Código estable del backend (contrato 2026-10), antes del helper genérico.
-      if (next && res.status === 400) {
+      // Códigos estables del backend (contrato 2026-10 y D55), antes del helper genérico.
+      if (res.status === 400 || res.status === 409) {
         const body = await res.clone().json().catch(() => null);
         if (body?.code === "no_published_version") {
           toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
-          return;
+          return false;
+        }
+        if (body?.code === "snapshot_required") {
+          pendingFixedRef.current.add(connectionId);
+          setPublishOpen(true);
+          toast.error(`Para mostrarle a ${fund} los números tal cual están hoy, primero publicá una versión nueva.`);
+          return false;
+        }
+        if (body?.code === "invalid_mode") {
+          toast.error("No se pudo elegir ese modo. Recargá la página y probá de nuevo.");
+          return false;
         }
       }
-      if (await handleMembershipError(res)) return;
+      if (await handleMembershipError(res)) return false;
       if (!res.ok) {
-        toast.error(next ? "No se pudo compartir el reporte." : "No se pudo dejar de compartir el reporte.");
-        return;
+        toast.error(`No se pudo compartir el reporte con ${fund}.`);
+        return false;
       }
-      setShares((s) =>
-        next
-          ? [...s, { report_id: reportId, report_name: name, connection_id: connection.connection_id, counterpart_name: connection.counterpart_name }]
-          : s.filter((sh) => !(sh.connection_id === connection.connection_id && sh.report_id === reportId))
-      );
-      toast.success(next ? `Compartido con ${connection.counterpart_name}` : `Ya no se comparte con ${connection.counterpart_name}`);
+      const data = await res.json().catch(() => null);
+      const confirmed: Partial<ReportShare> = {
+        ...(data?.mode === "live" || data?.mode === "fixed" ? { mode: data.mode as ShareMode } : {}),
+        ...(typeof data?.mode_chosen === "boolean" ? { mode_chosen: data.mode_chosen } : {}),
+        ...(data?.version_id !== undefined ? { version_id: data.version_id } : {}),
+        snapshot_missing: false,
+      };
+      setShares((list) => {
+        const without = list.filter((sh) => !(sh.connection_id === connectionId && sh.report_id === reportId));
+        return [...without, { report_id: reportId, report_name: name, connection_id: connectionId, counterpart_name: fund, ...confirmed }];
+      });
+      const shown = confirmed.mode ? ` (${SHARE_MODE_LABEL[confirmed.mode]})` : "";
+      toast.success(`Compartido con ${fund}${shown}`);
+      return true;
     } catch {
       toast.error("No se pudo actualizar el compartido");
+      return false;
     } finally {
       setSharingId(null);
     }
+  };
+
+  const toggleShare = async (connection: Connection, next: boolean) => {
+    if (!reportId) return;
+    if (!next) {
+      setSharingId(connection.connection_id);
+      try {
+        const res = await fetch(UNSHARE_FINANCIAL_REPORT_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ report_id: reportId, connection_id: connection.connection_id }),
+        });
+        if (await handleMembershipError(res)) return;
+        if (!res.ok) {
+          toast.error("No se pudo dejar de compartir el reporte.");
+          return;
+        }
+        pendingFixedRef.current.delete(connection.connection_id);
+        setShares((s) => s.filter((sh) => !(sh.connection_id === connection.connection_id && sh.report_id === reportId)));
+        toast.success(`Ya no se comparte con ${connection.counterpart_name}. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.`);
+      } catch {
+        toast.error("No se pudo actualizar el compartido");
+      } finally {
+        setSharingId(null);
+      }
+      return;
+    }
+    // Compartir fija la última versión publicada: el fondo ve esa versión,
+    // nunca el borrador. Sin versión publicada no hay nada que compartir.
+    if (publishedVersion == null) {
+      toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
+      return;
+    }
+    await postShare(connection.connection_id, modeSupported ? newShareMode : undefined, publishedVersion);
+  };
+
+  // Cambiar el modo de un share activo (solo el dueño ve este panel; el servidor valida igual).
+  const changeShareMode = async (connectionId: string, mode: ShareMode) => {
+    // Hacia "Como lo enviaste" se manda la última versión publicada; hacia "Siempre al día" el share conserva la suya.
+    if (mode === "fixed" && publishedVersion == null) {
+      toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
+      return;
+    }
+    await postShare(connectionId, mode, mode === "fixed" ? (publishedVersion ?? undefined) : undefined);
+  };
+
+  const publishForShare = (connectionId: string) => {
+    pendingFixedRef.current.add(connectionId);
+    setPublishOpen(true);
   };
 
   // Valores de cada métrica del reporte para las tarjetas del editor, con el mismo
@@ -1135,6 +1228,17 @@ export default function ReportEditor() {
                       </span>
                     }
                   >
+                    {connections.length > 0 && modeSupported && (
+                      <div className="mb-4 space-y-2">
+                        <p className="text-sm font-medium">¿Qué ve el fondo?</p>
+                        <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
+                      </div>
+                    )}
+                    {connections.length > 0 && (
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        Si apagás un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
+                      </p>
+                    )}
                     {connections.length === 0 ? (
                       <EmptyState
                         bordered={false}
@@ -1146,14 +1250,60 @@ export default function ReportEditor() {
                     ) : (
                       <div className="divide-y divide-border">
                         {connections.map((c) => (
-                          <div key={c.connection_id} className="flex items-center justify-between py-3">
-                            <span className="text-sm">{c.counterpart_name}</span>
-                            <Switch
-                              checked={isShared(c.connection_id)}
-                              disabled={sharingId === c.connection_id}
-                              onCheckedChange={(checked) => toggleShare(c, checked)}
-                              aria-label={`Compartir con ${c.counterpart_name}`}
-                            />
+                          <div key={c.connection_id} className="py-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm">{c.counterpart_name}</span>
+                              <div className="flex items-center gap-2">
+                                {sharingId === c.connection_id && (
+                                  <span role="status" className="text-xs text-muted-foreground">Guardando…</span>
+                                )}
+                                <Switch
+                                  checked={isShared(c.connection_id)}
+                                  disabled={sharingId === c.connection_id}
+                                  onCheckedChange={(checked) => toggleShare(c, checked)}
+                                  aria-label={`Compartir con ${c.counterpart_name}`}
+                                />
+                              </div>
+                            </div>
+                            {modeSupported && (() => {
+                              const sh = shareOf(c.connection_id);
+                              if (!sh) return null;
+                              const busy = sharingId === c.connection_id;
+                              const chosen = sh.mode_chosen !== false && !!sh.mode;
+                              return (
+                                <div className="space-y-2 text-sm">
+                                  <p>
+                                    <span className="text-muted-foreground">Modo: </span>
+                                    {chosen && sh.mode ? SHARE_MODE_LABEL[sh.mode] : "Sin modo elegido"}
+                                  </p>
+                                  {sh.mode === "fixed" && sh.snapshot_missing && (
+                                    <div role="alert" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                      <span>Falta enviar una versión nueva para que el fondo lo vea</span>
+                                      <Button size="sm" variant="outline" className="rounded-lg min-h-11" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>
+                                        Publicar versión {nextVersion}
+                                      </Button>
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap gap-2">
+                                    {(["live", "fixed"] as ShareMode[])
+                                      .filter((m) => !chosen || m !== sh.mode)
+                                      .map((m) => (
+                                        <Button
+                                          key={m}
+                                          size="sm"
+                                          variant="outline"
+                                          className="rounded-lg min-h-11"
+                                          disabled={busy}
+                                          onClick={() => changeShareMode(c.connection_id, m)}
+                                          aria-label={`${chosen ? "Cambiar a" : "Elegir"} ${SHARE_MODE_LABEL[m]} para ${c.counterpart_name}`}
+                                        >
+                                          {chosen ? "Cambiar a" : "Elegir"} {SHARE_MODE_LABEL[m]}
+                                        </Button>
+                                      ))}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         ))}
                       </div>

@@ -195,3 +195,128 @@ describe("ReportEditor: datos faltantes y carga manual", () => {
     expect(screen.getByTestId("where").textContent).toBe("/?tab=explorer&period=2026-10&load=m_cac".replace("/?", "/metrics?"));
   });
 });
+
+describe("ReportEditor: compartir con un fondo (D55)", () => {
+  const CONN = { connection_id: "k1", counterpart_name: "Fondo Norte", status: "connected" };
+  const PUBLISHED = { ...REPORT, published_version: 2 };
+  const sentShare: Record<string, unknown>[] = [];
+
+  function mockShareFetch(opts: {
+    shares?: unknown[];
+    shareResponse?: () => Response;
+    published?: typeof PUBLISHED;
+    onUnshare?: () => void;
+  }) {
+    sentShare.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/get-financial-report")) return json(opts.published ?? PUBLISHED);
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/list-records")) return json({ records: [] });
+        if (path.endsWith("/list-connections")) return json({ connections: [CONN] });
+        if (path.endsWith("/list-financial-report-shares")) return json({ shares: opts.shares ?? [] });
+        if (path.endsWith("/unshare-financial-report")) {
+          opts.onUnshare?.();
+          return json({ success: true });
+        }
+        if (path.endsWith("/share-financial-report")) {
+          sentShare.push(JSON.parse(String(init?.body)));
+          return (opts.shareResponse ?? (() => json({ report_id: "r1", connection_id: "k1", version: 2, version_id: "v2", mode: JSON.parse(String(init?.body)).mode ?? "live", mode_chosen: true })))();
+        }
+        return json({});
+      })
+    );
+  }
+
+  const share = (extra: Record<string, unknown> = {}) => ({
+    report_id: "r1",
+    report_name: "Reporte de octubre",
+    connection_id: "k1",
+    counterpart_name: "Fondo Norte",
+    ...extra,
+  });
+
+  it("Siempre al día viene preseleccionado y viaja a la API al compartir", async () => {
+    mockShareFetch({});
+    renderPage();
+    const live = await screen.findByRole("radio", { name: /Siempre al día/ });
+    expect(live).toBeChecked();
+    fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
+    await waitFor(() => expect(sentShare).toHaveLength(1));
+    expect(sentShare[0]).toMatchObject({ report_id: "r1", connection_id: "k1", version: 2, mode: "live" });
+    expect(await screen.findByText("Modo:", { exact: false })).toBeInTheDocument();
+  });
+
+  it("elegir Como lo enviaste antes de compartir también viaja", async () => {
+    mockShareFetch({});
+    renderPage();
+    fireEvent.click(await screen.findByRole("radio", { name: /Como lo enviaste/ }));
+    fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
+    await waitFor(() => expect(sentShare).toHaveLength(1));
+    expect(sentShare[0]).toMatchObject({ mode: "fixed" });
+  });
+
+  it("sin soporte del backend (shares sin mode) no ofrece el selector y comparte como siempre", async () => {
+    mockShareFetch({ shares: [share()] });
+    renderPage();
+    await screen.findByRole("switch", { name: "Compartir con Fondo Norte" });
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin modo elegido")).not.toBeInTheDocument();
+  });
+
+  it("un share anterior sin modo elegido se marca y se puede elegir con un clic", async () => {
+    mockShareFetch({ shares: [share({ mode: "live", mode_chosen: false, version_id: null })] });
+    renderPage();
+    expect(await screen.findByText("Sin modo elegido")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Elegir Como lo enviaste para Fondo Norte" }));
+    await waitFor(() => expect(sentShare).toHaveLength(1));
+    expect(sentShare[0]).toMatchObject({ connection_id: "k1", mode: "fixed", version: 2 });
+    await waitFor(() => expect(screen.queryByText("Sin modo elegido")).not.toBeInTheDocument());
+  });
+
+  it("un share fixed sin snapshot avisa y ofrece publicar", async () => {
+    mockShareFetch({ shares: [share({ mode: "fixed", mode_chosen: true, snapshot_missing: true, version_id: "v1" })] });
+    renderPage();
+    expect(await screen.findByText("Falta enviar una versión nueva para que el fondo lo vea")).toBeInTheDocument();
+    const publish = screen.getAllByRole("button", { name: "Publicar versión 3" });
+    expect(publish.length).toBeGreaterThan(0);
+  });
+
+  it("si el servidor pide una versión nueva (snapshot_required) no dice que se compartió", async () => {
+    mockShareFetch({
+      shares: [share({ mode: "live", mode_chosen: true })],
+      shareResponse: () => json({ code: "snapshot_required", error: "x" }, 409),
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar a Como lo enviaste para Fondo Norte" }));
+    await waitFor(() => expect(sentShare).toHaveLength(1));
+    // sigue marcado Siempre al día: el estado refleja lo que el servidor confirmó
+    expect(await screen.findByRole("heading", { name: "Publicar versión 3" })).toBeInTheDocument();
+    expect(screen.getByText(/Siempre al día/, { selector: "p" })).toBeInTheDocument();
+  });
+
+  it("un error al compartir no cambia el estado mostrado", async () => {
+    mockShareFetch({ shareResponse: () => json({ error: "boom" }, 500) });
+    renderPage();
+    const sw = await screen.findByRole("switch", { name: "Compartir con Fondo Norte" });
+    fireEvent.click(sw);
+    await waitFor(() => expect(sentShare).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Compartir con Fondo Norte" })).not.toBeChecked());
+  });
+
+  it("al apagar el fondo explica qué pasa con lo que ya vio", async () => {
+    mockShareFetch({ shares: [share({ mode: "live", mode_chosen: true })] });
+    renderPage();
+    await screen.findByRole("switch", { name: "Compartir con Fondo Norte" });
+    expect(screen.getByText(/El fondo deja de verlo\. Lo que ya vio o descargó no se puede borrar\./)).toBeInTheDocument();
+  });
+
+  it("el texto visible no usa los nombres internos", async () => {
+    mockShareFetch({ shares: [share({ mode: "fixed", mode_chosen: true, snapshot_missing: true })] });
+    const { container } = renderPage();
+    await screen.findByRole("switch", { name: "Compartir con Fondo Norte" });
+    expect(container.textContent).not.toMatch(/snapshot|\blive\b|\bfixed\b|congelad/i);
+  });
+});
