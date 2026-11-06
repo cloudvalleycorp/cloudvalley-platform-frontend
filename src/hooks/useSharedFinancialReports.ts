@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { NumberFormat } from "@/lib/companySettings";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_SHARED_FINANCIAL_REPORTS_URL,
@@ -11,16 +12,26 @@ import {
   type ValuesSnapshot,
 } from "@/lib/financialReports";
 
-type ReportsResult = { reports: SharedReportSummary[]; forbidden: boolean };
+// Configuración regional de la empresa que manda el servidor al fondo (el fondo no puede leer get-company-settings).
+function regional(data: { number_format?: unknown; timezone?: unknown } | null | undefined): { numberFormat: NumberFormat | null; timezone: string | null } {
+  const nf = data?.number_format;
+  const tz = data?.timezone;
+  return {
+    numberFormat: nf === "es" || nf === "en" ? nf : null,
+    timezone: typeof tz === "string" && tz ? tz : null,
+  };
+}
+
+type ReportsResult = { reports: SharedReportSummary[]; forbidden: boolean; numberFormat: NumberFormat | null; timezone: string | null };
 
 async function fetchSharedReports(companyId: string): Promise<ReportsResult> {
   const res = await fetch(`${LIST_SHARED_FINANCIAL_REPORTS_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (res.status === 403) return { reports: [], forbidden: true };
+  if (res.status === 403) return { reports: [], forbidden: true, numberFormat: null, timezone: null };
   assertOk(res);
   const data = await res.json();
-  return { reports: Array.isArray(data?.reports) ? data.reports : [], forbidden: false };
+  return { reports: Array.isArray(data?.reports) ? data.reports : [], forbidden: false, ...regional(data) };
 }
 
 type DetailResult = {
@@ -35,6 +46,8 @@ type DetailResult = {
   unavailable: boolean;
   // 409 snapshot_missing: la startup está enviando una versión nueva.
   snapshotMissing: boolean;
+  numberFormat: NumberFormat | null;
+  timezone: string | null;
 };
 
 const EMPTY_DETAIL: DetailResult = {
@@ -46,6 +59,8 @@ const EMPTY_DETAIL: DetailResult = {
   valuesSnapshot: null,
   unavailable: false,
   snapshotMissing: false,
+  numberFormat: null,
+  timezone: null,
 };
 
 async function fetchReportDetail(reportId: string): Promise<DetailResult> {
@@ -69,6 +84,7 @@ async function fetchReportDetail(reportId: string): Promise<DetailResult> {
     valuesSnapshot: data?.mode === "fixed" && data?.values_snapshot && typeof data.values_snapshot === "object" ? data.values_snapshot : null,
     unavailable: false,
     snapshotMissing: false,
+    ...regional(data),
   };
 }
 
@@ -125,6 +141,9 @@ export function useSharedFinancialReports(companyId: string | null) {
     valuesSnapshot: detailData?.valuesSnapshot ?? null,
     unavailable: detailData?.unavailable ?? false,
     snapshotMissing: detailData?.snapshotMissing ?? false,
+    // Se leen del detalle y, si faltan, de la lista; null = formato por defecto y huso del navegador.
+    numberFormat: detailData?.numberFormat ?? reportsData?.numberFormat ?? null,
+    timezone: detailData?.timezone ?? reportsData?.timezone ?? null,
     loadingDetail,
     forbidden: reportsData?.forbidden ?? false,
     isError: !!reportsError || !!detailError,

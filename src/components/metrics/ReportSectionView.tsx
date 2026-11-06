@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { type CalcDefLike } from "@/lib/formulaEngine";
 import type { ReportSection } from "@/lib/financialReports";
+import type { NumberFormat } from "@/lib/companySettings";
 import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
@@ -29,6 +30,8 @@ type Props = {
   companyId: string | null;
   period: { month: number; year: number };
   onInfo: (m: MetricDef) => void;
+  // Formato de numeración que se aplica a los valores (la vista del fondo lo recibe del servidor); sin él, el de siempre.
+  numberFormat?: NumberFormat | null;
 };
 
 // A report block can be an input or a calculated metric — unlike Growth
@@ -48,6 +51,7 @@ export function ReportSectionView({
   companyId,
   period,
   onInfo,
+  numberFormat,
 }: Props) {
   const resolvedBlocks = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
 
@@ -94,6 +98,7 @@ export function ReportSectionView({
               prevPeriodStr={prevPeriodStr}
               historyPeriodStrs={historyPeriodStrs}
               onInfo={onInfo}
+              numberFormat={numberFormat}
             />
           ))}
         </div>
@@ -117,6 +122,7 @@ function MetricBlockCard({
   prevPeriodStr,
   historyPeriodStrs,
   onInfo,
+  numberFormat,
 }: {
   def: MetricDef;
   currentInputs: InputsMap;
@@ -132,6 +138,7 @@ function MetricBlockCard({
   prevPeriodStr: string;
   historyPeriodStrs: string[];
   onInfo: (m: MetricDef) => void;
+  numberFormat?: NumberFormat | null;
 }) {
   const isQueryBased = isQueryBasedMetric(def);
 
@@ -187,6 +194,7 @@ function MetricBlockCard({
       error={resolved.error}
       change={resolved.change}
       sparkData={resolved.sparkData}
+      numberFormat={numberFormat}
     />
   );
 }

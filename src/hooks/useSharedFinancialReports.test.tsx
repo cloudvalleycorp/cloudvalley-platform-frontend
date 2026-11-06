@@ -76,4 +76,41 @@ describe("useSharedFinancialReports (D55)", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.errorStatus).toBe(500);
   });
+
+  it("usa number_format y timezone de la empresa que manda el servidor (detalle primero, lista después)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("list-shared-financial-reports")
+          ? json({ ...LIST, number_format: "en", timezone: "America/Lima" })
+          : json({ sections: [], period: "2026-10", mode: "live", number_format: "es", timezone: "Europe/Madrid" })
+      )
+    );
+    const { result } = renderHook(() => useSharedFinancialReports("c1"), { wrapper });
+    await waitFor(() => expect(result.current.sections).not.toBeNull());
+    expect(result.current.numberFormat).toBe("es");
+    expect(result.current.timezone).toBe("Europe/Madrid");
+  });
+
+  it("sin number_format ni timezone (o inválidos) quedan null: formato por defecto", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).includes("list-shared-financial-reports")
+          ? json({ ...LIST, number_format: "xx", timezone: null })
+          : json({ sections: [], period: "2026-10", mode: "live" })
+      )
+    );
+    const { result } = renderHook(() => useSharedFinancialReports("c1"), { wrapper });
+    await waitFor(() => expect(result.current.sections).not.toBeNull());
+    expect(result.current.numberFormat).toBeNull();
+    expect(result.current.timezone).toBeNull();
+  });
+
+  it("Actualizado el sale de data_updated_at: nunca del updated_at del share", async () => {
+    stub(() => json({ sections: [], period: "2026-10", mode: "live", updated_at: "2026-10-30T00:00:00+00:00", data_updated_at: null }));
+    const { result } = renderHook(() => useSharedFinancialReports("c1"), { wrapper });
+    await waitFor(() => expect(result.current.sections).not.toBeNull());
+    expect(result.current.dataUpdatedAt).toBeNull();
+  });
 });

@@ -1,7 +1,7 @@
 import type { MetricDef } from "@/lib/metrics";
 import type { ReportSection, ShareMode, ValuesSnapshot } from "@/lib/financialReports";
 import type { NumberFormat } from "@/lib/companySettings";
-import { formatAmount, formatMetricUnit } from "@/lib/formatAmount";
+import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
 import { formatWhen } from "@/lib/recordHistory";
 
 // D55: la línea de frescura del reporte compartido. "Como lo enviaste" dice cuándo se envió y que quedó fija;
@@ -27,12 +27,22 @@ export function SharedReportFreshness({
   return <p className="text-xs text-muted-foreground">Actualizado el {when}</p>;
 }
 
+const isMoneyLike = (def: MetricDef) => def.value_type === "money" || (!!def.unit && /^[A-Z]{3}$/.test(def.unit));
+
+// Clave "none": un monto sin moneda se dice "(sin moneda)", nunca USD. Una métrica que no es un monto (porcentaje,
+// razón, meses, cantidad) no tiene moneda que faltar y usa su unidad.
+function noCurrencyText(def: MetricDef, value: number, numberFormat: NumberFormat | null): string {
+  if (isMoneyLike(def)) return `${formatNumber(value, numberFormat)} (sin moneda)`;
+  return formatMetricUnit(value, def.unit, numberFormat);
+}
+
 type CellValue = { text: string; key: string };
 
 /**
  * Valores de una métrica en un período del snapshot. Un null, una métrica ausente o un período ausente es "Sin dato",
- * nunca 0. Con varias monedas se muestra cada una con su código, sin elegir ni sumar. La clave "none" (calculada o sin
- * moneda) se muestra con la unidad de su definición.
+ * nunca 0. Con varias monedas se muestra cada una con su código, sin elegir ni sumar. La clave "none" es "sin moneda":
+ * se muestra sin código y con la marca "(sin moneda)", nunca con la unidad de la definición ni como USD (el servidor
+ * ya congela las calculadas bajo la moneda de su definición cuando es un código ISO).
  */
 export function snapshotCells(
   def: MetricDef,
@@ -46,7 +56,7 @@ export function snapshotCells(
       key: cur,
       text:
         cur === "none"
-          ? formatMetricUnit(value, def.unit, numberFormat)
+          ? noCurrencyText(def, value, numberFormat)
           : formatAmount(value, { numberFormat, valueType: "money", currency: cur }),
     }));
 }

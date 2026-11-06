@@ -12,7 +12,6 @@ import { StageBadge } from "@/components/StageBadge";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useConnectedCompanyMetrics } from "@/hooks/useConnectedCompanyMetrics";
 import { useSharedFinancialReports } from "@/hooks/useSharedFinancialReports";
-import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { SharedReportView } from "@/components/investor/SharedReportView";
 import { useReportViewTracking } from "@/hooks/useReportViewTracking";
 import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/financialReports";
@@ -177,9 +176,6 @@ export default function InvestorCompany() {
   const metricsRange = useMemo(() => periodRange(period, 24), [period]);
   const metrics = useConnectedCompanyMetrics(company_id ?? null, metricsRange);
   const shared = useSharedFinancialReports(company_id ?? null);
-  // El fondo no puede leer la configuración regional de la startup (el servidor responde 403): sin ella, números en
-  // formato de la plataforma y fechas en el huso del navegador.
-  const { settings: regional } = useCompanySettings();
   const sharedDocs = useSharedDocuments(company_id ?? null);
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
@@ -538,8 +534,8 @@ export default function InvestorCompany() {
                       valuesSnapshot={shared.valuesSnapshot}
                       metricById={metricById}
                       periodStr={shared.period ?? toPeriodString(period.month, period.year)}
-                      numberFormat={regional?.number_format ?? null}
-                      timezone={regional?.timezone ?? null}
+                      numberFormat={shared.numberFormat}
+                      timezone={shared.timezone}
                       renderLive={() => (
                         <div className="space-y-10">
                           {(shared.sections ?? []).map((section, i) => (
@@ -557,6 +553,7 @@ export default function InvestorCompany() {
                               companyId={company_id ?? null}
                               period={period}
                               onInfo={setOpenInfo}
+                              numberFormat={shared.numberFormat}
                             />
                           ))}
                         </div>

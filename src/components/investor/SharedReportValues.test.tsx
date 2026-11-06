@@ -3,9 +3,10 @@ import { render, screen } from "@testing-library/react";
 import { SharedReportFreshness, SharedSnapshotSections } from "@/components/investor/SharedReportValues";
 import type { MetricDef } from "@/lib/metrics";
 
-const def = (id: string, name: string, unit: string | null = null): MetricDef => ({ id, name, unit }) as unknown as MetricDef;
+const def = (id: string, name: string, unit: string | null = null, value_type: string | null = null): MetricDef =>
+  ({ id, name, unit, value_type }) as unknown as MetricDef;
 const SECTIONS = [{ title: "Resumen", subtitle: null, blocks: [{ metric_id: "rev" }, { metric_id: "churn" }, { metric_id: "cash" }] }];
-const DEFS = { rev: def("rev", "Revenue"), churn: def("churn", "Churn", "%"), cash: def("cash", "Caja") };
+const DEFS = { rev: def("rev", "Revenue", "USD", "money"), churn: def("churn", "Churn", "%"), cash: def("cash", "Caja") };
 
 describe("SharedReportFreshness", () => {
   it("Como lo enviaste: Enviado el con la fecha en el huso de la empresa y que quedó fija", () => {
@@ -59,7 +60,36 @@ describe("SharedSnapshotSections", () => {
     expect(screen.queryByText(/90\.100/)).not.toBeInTheDocument();
   });
 
-  it("una calculada bajo none usa la unidad de su definición", () => {
+  it("none se muestra sin moneda aunque la definición diga USD, y USD con su código", () => {
+    const { rerender } = render(
+      <SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={{ "2026-10": { rev: { none: 15000 } } }} periodStr="2026-10" numberFormat="es" />
+    );
+    expect(screen.getByText("15.000 (sin moneda)")).toBeInTheDocument();
+    expect(screen.queryByText(/USD/)).not.toBeInTheDocument();
+    rerender(
+      <SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={{ "2026-10": { rev: { USD: 15000 } } }} periodStr="2026-10" numberFormat="es" />
+    );
+    expect(screen.getByText("USD 15.000")).toBeInTheDocument();
+    expect(screen.queryByText(/sin moneda/)).not.toBeInTheDocument();
+  });
+
+  it("none y una moneda juntas se muestran ambas, cada una como corresponde", () => {
+    render(
+      <SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={{ "2026-10": { rev: { none: 5, ARS: 7 } } }} periodStr="2026-10" numberFormat="en" />
+    );
+    expect(screen.getByText("5 (sin moneda)")).toBeInTheDocument();
+    expect(screen.getByText("ARS 7")).toBeInTheDocument();
+  });
+
+  it("formato de números es y en", () => {
+    const snap = { "2026-10": { rev: { USD: 1234567.5 } } };
+    const { rerender } = render(<SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={snap} periodStr="2026-10" numberFormat="es" />);
+    expect(screen.getByText("USD 1.234.567,5")).toBeInTheDocument();
+    rerender(<SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={snap} periodStr="2026-10" numberFormat="en" />);
+    expect(screen.getByText("USD 1,234,567.5")).toBeInTheDocument();
+  });
+
+  it("una métrica que no es un monto (porcentaje) bajo none usa su unidad, sin decir sin moneda", () => {
     render(
       <SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={{ "2026-10": { churn: { none: 4.2 } } }} periodStr="2026-10" numberFormat="en" />
     );
