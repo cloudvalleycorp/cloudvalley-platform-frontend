@@ -450,6 +450,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                     valuesByCurrency={financial.valuesByCurrency[toPeriodString(period.month, period.year)]}
                     companyId={companyId}
                     recordMeta={financial.recordMeta[toPeriodString(period.month, period.year)]}
+                    recordMetaByCurrency={financial.recordMetaByCurrency?.[toPeriodString(period.month, period.year)]}
                     timezone={companySettings.settings?.timezone ?? null}
                     memberName={memberName}
                     canUndo={isOwner}

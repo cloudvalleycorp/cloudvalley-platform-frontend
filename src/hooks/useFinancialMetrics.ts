@@ -44,6 +44,9 @@ type FinancialData = {
   valuesByCurrency: Record<string, Record<string, Record<string, number>>>;
   // Origen de cada valor cargado: período -> input_key -> { origin, submitted_by_user_id, submitted_at }. El investor no los recibe.
   recordMeta: Record<string, Record<string, RecordMeta>>;
+  // Con varias monedas en la misma celda: período -> input_key -> moneda ("none" = sin moneda) -> origen, autor y fecha.
+  // Opcional en el servidor: sin él la sublínea de cada moneda queda como antes.
+  recordMetaByCurrency: Record<string, Record<string, Record<string, RecordMeta>>>;
 };
 
 export type RecordMeta = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null };
@@ -99,6 +102,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
   const valuesByCurrency: FinancialData["valuesByCurrency"] = {};
   const recordIdsByCurrency: FinancialData["recordIdsByCurrency"] = {};
   const recordMeta: FinancialData["recordMeta"] = {};
+  const recordMetaByCurrency: FinancialData["recordMetaByCurrency"] = {};
   if (recordsRes.ok) {
     const data = await recordsRes.json();
     const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
@@ -114,6 +118,20 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
             submitted_by_user_id: typeof m?.submitted_by_user_id === "string" ? m.submitted_by_user_id : null,
             submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
           };
+        }
+      }
+    }
+    const metaMulti = data?.record_meta_by_currency;
+    if (metaMulti && typeof metaMulti === "object") {
+      for (const [period, byKey] of Object.entries(metaMulti as Record<string, Record<string, Record<string, { origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null }>>>)) {
+        for (const [key, byCur] of Object.entries(byKey ?? {})) {
+          for (const [cur, m] of Object.entries(byCur ?? {})) {
+            ((recordMetaByCurrency[period] ??= {})[key] ??= {})[cur] = {
+              origin: typeof m?.origin === "string" ? m.origin : null,
+              submitted_by_user_id: typeof m?.submitted_by_user_id === "string" ? m.submitted_by_user_id : null,
+              submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
+            };
+          }
         }
       }
     }
@@ -143,7 +161,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     for (const p of list) privacy[p.metric_id] = p.is_public;
   }
 
-  return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta };
+  return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta, recordMetaByCurrency };
 }
 
 async function fetchImportLog(companyId: string): Promise<ImportLogEntry[]> {
@@ -186,6 +204,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const currencies = data?.currencies ?? {};
   const valuesByCurrency = data?.valuesByCurrency ?? {};
   const recordMeta = data?.recordMeta ?? {};
+  const recordMetaByCurrency = data?.recordMetaByCurrency ?? {};
 
   const logsQueryKey = ["financial-import-log", companyId] as const;
   const { data: logs = [], isLoading: loadingLogs } = useQuery({
@@ -401,6 +420,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     currencies,
     valuesByCurrency,
     recordMeta,
+    recordMetaByCurrency,
     applyLocalEntry,
     togglePrivacy,
     inputKeyByMetricId,

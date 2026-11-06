@@ -66,3 +66,43 @@ describe("useFinancialMetrics.submitText", () => {
     expect(outcome).toEqual({ status: "saved", currencyMissing: false, refreshFailed: true });
   });
 });
+
+describe("useFinancialMetrics: record_meta_by_currency (M1)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  const run = async (listRecords: unknown) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((u) => {
+      const url = String(u);
+      if (url.includes("list-metrics")) return ok({ metrics: [{ metric_id: "m1", name: "CAC", category: "revenue", metric_type: "input", input_key: "cac", value_type: "money", active: true }] });
+      if (url.includes("list-records")) return ok(listRecords);
+      return ok({ privacy: [] });
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook = renderHook(() => useFinancialMetrics("c1", { from: "2026-01", to: "2026-10" }), { wrapper });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+    return hook.result.current;
+  };
+
+  it("expone autor y fecha por moneda, con la clave none para sin moneda", async () => {
+    const r = await run({
+      records: [],
+      record_meta_by_currency: {
+        "2026-10": { cac: { USD: { currency: "USD", origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z", updated_at: "x" }, none: { currency: null, origin: "manual", submitted_by_user_id: "u2", submitted_at: "2026-10-31T15:00:00Z" } } },
+      },
+    });
+    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z" });
+    expect(r.recordMetaByCurrency["2026-10"].cac.none.submitted_by_user_id).toBe("u2");
+  });
+
+  it("un investor recibe solo la moneda: sin autor ni fecha", async () => {
+    const r = await run({ records: [], record_meta_by_currency: { "2026-10": { cac: { USD: { currency: "USD" }, ARS: { currency: "ARS" } } } } });
+    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: null, submitted_by_user_id: null, submitted_at: null });
+  });
+
+  it("sin el campo queda vacío y el resto de la lectura no cambia", async () => {
+    const r = await run({ records: [], record_meta: { "2026-10": { cac: { currency: "USD", origin: "manual", submitted_by_user_id: "u1", submitted_at: "t" } } } });
+    expect(r.recordMetaByCurrency).toEqual({});
+    expect(r.recordMeta["2026-10"].cac.submitted_by_user_id).toBe("u1");
+  });
+});

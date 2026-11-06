@@ -96,3 +96,46 @@ describe("InputsPanel: decimales significativos (H-3)", () => {
     expect(screen.getByText("ARS 1,234")).toBeInTheDocument();
   });
 });
+
+describe("InputsPanel: autor y fecha por moneda (M18)", () => {
+  const meta = {
+    cac: {
+      ARS: { origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z" },
+      USD: { origin: "manual", submitted_by_user_id: "u2", submitted_at: "2026-10-31T15:00:00Z" },
+    },
+  };
+  const names = (id: string | null) => (id === "u1" ? "Mario" : id === "u2" ? "Lucía" : null);
+
+  it("cada sublínea muestra quién y cuándo cargó esa moneda, con la misma línea de una sola moneda", () => {
+    setup({ recordMetaByCurrency: meta, memberName: names, timezone: "America/Argentina/Buenos_Aires" });
+    const items = within(screen.getByRole("list", { name: /por moneda/ })).getAllByRole("listitem");
+    expect(within(items[0]).getByText("Cargado a mano por Mario el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(within(items[1]).getByText("Cargado a mano por Lucía el 31 de octubre de 2026")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/u1|u2/);
+  });
+
+  it("la moneda sin moneda se identifica con la clave none", () => {
+    setup({
+      valuesByCurrency: { cac: { none: 5, USD: 500 } },
+      recordIdsByCurrency: { cac: { none: "rec-none", USD: "rec-usd" } },
+      recordMetaByCurrency: { cac: { none: { origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z" }, USD: { origin: null, submitted_by_user_id: null, submitted_at: null } } },
+      memberName: names,
+      timezone: "America/Argentina/Buenos_Aires",
+    });
+    expect(screen.getAllByText(/Cargado a mano por Mario/)).toHaveLength(1);
+  });
+
+  it("sin record_meta_by_currency la sublínea queda como antes", () => {
+    setup();
+    expect(screen.queryByText(/Cargado a mano/)).toBeNull();
+  });
+
+  it("un investor (solo moneda, sin autor ni origen) no ve autor ni fecha", () => {
+    setup({
+      recordMetaByCurrency: { cac: { ARS: { origin: null, submitted_by_user_id: null, submitted_at: null }, USD: { origin: null, submitted_by_user_id: null, submitted_at: null } } },
+      memberName: names,
+    });
+    expect(screen.queryByText(/Cargado a mano/)).toBeNull();
+  });
+});
+

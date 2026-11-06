@@ -48,6 +48,9 @@ type Props = {
   companyId?: string | null;
   // Origen de cada valor (input_key -> quién y cuándo lo cargó). Sin origen no se escribe nada.
   recordMeta?: Record<string, { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null }>;
+  // Con varias monedas en la fila: input_key -> moneda ("none" = sin moneda) -> quién y cuándo cargó cada una.
+  // Opcional: sin él las sublíneas de moneda quedan sin autor. El investor nunca recibe autor ni fecha.
+  recordMetaByCurrency?: Record<string, Record<string, { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null }>>;
   // Huso de la empresa para las fechas (null = el del navegador).
   timezone?: string | null;
   // Nombre del miembro a partir de su id (null = no se pudo resolver; nunca se muestra el id).
@@ -87,6 +90,7 @@ export function InputsPanel({
   onRemove,
   companyId,
   recordMeta,
+  recordMetaByCurrency,
   timezone = null,
   memberName,
   canUndo = false,
@@ -109,13 +113,13 @@ export function InputsPanel({
   const resolveName = memberName ?? (() => null);
 
   // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
-  const originLine = (key: string): string | null => {
-    const meta = recordMeta?.[key];
+  const originLineFor = (meta: { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null } | undefined): string | null => {
     if (!meta || meta.origin !== "manual") return null;
     const who = meta.submitted_by_user_id ? ` por ${resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
     return `Cargado a mano${who}${when ? ` el ${when}` : ""}`;
   };
+  const originLine = (key: string): string | null => originLineFor(recordMeta?.[key]);
 
   const example = formatNumberExample(numberFormat);
   const ofPeriod = periodLabel ? ` de ${periodLabel}` : "";
@@ -439,6 +443,7 @@ export function InputsPanel({
                       const code = cur === NONE ? null : cur;
                       const id = recordIdsByCurrency?.[key]?.[cur];
                       const curLabel = code ?? "sin moneda";
+                      const curOrigin = originLineFor(recordMetaByCurrency?.[key]?.[cur]);
                       return (
                         <li key={cur} className="flex flex-wrap items-center gap-1 sm:justify-end">
                           <span className="text-sm font-medium">{fmt(v, code)}</span>
@@ -475,6 +480,7 @@ export function InputsPanel({
                               <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           ) : null}
+                          {curOrigin && <p className="w-full text-xs text-muted-foreground sm:text-right">{curOrigin}</p>}
                         </li>
                       );
                     })}
