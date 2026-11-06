@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Map, Plus, Compass, AlertTriangle } from "lucide-react";
+import { Map, Plus, Compass } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,7 +29,8 @@ export default function Roadmap() {
   // AuthContext.tsx) — para "es mi propia tarea" hace falta user_id.
   const { role, user_id, company_id, loading: authLoading, user } = useAuth();
   const { startup } = useStartup();
-  const { pillars, tasks, readinessScore, loading: loadingRoadmap, error: roadmapError, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
+  const { pillars, tasks, readinessScore, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
+  useUnauthorizedRedirect(roadmapStatus);
   const { createAndUpload, uploadFile } = useDocuments(company_id);
   const folders = useDocumentFolders(company_id);
   // Bug real encontrado en auditoría (2026-09-29): esto llamaba a
@@ -149,12 +152,7 @@ export default function Roadmap() {
         {loadingRoadmap ? (
           <SkeletonSection rows={4} columns={2} />
         ) : roadmapError ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title="No pudimos cargar tu roadmap."
-            description="Puede ser un problema temporal de conexión. Probá de nuevo en un momento."
-            action={{ label: "Reintentar", onClick: () => retryRoadmap() }}
-          />
+          roadmapStatus === 401 ? null : <LoadError what="tu roadmap" status={roadmapStatus} onRetry={() => retryRoadmap()} />
         ) : tasks.length === 0 ? (
           <EmptyState
             icon={Map}

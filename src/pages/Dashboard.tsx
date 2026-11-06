@@ -22,6 +22,8 @@ import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { ExploreSection } from "@/components/dashboard/ExploreSection";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
@@ -63,6 +65,7 @@ export default function Dashboard() {
   const financial = useFinancialMetrics(company_id ?? null, financialRange);
   const roadmap = useRoadmap(company_id ?? null);
   const documents = useDocuments(company_id ?? null);
+  useUnauthorizedRedirect(roadmap.errorStatus ?? documents.errorStatus);
   const sources = useSheetsSources(company_id ?? null);
 
   // KPIs elegidos por la startup, guardados en el backend. Sin selección
@@ -204,11 +207,21 @@ export default function Dashboard() {
             />
 
             <div className="grid lg:grid-cols-2 gap-6 items-start">
-              <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} currentUserId={user_id} onToggleDone={handleToggleDone} />
+              {roadmap.error ? (
+                // Un fallo de carga no es "sin tareas".
+                roadmap.errorStatus === 401 ? null : <LoadError what="tus tareas" status={roadmap.errorStatus} onRetry={() => roadmap.retry()} />
+              ) : (
+                <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} currentUserId={user_id} onToggleDone={handleToggleDone} />
+              )}
               <DataReadinessSection issues={healthIssues} loading={sources.loading || financial.loadingLogs} />
             </div>
 
+            {documents.isError && documents.errorStatus !== 401 && (
+              <LoadError what="los documentos" status={documents.errorStatus} onRetry={documents.retry} />
+            )}
+
             <ExploreSection
+              docsUnavailable={documents.isError}
               metricsCount={financial.metrics.length}
               metricsIssueCount={healthSummary.critical + healthSummary.warning}
               roadmapPendingCount={roadmap.tasks.filter((t) => t.status !== "done").length}

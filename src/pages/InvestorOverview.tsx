@@ -5,6 +5,8 @@ import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { SectionCard } from "@/components/SectionCard";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
@@ -76,7 +78,8 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
     filteredCompanies.map((c) => c.id),
     selectedSegmentId
   );
-  const { tasks, loading: tasksLoading } = usePortfolioTasks({ page_size: 100, segment_id: selectedSegmentId });
+  const { tasks, loading: tasksLoading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 100, segment_id: selectedSegmentId });
+  useUnauthorizedRedirect(tasksStatus);
   const { events, loading: activityLoading } = useActivity({ page_size: 8, segment_id: selectedSegmentId });
 
   const attention = useMemo(() => {
@@ -159,7 +162,10 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   </span>
                 }
               >
-                {attention.length === 0 ? (
+                {attention.length === 0 && tasksFailed ? (
+                  // Sin las tareas no se sabe si hay vencidas: no se afirma que nada necesita atención.
+                  <p className="text-sm text-muted-foreground">No pudimos revisar las tareas vencidas. Reintentá desde Tareas pendientes.</p>
+                ) : attention.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Ninguna empresa necesita atención ahora.</p>
                 ) : (
                   <div className="space-y-1">
@@ -186,7 +192,9 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   </span>
                 }
               >
-                {pendingTasks.length === 0 ? (
+                {tasksFailed ? (
+                  tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si creés que es un error, pedile acceso al dueño de tu fondo." bordered={false} className="p-4" />
+                ) : pendingTasks.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sin tareas pendientes.</p>
                 ) : (
                   <div className="space-y-1">

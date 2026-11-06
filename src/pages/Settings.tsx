@@ -11,6 +11,8 @@ import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { SectionCard } from "@/components/SectionCard";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
@@ -23,6 +25,7 @@ export default function Settings() {
   const { role, company_id, fund_id } = useAuth();
   const financial = useFinancialMetrics(role === "user" ? company_id : null, minimalRange);
   const documents = useDocuments(role === "user" ? company_id : null);
+  useUnauthorizedRedirect(documents.errorStatus);
 
   // Antes leía metric_configs/metric_privacy/documents/document_privacy
   // directo de Supabase — mismos números, derivados de los hooks reales
@@ -116,31 +119,38 @@ export default function Settings() {
                     <span className="text-muted-foreground"> privadas</span>
                   </div>
                 </Link>
-                <Link
-                  to="/data-room"
-                  className="border border-border rounded-lg p-4 hover:bg-surface transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Documentos</span>
-                    {privacySummary.docsPrivate > 0 ? (
-                      <Lock size={12} strokeWidth={1.5} className="text-muted-foreground" />
-                    ) : (
-                      <Eye size={12} strokeWidth={1.5} className="text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="mt-2 text-sm">
-                    <span className="text-foreground tabular-nums">{privacySummary.docsPublic}</span>
-                    <span className="text-muted-foreground"> públicos · </span>
-                    {privacySummary.docsPartiallyShared > 0 && (
-                      <>
-                        <span className="text-foreground tabular-nums">{privacySummary.docsPartiallyShared}</span>
-                        <span className="text-muted-foreground"> compartidos · </span>
-                      </>
-                    )}
-                    <span className="text-foreground tabular-nums">{privacySummary.docsPrivate}</span>
-                    <span className="text-muted-foreground"> privados</span>
-                  </div>
-                </Link>
+                {documents.isError ? (
+                  // Un fallo de carga no es "0 documentos": sin la lista no se sabe cuántos son públicos o privados.
+                  documents.errorStatus === 401 ? null : (
+                    <LoadError what="los documentos" status={documents.errorStatus} onRetry={documents.retry} className="p-4" />
+                  )
+                ) : (
+                  <Link
+                    to="/data-room"
+                    className="border border-border rounded-lg p-4 hover:bg-surface transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Documentos</span>
+                      {privacySummary.docsPrivate > 0 ? (
+                        <Lock size={12} strokeWidth={1.5} className="text-muted-foreground" />
+                      ) : (
+                        <Eye size={12} strokeWidth={1.5} className="text-muted-foreground" />
+                      )}
+                    </div>
+                    <div className="mt-2 text-sm">
+                      <span className="text-foreground tabular-nums">{privacySummary.docsPublic}</span>
+                      <span className="text-muted-foreground"> públicos · </span>
+                      {privacySummary.docsPartiallyShared > 0 && (
+                        <>
+                          <span className="text-foreground tabular-nums">{privacySummary.docsPartiallyShared}</span>
+                          <span className="text-muted-foreground"> compartidos · </span>
+                        </>
+                      )}
+                      <span className="text-foreground tabular-nums">{privacySummary.docsPrivate}</span>
+                      <span className="text-muted-foreground"> privados</span>
+                    </div>
+                  </Link>
+                )}
               </div>
             </SectionCard>
           </>

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_ROADMAP_URL, TOGGLE_TASK_STATUS_URL, type ListRoadmapResponse, type RoadmapTaskStatus } from "@/lib/roadmap";
 
 async function fetchRoadmap(companyId: string): Promise<ListRoadmapResponse> {
@@ -11,7 +12,7 @@ async function fetchRoadmap(companyId: string): Promise<ListRoadmapResponse> {
   // devolvía silenciosamente {pillars:[], tasks:[]} — idéntico a un roadmap
   // genuinamente vacío. Tirar acá deja que react-query exponga isError, para
   // que la pantalla pueda distinguir "no tenés tareas" de "falló la carga".
-  if (!res.ok) throw new Error("No se pudo cargar el roadmap");
+  assertOk(res);
   const data = await res.json();
   return {
     readiness_score: data?.readiness_score ?? 0,
@@ -25,10 +26,11 @@ export function useRoadmap(companyId: string | null) {
   const queryClient = useQueryClient();
   const queryKey = ["roadmap", companyId] as const;
 
-  const { data, isLoading: loading, isError: error, refetch } = useQuery({
+  const { data, isLoading: loading, error, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchRoadmap(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
@@ -56,7 +58,9 @@ export function useRoadmap(companyId: string | null) {
     tasks: data?.tasks ?? [],
     readinessScore: data?.readiness_score ?? 0,
     loading,
-    error,
+    error: !!error,
+    /** Estado HTTP del fallo de carga (null si fue de red). */
+    errorStatus: errorStatus(error),
     retry: refetch,
     toggleStatus,
     reload,

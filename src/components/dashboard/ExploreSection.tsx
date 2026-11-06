@@ -19,6 +19,8 @@ type Props = {
   docsTotal: number;
   reportsCount: number;
   lastReportDaysAgo: number | null;
+  /** La lista de documentos no cargó: no se muestra "0 de 0" como si no hubiera. */
+  docsUnavailable?: boolean;
 };
 
 export function ExploreSection({
@@ -29,6 +31,7 @@ export function ExploreSection({
   docsTotal,
   reportsCount,
   lastReportDaysAgo,
+  docsUnavailable = false,
 }: Props) {
   const cards: ExploreCard[] = [
     {
@@ -49,7 +52,7 @@ export function ExploreSection({
       to: "/data-room",
       icon: FolderOpen,
       title: "Data Room",
-      stat: `${docsUploaded} de ${docsTotal} documentos cargados`,
+      stat: docsUnavailable ? "No pudimos cargar los documentos" : `${docsUploaded} de ${docsTotal} documentos cargados`,
       cta: "Ver Data Room",
     },
     {

@@ -1,3 +1,4 @@
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -84,8 +85,15 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
   // (usePortfolioTasks es cross-company de fondo, useRoadmap es de una sola
   // startup) — pedir el que no aplica sería un request desperdiciado o, en
   // el caso de useRoadmap con companyId null, directamente deshabilitado.
-  const { tasks: portfolioTasks } = usePortfolioTasks({ page_size: 50 }, role === "investor");
-  const { tasks: roadmapTasks } = useRoadmap(role === "user" ? companyId ?? null : null);
+  const portfolio = usePortfolioTasks({ page_size: 50 }, role === "investor");
+  const portfolioTasks = portfolio.tasks;
+  const roadmap = useRoadmap(role === "user" ? companyId ?? null : null);
+  const roadmapTasks = roadmap.tasks;
+  // Si fallan las tareas, el panel lo dice en vez de quedar sin el grupo "Tareas" como si no hubiera.
+  const tasksFailed = role === "investor" ? portfolio.isError : role === "user" ? roadmap.error : false;
+  const tasksStatus = role === "investor" ? portfolio.errorStatus : role === "user" ? roadmap.errorStatus : null;
+  useUnauthorizedRedirect(tasksStatus);
+  const retryTasks = () => (role === "investor" ? portfolio.retry() : roadmap.retry());
 
   // Admin no tiene, a nivel AppLayout, ningún fetch de empresas/usuarios/
   // fondos corriendo siempre (a diferencia de investor/founder, que ya usan
@@ -147,6 +155,22 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
       />
       <CommandList>
         <CommandEmpty>Sin resultados.</CommandEmpty>
+        {tasksFailed && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+            <span>
+              {tasksStatus === 403
+                ? "No tenés permiso para ver las tareas."
+                : tasksStatus === 401
+                  ? "Tu sesión terminó. Iniciá sesión de nuevo para buscar tareas."
+                  : "No pudimos cargar las tareas."}
+            </span>
+            {tasksStatus !== 401 && tasksStatus !== 403 && (
+              <button type="button" onClick={retryTasks} className="min-h-11 px-3 underline underline-offset-2 hover:text-foreground">
+                Reintentar
+              </button>
+            )}
+          </div>
+        )}
         <CommandGroup heading="Ir a">
           {navShortcuts.map((s) => (
             <CommandItem key={s.to} value={s.label} onSelect={() => go(s.to)}>
