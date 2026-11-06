@@ -203,13 +203,15 @@ export function IntegrationsSection() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => navigate(SHEETS.href)}
-              className="text-xs text-primary-dark hover:underline mt-3 inline-flex min-h-11 items-center gap-1"
-            >
-              Gestioná tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
-            </button>
+            {sheetsAccounts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => navigate(SHEETS.href)}
+                className="text-xs text-primary-dark hover:underline mt-3 inline-flex min-h-11 items-center gap-1"
+              >
+                Gestioná tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
+              </button>
+            )}
           </div>
         </div>
       )}

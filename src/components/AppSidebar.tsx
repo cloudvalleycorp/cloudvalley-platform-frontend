@@ -46,6 +46,7 @@ import { useStartup } from "@/hooks/useStartup";
 import { StageBadge } from "./StageBadge";
 import { cn } from "@/lib/utils";
 import { parseMetricsTab, metricsTabUrl, type MetricsTab } from "@/lib/metricsNavigation";
+import { useHasSheetConnections } from "@/hooks/useHasSheetConnections";
 
 // Pie del sidebar (avatar + nombre + rol), mismo dato que ya arma el menú
 // del topbar en AppLayout.tsx — acá es un atajo más corto (sin nombre de
@@ -127,6 +128,10 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
 // design system, sin usar hasta ahora en este sidebar.
 function MetricsNavGroup() {
   const { pathname, search } = useLocation();
+  const { company_id } = useAuth();
+  // "Fuentes de datos" y "Salud de datos" solo existen para quien tiene planillas conectadas.
+  const { hasSheets } = useHasSheetConnections(company_id);
+  const subItems = METRICS_SUB_ITEMS.filter((item) => hasSheets || (item.tab !== "sources" && item.tab !== "health"));
   const activeTab = currentMetricsTab(pathname, search);
   const inMetricsArea = activeTab !== null;
   const [open, setOpen] = useState(inMetricsArea);
@@ -150,7 +155,7 @@ function MetricsNavGroup() {
       </SidebarMenuItem>
       <CollapsibleContent>
         <SidebarMenuSub>
-          {METRICS_SUB_ITEMS.map((item) => (
+          {subItems.map((item) => (
             <SidebarMenuSubItem key={item.tab}>
               <SidebarMenuSubButton asChild isActive={activeTab === item.tab}>
                 <NavLink to={metricsTabUrl(item.tab)}>{item.label}</NavLink>

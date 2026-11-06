@@ -32,7 +32,7 @@ export default function Metrics() {
   const { metricId } = useParams<{ metricId?: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab: MetricsTab = metricId ? "explorer" : parseMetricsTab(searchParams);
+  const requestedTab: MetricsTab = metricId ? "explorer" : parseMetricsTab(searchParams);
   // El Asistente vive solo en el header desde 2026-09-06 (ver AppLayout.tsx,
   // ya resuelve surface="metrics" + selectedMetricId por URL solo) — esto
   // abre ESE panel en vez de mantener uno propio acá.
@@ -67,10 +67,21 @@ export default function Metrics() {
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;
 
+  // Fuentes y Salud de datos solo existen si hay planillas conectadas; sin ellas se muestra el Explorador (valor por defecto)
+  // con un aviso explícito, sin redirección muda ni pantalla en blanco.
+  const sectionUnavailable = (requestedTab === "sources" || requestedTab === "health") && !loadingSources && connections.length === 0;
+  const activeTab: MetricsTab = sectionUnavailable ? "explorer" : requestedTab;
+
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12">
         <PageHeader size="compact" title={TAB_HEADER[activeTab].title} subtitle={TAB_HEADER[activeTab].subtitle} />
+
+        {sectionUnavailable && (
+          <p role="status" className="mb-6 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted-foreground">
+            Esa sección no está disponible para tu startup todavía. Te mostramos el Explorador.
+          </p>
+        )}
 
         {activeTab === "overview" && (
           <MetricsOverviewTab

@@ -40,11 +40,20 @@ describe("IntegrationsSection", () => {
     expect(screen.queryByText(/Mercury/)).not.toBeInTheDocument();
   });
 
-  it("deja visible el bloque de Google Sheets y apunta a Fuentes sin decir 'Métricas' como destino", async () => {
+  it("sin cuentas conectadas no muestra el enlace a Fuentes", async () => {
     renderIt();
     expect(await screen.findByText("Google Sheets")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Conectar cuenta de Google/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).not.toBeInTheDocument();
+  });
+
+  it("con una cuenta conectada apunta a Fuentes", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ accounts: [{ account_id: "a1", google_account_email: "a@x.com", reconnect_required: false }], source_enabled: true }),
+    });
+    renderIt();
+    expect(await screen.findByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).toBeInTheDocument();
   });
 
   it("si falla la lectura de cuentas de Google lo dice con voseo y permite reintentar", async () => {

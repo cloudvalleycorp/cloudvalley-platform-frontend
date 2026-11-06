@@ -345,14 +345,11 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(screen.getByText("ARS 2.000")).toBeTruthy();
   });
 
-  it("una sola acción para conectar: botón de 44 px que abre el detalle; sin chip ni segundo control", () => {
-    const p = setup();
-    const btn = screen.getByRole("button", { name: /Se carga a mano\. Conectalo a una fuente/ });
-    expect(btn.className).toMatch(/min-h-11|h-11/);
+  it("una métrica de carga a mano no repite 'Se carga a mano' ni invita a conectar una fuente", () => {
+    setup();
+    expect(screen.queryByText(/Se carga a mano/)).toBeNull();
+    expect(screen.queryByText(/Conectalo a una fuente/)).toBeNull();
     expect(screen.queryByText("Conectar fuente")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Info sobre/ })).toBeNull();
-    fireEvent.click(btn);
-    expect(p.onInfo).toHaveBeenCalledWith(cac);
   });
 
   it("un campo de planilla muestra la línea de origen y no se edita", () => {

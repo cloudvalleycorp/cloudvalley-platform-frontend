@@ -187,7 +187,7 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
         <EmptyState
           bordered={false}
           title="Todavía no hay entidades resueltas de este tipo."
-          description="Se generan al confirmar una propuesta desde 'Resolver entidades' en Fuentes de datos."
+          description="Se generan al confirmar una propuesta desde 'Resolver entidades'."
         />
       ) : (
         <div className="space-y-3">

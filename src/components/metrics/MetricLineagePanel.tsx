@@ -147,8 +147,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
         </ul>
       ) : clientSources.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Esta métrica todavía no está conectada a ninguna fuente de datos. Su fórmula no referencia ningún campo
-          mapeado.
+          Esta métrica se calcula con los valores que cargás en las métricas de su fórmula.
         </p>
       ) : clientSources.length === 1 ? (
         <p className="text-sm">

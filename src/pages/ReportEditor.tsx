@@ -1183,7 +1183,14 @@ export default function ReportEditor() {
                             <div key={bi} className="relative rounded-lg border border-dashed border-border p-3 pr-16 text-sm text-muted-foreground">
                               <strong className="font-medium text-foreground">{label}</strong>
                               <br />
-                              Sin dato en {monthName}. Cargalo en Fuentes para que aparezca.
+                              Sin dato en {monthName}.{" "}
+                              <Link
+                                to={`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(block.metric_id)}`}
+                                className="text-primary-dark hover:underline"
+                              >
+                                Cargalo
+                              </Link>{" "}
+                              para que aparezca.
                               {controls}
                             </div>
                           );

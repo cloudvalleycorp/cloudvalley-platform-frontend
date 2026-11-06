@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import Metrics from "@/pages/Metrics";
 
@@ -19,8 +19,9 @@ vi.mock("@/hooks/useFinancialMetrics", () => ({
     reload: vi.fn(),
   }),
 }));
+const sheets = vi.hoisted(() => ({ connections: [] as unknown[] }));
 vi.mock("@/hooks/useSheetsSources", () => ({
-  useSheetsSources: () => ({ rawFields: [], connections: [], accounts: [], loading: false, reload: vi.fn() }),
+  useSheetsSources: () => ({ rawFields: [], connections: sheets.connections, accounts: [], loading: false, reload: vi.fn() }),
 }));
 const overviewProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 vi.mock("@/components/metrics/MetricsOverviewTab", () => ({
@@ -32,8 +33,8 @@ vi.mock("@/components/metrics/MetricsOverviewTab", () => ({
   },
 }));
 vi.mock("@/components/metrics/MetricsExplorerTab", () => ({ MetricsExplorerTab: () => <div>explorador</div> }));
-vi.mock("@/components/metrics/MetricsDataSourcesTab", () => ({ MetricsDataSourcesTab: () => null }));
-vi.mock("@/components/metrics/MetricsDataHealthTab", () => ({ MetricsDataHealthTab: () => null }));
+vi.mock("@/components/metrics/MetricsDataSourcesTab", () => ({ MetricsDataSourcesTab: () => <div>pantalla de fuentes</div> }));
+vi.mock("@/components/metrics/MetricsDataHealthTab", () => ({ MetricsDataHealthTab: () => <div>pantalla de salud</div> }));
 
 function Where() {
   const l = useLocation();
@@ -64,5 +65,32 @@ describe("Metrics: cableado de 'Cargar' desde el Overview", () => {
       </MemoryRouter>
     );
     expect(screen.getByText("Cargá tus números y entendé de dónde sale cada métrica.")).toBeInTheDocument();
+  });
+});
+
+describe("Metrics: Fuentes y Salud solo con planillas conectadas", () => {
+  const abrir = (tab: string) =>
+    render(
+      <MemoryRouter initialEntries={[`/metrics?tab=${tab}`]}>
+        <Metrics />
+        <Where />
+      </MemoryRouter>
+    );
+
+  it.each(["sources", "health"])("sin conexiones, ?tab=%s muestra el Explorador con un aviso", (tab) => {
+    sheets.connections = [];
+    abrir(tab);
+    expect(screen.getByRole("status")).toHaveTextContent("Esa sección no está disponible para tu startup todavía");
+    expect(screen.getByText("explorador")).toBeInTheDocument();
+  });
+
+  it("con una conexión, ?tab=sources y ?tab=health se muestran", () => {
+    sheets.connections = [{ connection_id: "c1" }];
+    abrir("sources");
+    expect(screen.getByText("pantalla de fuentes")).toBeInTheDocument();
+    cleanup();
+    abrir("health");
+    expect(screen.getByText("pantalla de salud")).toBeInTheDocument();
+    sheets.connections = [];
   });
 });

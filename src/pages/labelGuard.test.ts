@@ -17,6 +17,8 @@ const PROHIBIDOS: { nombre: string; patron: RegExp }[] = [
   { nombre: "WORKBOOK_UNDO a la vista", patron: /\bWORKBOOK_UNDO\b/ },
   // Veto global a propósito: la acción de conectar vive en el detalle de la métrica, no en ninguna fila.
   { nombre: "Conectar fuente (D49)", patron: /Conectar fuente/ },
+  { nombre: "Cargalo en Fuentes (M31)", patron: /Cargalo en Fuentes/ },
+  { nombre: "Conectalo a una fuente (M31)", patron: /Conectalo a una fuente/ },
 ];
 
 // Las líneas del aviso previo al modelo externo (D36) pueden nombrar a la IA.

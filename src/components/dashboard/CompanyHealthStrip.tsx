@@ -34,6 +34,11 @@ type Props = {
   onChangeSelected: (ids: string[]) => Promise<KpiSaveOutcome>;
 };
 
+function currentPeriod(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Record<string, number>; monthLabel: string }) {
   const { period, current, prev, stale } = latestReading(series);
   const change = current == null ? null : percentChange(current, prev);
@@ -47,8 +52,8 @@ function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Re
         {current == null ? (
           <p className="text-sm text-muted-foreground">
             Sin dato en {monthLabel}.{" "}
-            <Link to="/metrics?tab=sources" className="text-primary-dark hover:underline">
-              Cargalo en Fuentes
+            <Link to={`/metrics?tab=explorer&period=${currentPeriod()}&load=${encodeURIComponent(metric.id)}`} className="text-primary-dark hover:underline">
+              Cargalo
             </Link>{" "}
             para que aparezca.
           </p>

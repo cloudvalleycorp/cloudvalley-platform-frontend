@@ -293,15 +293,7 @@ export function InputsPanel({
                       <Info size={14} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   </p>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onInfo(m)}
-                    className="mt-1 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-left text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
-                  >
-                    Se carga a mano. Conectalo a una fuente
-                  </button>
-                )}
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-1 sm:items-end sm:min-w-[16rem]">
