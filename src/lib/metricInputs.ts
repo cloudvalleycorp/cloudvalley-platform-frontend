@@ -8,9 +8,9 @@
 // nunca se marca "arrastrada" ni dice "te falta cargar". Lo honesto en ese caso
 // es el estado por defecto de la interfaz, "Sin dato en este período.".
 // Ejemplo: MRR y ARR (acumulados de campos crudos) repiten el último valor en meses
-// sin datos y no se pueden marcar "arrastrado". Pendiente de backend: evaluate-metrics
-// debería indicar por período si hay datos de origen (`has_source_data`). No se intenta
-// con heurísticas: darían falsos positivos.
+// sin datos. Eso lo resuelve `has_source_data` de evaluate-metrics (M2): la grilla y las
+// tarjetas lo usan cuando viene; esta deducción por referencias queda solo como respaldo
+// cuando el servidor no lo manda. No se intenta con otras heurísticas: darían falsos positivos.
 //
 // Limitaciones de `period_offset`: la grilla anual solo resuelve el período desplazado
 // dentro del mismo año (en enero, un offset -1 cae en diciembre del año anterior: no se
@@ -19,6 +19,9 @@
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { requiredInputs } from "@/lib/formulaEngine";
 import { summarizeQuery, type QuerySpec } from "@/lib/querySpec";
+
+// Leyenda única de un valor repetido porque ese mes no tiene dato (sin jerga contable).
+export const CARRIED_LEGEND = "Sin dato este mes: se muestra el último valor";
 
 type Ref = { id: string; offset: number };
 

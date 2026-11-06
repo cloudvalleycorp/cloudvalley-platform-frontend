@@ -339,4 +339,7 @@ export type EvaluateMetricsResponse = {
   // la MISMA respuesta, para comparar sin un segundo request. Ausente
   // (nunca objeto vacío) cuando scenario === "actual".
   values_actual?: Record<string, Record<string, number | null>>;
+  // Opcional (M2): por métrica y período, si hay dato de origen ese período. true = hay; false = no hay (un valor
+  // presente es el último conocido, repetido); null = no se pudo verificar (no se marca nada).
+  has_source_data?: Record<string, Record<string, boolean | null>>;
 };

@@ -99,7 +99,7 @@ export function CalculatedMetricsGrid({
     () => metrics.filter((m) => m.query && !m.formula_expression).map((m) => m.id),
     [metrics]
   );
-  const { values: evaluatedValues, skipped: evaluatedSkipped, loading: evaluating } = useEvaluatedMetrics(
+  const { values: evaluatedValues, skipped: evaluatedSkipped, hasSourceData, loading: evaluating } = useEvaluatedMetrics(
     companyId,
     queryMetricIds,
     queryMetricIds.length > 0 ? { period_from: evalRange.from, period_to: evalRange.to } : null
@@ -214,6 +214,8 @@ export function CalculatedMetricsGrid({
             error={detailed.error}
             change={change}
             sparkData={sparkData}
+            // Solo las calculadas por el servidor: si dice que este mes no tiene dato de origen, el valor es repetido.
+            carried={!!m.query && !m.formula_expression && detailed.value != null && hasSourceData?.[m.id]?.[currentPeriodStr] === false}
           />
         ))}
       </div>

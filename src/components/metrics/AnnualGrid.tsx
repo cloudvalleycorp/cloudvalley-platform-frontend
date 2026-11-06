@@ -7,7 +7,7 @@ import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
 import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
-import { missingInputsFor } from "@/lib/metricInputs";
+import { missingInputsFor, CARRIED_LEGEND } from "@/lib/metricInputs";
 import { ScrollHint } from "@/components/metrics/ScrollHint";
 import type { NumberFormat } from "@/lib/companySettings";
 import { evalFormula } from "@/lib/formulaEngine";
@@ -250,7 +250,7 @@ export function AnnualGrid({
     () => calcDefs.filter((d) => d.query && !d.formula_expression).map((d) => d.id),
     [calcDefs]
   );
-  const { values: evaluatedValues, loading: evaluating, error: evaluationError, retry: retryEvaluation } = useEvaluatedMetrics(
+  const { values: evaluatedValues, hasSourceData, loading: evaluating, error: evaluationError, retry: retryEvaluation } = useEvaluatedMetrics(
     companyId,
     queryCalcIds,
     queryCalcIds.length > 0 ? { period_from: toPeriodString(1, year), period_to: toPeriodString(12, year) } : null
@@ -263,7 +263,9 @@ export function AnnualGrid({
   // `entries` until commit).
   const calcGrid = useMemo(() => {
     const table: Record<string, (number | null)[]> = {};
-    // Un valor que llega aunque falte un dato que la métrica necesita ese mes es de un mes anterior.
+    // Un valor repetido de un mes anterior. Si el servidor informa has_source_data para la métrica, manda él
+    // (false = sin dato de origen ese mes; true, null o ausente = no se marca). Sin ese dato, se deduce de los inputs
+    // que la métrica necesita ese mes.
     const carried: Record<string, boolean[]> = {};
     const allDefs = [...allInputDefs, ...allCalcDefs];
     for (const def of calcDefs) {
@@ -277,7 +279,9 @@ export function AnnualGrid({
           // sin cargar.
           const qv = evaluatedValues[def.id]?.[toPeriodString(month, year)] ?? null;
           row.push(qv);
-          carriedRow.push(qv !== null && missingInputsFor(def, allDefs, inputsForMonth(month), (off) => (month + off >= 1 && month + off <= 12 ? inputsForMonth(month + off) : null)).length > 0);
+          const serverFlags = hasSourceData?.[def.id];
+          const hasSource = serverFlags ? serverFlags[toPeriodString(month, year)] : undefined;
+          carriedRow.push(qv !== null && (serverFlags ? hasSource === false : missingInputsFor(def, allDefs, inputsForMonth(month), (off) => (month + off >= 1 && month + off <= 12 ? inputsForMonth(month + off) : null)).length > 0));
           continue;
         }
         const inputs = inputsForMonth(month);
@@ -290,7 +294,7 @@ export function AnnualGrid({
     }
     return { table, carried };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calcDefs, allCalcDefs, allInputDefs, entries, pending, year, rawFieldValuesByPeriod, evaluatedValues]);
+  }, [calcDefs, allCalcDefs, allInputDefs, entries, pending, year, rawFieldValuesByPeriod, evaluatedValues, hasSourceData]);
 
   const anyCarried = Object.values(calcGrid.carried).some((r) => r.some(Boolean));
   const pendingCount = Object.keys(pending).length;
@@ -523,10 +527,10 @@ export function AnnualGrid({
                           ) : isCarried ? (
                             <span
                               className="italic underline decoration-dotted underline-offset-4"
-                              title="Arrastrado: valor de un mes anterior, este mes no tiene todos los datos cargados"
+                              title={CARRIED_LEGEND}
                             >
                               {text}
-                              <span className="sr-only"> arrastrado del mes anterior</span>
+                              <span className="sr-only">. {CARRIED_LEGEND}</span>
                             </span>
                           ) : (
                             text
@@ -544,7 +548,7 @@ export function AnnualGrid({
 
       {anyCarried && (
         <p className="text-xs text-muted-foreground mt-2">
-          Arrastrado (cursiva y subrayado punteado): valor de un mes anterior. Ese mes no tiene todos los datos cargados.
+          {CARRIED_LEGEND} (cursiva y subrayado punteado).
         </p>
       )}
 

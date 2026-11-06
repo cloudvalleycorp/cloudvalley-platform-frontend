@@ -61,3 +61,21 @@ describe("MetricValueCard: aviso de datos faltantes (H-1)", () => {
     err.mockRestore();
   });
 });
+
+describe("MetricValueCard: valor repetido", () => {
+  it("con carried muestra la leyenda y el valor sigue visible", () => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_700_000} missing={[]} change={null} sparkData={[]} numberFormat="es" carried />);
+    expect(screen.getByText("Sin dato este mes: se muestra el último valor")).toBeInTheDocument();
+    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+  });
+
+  it("sin carried no escribe la leyenda", () => {
+    card(null);
+    expect(screen.queryByText(/Sin dato este mes/)).toBeNull();
+  });
+
+  it("carried sin valor no escribe la leyenda", () => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={null} missing={[]} change={null} sparkData={[]} numberFormat="es" carried />);
+    expect(screen.queryByText(/Sin dato este mes: se muestra/)).toBeNull();
+  });
+});

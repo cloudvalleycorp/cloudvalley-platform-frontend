@@ -3,6 +3,7 @@ import { Info, ArrowUp, ArrowDown } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { formatMetricUnit, formatNumber } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
+import { CARRIED_LEGEND } from "@/lib/metricInputs";
 
 type Props = {
   name: string;
@@ -23,6 +24,8 @@ type Props = {
   sparkData: { v: number | null }[];
   // Formato de numeración de la startup; sin configurar se lee como es-AR.
   numberFormat?: NumberFormat | null;
+  // true = el servidor dice que este período no tiene dato de origen: el valor es el último conocido, repetido.
+  carried?: boolean;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -38,6 +41,7 @@ export const MetricValueCard = memo(function MetricValueCard({
   change,
   sparkData,
   numberFormat = null,
+  carried = false,
 }: Props) {
   const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
   return (
@@ -75,7 +79,10 @@ export const MetricValueCard = memo(function MetricValueCard({
           </div>
         ) : (
           <>
-            <div className="text-3xl font-medium tracking-tight">{current == null ? "Sin dato" : formatMetricUnit(current, unit, numberFormat, true)}</div>
+            <div className={carried && current != null ? "text-3xl font-medium tracking-tight italic text-muted-foreground" : "text-3xl font-medium tracking-tight"}>
+              {current == null ? "Sin dato" : formatMetricUnit(current, unit, numberFormat, true)}
+            </div>
+            {carried && current != null && <p className="text-xs text-muted-foreground mt-1">{CARRIED_LEGEND}</p>}
             {change != null && changeAbs === 0 && (
               <div className="text-xs text-muted-foreground mt-1">Sin cambios vs mes anterior</div>
             )}

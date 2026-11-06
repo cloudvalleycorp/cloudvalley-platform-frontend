@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AnnualGrid } from "@/components/metrics/AnnualGrid";
 import type { MetricDef } from "@/lib/metrics";
 
-const evalState = vi.hoisted(() => ({ loading: false, error: false, retry: vi.fn() }));
+const evalState = vi.hoisted(() => ({ loading: false, error: false, retry: vi.fn(), hasSourceData: undefined as Record<string, Record<string, boolean | null>> | undefined }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
   useEvaluatedMetrics: () => ({
     values: evalState.loading
@@ -15,6 +15,7 @@ vi.mock("@/hooks/useEvaluatedMetrics", () => ({
           varcac: { "2026-02": 12500, "2026-05": 12500 },
         },
     skipped: [],
+    hasSourceData: evalState.hasSourceData ?? {},
     loading: evalState.loading,
     error: evalState.error,
     retry: evalState.retry,
@@ -109,22 +110,61 @@ describe("AnnualGrid: un solo formato y valores arrastrados", () => {
     renderGrid();
     const row = screen.getByText("MRR").closest("tr") as HTMLElement;
     // Marzo: MRR trae valor pero Revenue no tiene dato ese mes.
-    expect(within(row).getAllByText(/arrastrado del mes anterior/i)).toHaveLength(1);
+    expect(within(row).getAllByText(/sin dato este mes: se muestra el último valor/i)).toHaveLength(1);
     expect(row.querySelector("[aria-label*='arrastrado']")).toBeNull();
-    expect(screen.getByText(/Arrastrado \(cursiva y subrayado punteado\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Sin dato este mes: se muestra el último valor \(cursiva y subrayado punteado\)/)).toBeInTheDocument();
   });
 
   it("sin valores arrastrados la fila no marca nada", () => {
     renderGrid();
     const row = screen.getByText("Margen").closest("tr") as HTMLElement;
-    expect(within(row).queryAllByText(/arrastrado/i)).toHaveLength(0);
+    expect(within(row).queryAllByText(/sin dato este mes/i)).toHaveLength(0);
   });
 
   it("una referencia con period_offset se mira en el mes desplazado: solo se marca si falta ahí", () => {
     renderGrid();
     const row = screen.getByText("CAC anterior").closest("tr") as HTMLElement;
     // Febrero (CAC cargado en enero): no es arrastrado. Mayo (CAC sin cargar en abril): sí.
-    expect(within(row).getAllByText(/arrastrado del mes anterior/i)).toHaveLength(1);
+    expect(within(row).getAllByText(/sin dato este mes: se muestra el último valor/i)).toHaveLength(1);
+  });
+
+  it("con has_source_data del servidor: false marca el valor repetido; true y null no marcan nada", () => {
+    // MRR repite 155000 en enero a marzo; solo enero tiene dato de origen, febrero no se pudo verificar y marzo no tiene.
+    evalState.hasSourceData = { mrr: { "2026-01": true, "2026-02": null, "2026-03": false } };
+    try {
+      renderGrid();
+      const row = screen.getByText("MRR").closest("tr") as HTMLElement;
+      const marks = within(row).getAllByText(/sin dato este mes: se muestra el último valor/i);
+      expect(marks).toHaveLength(1);
+      // El marcador no depende solo del color: subrayado punteado, cursiva, title y texto para lector de pantalla.
+      expect(marks[0].closest("span[title]")).toHaveAttribute("title", expect.stringMatching(/sin dato este mes/i));
+      expect(marks[0].closest("td")).toHaveTextContent("155.000");
+      expect(within(row).queryByText(/arrastrado/i)).toBeNull();
+    } finally {
+      evalState.hasSourceData = undefined;
+    }
+  });
+
+  it("con has_source_data presente para la métrica, la pista de dependencias no marca por su cuenta", () => {
+    evalState.hasSourceData = { mrr: { "2026-01": true, "2026-02": true, "2026-03": true } };
+    try {
+      renderGrid();
+      const row = screen.getByText("MRR").closest("tr") as HTMLElement;
+      expect(within(row).queryAllByText(/sin dato este mes/i)).toHaveLength(0);
+    } finally {
+      evalState.hasSourceData = undefined;
+    }
+  });
+
+  it("un has_source_data false sobre una celda sin valor no escribe nada", () => {
+    evalState.hasSourceData = { mrr: { "2026-06": false } };
+    try {
+      renderGrid();
+      const row = screen.getByText("MRR").closest("tr") as HTMLElement;
+      expect(within(row).queryAllByText(/sin dato este mes/i)).toHaveLength(0);
+    } finally {
+      evalState.hasSourceData = undefined;
+    }
   });
 
   it("la tabla tiene scroll horizontal y el último mes alcanzable", () => {

@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CalculatedMetricsGrid } from "@/components/metrics/CalculatedMetricsGrid";
 import type { MetricDef } from "@/lib/metrics";
 
+const evalState = vi.hoisted(() => ({
+  values: {} as Record<string, Record<string, number | null>>,
+  hasSourceData: undefined as Record<string, Record<string, boolean | null>> | undefined,
+}));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
-  useEvaluatedMetrics: () => ({ values: {}, skipped: [], loading: false }),
+  useEvaluatedMetrics: () => ({ values: evalState.values, skipped: [], hasSourceData: evalState.hasSourceData ?? {}, loading: false }),
 }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -84,5 +88,56 @@ describe("CalculatedMetricsGrid: qué te falta cargar", () => {
     renderGrid({});
     expect(document.body.textContent).not.toMatch(/ingresos_totales_calculados|clientes_nuevos/);
     expect(screen.getByText("CAC * Clientes nuevos")).toBeInTheDocument();
+  });
+});
+
+describe("CalculatedMetricsGrid: valor repetido por falta de dato del mes (has_source_data)", () => {
+  const mrr = def({ id: "mrr", name: "MRR", metric_type: "calculated", unit: "USD", query: { type: "metric_ref", metric_id: "m_cac" } });
+  function renderMrr() {
+    render(
+      <CalculatedMetricsGrid
+        metrics={[mrr]}
+        currentInputs={{}}
+        prevInputs={{}}
+        historyInputs={[]}
+        inputDefs={[cac]}
+        calcDefs={[mrr]}
+        companyId="c1"
+        period={{ month: 10, year: 2026 }}
+        onInfo={() => {}}
+      />
+    );
+  }
+  const LEGEND = /sin dato este mes: se muestra el último valor/i;
+  afterEach(() => {
+    evalState.values = {};
+    evalState.hasSourceData = undefined;
+  });
+
+  it("false con valor: la tarjeta lo marca con la leyenda", () => {
+    evalState.values = { mrr: { "2026-09": 500, "2026-10": 500 } };
+    evalState.hasSourceData = { mrr: { "2026-09": true, "2026-10": false } };
+    renderMrr();
+    expect(screen.getByText(LEGEND)).toBeInTheDocument();
+    expect(screen.getByText("$500")).toBeInTheDocument();
+  });
+
+  it("true, null o sin el campo: no marca nada", () => {
+    evalState.values = { mrr: { "2026-09": 500, "2026-10": 500 } };
+    for (const hs of [{ mrr: { "2026-10": true } }, { mrr: { "2026-10": null } }, undefined]) {
+      evalState.hasSourceData = hs;
+      const { unmount } = render(
+        <CalculatedMetricsGrid metrics={[mrr]} currentInputs={{}} prevInputs={{}} historyInputs={[]} inputDefs={[cac]} calcDefs={[mrr]} companyId="c1" period={{ month: 10, year: 2026 }} onInfo={() => {}} />
+      );
+      expect(screen.queryByText(LEGEND)).toBeNull();
+      unmount();
+    }
+  });
+
+  it("false sin valor: sigue diciendo Sin dato, sin leyenda de repetido", () => {
+    evalState.values = { mrr: { "2026-10": null } };
+    evalState.hasSourceData = { mrr: { "2026-10": false } };
+    renderMrr();
+    expect(screen.queryByText(LEGEND)).toBeNull();
   });
 });

@@ -87,6 +87,8 @@ export function useEvaluatedMetrics(
     skipped: data?.skipped ?? [],
     metricMetadata: data?.metric_metadata ?? {},
     valuesActual: data?.values_actual,
+    // Ausente si el servidor no lo manda: ningún consumidor marca nada en ese caso.
+    hasSourceData: data?.has_source_data ?? {},
     loading: isLoading,
     error: isError || serverFailed,
     retry: () => void refetch(),
