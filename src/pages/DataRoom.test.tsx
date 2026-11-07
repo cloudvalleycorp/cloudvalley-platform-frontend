@@ -39,6 +39,7 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
     deleteFolder: vi.fn(),
   }),
 }));
+vi.mock("@/components/dataRoom/AccessManagementTab", () => ({ AccessManagementTab: () => <p>gestión de accesos</p> }));
 vi.mock("@/hooks/useDataRoomTasks", () => ({ useDataRoomTasks: () => ({ tasks: [] }) }));
 vi.mock("@/hooks/useAllDocumentShares", () => ({ useAllDocumentShares: () => ({ shares: [] }) }));
 
@@ -116,5 +117,49 @@ describe("DataRoom: Compartir link y la miga", () => {
     state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
     renderPage();
     expect(screen.queryByRole("button", { name: "Data Room" })).not.toBeInTheDocument();
+  });
+});
+
+const renderAt = (url: string) =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <DataRoom />
+      <Where />
+    </MemoryRouter>
+  );
+
+describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
+  beforeEach(() => {
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+  });
+
+  it("?tab=accesos abre Accesos y marca la pestaña activa", () => {
+    renderAt("/data-room?tab=accesos");
+    expect(screen.getByRole("button", { name: /Accesos/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: /Explorar/ })).not.toHaveAttribute("aria-current");
+  });
+
+  it("cambiar de pestaña escribe ?tab= en la URL", () => {
+    renderAt("/data-room");
+    fireEvent.click(screen.getByRole("button", { name: /Accesos/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/data-room?tab=accesos");
+    fireEvent.click(screen.getByRole("button", { name: /Explorar/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/data-room");
+  });
+
+  it("una pestaña inválida muestra Explorar", () => {
+    renderAt("/data-room?tab=zzz");
+    expect(screen.getByRole("button", { name: /Explorar/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("una carpeta inexistente vuelve a la raíz y limpia la URL", async () => {
+    renderAt("/data-room?carpeta=borrada");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/data-room"));
+  });
+
+  it("?carpeta=sin-categorizar se conserva", () => {
+    renderAt("/data-room?carpeta=sin-categorizar");
+    expect(screen.getByTestId("where").textContent).toBe("/data-room?carpeta=sin-categorizar");
   });
 });

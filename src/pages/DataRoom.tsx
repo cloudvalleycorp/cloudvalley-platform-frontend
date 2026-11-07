@@ -2,6 +2,7 @@ import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
+import { useUrlState } from "@/hooks/useUrlState";
 import { Link2, Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -58,8 +59,16 @@ export default function DataRoom() {
     [allShares]
   );
 
-  const [tab, setTab] = useState<"explore" | "access">("explore");
-  const [current, setCurrent] = useState<BrowseTarget>(null);
+  // Pestaña y carpeta viven en la URL (?tab=explorar|accesos, ?carpeta=<id>|sin-categorizar): push, para que Atrás vuelva a la carpeta anterior.
+  const [tabParam, setTabParam, { invalid: tabInvalida }] = useUrlState<"explorar" | "accesos">("tab", "explorar", { allowed: ["explorar", "accesos"] });
+  const tab: "explore" | "access" = tabParam === "accesos" ? "access" : "explore";
+  const setTab = (t: "explore" | "access") => setTabParam(t === "access" ? "accesos" : "explorar");
+  const [carpetaParam, setCarpetaParam] = useUrlState<string>("carpeta", "");
+  const current: BrowseTarget = carpetaParam === "" ? null : carpetaParam === "sin-categorizar" ? UNCATEGORIZED : carpetaParam;
+  const setCurrent = (t: BrowseTarget) => setCarpetaParam(t === null ? "" : t === UNCATEGORIZED ? "sin-categorizar" : t);
+  useEffect(() => {
+    if (tabInvalida) toast.info(`No reconocemos la pestaña "${tabInvalida}". Mostramos Explorar.`);
+  }, [tabInvalida]);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [creatingFolderBusy, setCreatingFolderBusy] = useState(false);
   const [renamingFolder, setRenamingFolder] = useState<{ id: string; name: string } | null>(null);
@@ -80,11 +89,13 @@ export default function DataRoom() {
   useEffect(() => {
     if (!deepLinkDocId || documents.length === 0) return;
     const doc = documents.find((d) => d.id === deepLinkDocId);
+    const next = new URLSearchParams(searchParams);
     if (doc) {
-      setCurrent(doc.folder_id ?? UNCATEGORIZED);
+      next.delete("tab");
+      if (doc.folder_id) next.set("carpeta", doc.folder_id);
+      else next.set("carpeta", "sin-categorizar");
       setHighlightedDocId(deepLinkDocId);
     }
-    const next = new URLSearchParams(searchParams);
     next.delete("doc");
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,6 +105,16 @@ export default function DataRoom() {
     const el = document.getElementById(`doc-${highlightedDocId}`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [highlightedDocId, current]);
+
+  // Regla 9: una carpeta que no existe (borrada o enlace viejo) vuelve a la raíz con un aviso.
+  useEffect(() => {
+    if (current === null || current === UNCATEGORIZED || folders.loading || folders.isError) return;
+    if (!folders.byId.has(current)) {
+      toast.info("No encontramos esa carpeta. Puede que se haya eliminado. Mostramos la raíz del Data Room.");
+      setCarpetaParam("", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, folders.loading, folders.byId]);
 
   const currentFolderId = current === null || current === UNCATEGORIZED ? null : current;
   const breadcrumb = current === null || current === UNCATEGORIZED ? [] : folders.pathTo(currentFolderId);
@@ -180,6 +201,7 @@ export default function DataRoom() {
                   <button
                     onClick={() => setTab("explore")}
                     aria-pressed={tab === "explore"}
+                    aria-current={tab === "explore" ? "page" : undefined}
                     className={cn(
                       "px-3 text-xs flex items-center gap-1.5 transition-all",
                       tab === "explore" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
@@ -190,6 +212,7 @@ export default function DataRoom() {
                   <button
                     onClick={() => setTab("access")}
                     aria-pressed={tab === "access"}
+                    aria-current={tab === "access" ? "page" : undefined}
                     className={cn(
                       "px-3 text-xs flex items-center gap-1.5 transition-all border-l border-border",
                       tab === "access" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
