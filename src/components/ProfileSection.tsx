@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { User as UserIcon, Mail } from "lucide-react";
@@ -70,7 +71,7 @@ export function ProfileSection() {
         body: JSON.stringify(body),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {
@@ -115,7 +116,7 @@ export function ProfileSection() {
         body: JSON.stringify({ new_email: next }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (res.status === 403) {

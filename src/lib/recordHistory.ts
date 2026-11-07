@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 // Historial de cambios de un valor cargado y deshacer del último cambio.
 // Contrato del backend (list-record-history / undo-record-change):
 // - GET list-record-history?company_id&record_id: cualquier miembro de la empresa o admin (el investor recibe 403).
@@ -76,7 +77,7 @@ export async function getRecordHistory(companyId: string, recordId: string): Pro
     {},
   );
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     throw new RecordHistoryError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
   }
   if (res.status === 403) throw new RecordHistoryError("No tenés permiso para ver el historial de este valor.", 403);
@@ -93,7 +94,7 @@ export async function undoRecordChange(companyId: string, auditId: string, reaso
     body: JSON.stringify({ company_id: companyId, audit_id: auditId, ...(reason ? { reason } : {}) }),
   });
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     throw new RecordHistoryError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
   }
   if (res.ok) return;

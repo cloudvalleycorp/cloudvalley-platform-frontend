@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -206,7 +207,7 @@ export function NoMembershipScreen({
         body: JSON.stringify({ join_code: trimmed }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {
@@ -250,7 +251,7 @@ export function NoMembershipScreen({
         body: JSON.stringify({ invitation_id: invitation.invitation_id, decision }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {

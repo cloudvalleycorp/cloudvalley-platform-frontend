@@ -58,11 +58,11 @@ describe("companySettings", () => {
     expect(err.status).toBeNull();
   });
 
-  it("401 lleva a login", async () => {
+  it("401 lleva a login conservando el destino en ?next=", async () => {
     const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
+    vi.stubGlobal("location", { pathname: "/metrics", search: "?tab=explorer", assign });
     fetchMock.mockResolvedValue(json(401, { error: "unauthorized" }));
     await expect(getCompanySettings("c1")).rejects.toMatchObject({ status: 401 });
-    expect(assign).toHaveBeenCalledWith("/login");
+    expect(assign).toHaveBeenCalledWith("/login?next=%2Fmetrics%3Ftab%3Dexplorer");
   });
 });

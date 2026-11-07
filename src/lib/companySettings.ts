@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 // Configuración regional por startup: cómo se escriben los números y en qué
 // huso horario se leen las fechas. Contrato del backend (get/set-company-settings):
 // sin documento guardado viene configured=false y ambos valores en null, no
@@ -42,7 +43,7 @@ async function request(url: string, init: RequestInit, forbiddenMessage: string,
     throw new CompanySettingsError(NETWORK_MESSAGE, null);
   }
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     throw new CompanySettingsError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
   }
   if (res.status === 403) throw new CompanySettingsError(forbiddenMessage, 403);

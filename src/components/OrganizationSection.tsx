@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Users, UserMinus, LogOut, Bell, Crown } from "lucide-react";
@@ -160,7 +161,7 @@ export function OrganizationSection() {
         body: JSON.stringify({ user_id: member.user_id, is_owner: nextIsOwner }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {

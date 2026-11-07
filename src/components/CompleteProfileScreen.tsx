@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,7 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
         body: JSON.stringify(body),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {

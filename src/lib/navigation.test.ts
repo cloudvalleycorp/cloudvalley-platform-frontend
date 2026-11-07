@@ -28,4 +28,8 @@ describe("navigation", () => {
     expect(stripSensitiveParams("https://platform.cloudvalley.vc/invitations?invitation_id=1")).toBe("https://platform.cloudvalley.vc/invitations");
     expect(stripSensitiveParams("/data-room?doc=1")).toBe("/data-room?doc=1");
   });
+  it("loginUrlWithNext no lleva tokens de invitación pero sí el resto del destino", () => {
+    expect(loginUrlWithNext("/onboarding?invite=secreto&x=1")).toBe("/login?next=" + encodeURIComponent("/onboarding?x=1"));
+    expect(loginUrlWithNext("/invitations?invitation_id=7")).toBe("/login?next=" + encodeURIComponent("/invitations?invitation_id=7"));
+  });
 });

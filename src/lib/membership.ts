@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { toast } from "sonner";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
@@ -116,7 +117,7 @@ export function getPendingMembership(): { code: string; requestedAt: number } | 
 export async function handleMembershipError(res: Response): Promise<boolean> {
   if (res.ok) return false;
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     return true;
   }
   if (res.status === 403) {

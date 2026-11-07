@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { STANDARD_KEY_ORDER } from "@/lib/metricRequirements";
 import type { MetricDef } from "@/lib/metrics";
@@ -89,7 +90,7 @@ export async function fetchDashboardKpiIds(companyId: string): Promise<string[] 
     credentials: "include",
   });
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     throw new DashboardKpiError("No autenticado");
   }
   if (!res.ok) throw await readError(res, "No pudimos cargar tus KPIs.");
@@ -111,7 +112,7 @@ export async function saveDashboardKpiIds(companyId: string, ids: string[]): Pro
     body: JSON.stringify({ company_id: companyId, kpi_metric_ids: ids }),
   });
   if (res.status === 401) {
-    window.location.assign("/login");
+    redirectToLogin();
     throw new DashboardKpiError("No autenticado");
   }
   if (!res.ok) throw await readError(res, "No pudimos guardar la selección.");

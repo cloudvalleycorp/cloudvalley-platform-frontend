@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -139,7 +140,7 @@ export default function InvestorCompany() {
           credentials: "include",
         });
         if (res.status === 401) {
-          window.location.assign("/login");
+          redirectToLogin();
           return;
         }
         if (res.status === 403) {

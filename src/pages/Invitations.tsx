@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ export default function Invitations() {
         );
         if (cancelled) return;
         if (res.status === 401) {
-          window.location.assign("/login");
+          redirectToLogin();
           return;
         }
         if (res.status === 403) {
@@ -90,7 +91,7 @@ export default function Invitations() {
         body: JSON.stringify({ invitation_id: invitationId, decision }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {

@@ -1,3 +1,4 @@
+import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Copy, Check, Building2, Pencil, RefreshCw, Link2, Rocket, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -201,7 +202,7 @@ export function MyOrganization() {
     try {
       const res = await fetch(GET_MY_ORGANIZATION_URL, { credentials: "include" });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {
@@ -294,7 +295,7 @@ export function MyOrganization() {
         body: JSON.stringify({ email: next }),
       });
       if (res.status === 401) {
-        window.location.assign("/login");
+        redirectToLogin();
         return;
       }
       if (!res.ok) {

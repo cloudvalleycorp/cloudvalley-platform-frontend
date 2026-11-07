@@ -12,7 +12,15 @@ export function safeInternalPath(path: string | null | undefined): string | null
 /** Un 401 lleva a login conservando el destino; `next` solo se manda si es una ruta interna. */
 export function loginUrlWithNext(path: string): string {
   const internal = safeInternalPath(path);
-  return internal ? `/login?next=${encodeURIComponent(internal)}` : "/login";
+  if (!internal) return "/login";
+  // Los tokens de invitación no viajan en ?next= (regla 10).
+  const clean = safeInternalPath(stripSensitiveParams(internal, ["invite", "code", "token"]));
+  return clean ? `/login?next=${encodeURIComponent(clean)}` : "/login";
+}
+
+/** Sesión vencida (401): va a login conservando la pantalla actual en ?next=. */
+export function redirectToLogin(): void {
+  window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
 }
 
 /** Login guarda el destino hasta que el enlace mágico vuelva a la app. */
@@ -40,10 +48,10 @@ export function consumeNext(): string | null {
 export const SENSITIVE_URL_PARAMS = ["invite", "code", "token", "invitation_id"] as const;
 
 /** Quita de una URL los params sensibles (para la analítica). Una URL no parseable se devuelve sin query. */
-export function stripSensitiveParams(url: string): string {
+export function stripSensitiveParams(url: string, params: readonly string[] = SENSITIVE_URL_PARAMS): string {
   try {
     const u = new URL(url, "http://local.invalid");
-    for (const k of SENSITIVE_URL_PARAMS) u.searchParams.delete(k);
+    for (const k of params) u.searchParams.delete(k);
     const query = u.searchParams.toString();
     const rel = `${u.pathname}${query ? `?${query}` : ""}${u.hash}`;
     return /^https?:\/\/local\.invalid/.test(u.origin) || u.origin === "http://local.invalid" ? rel : `${u.origin}${rel}`;
