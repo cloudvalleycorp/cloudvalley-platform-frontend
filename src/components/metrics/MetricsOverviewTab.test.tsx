@@ -189,11 +189,11 @@ describe("Overview: período del dato y objetivos táctiles", () => {
     expect(screen.queryByText(/^Dato de /)).not.toBeInTheDocument();
   });
 
-  it("los presets de rango y Elegir KPIs miden al menos 44 px", () => {
+  it("Elegir KPIs mide al menos 44 px y no hay rangos de 3, 6 y 12 meses que no cambian nada", () => {
     renderOverview();
     expect(screen.getByRole("button", { name: "Elegir KPIs" })).toHaveClass("min-h-11");
     for (const name of ["3 meses", "6 meses", "12 meses"]) {
-      expect(screen.getByRole("radio", { name })).toHaveClass("min-h-11", "min-w-11");
+      expect(screen.queryByRole("radio", { name })).not.toBeInTheDocument();
     }
   });
 });

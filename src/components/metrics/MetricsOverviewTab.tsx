@@ -5,7 +5,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FundRequiredMetricsSection } from "@/components/metrics/FundRequiredMetricsSection";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
 import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
@@ -60,13 +59,8 @@ const COVERAGE_ERROR_MESSAGES: Record<CoverageErrorKind, string> = {
   generic: "Puede ser un problema temporal del servicio. Probá de nuevo en un rato.",
 };
 
-// Presets relativos, no meses calendario hardcodeados (se rompería con el
-// tiempo) — mismo criterio que el resto del rediseño de esta pasada.
-const RANGE_PRESETS = [
-  { months: 3, label: "3 meses" },
-  { months: 6, label: "6 meses" },
-  { months: 12, label: "12 meses" },
-] as const;
+// Ventana fija de lectura: los rangos 3/6/12 meses no cambiaban nada visible y se quitaron.
+const RANGE_MONTHS = 6;
 
 function currentValueOf(m: MetricDef, values: Record<string, Record<string, number>>): number | null {
   return latestReading(values[m.id] ?? {}).current;
@@ -232,8 +226,8 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     }
   };
 
-  const [rangeMonths, setRangeMonths] = useState<number>(6);
-  const periodSpec = useMemo(() => lastNPeriodSpec(rangeMonths), [rangeMonths]);
+  const rangeMonths = RANGE_MONTHS;
+  const periodSpec = useMemo(() => lastNPeriodSpec(RANGE_MONTHS), []);
   // Todas las estándar (para detectar conflictos aunque no estén elegidas
   // como KPI) + las propias elegidas puntualmente como KPI.
   const metricIds = useMemo(
@@ -256,7 +250,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       if (Object.keys(series).some((k) => keys.has(k))) out[m.input_key] = 1;
     }
     return out;
-  }, [metrics, entries, rangeMonths]);
+  }, [metrics, entries]);
 
   const { highlights, loading: loadingHighlights, error: highlightsError, load: loadHighlights } = useMetricHighlights(companyId);
 
@@ -341,18 +335,6 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         title="KPIs principales"
         action={
           <div className="flex items-center gap-2 flex-wrap">
-            <ToggleGroup
-              type="single"
-              value={String(rangeMonths)}
-              onValueChange={(v) => v && setRangeMonths(Number(v))}
-              className="justify-start"
-            >
-              {RANGE_PRESETS.map((p) => (
-                <ToggleGroupItem key={p.months} value={String(p.months)} size="sm" aria-label={p.label} className="text-xs px-3 min-h-11 min-w-11">
-                  {p.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
             <Button variant="outline" size="sm" className="min-h-11 text-xs px-3" onClick={() => setKpiPickerOpen(true)}>
               <SlidersHorizontal size={12} className="mr-1.5" aria-hidden="true" />
               Elegir KPIs
