@@ -4,17 +4,24 @@ import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
+import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
 
 const COOLDOWN_SECONDS = 60;
 
 export default function Login() {
   const { user, loading } = useAuth();
   const [params] = useSearchParams();
+  const nextParam = params.get("next");
   const invalidLink = params.get("error") === "invalid_link";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+
+  // El destino viaja en ?next=; se recuerda hasta que el enlace mágico vuelva a la app (Index lo consume).
+  useEffect(() => {
+    rememberNext(nextParam);
+  }, [nextParam]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -23,7 +30,7 @@ export default function Login() {
   }, [cooldown]);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={safeInternalPath(nextParam) ?? consumeNext() ?? "/"} replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

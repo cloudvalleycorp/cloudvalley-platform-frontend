@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -277,7 +278,7 @@ export default function Connections() {
   };
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (isAdmin) return <Navigate to="/admin" replace />;
 
   if (!myOrgId) {

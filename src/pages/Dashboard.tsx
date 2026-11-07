@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -150,7 +151,7 @@ export default function Dashboard() {
   // authLoading antes de evaluar el rol evita rebotes a /admin en una recarga.
   if (authLoading) return <LoadingState variant="fullScreen" />;
   // Sin sesión se va a login, nunca se rebota entre rutas.
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;
 

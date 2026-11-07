@@ -107,11 +107,8 @@ export type SubmitFinancialRecordResponse = {
 export const SUPPORTED_CURRENCIES = ["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
-// Un 401 lleva a login conservando el destino; `next` solo se manda si es una ruta interna (nunca una URL externa).
-export function loginUrlWithNext(path: string): string {
-  const internal = path.startsWith("/") && !path.startsWith("//") && !path.includes("\\") && !path.startsWith("/login");
-  return internal ? `/login?next=${encodeURIComponent(path)}` : "/login";
-}
+export { loginUrlWithNext } from "@/lib/navigation";
+import { loginUrlWithNext } from "@/lib/navigation";
 
 // Las funciones del backend responden { error: <código>, message: <español llano> }: se muestra `message`, nunca el código.
 function serverMessage(data: unknown, fallback: string): string {

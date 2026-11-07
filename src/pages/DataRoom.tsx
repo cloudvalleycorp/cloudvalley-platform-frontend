@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { Link2, Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen, Users } from "lucide-react";
@@ -128,7 +129,7 @@ export default function DataRoom() {
   const totalUploaded = documents.filter((d) => d.status !== "missing").length;
 
   if (authLoading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   // Rediseño Investor (2026-08-23): misma ruta /data-room, role-branched —
   // useDocuments/useDataRoomTasks arriba no pisan nada del lado investor
   // (company_id es null para ese rol, quedan deshabilitados solos). Cero

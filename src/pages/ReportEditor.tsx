@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -863,7 +864,7 @@ export default function ReportEditor() {
   const prevMonthName = MONTHS_LOWER_ES[viewPrevMonth.m - 1];
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (role !== "user") return <Navigate to="/dashboard" replace />;
   if (!company_id) return <Navigate to="/reporting" replace />;
 

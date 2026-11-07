@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { ReactNode, useEffect, useState } from "react";
 import { Navigate, useNavigate, useLocation, Link, matchPath } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -203,7 +204,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <LoginRedirect />;
   }
 
   // Alguien que se sumó vía invitación (accept-invite no pide nombre, ver

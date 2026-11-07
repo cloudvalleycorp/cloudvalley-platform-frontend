@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Map, Plus, Compass } from "lucide-react";
@@ -117,7 +118,7 @@ export default function Roadmap() {
   // founder (Metrics/GrowthTrackerSheets/Reporting/DataRoom comparten el
   // mismo patrón de guard).
   if (authLoading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;
 

@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -95,7 +96,7 @@ export default function FundMetricRequirements() {
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
 
   if (!fund_id) {

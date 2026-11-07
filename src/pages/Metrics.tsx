@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -63,7 +64,7 @@ export default function Metrics() {
   // GrowthTrackerSheets.tsx/DataRoom.tsx ya tenían este guard bien puesto,
   // solo Dashboard/Roadmap/Metrics lo tenían faltante.
   if (authLoading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   if (role === "investor") return <Navigate to="/overview" replace />;
   if (role !== "user") return <Navigate to="/admin" replace />;
 

@@ -1,3 +1,4 @@
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useReportsList, useReportShares, reportsKey, reportSharesKey } from "@/hooks/useReportsList";
@@ -235,7 +236,7 @@ export default function Reporting() {
   };
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <LoginRedirect />;
   // Rediseño Investor (2026-08-23): misma ruta /reporting, role-branched —
   // mismo criterio que Connections.tsx. Va después de todos los hooks de
   // arriba (rules-of-hooks) — cero cambios al resto de este archivo, que
