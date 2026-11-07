@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Link } from "react-router-dom";
+import { useUrlState } from "@/hooks/useUrlState";
 import { Info, Pencil, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -109,7 +111,8 @@ export function InputsPanel({
   const runRef = useRef(0);
   const [removing, setRemoving] = useState<{ key: string; name: string; recordId?: string; currency?: string | null; curLabel?: string } | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
-  const [history, setHistory] = useState<HistoryTarget | null>(null);
+  // El historial de un valor es una tarea con URL (?historial=<recordId>): se abre por enlace, Atrás lo cierra y recargar lo conserva.
+  const [historialParam, setHistorialParam] = useUrlState<string>("historial", "");
   const resolveName = memberName ?? (() => null);
 
   // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
@@ -123,6 +126,31 @@ export function InputsPanel({
 
   const example = formatNumberExample(numberFormat);
   const ofPeriod = periodLabel ? ` de ${periodLabel}` : "";
+  const history: HistoryTarget | null = (() => {
+    if (!historialParam) return null;
+    for (const m of inputs) {
+      const key = m.input_key;
+      if (!key) continue;
+      if (recordIds?.[key] === historialParam) return { key, recordId: historialParam, currency: currencies?.[key] ?? null, label: `${m.name}${ofPeriod}` };
+      for (const [cur, id] of Object.entries(recordIdsByCurrency?.[key] ?? {})) {
+        if (id === historialParam) {
+          const code = cur === NONE ? null : cur;
+          return { key, recordId: historialParam, currency: code, label: `${m.name}${ofPeriod} en ${code ?? "sin moneda"}` };
+        }
+      }
+    }
+    return null;
+  })();
+  const setHistory = (t: HistoryTarget | null) => setHistorialParam(t ? t.recordId : "", t ? undefined : { replace: true });
+  // Regla 9: un valor que no existe (enlace viejo o valor eliminado) se avisa y se limpia de la URL.
+  const hasRecords = Object.keys(recordIds ?? {}).length > 0 || Object.keys(recordIdsByCurrency ?? {}).length > 0;
+  useEffect(() => {
+    if (historialParam && !history && hasRecords) {
+      toast.info("No encontramos ese valor. Puede que se haya eliminado.");
+      setHistorialParam("", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historialParam, history, hasRecords]);
 
   const reset = () => {
     runRef.current += 1;
