@@ -173,6 +173,9 @@ export default function ReportEditor() {
   // cerrar la pestaña con cambios sin guardar, sin depender de un flag
   // "dirty" que haya que mantener sincronizado a mano en cada handler.
   const savedSnapshotRef = useRef<string>("");
+  // Hay cambios sin guardar solo si el reporte llegó a cargarse (snapshot no vacío): una pantalla en error o sin cargar no los tiene.
+  const hasUnsavedChanges = (n: string, sec: unknown) =>
+    savedSnapshotRef.current !== "" && JSON.stringify({ name: n, sections: sec }) !== savedSnapshotRef.current;
   // Versiones (contrato 2026-10): la última publicada, si el borrador cambió
   // después, y el updated_at que se manda en cada guardado para detectar 409.
   const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
@@ -358,7 +361,7 @@ export default function ReportEditor() {
   useEffect(() => {
     if (!is_owner) return;
     const handler = (e: BeforeUnloadEvent) => {
-      if (JSON.stringify({ name, sections }) === savedSnapshotRef.current) return;
+      if (!hasUnsavedChanges(name, sections)) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -513,7 +516,7 @@ export default function ReportEditor() {
 
   // Cambios respecto de la última versión guardada. Se recalcula en cada render
   // porque name/sections son estado; el snapshot es una ref.
-  const isDirty = JSON.stringify({ name, sections }) !== savedSnapshotRef.current;
+  const isDirty = hasUnsavedChanges(name, sections);
 
   const handleExportPdf = async () => {
     if (!reportId) return;
@@ -531,11 +534,11 @@ export default function ReportEditor() {
     // esperas de red el navegador ya no la deja abrir (pop-up bloqueado).
     const pdfWindow = window.open("", "_blank");
     if (pdfWindow) pdfWindow.opener = null;
-    if (JSON.stringify({ name, sections }) !== savedSnapshotRef.current) {
+    if (hasUnsavedChanges(name, sections)) {
       // Con cambios sin guardar se guarda primero: el PDF sale de lo que se ve.
       // Si el guardado falla (save avisa con su propio toast), no se exporta.
       await save();
-      if (JSON.stringify({ name, sections }) !== savedSnapshotRef.current) {
+      if (hasUnsavedChanges(name, sections)) {
         pdfWindow?.close();
         return;
       }
@@ -669,7 +672,7 @@ export default function ReportEditor() {
   const publish = async () => {
     if (!reportId) return;
     // El snapshot sale del borrador guardado: si hay cambios sin guardar, no publicamos.
-    if (JSON.stringify({ name, sections }) !== savedSnapshotRef.current) {
+    if (hasUnsavedChanges(name, sections)) {
       toast.error("Guardá los cambios antes de publicar.");
       return;
     }

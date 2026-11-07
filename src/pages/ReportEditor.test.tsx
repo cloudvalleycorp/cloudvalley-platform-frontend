@@ -121,6 +121,24 @@ describe("ReportEditor: errores de carga", () => {
     expect(screen.queryByText("No se encontró el reporte.")).not.toBeInTheDocument();
   });
 
+  it("una pantalla en error no lanza el aviso del navegador al salir (nada sin guardar)", async () => {
+    mockFetch({ report: () => json({}, 500) });
+    renderPage();
+    await screen.findByRole("alert");
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+
+  it("con el reporte cargado y sin cambios tampoco avisa", async () => {
+    mockFetch();
+    renderPage();
+    await screen.findByLabelText("Adquisición");
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+
   it("Reintentar vuelve a pedir el reporte y lo muestra", async () => {
     let n = 0;
     mockFetch({ report: () => (++n === 1 ? json({}, 500) : json(REPORT)) });
