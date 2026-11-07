@@ -1,0 +1,34 @@
+// Título del documento por pantalla (regla 10 de accesibilidad de la navegación).
+const TITLES: [RegExp, string][] = [
+  [/^\/$/, "Inicio"],
+  [/^\/login/, "Ingresar"],
+  [/^\/onboarding/, "Bienvenida"],
+  [/^\/invitations/, "Invitación"],
+  [/^\/dashboard/, "Dashboard"],
+  [/^\/roadmap/, "Roadmap"],
+  [/^\/metrics/, "Métricas"],
+  [/^\/growth-tracker\/sheets/, "Fuentes"],
+  [/^\/reporting\/[^/]+/, "Reporte"],
+  [/^\/reporting/, "Reporting"],
+  [/^\/data-room/, "Data Room"],
+  [/^\/settings|^\/account/, "Ajustes"],
+  [/^\/conexiones/, "Conexiones"],
+  [/^\/admin\/startup/, "Admin: startup"],
+  [/^\/admin\/companies/, "Admin: empresas"],
+  [/^\/admin\/users/, "Admin: usuarios"],
+  [/^\/admin\/funds/, "Admin: fondos"],
+  [/^\/admin\/financial-data/, "Admin: datos financieros"],
+  [/^\/admin\/roadmap/, "Admin: roadmap"],
+  [/^\/admin\/connections/, "Admin: conexiones"],
+  [/^\/admin/, "Admin"],
+  [/^\/overview/, "Overview"],
+  [/^\/portfolio/, "Portfolio"],
+  [/^\/companies\//, "Empresa"],
+  [/^\/tasks/, "Tareas"],
+  [/^\/requisitos/, "Requisitos"],
+];
+
+export function titleForPath(pathname: string): string {
+  const hit = TITLES.find(([re]) => re.test(pathname));
+  return hit ? `${hit[1]} | CloudValley` : "No encontrada | CloudValley";
+}
