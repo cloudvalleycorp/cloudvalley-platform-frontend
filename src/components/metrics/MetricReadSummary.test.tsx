@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MetricReadSummary } from "@/components/metrics/MetricReadSummary";
 import type { MetricDef } from "@/lib/metrics";
@@ -46,5 +46,12 @@ describe("MetricReadSummary", () => {
     expect(document.body.textContent).toMatch(/÷ 2/);
     expect(document.body.textContent).not.toMatch(/m-ventas|_/);
     expect(screen.queryByText("Dónde se usa")).toBeNull();
+  });
+
+  it("abrir el resumen con usos repetidos no emite avisos de claves duplicadas", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<MetricReadSummary metric={ventas} allMetrics={[ventas, margen, margen]} fundRequired={[req, req]} />);
+    expect(err).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 });

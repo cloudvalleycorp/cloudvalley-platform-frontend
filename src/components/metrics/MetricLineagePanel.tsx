@@ -161,8 +161,8 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
         <div className="text-sm">
           <p className="mb-1">Este cálculo combina datos de {clientSources.length} fuentes:</p>
           <ul className="space-y-1">
-            {clientSources.map((s) => (
-              <li key={s.connectionId}>
+            {clientSources.map((s, i) => (
+              <li key={`${s.connectionId}-${i}`}>
                 <a href={sourceSettingsPath("sheet", s.connectionId) ?? undefined} className="underline underline-offset-2">
                   {s.connectionLabel}
                 </a>

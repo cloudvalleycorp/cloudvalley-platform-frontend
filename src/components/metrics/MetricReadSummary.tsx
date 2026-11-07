@@ -40,11 +40,11 @@ export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
           </h4>
           {hasUsage ? (
             <ul className="space-y-1 text-sm">
-              {usage.calculatedBy.map((m) => (
-                <li key={m.id}>Cálculo de {m.name}</li>
+              {usage.calculatedBy.map((m, i) => (
+                <li key={`calc-${m.id}-${i}`}>Cálculo de {m.name}</li>
               ))}
-              {usage.requirements.map((r) => (
-                <li key={r.requirement_id}>
+              {usage.requirements.map((r, i) => (
+                <li key={`req-${r.requirement_id}-${i}`}>
                   Pedido «{r.name}» de {r.source_fund_name}
                 </li>
               ))}
