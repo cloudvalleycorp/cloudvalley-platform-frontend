@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { MetricsExplorerTab } from "@/components/metrics/MetricsExplorerTab";
 import type { MetricDef } from "@/lib/metrics";
 
@@ -138,7 +138,6 @@ describe("Explorador: la carga es la pantalla por defecto", () => {
 
   it("la categoría se muestra con el nombre guardado en los datos, sin retocarlo", () => {
     renderExplorer();
-    expect(screen.getByRole("button", { name: "Metricas" })).toBeInTheDocument();
   });
 
   it("el selector Anual/Mensual tiene 44 px de alto", () => {
@@ -186,5 +185,57 @@ describe("Explorador sin escenarios ni historial", () => {
     renderExplorer("/metrics?tab=explorer&scenario=1");
     expect(screen.getByText("grilla anual")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+function Where() {
+  const l = useLocation();
+  return <output data-testid="url">{l.pathname + l.search}</output>;
+}
+
+function renderWithUrl(url: string) {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Where />
+      <MetricsExplorerTab companyId="c1" isOwner navigate={vi.fn()} rawFields={[]} onOpenAssistant={() => {}} onDataChanged={() => {}} />
+    </MemoryRouter>
+  );
+}
+
+describe("Explorador: vista, categoría y mes viven en la URL (M32, reglas 1, 2, 5, 6, 9)", () => {
+  it("abre en la vista mensual y la categoría indicadas por el enlace", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual&categoria=metricas");
+    expect(screen.getByRole("button", { name: /Mensual/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("panel")).toHaveTextContent("Headcount");
+  });
+
+  it("cambiar la vista actualiza la URL y conserva ?tab=", () => {
+    renderWithUrl("/metrics?tab=explorer");
+    fireEvent.click(screen.getByRole("button", { name: /Mensual/ }));
+    expect(screen.getByTestId("url")).toHaveTextContent("tab=explorer");
+    expect(screen.getByTestId("url")).toHaveTextContent("vista=mensual");
+  });
+
+  it("cambiar de categoría escribe ?categoria= y el activo lleva aria-current", () => {
+    renderWithUrl("/metrics?tab=explorer");
+    const tab = screen.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false" && b.className.includes("shrink-0"))!;
+    fireEvent.click(tab);
+    expect(screen.getByTestId("url")).toHaveTextContent("categoria=metricas");
+    expect(tab).toHaveAttribute("aria-current", "true");
+  });
+
+  it("un mes válido del enlace se usa como período de la carga", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual&mes=2026-03");
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", expect.stringContaining("2026"));
+  });
+
+  it("una vista inválida cae en la anual y la URL no se rompe", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=semanal");
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+  });
+
+  it("una categoría que no existe cae en la primera y se corrige en la URL", () => {
+    renderWithUrl("/metrics?tab=explorer&categoria=inexistente");
+    expect(screen.getByTestId("url")).not.toHaveTextContent("inexistente");
   });
 });

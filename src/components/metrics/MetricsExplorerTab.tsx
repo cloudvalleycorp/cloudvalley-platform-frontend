@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams, type NavigateFunction } from "react-router-dom";
+import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { InputsPanel } from "@/components/metrics/InputsPanel";
 import { CalculatedMetricsGrid } from "@/components/metrics/CalculatedMetricsGrid";
 import { MetricInfoSheet, type MetricHistoryPoint } from "@/components/metrics/MetricInfoSheet";
@@ -70,15 +71,42 @@ type Props = {
 // comportamiento ya verificado de Explorador, marcado como el de mayor
 // riesgo de regresión en el plan.
 export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
-  const [activeCat, setActiveCat] = useState("revenue");
-  const [view, setView] = useState<ViewMode>(() => {
-    const stored = (typeof window !== "undefined" && localStorage.getItem(VIEW_KEY)) as ViewMode | null;
-    return stored === "monthly" ? "monthly" : "annual";
-  });
+  // Vista, categoría y período viven en la URL (?vista=anual|mensual, ?categoria=, ?mes=YYYY-MM, ?anio=YYYY):
+  // se puede compartir el enlace y recargar sin perder el lugar. Vista y categoría hacen push; mes y año, replace.
+  // Sin ?vista=, la última vista elegida (localStorage) es solo el valor por defecto.
+  const storedView = (typeof window !== "undefined" && localStorage.getItem(VIEW_KEY)) as ViewMode | null;
+  const [vistaParam, setVistaParam, { invalid: vistaInvalida }] = useUrlState<"anual" | "mensual">(
+    "vista",
+    storedView === "monthly" ? "mensual" : "anual",
+    { allowed: ["anual", "mensual"] },
+  );
+  const view: ViewMode = vistaParam === "mensual" ? "monthly" : "annual";
+  const setView = (v: ViewMode) => setVistaParam(v === "monthly" ? "mensual" : "anual");
+  const [categoriaParam, setCategoriaParam] = useUrlState<string>("categoria", "revenue");
+  const activeCat = categoriaParam;
+  const setActiveCat = (c: string) => setCategoriaParam(c);
+  const patchUrl = useUrlPatch();
+  const [mesParam, , { invalid: mesInvalido }] = useUrlState<string>("mes", "");
+  const [anioParam, , { invalid: anioInvalido }] = useUrlState<string>("anio", "");
+  // Regla 9: un valor inválido muestra el por defecto con un aviso concreto.
+  useEffect(() => {
+    if (vistaInvalida) toast.info(`No reconocemos la vista "${vistaInvalida}". Mostramos la vista ${view === "monthly" ? "mensual" : "anual"}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vistaInvalida]);
+  useEffect(() => {
+    if (mesInvalido) toast.info(`No reconocemos el mes "${mesInvalido}". Mostramos el mes actual.`);
+    if (anioInvalido) toast.info(`No reconocemos el año "${anioInvalido}". Mostramos el año actual.`);
+  }, [mesInvalido, anioInvalido]);
+  const mesValido = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesParam);
+  const period = mesValido
+    ? { month: Number(mesParam.slice(5)), year: Number(mesParam.slice(0, 4)) }
+    : { month: now.getMonth() + 1, year: now.getFullYear() };
+  const year = /^\d{4}$/.test(anioParam) ? Number(anioParam) : now.getFullYear();
+  const setPeriod = (p: { month: number; year: number }) =>
+    patchUrl({ mes: `${p.year}-${String(p.month).padStart(2, "0")}` }, { replace: true });
+  const setYear = (y: number) => patchUrl({ anio: String(y) }, { replace: true });
   const [pageMode, setPageMode] = useState<PageMode>("data");
   const [creatingNew, setCreatingNew] = useState(false);
-  const [year, setYear] = useState(now.getFullYear());
-  const [period, setPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
   const [openInfo, setOpenInfo] = useState<MetricDef | null>(null);
   const [fulfillingRequirement, setFulfillingRequirement] = useState<import("@/lib/metricRequirements").FundRequiredMetricRow | null>(null);
 
@@ -150,15 +178,19 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     setPageMode("data");
     // ?period=YYYY-MM (desde el reporte): la carga se abre en ese mes. Un valor inválido se ignora.
     const periodParam = searchParams.get("period");
+    let periodPatch: Record<string, string> = {};
     if (periodParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodParam)) {
       const [py, pm] = periodParam.split("-").map(Number);
-      setPeriod({ month: pm, year: py });
-      setYear(py);
+      periodPatch = { mes: periodParam, anio: String(py) };
+      void pm;
     }
-    if (target) goToInputRow(target);
+    // La vista y la categoría se escriben en la misma actualización de la URL (no se pisan con la de abajo).
+    const handoff: Record<string, string> = target ? { vista: "mensual", categoria: target.category } : {};
+    if (target) setRowToFocus(target.id);
     const next = new URLSearchParams(searchParams);
     next.delete("load");
     next.delete("period");
+    for (const [k, v] of Object.entries({ ...periodPatch, ...handoff })) next.set(k, v);
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, financial.loading, financial.metrics]);
@@ -184,6 +216,16 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
       .sort((a, b) => a[1] - b[1])
       .map(([id]) => ({ id, label: labelForCategory(id) }));
   }, [financial.metrics]);
+
+  useEffect(() => {
+    if (financial.loading || financialCategoryTabs.length === 0) return;
+    if (!financialCategoryTabs.some((c) => c.id === categoriaParam)) {
+      const fallback = financialCategoryTabs[0];
+      if (categoriaParam !== "revenue") toast.info(`No encontramos la categoría "${categoriaParam}". Mostramos ${fallback.label}.`);
+      setCategoriaParam(fallback.id, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [financial.loading, financialCategoryTabs, categoriaParam]);
 
   const inputKeySuggestions = useMemo(() => {
     const keys = new Set<string>(RAW_INPUT_KEYS);
@@ -377,6 +419,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                 key={c.id}
                 onClick={() => setActiveCat(c.id)}
                 aria-pressed={activeCat === c.id}
+                aria-current={activeCat === c.id ? "true" : undefined}
                 className={cn(
                   "px-3 min-h-11 sm:min-h-0 sm:py-2 text-sm rounded-md transition-all duration-150 shrink-0 whitespace-nowrap",
                   activeCat === c.id
