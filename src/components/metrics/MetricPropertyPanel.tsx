@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Link2, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
@@ -134,8 +135,11 @@ export function MetricPropertyPanel({
   // actual no es representable como lista simple, ver flattenSimpleSources.
   const simpleLeaves = useMemo(() => flattenSimpleSources(draft.query), [draft.query]);
   const [advancedMode, setAdvancedMode] = useState(false);
+  // 'Opciones avanzadas' (Tipo, Consulta, Configuración) arranca cerrado: lo primero es nombre, descripción, unidad y valor.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   useEffect(() => {
     setAdvancedMode(false);
+    setAdvancedOpen(false);
   }, [metric?.id, creating]);
 
   // Categoría y Unidad son listas cerradas con "Crear nueva": un texto libre creaba una categoría o una
@@ -310,20 +314,6 @@ export function MetricPropertyPanel({
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="tipo">
-                <AccordionTrigger>Tipo</AccordionTrigger>
-                <AccordionContent className="space-y-4">
-                  {typeFields.map((f) => (
-                    <PropertyField
-                      key={f.key}
-                      field={f}
-                      value={draft[f.key as keyof Draft] as string}
-                      onChange={setField}
-                    />
-                  ))}
-                </AccordionContent>
-              </AccordionItem>
-
               {draft.metric_type === "input" && (
                 <AccordionItem value="fuente">
                   <AccordionTrigger>Fuente de datos</AccordionTrigger>
@@ -344,7 +334,10 @@ export function MetricPropertyPanel({
                             variant="outline"
                             size="sm"
                             className="mt-2"
-                            onClick={() => setField("metric_type", "calculated")}
+                            onClick={() => {
+                              setField("metric_type", "calculated");
+                              setAdvancedOpen(true);
+                            }}
                           >
                             Cambiar a Calculada y elegir la fuente
                           </Button>
@@ -360,6 +353,29 @@ export function MetricPropertyPanel({
                   </AccordionContent>
                 </AccordionItem>
               )}
+
+            </Accordion>
+
+            <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="mt-4">
+              <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between text-left text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Opciones avanzadas
+                <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform", advancedOpen && "rotate-180")} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <Accordion key={metric?.id ?? "new"} type="multiple" defaultValue={["tipo"]}>
+              <AccordionItem value="tipo">
+                <AccordionTrigger>Tipo</AccordionTrigger>
+                <AccordionContent className="space-y-4">
+                  {typeFields.map((f) => (
+                    <PropertyField
+                      key={f.key}
+                      field={f}
+                      value={draft[f.key as keyof Draft] as string}
+                      onChange={setField}
+                    />
+                  ))}
+                </AccordionContent>
+              </AccordionItem>
 
               {draft.metric_type === "calculated" && (
                 <AccordionItem value="formula">
@@ -427,7 +443,25 @@ export function MetricPropertyPanel({
                   </AccordionContent>
                 </AccordionItem>
               )}
-            </Accordion>
+                </Accordion>
+              </CollapsibleContent>
+            </Collapsible>
+
+            {metric && (
+              <div className="mt-6 border-t border-border pt-4 pb-6">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="min-h-11 text-destructive-dark hover:text-destructive-dark"
+                  onClick={() => {
+                    setDeleteRecordsToo(false);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  <Trash2 size={13} className="mr-1.5" aria-hidden="true" /> Eliminar métrica
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="px-4 sm:px-6 py-4 border-t border-border shrink-0">
@@ -437,20 +471,6 @@ export function MetricPropertyPanel({
               onSubmit={handleSave}
               submitLabel={creating ? "Agregar" : "Guardar"}
               busy={saving}
-              extra={
-                metric && (
-                  <Button
-                    variant="ghost"
-                    className="text-destructive-dark hover:text-destructive-dark"
-                    onClick={() => {
-                      setDeleteRecordsToo(false);
-                      setConfirmDelete(true);
-                    }}
-                  >
-                    <Trash2 size={13} className="mr-1.5" aria-hidden="true" /> Eliminar
-                  </Button>
-                )
-              }
             />
           </div>
         </SheetContent>
