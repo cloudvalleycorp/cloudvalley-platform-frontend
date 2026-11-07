@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -119,8 +120,7 @@ export default function Roadmap() {
   // mismo patrón de guard).
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (role === "investor") return <Navigate to="/overview" replace />;
-  if (role !== "user") return <Navigate to="/admin" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   return (
     <AppLayout>

@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -93,7 +94,7 @@ export default function AdminConnections() {
   const pendingCount = connections.filter((c) => c.status === "pending").length;
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   return (
     <AppLayout>

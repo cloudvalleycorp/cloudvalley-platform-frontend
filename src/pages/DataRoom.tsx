@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -135,7 +136,7 @@ export default function DataRoom() {
   // (company_id es null para ese rol, quedan deshabilitados solos). Cero
   // cambios al resto de este archivo, 100% experiencia del founder.
   if (role === "investor") return <InvestorDataRoom />;
-  if (role !== "user") return <Navigate to="/dashboard" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   const copyLink = () => {
     navigator.clipboard.writeText(window.location.href);

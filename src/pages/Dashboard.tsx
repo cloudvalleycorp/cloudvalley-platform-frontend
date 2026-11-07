@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -152,8 +153,7 @@ export default function Dashboard() {
   if (authLoading) return <LoadingState variant="fullScreen" />;
   // Sin sesión se va a login, nunca se rebota entre rutas.
   if (!user) return <LoginRedirect />;
-  if (role === "investor") return <Navigate to="/overview" replace />;
-  if (role !== "user") return <Navigate to="/admin" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   // role="user" sin company asignada: flujo "sin empresa" o banner persistente.
   if (role === "user" && !company_id) {

@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { Link, Navigate } from "react-router-dom";
 import { activityLinkTarget } from "@/lib/adminActivityLink";
 import { useQuery } from "@tanstack/react-query";
@@ -123,7 +124,7 @@ export default function Admin() {
   };
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   return (
     <AppLayout>

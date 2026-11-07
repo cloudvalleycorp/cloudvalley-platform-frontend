@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -337,7 +338,7 @@ export default function AdminFinancialData() {
   };
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   const visibleCompanies = companyFilter === "all" ? companies : companies.filter((c) => c.company_id === companyFilter);
 

@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -175,7 +176,7 @@ export default function AdminStartup() {
   };
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   return (
     <AppLayout>

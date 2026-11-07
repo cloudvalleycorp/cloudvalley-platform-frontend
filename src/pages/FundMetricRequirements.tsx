@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -97,7 +98,7 @@ export default function FundMetricRequirements() {
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
+  if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
 
   if (!fund_id) {
     if (!dismissed || reopen) {

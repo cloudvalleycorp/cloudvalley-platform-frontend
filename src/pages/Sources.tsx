@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -195,8 +196,7 @@ export default function Sources() {
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (role === "investor") return <Navigate to="/overview" replace />;
-  if (role !== "user") return <Navigate to="/admin" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
   if (!company_id) return <Navigate to="/dashboard" replace />;
 
   const reviewTarget = s.targets.find((t) => t.target_id === reviewId) ?? null;

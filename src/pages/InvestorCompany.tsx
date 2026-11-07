@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
@@ -366,7 +367,7 @@ export default function InvestorCompany() {
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (!isOrgViewer) return <Navigate to="/dashboard" replace />;
+  if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
 
   const idx = portfolio_company_ids.findIndex((id) => id === company_id);
   const name = idx >= 0 ? portfolio_company_names[idx] : null;

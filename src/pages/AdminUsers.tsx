@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -382,7 +383,7 @@ export default function AdminUsers() {
   const remove = () => removeMutation.mutate();
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   return (
     <AppLayout>

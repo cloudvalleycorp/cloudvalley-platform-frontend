@@ -1,3 +1,4 @@
+import { WrongRoleContent } from "@/components/WrongRoleContent";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { ReactNode, useEffect, useState } from "react";
 import { Navigate, useNavigate, useLocation, Link, matchPath } from "react-router-dom";
@@ -172,32 +173,20 @@ export function AppLayout({ children }: { children: ReactNode }) {
     setMountedTheme(true);
   }, []);
 
-  useEffect(() => {
-    // Los inversores viven en modo lectura dentro de estas pantallas, pero
-    // igual necesitan poder editar su perfil (/account) y la configuración
-    // de su fondo (/settings) — no solo navegar el portfolio. /reporting y
-    // /data-room son las mismas rutas del founder, role-branched
-    // internamente (ver Reporting.tsx/DataRoom.tsx) — no hacen falta acá
-    // como excepción, ya las cubre startsWith implícito... salvo que si
-    // están explícitas es más legible, así que se listan igual.
-    const allowedForOrgViewer =
-      location.pathname.startsWith("/overview") ||
-      location.pathname.startsWith("/portfolio") ||
-      location.pathname.startsWith("/companies") ||
-      location.pathname.startsWith("/reporting") ||
-      location.pathname.startsWith("/data-room") ||
-      location.pathname.startsWith("/tasks") ||
-      location.pathname === "/account" ||
-      location.pathname === "/settings" ||
-      location.pathname === "/conexiones" ||
-      location.pathname === "/requisitos" ||
-      location.pathname === "/analiticas"; // ruta vieja, redirige sola (ver App.tsx)
-    if (!authLoading && user && isOrgViewer && !allowedForOrgViewer) {
-      navigate("/overview", { replace: true });
-    }
-    // Los usuarios sin company_id ahora ven la pantalla "sin empresa" dentro del
-    // Dashboard en lugar de ser redirigidos al onboarding público.
-  }, [authLoading, user, isOrgViewer, location.pathname, navigate]);
+  // Un fondo en una pantalla de startup no se redirige en silencio: se explica (regla 8).
+  const allowedForOrgViewer =
+    location.pathname.startsWith("/overview") ||
+    location.pathname.startsWith("/portfolio") ||
+    location.pathname.startsWith("/companies") ||
+    location.pathname.startsWith("/reporting") ||
+    location.pathname.startsWith("/data-room") ||
+    location.pathname.startsWith("/tasks") ||
+    location.pathname === "/account" ||
+    location.pathname === "/settings" ||
+    location.pathname === "/conexiones" ||
+    location.pathname === "/requisitos" ||
+    location.pathname === "/analiticas"; // ruta vieja, redirige sola (ver App.tsx)
+  const blockedForOrgViewer = !authLoading && !!user && isOrgViewer && !allowedForOrgViewer;
 
   if (authLoading) {
     return <LoadingState variant="fullScreen" />;
@@ -337,7 +326,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </DropdownMenu>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{children}</main>
+          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area="startup" /> : children}</main>
         </div>
       </div>
 

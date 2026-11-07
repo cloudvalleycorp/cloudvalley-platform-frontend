@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -242,7 +243,7 @@ export default function Reporting() {
   // arriba (rules-of-hooks) — cero cambios al resto de este archivo, que
   // sigue siendo 100% la experiencia del founder.
   if (role === "investor") return <InvestorReporting />;
-  if (role !== "user") return <Navigate to="/dashboard" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   if (!company_id) {
     if (!dismissed || reopen) {

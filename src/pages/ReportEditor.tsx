@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -865,7 +866,7 @@ export default function ReportEditor() {
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (role !== "user") return <Navigate to="/dashboard" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
   if (!company_id) return <Navigate to="/reporting" replace />;
 
   return (

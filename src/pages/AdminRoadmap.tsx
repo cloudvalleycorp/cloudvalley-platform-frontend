@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -133,7 +134,7 @@ export default function AdminRoadmap() {
   const [busy, setBusy] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   const openNewPillar = () => setPillarDialog({ editing: null, draft: emptyPillarDraft(pillars.length) });
   const openEditPillar = (p: CatalogPillar) =>

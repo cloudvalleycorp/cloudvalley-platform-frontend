@@ -1,3 +1,4 @@
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -65,8 +66,7 @@ export default function Metrics() {
   // solo Dashboard/Roadmap/Metrics lo tenían faltante.
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
-  if (role === "investor") return <Navigate to="/overview" replace />;
-  if (role !== "user") return <Navigate to="/admin" replace />;
+  if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   // Fuentes y Salud de datos solo existen si hay planillas conectadas; sin ellas se muestra el Explorador (valor por defecto)
   // con un aviso explícito, sin redirección muda ni pantalla en blanco.
