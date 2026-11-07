@@ -139,6 +139,9 @@ export default function Reporting() {
   const estado: EstadoFiltro = ESTADO_FILTROS.some((o) => o.value === rawEstado)
     ? (rawEstado as EstadoFiltro)
     : "todos";
+  useEffect(() => {
+    if (rawEstado && !ESTADO_FILTROS.some((o) => o.value === rawEstado)) toast.info(`No reconocemos el filtro "${rawEstado}". Mostramos todos los reportes.`);
+  }, [rawEstado]);
   const filtering = query.trim() !== "" || estado !== "todos";
 
   const updateParams = (patch: Record<string, string | null>) => {

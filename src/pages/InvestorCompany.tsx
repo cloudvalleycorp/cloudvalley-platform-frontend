@@ -117,8 +117,13 @@ export default function InvestorCompany() {
     // de tab a mano no tiene sentido arrastrarlos.
     next.delete("report");
     next.delete("doc");
-    setSearchParams(next, { replace: true });
+    // Cambiar de pestaña agrega una entrada al historial (push): Atrás vuelve a la pestaña anterior.
+    setSearchParams(next);
   };
+  const rawTab = searchParams.get("tab");
+  useEffect(() => {
+    if (rawTab && !TABS.some((t) => t.key === rawTab)) toast.info(`No reconocemos la pestaña "${rawTab}". Mostramos el resumen.`);
+  }, [rawTab]);
   const deepLinkReportId = searchParams.get("report");
   const deepLinkDocId = searchParams.get("doc");
 
@@ -420,6 +425,7 @@ export default function InvestorCompany() {
                     key={t.key}
                     type="button"
                     onClick={() => setTab(t.key)}
+                    aria-current={tab === t.key ? "page" : undefined}
                     className={cn(
                       "px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors",
                       tab === t.key
