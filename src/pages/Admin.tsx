@@ -1,4 +1,5 @@
 import { Link, Navigate } from "react-router-dom";
+import { activityLinkTarget } from "@/lib/adminActivityLink";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -219,18 +220,26 @@ export default function Admin() {
               <p className="text-sm text-muted-foreground">Sin actividad reciente.</p>
             ) : (
               <div className="space-y-1">
-                {activity.map((e) => (
-                  <Link
-                    key={e.event_id}
-                    to={e.org_type === "fund" ? `/admin/funds/${e.org_id}` : `/admin/startup/${e.org_id}`}
-                    className="w-full flex items-center justify-between gap-2 py-1.5 text-sm hover:underline"
-                  >
-                    <span className="truncate">{e.summary}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
-                    </span>
-                  </Link>
-                ))}
+                {activity.map((e) => {
+                  const target = activityLinkTarget(e);
+                  const content = (
+                    <>
+                      <span className="truncate">{e.summary}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
+                      </span>
+                    </>
+                  );
+                  return target ? (
+                    <Link key={e.event_id} to={target} className="w-full flex items-center justify-between gap-2 py-1.5 text-sm hover:underline">
+                      {content}
+                    </Link>
+                  ) : (
+                    <div key={e.event_id} className="w-full flex items-center justify-between gap-2 py-1.5 text-sm">
+                      {content}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </SectionCard>
