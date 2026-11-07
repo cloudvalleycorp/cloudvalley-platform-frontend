@@ -93,3 +93,28 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("DataRoom: Compartir link y la miga", () => {
+  beforeEach(() => {
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+  });
+
+  it("sin documentos, Compartir link está deshabilitado y dice por qué", () => {
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    renderPage();
+    expect(screen.getByRole("button", { name: /Compartir link/ })).toBeDisabled();
+    expect(screen.getByText("Subí un documento para poder compartir el link.")).toBeInTheDocument();
+  });
+
+  it("con documentos, Compartir link está habilitado", () => {
+    state.docs = { documents: [{ id: "d1", name: "Deck", folder_id: null, uploaded: true }], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    renderPage();
+    expect(screen.getByRole("button", { name: /Compartir link/ })).toBeEnabled();
+  });
+
+  it("en la raíz, la miga 'Data Room' no es un botón", () => {
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    renderPage();
+    expect(screen.queryByRole("button", { name: "Data Room" })).not.toBeInTheDocument();
+  });
+});

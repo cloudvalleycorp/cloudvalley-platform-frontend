@@ -198,9 +198,21 @@ export default function DataRoom() {
                 </div>
               )}
               {tab === "explore" && (
-                <Button variant="outline" onClick={copyLink}>
-                  <Link2 size={14} strokeWidth={1.5} className="mr-2" /> Compartir link
-                </Button>
+                <>
+                  {!loading && !loadFailed && documents.length === 0 && (
+                    <span id="compartir-link-ayuda" className="text-xs text-muted-foreground">
+                      Subí un documento para poder compartir el link.
+                    </span>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={copyLink}
+                    disabled={loading || documents.length === 0}
+                    aria-describedby={documents.length === 0 ? "compartir-link-ayuda" : undefined}
+                  >
+                    <Link2 size={14} strokeWidth={1.5} className="mr-2" /> Compartir link
+                  </Button>
+                </>
               )}
             </div>
           }
@@ -212,12 +224,19 @@ export default function DataRoom() {
         <>
         {/* Breadcrumbs */}
         <div className="flex items-center gap-1.5 text-sm mb-6 flex-wrap">
-          <button
-            onClick={() => setCurrent(null)}
-            className={`inline-flex min-h-[1.5rem] items-center ${current === null ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            Data Room
-          </button>
+          {current === null ? (
+            // Ya estás en la raíz: no es un botón, no haría nada.
+            <span aria-current="page" className="inline-flex min-h-[1.5rem] items-center font-medium text-foreground">
+              Data Room
+            </span>
+          ) : (
+            <button
+              onClick={() => setCurrent(null)}
+              className="inline-flex min-h-[1.5rem] items-center text-muted-foreground hover:text-foreground"
+            >
+              Data Room
+            </button>
+          )}
           {current === UNCATEGORIZED && (
             <>
               <ChevronRight size={13} strokeWidth={1.5} className="text-tertiary" />
