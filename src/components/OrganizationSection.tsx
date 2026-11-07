@@ -53,6 +53,8 @@ export function OrganizationSection() {
   const [removeTarget, setRemoveTarget] = useState<OrgMember | null>(null);
   const [removing, setRemoving] = useState(false);
   const [ownerBusyId, setOwnerBusyId] = useState<string | null>(null);
+  // Hacer o quitar dueño cambia permisos al instante: se confirma antes de enviar.
+  const [ownerTarget, setOwnerTarget] = useState<{ member: OrgMember; next: boolean } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -310,7 +312,7 @@ export function OrganizationSection() {
                         variant="ghost"
                         className="shrink-0 text-muted-foreground hover:text-foreground"
                         disabled={ownerBusyId === m.user_id}
-                        onClick={() => toggleOwner(m, !m.is_owner)}
+                        onClick={() => setOwnerTarget({ member: m, next: !m.is_owner })}
                         title={m.is_owner ? "Quitar dueño" : "Hacer dueño"}
                         aria-label={m.is_owner ? "Quitar dueño" : "Hacer dueño"}
                       >
@@ -348,6 +350,25 @@ export function OrganizationSection() {
           </ul>
         )}
       </div>
+
+      <ConfirmationDialog
+        open={!!ownerTarget}
+        onOpenChange={(open) => !open && setOwnerTarget(null)}
+        title={ownerTarget?.next ? "Hacer dueño" : "Quitar dueño"}
+        description={
+          ownerTarget?.next
+            ? `¿Hacer dueño a ${ownerTarget.member.full_name || ownerTarget.member.email}? Va a poder publicar, compartir y cambiar la privacidad.`
+            : `¿Quitar a ${ownerTarget?.member.full_name || ownerTarget?.member.email} como dueño? Ya no va a poder publicar, compartir ni cambiar la privacidad.`
+        }
+        confirmLabel={ownerTarget?.next ? "Hacer dueño" : "Quitar dueño"}
+        busy={ownerBusyId !== null}
+        onConfirm={async () => {
+          if (!ownerTarget) return;
+          const { member, next } = ownerTarget;
+          await toggleOwner(member, next);
+          setOwnerTarget(null);
+        }}
+      />
 
       <ConfirmationDialog
         open={!!removeTarget}

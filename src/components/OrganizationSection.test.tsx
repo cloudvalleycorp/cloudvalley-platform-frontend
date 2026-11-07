@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { OrganizationSection } from "./OrganizationSection";
 
@@ -110,5 +110,31 @@ describe("OrganizationSection", () => {
     expect(within(fundadora).queryByText("Miembro")).not.toBeInTheDocument();
     expect(within(await row("Miembra")).getByText("Miembro")).toBeInTheDocument();
     expect(within(await row("Inversora")).getByText("Inversor")).toBeInTheDocument();
+  });
+
+  it("Hacer dueño pide confirmación y cancelar no envía nada", async () => {
+    renderIt();
+    await screen.findByText("Ana");
+    fireEvent.click(screen.getByRole("button", { name: "Hacer dueño" }));
+    expect(screen.getByText("¿Hacer dueño a Ana? Va a poder publicar, compartir y cambiar la privacidad.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")).toBe(false);
+  });
+
+  it("confirmar Hacer dueño envía el cambio", async () => {
+    renderIt();
+    await screen.findByText("Ana");
+    fireEvent.click(screen.getByRole("button", { name: "Hacer dueño" }));
+    const dialog = screen.getByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hacer dueño" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")).toBe(true));
+  });
+
+  it("Quitar dueño también pide confirmación", async () => {
+    renderIt();
+    await screen.findByText("Mario");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar dueño" }));
+    expect(screen.getByText(/¿Quitar a Mario como dueño\?/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")).toBe(false);
   });
 });
