@@ -215,7 +215,7 @@ export function AnnualGrid({
       const multi = valuesByCurrency[period]?.[key];
       if (multi && Object.keys(multi).length > 1) {
         const text = Object.entries(multi)
-          .map(([cur, n]) => `${cur} ${formatNumber(n, numberFormat)}`)
+          .map(([cur, n]) => (cur === "none" ? `${formatNumber(n, numberFormat)} sin moneda` : `${cur} ${formatNumber(n, numberFormat)}`))
           .join(" / ");
         return { display: text, pending: false, multi: true, annotated: true };
       }

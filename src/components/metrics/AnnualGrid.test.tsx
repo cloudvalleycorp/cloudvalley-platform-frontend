@@ -212,6 +212,13 @@ describe("AnnualGrid: moneda por valor", () => {
     expect(within(cacRow()).queryByRole("button", { name: /USD 100/ })).toBeNull();
   });
 
+  it("la moneda 'none' de un mes con varias se muestra como 'sin moneda', nunca el texto crudo", () => {
+    renderGrid(false, { valuesByCurrency: { "2026-03": { cac: { ARS: 1234.56, none: 10000 } } } });
+    const march = cells(cacRow())[2];
+    expect(march).toContain("sin moneda");
+    expect(march).not.toMatch(/none/);
+  });
+
   it("un valor cargado sin moneda en una fila con moneda lo dice", () => {
     renderGrid(false, { currencies: { "2026-02": { cac: null } } });
     expect(cells(cacRow())[1]).toBe("12.500 sin moneda");
