@@ -3,9 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import InvestorOverview from "@/pages/InvestorOverview";
 
+const auth = vi.hoisted(() => ({ role: "investor" as string }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, loading: false, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c" }),
+  useAuth: () => ({ user: { id: "u1" }, loading: false, role: auth.role, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c" }),
 }));
 vi.mock("@/hooks/useSegmentFilter", () => ({
   useSegmentFilter: () => ({ segments: [], selectedSegmentId: undefined, setSelectedSegmentId: vi.fn(), filteredCompanies: [{ id: "c1", name: "Acme" }] }),
@@ -51,5 +52,17 @@ describe("InvestorOverview: errores de tareas", () => {
     renderPage();
     expect(screen.getByText("Sin tareas pendientes.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: otro perfil", () => {
+  it("una startup ve por qué no es su pantalla, sin su correo, y un botón al Dashboard", () => {
+    auth.role = "user";
+    renderPage();
+    expect(screen.getByText("Esta pantalla es para fondos.")).toBeInTheDocument();
+    expect(screen.getByText("Tu startup empieza en el Dashboard.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ir al Dashboard" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("a@b.c");
+    auth.role = "investor";
   });
 });

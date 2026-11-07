@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -27,12 +28,14 @@ import { Compass, AlertTriangle, ListTodo, FileBarChart, Activity as ActivityIco
 // datos = atención) y tareas vencidas, ambos ya confirmados por backend —
 // nunca se inventa un número que no salga de un endpoint real.
 export default function InvestorOverview() {
-  const { user, loading, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return null;
+  // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
+  if (role && role !== "investor") return <WrongRoleScreen />;
 
   if (!fund_id) {
     if (!dismissed || reopen) {

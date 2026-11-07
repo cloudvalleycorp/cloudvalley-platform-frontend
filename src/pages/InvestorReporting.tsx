@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -20,12 +21,14 @@ import { FileBarChart } from "lucide-react";
 // contenido real de un reporte puntual; esta pantalla es la vista agregada
 // que lleva ahí.
 export default function InvestorReporting() {
-  const { user, loading, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return null;
+  // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
+  if (role && role !== "investor") return <WrongRoleScreen />;
 
   if (!fund_id) {
     if (!dismissed || reopen) {

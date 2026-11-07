@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -35,12 +36,14 @@ function taskHref(task: PortfolioTask): string {
 // esa pantalla muestra la misma lista filtrada a esa empresa (usePortfolioTasks
 // con company_ids=[id]), no una implementación separada.
 export default function InvestorTasks() {
-  const { user, loading, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return null;
+  // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
+  if (role && role !== "investor") return <WrongRoleScreen />;
 
   if (!fund_id) {
     if (!dismissed || reopen) {

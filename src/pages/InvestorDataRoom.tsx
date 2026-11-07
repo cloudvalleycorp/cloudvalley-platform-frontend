@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -29,12 +30,14 @@ import { FolderOpen, Folder, ChevronDown, ChevronRight, Plus } from "lucide-reac
 // ver decisión en el documento de diseño (sección "No incluido en esta
 // lista").
 export default function InvestorDataRoom() {
-  const { user, loading, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return null;
+  // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
+  if (role && role !== "investor") return <WrongRoleScreen />;
 
   if (!fund_id) {
     if (!dismissed || reopen) {
