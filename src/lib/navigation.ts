@@ -35,3 +35,19 @@ export function consumeNext(): string | null {
     return null;
   }
 }
+
+/** Params que son credenciales de invitación: nunca van a la analítica (regla 10). */
+export const SENSITIVE_URL_PARAMS = ["invite", "code", "token", "invitation_id"] as const;
+
+/** Quita de una URL los params sensibles (para la analítica). Una URL no parseable se devuelve sin query. */
+export function stripSensitiveParams(url: string): string {
+  try {
+    const u = new URL(url, "http://local.invalid");
+    for (const k of SENSITIVE_URL_PARAMS) u.searchParams.delete(k);
+    const query = u.searchParams.toString();
+    const rel = `${u.pathname}${query ? `?${query}` : ""}${u.hash}`;
+    return /^https?:\/\/local\.invalid/.test(u.origin) || u.origin === "http://local.invalid" ? rel : `${u.origin}${rel}`;
+  } catch {
+    return url.split("?")[0];
+  }
+}

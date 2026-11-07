@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { consumeNext, loginUrlWithNext, rememberNext, safeInternalPath } from "./navigation";
+import { consumeNext, loginUrlWithNext, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
 
 describe("navigation", () => {
   beforeEach(() => sessionStorage.clear());
@@ -21,5 +21,11 @@ describe("navigation", () => {
     expect(consumeNext()).toBeNull();
     rememberNext("https://evil.com");
     expect(consumeNext()).toBeNull();
+  });
+  it("la analítica no recibe tokens de invitación", () => {
+    expect(stripSensitiveParams("https://platform.cloudvalley.vc/onboarding?invite=abc&x=1")).toBe("https://platform.cloudvalley.vc/onboarding?x=1");
+    expect(stripSensitiveParams("https://platform.cloudvalley.vc/onboarding?code=ZZ")).toBe("https://platform.cloudvalley.vc/onboarding");
+    expect(stripSensitiveParams("https://platform.cloudvalley.vc/invitations?invitation_id=1")).toBe("https://platform.cloudvalley.vc/invitations");
+    expect(stripSensitiveParams("/data-room?doc=1")).toBe("/data-room?doc=1");
   });
 });

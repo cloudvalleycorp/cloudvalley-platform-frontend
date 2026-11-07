@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
+import { stripSensitiveParams } from "@/lib/navigation";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -57,7 +58,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Sonner />
-      <Analytics />
+      <Analytics beforeSend={(event) => ({ ...event, url: stripSensitiveParams(event.url) })} />
       <BrowserRouter>
         <AuthProvider>
           <Suspense fallback={<LoadingState variant="fullScreen" />}>
