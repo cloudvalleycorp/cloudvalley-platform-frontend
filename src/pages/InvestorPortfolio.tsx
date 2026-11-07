@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo, useState } from "react";
@@ -225,7 +226,7 @@ function PortfolioCatalogView({
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
 }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const now = new Date();
   const periodString = toPeriodString(now.getMonth() + 1, now.getFullYear());
   const { rows, loading, forbidden } = usePortfolioMetricsDashboard(

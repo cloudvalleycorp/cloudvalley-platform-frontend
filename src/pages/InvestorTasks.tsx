@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useNavigate } from "react-router-dom";
@@ -76,7 +77,7 @@ const TABS: { key: TabKey; label: string }[] = [
 
 function InvestorTasksContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<TabKey>("mine");
+  const [tab, setTab] = useUrlState<TabKey>("filtro", "mine", { allowed: ["mine", "overdue", "upcoming", "done"], notice: (v) => `No reconocemos el filtro "${v}". Mostramos Mis tareas.` });
   const [editing, setEditing] = useState<PortfolioTask | null>(null);
   const [canceling, setCanceling] = useState<PortfolioTask | null>(null);
   const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);
@@ -142,6 +143,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                   key={t.key}
                   type="button"
                   onClick={() => setTab(t.key)}
+                  aria-current={tab === t.key ? "true" : undefined}
                   className={cn(
                     "px-3 py-2 text-sm border-b-2 -mb-px transition-colors",
                     tab === t.key

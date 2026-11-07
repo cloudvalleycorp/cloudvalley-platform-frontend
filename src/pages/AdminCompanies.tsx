@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -86,7 +87,7 @@ export default function AdminCompanies() {
 
   const invalidateCompanies = () => queryClient.invalidateQueries({ queryKey: ["admin-companies"] });
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
   const visibleCompanies =
     statusFilter === "all" ? companies : companies.filter((c) => c.is_active === (statusFilter === "active"));
   const {

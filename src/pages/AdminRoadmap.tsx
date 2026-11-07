@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -119,7 +120,7 @@ export default function AdminRoadmap() {
     enabled: isAdmin,
   });
 
-  const [pillarFilter, setPillarFilter] = useState<string>("all");
+  const [pillarFilter, setPillarFilter] = useUrlState<string>("pilar", "all", { replace: true });
   const filteredTasks = pillarFilter === "all" ? tasks : tasks.filter((t) => t.pillar_id === pillarFilter);
   const taskCountByPillar = useMemo(() => {
     const map = new Map<string, number>();

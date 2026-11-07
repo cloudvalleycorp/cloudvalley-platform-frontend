@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -49,7 +50,7 @@ function daysAgo(iso: string): number {
 export default function AdminConnections() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data: connections = [], isLoading } = useQuery({

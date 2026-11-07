@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 
 /**
  * Estado de vista en la URL (reglas 1, 2, 5 y 6 de "Deep links y URL").
@@ -11,14 +12,20 @@ import { useSearchParams } from "react-router-dom";
 export function useUrlState<T extends string>(
   name: string,
   defaultValue: T,
-  options: { allowed?: readonly T[]; replace?: boolean } = {},
+  options: { allowed?: readonly T[]; replace?: boolean; notice?: (invalidValue: string) => string } = {},
 ): [T, (next: T, opts?: { replace?: boolean }) => void, { invalid: string | null }] {
-  const { allowed, replace = false } = options;
+  const { allowed, replace = false, notice } = options;
   const [params, setParams] = useSearchParams();
   const raw = params.get(name);
   const isValid = raw !== null && (!allowed || (allowed as readonly string[]).includes(raw));
   const value = (isValid ? raw : defaultValue) as T;
   const invalid = raw !== null && !isValid ? raw : null;
+
+  // Regla 9: un valor inválido muestra el por defecto con un aviso concreto (una vez por valor).
+  useEffect(() => {
+    if (invalid !== null && notice) toast.info(notice(invalid));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalid]);
 
   const set = useCallback(
     (next: T, opts?: { replace?: boolean }) => {

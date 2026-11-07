@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -75,8 +76,8 @@ const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: "success" | 
 export default function AdminFinancialData() {
   const { isAdmin, loading } = useAuth();
 
-  const [period, setPeriod] = useState(currentPeriod());
-  const [companyFilter, setCompanyFilter] = useState<string>("all");
+  const [period, setPeriod] = useUrlState<string>("periodo", currentPeriod(), { replace: true });
+  const [companyFilter, setCompanyFilter] = useUrlState<string>("empresa", "all", { replace: true });
   const [statuses, setStatuses] = useState<Record<string, ReportStatusEntry>>({});
   const [loadingStatuses, setLoadingStatuses] = useState(true);
   const [plans, setPlans] = useState<Record<string, PlanState>>({});

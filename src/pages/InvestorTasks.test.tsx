@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InvestorTasks from "@/pages/InvestorTasks";
 
@@ -18,10 +18,16 @@ vi.mock("@/hooks/usePortfolioTasks", () => ({ usePortfolioTasks: () => tasks.v }
 const pillars = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useRoadmapPillars", () => ({ useRoadmapPillars: () => pillars.v }));
 
-const renderPage = () =>
+function Where() {
+  const l = useLocation();
+  return <output data-testid="url">{l.pathname + l.search}</output>;
+}
+
+const renderPage = (url = "/tasks") =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
+        <Where />
         <InvestorTasks />
       </MemoryRouter>
     </QueryClientProvider>
@@ -54,5 +60,17 @@ describe("InvestorTasks: errores", () => {
     renderPage();
     expect(screen.getByText("Sin tareas acá.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorTasks: el filtro vive en ?filtro= (M32)", () => {
+  it("abre en el filtro del enlace", () => {
+    renderPage("/tasks?filtro=done");
+    expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filtro=done");
+    expect(screen.getByRole("button", { name: /Hechas|Completadas|Done/i })).toHaveAttribute("aria-current", "true");
+  });
+  it("un filtro inválido muestra Mis tareas", () => {
+    renderPage("/tasks?filtro=zzz");
+    expect(screen.getByText("Sin tareas acá.")).toBeInTheDocument();
   });
 });

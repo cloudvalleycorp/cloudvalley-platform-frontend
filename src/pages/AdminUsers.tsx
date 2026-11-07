@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -74,8 +75,8 @@ export default function AdminUsers() {
     enabled: isAdmin,
   });
 
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | Role>("all");
+  const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
+  const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
   const visibleUsers = useMemo(
     () =>
       users.filter((u) => {

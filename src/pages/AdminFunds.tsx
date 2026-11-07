@@ -1,3 +1,4 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -101,7 +102,7 @@ export default function AdminFunds() {
 
   const invalidateFunds = () => queryClient.invalidateQueries({ queryKey: ["admin-funds"] });
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
   const visibleFunds =
     statusFilter === "all" ? funds : funds.filter((f) => f.is_active === (statusFilter === "active"));
   const {
