@@ -1,6 +1,8 @@
+import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Map, Plus, Compass } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
@@ -47,7 +49,6 @@ export default function Roadmap() {
   // versión) — se le pide al founder que elija (o cree) la carpeta a mano.
   const [pendingUpload, setPendingUpload] = useState<{ task: RoadmapTask; file: File } | null>(null);
 
-  const [openTask, setOpenTask] = useState<RoadmapTask | null>(null);
   const [addingTask, setAddingTask] = useState(false);
   // Editar/eliminar solo existe para tareas propias (requested_by_user_id
   // === el propio founder) — ver RoadmapTaskDetailSheet.tsx. Antes de esto
@@ -72,17 +73,26 @@ export default function Roadmap() {
   // consume una sola vez y se limpia de la URL. deepLinkTaskId (ref, capturado
   // en el primer render) sobrevive a esa limpieza para poder mostrar el
   // banner "Llegaste desde…" mientras esa misma tarea sigue abierta.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // El detalle de una tarea es una tarea con URL (?task=<startup_task_id>): abrir hace push (Atrás lo cierra),
+  // cerrar reemplaza la entrada; recargar o compartir el enlace lo reabre. deepLinkTaskId (ref, capturado en el
+  // primer render) alimenta el banner "Llegaste desde…" mientras esa misma tarea sigue abierta.
+  const [searchParams] = useSearchParams();
   const deepLinkTaskId = useRef(searchParams.get("task")).current;
+  const [taskParam, setTaskParam] = useUrlState<string>("task", "");
+  const openTask = useMemo(
+    () => (taskParam ? (tasks.find((t) => t.startup_task_id === taskParam) ?? null) : null),
+    [taskParam, tasks],
+  );
+  const setOpenTask = (t: RoadmapTask | null) => setTaskParam(t?.startup_task_id ?? "", t ? undefined : { replace: true });
+  // Regla 9: una tarea que no existe (enlace viejo o tarea borrada) se avisa y se limpia de la URL.
   useEffect(() => {
-    if (!deepLinkTaskId || tasks.length === 0) return;
-    const match = tasks.find((t) => t.startup_task_id === deepLinkTaskId);
-    if (match) setOpenTask(match);
-    const next = new URLSearchParams(searchParams);
-    next.delete("task");
-    setSearchParams(next, { replace: true });
+    if (!taskParam || loadingRoadmap || roadmapError) return;
+    if (!tasks.some((t) => t.startup_task_id === taskParam)) {
+      toast.info("No encontramos esa tarea. Puede que se haya eliminado.");
+      setTaskParam("", { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepLinkTaskId, tasks]);
+  }, [taskParam, tasks, loadingRoadmap, roadmapError]);
 
   const handleUpload = async (task: RoadmapTask, file: File) => {
     if (task.document_id) {

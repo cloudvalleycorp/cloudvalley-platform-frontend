@@ -12,7 +12,7 @@ vi.mock("@/hooks/useDocuments", () => ({ useDocuments: () => ({ createAndUpload:
 vi.mock("@/hooks/useDocumentFolders", () => ({ useDocumentFolders: () => ({ tree: [], createFolder: vi.fn() }) }));
 vi.mock("@/hooks/useDeleteStartupTask", () => ({ useDeleteStartupTask: () => ({ deleteTask: vi.fn() }) }));
 vi.mock("@/components/roadmap/AddRoadmapTaskDialog", () => ({ AddRoadmapTaskDialog: () => null }));
-vi.mock("@/components/roadmap/RoadmapTaskDetailSheet", () => ({ RoadmapTaskDetailSheet: () => null }));
+vi.mock("@/components/roadmap/RoadmapTaskDetailSheet", () => ({ RoadmapTaskDetailSheet: ({ task }: { task: { title: string } | null }) => (task ? <p>detalle: {task.title}</p> : null) }));
 vi.mock("@/components/dataRoom/FolderPickerDialog", () => ({ FolderPickerDialog: () => null }));
 const roadmap = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useRoadmap", () => ({ useRoadmap: () => roadmap.v }));
@@ -22,11 +22,11 @@ function LoginProbe() {
   return <div>login:{loc.pathname + loc.search}</div>;
 }
 
-const renderPage = () =>
+const renderPage = (url = "/roadmap") =>
   render(
-    <MemoryRouter initialEntries={["/roadmap"]}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/roadmap" element={<Roadmap />} />
+        <Route path="/roadmap" element={<><Roadmap /><LoginProbe /></>} />
         <Route path="/login" element={<LoginProbe />} />
       </Routes>
     </MemoryRouter>
@@ -68,5 +68,23 @@ describe("Roadmap: errores de carga", () => {
     renderPage();
     expect(screen.getByText("Todavía no hay tareas en tu roadmap.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("Roadmap: el detalle de una tarea vive en ?task= (M32)", () => {
+  const task = { startup_task_id: "st1", task_id: "t1", title: "Subir el deck", status: "pending", pillar_id: "p1", requested_by_user_id: null, document_id: null };
+  beforeEach(() => {
+    roadmap.v = { ...roadmap.v, pillars: [{ id: "p1", name: "Pilar", order_index: 0 }], tasks: [task] };
+  });
+
+  it("abre el detalle de la tarea del enlace", () => {
+    renderPage("/roadmap?task=st1");
+    expect(screen.getByText("detalle: Subir el deck")).toBeInTheDocument();
+  });
+
+  it("una tarea inexistente no deja la pantalla en blanco y limpia la URL", () => {
+    renderPage("/roadmap?task=nope");
+    expect(screen.queryByText(/detalle:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/login:\/roadmap$/)).toBeInTheDocument();
   });
 });
