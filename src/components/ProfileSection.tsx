@@ -23,7 +23,7 @@ const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Miembros/Integraciones/Privacidad, sin pantalla "Mi cuenta" aparte).
 // Antes vivía sola en /account; esa ruta ahora redirige acá.
 export function ProfileSection() {
-  const { user, email, user_id, full_name, avatar_url, role_title, linkedin_url, refreshSession } = useAuth();
+  const { user, email, user_id, role, full_name, avatar_url, role_title, linkedin_url, refreshSession } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
@@ -164,7 +164,7 @@ export function ProfileSection() {
             size={64}
             uploading={uploadingAvatar}
             onSelect={handleAvatarSelect}
-            hint="Se ve en el header y en la lista de miembros de tu startup. PNG, JPG o WEBP, hasta 5MB."
+            hint={`Se ve en el header${role === "investor" ? " y en la lista de miembros de tu fondo" : " y en la lista de miembros de tu startup"}. PNG, JPG o WEBP, hasta 5MB.`}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

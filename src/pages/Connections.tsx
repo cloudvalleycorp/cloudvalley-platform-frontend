@@ -204,11 +204,11 @@ export default function Connections() {
         }),
       });
       if (await handleMembershipError(res)) return;
-      toast.success("Batch/año actualizado");
+      toast.success("Cohorte actualizada");
       setEditingBatch(null);
       loadConnections();
     } catch {
-      toast.error("No se pudo actualizar el batch/año");
+      toast.error("No se pudo actualizar la cohorte");
     } finally {
       setSavingBatch(false);
     }
@@ -454,7 +454,7 @@ export default function Connections() {
                       <div className="flex items-center gap-2 shrink-0">
                         {is_owner && isFundSide && (
                           <Button size="sm" variant="ghost" onClick={() => openBatchEdit(c)}>
-                            <Pencil size={12} className="mr-1" /> Batch/año
+                            <Pencil size={12} className="mr-1" /> Cohorte
                           </Button>
                         )}
                         {is_owner && (
@@ -592,12 +592,12 @@ export default function Connections() {
       <FormDialog
         open={!!editingBatch}
         onOpenChange={(o) => !o && setEditingBatch(null)}
-        title={`Batch/año de ${editingBatch?.counterpart_name}`}
+        title={`Cohorte de ${editingBatch?.counterpart_name}`}
         onSubmit={submitBatchEdit}
         submitLabel={savingBatch ? "Guardando…" : "Guardar"}
         busy={savingBatch}
       >
-        <FormField label="Batch" htmlFor="connection-batch">
+        <FormField label="Cohorte" htmlFor="connection-batch">
           <Input
             id="connection-batch"
             value={batchInput}
