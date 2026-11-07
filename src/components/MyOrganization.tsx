@@ -89,37 +89,50 @@ const getJoinCode = (raw: OrganizationResponse | null | undefined) =>
     raw?.inviteCode
   );
 
-// Un dato vacío invita a completarlo (dueño) o dice que falta (resto); nunca un guion suelto.
-function DetailRow({
-  label,
-  value,
-  canEdit,
+// Solo se muestran los datos que existen. Lo que falta se completa con un único botón (dueño); al resto no se le recuerda lo vacío.
+// "Sitio web" es uno solo: el público, que es el que usa el fondo (si no hay, el de la ficha vieja).
+function DetailsView({
+  org,
+  startup,
   onComplete,
 }: {
-  label: string;
-  value: string | null | undefined;
-  canEdit: boolean;
+  org: OrgInfo;
+  startup: { vertical?: string | null; linkedin_url?: string | null; website_url?: string | null } | null | undefined;
   onComplete: () => void;
 }) {
+  const isFund = org.type === "fund";
+  const rows: { label: string; value: string | null | undefined }[] = [
+    { label: "Industria", value: org.industry },
+    { label: isFund ? "Tesis de inversión" : "Vertical", value: isFund ? org.vertical : startup?.vertical },
+    { label: "Sitio web", value: (isFund ? org.website_url : startup?.website_url) || org.website },
+    { label: "LinkedIn", value: isFund ? org.linkedin_url : startup?.linkedin_url },
+  ];
+  if (!isFund) {
+    rows.push({ label: "Objetivo de ronda", value: org.target_raise_usd != null ? `USD ${org.target_raise_usd.toLocaleString()}` : null });
+    rows.push({
+      label: "Cohort",
+      value: org.cohort_number != null ? `#${org.cohort_number}${org.cohort_year ? ` · ${org.cohort_year}` : ""}` : null,
+    });
+  }
+  const filled = rows.filter((r) => !!r.value);
+  const hasEmpty = filled.length < rows.length;
   return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-foreground truncate">
-        {value ? (
-          value
-        ) : canEdit ? (
-          <button
-            type="button"
-            onClick={onComplete}
-            aria-label={`Completar ${label}`}
-            className="inline-flex min-h-11 items-center text-xs text-primary-dark hover:underline"
-          >
-            Completar
-          </button>
-        ) : (
-          <span className="text-muted-foreground">Sin completar</span>
-        )}
-      </dd>
+    <div className="space-y-3">
+      {filled.length > 0 && (
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+          {filled.map((r) => (
+            <div key={r.label}>
+              <dt className="text-xs text-muted-foreground">{r.label}</dt>
+              <dd className="text-foreground truncate">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {hasEmpty && org.is_owner && (
+        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onComplete}>
+          {isFund ? "Completar datos del fondo" : "Completar datos de la startup"}
+        </Button>
+      )}
     </div>
   );
 }
@@ -671,48 +684,7 @@ export function MyOrganization() {
               />
             </div>
           ) : (
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              <DetailRow label="Industria" value={org.industry} canEdit={org.is_owner} onComplete={() => setEditingDetails(true)} />
-              <DetailRow
-                label={org.type === "fund" ? "Tesis de inversión" : "Vertical"}
-                value={org.type === "fund" ? org.vertical : startup?.vertical}
-                canEdit={org.is_owner}
-                onComplete={() => setEditingDetails(true)}
-              />
-              <DetailRow label="Sitio web" value={org.website} canEdit={org.is_owner} onComplete={() => setEditingDetails(true)} />
-              <DetailRow
-                label="Sitio web público"
-                value={org.type === "fund" ? org.website_url : startup?.website_url}
-                canEdit={org.is_owner}
-                onComplete={() => setEditingDetails(true)}
-              />
-              <DetailRow
-                label="LinkedIn"
-                value={org.type === "fund" ? org.linkedin_url : startup?.linkedin_url}
-                canEdit={org.is_owner}
-                onComplete={() => setEditingDetails(true)}
-              />
-              {org.type === "company" && (
-                <DetailRow
-                  label="Objetivo de ronda"
-                  value={org.target_raise_usd != null ? `USD ${org.target_raise_usd.toLocaleString()}` : null}
-                  canEdit={org.is_owner}
-                  onComplete={() => setEditingDetails(true)}
-                />
-              )}
-              {org.type === "company" && (
-                <DetailRow
-                  label="Cohort"
-                  value={
-                    org.cohort_number != null
-                      ? `#${org.cohort_number}${org.cohort_year ? ` · ${org.cohort_year}` : ""}`
-                      : null
-                  }
-                  canEdit={org.is_owner}
-                  onComplete={() => setEditingDetails(true)}
-                />
-              )}
-            </dl>
+            <DetailsView org={org} startup={startup} onComplete={() => setEditingDetails(true)} />
           )}
         </div>
       )}

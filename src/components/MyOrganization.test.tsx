@@ -47,38 +47,48 @@ describe("MyOrganization", () => {
     expect(screen.getByRole("button", { name: /Copiar código ABC123/ })).toBeInTheDocument();
   });
 
-  it("normaliza las etiquetas: Sitio web, Sitio web público, LinkedIn, Número de cohort", async () => {
+  it("la edición conserva las etiquetas normalizadas: Sitio web, Sitio web público, LinkedIn, Número de cohort", async () => {
     render(<MyOrganization />);
     await screen.findByText("Maritos");
-    expect(screen.getByText("Sitio web")).toBeInTheDocument();
-    expect(screen.getByText("Sitio web público")).toBeInTheDocument();
-    expect(screen.getByText("LinkedIn")).toBeInTheDocument();
-    expect(screen.getByText("Cohort")).toBeInTheDocument();
-    expect(screen.queryByText("Website")).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     expect(screen.getByLabelText("Sitio web")).toBeInTheDocument();
     expect(screen.getByLabelText("Sitio web público")).toBeInTheDocument();
+    expect(screen.getByLabelText("LinkedIn")).toBeInTheDocument();
     expect(screen.getByLabelText("Número de cohort")).toBeInTheDocument();
     expect(screen.getByLabelText("Año del cohort")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nº de cohort/)).not.toBeInTheDocument();
   });
 
-  it("los campos vacíos invitan a completarlos al dueño y abren la edición", async () => {
+  it("sin datos no hay ocho filas 'Completar': un único botón abre la edición", async () => {
     render(<MyOrganization />);
     await screen.findByText("Maritos");
-    const complete = screen.getAllByRole("button", { name: /^Completar / });
-    expect(complete.length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryByRole("button", { name: /^Completar (Industria|Vertical|Sitio|LinkedIn|Objetivo|Cohort)/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin completar")).not.toBeInTheDocument();
     expect(screen.queryByText("—")).not.toBeInTheDocument();
-    fireEvent.click(complete[0]);
+    const unico = screen.getAllByRole("button", { name: "Completar datos de la startup" });
+    expect(unico).toHaveLength(1);
+    fireEvent.click(unico[0]);
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeInTheDocument();
   });
 
-  it("quien no es dueño ve 'Sin completar' y ningún botón de completar", async () => {
+  it("solo muestra los campos con dato y 'Sitio web' una sola vez (el público)", async () => {
+    startup.value = { logo_url: null, vertical: null, linkedin_url: null, website_url: "https://maritos.com" };
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, industry: "Fintech", website: "https://viejo.com" }) });
+    render(<MyOrganization />);
+    await screen.findByText("Fintech");
+    expect(screen.getAllByText("Sitio web")).toHaveLength(1);
+    expect(screen.queryByText("Sitio web público")).not.toBeInTheDocument();
+    expect(screen.getByText("https://maritos.com")).toBeInTheDocument();
+    expect(screen.queryByText("LinkedIn")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vertical")).not.toBeInTheDocument();
+  });
+
+  it("quien no es dueño no ve botón de completar ni filas vacías", async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, is_owner: false }) });
     render(<MyOrganization />);
     await screen.findByText("Maritos");
-    expect(screen.queryByRole("button", { name: /^Completar / })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Sin completar").length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryByRole("button", { name: /Completar/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin completar")).not.toBeInTheDocument();
   });
 
   it("los datos completos se muestran tal cual", async () => {
