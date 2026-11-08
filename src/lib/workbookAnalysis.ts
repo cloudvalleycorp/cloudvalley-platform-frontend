@@ -244,7 +244,9 @@ async function requestWorkbook<T>(url: string, init: RequestInit, signal?: Abort
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as ({ error?: unknown; message?: unknown } & Record<string, unknown>) | null;
-    const code = typeof data?.error === "string" ? data.error : `http_${res.status}`;
+    // El bloqueo premium trae `code` estable (en `error` va la frase): ese código decide la pantalla.
+    const premiumCode = typeof data?.code === "string" && (data.code === "ai_feature_locked" || data.code === "feature_check_failed") ? data.code : null;
+    const code = premiumCode ?? (typeof data?.error === "string" ? data.error : `http_${res.status}`);
     const fallback =
       res.status === 403 ? "Solo el dueño de la startup puede hacer esto." : "No pudimos completar la operación. Probá de nuevo en un minuto.";
     throw new WorkbookApiError(res.status, code, typeof data?.message === "string" && data.message ? data.message : fallback, data ?? {});

@@ -3,6 +3,8 @@ import { FileSpreadsheet, AlertTriangle, ArrowRight, Info } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
+import { usePremiumStatus } from "@/lib/features";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -36,6 +38,7 @@ export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConn
   const needsReconnect = accounts.filter((a) => a.reconnect_required);
   // Las planillas cargadas con el flujo de planillas (Google y Excel) y las conexiones anteriores salen del mismo origen que Fuentes.
   const sources = useSources(companyId, isOwner);
+  const premium = usePremiumStatus(companyId);
   const reconnectIds = new Set(needsReconnect.map((a) => a.account_id));
   const sheets = sources.targets.map((t) => ({ t, state: targetState(t, reconnectIds, null, { noUsableAccount: accounts.length === 0 }) }));
   const excel = excelLoads(sources.imports);
@@ -145,13 +148,17 @@ export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConn
         <p className="text-sm text-muted-foreground">
           {sheets.length + excel.length + connections.length} planilla{sheets.length + excel.length + connections.length === 1 ? "" : "s"} cargada{sheets.length + excel.length + connections.length === 1 ? "" : "s"}
         </p>
-        <Button size="sm" className="min-h-11" onClick={() => navigate("/growth-tracker/sheets")}>
-          Gestionar fuentes <ArrowRight size={13} className="ml-1.5" />
-        </Button>
+        {!premium.locked && (
+          <Button size="sm" className="min-h-11" onClick={() => navigate("/growth-tracker/sheets")}>
+            Gestionar fuentes <ArrowRight size={13} className="ml-1.5" />
+          </Button>
+        )}
       </div>
 
+      {premium.locked && <PremiumLockedNotice />}
+
       {sheets.length + excel.length + connections.length === 0 ? (
-        <EmptyState
+        premium.locked ? null : <EmptyState
           icon={FileSpreadsheet}
           title="Todavía no cargaste ninguna planilla."
           description="Conectá una hoja de Google o subí un Excel y armamos tus métricas a partir de tus datos."

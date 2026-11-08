@@ -1,3 +1,4 @@
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,14 @@ function ErrorPanel({
     panelRef.current?.scrollIntoView?.({ block: "center" });
   }, [focusOnShow, error.message]);
   const conflicts = error.code === "conflicting_values" && Array.isArray(error.detail?.conflicts) ? (error.detail!.conflicts as Conflict[]) : [];
+  if (error.code === "ai_feature_locked") {
+    return (
+      <div ref={panelRef} tabIndex={-1} className="space-y-3 outline-none">
+        <PremiumLockedNotice />
+        <Button type="button" variant="outline" onClick={onLeave} className="min-h-11">Volver a fuentes de datos</Button>
+      </div>
+    );
+  }
   return (
     <div ref={panelRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg border border-destructive bg-destructive/5 p-4 outline-none">
       <p className="text-sm font-medium text-destructive-dark">{error.message}</p>

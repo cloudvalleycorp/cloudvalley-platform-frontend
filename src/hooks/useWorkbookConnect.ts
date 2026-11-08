@@ -148,7 +148,7 @@ export function connectReducer(state: ConnectState, action: Action): ConnectStat
 
 function toError(err: unknown, step: FailedStep): ConnectError {
   if (err instanceof WorkbookApiError) {
-    return { message: err.message, code: err.code, retryable: err.retryable, needsReanalysis: err.needsReanalysis, forbidden: err.status === 403, detail: err.detail, step };
+    return { message: err.message, code: err.code, retryable: err.retryable, needsReanalysis: err.needsReanalysis, forbidden: err.status === 403 && err.code !== "ai_feature_locked", detail: err.detail, step };
   }
   if (err instanceof ReadWorkbookError) {
     return { message: err.message, code: err.code, retryable: err.retryable, needsReanalysis: false, forbidden: err.code === "forbidden", step };

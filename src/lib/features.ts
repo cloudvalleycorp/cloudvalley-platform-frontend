@@ -1,0 +1,48 @@
+import { useQuery } from "@tanstack/react-query";
+import { LIST_GOOGLE_ACCOUNTS_URL } from "@/lib/sheetsIntegration";
+
+// Premium (D56, D62, D71): lo que lee planillas y archivos. El servidor decide: responde 403 con
+// code "ai_feature_locked" (la empresa no tiene el plan) o 503 con "feature_check_failed" (no pudo verificarlo,
+// se puede reintentar y NO significa que no sea premium).
+export const PREMIUM_LOCKED_MESSAGE = "Esta función es premium. Hablá con el equipo de soporte para subir de plan.";
+export const AI_FEATURE_LOCKED = "ai_feature_locked";
+export const FEATURE_CHECK_FAILED = "feature_check_failed";
+
+function codeOf(body: unknown): string | null {
+  const c = (body as { code?: unknown } | null | undefined)?.code;
+  return typeof c === "string" ? c : null;
+}
+
+/** ¿El servidor dijo que la función es premium y la startup no la tiene? (403, o el 400 de connect-sheets). */
+export function isPremiumLocked(status: number, body: unknown): boolean {
+  return (status === 403 || status === 400) && codeOf(body) === AI_FEATURE_LOCKED;
+}
+
+/** ¿No se pudo verificar el plan? Es un error reintentable, no un bloqueo premium. */
+export function isFeatureCheckFailed(status: number, body: unknown): boolean {
+  return status === 503 && codeOf(body) === FEATURE_CHECK_FAILED;
+}
+
+/**
+ * Estado premium de la startup, derivado de lo que ya existe: `list-google-accounts` informa `source_enabled`
+ * (el interruptor "planillas" que maneja el admin). Si la consulta falla NO se asume bloqueo: `failed` permite reintentar.
+ */
+export function usePremiumStatus(companyId: string | null) {
+  const query = useQuery({
+    queryKey: ["premium-status", companyId],
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const res = await fetch(`${LIST_GOOGLE_ACCOUNTS_URL}?company_id=${encodeURIComponent(companyId as string)}`, { credentials: "include" });
+      if (!res.ok) throw new Error("premium-status");
+      const data = (await res.json()) as { source_enabled?: unknown };
+      return data?.source_enabled !== false;
+    },
+  });
+  return {
+    loading: query.isLoading,
+    failed: query.isError,
+    locked: query.data === false,
+    retry: () => void query.refetch(),
+  };
+}

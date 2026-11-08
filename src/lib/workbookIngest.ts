@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { REQUEST_WORKBOOK_UPLOAD_URL, DELETE_WORKBOOK_UPLOAD_URL, CSV_CONTENT_TYPE, EXCEL_CONTENT_TYPE } from "@/lib/sheetsIntegration";
+import { PREMIUM_LOCKED_MESSAGE } from "@/lib/features";
 
 export const READ_WORKBOOK_URL = `${API_BASE_URL}/read-workbook`;
 
@@ -72,6 +73,8 @@ export type ReadWorkbookErrorCode =
   | "not_uploaded"
   | "too_large"
   | "unreadable_file"
+  | "ai_feature_locked"
+  | "feature_check_failed"
   | "network"
   | "unknown";
 
@@ -87,7 +90,12 @@ export class ReadWorkbookError extends Error {
 }
 
 // Textos al usuario por tipo de fallo: qué pasó y qué hacer, sin jerga.
-export function readWorkbookErrorFor(status: number, serverMessage?: string | null): ReadWorkbookError {
+export function readWorkbookErrorFor(status: number, serverMessage?: string | null, serverCode?: string | null): ReadWorkbookError {
+  // Premium (D71): no es "solo el dueño": la startup no tiene el plan. Y no poder verificarlo se puede reintentar.
+  if (serverCode === "ai_feature_locked") return new ReadWorkbookError("ai_feature_locked", PREMIUM_LOCKED_MESSAGE, false);
+  if (serverCode === "feature_check_failed") {
+    return new ReadWorkbookError("feature_check_failed", "No pudimos verificar tu plan en este momento. Probá de nuevo en unos minutos.", true);
+  }
   switch (status) {
     case 400:
       return new ReadWorkbookError("invalid_request", serverMessage || "Los datos del pedido no son válidos. Revisá el rango marcado y probá de nuevo.", false);
@@ -121,8 +129,8 @@ export async function readWorkbook(req: ReadWorkbookRequest, signal?: AbortSigna
     throw new ReadWorkbookError("network", "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.", true);
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
-    throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null);
+    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+    throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null, typeof body?.code === "string" ? body.code : null);
   }
   return (await res.json()) as ReadWorkbookResponse;
 }
@@ -153,8 +161,8 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
     signal,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
-    throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null);
+    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+    throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null, typeof body?.code === "string" ? body.code : null);
   }
   const { upload_id, upload_url } = (await res.json()) as { upload_id: string; upload_url: string };
   const put = await fetch(upload_url, { method: "PUT", headers: { "Content-Type": contentType }, body: file, signal });

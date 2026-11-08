@@ -1,3 +1,4 @@
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -324,7 +325,7 @@ export default function Sources() {
             subtitle="Tus planillas, lo último que se cargó de cada una y cómo mantenerlas al día."
             className="mb-0"
             action={
-              is_owner ? (
+              is_owner && s.sourceEnabled ? (
                 <>
                   {(regionConns.length > 0 || legacy.length > 0) && (
                     <Button type="button" variant="outline" onClick={() => setAliasesOpen(true)} className="min-h-11">Entidades</Button>
@@ -368,12 +369,7 @@ export default function Sources() {
                 <Button type="button" variant="outline" onClick={() => void s.refresh()} className="min-h-11">Probar de nuevo</Button>
               </div>
             )}
-            {is_owner && !s.sourceEnabled && (
-              <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 text-sm">
-                <p>Google Sheets está desactivado para tu startup. Un administrador de CloudValley tiene que activarlo. Tus valores cargados siguen en Métricas.</p>
-                <Button type="button" variant="outline" onClick={addExcel} className="min-h-11">Subir Excel o CSV</Button>
-              </div>
-            )}
+            {is_owner && !s.sourceEnabled && <PremiumLockedNotice />}
             {s.degradedWarning && <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">{s.degradedWarning}</p>}
 
             {is_owner && attentionCount > 0 && (
@@ -401,7 +397,7 @@ export default function Sources() {
                 icon={FileSpreadsheet}
                 title="Todavía no agregaste planillas"
                 description="Subí un Excel o conectá una hoja de Google y armamos tus métricas a partir de tus datos."
-                action={{ label: "Subir Excel o CSV", onClick: addExcel }}
+                action={s.sourceEnabled ? { label: "Subir Excel o CSV", onClick: addExcel } : undefined}
                 secondaryAction={s.sourceEnabled ? { label: "Conectar Google Sheets", onClick: addGoogle } : undefined}
               />
             ) : !is_owner && loadsForMember.length === 0 ? (
