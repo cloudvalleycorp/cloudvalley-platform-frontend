@@ -19,6 +19,11 @@ vi.mock("@/hooks/useFinancialMetrics", () => ({
     reload: vi.fn(),
   }),
 }));
+const premium = vi.hoisted(() => ({ locked: false }));
+vi.mock("@/lib/features", async (orig) => ({
+  ...(await orig<typeof import("@/lib/features")>()),
+  usePremiumStatus: () => ({ loading: false, failed: false, locked: premium.locked, retry: vi.fn() }),
+}));
 const sheets = vi.hoisted(() => ({ connections: [] as unknown[] }));
 vi.mock("@/hooks/useSheetsSources", () => ({
   useSheetsSources: () => ({ rawFields: [], connections: sheets.connections, accounts: [], loading: false, reload: vi.fn() }),
@@ -92,5 +97,51 @@ describe("Metrics: Fuentes y Salud solo con planillas conectadas", () => {
     abrir("health");
     expect(screen.getByText("pantalla de salud")).toBeInTheDocument();
     sheets.connections = [];
+  });
+});
+
+describe("Metrics: la puerta de la primera planilla", () => {
+  const abrir = (url: string) =>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Metrics />
+        <Where />
+      </MemoryRouter>
+    );
+
+  it("sin planillas, ?tab=sources&conectar=1 abre Fuentes de datos en vez de caer al Explorador", () => {
+    sheets.connections = [];
+    abrir("/metrics?tab=sources&conectar=1");
+    expect(screen.getByText("pantalla de fuentes")).toBeInTheDocument();
+    expect(screen.queryByText(/Esa sección no está disponible/)).not.toBeInTheDocument();
+  });
+
+  it("sin planillas, Salud de datos sigue cayendo al Explorador aunque venga conectar=1", () => {
+    sheets.connections = [];
+    abrir("/metrics?tab=health&conectar=1");
+    expect(screen.getByText("explorador")).toBeInTheDocument();
+  });
+
+  it("sin planillas, el Explorador ofrece 'Conectar una planilla' y lleva a la puerta", () => {
+    sheets.connections = [];
+    abrir("/metrics?tab=explorer");
+    fireEvent.click(screen.getByRole("button", { name: "Conectar una planilla" }));
+    expect(screen.getByTestId("where").textContent).toBe("/metrics?tab=sources&conectar=1");
+  });
+
+  it("con planillas no ofrece el acceso", () => {
+    sheets.connections = [{ connection_id: "c1" }];
+    abrir("/metrics?tab=explorer");
+    expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
+    sheets.connections = [];
+  });
+
+  it("sin plan premium muestra el aviso en lugar de la acción", () => {
+    sheets.connections = [];
+    premium.locked = true;
+    abrir("/metrics?tab=explorer");
+    expect(screen.getByText("Esta función es premium. Hablá con el equipo de soporte para subir de plan.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
+    premium.locked = false;
   });
 });

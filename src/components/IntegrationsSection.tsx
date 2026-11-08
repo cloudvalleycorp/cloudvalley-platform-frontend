@@ -14,6 +14,8 @@ import {
   type GoogleAccount,
   type GoogleAccountsResponse,
 } from "@/lib/sheetsIntegration";
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
+import { CONNECT_SHEET_URL } from "@/lib/metricsNavigation";
 import { handleMembershipError } from "@/lib/membership";
 
 const SHEETS = {
@@ -75,7 +77,6 @@ export function IntegrationsSection() {
         const err = await parseSheetsError(res);
         if (err.sourceDisabled) {
           setSheetsSourcePaused(true);
-          toast.error("Un administrador de CloudValley pausó esta fuente. Pedile que la reactive.");
           return;
         }
         toast.error(err.message ?? "No se pudo iniciar la conexión con Google");
@@ -136,11 +137,6 @@ export function IntegrationsSection() {
             <div className="flex items-center gap-2">
               <FileSpreadsheet size={14} strokeWidth={1.5} className="text-muted-foreground" />
               <span className="text-sm font-medium">{SHEETS.name}</span>
-              {sheetsSourcePaused && (
-                <span className="inline-flex items-center gap-1 text-[0.6875rem] uppercase tracking-wide text-muted-foreground bg-surface px-1.5 py-0.5 rounded">
-                  <AlertTriangle size={10} /> Pausado
-                </span>
-              )}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">{SHEETS.description}</p>
 
@@ -154,19 +150,13 @@ export function IntegrationsSection() {
               </div>
             )}
 
-            {sheetsSourcePaused && (
-              <p className="text-xs text-muted-foreground mt-2">
-                Un administrador de CloudValley la desactivó temporalmente.
-              </p>
-            )}
+            {sheetsSourcePaused && <PremiumLockedNotice className="mt-3" />}
 
-            {/* M14: Google Sheets es una función premium por empresa (D56). La Tarea M14
-                agrega src/lib/features.ts y el aviso "Esta función es premium. Hablá con el
-                equipo de soporte para subir de plan."; acá se condiciona la acción de conectar. */}
+            {/* Entrada única para conectar la primera planilla (A3): Fuentes de datos se abre aunque todavía no haya ninguna. */}
             {!sheetsSourcePaused && !sheetsLoadFailed && sheetsAccounts.length === 0 && (
               <div className="mt-3">
-                <Button size="sm" onClick={connectSheets} disabled={connectingSheets}>
-                  <Plug size={12} className="mr-1" /> {connectingSheets ? "Conectando…" : "Conectar cuenta de Google"}
+                <Button size="sm" className="min-h-11" onClick={() => navigate(CONNECT_SHEET_URL)}>
+                  <Plug size={12} className="mr-1" /> Conectar una planilla
                 </Button>
               </div>
             )}

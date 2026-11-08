@@ -9,7 +9,10 @@ import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { periodRange } from "@/lib/metricPeriod";
-import { parseMetricsTab, type MetricsTab } from "@/lib/metricsNavigation";
+import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
+import { usePremiumStatus } from "@/lib/features";
+import { Button } from "@/components/ui/button";
 import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
 import { MetricsDataSourcesTab } from "@/components/metrics/MetricsDataSourcesTab";
 import { MetricsDataHealthTab } from "@/components/metrics/MetricsDataHealthTab";
@@ -54,6 +57,8 @@ export default function Metrics() {
   // (y desde esta pasada, también por Data Readiness en el Dashboard).
   const { rawFields, connections, accounts, loading: loadingSources, reload: reloadSources } = useSheetsSources(company_id);
 
+  const premium = usePremiumStatus(company_id);
+
   // Bug real (auditado 2026-09-21): sin guard de rol, investor/admin caían
   // acá con company_id null y los 4 tabs renderizaban vacíos/rotos sin
   // ningún mensaje. Mismo criterio que Reporting.tsx/DataRoom.tsx.
@@ -70,8 +75,11 @@ export default function Metrics() {
 
   // Fuentes y Salud de datos solo existen si hay planillas conectadas; sin ellas se muestra el Explorador (valor por defecto)
   // con un aviso explícito, sin redirección muda ni pantalla en blanco.
-  const sectionUnavailable = (requestedTab === "sources" || requestedTab === "health") && !loadingSources && connections.length === 0;
+  // La excepción es ?conectar=1: es la entrada para conectar la primera planilla (ver CONNECT_SHEET_URL).
+  const sectionUnavailable = !loadingSources && isMetricsSectionUnavailable(requestedTab, searchParams, connections.length > 0);
   const activeTab: MetricsTab = sectionUnavailable ? "explorer" : requestedTab;
+  // El aviso va donde se miran y cargan los números, no en Fuentes ni en Salud de datos.
+  const showConnectPrompt = !loadingSources && connections.length === 0 && (activeTab === "overview" || activeTab === "explorer");
 
   return (
     <AppLayout>
@@ -83,6 +91,18 @@ export default function Metrics() {
             Esa sección no está disponible para tu startup todavía. Te mostramos el Explorador.
           </p>
         )}
+
+        {showConnectPrompt &&
+          (premium.locked ? (
+            <PremiumLockedNotice className="mb-6" />
+          ) : (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
+              <p className="text-sm text-muted-foreground">Si tus números están en una planilla, conectala y armamos tus métricas a partir de ella.</p>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(CONNECT_SHEET_URL)}>
+                Conectar una planilla
+              </Button>
+            </div>
+          ))}
 
         {activeTab === "overview" && (
           <MetricsOverviewTab
