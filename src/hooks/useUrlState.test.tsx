@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
-import { useUrlPatch, useUrlState } from "./useUrlState";
+import { useUrlPanel, useUrlPatch, useUrlState } from "./useUrlState";
 
 const wrap = (initial: string) => ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>;
 
@@ -47,5 +47,32 @@ describe("useUrlState", () => {
     const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?q=1") });
     act(() => result.current.patch({ vista: "b", q: null, mes: "2026-03" }));
     expect(result.current.loc.search).toBe("?vista=b&mes=2026-03");
+  });
+});
+
+describe("useUrlPanel", () => {
+  function usePanel() {
+    const panel = useUrlPanel("compartir-documento-d1");
+    const loc = useLocation();
+    const nav = useNavigate();
+    return { panel, loc, nav };
+  }
+  it("abre por enlace", () => {
+    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=compartir-documento-d1") });
+    expect(result.current.panel[0]).toBe(true);
+  });
+  it("abrir hace push (Atrás lo cierra) y cerrar limpia el param", () => {
+    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room") });
+    act(() => result.current.panel[1](true));
+    expect(result.current.loc.search).toBe("?panel=compartir-documento-d1");
+    act(() => result.current.nav(-1));
+    expect(result.current.panel[0]).toBe(false);
+    act(() => result.current.panel[1](true));
+    act(() => result.current.panel[1](false));
+    expect(result.current.loc.search).toBe("");
+  });
+  it("otro panel abierto no lo abre", () => {
+    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=actividad-documento-d1") });
+    expect(result.current.panel[0]).toBe(false);
   });
 });

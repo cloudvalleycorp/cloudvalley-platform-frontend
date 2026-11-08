@@ -65,3 +65,27 @@ export function useUrlPatch(): (patch: Record<string, string | null>, opts?: { r
     [setParams],
   );
 }
+
+/**
+ * Panel o diálogo que representa una tarea (compartir, actividad): abre con `?panel=<valor>`.
+ * Abrir hace push (Atrás lo cierra); cerrar reemplaza la entrada. Recargar o compartir el enlace lo reabre.
+ */
+export function useUrlPanel(value: string): [boolean, (open: boolean) => void] {
+  const [params, setParams] = useSearchParams();
+  const open = params.get("panel") === value;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          if (next) p.set("panel", value);
+          else if (p.get("panel") === value) p.delete("panel");
+          return p;
+        },
+        { replace: !next },
+      );
+    },
+    [value, setParams],
+  );
+  return [open, setOpen];
+}

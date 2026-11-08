@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useUrlPanel } from "@/hooks/useUrlState";
 import { BarChart3, Folder, MoreVertical, Pencil, FolderInput, Share2, Trash2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +32,9 @@ type Props = {
 
 /** Una subcarpeta dentro del directorio actual de Data Room — nombre, cantidad de contenido, acciones. */
 export function FolderRow({ folder, docCount, subfolderCount, documentIds, isShared = false, canEdit, isOwner, companyId, onOpen, onRename, onMove, onDelete }: Props) {
-  const [sharing, setSharing] = useState(false);
-  const [viewingActivity, setViewingActivity] = useState(false);
+  // Compartir y Actividad son tareas con URL: ?panel=compartir-carpeta-<id> / ?panel=actividad-carpeta-<id>.
+  const [sharing, setSharing] = useUrlPanel(`compartir-carpeta-${folder.id}`);
+  const [viewingActivity, setViewingActivity] = useUrlPanel(`actividad-carpeta-${folder.id}`);
   const countLabel = [
     subfolderCount > 0 ? `${subfolderCount} carpeta${subfolderCount === 1 ? "" : "s"}` : null,
     `${docCount} documento${docCount === 1 ? "" : "s"}`,

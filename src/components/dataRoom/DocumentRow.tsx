@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useUrlPanel } from "@/hooks/useUrlState";
 import { BarChart3, Download, ExternalLink, FileText, MoreVertical, RefreshCw, ShieldCheck, Share2, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -54,8 +54,9 @@ export function DocumentRow({
   onTogglePrivacy,
   onSetVerified,
 }: Props) {
-  const [sharing, setSharing] = useState(false);
-  const [viewingActivity, setViewingActivity] = useState(false);
+  // Compartir y Actividad son tareas con URL: ?panel=compartir-documento-<id> / ?panel=actividad-documento-<id>.
+  const [sharing, setSharing] = useUrlPanel(`compartir-documento-${doc.id}`);
+  const [viewingActivity, setViewingActivity] = useUrlPanel(`actividad-documento-${doc.id}`);
   const { trackOpen, trackDownload } = useDocumentViewTracking();
 
   const handleOpen = () => {
