@@ -3,7 +3,7 @@ import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useUrlState } from "@/hooks/useUrlState";
-import { Link2, Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen, Users } from "lucide-react";
+import { Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen, Users } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AppLayout } from "@/components/AppLayout";
@@ -159,11 +159,6 @@ export default function DataRoom() {
   if (role === "investor") return <InvestorDataRoom />;
   if (role !== "user") return <WrongRoleScreen area="startup" />;
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    toast.success("Link copiado");
-  };
-
   const openDoc = (doc: DataRoomDocument) => {
     if (doc.file_url) window.open(doc.file_url, "_blank");
   };
@@ -221,23 +216,6 @@ export default function DataRoom() {
                     <Users size={12} strokeWidth={1.5} /> Accesos
                   </button>
                 </div>
-              )}
-              {tab === "explore" && (
-                <>
-                  {!loading && !loadFailed && documents.length === 0 && (
-                    <span id="compartir-link-ayuda" className="text-xs text-muted-foreground">
-                      Subí un documento para poder compartir el link.
-                    </span>
-                  )}
-                  <Button
-                    variant="outline"
-                    onClick={copyLink}
-                    disabled={loading || documents.length === 0}
-                    aria-describedby={documents.length === 0 ? "compartir-link-ayuda" : undefined}
-                  >
-                    <Link2 size={14} strokeWidth={1.5} className="mr-2" /> Compartir link
-                  </Button>
-                </>
               )}
             </div>
           }
