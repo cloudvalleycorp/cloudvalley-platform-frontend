@@ -59,6 +59,7 @@ import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog"
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useActivity } from "@/hooks/useActivity";
 import { cn } from "@/lib/utils";
+import { formatWhen } from "@/lib/recordHistory";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 
@@ -93,11 +94,10 @@ type CompanyProfile = {
   logo_url: string | null;
 };
 
-type TabKey = "overview" | "performance" | "kpis" | "updates" | "data-room" | "tasks" | "activity";
+type TabKey = "overview" | "metrics" | "updates" | "data-room" | "tasks" | "activity";
 const TABS: { key: TabKey; label: string }[] = [
   { key: "overview", label: "Overview" },
-  { key: "performance", label: "Performance" },
-  { key: "kpis", label: "KPIs" },
+  { key: "metrics", label: "Métricas" },
   { key: "updates", label: "Updates" },
   { key: "data-room", label: "Data Room" },
   { key: "tasks", label: "Tasks" },
@@ -109,7 +109,10 @@ export default function InvestorCompany() {
   const { user, loading, isOrgViewer, fund_name, portfolio_company_ids, portfolio_company_names, user_id } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: TabKey = (TABS.find((t) => t.key === searchParams.get("tab"))?.key ?? "overview");
+  // D68: ?tab=performance y ?tab=kpis (enlaces viejos) caen en la pestaña unificada.
+  const rawTabParam = searchParams.get("tab");
+  const legacyMetricsTab = rawTabParam === "performance" || rawTabParam === "kpis";
+  const tab: TabKey = legacyMetricsTab ? "metrics" : (TABS.find((t) => t.key === rawTabParam)?.key ?? "overview");
   const setTab = (t: TabKey) => {
     const next = new URLSearchParams(searchParams);
     if (t === "overview") next.delete("tab");
@@ -121,9 +124,17 @@ export default function InvestorCompany() {
     // Cambiar de pestaña agrega una entrada al historial (push): Atrás vuelve a la pestaña anterior.
     setSearchParams(next);
   };
-  const rawTab = searchParams.get("tab");
+  const rawTab = rawTabParam;
   useEffect(() => {
+    if (rawTab === "performance" || rawTab === "kpis") {
+      toast.info("Performance y KPIs ahora están juntos en la pestaña Métricas.");
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", "metrics");
+      setSearchParams(next, { replace: true });
+      return;
+    }
     if (rawTab && !TABS.some((t) => t.key === rawTab)) toast.info(`No reconocemos la pestaña "${rawTab}". Mostramos el resumen.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawTab]);
   const deepLinkReportId = searchParams.get("report");
   const deepLinkDocId = searchParams.get("doc");
@@ -260,8 +271,11 @@ export default function InvestorCompany() {
 
   const metricById = useMemo(() => Object.fromEntries(metrics.metrics.map((m) => [m.id, m])), [metrics.metrics]);
   const allCalcDefs = useMemo(() => metrics.metrics.filter((m) => m.metric_type === "calculated"), [metrics.metrics]);
-  const performanceMetrics = useMemo(() => metrics.metrics.filter((m) => m.metric_class === "standard"), [metrics.metrics]);
-  const kpiMetrics = useMemo(() => metrics.metrics.filter((m) => m.metric_class !== "standard"), [metrics.metrics]);
+  // Una sola lista: las estándar primero, después las propias. El servidor ya filtró lo publicado.
+  const allMetrics = useMemo(
+    () => [...metrics.metrics.filter((m) => m.metric_class === "standard"), ...metrics.metrics.filter((m) => m.metric_class !== "standard")],
+    [metrics.metrics]
+  );
 
   // Árbol real armado 100% desde folder_path (nunca list-document-folders,
   // ese endpoint sigue siendo founder/team-only a propósito) — reemplaza el
@@ -468,20 +482,16 @@ export default function InvestorCompany() {
                 </dl>
               )}
 
-              {(tab === "performance" || tab === "kpis") && (
+              {tab === "metrics" && (
                 <MetricsGrid
-                  title={tab === "performance" ? "Performance" : "KPIs"}
-                  emptyText={
-                    tab === "performance"
-                      ? "Todavía no hay métricas estándar marcadas para esta empresa."
-                      : "Todavía no hay KPIs propios cargados para esta empresa."
-                  }
+                  emptyText={`${profile.name} todavía no publicó métricas.`}
                   noAccess={noAccess}
                   loading={metrics.loading}
-                  metrics={tab === "performance" ? performanceMetrics : kpiMetrics}
+                  metrics={allMetrics}
                   currentPeriod={period}
                   resolveValue={resolveValue}
                   onOpen={setOpenInfo}
+                  updatedAt={metrics.updatedAt}
                 />
               )}
 
@@ -844,11 +854,10 @@ export default function InvestorCompany() {
   );
 }
 
-// Grid de cards para las pestañas Performance/KPIs — mismo dato
+// Grid de cards de la pestaña Métricas (Performance y KPIs unificados, D68) — mismo dato
 // (metrics.metrics) que ya evalúa el resto de la pantalla, filtrado por
 // metric_class. Click abre el mismo MetricInfoSheet que Updates.
 function MetricsGrid({
-  title,
   emptyText,
   noAccess,
   loading,
@@ -856,8 +865,8 @@ function MetricsGrid({
   currentPeriod,
   resolveValue,
   onOpen,
+  updatedAt,
 }: {
-  title: string;
   emptyText: string;
   noAccess: boolean;
   loading: boolean;
@@ -865,6 +874,7 @@ function MetricsGrid({
   currentPeriod: { month: number; year: number };
   resolveValue: (m: MetricDef, month: number, year: number) => number | null;
   onOpen: (m: MetricDef) => void;
+  updatedAt: string | null;
 }) {
   if (noAccess) {
     return (
@@ -881,7 +891,10 @@ function MetricsGrid({
     return <EmptyState icon={FileText} title={emptyText} className="p-8" />;
   }
   const prev = prevMonth(currentPeriod.month, currentPeriod.year);
+  const when = updatedAt ? formatWhen(updatedAt, null) : "";
   return (
+    <div className="space-y-3">
+    {when && <p className="text-xs text-muted-foreground">Actualizado el {when}</p>}
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       {metrics.map((m) => {
         const current = resolveValue(m, currentPeriod.month, currentPeriod.year);
@@ -904,6 +917,7 @@ function MetricsGrid({
           </button>
         );
       })}
+    </div>
     </div>
   );
 }
