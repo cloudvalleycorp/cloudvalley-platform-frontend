@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCanPublish } from "@/hooks/useCanPublish";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/FormField";
@@ -140,9 +141,13 @@ function MetricCardMenu({
   );
 }
 
+// D69/D72: el servidor devuelve 403 a quien no tiene permiso de enviar al fondo; se dice quién puede hacerlo.
+const SEND_FORBIDDEN_MESSAGE = "No tenés permiso para enviar reportes al fondo. Pedile a quien administra tu startup que lo haga.";
+
 export default function ReportEditor() {
   const { reportId } = useParams<{ reportId: string }>();
   const { user, loading, role, company_id, is_owner } = useAuth();
+  const { canPublish } = useCanPublish();
   const navigate = useNavigate();
 
   // Vista en la URL (?modo, ?periodo, ?analitica): el enlace reproduce la vista.
@@ -351,6 +356,26 @@ export default function ReportEditor() {
       if (opts.showLoading) setLoadingReport(false);
     }
   };
+
+  // Un miembro con permiso de enviar no pidió los shares en la carga inicial (se sabía recién después):
+  // los pide en cuanto se confirma el permiso. Un 403 no es falla: queda sin la lista.
+  useEffect(() => {
+    if (is_owner || !canPublish || !company_id || !reportId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}?company_id=${encodeURIComponent(company_id)}`, { credentials: "include" });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled) setShares(Array.isArray(data?.shares) ? data.shares : []);
+      } catch {
+        // sin la lista no se afirma nada sobre con quién se compartió
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [is_owner, canPublish, company_id, reportId]);
 
   useEffect(() => {
     loadReport({ showLoading: true });
@@ -686,6 +711,10 @@ export default function ReportEditor() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ report_id: reportId }),
       });
+      if (res.status === 403) {
+        toast.error(SEND_FORBIDDEN_MESSAGE);
+        return;
+      }
       if (res.status === 400) {
         toast.error("Fijá un período antes de publicar. Lo podés hacer desde el aviso de arriba.");
         return;
@@ -742,6 +771,10 @@ export default function ReportEditor() {
           ...(mode ? { mode } : {}),
         }),
       });
+      if (res.status === 403) {
+        toast.error(SEND_FORBIDDEN_MESSAGE);
+        return false;
+      }
       // Códigos estables del backend (contrato 2026-10 y D55), antes del helper genérico.
       if (res.status === 400 || res.status === 409) {
         const body = await res.clone().json().catch(() => null);
@@ -798,6 +831,10 @@ export default function ReportEditor() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ report_id: reportId, connection_id: connection.connection_id }),
         });
+        if (res.status === 403) {
+          toast.error(SEND_FORBIDDEN_MESSAGE);
+          return;
+        }
         if (await handleMembershipError(res)) return;
         if (!res.ok) {
           toast.error("No se pudo dejar de compartir el reporte.");
@@ -1232,121 +1269,127 @@ export default function ReportEditor() {
                 </div>
 
                 {is_owner && (
-                  <SectionCard
-                    title={
-                      <span className="flex items-center gap-2">
-                        <Share2 size={14} strokeWidth={1.5} className="text-muted-foreground" />
-                        Compartir con
-                      </span>
-                    }
-                  >
-                    {connections.length > 0 && modeSupported && (
-                      <div className="mb-4 space-y-2">
-                        <div>
-                          <p className="text-sm font-medium">¿Qué ve el fondo?</p>
-                          <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambiás en su fila.</p>
-                        </div>
-                        <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
-                      </div>
-                    )}
-                    {connections.length > 0 && (
-                      <p className="mb-2 text-xs text-muted-foreground">
-                        Si apagás un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
-                      </p>
-                    )}
-                    {connections.length === 0 ? (
-                      <EmptyState
-                        bordered={false}
-                        icon={Share2}
-                        title="Todavía no tenés conexiones activas con ningún fondo."
-                        description="Conectate con un fondo para poder compartirle este reporte."
-                        action={{ label: "Ir a Conexiones", onClick: () => navigate("/conexiones") }}
-                      />
-                    ) : (
-                      <div className="divide-y divide-border">
-                        {connections.map((c) => (
-                          <div key={c.connection_id} className="py-3 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm">{c.counterpart_name}</span>
-                              <div className="flex items-center gap-2">
-                                {sharingId === c.connection_id && (
-                                  <span role="status" className="text-xs text-muted-foreground">Guardando…</span>
-                                )}
-                                <Switch
-                                  checked={isShared(c.connection_id)}
-                                  disabled={sharingId === c.connection_id}
-                                  onCheckedChange={(checked) => toggleShare(c, checked)}
-                                  aria-label={`Compartir con ${c.counterpart_name}`}
-                                />
-                              </div>
-                            </div>
-                            {modeSupported && (() => {
-                              const sh = shareOf(c.connection_id);
-                              if (!sh) return null;
-                              const busy = sharingId === c.connection_id;
-                              const chosen = sh.mode_chosen !== false && !!sh.mode;
-                              return (
-                                <div className="space-y-2 text-sm">
-                                  <p>
-                                    <span className="text-muted-foreground">Modo: </span>
-                                    {chosen && sh.mode ? SHARE_MODE_LABEL[sh.mode] : "Sin modo elegido"}
-                                  </p>
-                                  {sh.mode === "fixed" && sh.snapshot_missing && (
-                                    <div role="alert" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                                      <span>Falta enviar una versión nueva para que el fondo lo vea</span>
-                                      <Button size="sm" variant="outline" className="rounded-lg min-h-11" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>
-                                        Publicar versión {nextVersion}
-                                      </Button>
-                                    </div>
-                                  )}
-                                  <div className="flex flex-wrap gap-2">
-                                    {(["live", "fixed"] as ShareMode[])
-                                      .filter((m) => !chosen || m !== sh.mode)
-                                      .map((m) => (
-                                        <Button
-                                          key={m}
-                                          size="sm"
-                                          variant="outline"
-                                          className="rounded-lg min-h-11"
-                                          disabled={busy}
-                                          onClick={() => changeShareMode(c.connection_id, m)}
-                                          aria-label={`${chosen ? "Cambiar a" : "Elegir"} ${SHARE_MODE_LABEL[m]} para ${c.counterpart_name}`}
-                                        >
-                                          {chosen ? "Cambiar a" : "Elegir"} {SHARE_MODE_LABEL[m]}
-                                        </Button>
-                                      ))}
-                                  </div>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </SectionCard>
-                )}
-
-                {is_owner && (
-                  <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+                  <footer className="flex flex-wrap items-center gap-4 border-t border-border pt-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Button className="rounded-lg" variant="outline" onClick={addSection}>
                         <Plus size={14} className="mr-1" /> Agregar sección
                       </Button>
                     </div>
-                    <div className="flex flex-col items-end gap-1.5">
-                      <Button className="rounded-lg" onClick={() => setPublishOpen(true)} disabled={publishing}>
-                        Publicar versión {nextVersion}
-                      </Button>
-                      <span className="text-xs text-muted-foreground">
-                        {missingInputs.length > 0
-                          ? `Faltan ${missingInputs.length} ${missingInputs.length === 1 ? "dato" : "datos"} para publicar.`
-                          : "Todas las métricas tienen valor."}
-                      </span>
-                    </div>
                   </footer>
                 )}
               </>
             )}
+
+            <SectionCard
+              title={
+                <span className="flex items-center gap-2">
+                  <Share2 size={14} strokeWidth={1.5} className="text-muted-foreground" />
+                  Enviar al fondo
+                </span>
+              }
+            >
+              {!canPublish ? (
+                <p className="text-sm text-muted-foreground" data-testid="send-blocked">
+                  Pedile a quien administra tu startup que lo envíe.
+                </p>
+              ) : (
+                <>
+                    {connections.length > 0 && modeSupported && (
+                    <div className="mb-4 space-y-2">
+                      <div>
+                        <p className="text-sm font-medium">¿Qué ve el fondo?</p>
+                        <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambiás en su fila.</p>
+                      </div>
+                      <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
+                    </div>
+                  )}
+                  {connections.length > 0 && (
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      Si apagás un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
+                    </p>
+                  )}
+                  {connections.length === 0 ? (
+                    <EmptyState
+                      bordered={false}
+                      icon={Share2}
+                      title="Todavía no tenés conexiones activas con ningún fondo."
+                      description="Conectate con un fondo para poder compartirle este reporte."
+                      action={{ label: "Ir a Conexiones", onClick: () => navigate("/conexiones") }}
+                    />
+                  ) : (
+                    <div className="divide-y divide-border">
+                      {connections.map((c) => (
+                        <div key={c.connection_id} className="py-3 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm">{c.counterpart_name}</span>
+                            <div className="flex items-center gap-2">
+                              {sharingId === c.connection_id && (
+                                <span role="status" className="text-xs text-muted-foreground">Guardando…</span>
+                              )}
+                              <Switch
+                                checked={isShared(c.connection_id)}
+                                disabled={sharingId === c.connection_id}
+                                onCheckedChange={(checked) => toggleShare(c, checked)}
+                                aria-label={`Compartir con ${c.counterpart_name}`}
+                              />
+                            </div>
+                          </div>
+                          {modeSupported && (() => {
+                            const sh = shareOf(c.connection_id);
+                            if (!sh) return null;
+                            const busy = sharingId === c.connection_id;
+                            const chosen = sh.mode_chosen !== false && !!sh.mode;
+                            return (
+                              <div className="space-y-2 text-sm">
+                                <p>
+                                  <span className="text-muted-foreground">Modo: </span>
+                                  {chosen && sh.mode ? SHARE_MODE_LABEL[sh.mode] : "Sin modo elegido"}
+                                </p>
+                                {sh.mode === "fixed" && sh.snapshot_missing && (
+                                  <div role="alert" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                    <span>Falta enviar una versión nueva para que el fondo lo vea</span>
+                                    <Button size="sm" variant="outline" className="rounded-lg min-h-11" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>
+                                      Publicar versión {nextVersion}
+                                    </Button>
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-2">
+                                  {(["live", "fixed"] as ShareMode[])
+                                    .filter((m) => !chosen || m !== sh.mode)
+                                    .map((m) => (
+                                      <Button
+                                        key={m}
+                                        size="sm"
+                                        variant="outline"
+                                        className="rounded-lg min-h-11"
+                                        disabled={busy}
+                                        onClick={() => changeShareMode(c.connection_id, m)}
+                                        aria-label={`${chosen ? "Cambiar a" : "Elegir"} ${SHARE_MODE_LABEL[m]} para ${c.counterpart_name}`}
+                                      >
+                                        {chosen ? "Cambiar a" : "Elegir"} {SHARE_MODE_LABEL[m]}
+                                      </Button>
+                                    ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-4 flex flex-col items-start gap-1.5 border-t border-border pt-4">
+                    <Button className="rounded-lg" onClick={() => setPublishOpen(true)} disabled={publishing}>
+                      Publicar versión {nextVersion}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      {missingInputs.length > 0
+                        ? `Faltan ${missingInputs.length} ${missingInputs.length === 1 ? "dato" : "datos"} para publicar.`
+                        : "Todas las métricas tienen valor."}
+                    </span>
+                  </div>
+                </>
+              )}
+            </SectionCard>
           </>
         )}
       </div>

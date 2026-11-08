@@ -359,3 +359,68 @@ describe("ReportEditor: jerarquía de la elección de modo", () => {
     expect(screen.queryByRole("button", { name: /^Elegir/ })).not.toBeInTheDocument();
   });
 });
+
+describe("ReportEditor: un solo bloque Enviar al fondo (D69)", () => {
+  const CONN = { connection_id: "k1", counterpart_name: "Fondo Norte", status: "connected" };
+
+  function mockMember(org: unknown, extra: (path: string) => Response | null = () => null) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url).split("?")[0];
+        const e = extra(path);
+        if (e) return e;
+        if (path.endsWith("/get-my-organization")) return json(org);
+        if (path.endsWith("/get-financial-report")) return json({ ...REPORT, published_version: 2 });
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/list-records")) return json({ records: [] });
+        if (path.endsWith("/list-connections")) return json({ connections: [CONN] });
+        if (path.endsWith("/list-financial-report-shares")) return json({ shares: [] });
+        return json({});
+      })
+    );
+  }
+
+  it("el dueño ve un único bloque con el modo Siempre al día por defecto y un solo botón de publicar", async () => {
+    mockMember({});
+    renderPage();
+    expect(await screen.findByText("Enviar al fondo")).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Siempre al día/ })).toBeChecked();
+    expect(screen.getAllByRole("button", { name: /Publicar versión/ })).toHaveLength(1);
+    expect(screen.queryByText("Compartir con")).not.toBeInTheDocument();
+  });
+
+  it("un miembro sin permiso publish no ve el envío y lee a quién pedírselo", async () => {
+    auth.is_owner = false;
+    mockMember({ member_permissions: { publish: false } });
+    renderPage();
+    expect(await screen.findByTestId("send-blocked")).toHaveTextContent("Pedile a quien administra tu startup que lo envíe");
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Publicar versión/ })).not.toBeInTheDocument();
+  });
+
+  it("member_permissions ausente cuenta como sin permiso", async () => {
+    auth.is_owner = false;
+    mockMember({});
+    renderPage();
+    expect(await screen.findByTestId("send-blocked")).toBeInTheDocument();
+  });
+
+  it("un miembro con publish ve el bloque de envío", async () => {
+    auth.is_owner = false;
+    mockMember({ member_permissions: { publish: true } });
+    renderPage();
+    expect(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" })).toBeInTheDocument();
+    expect(screen.queryByTestId("send-blocked")).not.toBeInTheDocument();
+  });
+
+  it("un 403 al compartir muestra un mensaje claro, no un fallo genérico", async () => {
+    const { toast } = await import("sonner");
+    const err = vi.spyOn(toast, "error");
+    auth.is_owner = false;
+    mockMember({ member_permissions: { publish: true } }, (p) => (p.endsWith("/share-financial-report") ? json({ error: "No autorizado" }, 403) : null));
+    renderPage();
+    fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
+    await waitFor(() => expect(err).toHaveBeenCalledWith(expect.stringContaining("Pedile a quien administra tu startup")));
+  });
+});
