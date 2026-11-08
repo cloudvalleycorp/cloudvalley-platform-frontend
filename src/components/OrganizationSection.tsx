@@ -16,6 +16,7 @@ import {
   handleMembershipError,
   type MembershipRequest,
 } from "@/lib/membership";
+import { TeamPermissionsPanel } from "@/components/TeamPermissionsPanel";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
@@ -43,7 +44,7 @@ const roleLabel = (r: string) => {
 };
 
 export function OrganizationSection() {
-  const { user_id, role, is_owner, refreshSession } = useAuth();
+  const { user_id, role, is_owner, company_id, refreshSession } = useAuth();
   const navigate = useNavigate();
 
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
@@ -190,6 +191,7 @@ export function OrganizationSection() {
   };
 
   return (
+    <>
     <section className="border border-border rounded-lg bg-card overflow-hidden">
       <div className="px-6 pt-6 pb-4 border-b border-border">
         <div className="flex items-center gap-2">
@@ -402,5 +404,8 @@ export function OrganizationSection() {
         onConfirm={removeMember}
       />
     </section>
+    {/* D70, D72: solo el dueño de una startup decide qué pueden hacer los miembros (el servidor lo exige igual). */}
+    {role === "user" && is_owner && company_id && <div className="mt-8"><TeamPermissionsPanel companyId={company_id} /></div>}
+    </>
   );
 }

@@ -10,6 +10,7 @@ const auth = vi.hoisted(() => ({
     fund_name: null,
     role: "user",
     is_owner: true,
+    company_id: "c1",
     refreshSession: vi.fn(),
   } as Record<string, unknown>,
 }));
@@ -35,11 +36,23 @@ describe("OrganizationSection", () => {
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).includes("list-users")) return { ok: true, status: 200, json: async () => ({ users: members }) };
+      if (String(url).includes("get-my-organization")) return { ok: true, status: 200, json: async () => ({ member_permissions: { edit_values: false, publish: false } }) };
       return { ok: true, status: 200, json: async () => ({ requests: [] }) };
     });
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("el dueño ve los permisos del equipo; un miembro no", async () => {
+    const { unmount } = renderIt();
+    expect(await screen.findByRole("switch", { name: /corregir valores/ })).toBeInTheDocument();
+    unmount();
+    auth.value = { ...auth.value, is_owner: false };
+    renderIt();
+    await screen.findByText("Ana");
+    expect(screen.queryByRole("switch", { name: /corregir valores/ })).not.toBeInTheDocument();
+    auth.value = { ...auth.value, is_owner: true };
+  });
 
   it("el bloque se llama Miembros y no repite el nombre de la tarjeta 'Mi startup'", async () => {
     renderIt();
