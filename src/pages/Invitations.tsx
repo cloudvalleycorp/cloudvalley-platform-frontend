@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/BrandMark";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
-import { DECIDE_INVITATION_URL, entityWords } from "@/lib/membership";
+import { DECIDE_INVITATION_URL, MEMBER_PERMISSIONS_NOTICE, entityWords } from "@/lib/membership";
 
 type InvitationInfo = {
   invitation_id: string;
@@ -161,6 +161,11 @@ export default function Invitations() {
                 <p className="text-sm text-muted-foreground mt-2">
                   Vas a formar parte de {w.demonstrative} {w.noun} como miembro.
                 </p>
+                {info.target_type === "company" && (
+                  <p className="text-sm text-muted-foreground mt-3" data-testid="member-notice">
+                    {MEMBER_PERMISSIONS_NOTICE}
+                  </p>
+                )}
               </div>
 
               {decideError && (

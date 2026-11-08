@@ -136,3 +136,6 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
   toast.error("Error inesperado");
   return true;
 }
+// D73: aviso breve para quien invita y para quien recibe la invitación a una startup.
+export const MEMBER_PERMISSIONS_NOTICE =
+  "Como miembro vas a poder cargar valores y armar borradores de reportes. Lo que podés corregir, publicar y enviar al fondo lo define quien administra tu startup.";
