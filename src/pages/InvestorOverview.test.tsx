@@ -55,6 +55,20 @@ describe("InvestorOverview: errores de tareas", () => {
   });
 });
 
+describe("InvestorOverview: limpieza (A5)", () => {
+  it("deja una sola lista (Updates recientes), sin Actividad reciente", () => {
+    renderPage();
+    expect(screen.getByText("Updates recientes")).toBeInTheDocument();
+    expect(screen.queryByText("Actividad reciente")).not.toBeInTheDocument();
+  });
+
+  it("sin métricas obligatorias ofrece un enlace real a Requisitos, sin la flecha rota", () => {
+    renderPage();
+    expect(screen.queryByText(/Portfolio →/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ir a Requisitos" })).toBeInTheDocument();
+  });
+});
+
 describe("InvestorOverview: otro perfil", () => {
   it("una startup ve por qué no es su pantalla, sin su correo, y un botón al Dashboard", () => {
     auth.role = "user";

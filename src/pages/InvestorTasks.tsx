@@ -169,6 +169,12 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               <LoadingState variant="centered" className="py-16" />
             ) : tasksFailed ? (
               tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pedile acceso a la startup." />
+            ) : tasks.length === 0 ? (
+              <EmptyState
+                icon={ListTodo}
+                title="Todavía no hay tareas."
+                description="Las tareas aparecen cuando le pedís un requisito a una startup de tu portfolio o cuando el roadmap de una startup las genera."
+              />
             ) : filtered.length === 0 ? (
               <EmptyState icon={ListTodo} title="Sin tareas acá." description="No hay tareas que coincidan con este filtro." />
             ) : (

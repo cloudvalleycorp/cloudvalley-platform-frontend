@@ -58,7 +58,8 @@ describe("InvestorTasks: errores", () => {
 
   it("sin errores y sin tareas sigue el estado vacío", () => {
     renderPage();
-    expect(screen.getByText("Sin tareas acá.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no hay tareas.")).toBeInTheDocument();
+    expect(screen.getByText(/le pedís un requisito a una startup/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -71,6 +72,6 @@ describe("InvestorTasks: el filtro vive en ?filtro= (M32)", () => {
   });
   it("un filtro inválido muestra Mis tareas", () => {
     renderPage("/tasks?filtro=zzz");
-    expect(screen.getByText("Sin tareas acá.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no hay tareas.")).toBeInTheDocument();
   });
 });

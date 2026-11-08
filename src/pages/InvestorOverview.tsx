@@ -20,7 +20,7 @@ import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { formatRequirementValue } from "@/lib/metricRequirements";
 import { toPeriodString } from "@/lib/metricPeriod";
 import { CRITICALITY_LABELS } from "@/lib/roadmap";
-import { Compass, AlertTriangle, ListTodo, FileBarChart, Activity as ActivityIcon } from "lucide-react";
+import { Compass, AlertTriangle, ListTodo, FileBarChart } from "lucide-react";
 
 // Briefing ejecutivo del portfolio — responde "¿qué está pasando?" en
 // segundos, sin entrar pantalla por pantalla. No hay endpoint dedicado de
@@ -133,7 +133,8 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
               <EmptyState
                 icon={Compass}
                 title="Todavía no tenés métricas estándar marcadas como obligatorias."
-                description='Desde Portfolio → Gestionar métricas, definí una métrica y marcala como "estándar" para que aparezca acá agregada.'
+                description='Definí una métrica estándar en Requisitos y marcala como obligatoria para que aparezca acá agregada.'
+                action={{ label: "Ir a Requisitos", onClick: () => navigate("/requisitos") }}
               />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -237,37 +238,6 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                         key={`${e.related_id}-${i}`}
                         type="button"
                         onClick={() => navigate(`/companies/${e.company_id}?tab=updates`)}
-                        className="w-full flex items-center justify-between gap-2 py-1.5 text-sm text-left hover:underline"
-                      >
-                        <span className="truncate">{e.summary}</span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </SectionCard>
-
-              <SectionCard
-                padding="sm"
-                title={
-                  <span className="flex items-center gap-1.5">
-                    <ActivityIcon size={13} strokeWidth={1.5} aria-hidden="true" /> Actividad reciente
-                  </span>
-                }
-              >
-                {activityLoading ? (
-                  <LoadingState variant="inline" />
-                ) : events.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Sin actividad reciente.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {events.slice(0, 5).map((e, i) => (
-                      <button
-                        key={`${e.related_id}-act-${i}`}
-                        type="button"
-                        onClick={() => navigate(`/companies/${e.company_id}`)}
                         className="w-full flex items-center justify-between gap-2 py-1.5 text-sm text-left hover:underline"
                       >
                         <span className="truncate">{e.summary}</span>
