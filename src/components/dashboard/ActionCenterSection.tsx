@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ListTodo } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
-import { SectionNum } from "@/components/dashboard/SectionNum";
 import { EmptyState } from "@/components/EmptyState";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SkeletonSection } from "@/components/SkeletonSection";
@@ -80,12 +79,7 @@ export function ActionCenterSection({ tasks, loading, currentUserId, onToggleDon
   return (
     <SectionCard
       padding="sm"
-      title={
-        <span className="flex items-center gap-2">
-          <SectionNum n={2} />
-          Qué tengo pendiente
-        </span>
-      }
+      title="Qué tengo pendiente"
       description={pendingAll.length > 0 ? `${pendingAll.length} tarea${pendingAll.length === 1 ? "" : "s"}` : undefined}
     >
       {loading ? (

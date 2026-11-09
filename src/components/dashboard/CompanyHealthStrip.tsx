@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowDownRight, Minus, Settings2 } from "lucide-react";
-import { SectionNum } from "@/components/dashboard/SectionNum";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -106,12 +105,7 @@ export function CompanyHealthStrip({ metrics, selectedIds, values, loading, mont
   return (
     <SectionCard
       padding="sm"
-      title={
-        <span className="flex items-center gap-2">
-          <SectionNum n={1} />
-          Cómo estamos
-        </span>
-      }
+      title="Cómo estamos"
       action={
         <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
           <Settings2 size={12} className="mr-1.5" aria-hidden="true" />

@@ -9,12 +9,10 @@ import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershi
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useRoadmap } from "@/hooks/useRoadmap";
-import { useDocuments } from "@/hooks/useDocuments";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
-import { collectDataHealthIssues, summarizeHealth } from "@/lib/dataHealthIssues";
+import { collectDataHealthIssues } from "@/lib/dataHealthIssues";
 import { LIST_DATA_HEALTH_ISSUES_URL, type DataHealthIssue } from "@/lib/metricIntelligence";
-import { LIST_FINANCIAL_REPORTS_URL, type ReportSummary } from "@/lib/financialReports";
 import { periodRange } from "@/lib/metricPeriod";
 import { DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { useDashboardKpis } from "@/hooks/useDashboardKpis";
@@ -24,7 +22,6 @@ import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
-import { ExploreSection } from "@/components/dashboard/ExploreSection";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
@@ -67,8 +64,7 @@ export default function Dashboard() {
 
   const financial = useFinancialMetrics(company_id ?? null, financialRange);
   const roadmap = useRoadmap(company_id ?? null);
-  const documents = useDocuments(company_id ?? null);
-  useUnauthorizedRedirect(roadmap.errorStatus ?? documents.errorStatus);
+  useUnauthorizedRedirect(roadmap.errorStatus);
   const sources = useSheetsSources(company_id ?? null);
 
   // KPIs elegidos por la startup, guardados en el backend. Sin selección
@@ -119,25 +115,6 @@ export default function Dashboard() {
       }),
     [sources.accounts, sources.connections, financial.metrics, financial.logs, sources.rawFields, financial.warnings, backendHealthIssues]
   );
-  const healthSummary = summarizeHealth(healthIssues);
-
-  // Reportes — solo para el stat de la card "Reporting" en Explorar, mismo
-  // endpoint que ya usa Reporting.tsx.
-  const [reports, setReports] = useState<ReportSummary[]>([]);
-  useEffect(() => {
-    if (!company_id) return;
-    fetch(`${LIST_FINANCIAL_REPORTS_URL}?company_id=${encodeURIComponent(company_id)}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { reports: [] }))
-      .then((data) => setReports(Array.isArray(data?.reports) ? data.reports : []))
-      .catch(() => setReports([]));
-  }, [company_id]);
-  const lastReportDaysAgo = useMemo(() => {
-    if (reports.length === 0) return null;
-    const mostRecent = reports.reduce<string | null>((acc, r) => (!acc || r.updated_at > acc ? r.updated_at : acc), null);
-    if (!mostRecent) return null;
-    return Math.max(0, Math.floor((Date.now() - new Date(mostRecent).getTime()) / 86_400_000));
-  }, [reports]);
-
   const handleToggleDone = async (task: RoadmapTask) => {
     await roadmap.toggleStatus(task.startup_task_id, "done");
   };
@@ -219,21 +196,6 @@ export default function Dashboard() {
               )}
               <DataReadinessSection issues={healthIssues} loading={sources.loading || financial.loadingLogs} />
             </div>
-
-            {documents.isError && documents.errorStatus !== 401 && (
-              <LoadError what="los documentos" status={documents.errorStatus} onRetry={documents.retry} />
-            )}
-
-            <ExploreSection
-              docsUnavailable={documents.isError}
-              metricsCount={financial.metrics.length}
-              metricsIssueCount={healthSummary.critical + healthSummary.warning}
-              roadmapPendingCount={roadmap.tasks.filter((t) => t.status !== "done").length}
-              docsUploaded={documents.documents.filter((d) => d.status !== "missing").length}
-              docsTotal={documents.documents.length}
-              reportsCount={reports.length}
-              lastReportDaysAgo={lastReportDaysAgo}
-            />
           </>
         )}
       </div>

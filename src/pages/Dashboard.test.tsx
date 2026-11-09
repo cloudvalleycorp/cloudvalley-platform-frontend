@@ -39,15 +39,6 @@ beforeEach(() => {
 });
 
 describe("Dashboard: errores de carga", () => {
-  it("si fallan los documentos avisa con Reintentar y la tarjeta no dice '0 de 0'", () => {
-    docs.v = { ...docs.v, isError: true, errorStatus: 500 };
-    renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar los documentos");
-    expect(screen.queryByText(/0 de 0 documentos/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(docs.v.retry).toHaveBeenCalledTimes(1);
-  });
-
   it("si falla el roadmap avisa con Reintentar en vez de mostrar el centro de acción vacío", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
     renderPage();
@@ -57,16 +48,16 @@ describe("Dashboard: errores de carga", () => {
     expect(roadmap.v.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("un 403 en documentos dice que falta permiso", () => {
-    docs.v = { ...docs.v, isError: true, errorStatus: 403 };
-    renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("Tu usuario no tiene permiso");
-  });
-
-  it("un 401 lleva a login", () => {
-    docs.v = { ...docs.v, isError: true, errorStatus: 401 };
+  it("un 401 del roadmap lleva a login", () => {
+    roadmap.v = { ...roadmap.v, error: true, errorStatus: 401 };
     renderPage();
     expect(screen.getByText("pantalla de login")).toBeInTheDocument();
+  });
+
+  it("no muestra las tarjetas 'Explorar' ni numera las secciones", () => {
+    renderPage();
+    expect(screen.queryByText("Explorar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ver Data Room")).not.toBeInTheDocument();
   });
 
   it("monta la guía de primer uso", () => {

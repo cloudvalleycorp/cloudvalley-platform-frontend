@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, ChevronRight } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
-import { SectionNum } from "@/components/dashboard/SectionNum";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import type { HealthIssue, HealthIssueSeverity } from "@/lib/dataHealthIssues";
@@ -27,12 +26,7 @@ export function DataReadinessSection({ issues, loading }: Props) {
   return (
     <SectionCard
       padding="sm"
-      title={
-        <span className="flex items-center gap-2">
-          <SectionNum n={2} />
-          Alertas de datos
-        </span>
-      }
+      title="Alertas de datos"
     >
       {loading ? (
         <SkeletonSection rows={3} columns={1} />
