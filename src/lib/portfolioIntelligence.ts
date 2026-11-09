@@ -6,7 +6,7 @@
 // en sí, extendido ahí) ni src/lib/metricRequirements.ts (MetricRequirement,
 // extendido ahí) — este archivo es solo lo genuinamente nuevo.
 import { API_BASE_URL } from "@/lib/apiConfig";
-import type { RoadmapTaskStatus, Criticality } from "@/lib/roadmap";
+import type { RoadmapTaskStatus, Criticality, RoadmapScope } from "@/lib/roadmap";
 
 export const LIST_PORTFOLIO_TASKS_URL = `${API_BASE_URL}/list-portfolio-tasks`;
 // mark-report-viewed/mark-report-reviewed quedaron sin backend (contrato
@@ -37,6 +37,17 @@ export type PortfolioTask = {
   requested_by_user_id: string | null; // null en tareas scope="admin"
   requested_by_name: string | null;
   created_at: string | null;
+  // Campos nuevos (C2, D2, D6, D8). SUPUESTOS del contrato, ver lib/tasks.ts.
+  task_id?: string;
+  description?: string | null;
+  requires_doc?: boolean;
+  requires_report?: boolean;
+  scope?: RoadmapScope | null;
+  fund_id?: string | null;
+  fund_name?: string | null;
+  completed_at?: string | null;
+  completed_by_user_id?: string | null;
+  completed_by_name?: string | null;
 };
 
 export type ListPortfolioTasksParams = {

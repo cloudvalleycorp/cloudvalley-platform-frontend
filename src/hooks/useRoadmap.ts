@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { handleMembershipError } from "@/lib/membership";
+import { handleTaskWriteError } from "@/lib/tasks";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_ROADMAP_URL, TOGGLE_TASK_STATUS_URL, type ListRoadmapResponse, type RoadmapTaskStatus } from "@/lib/roadmap";
 
@@ -44,11 +44,11 @@ export function useRoadmap(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, startup_task_id: startupTaskId, status: next }),
       });
-      if (await handleMembershipError(res)) return false;
+      if (await handleTaskWriteError(res)) return false;
       reload();
       return true;
     } catch {
-      toast.error("No se pudo actualizar la tarea");
+      toast.error("No pudimos actualizar la tarea. Revisá tu conexión y probá de nuevo.");
       return false;
     }
   };

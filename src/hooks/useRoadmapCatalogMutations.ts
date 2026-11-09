@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { handleTaskWriteError } from "@/lib/tasks";
 import { handleMembershipError } from "@/lib/membership";
 import {
   UPSERT_ROADMAP_PILLAR_URL,
@@ -59,11 +60,11 @@ export function useRoadmapCatalogMutations() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (await handleMembershipError(res)) return false;
-      toast.success(body.task_id ? "Tarea actualizada" : "Tarea creada");
+      if (await handleTaskWriteError(res)) return false;
+      toast.success(body.task_id ? "Tarea guardada" : "Tarea creada");
       return true;
     } catch {
-      toast.error("No se pudo guardar la tarea");
+      toast.error("No pudimos guardar la tarea. Revisá tu conexión y probá de nuevo.");
       return false;
     }
   };

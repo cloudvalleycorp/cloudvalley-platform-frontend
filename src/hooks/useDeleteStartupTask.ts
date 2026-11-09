@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { handleMembershipError } from "@/lib/membership";
+import { handleTaskWriteError } from "@/lib/tasks";
 import { DELETE_STARTUP_TASK_URL } from "@/lib/roadmap";
 
 // Cancelar una tarea que un fondo le pidió a una startup puntual (Fase 10
@@ -21,11 +21,11 @@ export function useDeleteStartupTask() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, startup_task_id: startupTaskId }),
       });
-      if (await handleMembershipError(res)) return false;
-      toast.success("Pedido cancelado");
+      if (await handleTaskWriteError(res)) return false;
+      toast.success("Tarea cancelada");
       return true;
     } catch {
-      toast.error("No se pudo cancelar el pedido");
+      toast.error("No pudimos cancelar la tarea. Revisá tu conexión y probá de nuevo.");
       return false;
     } finally {
       setDeleting(false);

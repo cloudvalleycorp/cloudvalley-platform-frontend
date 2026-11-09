@@ -61,7 +61,8 @@ export type RoadmapTask = {
   startup_task_id: string;
   task_id: string;
   status: RoadmapTaskStatus;
-  pillar_id: string;
+  // D83: las tareas nuevas no tienen pilar; el dato existente se conserva sin mostrarse.
+  pillar_id: string | null;
   title: string;
   description: string | null;
   why_it_matters: string | null;
@@ -79,6 +80,14 @@ export type RoadmapTask = {
   requested_by_user_id: string | null;
   requested_by_name: string | null;
   created_at: string | null;
+  // Campos nuevos (D81, D83, D84, D85). SUPUESTOS del contrato, ver lib/tasks.ts: opcionales
+  // hasta que el backend los confirme desplegados.
+  scope?: RoadmapScope | null;
+  fund_id?: string | null;
+  fund_name?: string | null;
+  completed_at?: string | null;
+  completed_by_user_id?: string | null;
+  completed_by_name?: string | null;
 };
 
 // Compartido por RoadmapTaskList.tsx (fila de tarea) y ActionCenterSection.tsx
@@ -160,14 +169,16 @@ export type UpsertRoadmapPillarRequest = {
 // acá — son derivados server-side, se leen en list-portfolio-tasks.
 export type UpsertRoadmapTaskRequest = {
   task_id?: string;
-  pillar_id: string;
+  // D83: sin pilar para tareas de fondo y propias. Solo el catálogo admin lo usa.
+  pillar_id?: string;
   title: string;
   description?: string;
   why_it_matters?: string;
   how_to_do_it?: string;
-  criticality: Criticality;
-  requires_doc: boolean;
-  requires_report: boolean;
+  // Al crear van siempre; al editar solo los campos cambiados (patch parcial, D3).
+  criticality?: Criticality;
+  requires_doc?: boolean;
+  requires_report?: boolean;
   stage_required?: string;
   order_index: number;
   target_startup_ids?: string[];
