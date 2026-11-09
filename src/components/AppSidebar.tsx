@@ -388,7 +388,7 @@ function AdminDatosNavGroup() {
         <SidebarMenuSub>
           <SidebarMenuSubItem>
             <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/financial-data")}>
-              <NavLink to="/admin/financial-data">Datos financieros</NavLink>
+              <NavLink to="/admin/financial-data">Planes y datos</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
           <SidebarMenuSubItem>

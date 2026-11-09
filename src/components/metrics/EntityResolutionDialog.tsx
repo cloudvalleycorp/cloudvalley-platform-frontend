@@ -137,7 +137,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
         return;
       }
       await res.json().catch(() => null as ResolveEntitiesConfirmEntityResponse | ResolveEntitiesConfirmTransactionTypeResponse | null);
-      toast.success(mode === "entity" ? "Entidades resueltas" : "Tipos de transacción clasificados");
+      toast.success(mode === "entity" ? "Clientes y proveedores agrupados" : "Tipos de transacción clasificados");
       onResolved();
       handleOpenChange(false);
     } catch {

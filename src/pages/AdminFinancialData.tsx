@@ -347,7 +347,7 @@ export default function AdminFinancialData() {
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
-        <PageHeader title="Datos financieros" subtitle="Seguimiento de reportes mensuales del portfolio." />
+        <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup y el seguimiento de sus reportes mensuales." />
 
         <DataTableToolbar
           filters={

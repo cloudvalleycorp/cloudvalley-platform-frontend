@@ -65,7 +65,7 @@ const NAV_SHORTCUTS_ADMIN = [
   { label: "Empresas", to: "/admin/companies", icon: Building2 },
   { label: "Usuarios", to: "/admin/users", icon: Users },
   { label: "Fondos", to: "/admin/funds", icon: Landmark },
-  { label: "Datos financieros", to: "/admin/financial-data", icon: DollarSign },
+  { label: "Planes y datos", to: "/admin/financial-data", icon: DollarSign },
   { label: "Catálogo Roadmap", to: "/admin/roadmap", icon: Map },
 ];
 

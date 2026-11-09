@@ -157,8 +157,8 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Entidades resueltas"
-      description="Revisá y corregí las agrupaciones que hizo la IA: renombrá un grupo, movés un alias a otra entidad, o sacalo."
+      title="Clientes y proveedores agrupados"
+      description="Revisá y corregí cómo se agruparon: renombrá un grupo, pasá un nombre a otro grupo o sacalo."
       contentClassName="sm:max-w-xl"
       footer={
         <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -166,7 +166,7 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
         </Button>
       }
     >
-      <FormField label="Tipo de entidad">
+      <FormField label="Tipo">
         <Select value={entityType} onValueChange={(v) => setEntityType(v as EntityType)}>
           <SelectTrigger>
             <SelectValue />

@@ -292,7 +292,7 @@ export default function Sources() {
     return (
       <AppLayout>
         <div className="mx-auto max-w-3xl px-4 py-12 sm:px-8">
-          <BackLink to="/metrics" label="Volver a Growth Tracker" className="mb-6" />
+          <BackLink to="/metrics" label="Volver a Métricas" className="mb-6" />
           <PageHeader size="compact" title="Fuentes" subtitle="Tus planillas, lo último que se cargó de cada una y cómo mantenerlas al día." />
           <WorkbookConnectFlow
             key={flow.google?.spreadsheetId ?? "file"}
@@ -318,7 +318,7 @@ export default function Sources() {
     <AppLayout>
       <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-8">
         <div>
-          <BackLink to="/metrics" label="Volver a Growth Tracker" className="mb-6" />
+          <BackLink to="/metrics" label="Volver a Métricas" className="mb-6" />
           <PageHeader
             size="compact"
             title="Fuentes"
@@ -328,7 +328,7 @@ export default function Sources() {
               is_owner && s.sourceEnabled ? (
                 <>
                   {(regionConns.length > 0 || legacy.length > 0) && (
-                    <Button type="button" variant="outline" onClick={() => setAliasesOpen(true)} className="min-h-11">Entidades</Button>
+                    <Button type="button" variant="outline" onClick={() => setAliasesOpen(true)} className="min-h-11">Clientes y proveedores</Button>
                   )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
