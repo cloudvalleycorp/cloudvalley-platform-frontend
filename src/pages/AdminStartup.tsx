@@ -6,7 +6,6 @@ import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { useAuth } from "@/contexts/AuthContext";
-import { ReadinessScore } from "@/components/ReadinessScore";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -15,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { useRoadmap } from "@/hooks/useRoadmap";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { currentPeriod, type ReportStatus } from "@/lib/financialData";
@@ -57,17 +55,6 @@ export default function AdminStartup() {
   const { isAdmin, loading } = useAuth();
   const [startup, setStartup] = useState<CompanyProfile | null>(null);
   const [loadingStartup, setLoadingStartup] = useState(true);
-
-  const roadmap = useRoadmap(id ?? null);
-  // Mismo cálculo por pilar que RoadmapTaskList.tsx (% de tareas done) —
-  // ReadinessScore.tsx solo necesita {name, score}, no hace falta duplicar
-  // la lógica de src/lib/score.ts (borrado: leía Supabase directo y quedó
-  // sin ningún otro uso una vez migrado esto).
-  const pillars = roadmap.pillars.map((p) => {
-    const items = roadmap.tasks.filter((t) => t.pillar_id === p.id);
-    const done = items.filter((t) => t.status === "done").length;
-    return { name: p.name, score: items.length > 0 ? Math.round((done / items.length) * 100) : 0 };
-  });
 
   const loadProfile = () => {
     if (!id || !isAdmin) return;
@@ -146,7 +133,7 @@ export default function AdminStartup() {
       <div className="max-w-6xl mx-auto px-8 py-12">
         <BackLink to="/admin/companies" label="Volver a Empresas" className="mb-6" />
 
-        {loadingStartup || roadmap.loading ? (
+        {loadingStartup ? (
           <LoadingCard lines={4} />
         ) : !startup ? (
           <EmptyState
@@ -176,13 +163,6 @@ export default function AdminStartup() {
               <div className="space-y-5">
                 <SectionCard title="Salud de la cuenta" padding="sm">
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Readiness score</p>
-                      <p className="text-xl font-medium mt-1">
-                        {roadmap.readinessScore}
-                        <span className="text-sm text-muted-foreground font-normal">/100</span>
-                      </p>
-                    </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Datos financieros</p>
                       <p className="text-sm font-medium mt-1.5">
@@ -236,8 +216,6 @@ export default function AdminStartup() {
                     </Button>
                   </div>
                 </SectionCard>
-
-                <ReadinessScore score={roadmap.readinessScore} pillars={pillars} />
               </div>
 
             </div>

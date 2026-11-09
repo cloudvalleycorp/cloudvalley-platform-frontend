@@ -360,7 +360,7 @@ function AdminGestionNavGroup() {
   );
 }
 
-// Grupo colapsable Datos (admin) — Datos financieros/Catálogo Roadmap. Mismo
+// Grupo colapsable Datos (admin) — Datos financieros/Planes y datos. Mismo
 // criterio que AdminGestionNavGroup.
 function AdminDatosNavGroup() {
   const { pathname } = useLocation();
@@ -389,11 +389,6 @@ function AdminDatosNavGroup() {
           <SidebarMenuSubItem>
             <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/financial-data")}>
               <NavLink to="/admin/financial-data">Planes y datos</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/roadmap")}>
-              <NavLink to="/admin/roadmap">Catálogo Roadmap</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
         </SidebarMenuSub>
