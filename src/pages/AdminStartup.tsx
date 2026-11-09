@@ -1,6 +1,6 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,25 +10,21 @@ import { ReadinessScore } from "@/components/ReadinessScore";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
-import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useRoadmap } from "@/hooks/useRoadmap";
-import { useResendAccess } from "@/hooks/useResendAccess";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { currentPeriod, type ReportStatus } from "@/lib/financialData";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
-import { Link2, Users as UsersIcon, Landmark, DollarSign, Network } from "lucide-react";
+import { Users as UsersIcon } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
-const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
-const LIST_ALL_CONNECTIONS_URL = `${API_BASE_URL}/list-all-connections`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
 
 type Stage = "pre_seed" | "seed" | "series_a";
@@ -95,30 +91,6 @@ export default function AdminStartup() {
   };
   useEffect(loadProfile, [id, isAdmin]);
 
-  // Cross-links del panel "Accesos rápidos" (Fase 3) — usuarios de esta
-  // empresa (list-users es global, se filtra acá igual que ya hace
-  // MembersCell en AdminCompanies.tsx), fondo(s) conectado(s) y estado
-  // financiero del período actual.
-  const [users, setUsers] = useState<UserRow[]>([]);
-  useEffect(() => {
-    if (!isAdmin) return;
-    fetch(LIST_USERS_URL, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { users: [] }))
-      .then((data) => setUsers(Array.isArray(data?.users) ? data.users : []))
-      .catch(() => setUsers([]));
-  }, [isAdmin]);
-  const companyUsers = useMemo(() => users.filter((u) => u.company_id === id), [users, id]);
-
-  const [connections, setConnections] = useState<ConnectionRow[]>([]);
-  useEffect(() => {
-    if (!id || !isAdmin) return;
-    fetch(`${LIST_ALL_CONNECTIONS_URL}?company_id=${encodeURIComponent(id)}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { connections: [] }))
-      .then((data) => setConnections(Array.isArray(data?.connections) ? data.connections : []))
-      .catch(() => setConnections([]));
-  }, [id, isAdmin]);
-  const connectedFund = connections.find((c) => c.status === "connected");
-
   const [financialStatus, setFinancialStatus] = useState<ReportStatus | null>(null);
   useEffect(() => {
     if (!id || !isAdmin) return;
@@ -166,15 +138,6 @@ export default function AdminStartup() {
     }
   };
 
-  // Reenviar acceso (Fase 6) — a todos los miembros activos de esta empresa.
-  const { resendAccess, sending: resendingAccess } = useResendAccess();
-  const [confirmingResend, setConfirmingResend] = useState(false);
-  const confirmResend = async () => {
-    if (!id) return;
-    const ok = await resendAccess({ company_id: id });
-    if (ok) setConfirmingResend(false);
-  };
-
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
@@ -207,14 +170,9 @@ export default function AdminStartup() {
                   )}
                 </span>
               }
-              action={
-                <Button variant="outline" onClick={() => setConfirmingResend(true)}>
-                  <Link2 size={14} className="mr-1.5" /> Reenviar acceso
-                </Button>
-              }
             />
 
-            <div className="grid sm:grid-cols-[1.6fr_1fr] gap-5 items-start">
+            <div className="space-y-5">
               <div className="space-y-5">
                 <SectionCard title="Salud de la cuenta" padding="sm">
                   <div className="grid grid-cols-2 gap-4">
@@ -282,42 +240,11 @@ export default function AdminStartup() {
                 <ReadinessScore score={roadmap.readinessScore} pillars={pillars} />
               </div>
 
-              <SectionCard title="Accesos rápidos" padding="sm">
-                <div className="space-y-1">
-                  <Link to="/admin/users" className="flex items-center justify-between gap-2 py-2 border-b border-border/60 hover:text-primary-dark">
-                    <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5"><UsersIcon size={13} strokeWidth={1.5} /> Usuarios</span>
-                    <span className="text-sm font-medium">{companyUsers.length}</span>
-                  </Link>
-                  <Link to="/admin/funds" className="flex items-center justify-between gap-2 py-2 border-b border-border/60 hover:text-primary-dark">
-                    <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5"><Landmark size={13} strokeWidth={1.5} /> Fondo conectado</span>
-                    <span className="text-sm font-medium">{connectedFund?.fund_name ?? "Ninguno"}</span>
-                  </Link>
-                  <Link to="/admin/financial-data" className="flex items-center justify-between gap-2 py-2 border-b border-border/60 hover:text-primary-dark">
-                    <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5"><DollarSign size={13} strokeWidth={1.5} /> Datos financieros</span>
-                    <span className="text-sm font-medium">
-                      {financialStatus === "con_errores" ? "Con errores" : financialStatus === "reportado" ? "Al día" : "—"}
-                    </span>
-                  </Link>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5"><Network size={13} strokeWidth={1.5} /> Conexiones</span>
-                    <span className="text-sm font-medium">{connections.length}</span>
-                  </div>
-                </div>
-              </SectionCard>
             </div>
           </>
         )}
       </div>
 
-      <ConfirmationDialog
-        open={confirmingResend}
-        onOpenChange={setConfirmingResend}
-        title={`¿Reenviar acceso a todos los miembros de ${startup?.name ?? "esta empresa"}?`}
-        description="Cada miembro activo de esta empresa recibe un magic link real por email."
-        confirmLabel="Reenviar"
-        onConfirm={confirmResend}
-        busy={resendingAccess}
-      />
     </AppLayout>
   );
 }
