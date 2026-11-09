@@ -173,6 +173,10 @@ function MetricsNavGroup() {
 // empresas era un solo switch perdido arriba a la derecha). El sub-ítem
 // Comparar se oculta con menos de 2 empresas conectadas — comparar una
 // empresa contra sí misma no aporta nada.
+// Fuera del MVP por decisión del dueño: "Comparar" y "Segmentos" no se ofrecen en el menú del fondo.
+// Las rutas (/portfolio?mode=compare, /requisitos?tab=segments) y el código se conservan; para volver a mostrarlos, poné true.
+export const SHOW_OUT_OF_MVP_INVESTOR_NAV = false;
+
 function PortfolioNavGroup() {
   const { pathname, search } = useLocation();
   const { portfolio_company_ids } = useAuth();
@@ -222,7 +226,7 @@ function PortfolioNavGroup() {
               <NavLink to="/portfolio">Catálogo</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
-          {canCompare && (
+          {SHOW_OUT_OF_MVP_INVESTOR_NAV && canCompare && (
             <SidebarMenuSubItem>
               <SidebarMenuSubButton asChild isActive={inPortfolioArea && isCompare}>
                 <NavLink to="/portfolio?mode=compare">Comparar</NavLink>
@@ -283,11 +287,13 @@ function GestionNavGroup() {
               <NavLink to="/requisitos">Métricas</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={inGestionArea && isSegments}>
-              <NavLink to="/requisitos?tab=segments">Segmentos</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
+          {SHOW_OUT_OF_MVP_INVESTOR_NAV && (
+            <SidebarMenuSubItem>
+              <SidebarMenuSubButton asChild isActive={inGestionArea && isSegments}>
+                <NavLink to="/requisitos?tab=segments">Segmentos</NavLink>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          )}
         </SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
