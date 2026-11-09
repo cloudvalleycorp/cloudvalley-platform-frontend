@@ -1,7 +1,7 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -10,21 +10,29 @@ import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
-import { AddRoadmapTaskDialog, type EditableTask } from "@/components/roadmap/AddRoadmapTaskDialog";
+import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
-import { CRITICALITY_LABELS } from "@/lib/roadmap";
+import { useReopenTask } from "@/hooks/useReopenTask";
+import { CRITICALITY_LABELS, dueLabel } from "@/lib/roadmap";
+import {
+  TASK_FILTERS,
+  completionLabel,
+  groupTasksByStartup,
+  isDone,
+  matchesFilter,
+  realTaskId,
+  truncatedBy,
+  type TaskFilter,
+} from "@/lib/tasks";
 import type { PortfolioTask } from "@/lib/portfolioIntelligence";
-import { ListTodo, Pencil, Trash2 } from "lucide-react";
+import { ListTodo, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-type TabKey = "mine" | "overdue" | "upcoming" | "done";
 
 function taskHref(task: PortfolioTask): string {
   if (task.related_report_id) return `/companies/${task.company_id}?tab=updates&report=${task.related_report_id}`;
@@ -32,10 +40,8 @@ function taskHref(task: PortfolioTask): string {
   return `/companies/${task.company_id}?tab=tasks`;
 }
 
-// Inbox cross-company (nuevo, /tasks) — antes solo se veían tareas una
-// empresa a la vez, embebidas en el Company Workspace. El tab "Tasks" de
-// esa pantalla muestra la misma lista filtrada a esa empresa (usePortfolioTasks
-// con company_ids=[id]), no una implementación separada.
+// Tareas de todo el portfolio (/tasks), agrupadas por startup y con un solo filtro de estado en ?filtro=
+// (D83, D84). La pestaña Tasks de la empresa muestra la lista de una sola startup.
 export default function InvestorTasks() {
   const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
@@ -68,85 +74,73 @@ export default function InvestorTasks() {
   return <InvestorTasksContent companies={companies} />;
 }
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "mine", label: "Mis tareas" },
-  { key: "overdue", label: "Vencidas" },
-  { key: "upcoming", label: "Próximas" },
-  { key: "done", label: "Completadas" },
-];
+const FILTER_KEYS = TASK_FILTERS.map((f) => f.key);
+const PAGE_SIZE = 200;
 
 function InvestorTasksContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useUrlState<TabKey>("filtro", "mine", { allowed: ["mine", "overdue", "upcoming", "done"], notice: (v) => `No reconocemos el filtro "${v}". Mostramos Mis tareas.` });
+  const [filter, setFilter] = useUrlState<TaskFilter>("filtro", "pending", {
+    allowed: FILTER_KEYS,
+    replace: true,
+    notice: (v) => `No reconocemos el filtro "${v}". Mostramos las pendientes.`,
+  });
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<PortfolioTask | null>(null);
   const [canceling, setCanceling] = useState<PortfolioTask | null>(null);
   const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);
   const { deleteTask, deleting: cancelingSubmit } = useDeleteStartupTask();
+  const { reopenTask, reopening } = useReopenTask();
 
-  const { tasks, loading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 200, segment_id: selectedSegmentId });
+  const { tasks, total, loading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({
+    page_size: PAGE_SIZE,
+    segment_id: selectedSegmentId,
+  });
   useUnauthorizedRedirect(tasksStatus);
   const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] });
 
-  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
+  const groups = useMemo(() => groupTasksByStartup(tasks.filter((t) => matchesFilter(t, filter))), [tasks, filter]);
 
-  const filtered = useMemo(() => {
-    switch (tab) {
-      case "overdue":
-        return tasks.filter((t) => t.is_overdue && t.status !== "done");
-      case "upcoming":
-        return tasks.filter((t) => !t.is_overdue && t.status !== "done" && t.due_date);
-      case "done":
-        return tasks.filter((t) => t.status === "done");
-      default:
-        return tasks.filter((t) => t.status !== "done");
-    }
-  }, [tasks, tab]);
-
-  const overdueCount = tasks.filter((t) => t.is_overdue && t.status !== "done").length;
-  const pendingCount = tasks.filter((t) => t.status !== "done").length;
-
-  const editableTask: EditableTask | null = editing
-    ? {
-        task_id: editing.startup_task_id,
-        pillar_id: "", // no viene en PortfolioTask — se elige de nuevo al editar
-        title: editing.title,
-        // list-portfolio-tasks no trae descripción/pilar completo (a
-        // diferencia de list-shared-roadmap, ver Company Workspace) — se
-        // edita desde acá con estos campos en blanco, no se pisa nada que
-        // ya estuviera cargado.
-        description: null,
-        why_it_matters: null,
-        how_to_do_it: null,
-        criticality: editing.criticality,
-        requires_doc: false,
-        requires_report: false,
-        due_date: editing.due_date,
-      }
-    : null;
+  const overdueCount = tasks.filter((t) => !isDone(t) && t.is_overdue).length;
+  const pendingCount = tasks.filter((t) => !isDone(t)).length;
+  const hidden = truncatedBy(total, tasks.length);
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-6">
         <PageHeader
           title="Tasks"
           subtitle={`${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} · ${overdueCount} vencida${overdueCount === 1 ? "" : "s"}`}
-          action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
+              {companies.length > 0 && (
+                <Button onClick={() => setCreating(true)}>
+                  <Plus size={14} strokeWidth={1.5} className="mr-2" /> Pedir una tarea
+                </Button>
+              )}
+            </div>
+          }
         />
 
         {companies.length === 0 ? (
-          <EmptyState icon={ListTodo} title="Tu fondo todavía no tiene empresas conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
+          <EmptyState
+            icon={ListTodo}
+            title="Tu fondo todavía no tiene startups conectadas."
+            description="Cuando se conecte una startup, vas a poder pedirle tareas desde acá. Las conexiones se gestionan desde Conexiones."
+          />
         ) : (
           <>
-            <div className="flex items-center gap-1 border-b border-border">
-              {TABS.map((t) => (
+            <div className="flex flex-wrap items-center gap-1 border-b border-border" role="group" aria-label="Filtrar por estado">
+              {TASK_FILTERS.map((t) => (
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => setTab(t.key)}
-                  aria-current={tab === t.key ? "true" : undefined}
+                  onClick={() => setFilter(t.key)}
+                  aria-current={filter === t.key ? "true" : undefined}
                   className={cn(
-                    "px-3 py-2 text-sm border-b-2 -mb-px transition-colors",
-                    tab === t.key
+                    "px-3 min-h-11 text-sm border-b-2 -mb-px transition-colors",
+                    filter === t.key
                       ? "border-foreground text-foreground font-medium"
                       : "border-transparent text-muted-foreground hover:text-foreground"
                   )}
@@ -156,15 +150,6 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               ))}
             </div>
 
-            {pillarsFailed && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
-                <span>No pudimos cargar los pilares del roadmap, por eso no podés agregar tareas ahora.</span>
-                <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
-                  Reintentar
-                </Button>
-              </div>
-            )}
-
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
             ) : tasksFailed ? (
@@ -172,94 +157,146 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             ) : tasks.length === 0 ? (
               <EmptyState
                 icon={ListTodo}
-                title="Todavía no hay tareas."
-                description="Las tareas aparecen cuando le pedís un requisito a una startup de tu portfolio o cuando el roadmap de una startup las genera."
+                title="Todavía no pediste tareas."
+                description="Pedile una tarea a una startup de tu portfolio y la va a ver en su Roadmap con el nombre de tu fondo. Le avisamos por email."
+                action={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
               />
-            ) : filtered.length === 0 ? (
-              <EmptyState icon={ListTodo} title="Sin tareas acá." description="No hay tareas que coincidan con este filtro." />
+            ) : groups.length === 0 ? (
+              <EmptyState
+                icon={ListTodo}
+                title="Sin tareas acá."
+                description="No hay tareas que coincidan con este filtro."
+                action={{ label: "Ver todas", onClick: () => setFilter("all") }}
+              />
             ) : (
-              <div className="border border-border rounded-lg divide-y divide-border">
-                {filtered.map((task) => (
-                  <div key={task.startup_task_id} className="flex items-center gap-3 px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate(taskHref(task))}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <span className="block text-sm font-medium text-foreground truncate">{task.title}</span>
-                      <span className="block text-xs text-muted-foreground truncate">
-                        {task.company_name}
-                        {task.requested_by_name && ` · pedida por ${task.requested_by_name}`}
-                      </span>
-                    </button>
-                    <span className="text-xs text-muted-foreground shrink-0">{CRITICALITY_LABELS[task.criticality]}</span>
-                    {task.due_date && (
-                      <span
-                        className={cn(
-                          "text-xs font-medium shrink-0 tabular-nums",
-                          task.is_overdue ? "text-destructive-dark" : "text-muted-foreground"
-                        )}
-                      >
-                        {task.is_overdue ? "Vencida" : new Date(task.due_date).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
-                      </span>
-                    )}
-                    {task.requested_by_user_id && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        aria-label="Editar tarea"
-                        onClick={() => setEditing(task)}
-                      >
-                        <Pencil size={13} strokeWidth={1.5} />
-                      </Button>
-                    )}
-                    {task.requested_by_user_id && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive-dark"
-                        aria-label="Cancelar pedido"
-                        onClick={() => setCanceling(task)}
-                      >
-                        <Trash2 size={13} strokeWidth={1.5} />
-                      </Button>
-                    )}
-                  </div>
-                ))}
+              <div className="space-y-4">
+                {hidden > 0 && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Mostramos las primeras {tasks.length} de {total} tareas. Filtrá por segmento para ver el resto.
+                  </p>
+                )}
+                {groups.map((g) => {
+                  const companyId = g.key.replace(/^startup:/, "");
+                  const headingId = `grupo-${g.key}`;
+                  return (
+                    <section key={g.key} aria-labelledby={headingId} className="border border-border rounded-lg bg-card">
+                      <div className="px-4 py-[13px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-surface/60 rounded-t-lg">
+                        <h2 id={headingId} className="text-sm font-medium">
+                          <Link to={`/companies/${companyId}?tab=tasks`} className="hover:underline underline-offset-2">
+                            {g.name}
+                          </Link>
+                        </h2>
+                        <span className={cn("text-xs tabular-nums", g.overdue > 0 ? "text-destructive-dark font-medium" : "text-muted-foreground")}>
+                          {g.pending} pendiente{g.pending === 1 ? "" : "s"}
+                          {g.overdue > 0 && `, ${g.overdue} vencida${g.overdue === 1 ? "" : "s"}`}
+                        </span>
+                      </div>
+                      <ul className="divide-y divide-border border-t border-border overflow-x-auto">
+                        {g.tasks.map((task) => {
+                          const done = isDone(task);
+                          const due = done ? null : dueLabel(task.due_date, task.is_overdue);
+                          const completed = completionLabel(task);
+                          const sub = [task.requested_by_name && `pedida por ${task.requested_by_name}`, completed].filter(Boolean).join(" · ");
+                          return (
+                            <li key={task.startup_task_id} className="flex items-center gap-3 px-4 py-3">
+                              <button type="button" onClick={() => navigate(taskHref(task))} className="flex-1 min-w-0 text-left min-h-11">
+                                <span className={cn("block text-sm font-medium truncate", done ? "text-muted-foreground line-through" : "text-foreground")}>
+                                  {task.title}
+                                </span>
+                                {sub && <span className="block text-xs text-muted-foreground truncate">{sub}</span>}
+                              </button>
+                              <span className="text-xs text-muted-foreground shrink-0">{CRITICALITY_LABELS[task.criticality]}</span>
+                              {due && (
+                                <span className={cn("text-xs font-medium shrink-0 tabular-nums", task.is_overdue ? "text-destructive-dark" : "text-muted-foreground")}>
+                                  {due}
+                                </span>
+                              )}
+                              {done && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="shrink-0"
+                                  disabled={reopening}
+                                  aria-label={`Reabrir ${task.title}`}
+                                  onClick={async () => {
+                                    if (await reopenTask(task.company_id, task.startup_task_id)) refresh();
+                                  }}
+                                >
+                                  <RotateCcw size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" /> Reabrir
+                                </Button>
+                              )}
+                              {task.requested_by_user_id && (
+                                <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={`Editar ${task.title}`} onClick={() => setEditing(task)}>
+                                  <Pencil size={13} strokeWidth={1.5} />
+                                </Button>
+                              )}
+                              {task.requested_by_user_id && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive-dark"
+                                  aria-label={`Cancelar tarea ${task.title}`}
+                                  onClick={() => setCanceling(task)}
+                                >
+                                  <Trash2 size={13} strokeWidth={1.5} />
+                                </Button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  );
+                })}
               </div>
             )}
           </>
         )}
       </div>
 
-      {editableTask && (
+      <AddRoadmapTaskDialog
+        open={creating}
+        onOpenChange={setCreating}
+        title="Pedir una tarea"
+        description="Elegí a qué startups se la pedís. La ven en su Roadmap con el nombre de tu fondo y les avisamos por email."
+        companies={companies}
+        onSaved={refresh}
+      />
+
+      {editing && (
         <AddRoadmapTaskDialog
-          open={!!editing}
+          key={editing.startup_task_id}
+          open
           onOpenChange={(o) => !o && setEditing(null)}
-          pillars={pillars}
-          defaultPillarId={pillars[0]?.id ?? ""}
-          title={`Editar "${editing?.title ?? ""}"`}
-          description="Cualquier miembro de tu fondo puede editar esta tarea."
+          title={`Editar "${editing.title}"`}
+          description="Cualquier miembro de tu fondo puede editar o cancelar esta tarea. Solo se cambia lo que modifiques acá."
           onSaved={() => {
             setEditing(null);
-            queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] });
+            refresh();
           }}
-          task={editableTask}
+          task={{
+            task_id: realTaskId(editing),
+            title: editing.title,
+            description: editing.description,
+            criticality: editing.criticality,
+            requires_doc: editing.requires_doc,
+            requires_report: editing.requires_report,
+            due_date: editing.due_date,
+          }}
         />
       )}
 
       <ConfirmationDialog
         open={!!canceling}
         onOpenChange={(o) => !o && setCanceling(null)}
-        title="Cancelar pedido"
+        title="Cancelar tarea"
         description={
           <>
-            Se cancela <strong>{canceling?.title}</strong> para {canceling?.company_name ?? "esa empresa"}. Si esta
-            misma tarea se le pidió también a otras startups de tu portfolio, esta acción no las afecta a ellas.
+            Se cancela <strong>{canceling?.title}</strong> para {canceling?.company_name ?? "esa startup"} y deja de verse para las
+            dos partes. Si le pediste la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
           </>
         }
-        confirmLabel="Cancelar pedido"
+        confirmLabel="Cancelar tarea"
         variant="destructive"
         busy={cancelingSubmit}
         onConfirm={async () => {
@@ -267,7 +304,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
           const ok = await deleteTask(canceling.company_id, canceling.startup_task_id);
           if (ok) {
             setCanceling(null);
-            queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] });
+            refresh();
           }
         }}
       />

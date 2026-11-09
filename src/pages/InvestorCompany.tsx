@@ -22,7 +22,6 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { FileText } from "lucide-react";
 import { ReportSectionView } from "@/components/metrics/ReportSectionView";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
@@ -52,6 +51,8 @@ import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useSharedDocuments } from "@/hooks/useSharedDocuments";
 import { useSharedRoadmap } from "@/hooks/useSharedRoadmap";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
+import { useReopenTask } from "@/hooks/useReopenTask";
+import { realTaskId, sortTasks } from "@/lib/tasks";
 import { type RoadmapTask } from "@/lib/roadmap";
 import { RoadmapTaskList } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
@@ -181,6 +182,7 @@ export default function InvestorCompany() {
   const [editingTask, setEditingTask] = useState<RoadmapTask | null>(null);
   const [cancelingTask, setCancelingTask] = useState<RoadmapTask | null>(null);
   const { deleteTask, deleting: cancelingSubmit } = useDeleteStartupTask();
+  const { reopenTask } = useReopenTask();
   const [addingRequirement, setAddingRequirement] = useState(false);
   // Data Room: explorador con breadcrumbs (Fase 5 del rediseño investor) —
   // null = raíz, ROOT_LEGACY_ID = adentro del bucket "Sin categorizar",
@@ -199,9 +201,9 @@ export default function InvestorCompany() {
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
   const { events: activityEvents, loading: activityLoading } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
-  // Mismo pedido que ya usa InvestorPortfolio.tsx para armar "Agregar
-  // requisito" — cualquier rol autenticado puede listar pilares.
-  const { pillars: roadmapPillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
+  // El fondo no ve las tareas del catálogo de CloudValley (D83): el filtro real está en el servidor; esto solo
+  // evita mostrar una tarea de ese origen si llegara.
+  const fundTasks = useMemo(() => sortTasks(roadmap.tasks.filter((t) => t.scope !== "admin")), [roadmap.tasks]);
 
   // "No access" (403) is distinto de "la conexión está activa pero todavía
   // no se compartió nada" — solo se avisa una vez, en la transición.
@@ -473,12 +475,6 @@ export default function InvestorCompany() {
                         : "—"}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Roadmap</dt>
-                    <dd className="text-foreground">
-                      {roadmap.tasks.length > 0 ? `Readiness ${roadmap.readinessScore}/100` : "—"}
-                    </dd>
-                  </div>
                 </dl>
               )}
 
@@ -694,31 +690,11 @@ export default function InvestorCompany() {
 
               {tab === "tasks" && (
                 <SectionCard
-                  title={
-                    <>
-                      Tasks
-                      {roadmap.tasks.length > 0 && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          Readiness {roadmap.readinessScore}/100
-                        </span>
-                      )}
-                    </>
-                  }
+                  title="Tasks"
                   action={
-                    pillarsFailed ? (
-                      <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive-dark">
-                        <span>No pudimos cargar los pilares del roadmap, por eso no podés agregar ni editar tareas ahora.</span>
-                        <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
-                          Reintentar
-                        </Button>
-                      </div>
-                    ) : (
-                      roadmapPillars.length > 0 && (
-                        <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)}>
-                          <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Agregar requisito para esta empresa
-                        </Button>
-                      )
-                    )
+                    <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)} disabled={noAccess}>
+                      <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Pedir una tarea
+                    </Button>
                   }
                 >
                   {noAccess ? (
@@ -730,20 +706,30 @@ export default function InvestorCompany() {
                     />
                   ) : roadmap.loading ? (
                     <LoadingState />
-                  ) : roadmap.tasks.length === 0 ? (
+                  ) : roadmap.isError ? (
+                    roadmap.errorStatus === 401 ? null : (
+                      <LoadError what="las tareas" status={roadmap.errorStatus} onRetry={roadmap.retry} forbiddenHint="Pedile acceso a la startup." />
+                    )
+                  ) : fundTasks.length === 0 ? (
                     <EmptyState
                       icon={Map}
-                      title="Todavía no hay tareas para ver."
-                      description="Cuando la startup tenga tareas cargadas, van a aparecer acá agrupadas por pilar."
+                      title="Todavía no le pediste tareas a esta startup."
+                      description="Pedile la primera con el botón de arriba. Le avisamos por email."
+                      action={{ label: "Pedir una tarea", onClick: () => setAddingRequirement(true) }}
                       className="p-8"
                     />
                   ) : (
                     <RoadmapTaskList
-                      pillars={roadmap.pillars}
-                      tasks={roadmap.tasks}
+                      tasks={fundTasks}
                       onOpenTask={setOpenRoadmapTask}
                       onEditTask={setEditingTask}
                       onCancelTask={setCancelingTask}
+                      onReopenTask={async (t) => {
+                        if (!company_id) return;
+                        if (await reopenTask(company_id, t.startup_task_id)) {
+                          queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });
+                        }
+                      }}
                       currentUserId={user_id}
                       readOnly
                     />
@@ -791,10 +777,8 @@ export default function InvestorCompany() {
         <AddRoadmapTaskDialog
           open={addingRequirement}
           onOpenChange={setAddingRequirement}
-          pillars={roadmapPillars}
-          defaultPillarId={roadmapPillars[0]?.id ?? ""}
-          title={`Agregar requisito para ${profile.name}`}
-          description="Se suma al roadmap de esta startup, no cuenta para su readiness score, que se calcula solo con el catálogo estándar."
+          title={`Pedir una tarea a ${profile.name}`}
+          description="La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por email."
           onSaved={() => queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] })}
           companies={company_id ? [{ id: company_id, name: profile.name }] : []}
           hideTargetPicker
@@ -805,21 +789,17 @@ export default function InvestorCompany() {
         <AddRoadmapTaskDialog
           open={!!editingTask}
           onOpenChange={(o) => !o && setEditingTask(null)}
-          pillars={roadmapPillars}
-          defaultPillarId={roadmapPillars[0]?.id ?? ""}
+          key={editingTask.startup_task_id}
           title={`Editar "${editingTask.title}"`}
-          description="Cualquier miembro de tu fondo puede editar esta tarea."
+          description="Cualquier miembro de tu fondo puede editar o cancelar las tareas que le pidió a esta startup. Solo se cambia lo que modifiques acá."
           onSaved={() => {
             setEditingTask(null);
             queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });
           }}
           task={{
-            task_id: editingTask.startup_task_id,
-            pillar_id: editingTask.pillar_id,
+            task_id: realTaskId({ ...editingTask, company_id }),
             title: editingTask.title,
             description: editingTask.description,
-            why_it_matters: editingTask.why_it_matters,
-            how_to_do_it: editingTask.how_to_do_it,
             criticality: editingTask.criticality,
             requires_doc: editingTask.requires_doc,
             requires_report: editingTask.requires_report,
@@ -831,14 +811,13 @@ export default function InvestorCompany() {
       <ConfirmationDialog
         open={!!cancelingTask}
         onOpenChange={(o) => !o && setCancelingTask(null)}
-        title="Cancelar pedido"
+        title="Cancelar tarea"
         description={
           <>
-            Se cancela <strong>{cancelingTask?.title}</strong> para {profile?.name ?? "esta empresa"}. Si esta
-            misma tarea se le pidió también a otras startups de tu portfolio, esta acción no las afecta a ellas.
+            Se cancela <strong>{cancelingTask?.title}</strong> para {profile?.name ?? "esta startup"} y deja de verse para las dos partes. Si le pediste la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
           </>
         }
-        confirmLabel="Cancelar pedido"
+        confirmLabel="Cancelar tarea"
         variant="destructive"
         busy={cancelingSubmit}
         onConfirm={async () => {

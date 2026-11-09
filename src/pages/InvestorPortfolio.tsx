@@ -9,13 +9,13 @@ import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershi
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
-import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
+import { useQueryClient } from "@tanstack/react-query";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { RangeSelect } from "@/components/investor/RangeSelect";
 import { PortfolioMetricBarChart } from "@/components/investor/PortfolioMetricBarChart";
@@ -110,8 +110,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
   // escalaba como un switch inline perdido arriba a la derecha.
   const mode: ViewMode = searchParams.get("mode") === "compare" ? "compare" : "list";
 
-  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
-
+  const queryClient = useQueryClient();
   const [addingRequirement, setAddingRequirement] = useState(false);
   const { requirements } = useMetricRequirements();
   const mandatory = useMemo(() => requirements.filter((r) => r.mandatory), [requirements]);
@@ -136,23 +135,14 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
                   <SlidersHorizontal size={13} strokeWidth={1.5} className="mr-1.5" /> Gestionar métricas
                 </Link>
               </Button>
-              {pillars.length > 0 && (
+              {companies.length > 0 && (
                 <Button variant="outline" onClick={() => setAddingRequirement(true)}>
-                  <Plus size={14} strokeWidth={1.5} className="mr-2" /> Agregar requisito de roadmap
+                  <Plus size={14} strokeWidth={1.5} className="mr-2" /> Pedir una tarea
                 </Button>
               )}
             </div>
           }
         />
-
-        {pillarsFailed && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
-            <span>No pudimos cargar los pilares del roadmap, por eso no aparece "Agregar requisito de roadmap".</span>
-            <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
-              Reintentar
-            </Button>
-          </div>
-        )}
 
         {companies.length === 0 ? (
           <EmptyState
@@ -196,11 +186,9 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
       <AddRoadmapTaskDialog
         open={addingRequirement}
         onOpenChange={setAddingRequirement}
-        pillars={pillars}
-        defaultPillarId={pillars[0]?.id ?? ""}
-        title="Agregar requisito para el portfolio"
-        description="Se suma al roadmap de las startups elegidas, no cuenta para su readiness score, que se calcula solo con el catálogo estándar."
-        onSaved={() => {}}
+        title="Pedir una tarea"
+        description="Elegí a qué startups se la pedís. La ven en su Roadmap con el nombre de tu fondo y les avisamos por email."
+        onSaved={() => queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] })}
         companies={companies}
       />
     </AppLayout>

@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { useRoadmapPillars } from "@/hooks/useRoadmapPillars";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -85,8 +84,6 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   });
   useUnauthorizedRedirect(docsStatus);
 
-  const { pillars, isError: pillarsFailed, retry: retryPillars } = useRoadmapPillars();
-
   const groups = useMemo(() => groupSharedDocuments(documents, companyFilter === "all"), [documents, companyFilter]);
 
   // Explorador con breadcrumbs cuando hay UNA empresa puntual elegida (Fase
@@ -145,15 +142,6 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               <p className="text-xs text-muted-foreground -mt-3">
                 El filtro de segmento se desactiva al elegir una empresa puntual.
               </p>
-            )}
-
-            {pillarsFailed && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
-                <span>No pudimos cargar los pilares del roadmap, por eso no podés pedir documentos ahora.</span>
-                <Button variant="outline" size="sm" className="min-h-11" onClick={retryPillars}>
-                  Reintentar
-                </Button>
-              </div>
             )}
 
             {loading ? (
@@ -318,10 +306,9 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
       <AddRoadmapTaskDialog
         open={!!requestingFor}
         onOpenChange={(o) => !o && setRequestingFor(null)}
-        pillars={pillars}
-        defaultPillarId={pillars[0]?.id ?? ""}
         title={`Solicitar documento a ${requestingFor?.name ?? ""}`}
-        description='Se crea como una tarea de roadmap con "Un documento en el Data Room" — la startup la ve y sube el archivo desde ahí.'
+        description="Se crea como una tarea que se completa con un documento en el Data Room. La startup la ve en su Roadmap con el nombre de tu fondo y sube el archivo desde ahí."
+        defaultRequiresDoc
         onSaved={() => setRequestingFor(null)}
         companies={requestingFor ? [requestingFor] : []}
         hideTargetPicker
