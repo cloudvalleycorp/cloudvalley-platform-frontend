@@ -22,11 +22,12 @@ import { useReopenTask } from "@/hooks/useReopenTask";
 import { CRITICALITY_LABELS, dueLabel } from "@/lib/roadmap";
 import {
   TASK_FILTERS,
+  EVIDENCE_NOT_SHARED_MESSAGE,
   completionLabel,
+  reopenedLabel,
   groupTasksByStartup,
   isDone,
   matchesFilter,
-  realTaskId,
   truncatedBy,
   type TaskFilter,
 } from "@/lib/tasks";
@@ -35,6 +36,8 @@ import { ListTodo, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function taskHref(task: PortfolioTask): string {
+  // Sin enlace a una evidencia que el fondo ya no puede abrir: se va a las tareas de la startup.
+  if (task.evidence_not_shared) return `/companies/${task.company_id}?tab=tasks`;
   if (task.related_report_id) return `/companies/${task.company_id}?tab=updates&report=${task.related_report_id}`;
   if (task.related_document_id) return `/companies/${task.company_id}?tab=data-room&doc=${task.related_document_id}`;
   return `/companies/${task.company_id}?tab=tasks`;
@@ -195,15 +198,19 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                         {g.tasks.map((task) => {
                           const done = isDone(task);
                           const due = done ? null : dueLabel(task.due_date, task.is_overdue);
-                          const completed = completionLabel(task);
-                          const sub = [task.requested_by_name && `pedida por ${task.requested_by_name}`, completed].filter(Boolean).join(" · ");
+                          const completed = completionLabel(task) ?? reopenedLabel(task);
+                          const sub = [
+                            task.requested_by_name && `pedida por ${task.requested_by_name}`,
+                            completed,
+                            done && task.evidence_not_shared ? EVIDENCE_NOT_SHARED_MESSAGE : null,
+                          ].filter(Boolean).join(" · ");
                           return (
                             <li key={task.startup_task_id} className="flex items-center gap-3 px-4 py-3">
                               <button type="button" onClick={() => navigate(taskHref(task))} className="flex-1 min-w-0 text-left min-h-11">
                                 <span className={cn("block text-sm font-medium truncate", done ? "text-muted-foreground line-through" : "text-foreground")}>
                                   {task.title}
                                 </span>
-                                {sub && <span className="block text-xs text-muted-foreground truncate">{sub}</span>}
+                                {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
                               </button>
                               <span className="text-xs text-muted-foreground shrink-0">{CRITICALITY_LABELS[task.criticality]}</span>
                               {due && (
@@ -219,7 +226,9 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                                   disabled={reopening}
                                   aria-label={`Reabrir ${task.title}`}
                                   onClick={async () => {
-                                    if (await reopenTask(task.company_id, task.startup_task_id)) refresh();
+                                    // Se refresca siempre: si el servidor dice 409 (ya no estaba cumplida), la lista queda al día.
+                                    await reopenTask(task.company_id, task.startup_task_id);
+                                    refresh();
                                   }}
                                 >
                                   <RotateCcw size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" /> Reabrir
@@ -275,7 +284,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             refresh();
           }}
           task={{
-            task_id: realTaskId(editing),
+            task_id: editing.task_id,
             title: editing.title,
             description: editing.description,
             criticality: editing.criticality,

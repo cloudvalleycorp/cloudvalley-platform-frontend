@@ -52,7 +52,7 @@ import { useSharedDocuments } from "@/hooks/useSharedDocuments";
 import { useSharedRoadmap } from "@/hooks/useSharedRoadmap";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
 import { useReopenTask } from "@/hooks/useReopenTask";
-import { realTaskId, sortTasks } from "@/lib/tasks";
+import { sortTasks } from "@/lib/tasks";
 import { type RoadmapTask } from "@/lib/roadmap";
 import { RoadmapTaskList } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
@@ -201,9 +201,8 @@ export default function InvestorCompany() {
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
   const { events: activityEvents, loading: activityLoading } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
-  // El fondo no ve las tareas del catálogo de CloudValley (D83): el filtro real está en el servidor; esto solo
-  // evita mostrar una tarea de ese origen si llegara.
-  const fundTasks = useMemo(() => sortTasks(roadmap.tasks.filter((t) => t.scope !== "admin")), [roadmap.tasks]);
+  // list-shared-roadmap ya devuelve solo las tareas de este fondo (sin catálogo admin).
+  const fundTasks = useMemo(() => sortTasks(roadmap.tasks), [roadmap.tasks]);
 
   // "No access" (403) is distinto de "la conexión está activa pero todavía
   // no se compartió nada" — solo se avisa una vez, en la transición.
@@ -726,9 +725,9 @@ export default function InvestorCompany() {
                       onCancelTask={setCancelingTask}
                       onReopenTask={async (t) => {
                         if (!company_id) return;
-                        if (await reopenTask(company_id, t.startup_task_id)) {
-                          queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });
-                        }
+                        // Se refresca siempre: si el servidor dice 409 (ya no estaba cumplida), la lista queda al día.
+                        await reopenTask(company_id, t.startup_task_id);
+                        queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });
                       }}
                       currentUserId={user_id}
                       readOnly
@@ -797,7 +796,7 @@ export default function InvestorCompany() {
             queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });
           }}
           task={{
-            task_id: realTaskId({ ...editingTask, company_id }),
+            task_id: editingTask.task_id,
             title: editingTask.title,
             description: editingTask.description,
             criticality: editingTask.criticality,

@@ -52,6 +52,20 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("Quitar vencimiento manda due_date null y solo aparece al editar con fecha", async () => {
+    const { unmount } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();
+    unmount();
+    render(
+      <AddRoadmapTaskDialog open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table", due_date: "2026-12-01" }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Quitar vencimiento" }));
+    expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
+    expect(upsert.fn.mock.calls[0][0]).toEqual({ task_id: "t1", title: "Cap table", order_index: 0, due_date: null });
+  });
+
   it("editar manda el id real y no pisa lo que no tocaste", async () => {
     render(
       <AddRoadmapTaskDialog

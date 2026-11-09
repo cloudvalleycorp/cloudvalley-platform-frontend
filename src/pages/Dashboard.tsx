@@ -37,7 +37,7 @@ const NO_KPI_IDS: string[] = [];
 export default function Dashboard() {
   // user.id NO es el id real del usuario (alias legacy a company_id, ver
   // AuthContext.tsx) — para comparar "es mi propia tarea" hace falta user_id.
-  const { role, company_id, user_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
+  const { role, company_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -205,7 +205,7 @@ export default function Dashboard() {
                 // Un fallo de carga no es "sin tareas".
                 roadmap.errorStatus === 401 ? null : <LoadError what="tus tareas" status={roadmap.errorStatus} onRetry={() => roadmap.retry()} />
               ) : (
-                <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} currentUserId={user_id} onToggleDone={handleToggleDone} />
+                <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} onToggleDone={handleToggleDone} />
               )}
               <DataReadinessSection issues={healthIssues} loading={sources.loading || financial.loadingLogs} />
             </div>

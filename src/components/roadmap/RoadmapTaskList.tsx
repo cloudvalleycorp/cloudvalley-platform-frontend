@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CRITICALITY_LABELS, dueLabel, type RoadmapTask, type RoadmapTaskStatus } from "@/lib/roadmap";
-import { completionLabel, isDone, isFundTask, type TaskGroup } from "@/lib/tasks";
+import { EVIDENCE_NOT_SHARED_MESSAGE, completionLabel, isDone, isFundTask, reopenedLabel, type TaskGroup } from "@/lib/tasks";
 
 type RowActions = {
   onOpenTask: (task: RoadmapTask) => void;
@@ -46,7 +46,7 @@ function TaskRow({
   const done = isDone(t);
   const due = done ? null : dueLabel(t.due_date, t.is_overdue);
   const requester = t.requested_by_name && t.requested_by_user_id !== currentUserId ? t.requested_by_name : null;
-  const completed = completionLabel(t);
+  const completed = completionLabel(t) ?? reopenedLabel(t);
   const locked = isFundTask(t) && done;
   const manage = canManageTask(t);
   return (
@@ -80,6 +80,7 @@ function TaskRow({
             {completed && <span>{completed}</span>}
           </p>
         )}
+        {done && t.evidence_not_shared && <p className="text-xs text-muted-foreground mt-0.5">{EVIDENCE_NOT_SHARED_MESSAGE}.</p>}
       </div>
       <span
         className={cn(

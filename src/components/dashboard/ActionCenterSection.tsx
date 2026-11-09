@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 type Props = {
   tasks: RoadmapTask[];
   loading: boolean;
-  currentUserId: string | null;
   onToggleDone: (task: RoadmapTask) => void | Promise<unknown>;
 };
 
@@ -56,12 +55,12 @@ function TaskRow({
 // Cumplir una tarea del fondo es definitivo, así que se confirma antes.
 const MAX_VISIBLE = 8;
 
-export function ActionCenterSection({ tasks, loading, currentUserId, onToggleDone }: Props) {
+export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState<RoadmapTask | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pendingAll = tasks.filter((t) => t.status !== "done");
-  const groups = groupStartupTasks(pendingAll, currentUserId);
+  const groups = groupStartupTasks(pendingAll);
 
   const complete = async (task: RoadmapTask) => {
     setBusy((prev) => new Set(prev).add(task.startup_task_id));

@@ -3,14 +3,11 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 import { redirectToLogin } from "@/lib/navigation";
 import type { Criticality, RoadmapScope, RoadmapTaskStatus, UpsertRoadmapTaskRequest } from "@/lib/roadmap";
 
-// Módulo único del mapeo de tareas de fondo (D81, D83, D84, D85). Todo lo que el
-// frontend ASUME del contrato del backend vive acá, para ajustarlo en un solo lugar
-// si el contrato final difiere (ver docs/despliegue/mvp-tareas-fondo.md y el reporte
-// task-TASKS-frontend-report.md, sección "Campos supuestos").
+// Módulo único del mapeo de tareas de fondo (D81, D83, D84, D85), alineado con el contrato real del
+// backend (task-TASKS-backend-report.md).
 
-// Supuesto: reapertura por el fondo como POST con el mismo cuerpo que delete-startup-task.
-// Si el backend la expone como acción de otro endpoint, se cambia solo esta constante y
-// buildReopenBody.
+// Reapertura por el fondo dueño de la tarea: POST {company_id, startup_task_id}.
+// 200 {success, startup_task_id, status:"pending"}; 403; 404; 409 not_done.
 export const REOPEN_STARTUP_TASK_URL = `${API_BASE_URL}/reopen-startup-task`;
 export function buildReopenBody(companyId: string, startupTaskId: string) {
   return { company_id: companyId, startup_task_id: startupTaskId };
@@ -29,14 +26,8 @@ export function isDone(t: { status: RoadmapTaskStatus }): boolean {
   return t.status === "done";
 }
 
-/** Id real de la tarea (roadmap_tasks) para editar. El id compuesto es `${company_id}_${task_id}`. */
-export function realTaskId(t: { task_id?: string | null; startup_task_id: string; company_id?: string | null }): string {
-  if (t.task_id) return t.task_id;
-  if (t.company_id && t.startup_task_id.startsWith(`${t.company_id}_`)) {
-    return t.startup_task_id.slice(t.company_id.length + 1);
-  }
-  return t.startup_task_id;
-}
+/** Mensaje cuando el fondo ya no puede abrir el documento o reporte que cumplió la tarea. */
+export const EVIDENCE_NOT_SHARED_MESSAGE = "Este documento o reporte ya no está compartido con tu fondo";
 
 // ---- Orden ----
 
@@ -98,21 +89,17 @@ export type StartupSideTask = TaskLike & {
   scope?: RoadmapScope | null;
   fund_id?: string | null;
   fund_name?: string | null;
-  requested_by_user_id?: string | null;
 };
 
-/** Tarea pedida por un fondo: el servidor manda `scope: "fund"` o `fund_id`. */
-export function isFundTask(t: { scope?: RoadmapScope | null; fund_id?: string | null }): boolean {
-  return t.scope === "fund" || !!t.fund_id;
+/** Tarea pedida por un fondo: el servidor manda `scope: "fund"`. */
+export function isFundTask(t: { scope?: RoadmapScope | null }): boolean {
+  return t.scope === "fund";
 }
 
-function startupGroupOf(t: StartupSideTask, currentUserId: string | null): "fund" | "mine" | "catalog" {
-  if (isFundTask(t)) return "fund";
+function startupGroupOf(t: StartupSideTask): "fund" | "mine" | "catalog" {
+  if (t.scope === "fund") return "fund";
   if (t.scope === "startup") return "mine";
-  if (t.scope === "admin") return "catalog";
-  // Respaldo si el servidor todavía no manda `scope`: sin autor es del catálogo; del propio usuario es propia.
-  if (!t.requested_by_user_id) return "catalog";
-  return t.requested_by_user_id === currentUserId ? "mine" : "fund";
+  return "catalog";
 }
 
 export const UNKNOWN_FUND_NAME = "Un fondo";
@@ -121,12 +108,12 @@ export const UNKNOWN_FUND_NAME = "Un fondo";
  * Vista de la startup: un grupo por fondo (vencidas primero, luego alfabético), después "Mis tareas"
  * y al final "De CloudValley". Los grupos vacíos no se devuelven.
  */
-export function groupStartupTasks<T extends StartupSideTask>(tasks: T[], currentUserId: string | null): TaskGroup<T>[] {
+export function groupStartupTasks<T extends StartupSideTask>(tasks: T[]): TaskGroup<T>[] {
   const byFund = new Map<string, { name: string; tasks: T[] }>();
   const mine: T[] = [];
   const catalog: T[] = [];
   for (const t of tasks) {
-    const g = startupGroupOf(t, currentUserId);
+    const g = startupGroupOf(t);
     if (g === "mine") mine.push(t);
     else if (g === "catalog") catalog.push(t);
     else {
@@ -191,6 +178,15 @@ export function formatLongDate(iso: string | null | undefined): string {
   return d.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
 }
 
+/** "Reabierta el 3 de octubre de 2026 por Ana". Solo si el servidor manda `reopened_at` y la tarea está pendiente. */
+export function reopenedLabel(t: { status: RoadmapTaskStatus; reopened_at?: string | null; reopened_by_name?: string | null }): string | null {
+  if (isDone(t) || !t.reopened_at) return null;
+  const date = formatLongDate(t.reopened_at);
+  const who = t.reopened_by_name?.trim();
+  if (!date && !who) return "Reabierta";
+  return `Reabierta${date ? ` el ${date}` : ""}${who ? ` por ${who}` : ""}`;
+}
+
 /** "Cumplida el 3 de octubre de 2026 por Ana". El nombre solo si el servidor lo manda; nunca se inventa. */
 export function completionLabel(t: { status: RoadmapTaskStatus; completed_at?: string | null; completed_by_name?: string | null }): string | null {
   if (!isDone(t)) return null;
@@ -205,7 +201,7 @@ export function completionLabel(t: { status: RoadmapTaskStatus; completed_at?: s
 export type TaskDraft = {
   title: string;
   description: string;
-  due_date: string; // "YYYY-MM-DD", "" = sin fecha
+  due_date: string; // "YYYY-MM-DD", "" = sin fecha (al editar, vaciarla quita el vencimiento)
   criticality: Criticality;
   requires_doc: boolean;
   requires_report: boolean;
@@ -240,7 +236,7 @@ export function draftFromTask(t: EditableTask): TaskDraft {
 /**
  * Cuerpo de upsert-roadmap-task sin `pillar_id`. En edición manda `task_id` real, el título (siempre presente en
  * el formulario) y SOLO los campos que el usuario cambió: nunca pisa con vacío lo que no tocó (D3). Los destinos
- * no se mandan al editar. Una fecha no se puede borrar desde acá: el contrato no define cómo.
+ * no se mandan al editar. Vaciar la fecha de una tarea que la tenía manda `due_date: null` (quita el vencimiento).
  */
 export function buildUpsertBody(draft: TaskDraft, opts: { original?: EditableTask | null; targetIds?: string[] }): UpsertRoadmapTaskRequest {
   const { original, targetIds } = opts;
@@ -261,7 +257,7 @@ export function buildUpsertBody(draft: TaskDraft, opts: { original?: EditableTas
   const body: UpsertRoadmapTaskRequest = { task_id: original.task_id, title, order_index: 0 };
   const description = draft.description.trim();
   if (description !== base.description.trim()) body.description = description;
-  if (draft.due_date && draft.due_date !== base.due_date) body.due_date = draft.due_date;
+  if (draft.due_date !== base.due_date) body.due_date = draft.due_date || null;
   if (draft.criticality !== base.criticality) body.criticality = draft.criticality;
   if (draft.requires_doc !== base.requires_doc) body.requires_doc = draft.requires_doc;
   if (draft.requires_report !== base.requires_report) body.requires_report = draft.requires_report;
@@ -273,21 +269,17 @@ export function truncatedBy(total: number, shown: number): number {
   return Math.max(0, total - shown);
 }
 
-// ---- Normalización de lectura ----
-
-/** Completa los campos nuevos que un servidor anterior al contrato todavía no manda; no inventa valores. */
-export function normalizePortfolioTask<T extends { task_id?: string; startup_task_id: string; company_id: string }>(t: T): T {
-  return { ...t, task_id: realTaskId(t) };
-}
-
 // ---- Errores de escritura ----
 
 const FORBIDDEN_DEFAULT = "No tenés permiso para hacer esto con esta tarea.";
+const COMPLETION_FINAL_MESSAGE = "Esta tarea la pidió un fondo y ya está cumplida. Solo el fondo puede reabrirla.";
+const NOT_DONE_MESSAGE = "Esta tarea no está cumplida, así que no hay nada que reabrir. Actualizamos la lista.";
 
 /**
  * Avisa el fallo de una escritura sobre tareas con copy propio y devuelve true si hubo fallo (el caller corta).
  * 401 lleva a login; 403 explica quién puede hacerlo; 400 muestra el motivo que manda el servidor.
- * `fund_task_not_cancellable` (D5): la startup no cancela tareas del fondo.
+ * `fund_task_not_cancellable` (D5): la startup no cancela tareas del fondo. `fund_task_completion_final`: 403 al
+ * volver a pendiente una tarea del fondo cumplida. 409 `not_done`: se reabrió una tarea que ya no está cumplida.
  */
 export async function handleTaskWriteError(res: Response, opts: { forbidden?: string } = {}): Promise<boolean> {
   if (res.ok) return false;
@@ -301,9 +293,16 @@ export async function handleTaskWriteError(res: Response, opts: { forbidden?: st
   } catch {
     body = null;
   }
+  const code = body?.code ?? body?.error;
+  if (res.status === 409 && code === "not_done") {
+    toast.error(NOT_DONE_MESSAGE);
+    return true;
+  }
   if (res.status === 403) {
-    if (body?.error === "fund_task_not_cancellable" || body?.code === "fund_task_not_cancellable") {
+    if (code === "fund_task_not_cancellable") {
       toast.error("Esta tarea la pidió un fondo. Solo el fondo puede cancelarla. Si no corresponde, hablalo con ellos.");
+    } else if (code === "fund_task_completion_final") {
+      toast.error(COMPLETION_FINAL_MESSAGE);
     } else {
       toast.error(opts.forbidden ?? FORBIDDEN_DEFAULT);
     }

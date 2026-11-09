@@ -20,7 +20,7 @@ import { useDocuments } from "@/hooks/useDocuments";
 import { useDocumentFolders } from "@/hooks/useDocumentFolders";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
 import { type RoadmapTask, type RoadmapTaskStatus } from "@/lib/roadmap";
-import { groupStartupTasks, isFundTask, realTaskId } from "@/lib/tasks";
+import { groupStartupTasks, isFundTask } from "@/lib/tasks";
 import { StageBadge } from "@/components/StageBadge";
 import { RoadmapTaskGroupSection } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
@@ -71,7 +71,7 @@ export default function Roadmap() {
     if (next === "done" && isFundTask(task)) setConfirmComplete(task);
     else void runToggle(task, next);
   };
-  const groups = useMemo(() => groupStartupTasks(tasks, user_id ?? null), [tasks, user_id]);
+  const groups = useMemo(() => groupStartupTasks(tasks), [tasks]);
   const canManageTask = (t: RoadmapTask) => !isFundTask(t) && t.scope !== "admin" && !!user_id && t.requested_by_user_id === user_id;
   // Editar/eliminar solo existe para tareas propias (requested_by_user_id
   // === el propio founder) — ver RoadmapTaskDetailSheet.tsx. Antes de esto
@@ -247,7 +247,7 @@ export default function Roadmap() {
           title="Editar tarea propia"
           description="Es una tarea tuya: no la ve ningún fondo."
           task={{
-            task_id: realTaskId({ ...editingTask, company_id }),
+            task_id: editingTask.task_id,
             title: editingTask.title,
             description: editingTask.description,
             criticality: editingTask.criticality,

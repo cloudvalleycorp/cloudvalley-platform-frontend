@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import {
   buildUpsertBody,
   compareTasks,
@@ -7,7 +8,8 @@ import {
   groupTasksByStartup,
   isFundTask,
   matchesFilter,
-  realTaskId,
+  handleTaskWriteError,
+  reopenedLabel,
   sortTasks,
 } from "@/lib/tasks";
 
@@ -19,14 +21,8 @@ const t = (o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
-describe("realTaskId", () => {
-  it("usa task_id si el servidor lo manda", () => {
-    expect(realTaskId({ task_id: "t9", startup_task_id: "c1_t9", company_id: "c1" })).toBe("t9");
-  });
-  it("si no, quita el prefijo company_id del id compuesto", () => {
-    expect(realTaskId({ startup_task_id: "c1_abc_def", company_id: "c1" })).toBe("abc_def");
-  });
-});
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/navigation", () => ({ redirectToLogin: vi.fn() }));
 
 describe("orden", () => {
   it("vencidas, luego vencimiento ascendente, sin fecha al final, cumplidas abajo", () => {
@@ -52,18 +48,17 @@ describe("grupos de la startup", () => {
         t({ scope: "fund", fund_id: "a", fund_name: "Alfa" }),
         t({ scope: "fund", fund_id: "z", fund_name: "Zeta", is_overdue: true }),
       ],
-      "u1",
     );
     expect(groups.map((g) => g.name)).toEqual(["Zeta", "Alfa", "Beta", "Mis tareas", "De CloudValley"]);
     expect(groups[0]).toMatchObject({ pending: 1, overdue: 1 });
   });
-  it("sin scope: sin autor es del catálogo, del propio usuario es propia, de otro es de un fondo", () => {
-    const groups = groupStartupTasks([t(), t({ requested_by_user_id: "u1" }), t({ requested_by_user_id: "i1" })], "u1");
+  it("el grupo sale solo de `scope`, sin adivinar por el autor", () => {
+    const groups = groupStartupTasks([t({ scope: "fund", fund_id: "f1", fund_name: "Alfa" }), t({ scope: "startup" }), t({ requested_by_user_id: "u1" })]);
     expect(groups.map((g) => g.kind)).toEqual(["fund", "mine", "catalog"]);
   });
   it("isFundTask", () => {
     expect(isFundTask({ scope: "fund" })).toBe(true);
-    expect(isFundTask({ fund_id: "f1" })).toBe(true);
+    expect(isFundTask({})).toBe(false);
     expect(isFundTask({ scope: "startup" })).toBe(false);
   });
 });
@@ -97,6 +92,34 @@ describe("completionLabel", () => {
   });
 });
 
+describe("reopenedLabel", () => {
+  it("solo en pendientes con reopened_at, con quién si el servidor lo manda", () => {
+    expect(reopenedLabel({ status: "pending", reopened_at: "2026-11-05T15:00:00Z", reopened_by_name: "Ana" })).toBe(
+      "Reabierta el 5 de noviembre de 2026 por Ana",
+    );
+    expect(reopenedLabel({ status: "pending" })).toBeNull();
+    expect(reopenedLabel({ status: "done", reopened_at: "2026-11-05T15:00:00Z" })).toBeNull();
+  });
+});
+
+describe("handleTaskWriteError", () => {
+  const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  beforeEach(() => vi.clearAllMocks());
+  it("409 not_done explica que no hay nada que reabrir", async () => {
+    expect(await handleTaskWriteError(res(409, { error: "not_done", code: "not_done" }))).toBe(true);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("no está cumplida"));
+  });
+  it("403 fund_task_completion_final: solo el fondo reabre", async () => {
+    await handleTaskWriteError(res(403, { error: "fund_task_completion_final", code: "fund_task_completion_final" }));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Solo el fondo puede reabrirla"));
+  });
+  it("403 genérico usa el mensaje del caller y 200 no es error", async () => {
+    await handleTaskWriteError(res(403, {}), { forbidden: "Solo el fondo." });
+    expect(toast.error).toHaveBeenCalledWith("Solo el fondo.");
+    expect(await handleTaskWriteError(res(200, {}))).toBe(false);
+  });
+});
+
 describe("buildUpsertBody", () => {
   const draft = { title: " Cap table ", description: "", due_date: "", criticality: "recommended" as const, requires_doc: false, requires_report: false };
   it("crear: sin pilar, con destinos", () => {
@@ -124,6 +147,14 @@ describe("buildUpsertBody", () => {
   it("editar con datos que el servidor no mandó: lo no tocado no se envía", () => {
     const body = buildUpsertBody({ ...draft, title: "Nuevo" }, { original: { task_id: "t1", title: "Viejo" } });
     expect(body).toEqual({ task_id: "t1", title: "Nuevo", order_index: 0 });
+  });
+  it("editar: vaciar la fecha manda due_date null; cambiarla manda la nueva; no tocarla no manda nada", () => {
+    const original = { task_id: "t1", title: "Cap table", due_date: "2026-12-01" };
+    const base = { ...draft, title: "Cap table" };
+    expect(buildUpsertBody({ ...base, due_date: "" }, { original }).due_date).toBeNull();
+    expect(buildUpsertBody({ ...base, due_date: "2026-12-15" }, { original }).due_date).toBe("2026-12-15");
+    expect(buildUpsertBody({ ...base, due_date: "2026-12-01" }, { original })).not.toHaveProperty("due_date");
+    expect(buildUpsertBody({ ...base, due_date: "" }, { original: { task_id: "t1", title: "Cap table" } })).not.toHaveProperty("due_date");
   });
   it("editar: vaciar la descripción se manda explícito", () => {
     const body = buildUpsertBody({ ...draft, description: "" }, { original: { task_id: "t1", title: "Cap table", description: "Algo" } });

@@ -36,6 +36,17 @@ const renderList = (tasks: RoadmapTask[], props: Partial<React.ComponentProps<ty
     </MemoryRouter>,
   );
 
+describe("RoadmapTaskList: evidencia y reapertura", () => {
+  it("evidence_not_shared muestra el aviso en una cumplida", () => {
+    renderList([task({ status: "done", evidence_not_shared: true })]);
+    expect(screen.getByText("Este documento o reporte ya no está compartido con tu fondo.")).toBeInTheDocument();
+  });
+  it("una pendiente reabierta muestra quién y cuándo", () => {
+    renderList([task({ reopened_at: "2026-11-05T15:00:00Z", reopened_by_name: "Ana" })]);
+    expect(screen.getByText(/Reabierta el 5 de noviembre de 2026 por Ana/)).toBeInTheDocument();
+  });
+});
+
 describe("RoadmapTaskList (pestaña Tasks de la empresa)", () => {
   it("el fondo ve editar y cancelar cuando el servidor devuelve requested_by_user_id", () => {
     const onEdit = vi.fn();

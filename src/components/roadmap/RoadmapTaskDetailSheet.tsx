@@ -2,7 +2,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { dueLabel, type RoadmapTask } from "@/lib/roadmap";
-import { completionLabel, formatLongDate, isDone } from "@/lib/tasks";
+import { EVIDENCE_NOT_SHARED_MESSAGE, completionLabel, formatLongDate, isDone, reopenedLabel } from "@/lib/tasks";
 
 type Props = {
   task: RoadmapTask | null;
@@ -55,6 +55,16 @@ export function RoadmapTaskDetailSheet({ task, onClose, ownTaskActions }: Props)
               {isDone(task) && (
                 <div>
                   <dd className="text-success-dark">{completionLabel(task)}</dd>
+                </div>
+              )}
+              {isDone(task) && task.evidence_not_shared && (
+                <div>
+                  <dd className="text-muted-foreground">{EVIDENCE_NOT_SHARED_MESSAGE}.</dd>
+                </div>
+              )}
+              {reopenedLabel(task) && (
+                <div>
+                  <dd className="text-muted-foreground">{reopenedLabel(task)}</dd>
                 </div>
               )}
             </dl>

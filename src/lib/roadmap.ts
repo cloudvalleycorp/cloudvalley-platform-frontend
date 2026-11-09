@@ -80,14 +80,17 @@ export type RoadmapTask = {
   requested_by_user_id: string | null;
   requested_by_name: string | null;
   created_at: string | null;
-  // Campos nuevos (D81, D83, D84, D85). SUPUESTOS del contrato, ver lib/tasks.ts: opcionales
-  // hasta que el backend los confirme desplegados.
+  // Contrato confirmado por el backend (TASKS): scope/fund_* solo en tareas de fondo; completed_* y
+  // reopened_* trazan quién y cuándo; evidence_not_shared = el fondo ya no puede abrir la evidencia.
   scope?: RoadmapScope | null;
   fund_id?: string | null;
   fund_name?: string | null;
   completed_at?: string | null;
   completed_by_user_id?: string | null;
   completed_by_name?: string | null;
+  reopened_at?: string | null;
+  reopened_by_name?: string | null;
+  evidence_not_shared?: boolean;
 };
 
 // Compartido por RoadmapTaskList.tsx (fila de tarea) y ActionCenterSection.tsx
@@ -112,6 +115,8 @@ export function dueLabel(dueDate: string | null, isOverdue: boolean): string | n
 
 export type ListRoadmapResponse = {
   readiness_score: number;
+  // false = la empresa no tiene tareas del catálogo admin: no corresponde mostrar Readiness.
+  readiness_applicable?: boolean;
   pillars: RoadmapPillar[];
   tasks: RoadmapTask[];
 };
@@ -182,7 +187,8 @@ export type UpsertRoadmapTaskRequest = {
   stage_required?: string;
   order_index: number;
   target_startup_ids?: string[];
-  due_date?: string; // "YYYY-MM-DD", 400 si el formato no matchea
+  // "YYYY-MM-DD", 400 si el formato no matchea. null quita el vencimiento (solo al editar).
+  due_date?: string | null;
 };
 
 export const CRITICALITY_LABELS: Record<Criticality, string> = {

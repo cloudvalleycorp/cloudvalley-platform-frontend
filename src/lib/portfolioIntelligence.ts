@@ -34,20 +34,22 @@ export type PortfolioTask = {
   is_overdue: boolean;
   related_report_id: string | null;
   related_document_id: string | null;
-  requested_by_user_id: string | null; // null en tareas scope="admin"
+  requested_by_user_id: string | null;
   requested_by_name: string | null;
   created_at: string | null;
-  // Campos nuevos (C2, D2, D6, D8). SUPUESTOS del contrato, ver lib/tasks.ts.
-  task_id?: string;
-  description?: string | null;
-  requires_doc?: boolean;
-  requires_report?: boolean;
+  task_id: string;
+  description: string | null;
+  requires_doc: boolean;
+  requires_report: boolean;
   scope?: RoadmapScope | null;
   fund_id?: string | null;
   fund_name?: string | null;
   completed_at?: string | null;
   completed_by_user_id?: string | null;
   completed_by_name?: string | null;
+  reopened_at?: string | null;
+  // true = el documento o reporte que cumplió la tarea ya no está compartido con el fondo.
+  evidence_not_shared?: boolean;
 };
 
 export type ListPortfolioTasksParams = {

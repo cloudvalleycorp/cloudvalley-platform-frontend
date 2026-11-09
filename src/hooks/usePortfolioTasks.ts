@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { normalizePortfolioTask } from "@/lib/tasks";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_PORTFOLIO_TASKS_URL,
@@ -25,7 +24,7 @@ async function fetchPortfolioTasks(params: ListPortfolioTasksParams): Promise<Li
   assertOk(res);
   const data = await res.json();
   return {
-    tasks: Array.isArray(data?.tasks) ? (data.tasks as PortfolioTask[]).map(normalizePortfolioTask) : [],
+    tasks: Array.isArray(data?.tasks) ? (data.tasks as PortfolioTask[]) : [],
     total: typeof data?.total === "number" ? data.total : 0,
     page: typeof data?.page === "number" ? data.page : params.page ?? 1,
     page_size: typeof data?.page_size === "number" ? data.page_size : params.page_size ?? 50,

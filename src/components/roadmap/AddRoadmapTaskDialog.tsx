@@ -90,7 +90,8 @@ export function AddRoadmapTaskDialog({
     }
   };
 
-  const notifyNames = !task && companies ? companies.filter((c) => (hideTargetPicker ? true : targetIds.includes(c.id))).map((c) => c.name) : [];
+  const notifyTargets = !task && companies ? companies.filter((c) => (hideTargetPicker ? true : targetIds.includes(c.id))) : [];
+  const notifyNames = notifyTargets.map((c) => c.name);
 
   return (
     <FormDialog
@@ -120,7 +121,19 @@ export function AddRoadmapTaskDialog({
         />
       </FormField>
       <FormField label="Vence" helpText="Opcional">
-        <Input type="date" value={draft.due_date} onChange={(e) => setDraft({ ...draft, due_date: e.target.value })} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="date"
+            className="w-auto"
+            value={draft.due_date}
+            onChange={(e) => setDraft({ ...draft, due_date: e.target.value })}
+          />
+          {task && draft.due_date && (
+            <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setDraft({ ...draft, due_date: "" })}>
+              Quitar vencimiento
+            </Button>
+          )}
+        </div>
       </FormField>
       {picking && companies && (
         <FormField label="Startups a las que se la pedís">
