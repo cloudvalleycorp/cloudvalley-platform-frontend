@@ -1,155 +1,96 @@
 import { useState } from "react";
-import { toast } from "sonner";
+import { ChevronDown } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRoadmapCatalogMutations } from "@/hooks/useRoadmapCatalogMutations";
-import { CRITICALITY_LABELS, type Criticality, type RoadmapPillar } from "@/lib/roadmap";
+import { CRITICALITY_LABELS, type Criticality } from "@/lib/roadmap";
+import { buildUpsertBody, draftFromTask, emptyDraft, type EditableTask, type TaskDraft } from "@/lib/tasks";
 
-type Draft = {
-  pillar_id: string;
-  title: string;
-  description: string;
-  why_it_matters: string;
-  how_to_do_it: string;
-  criticality: Criticality;
-  requires_doc: boolean;
-  requires_report: boolean;
-  due_date: string; // "YYYY-MM-DD", "" = sin fecha
-  targetIds: string[];
-};
-function emptyDraft(pillarId: string): Draft {
-  return {
-    pillar_id: pillarId,
-    title: "",
-    description: "",
-    why_it_matters: "",
-    how_to_do_it: "",
-    criticality: "recommended",
-    requires_doc: false,
-    requires_report: false,
-    due_date: "",
-    targetIds: [],
-  };
-}
-
-// Tarea existente a editar — solo aplica a scope="fund" del propio fondo
-// (upsert-roadmap-task da 403 en cualquier otro caso). Un subset mínimo,
-// no el RoadmapTask/PortfolioTask completo, para no acoplar este dialog a
-// esos tipos. description/why_it_matters/how_to_do_it/pillar_id vienen
-// null/"" cuando se edita desde /tasks (list-portfolio-tasks no los trae,
-// a diferencia de list-shared-roadmap) — el usuario los completa de nuevo
-// si hace falta, no se pierde nada que no estuviera ya vacío.
-export type EditableTask = {
-  task_id: string;
-  pillar_id: string;
-  title: string;
-  description: string | null;
-  why_it_matters: string | null;
-  how_to_do_it: string | null;
-  criticality: Criticality;
-  requires_doc: boolean;
-  requires_report: boolean;
-  due_date: string | null;
-};
-
-function draftFromTask(task: EditableTask): Draft {
-  return {
-    pillar_id: task.pillar_id,
-    title: task.title,
-    description: task.description ?? "",
-    why_it_matters: task.why_it_matters ?? "",
-    how_to_do_it: task.how_to_do_it ?? "",
-    criticality: task.criticality,
-    requires_doc: task.requires_doc,
-    requires_report: task.requires_report,
-    due_date: task.due_date ?? "",
-    targetIds: [],
-  };
-}
+export type { EditableTask } from "@/lib/tasks";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  pillars: RoadmapPillar[];
-  defaultPillarId: string;
   title: string;
   description: string;
   onSaved: () => void;
-  // Ausente (founder): la tarea es implícitamente para la propia startup, no
-  // se muestra selector de destinatarios. Presente (inversor): lista para
-  // elegir a quién aplica — si hideTargetPicker es true, se asume que
-  // companies tiene un solo elemento (la empresa de la página actual) y ni
-  // siquiera se muestra el checklist, se manda directo.
+  // Ausente (startup): la tarea es para la propia startup, sin selector de destinatarios ni aviso por email.
+  // Presente (fondo): startups a las que se pide. Con hideTargetPicker se asume una sola (la de la
+  // página actual) y se manda directo.
   companies?: { id: string; name: string }[];
   hideTargetPicker?: boolean;
-  // Presente = modo edición (Tasks, /companies/:id?tab=tasks) — precarga el
-  // draft y manda task_id al guardar en vez de crear una nueva.
+  // Presente = modo edición: precarga el formulario y manda el id real de la tarea. Solo se mandan los
+  // campos que cambiaste, así que lo que no tocás queda como estaba.
   task?: EditableTask | null;
+  // "Solicitar documento" (Data Room) arranca con "Se completa con un documento" encendido.
+  defaultRequiresDoc?: boolean;
 };
 
-// Compartido entre "Agregar tarea propia" (Roadmap.tsx, founder), "Agregar
-// requisito" (InvestorPortfolio.tsx / InvestorCompany.tsx, inversor, modo
-// creación) y edición de una tarea de fondo ya creada (Tasks,
-// /companies/:id?tab=tasks) — misma mecánica de guardado (upsertTask, ya
-// funciona para ambos roles), difiere en si hay selector de empresas
-// destino y en la copy.
+// D83: una tarea no pide pilar. Compartido entre "Agregar tarea propia" (startup), "Pedir una tarea" (fondo,
+// creación) y la edición de una tarea ya creada. Título, descripción, vencimiento y startups a la vista;
+// criticidad y "Se completa con" en "Más opciones".
 export function AddRoadmapTaskDialog({
   open,
   onOpenChange,
-  pillars,
-  defaultPillarId,
   title,
   description,
   onSaved,
   companies,
   hideTargetPicker,
   task,
+  defaultRequiresDoc,
 }: Props) {
   const { upsertTask } = useRoadmapCatalogMutations();
-  const [draft, setDraft] = useState<Draft>(() => (task ? draftFromTask(task) : emptyDraft(defaultPillarId)));
+  const initial = () => (task ? draftFromTask(task) : emptyDraft({ requiresDoc: defaultRequiresDoc }));
+  const [draft, setDraft] = useState<TaskDraft>(initial);
+  const [targetIds, setTargetIds] = useState<string[]>(() => (companies && hideTargetPicker ? companies.map((c) => c.id) : []));
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const picking = !task && !!companies && !hideTargetPicker;
 
   const resetAndOpenChange = (o: boolean) => {
-    if (o) setDraft(task ? draftFromTask(task) : emptyDraft(defaultPillarId));
+    if (o) {
+      setDraft(initial());
+      setTargetIds(companies && hideTargetPicker ? companies.map((c) => c.id) : []);
+      setError(null);
+      setMoreOpen(false);
+    }
     onOpenChange(o);
   };
 
   const save = async () => {
-    if (!draft.title.trim() || !draft.pillar_id) {
-      toast.error("Título y pilar son obligatorios");
+    if (saving) return;
+    if (!draft.title.trim()) {
+      setError("Poné un título para la tarea.");
       return;
     }
+    if (picking && targetIds.length === 0) {
+      setError("Elegí al menos una startup.");
+      return;
+    }
+    setError(null);
     setSaving(true);
-    const target_startup_ids =
-      companies && hideTargetPicker
-        ? companies.map((c) => c.id)
-        : companies && draft.targetIds.length > 0
-          ? draft.targetIds
-          : undefined;
-    const ok = await upsertTask({
-      task_id: task?.task_id,
-      pillar_id: draft.pillar_id,
-      title: draft.title.trim(),
-      description: draft.description.trim() || undefined,
-      why_it_matters: draft.why_it_matters.trim() || undefined,
-      how_to_do_it: draft.how_to_do_it.trim() || undefined,
-      criticality: draft.criticality,
-      requires_doc: draft.requires_doc,
-      requires_report: draft.requires_report,
-      order_index: 0,
-      target_startup_ids,
-      due_date: draft.due_date || undefined,
+    const body = buildUpsertBody(draft, {
+      original: task,
+      targetIds: task ? undefined : companies && hideTargetPicker ? companies.map((c) => c.id) : companies ? targetIds : undefined,
     });
+    const ok = await upsertTask(body);
     setSaving(false);
     if (ok) {
       onOpenChange(false);
       onSaved();
     }
   };
+
+  const notifyNames = !task && companies ? companies.filter((c) => (hideTargetPicker ? true : targetIds.includes(c.id))).map((c) => c.name) : [];
 
   return (
     <FormDialog
@@ -158,24 +99,10 @@ export function AddRoadmapTaskDialog({
       title={title}
       description={description}
       onSubmit={save}
-      submitLabel={task ? "Guardar" : "Agregar"}
+      submitLabel={task ? "Guardar" : companies ? "Pedir tarea" : "Agregar"}
       busy={saving}
       contentClassName="sm:max-w-lg"
     >
-      <FormField label="Pilar">
-        <Select value={draft.pillar_id} onValueChange={(v) => setDraft({ ...draft, pillar_id: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {pillars.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
       <FormField label="Título">
         <Input
           autoFocus
@@ -192,74 +119,30 @@ export function AddRoadmapTaskDialog({
           rows={2}
         />
       </FormField>
-      <FormField label="Por qué importa" helpText="Opcional">
-        <Textarea
-          value={draft.why_it_matters}
-          onChange={(e) => setDraft({ ...draft, why_it_matters: e.target.value })}
-          rows={2}
-        />
-      </FormField>
-      <FormField label="Cómo hacerlo" helpText="Opcional">
-        <Textarea
-          value={draft.how_to_do_it}
-          onChange={(e) => setDraft({ ...draft, how_to_do_it: e.target.value })}
-          rows={2}
-        />
-      </FormField>
       <FormField label="Vence" helpText="Opcional">
-        <Input
-          type="date"
-          value={draft.due_date}
-          onChange={(e) => setDraft({ ...draft, due_date: e.target.value })}
-        />
+        <Input type="date" value={draft.due_date} onChange={(e) => setDraft({ ...draft, due_date: e.target.value })} />
       </FormField>
-      <FormField label="Criticidad">
-        <Select value={draft.criticality} onValueChange={(v: Criticality) => setDraft({ ...draft, criticality: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(CRITICALITY_LABELS) as Criticality[]).map((c) => (
-              <SelectItem key={c} value={c}>
-                {CRITICALITY_LABELS[c]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
-      <FormField label="Se completa con">
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <Checkbox
-              checked={draft.requires_doc}
-              onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })}
-            />
-            Un documento en el Data Room de la startup
-          </label>
-          <label className="flex items-center gap-2 text-sm cursor-pointer">
-            <Checkbox
-              checked={draft.requires_report}
-              onCheckedChange={(c) => setDraft({ ...draft, requires_report: c === true })}
-            />
-            Un reporte creado y compartido con tu fondo
-          </label>
-        </div>
-      </FormField>
-      {companies && !hideTargetPicker && (
-        <FormField label="Startups a las que aplica">
-          <p className="text-xs text-muted-foreground mb-2">Sin seleccionar ninguna = aplica a todo tu portfolio conectado.</p>
+      {picking && companies && (
+        <FormField label="Startups a las que se la pedís">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="text-xs text-muted-foreground">Elegí al menos una. Solo les llega a las que elijas ahora.</p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11 shrink-0"
+              onClick={() => setTargetIds(targetIds.length === companies.length ? [] : companies.map((c) => c.id))}
+            >
+              {targetIds.length === companies.length ? "Quitar todas" : "Elegir todas"}
+            </Button>
+          </div>
           <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
             {companies.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer">
+              <label key={c.id} className="flex items-center gap-2 px-3 min-h-11 text-sm cursor-pointer">
                 <Checkbox
-                  checked={draft.targetIds.includes(c.id)}
+                  checked={targetIds.includes(c.id)}
                   onCheckedChange={() =>
-                    setDraft({
-                      ...draft,
-                      targetIds: draft.targetIds.includes(c.id)
-                        ? draft.targetIds.filter((x) => x !== c.id)
-                        : [...draft.targetIds, c.id],
-                    })
+                    setTargetIds(targetIds.includes(c.id) ? targetIds.filter((x) => x !== c.id) : [...targetIds, c.id])
                   }
                 />
                 {c.name}
@@ -268,6 +151,54 @@ export function AddRoadmapTaskDialog({
           </div>
         </FormField>
       )}
+      <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11 -ml-3">
+            Más opciones
+            <ChevronDown size={14} strokeWidth={1.5} className={`ml-1.5 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 pt-2">
+          <FormField label="Prioridad">
+            <Select value={draft.criticality} onValueChange={(v: Criticality) => setDraft({ ...draft, criticality: v })}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(CRITICALITY_LABELS) as Criticality[]).map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {CRITICALITY_LABELS[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label="Se completa con" helpText="Opcional. Si no elegís nada, la startup la marca como cumplida a mano.">
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-sm cursor-pointer min-h-11">
+                <Checkbox checked={draft.requires_doc} onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })} />
+                Un documento en el Data Room de la startup
+              </label>
+              <label className="flex items-center gap-2 text-sm cursor-pointer min-h-11">
+                <Checkbox checked={draft.requires_report} onCheckedChange={(c) => setDraft({ ...draft, requires_report: c === true })} />
+                Un reporte creado y compartido con tu fondo
+              </label>
+            </div>
+          </FormField>
+        </CollapsibleContent>
+      </Collapsible>
+      {notifyNames.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Le avisamos por email a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
+        </p>
+      )}
+      <div aria-live="polite">
+        {error && (
+          <p role="alert" className="text-sm text-destructive-dark">
+            {error}
+          </p>
+        )}
+      </div>
     </FormDialog>
   );
 }

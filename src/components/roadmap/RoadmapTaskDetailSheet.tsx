@@ -1,7 +1,8 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import type { RoadmapTask } from "@/lib/roadmap";
+import { dueLabel, type RoadmapTask } from "@/lib/roadmap";
+import { completionLabel, formatLongDate, isDone } from "@/lib/tasks";
 
 type Props = {
   task: RoadmapTask | null;
@@ -30,6 +31,33 @@ export function RoadmapTaskDetailSheet({ task, onClose, ownTaskActions }: Props)
         </SheetHeader>
         {task && (
           <div className="mt-6 space-y-6">
+            <dl className="space-y-2 text-sm">
+              {task.fund_name && (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">Fondo</dt>
+                  <dd>{task.fund_name}</dd>
+                </div>
+              )}
+              {task.requested_by_name && (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">Pedida por</dt>
+                  <dd>{task.requested_by_name}</dd>
+                </div>
+              )}
+              {task.due_date && !isDone(task) && (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">Vence</dt>
+                  <dd>
+                    {formatLongDate(task.due_date)} ({dueLabel(task.due_date, task.is_overdue)?.toLowerCase()})
+                  </dd>
+                </div>
+              )}
+              {isDone(task) && (
+                <div>
+                  <dd className="text-success-dark">{completionLabel(task)}</dd>
+                </div>
+              )}
+            </dl>
             {task.why_it_matters && (
               <div>
                 <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Por qué importa</h4>
