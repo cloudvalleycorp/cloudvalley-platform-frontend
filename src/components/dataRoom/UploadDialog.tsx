@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TaskSelector } from "@/components/dataRoom/TaskSelector";
 import type { DataRoomTask } from "@/lib/dataRoom";
+import { validateUploadFile } from "@/lib/uploadValidation";
 
 type Props = {
   open: boolean;
@@ -13,24 +14,28 @@ type Props = {
   folderLabel: string;
   tasks: DataRoomTask[];
   busy?: boolean;
+  /** Un miembro sube documentos privados: decidir qué ve el fondo es de quien administra la startup (D57). */
+  isOwner?: boolean;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
 };
 
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
-export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, onSubmit }: Props) {
+export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, onSubmit }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [isPublic, setIsPublic] = useState(true);
+  const [isPublic, setIsPublic] = useState(isOwner);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setTaskId(null);
       setName("");
       setFile(null);
-      setIsPublic(true);
+      setIsPublic(isOwner);
+      setFileError(null);
     }
-  }, [open]);
+  }, [open, isOwner]);
 
   const isOther = taskId === null;
   const effectiveName = isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? "");
@@ -44,7 +49,12 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       toast.error("Elegí un archivo para subir");
       return;
     }
-    onSubmit({ name: effectiveName.trim(), file, taskId, isPublic });
+    const invalid = validateUploadFile(file);
+    if (invalid) {
+      setFileError(invalid);
+      return;
+    }
+    onSubmit({ name: effectiveName.trim(), file, taskId, isPublic: isOwner ? isPublic : false });
   };
 
   return (
@@ -84,9 +94,24 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       )}
 
       <FormField label="Archivo">
-        <Input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <Input
+          type="file"
+          aria-invalid={fileError ? true : undefined}
+          aria-describedby={fileError ? "upload-file-error" : undefined}
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            setFile(f);
+            setFileError(f ? validateUploadFile(f) : null);
+          }}
+        />
+        {fileError && (
+          <p id="upload-file-error" role="alert" className="text-sm text-destructive-dark mt-1.5">
+            {fileError}
+          </p>
+        )}
       </FormField>
 
+      {isOwner ? (
       <FormField label="Privacidad">
         <Select value={isPublic ? "public" : "private"} onValueChange={(v) => setIsPublic(v === "public")}>
           <SelectTrigger>
@@ -98,6 +123,9 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
           </SelectContent>
         </Select>
       </FormField>
+      ) : (
+        <p className="text-sm text-muted-foreground">El documento queda privado. Lo que ve el fondo lo define quien administra tu startup.</p>
+      )}
     </FormDialog>
   );
 }

@@ -424,6 +424,7 @@ export default function DataRoom() {
         folderLabel={currentFolderName}
         tasks={tasks}
         busy={savingUpload}
+        isOwner={is_owner}
         onSubmit={async ({ name, file, taskId, isPublic }) => {
           if (currentFolderId === null) return;
           setSavingUpload(true);

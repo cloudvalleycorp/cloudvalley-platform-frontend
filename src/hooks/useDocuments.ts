@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { uploadCodeMessage, validateUploadFile, DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_DOCUMENTS_URL,
@@ -13,6 +14,24 @@ import {
   SET_DOCUMENT_VERIFIED_URL,
   type DataRoomDocument,
 } from "@/lib/dataRoom";
+
+/**
+ * Errores de Data Room con código estable del servidor (file_type_not_allowed, file_too_large, invalid_size,
+ * upload_not_found, owner_required): se muestra su mensaje claro. Cualquier otro error sigue el camino común.
+ * Devuelve true si ya lo mostró (el llamador corta).
+ */
+async function handleDocumentError(res: Response, maxBytes?: number): Promise<boolean> {
+  if (res.ok) return false;
+  if (res.status === 400 || res.status === 403 || res.status === 404) {
+    const body = await res.clone().json().catch(() => null);
+    const msg = uploadCodeMessage(body?.code, typeof body?.max_bytes === "number" ? body.max_bytes : maxBytes);
+    if (msg) {
+      toast.error(msg);
+      return true;
+    }
+  }
+  return handleMembershipError(res);
+}
 
 async function fetchDocuments(companyId: string): Promise<DataRoomDocument[]> {
   const res = await fetch(`${LIST_DOCUMENTS_URL}?company_id=${encodeURIComponent(companyId)}`, {
@@ -56,6 +75,12 @@ export function useDocuments(companyId: string | null) {
     isPublic: boolean
   ): Promise<boolean> => {
     if (!companyId) return false;
+    // M19: antes de crear el documento (si no, quedaría un documento vacío sin archivo).
+    const invalid = validateUploadFile(file);
+    if (invalid) {
+      toast.error(invalid);
+      return false;
+    }
     try {
       const createRes = await fetch(CREATE_DOCUMENT_URL, {
         method: "POST",
@@ -63,7 +88,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, folder_id: folderId, name, task_id: taskId, is_public: isPublic }),
       });
-      if (await handleMembershipError(createRes)) return false;
+      if (await handleDocumentError(createRes)) return false;
       const { document_id } = await createRes.json();
       const ok = await uploadFile(document_id, file);
       if (ok) reload();
@@ -77,6 +102,11 @@ export function useDocuments(companyId: string | null) {
   /** Sube (o reemplaza) el archivo de un documento ya creado. */
   const uploadFile = async (documentId: string, file: File): Promise<boolean> => {
     if (!companyId) return false;
+    const invalid = validateUploadFile(file);
+    if (invalid) {
+      toast.error(invalid);
+      return false;
+    }
     try {
       const urlRes = await fetch(GET_DOCUMENT_UPLOAD_URL, {
         method: "POST",
@@ -87,10 +117,19 @@ export function useDocuments(companyId: string | null) {
           document_id: documentId,
           file_name: file.name,
           content_type: file.type || "application/octet-stream",
+          size_bytes: file.size,
         }),
       });
-      if (await handleMembershipError(urlRes)) return false;
-      const { upload_url, storage_path } = await urlRes.json();
+      if (await handleDocumentError(urlRes)) return false;
+      const { upload_url, storage_path, max_bytes } = await urlRes.json();
+      // El servidor puede tener un tope distinto al por defecto: si ya lo dijo, se respeta.
+      if (typeof max_bytes === "number" && max_bytes > 0 && max_bytes !== DEFAULT_MAX_UPLOAD_BYTES) {
+        const tooBig = validateUploadFile(file, max_bytes);
+        if (tooBig) {
+          toast.error(tooBig);
+          return false;
+        }
+      }
 
       const putRes = await fetch(upload_url, { method: "PUT", body: file });
       if (!putRes.ok) {
@@ -104,7 +143,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, document_id: documentId, storage_path }),
       });
-      if (await handleMembershipError(confirmRes)) return false;
+      if (await handleDocumentError(confirmRes)) return false;
       toast.success("Documento cargado");
       reload();
       return true;
@@ -123,7 +162,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, document_id: documentId }),
       });
-      if (await handleMembershipError(res)) return false;
+      if (await handleDocumentError(res)) return false;
       toast.success("Documento eliminado");
       reload();
       return true;
@@ -143,7 +182,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, document_id: documentId, is_public: next }),
       });
-      if (await handleMembershipError(res)) {
+      if (await handleDocumentError(res)) {
         setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: !next } : d)));
       }
     } catch {
@@ -165,7 +204,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, document_id: documentId, verified }),
       });
-      if (await handleMembershipError(res)) {
+      if (await handleDocumentError(res)) {
         setLocalDocs((prev) =>
           prev.map((d) => (d.id === documentId && prevStatus ? { ...d, status: prevStatus } : d))
         );
