@@ -19,9 +19,10 @@ import { useRoadmap } from "@/hooks/useRoadmap";
 import { useDocuments } from "@/hooks/useDocuments";
 import { useDocumentFolders } from "@/hooks/useDocumentFolders";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
-import { type RoadmapTask } from "@/lib/roadmap";
+import { type RoadmapTask, type RoadmapTaskStatus } from "@/lib/roadmap";
+import { groupStartupTasks, isFundTask, realTaskId } from "@/lib/tasks";
 import { StageBadge } from "@/components/StageBadge";
-import { RoadmapTaskList } from "@/components/roadmap/RoadmapTaskList";
+import { RoadmapTaskGroupSection } from "@/components/roadmap/RoadmapTaskList";
 import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { FolderPickerDialog } from "@/components/dataRoom/FolderPickerDialog";
@@ -33,7 +34,7 @@ export default function Roadmap() {
   // AuthContext.tsx) — para "es mi propia tarea" hace falta user_id.
   const { role, user_id, company_id, loading: authLoading, user } = useAuth();
   const { startup } = useStartup();
-  const { pillars, tasks, readinessScore, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
+  const { tasks, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
   useUnauthorizedRedirect(roadmapStatus);
   const { createAndUpload, uploadFile } = useDocuments(company_id);
   const folders = useDocumentFolders(company_id);
@@ -50,6 +51,28 @@ export default function Roadmap() {
   const [pendingUpload, setPendingUpload] = useState<{ task: RoadmapTask; file: File } | null>(null);
 
   const [addingTask, setAddingTask] = useState(false);
+  // Cumplir una tarea del fondo es definitivo (solo el fondo puede reabrirla): se confirma antes. Mientras
+  // el servidor responde, el checkbox queda deshabilitado (sin doble envío) y el estado solo cambia con su respuesta.
+  const [confirmComplete, setConfirmComplete] = useState<RoadmapTask | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  const runToggle = async (task: RoadmapTask, next: RoadmapTaskStatus) => {
+    setBusyIds((prev) => new Set(prev).add(task.startup_task_id));
+    try {
+      await toggleStatus(task.startup_task_id, next);
+    } finally {
+      setBusyIds((prev) => {
+        const n = new Set(prev);
+        n.delete(task.startup_task_id);
+        return n;
+      });
+    }
+  };
+  const handleToggle = (task: RoadmapTask, next: RoadmapTaskStatus) => {
+    if (next === "done" && isFundTask(task)) setConfirmComplete(task);
+    else void runToggle(task, next);
+  };
+  const groups = useMemo(() => groupStartupTasks(tasks, user_id ?? null), [tasks, user_id]);
+  const canManageTask = (t: RoadmapTask) => !isFundTask(t) && t.scope !== "admin" && !!user_id && t.requested_by_user_id === user_id;
   // Editar/eliminar solo existe para tareas propias (requested_by_user_id
   // === el propio founder) — ver RoadmapTaskDetailSheet.tsx. Antes de esto
   // no había forma de corregir o sacar una tarea propia ya creada.
@@ -141,15 +164,12 @@ export default function Roadmap() {
           subtitle={
             <span className="inline-flex items-center gap-2">
               <StageBadge stage={startup?.stage} />
-              <span>Readiness {readinessScore}/100</span>
             </span>
           }
           action={
-            pillars.length > 0 && (
-              <Button variant="outline" onClick={() => setAddingTask(true)}>
-                <Plus size={14} strokeWidth={1.5} className="mr-2" /> Agregar tarea propia
-              </Button>
-            )
+            <Button variant="outline" onClick={() => setAddingTask(true)}>
+              <Plus size={14} strokeWidth={1.5} className="mr-2" /> Agregar tarea propia
+            </Button>
           }
         />
 
@@ -167,24 +187,28 @@ export default function Roadmap() {
         ) : tasks.length === 0 ? (
           <EmptyState
             icon={Map}
-            title="Todavía no hay tareas en tu roadmap."
-            description="Cuando se generen las tareas de tu etapa, van a aparecer acá agrupadas por pilar. Mientras tanto, podés seguir viendo el resto de tu cuenta."
-            action={{ label: "Volver al Dashboard", onClick: () => navigate("/dashboard") }}
+            title="Todavía no te pidieron tareas."
+            description="Cuando un fondo te pida una, la vas a ver acá. Mientras tanto, podés agregar una tarea propia."
+            action={{ label: "Agregar tarea propia", onClick: () => setAddingTask(true) }}
           />
         ) : (
-          <RoadmapTaskList
-            pillars={pillars}
-            tasks={tasks}
-            onOpenTask={setOpenTask}
-            onToggleStatus={toggleStatus}
-            onUpload={handleUpload}
-            // Antes el founder necesitaba 1 click extra (abrir el detalle) para
-            // editar/eliminar su propia tarea, a diferencia del inversor
-            // (InvestorCompany.tsx) que ya tiene lápiz/tacho inline en la fila.
-            onEditTask={setEditingTask}
-            onCancelTask={setConfirmDeleteTask}
-            currentUserId={user_id}
-          />
+          <div className="space-y-4">
+            {groups.map((g) => (
+              <RoadmapTaskGroupSection
+                key={g.key}
+                group={g}
+                onOpenTask={setOpenTask}
+                onToggleStatus={handleToggle}
+                onUpload={handleUpload}
+                // La startup edita y elimina solo sus tareas propias: en las del fondo no hay lápiz ni tacho (D5).
+                onEditTask={setEditingTask}
+                onCancelTask={setConfirmDeleteTask}
+                canManageTask={canManageTask}
+                currentUserId={user_id}
+                busyIds={busyIds}
+              />
+            ))}
+          </div>
         )}
       </div>
 
@@ -192,7 +216,7 @@ export default function Roadmap() {
         task={openTask}
         onClose={() => setOpenTask(null)}
         ownTaskActions={
-          openTask && user_id && openTask.requested_by_user_id === user_id
+          openTask && canManageTask(openTask)
             ? {
                 onEdit: () => {
                   setEditingTask(openTask);
@@ -207,33 +231,25 @@ export default function Roadmap() {
         }
       />
 
-      {pillars.length > 0 && (
-        <AddRoadmapTaskDialog
-          open={addingTask}
-          onOpenChange={setAddingTask}
-          pillars={pillars}
-          defaultPillarId={pillars[0].id}
-          title="Agregar tarea propia"
-          description="Solo la ves vos (y CloudValley), no cuenta para el readiness score, que se calcula solo con el catálogo estándar."
-          onSaved={reload}
-        />
-      )}
+      <AddRoadmapTaskDialog
+        open={addingTask}
+        onOpenChange={setAddingTask}
+        title="Agregar tarea propia"
+        description="Es una tarea tuya: no la ve ningún fondo."
+        onSaved={reload}
+      />
 
       {editingTask && (
         <AddRoadmapTaskDialog
+          key={editingTask.startup_task_id}
           open={!!editingTask}
           onOpenChange={(o) => !o && setEditingTask(null)}
-          pillars={pillars}
-          defaultPillarId={editingTask.pillar_id}
           title="Editar tarea propia"
-          description="Solo la ves vos (y CloudValley), no cuenta para el readiness score, que se calcula solo con el catálogo estándar."
+          description="Es una tarea tuya: no la ve ningún fondo."
           task={{
-            task_id: editingTask.task_id,
-            pillar_id: editingTask.pillar_id,
+            task_id: realTaskId({ ...editingTask, company_id }),
             title: editingTask.title,
             description: editingTask.description,
-            why_it_matters: editingTask.why_it_matters,
-            how_to_do_it: editingTask.how_to_do_it,
             criticality: editingTask.criticality,
             requires_doc: editingTask.requires_doc,
             requires_report: editingTask.requires_report,
@@ -247,10 +263,27 @@ export default function Roadmap() {
       )}
 
       <ConfirmationDialog
+        open={!!confirmComplete}
+        onOpenChange={(o) => !o && setConfirmComplete(null)}
+        title="Marcar como cumplida"
+        description={
+          confirmComplete
+            ? `Marcás "${confirmComplete.title}" como cumplida y le avisamos a ${confirmComplete.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
+            : ""
+        }
+        confirmLabel="Marcar como cumplida"
+        onConfirm={async () => {
+          const t = confirmComplete;
+          setConfirmComplete(null);
+          if (t) await runToggle(t, "done");
+        }}
+      />
+
+      <ConfirmationDialog
         open={!!confirmDeleteTask}
         onOpenChange={(o) => !o && setConfirmDeleteTask(null)}
         title="Eliminar tarea"
-        description={confirmDeleteTask ? `Se elimina "${confirmDeleteTask.title}" de tu Roadmap. No se puede deshacer.` : ""}
+        description={confirmDeleteTask ? `Se elimina "${confirmDeleteTask.title}" de tus tareas. No se puede deshacer.` : ""}
         confirmLabel="Eliminar"
         variant="destructive"
         busy={deletingTask}

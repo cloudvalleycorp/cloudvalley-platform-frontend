@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { groupStartupTasks, isFundTask } from "@/lib/tasks";
 import { ListTodo } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -11,7 +14,7 @@ type Props = {
   tasks: RoadmapTask[];
   loading: boolean;
   currentUserId: string | null;
-  onToggleDone: (task: RoadmapTask) => void;
+  onToggleDone: (task: RoadmapTask) => void | Promise<unknown>;
 };
 
 // showRequester=false en el grupo "Tareas propias" — ahí requested_by_name
@@ -21,17 +24,19 @@ type Props = {
 function TaskRow({
   task,
   onToggleDone,
+  busy = false,
   showRequester = true,
 }: {
   task: RoadmapTask;
   onToggleDone: (task: RoadmapTask) => void;
+  busy?: boolean;
   showRequester?: boolean;
 }) {
   const due = dueLabel(task.due_date, task.is_overdue);
   const requester = showRequester ? task.requested_by_name : null;
   return (
     <div className="flex items-start gap-3 py-2.5 border-t border-border first:border-t-0">
-      <Checkbox className="mt-0.5" onCheckedChange={() => onToggleDone(task)} aria-label={`Marcar "${task.title}" como hecha`} />
+      <Checkbox className="mt-0.5" checked={false} disabled={busy} onCheckedChange={() => onToggleDone(task)} aria-label={`Marcar "${task.title}" como hecha`} />
       <Link to={`/roadmap?task=${encodeURIComponent(task.startup_task_id)}`} className="flex-1 min-w-0 hover:underline underline-offset-2">
         <p className="text-sm">{task.title}</p>
         {(due || requester) && (
@@ -46,35 +51,41 @@ function TaskRow({
   );
 }
 
-// Acotado a 2 grupos por origen (RoadmapTask no expone `scope`, ver
-// docs/design-system-command-center.md sección 3): "propias" es
-// requested_by_user_id === el propio founder logueado, "pedidas por
-// inversores" es requested_by_user_id no nulo y de otra persona. Las tareas
-// de catálogo (requested_by_user_id null, cuentan para el readiness score)
-// quedan solo en /roadmap, no se duplican acá.
-//
-// Bug real encontrado en vivo 2026-09-06: list-roadmap (el endpoint del
-// propio founder) no manda requested_by_user_id/requested_by_name/due_date/
-// is_overdue en ABSOLUTO — ni siquiera null, el campo directamente no está
-// en la respuesta — a diferencia de list-shared-roadmap (lado inversor), que
-// sí los trae. Con el filtro original (`&& t.requested_by_user_id`) esto
-// hacía que "pending" diera SIEMPRE vacío, mostrando "no tenés nada
-// pendiente" aunque hubiera tareas reales sin hacer — peor que no agrupar:
-// era directamente falso. Pedido a backend para agregar paridad con
-// list-shared-roadmap (ver prompt). Mientras tanto: si ningún task de la
-// respuesta trae el campo poblado, se cae a una lista plana (sin la
-// distinción propia/fondo, que hoy no se puede calcular) en vez de mentir
-// que no hay nada — apenas backend lo agregue, vuelve a agrupar solo.
-const MAX_UNGROUPED_VISIBLE = 6;
+// Qué tengo pendiente (D83): las pendientes agrupadas como en Roadmap, un grupo por fondo (con su nombre),
+// luego "Mis tareas" y "De CloudValley". Se muestran hasta MAX_VISIBLE; el resto está en Roadmap.
+// Cumplir una tarea del fondo es definitivo, así que se confirma antes.
+const MAX_VISIBLE = 8;
 
 export function ActionCenterSection({ tasks, loading, currentUserId, onToggleDone }: Props) {
   const navigate = useNavigate();
+  const [confirming, setConfirming] = useState<RoadmapTask | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pendingAll = tasks.filter((t) => t.status !== "done");
-  const hasOriginData = pendingAll.some((t) => t.requested_by_user_id != null);
-  const own = hasOriginData ? pendingAll.filter((t) => t.requested_by_user_id === currentUserId) : [];
-  const fromFunds = hasOriginData ? pendingAll.filter((t) => t.requested_by_user_id && t.requested_by_user_id !== currentUserId) : [];
-  const ungrouped = hasOriginData ? [] : pendingAll;
-  const visibleUngrouped = ungrouped.slice(0, MAX_UNGROUPED_VISIBLE);
+  const groups = groupStartupTasks(pendingAll, currentUserId);
+
+  const complete = async (task: RoadmapTask) => {
+    setBusy((prev) => new Set(prev).add(task.startup_task_id));
+    try {
+      await onToggleDone(task);
+    } finally {
+      setBusy((prev) => {
+        const n = new Set(prev);
+        n.delete(task.startup_task_id);
+        return n;
+      });
+    }
+  };
+  const request = (task: RoadmapTask) => (isFundTask(task) ? setConfirming(task) : void complete(task));
+
+  let budget = MAX_VISIBLE;
+  const visible = groups
+    .map((g) => {
+      const rows = g.tasks.slice(0, Math.max(budget, 0));
+      budget -= rows.length;
+      return { g, rows };
+    })
+    .filter((v) => v.rows.length > 0);
+  const hiddenCount = pendingAll.length - visible.reduce((n, v) => n + v.rows.length, 0);
 
   return (
     <SectionCard
@@ -89,41 +100,42 @@ export function ActionCenterSection({ tasks, loading, currentUserId, onToggleDon
           bordered={false}
           icon={ListTodo}
           title="No tenés tareas pendientes."
-          description="El checklist completo de fundraising sigue en tu Roadmap."
+          description="Cuando un fondo te pida una tarea, la vas a ver acá. El resto está en tu Roadmap."
           action={{ label: "Ver Roadmap", onClick: () => navigate("/roadmap") }}
         />
       ) : (
         <div className="space-y-5">
-          {own.length > 0 && (
-            <div>
-              <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground mb-1">Tareas propias</p>
-              {own.map((t) => (
-                <TaskRow key={t.startup_task_id} task={t} onToggleDone={onToggleDone} showRequester={false} />
+          {visible.map(({ g, rows }) => (
+            <div key={g.key}>
+              <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground mb-1">{g.name}</p>
+              {rows.map((t) => (
+                <TaskRow key={t.startup_task_id} task={t} onToggleDone={request} busy={busy.has(t.startup_task_id)} showRequester={g.kind === "fund"} />
               ))}
             </div>
-          )}
-          {fromFunds.length > 0 && (
-            <div>
-              <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground mb-1">Pedidas por tus inversores</p>
-              {fromFunds.map((t) => (
-                <TaskRow key={t.startup_task_id} task={t} onToggleDone={onToggleDone} />
-              ))}
-            </div>
-          )}
-          {visibleUngrouped.length > 0 && (
-            <div>
-              {visibleUngrouped.map((t) => (
-                <TaskRow key={t.startup_task_id} task={t} onToggleDone={onToggleDone} />
-              ))}
-              {ungrouped.length > MAX_UNGROUPED_VISIBLE && (
-                <Link to="/roadmap" className="text-xs font-medium text-primary-dark hover:underline inline-flex min-h-[1.5rem] items-center mt-2">
-                  Ver las {ungrouped.length - MAX_UNGROUPED_VISIBLE} restantes en Roadmap →
-                </Link>
-              )}
-            </div>
+          ))}
+          {hiddenCount > 0 && (
+            <Link to="/roadmap" className="text-xs font-medium text-primary-dark hover:underline inline-flex min-h-[1.5rem] items-center">
+              Ver las {hiddenCount} restantes en Roadmap →
+            </Link>
           )}
         </div>
       )}
+      <ConfirmationDialog
+        open={!!confirming}
+        onOpenChange={(o) => !o && setConfirming(null)}
+        title="Marcar como cumplida"
+        description={
+          confirming
+            ? `Marcás "${confirming.title}" como cumplida y le avisamos a ${confirming.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
+            : ""
+        }
+        confirmLabel="Marcar como cumplida"
+        onConfirm={() => {
+          const t = confirming;
+          setConfirming(null);
+          if (t) void complete(t);
+        }}
+      />
     </SectionCard>
   );
 }

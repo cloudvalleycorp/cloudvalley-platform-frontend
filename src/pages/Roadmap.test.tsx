@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Roadmap from "@/pages/Roadmap";
 
@@ -33,7 +33,7 @@ const renderPage = (url = "/roadmap") =>
   );
 
 beforeEach(() => {
-  roadmap.v = { pillars: [], tasks: [], readinessScore: 0, loading: false, error: false, errorStatus: null, retry: vi.fn(), toggleStatus: vi.fn(), reload: vi.fn() };
+  roadmap.v = { tasks: [], loading: false, error: false, errorStatus: null, retry: vi.fn(), toggleStatus: vi.fn(), reload: vi.fn() };
 });
 
 describe("Roadmap: errores de carga", () => {
@@ -41,7 +41,7 @@ describe("Roadmap: errores de carga", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tu roadmap");
-    expect(screen.queryByText("Todavía no hay tareas en tu roadmap.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Todavía no te pidieron tareas.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(roadmap.v.retry).toHaveBeenCalledTimes(1);
   });
@@ -66,15 +66,16 @@ describe("Roadmap: errores de carga", () => {
 
   it("sin errores y sin tareas sigue el estado vacío", () => {
     renderPage();
-    expect(screen.getByText("Todavía no hay tareas en tu roadmap.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no te pidieron tareas.")).toBeInTheDocument();
+    expect(screen.getByText(/Cuando un fondo te pida una, la vas a ver acá/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
 describe("Roadmap: el detalle de una tarea vive en ?task= (M32)", () => {
-  const task = { startup_task_id: "st1", task_id: "t1", title: "Subir el deck", status: "pending", pillar_id: "p1", requested_by_user_id: null, document_id: null };
+  const task = { startup_task_id: "st1", task_id: "t1", title: "Subir el deck", status: "pending", pillar_id: null, scope: "startup", requested_by_user_id: "u1", document_id: null, criticality: "recommended", is_overdue: false, due_date: null, created_at: null };
   beforeEach(() => {
-    roadmap.v = { ...roadmap.v, pillars: [{ id: "p1", name: "Pilar", order_index: 0 }], tasks: [task] };
+    roadmap.v = { ...roadmap.v, tasks: [task] };
   });
 
   it("abre el detalle de la tarea del enlace", () => {
@@ -86,5 +87,71 @@ describe("Roadmap: el detalle de una tarea vive en ?task= (M32)", () => {
     renderPage("/roadmap?task=nope");
     expect(screen.queryByText(/detalle:/)).not.toBeInTheDocument();
     expect(screen.getByText(/login:\/roadmap$/)).toBeInTheDocument();
+  });
+});
+
+const mk = (o: Record<string, unknown>) => ({
+  startup_task_id: "x", task_id: "x", title: "T", status: "pending", pillar_id: null, criticality: "recommended",
+  is_overdue: false, due_date: null, created_at: null, requested_by_user_id: null, document_id: null, ...o,
+});
+
+describe("Roadmap: grupos por fondo (D83, D84)", () => {
+  beforeEach(() => {
+    roadmap.v = {
+      ...roadmap.v,
+      tasks: [
+        mk({ startup_task_id: "a1", title: "Cap table", scope: "fund", fund_id: "fB", fund_name: "Zeta Ventures", requested_by_user_id: "i1", requested_by_name: "Ana" }),
+        mk({ startup_task_id: "a2", title: "Deck", scope: "fund", fund_id: "fA", fund_name: "Alfa Capital", requested_by_user_id: "i2", requested_by_name: "Beto" }),
+        mk({ startup_task_id: "m1", title: "Mi nota", scope: "startup", requested_by_user_id: "u1" }),
+        mk({ startup_task_id: "c1", title: "Catalogo", scope: "admin" }),
+      ],
+    };
+  });
+
+  it("agrupa por fondo con su nombre, después Mis tareas y De CloudValley", () => {
+    renderPage();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Alfa Capital", "Zeta Ventures", "Mis tareas", "De CloudValley"]);
+  });
+
+  it("la startup no ve lápiz ni tacho en tareas del fondo, y sí en las propias", () => {
+    renderPage();
+    expect(screen.queryByRole("button", { name: "Editar Cap table" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancelar tarea Cap table" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar Mi nota" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancelar tarea Mi nota" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar Catalogo" })).not.toBeInTheDocument();
+  });
+
+  it("cumplir una tarea del fondo pide confirmación y recién entonces llama al servidor", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Marcar "Cap table" como cumplida/ }));
+    expect(roadmap.v.toggleStatus).not.toHaveBeenCalled();
+    expect(screen.getByText(/Es definitivo: solo el fondo puede volver a abrirla/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como cumplida" }));
+    await waitFor(() => expect(roadmap.v.toggleStatus).toHaveBeenCalledWith("a1", "done"));
+  });
+
+  it("una propia se marca sin confirmación", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Marcar "Mi nota" como cumplida/ }));
+    await waitFor(() => expect(roadmap.v.toggleStatus).toHaveBeenCalledWith("m1", "done"));
+  });
+
+  it("una cumplida del fondo queda bloqueada, con la fecha y colapsada en 'Cumplidas'", () => {
+    roadmap.v = {
+      ...roadmap.v,
+      tasks: [mk({ startup_task_id: "d1", title: "Hecha", status: "done", scope: "fund", fund_id: "fA", fund_name: "Alfa", completed_at: "2026-11-03T15:00:00Z" })],
+    };
+    renderPage();
+    expect(screen.queryByText("Hecha")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Cumplidas \(1\)/ }));
+    expect(screen.getByText(/Cumplida el 3 de noviembre de 2026/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Solo el fondo puede reabrirla/ })).toBeDisabled();
+  });
+
+  it("no muestra Readiness", () => {
+    renderPage();
+    expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
   });
 });
