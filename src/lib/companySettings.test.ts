@@ -19,12 +19,17 @@ describe("companySettings", () => {
     const s = await getCompanySettings("c 1");
     expect(fetchMock.mock.calls[0][0]).toContain("/get-company-settings?company_id=c%201");
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include" });
-    expect(s).toEqual({ configured: true, number_format: "en", timezone: "America/Argentina/Buenos_Aires" });
+    expect(s).toEqual({ configured: true, number_format: "en", timezone: "America/Argentina/Buenos_Aires", base_currency: null });
   });
 
   it("get: sin documento no inventa valores por defecto", async () => {
     fetchMock.mockResolvedValue(json(200, { configured: false, number_format: null, timezone: null, updated_at: null }));
-    expect(await getCompanySettings("c1")).toEqual({ configured: false, number_format: null, timezone: null });
+    expect(await getCompanySettings("c1")).toEqual({ configured: false, number_format: null, timezone: null, base_currency: null });
+  });
+
+  it("get: lee la moneda base (D75)", async () => {
+    fetchMock.mockResolvedValue(json(200, { configured: true, number_format: "es", timezone: "UTC", base_currency: "ARS" }));
+    expect((await getCompanySettings("c1")).base_currency).toBe("ARS");
   });
 
   it("save: manda solo los campos del patch", async () => {

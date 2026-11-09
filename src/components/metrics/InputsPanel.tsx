@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { sourceLabel, type MetricDef, type InputsMap } from "@/lib/metrics";
-import { SUPPORTED_CURRENCIES, type SubmitTextOutcome } from "@/lib/financialData";
+import { SUPPORTED_CURRENCIES, CURRENCY_REQUIRED_MESSAGE, type SubmitTextOutcome } from "@/lib/financialData";
 import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
@@ -65,6 +65,8 @@ type Props = {
   canUndo?: boolean;
   // Quien mira. Con `askReasonForOthers` (un miembro con permiso) corregir un valor que cargó otra persona pide el motivo.
   currentUserId?: string | null;
+  // Moneda base de la startup (Configuración): se precarga al cargar un valor de dinero.
+  baseCurrency?: string | null;
   // Id de quien mira: un miembro solo deshace sus propias correcciones.
   undoOnlyBy?: string | null;
   askReasonForOthers?: boolean;
@@ -106,6 +108,7 @@ export function InputsPanel({
   memberName,
   canUndo = false,
   currentUserId = null,
+  baseCurrency = null,
   undoOnlyBy,
   askReasonForOthers = false,
 }: Props) {
@@ -210,8 +213,8 @@ export function InputsPanel({
     reset();
     setSavedKey(null);
     setStaleKey(null);
-    // La moneda solo se propone si la métrica ya la declara; si no, queda sin elegir y a la vista.
-    setEdit({ key: m.input_key!, mode: "new", currency: m.value_type === "money" ? m.currency ?? null : null, period });
+    // Se propone la moneda de la métrica o, si no declara una, la moneda base de la startup (D65).
+    setEdit({ key: m.input_key!, mode: "new", currency: m.value_type === "money" ? m.currency ?? baseCurrency ?? null : null, period });
   };
 
   const startCorrect = (key: string, current: number, recordId?: string, currency?: string | null) => {
@@ -301,6 +304,11 @@ export function InputsPanel({
       } else {
         setError(typeof result === "string" && result ? result : "No pudimos corregir el valor. Probá de nuevo.");
       }
+      return;
+    }
+    // D65: un valor de dinero no se guarda sin moneda. Porcentajes, ratios y conteos no la llevan.
+    if (m.value_type === "money" && edit.currency === null) {
+      setError(CURRENCY_REQUIRED_MESSAGE);
       return;
     }
     await submitNew(m, text, edit.currency, edit.period);
@@ -423,11 +431,6 @@ export function InputsPanel({
                       Ejemplo: {example}
                       {m.value_type === "percentage" ? ". Sin el símbolo %" : ""}
                     </p>
-                    {isMoney && edit.mode === "new" && edit.currency === null && draft.trim() !== "" && (
-                      <p className="text-xs text-warning-dark sm:text-right">
-                        Sin moneda elegida el valor queda sin moneda. Elegí una para que se vea con su código.
-                      </p>
-                    )}
                     {candidates && (
                       <div role="alert" className="w-full rounded-lg border border-border bg-surface p-3 sm:text-right">
                         <p className="text-sm">{`¿Quisiste escribir ${candidates.join(" o ")}?`}</p>

@@ -23,6 +23,7 @@ function setup(over: Partial<React.ComponentProps<typeof InputsPanel>> = {}) {
     periodLabel: "ene 2026",
     onCorrect: vi.fn().mockResolvedValue(true),
     onRemove: vi.fn().mockResolvedValue(true),
+    baseCurrency: "USD",
     ...over,
   } as React.ComponentProps<typeof InputsPanel>;
   render(
@@ -54,11 +55,11 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(screen.getByText(/1\.234,56/)).toBeTruthy();
   });
 
-  it("la moneda es un selector de las monedas soportadas, sin una elegida de antemano", () => {
+  it("la moneda es un selector de las monedas soportadas, con la moneda base precargada (D65)", () => {
     setup();
     open();
     const sel = screen.getByLabelText("Moneda de CAC") as HTMLSelectElement;
-    expect(sel.value).toBe("");
+    expect(sel.value).toBe("USD");
     const codes = Array.from(sel.options).map((o) => o.value).filter(Boolean);
     expect(codes).toEqual(["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"]);
   });
@@ -97,13 +98,26 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(screen.getByText("Sin dato")).toBeTruthy();
   });
 
-  it("sin moneda elegida avisa que queda sin moneda y no bloquea", async () => {
-    const p = setup();
+  it("sin moneda base y sin elegir una, bloquea el guardado de un valor de dinero (D65)", async () => {
+    const p = setup({ baseCurrency: null });
     open();
     type("500");
-    expect(screen.getByText(/queda sin moneda/i)).toBeTruthy();
     save();
-    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "500", null, "2026-01"));
+    expect(await screen.findByText("Elegí la moneda de este valor")).toBeTruthy();
+    expect(p.onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Moneda de CAC"), { target: { value: "ARS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "500", "ARS", "2026-01"));
+  });
+
+  it("un porcentaje o un conteo no lleva moneda y no se bloquea", async () => {
+    const churn = { ...cac, id: "churn", name: "Churn", input_key: "churn", value_type: "percentage" } as unknown as MetricDef;
+    const p = setup({ inputs: [churn], baseCurrency: null });
+    fireEvent.click(screen.getByRole("button", { name: /Cargar Churn/ }));
+    expect(screen.queryByLabelText("Moneda de Churn")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Churn"), { target: { value: "5" } });
+    save();
+    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("churn", "5", null, "2026-01"));
   });
 
   it("ambiguo: pregunta con las dos opciones inequívocas y no guarda hasta elegir", async () => {
@@ -120,7 +134,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(screen.getByRole("button", { name: "1.234 (sin decimales)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "1,234 (con decimales)" }));
     // el segundo envío es un NÚMERO: reenviar la cadena "1.234" volvería a ser ambiguo
-    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith("cac", 1.234, null, "2026-01"));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith("cac", 1.234, "USD", "2026-01"));
   });
 
   it("ambiguo: elegir la lectura entera envía el número 1234", async () => {
@@ -133,7 +147,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     type("1.234");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "1.234 (sin decimales)" }));
-    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith("cac", 1234, null, "2026-01"));
+    await waitFor(() => expect(onSubmit).toHaveBeenLastCalledWith("cac", 1234, "USD", "2026-01"));
   });
 
   it("un cero real se envía", async () => {
@@ -141,7 +155,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     open();
     type("0");
     save();
-    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "0", null, "2026-01"));
+    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "0", "USD", "2026-01"));
   });
 
   it("al cambiar de período el borrador desaparece y no se envía nada", () => {
@@ -166,7 +180,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
   it("una respuesta tardía de otro período se descarta", async () => {
     let resolve!: (o: SubmitTextOutcome) => void;
     const onSubmit = vi.fn<Submit>().mockReturnValue(new Promise<SubmitTextOutcome>((r) => (resolve = r)));
-    const props = { inputs: [cac], values: {}, numberFormat: "es" as const, period: "2026-01", onSubmit, onInfo: vi.fn() };
+    const props = { inputs: [cac], values: {}, numberFormat: "es" as const, period: "2026-01", onSubmit, onInfo: vi.fn(), baseCurrency: "USD" };
     const { rerender } = render(
       <MemoryRouter>
         <InputsPanel {...props} />
@@ -302,7 +316,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
   it("mientras guarda deshabilita Guardar y no dice Guardado hasta la confirmación", async () => {
     let resolve!: (o: SubmitTextOutcome) => void;
     const onSubmit = vi.fn<Submit>().mockReturnValue(new Promise<SubmitTextOutcome>((r) => (resolve = r)));
-    const props = { inputs: [cac], values: {}, numberFormat: "es" as const, period: "2026-01", onSubmit, onInfo: vi.fn() };
+    const props = { inputs: [cac], values: {}, numberFormat: "es" as const, period: "2026-01", onSubmit, onInfo: vi.fn(), baseCurrency: "USD" };
     const { rerender } = render(
       <MemoryRouter>
         <InputsPanel {...props} />

@@ -10,6 +10,7 @@ import { FormField } from "@/components/FormField";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
 import type { NumberFormat } from "@/lib/companySettings";
+import { SUPPORTED_CURRENCIES } from "@/lib/financialData";
 
 const FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: "es", label: "Punto para miles y coma para decimales", example: "1.234,56" },
@@ -62,12 +63,14 @@ export function RegionalSettingsSection() {
   const { settings, isLoading, error, refetch, save, isSaving, canEdit } = useCompanySettings();
   const [format, setFormat] = useState<NumberFormat | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
+  const [baseCurrency, setBaseCurrency] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings) {
       setFormat(settings.number_format);
       setTimezone(settings.timezone);
+      setBaseCurrency(settings.base_currency);
     }
   }, [settings]);
 
@@ -75,11 +78,12 @@ export function RegionalSettingsSection() {
   const zones = useMemo(() => timezoneList([suggested, settings?.timezone ?? null, timezone]), [suggested, settings?.timezone, timezone]);
 
   const patch = useMemo(() => {
-    const p: { number_format?: NumberFormat; timezone?: string } = {};
+    const p: { number_format?: NumberFormat; timezone?: string; base_currency?: string } = {};
     if (format && format !== settings?.number_format) p.number_format = format;
     if (timezone && timezone !== settings?.timezone) p.timezone = timezone;
+    if (baseCurrency && baseCurrency !== settings?.base_currency) p.base_currency = baseCurrency;
     return p;
-  }, [format, timezone, settings]);
+  }, [format, timezone, baseCurrency, settings]);
   const dirty = Object.keys(patch).length > 0;
 
   const onSave = async () => {
@@ -95,10 +99,10 @@ export function RegionalSettingsSection() {
   const title = (
     <span className="inline-flex items-center gap-2">
       <Globe size={14} strokeWidth={1.5} className="text-muted-foreground" />
-      Números y huso horario
+      Números, huso horario y moneda
     </span>
   );
-  const description = "Definí cómo se escriben los números de tu startup y en qué huso horario se interpretan las fechas.";
+  const description = "Definí cómo se escriben los números de tu startup, en qué huso horario se interpretan las fechas y cuál es tu moneda base.";
 
   if (isLoading) {
     return (
@@ -182,6 +186,27 @@ export function RegionalSettingsSection() {
               </Button>
             </div>
           )}
+        </FormField>
+
+        <FormField
+          label="Moneda base"
+          htmlFor="company-base-currency"
+          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Podés elegir otra en cada valor." : "Todavía no elegiste una moneda base."}
+        >
+          <select
+            id="company-base-currency"
+            value={baseCurrency ?? ""}
+            disabled={disabled}
+            onChange={(e) => setBaseCurrency(e.target.value || null)}
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-48"
+          >
+            <option value="">Sin elegir</option>
+            {SUPPORTED_CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </FormField>
 
         {saveError && <ErrorNote>{saveError}</ErrorNote>}

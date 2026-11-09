@@ -61,13 +61,13 @@ describe("InputsPanel: corregir y eliminar un valor cargado", () => {
   });
 
   it("un valor que nunca se cargó no ofrece eliminar y se carga como siempre", async () => {
-    const p = setup({ values: {}, recordIds: {} });
+    const p = setup({ values: {}, recordIds: {}, baseCurrency: "USD" });
     expect(screen.queryByRole("button", { name: /Eliminar el valor/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cargar CAC de ene 2026" }));
     const input = screen.getByLabelText("CAC");
     fireEvent.change(input, { target: { value: "900" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "900", null, "2026-01"));
+    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "900", "USD", "2026-01"));
     expect(p.onCorrect).not.toHaveBeenCalled();
   });
 

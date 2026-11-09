@@ -148,13 +148,13 @@ describe("useFinancialMetrics: record_meta_by_currency (M1)", () => {
         "2026-10": { cac: { USD: { currency: "USD", origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z", updated_at: "x" }, none: { currency: null, origin: "manual", submitted_by_user_id: "u2", submitted_at: "2026-10-31T15:00:00Z" } } },
       },
     });
-    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z" });
+    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: "manual", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z", edited_by_user_id: null, edited_at: null });
     expect(r.recordMetaByCurrency["2026-10"].cac.none.submitted_by_user_id).toBe("u2");
   });
 
   it("un investor recibe solo la moneda: sin autor ni fecha", async () => {
     const r = await run({ records: [], record_meta_by_currency: { "2026-10": { cac: { USD: { currency: "USD" }, ARS: { currency: "ARS" } } } } });
-    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: null, submitted_by_user_id: null, submitted_at: null });
+    expect(r.recordMetaByCurrency["2026-10"].cac.USD).toEqual({ origin: null, submitted_by_user_id: null, submitted_at: null, edited_by_user_id: null, edited_at: null });
   });
 
   it("sin el campo queda vacío y el resto de la lectura no cambia", async () => {

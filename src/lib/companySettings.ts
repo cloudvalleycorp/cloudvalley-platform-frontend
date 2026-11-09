@@ -14,6 +14,8 @@ export type CompanySettings = {
   configured: boolean;
   number_format: NumberFormat | null;
   timezone: string | null;
+  // Moneda base de la startup (D75): se propone al cargar valores de dinero. null = todavía sin elegir.
+  base_currency: string | null;
 };
 
 export class CompanySettingsError extends Error {
@@ -32,6 +34,7 @@ const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisá tu conexi�
 function invalidMessage(field?: string): string {
   if (field === "number_format") return "El formato de números no es válido.";
   if (field === "timezone") return "El huso horario no es válido.";
+  if (field === "base_currency") return "La moneda base no es válida.";
   return "Algún valor de la configuración no es válido. Revisalo y probá de nuevo.";
 }
 
@@ -63,6 +66,7 @@ async function request(url: string, init: RequestInit, forbiddenMessage: string,
     configured: data?.configured === true,
     number_format: data?.number_format === "es" || data?.number_format === "en" ? data.number_format : null,
     timezone: typeof data?.timezone === "string" && data.timezone ? data.timezone : null,
+    base_currency: typeof data?.base_currency === "string" && data.base_currency ? data.base_currency : null,
   };
 }
 
@@ -77,7 +81,7 @@ export function getCompanySettings(companyId: string): Promise<CompanySettings> 
 
 export function saveCompanySettings(
   companyId: string,
-  patch: Partial<Pick<CompanySettings, "number_format" | "timezone">>,
+  patch: Partial<Pick<CompanySettings, "number_format" | "timezone" | "base_currency">>,
 ): Promise<CompanySettings> {
   return request(
     SET_COMPANY_SETTINGS_URL,

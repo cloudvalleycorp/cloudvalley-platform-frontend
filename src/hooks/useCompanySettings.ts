@@ -8,7 +8,7 @@ import {
 
 export const companySettingsKey = (companyId: string | null) => ["company-settings", companyId] as const;
 
-type Patch = Partial<Pick<CompanySettings, "number_format" | "timezone">>;
+type Patch = Partial<Pick<CompanySettings, "number_format" | "timezone" | "base_currency">>;
 
 // Leer: cualquier miembro de la startup. Escribir: admin o dueño (el backend
 // es la autoridad; canEdit solo decide si se ofrecen los controles).

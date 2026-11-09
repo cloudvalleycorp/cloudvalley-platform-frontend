@@ -505,6 +505,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                     canUndo={canEditValues}
                     undoOnlyBy={isOwner ? undefined : currentUserId}
                     currentUserId={currentUserId}
+                    baseCurrency={companySettings.settings?.base_currency ?? null}
                     askReasonForOthers={!isOwner}
                     onInfo={setOpenInfo}
                     privacy={financial.privacy}

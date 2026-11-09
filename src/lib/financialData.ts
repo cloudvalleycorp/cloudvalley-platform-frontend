@@ -127,7 +127,10 @@ export type SubmitTextOutcome =
   | { status: "ambiguous"; candidates: string[] }
   | { status: "exists"; recordId: string | null; existingValue: number | null }
   | { status: "forbidden"; message: string; code?: typeof MANUAL_FORM_DISABLED_CODE }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; code?: typeof CURRENCY_REQUIRED_CODE };
+
+export const CURRENCY_REQUIRED_CODE = "currency_required";
+export const CURRENCY_REQUIRED_MESSAGE = "Elegí la moneda de este valor";
 
 /**
  * Carga un valor con submit-record. El monto viaja como texto tal cual se escribió: el servidor es el único
@@ -170,6 +173,10 @@ export async function submitRecordText(args: {
     return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
   }
   const data = await res.json().catch(() => ({}));
+  // D65: una métrica de dinero sin moneda. Se reconoce por el code estable, nunca por el texto.
+  if (res.status === 400 && (data as { code?: unknown } | null)?.code === CURRENCY_REQUIRED_CODE) {
+    return { status: "error", message: CURRENCY_REQUIRED_MESSAGE, code: CURRENCY_REQUIRED_CODE };
+  }
   if (!res.ok) return { status: "error", message: serverMessage(data, fallback) };
   const body = data as SubmitFinancialRecordResponse;
   const err = (body.row_errors ?? []).find((e) => e.field === args.inputKey) ?? (body.row_errors ?? [])[0];
