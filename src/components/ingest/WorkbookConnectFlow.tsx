@@ -1,3 +1,4 @@
+import { validateUploadFile } from "@/lib/uploadValidation";
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, UploadCloud } from "lucide-react";
@@ -15,7 +16,6 @@ import { SummaryStep } from "@/components/ingest/SummaryStep";
 import { UndoImportDialog } from "@/components/ingest/UndoImportDialog";
 import type { UndoWorkbookResponse } from "@/lib/workbookAnalysis";
 
-const MAX_BYTES = 60 * 1024 * 1024;
 const SELECT_CLASS =
   "min-h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -188,11 +188,14 @@ function ErrorPanel({
   );
 }
 
+// Antes de pedir la URL de subida: tipo y tamaño con el mismo validador y los mismos mensajes que el Data Room (M19).
+// Después, esta pantalla solo lee .xlsx y .csv.
 function validateFile(file: File): string | null {
+  const shared = validateUploadFile(file);
+  if (shared) return shared;
   const name = file.name.toLowerCase();
   if (!name.endsWith(".xlsx") && !name.endsWith(".csv")) return "Por ahora leemos archivos .xlsx o .csv. Guardá tu planilla en uno de esos formatos y subila de nuevo.";
   if (file.size === 0) return "El archivo está vacío. Elegí uno que tenga datos.";
-  if (file.size > MAX_BYTES) return "El archivo es demasiado grande (más de 60 MB). Dividilo por año o por hoja y subí cada parte.";
   return null;
 }
 

@@ -159,6 +159,36 @@ describe("WorkbookConnectFlow: error al subir", () => {
   });
 });
 
+describe("WorkbookConnectFlow: validación antes de subir (M19)", () => {
+  const pick = (file: File) => {
+    flow.state = baseState({ stage: "pick" });
+    flow.chooseFile.mockClear();
+    const { container } = renderFlow();
+    fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, { target: { files: [file] } });
+  };
+
+  it("un archivo de más de 25 MB se rechaza con el mensaje del Data Room y no pide la subida", () => {
+    const big = new File(["x"], "libro.xlsx");
+    Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
+    pick(big);
+    expect(screen.getByRole("alert").textContent).toBe("El archivo pesa más de 25 MB.");
+    expect(flow.chooseFile).not.toHaveBeenCalled();
+  });
+
+  it("un tipo no permitido se rechaza con el mensaje del Data Room y no pide la subida", () => {
+    pick(new File(["x"], "programa.exe"));
+    expect(screen.getByRole("alert").textContent).toContain("Ese tipo de archivo no se puede subir");
+    expect(flow.chooseFile).not.toHaveBeenCalled();
+  });
+
+  it("un archivo válido de 24 MB sigue", () => {
+    const ok = new File(["x"], "libro.xlsx");
+    Object.defineProperty(ok, "size", { value: 24 * 1024 * 1024 });
+    pick(ok);
+    expect(flow.chooseFile).toHaveBeenCalled();
+  });
+});
+
 describe("WorkbookConnectFlow: revisión y resumen en la misma pantalla", () => {
   const scalar = (needs: boolean): Finding => ({
     region_ref: { region_id: "r", sheet: "Datos", range: "B2" },
