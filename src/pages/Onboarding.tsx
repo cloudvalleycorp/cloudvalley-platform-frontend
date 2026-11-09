@@ -1,16 +1,11 @@
-import { redirectToLogin } from "@/lib/navigation";
-import { useState, useEffect } from "react";
-import { useNavigate, Navigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { useStartup } from "@/hooks/useStartup";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   ACCEPT_INVITE_URL,
   REQUEST_MEMBERSHIP_URL,
-  MANAGE_COMPANIES_URL,
   rememberPendingMembership,
   entityWords,
   extractJoinCode,
@@ -19,68 +14,32 @@ import { GET_SESSION_URL } from "@/contexts/AuthContext";
 import { BrandMark } from "@/components/BrandMark";
 import { EmptyState } from "@/components/EmptyState";
 import { Link2Off } from "lucide-react";
-import { API_BASE_URL } from "@/lib/apiConfig";
-import { LoadingState } from "@/components/LoadingState";
+import { OwnerOnboarding } from "@/components/onboarding/OwnerOnboarding";
+import { clearInviteParams, useInviteParams } from "@/hooks/useInviteParams";
 
-const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
-
-const stages = [
-  { id: "pre_seed", label: "Pre-Seed", desc: "Idea o producto temprano, ronda < $1M." },
-  { id: "seed", label: "Seed", desc: "Producto en mercado, $1-5M." },
-  { id: "series_a", label: "Serie A", desc: "Tracción y métricas claras, $5-20M." },
-];
-const models = [
-  { id: "saas", label: "SaaS" },
-  { id: "marketplace", label: "Marketplace" },
-  { id: "ecommerce", label: "E-commerce" },
-  { id: "b2b_services", label: "B2B Services" },
-  { id: "consumer", label: "Consumer" },
-  { id: "other", label: "Otro" },
-];
-
+/**
+ * /onboarding hace dos cosas distintas:
+ * - con una invitación (?code=, ?invite= o ?role=) arma el acceso de quien todavía no entró;
+ * - sin invitación es el camino único de alta del dueño (OwnerOnboarding, D74).
+ * Los tokens de la invitación salen de la URL apenas se leen (useInviteParams).
+ */
 export default function Onboarding() {
-  const { user, loading: authLoading, isOrgViewer, company_id, user_id, email, refreshSession } = useAuth();
-  const { startup, loading: startupLoading } = useStartup();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const inviteCodeParam = params.get("code");
-  const inviteTokenParam = params.get("invite");
-  const inviteRoleParam = params.get("role");
-  const isPublicInvite = inviteRoleParam === "user" || inviteRoleParam === "investor";
-  const [step, setStep] = useState(1);
-  const [name, setName] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [stage, setStage] = useState<string>("");
-  const [model, setModel] = useState<string>("");
-  const [target, setTarget] = useState("");
-  const [founderName, setFounderName] = useState("");
-  const [cohortNumber, setCohortNumber] = useState("");
-  const [cohortYear, setCohortYear] = useState(String(new Date().getFullYear()));
-  const [submitting, setSubmitting] = useState(false);
-  useEffect( () => {
-    if (!authLoading && !user) navigate("/login", { replace: true });
-    if (!authLoading && user && isOrgViewer) navigate("/portfolio", { replace: true });
-    if (!authLoading && user && company_id) navigate("/dashboard", { replace: true });
-  }, [authLoading, user, isOrgViewer, company_id, navigate]);
+  const invite = useInviteParams();
+  const isPublicInvite = invite.role === "user" || invite.role === "investor";
 
   // Code-based invite flow — role is derived from the code server-side.
-  if (inviteCodeParam) {
-    return <CodeInvite code={inviteCodeParam} />;
-  }
+  if (invite.code) return <CodeInvite code={invite.code} />;
 
   // Admin-generated invite link (create-invite-link) — role is baked into the
   // token server-side, same idea as the code-based flow above but without an
   // existing org to join.
-  if (inviteTokenParam) {
-    return <TokenInvite token={inviteTokenParam} />;
-  }
+  if (invite.invite) return <TokenInvite token={invite.invite} />;
 
   // Public invite flow (?role=) — deprecated in favor of the token-based link
   // above, but old links already shared keep working the same as before.
-  if (isPublicInvite) {
-    return <PublicInvite role={inviteRoleParam as "user" | "investor"} />;
-  }
-  if (inviteRoleParam !== null && !isPublicInvite) {
+  if (isPublicInvite) return <PublicInvite role={invite.role as "user" | "investor"} />;
+
+  if (invite.role !== null) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-6">
         <BrandMark />
@@ -89,247 +48,20 @@ export default function Onboarding() {
             icon={Link2Off}
             title="Este link de invitación no es válido o ya venció."
             description="Pedile a quien te invitó que te comparta uno nuevo."
-            action={{ label: "Ir al inicio", onClick: () => (window.location.href = "/login") }}
+            action={{
+              label: "Ir al inicio",
+              onClick: () => {
+                clearInviteParams();
+                window.location.href = "/login";
+              },
+            }}
           />
         </div>
       </div>
     );
   }
 
-  if (authLoading || startupLoading) return <LoadingState variant="fullScreen" />;
-  if (isOrgViewer) return <Navigate to="/portfolio" replace />;
-  if (company_id) return <Navigate to="/dashboard" replace />;
-  if (startup) return <Navigate to="/dashboard" replace />;
-
-  const handleSubmit = async () => {
-    if (!user) return;
-    setSubmitting(true);
-    try {
-      // 1. Guardar nombre completo en el backend de sesión (obligatorio).
-      //    Así el header muestra el nombre en lugar del email.
-      //    manage-users solo acepta user_id (sin fallback por email) — si todavía
-      //    no está resuelto, directamente no lo intentamos: no bloqueamos la
-      //    creación por esto, se puede editar luego en /account.
-      if (user_id) {
-        try {
-          await fetch(MANAGE_USERS_URL, {
-            method: "PATCH",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user_id, full_name: founderName.trim() }),
-          });
-        } catch {
-          // No bloqueamos la creación por esto — se puede editar luego en /account.
-        }
-      }
-
-      // Create the company (self-service) via the auth backend.
-      const res = await fetch(MANAGE_COMPANIES_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "create_own_with_profile",
-          name,
-          industry,
-          stage: stage as "pre_seed" | "seed" | "series_a",
-          business_model: model,
-          target_raise_usd: target ? Number(target) : null,
-          cohort_number: cohortNumber ? Number(cohortNumber) : null,
-          cohort_year: cohortYear ? Number(cohortYear) : null,
-        }),
-      });
-      if (res.status === 401) {
-        redirectToLogin();
-        return;
-      }
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error ?? "Error al crear startup");
-      }
-
-      // El nombre ya se persistió arriba vía MANAGE_USERS_URL (full_name es lo
-      // que get-session devuelve y lo que lee toda la plataforma hoy) — este
-      // archivo tenía además un write redundante a la tabla profiles de
-      // Supabase que nada vuelve a leer, se saca en vez de migrarlo.
-
-      // The company_id isn't in the session cookie yet — refresh before navigating,
-      // otherwise the next screens see the user as if they still had no company.
-      await refreshSession();
-      toast.success("¡Startup creada!");
-      navigate("/dashboard", { replace: true });
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Error al crear startup");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const canNext =
-    (step === 1 && founderName.trim() && name && industry) ||
-    (step === 2 && stage) ||
-    (step === 3 && model) ||
-    (step === 4 && cohortNumber);
-
-  return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
-      <BrandMark />
-      <div className="w-full max-w-xl">
-        {/* Progress */}
-        <div className="flex gap-1.5 mb-12">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className={cn(
-                "h-0.5 flex-1 rounded-full transition-all duration-150",
-                i <= step ? "bg-foreground" : "bg-border"
-              )}
-            />
-          ))}
-        </div>
-
-        <div className="text-xs text-muted-foreground mb-2">Paso {step} de 4</div>
-
-        {step === 1 && (
-          <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-medium tracking-tight">Contanos quién sos</h2>
-            <p className="text-sm text-muted-foreground -mt-4">
-              Tu nombre y el de tu startup. Ambos son obligatorios: así te identificamos en la plataforma.
-            </p>
-            <div className="space-y-3">
-              <Input
-                placeholder="Tu nombre completo"
-                aria-label="Tu nombre completo"
-                value={founderName}
-                onChange={(e) => setFounderName(e.target.value)}
-                className="h-11"
-                autoFocus
-              />
-              <div className="pt-2 text-xs text-muted-foreground">
-                Email de la cuenta:{" "}
-                <span className="text-foreground">{email ?? "—"}</span>
-              </div>
-              <Input
-                placeholder="Nombre de la startup"
-                aria-label="Nombre de la startup"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="h-11"
-              />
-              <Input
-                placeholder="Industria (ej. Fintech, HealthTech)"
-                aria-label="Industria"
-                value={industry}
-                onChange={(e) => setIndustry(e.target.value)}
-                className="h-11"
-              />
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-medium tracking-tight">¿En qué etapa estás?</h2>
-            <div className="grid gap-3">
-              {stages.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => setStage(s.id)}
-                  className={cn(
-                    "text-left p-4 rounded-lg border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                    stage === s.id
-                      ? "border-foreground bg-surface"
-                      : "border-border hover:border-foreground/30"
-                  )}
-                >
-                  <div className="font-medium">{s.label}</div>
-                  <div className="text-sm text-muted-foreground mt-0.5">{s.desc}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-medium tracking-tight">¿Modelo de negocio?</h2>
-            <div className="grid grid-cols-2 gap-3">
-              {models.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setModel(m.id)}
-                  className={cn(
-                    "text-left p-4 rounded-lg border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                    model === m.id
-                      ? "border-foreground bg-surface"
-                      : "border-border hover:border-foreground/30"
-                  )}
-                >
-                  <div className="font-medium">{m.label}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="animate-fade-in space-y-6">
-            <h2 className="text-2xl font-medium tracking-tight">Últimos detalles</h2>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  type="number"
-                  min="1"
-                  placeholder="Nº de cohort"
-                  aria-label="Número de cohort"
-                  value={cohortNumber}
-                  onChange={(e) => setCohortNumber(e.target.value)}
-                  className="h-11"
-                />
-                <Input
-                  type="number"
-                  min="2000"
-                  max="2100"
-                  placeholder="Año del programa"
-                  aria-label="Año del programa"
-                  value={cohortYear}
-                  onChange={(e) => setCohortYear(e.target.value)}
-                  className="h-11"
-                />
-              </div>
-              <Input
-                type="number"
-                placeholder="Objetivo de ronda en USD (opcional)"
-                aria-label="Objetivo de ronda en USD"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                className="h-11"
-              />
-            </div>
-          </div>
-        )}
-
-        <div className="flex justify-between mt-12">
-          <Button
-            variant="ghost"
-            onClick={() => setStep(step - 1)}
-            disabled={step === 1}
-          >
-            Atrás
-          </Button>
-          {step < 4 ? (
-            <Button onClick={() => setStep(step + 1)} disabled={!canNext}>
-              Siguiente
-            </Button>
-          ) : (
-            <Button onClick={handleSubmit} disabled={!canNext || submitting}>
-              {submitting ? "Creando…" : "Crear startup"}
-            </Button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return <OwnerOnboarding />;
 }
 
 type MembershipIntent =
@@ -348,6 +80,10 @@ function CodeInvite({ code }: { code: string }) {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
+
+  useEffect(() => {
+    if (phase === "done") clearInviteParams();
+  }, [phase]);
 
   const requestMembership = async () => {
     try {
@@ -531,6 +267,10 @@ function TokenInvite({ token }: { token: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
+  useEffect(() => {
+    if (sent) clearInviteParams();
+  }, [sent]);
+
   const canSubmit = /\S+@\S+\.\S+/.test(email);
 
   const handleSubmit = async () => {
@@ -609,6 +349,10 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
   const [entityName, setEntityName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (sent) clearInviteParams();
+  }, [sent]);
 
   const totalSteps = choice === "later" || !choice ? 2 : 3;
 

@@ -16,6 +16,8 @@ export type CompanySettings = {
   timezone: string | null;
   // Moneda base de la startup (D75): se propone al cargar valores de dinero. null = todavía sin elegir.
   base_currency: string | null;
+  // Datos que faltan, del servidor: se pide configuración con missing.length > 0 (configured es true con que haya uno solo).
+  missing: string[];
 };
 
 export class CompanySettingsError extends Error {
@@ -67,6 +69,7 @@ async function request(url: string, init: RequestInit, forbiddenMessage: string,
     number_format: data?.number_format === "es" || data?.number_format === "en" ? data.number_format : null,
     timezone: typeof data?.timezone === "string" && data.timezone ? data.timezone : null,
     base_currency: typeof data?.base_currency === "string" && data.base_currency ? data.base_currency : null,
+    missing: Array.isArray(data?.missing) ? data.missing.filter((m: unknown): m is string => typeof m === "string") : [],
   };
 }
 

@@ -19,12 +19,19 @@ describe("companySettings", () => {
     const s = await getCompanySettings("c 1");
     expect(fetchMock.mock.calls[0][0]).toContain("/get-company-settings?company_id=c%201");
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include" });
-    expect(s).toEqual({ configured: true, number_format: "en", timezone: "America/Argentina/Buenos_Aires", base_currency: null });
+    expect(s).toEqual({ configured: true, number_format: "en", timezone: "America/Argentina/Buenos_Aires", base_currency: null, missing: [] });
   });
 
   it("get: sin documento no inventa valores por defecto", async () => {
     fetchMock.mockResolvedValue(json(200, { configured: false, number_format: null, timezone: null, updated_at: null }));
-    expect(await getCompanySettings("c1")).toEqual({ configured: false, number_format: null, timezone: null, base_currency: null });
+    expect(await getCompanySettings("c1")).toEqual({ configured: false, number_format: null, timezone: null, base_currency: null, missing: [] });
+  });
+
+  it("get: lee missing del servidor (se pide configuración con missing.length > 0, no con configured)", async () => {
+    fetchMock.mockResolvedValue(json(200, { configured: true, number_format: "es", timezone: null, base_currency: null, missing: ["timezone", "base_currency"] }));
+    const s = await getCompanySettings("c1");
+    expect(s.configured).toBe(true);
+    expect(s.missing).toEqual(["timezone", "base_currency"]);
   });
 
   it("get: lee la moneda base (D75)", async () => {
