@@ -139,3 +139,17 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
 // D73: aviso breve para quien invita y para quien recibe la invitación a una startup.
 export const MEMBER_PERMISSIONS_NOTICE =
   "Como miembro vas a poder cargar valores y armar borradores de reportes. Lo que podés corregir, publicar y enviar al fondo lo define quien administra tu startup.";
+
+/**
+ * D73: qué podrá hacer quien se una, según los permisos reales del equipo (D70, D72). Cada permiso se nombra solo si está encendido.
+ * Lo que no está encendido queda en manos del dueño, y así se dice.
+ */
+export function memberPermissionsNotice(perms: { edit_values: boolean; publish: boolean }): string {
+  const extra: string[] = [];
+  if (perms.edit_values) extra.push("corregir valores cargados");
+  if (perms.publish) extra.push("publicar y enviar reportes al fondo");
+  const base = "Quien se una va a poder cargar valores y armar borradores de reportes.";
+  if (extra.length === 0) return `${base} Corregir valores, publicar y enviar al fondo queda en tus manos.`;
+  const list = extra.length === 2 ? `${extra[0]} y ${extra[1]}` : extra[0];
+  return `${base} También va a poder ${list}.`;
+}

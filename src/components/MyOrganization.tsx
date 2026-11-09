@@ -1,3 +1,5 @@
+import { parseMemberPermissions } from "@/lib/memberPermissions";
+import { memberPermissionsNotice } from "@/lib/membership";
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Copy, Check, Building2, Pencil, RefreshCw, Link2, Rocket, Mail } from "lucide-react";
@@ -147,6 +149,8 @@ export function MyOrganization() {
   // OrgInfo) — antes no existía ningún equivalente para fondos.
   const { startup, refetch: refetchStartup } = useStartup();
   const [org, setOrg] = useState<OrgInfo | null>(null);
+  // Permisos reales del equipo (D70, D72): el aviso al invitar dice solo lo que está encendido.
+  const [memberPerms, setMemberPerms] = useState<{ edit_values: boolean; publish: boolean } | null>(null);
   const { upload: uploadLogo, uploading: uploadingLogo } = useImageUpload(
     org?.type === "fund" ? { kind: "logo", fundId: org.id } : { kind: "logo", companyId: company_id ?? "" }
   );
@@ -228,6 +232,7 @@ export function MyOrganization() {
         website_url: raw.website_url ?? null,
       };
       setOrg(normalized);
+      setMemberPerms(parseMemberPermissions(raw));
       setNameDraft(normalized.name);
       setIndustryDraft(normalized.industry);
       setWebsiteDraft(normalized.website);
@@ -508,6 +513,9 @@ export function MyOrganization() {
         <p className="text-xs text-muted-foreground mt-3">
           Compartí este código con las personas de tu equipo para que puedan unirse.
         </p>
+        {org.type === "company" && org.is_owner && memberPerms && (
+          <p className="text-xs text-muted-foreground mt-2">{memberPermissionsNotice(memberPerms)}</p>
+        )}
 
         {org.is_owner && (
           <div className="mt-4 pt-4 border-t border-border">

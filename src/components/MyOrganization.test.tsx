@@ -107,4 +107,17 @@ describe("MyOrganization", () => {
     await screen.findByText("Maritos");
     expect(container.textContent).not.toContain("—");
   });
+
+  it("al invitar avisa solo lo que está encendido en los permisos del equipo (D73)", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, member_permissions: { edit_values: true, publish: false } }) });
+    render(<MyOrganization />);
+    expect(await screen.findByText(/También va a poder corregir valores cargados\./)).toBeInTheDocument();
+    expect(screen.queryByText(/publicar y enviar reportes al fondo\./)).not.toBeInTheDocument();
+  });
+
+  it("con los permisos apagados dice que corregir y publicar quedan en manos del dueño", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, member_permissions: { edit_values: false, publish: false } }) });
+    render(<MyOrganization />);
+    expect(await screen.findByText(/queda en tus manos/)).toBeInTheDocument();
+  });
 });
