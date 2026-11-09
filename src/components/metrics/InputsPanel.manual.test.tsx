@@ -281,7 +281,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     save();
     expect(await screen.findByText(/Ya hay un valor cargado para este mes/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Corregirlo" })).toBeNull();
-    expect(screen.getByText(/Solo el dueño de la startup puede corregirlo/)).toBeTruthy();
+    expect(screen.getByText(/Esto lo gestiona quien administra tu startup/)).toBeTruthy();
   });
 
   it("error del servidor junto al campo con reintento, sin cerrar la edición", async () => {

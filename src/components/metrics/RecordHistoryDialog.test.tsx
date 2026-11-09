@@ -122,6 +122,21 @@ describe("RecordHistoryDialog", () => {
     expect(screen.getByText("Solo el dueño puede deshacer")).toBeInTheDocument();
   });
 
+  it("un miembro con permiso solo deshace sus propias correcciones", async () => {
+    mockFetch(() => json(200, { history: [update] }));
+    setup({ canUndo: true, undoOnlyBy: "u9" });
+    await screen.findByText(/Mario/);
+    expect(screen.getByRole("button", { name: "Deshacer" })).toBeDisabled();
+    expect(screen.getByText("Solo podés deshacer tus propias correcciones.")).toBeInTheDocument();
+  });
+
+  it("un miembro con permiso deshace la corrección que hizo él", async () => {
+    mockFetch(() => json(200, { history: [update] }));
+    setup({ canUndo: true, undoOnlyBy: "u1" });
+    await screen.findByText(/Mario/);
+    expect(screen.getByRole("button", { name: "Deshacer" })).toBeEnabled();
+  });
+
   it("un deshacer no se deshace: sin botón si la última entrada es un deshacer", async () => {
     mockFetch(() => json(200, { history: [{ ...update, audit_id: "a3", action: "undo" }, update] }));
     setup();

@@ -14,6 +14,10 @@ import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "
 import type { NumberFormat } from "@/lib/companySettings";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
 import { formatWhen } from "@/lib/recordHistory";
+import { NOT_YOURS_MESSAGE } from "@/lib/memberPermissions";
+
+// Origen y última corrección de un valor (los campos de corrección son opcionales: el investor no los recibe).
+type RecordMetaLike = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null; edited_by_user_id?: string | null; edited_at?: string | null };
 
 type Props = {
   inputs: MetricDef[];
@@ -43,22 +47,27 @@ type Props = {
   calculatedUsing?: (inputKey: string) => string[];
   periodLabel?: string;
   // true = corregido; false o un texto = falló (el texto es el mensaje real del servidor).
-  onCorrect?: (inputKey: string, value: number, recordId?: string, currency?: string | null) => Promise<boolean | string>;
+  onCorrect?: (inputKey: string, value: number, recordId?: string, currency?: string | null, reason?: string) => Promise<boolean | string>;
   // `recordId` y `currency` identifican el valor cuando la fila tiene más de una moneda.
   onRemove?: (inputKey: string, recordId?: string, currency?: string | null) => Promise<boolean>;
   // Empresa de los valores: con ella cada valor cargado ofrece "Ver historial".
   companyId?: string | null;
   // Origen de cada valor (input_key -> quién y cuándo lo cargó). Sin origen no se escribe nada.
-  recordMeta?: Record<string, { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null }>;
+  recordMeta?: Record<string, RecordMetaLike>;
   // Con varias monedas en la fila: input_key -> moneda ("none" = sin moneda) -> quién y cuándo cargó cada una.
   // Opcional: sin él las sublíneas de moneda quedan sin autor. El investor nunca recibe autor ni fecha.
-  recordMetaByCurrency?: Record<string, Record<string, { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null }>>;
+  recordMetaByCurrency?: Record<string, Record<string, RecordMetaLike>>;
   // Huso de la empresa para las fechas (null = el del navegador).
   timezone?: string | null;
   // Nombre del miembro a partir de su id (null = no se pudo resolver; nunca se muestra el id).
   memberName?: (userId: string | null) => string | null;
   // Solo el dueño o un admin deshace; el resto lo ve deshabilitado con el motivo.
   canUndo?: boolean;
+  // Quien mira. Con `askReasonForOthers` (un miembro con permiso) corregir un valor que cargó otra persona pide el motivo.
+  currentUserId?: string | null;
+  // Id de quien mira: un miembro solo deshace sus propias correcciones.
+  undoOnlyBy?: string | null;
+  askReasonForOthers?: boolean;
 };
 
 // El rótulo se fija al abrir: un cambio de mes después no lo reescribe.
@@ -69,7 +78,7 @@ const NONE = "none";
 
 type Edit = { key: string; mode: "new" | "correct"; recordId?: string; currency: string | null; period: string; byCurrency?: boolean };
 
-const NO_OWNER = "Solo el dueño de la startup puede corregirlo.";
+const NO_OWNER = NOT_YOURS_MESSAGE;
 
 export function InputsPanel({
   inputs,
@@ -96,6 +105,9 @@ export function InputsPanel({
   timezone = null,
   memberName,
   canUndo = false,
+  currentUserId = null,
+  undoOnlyBy,
+  askReasonForOthers = false,
 }: Props) {
   const [edit, setEdit] = useState<Edit | null>(null);
   const [draft, setDraft] = useState("");
@@ -116,13 +128,26 @@ export function InputsPanel({
   const resolveName = memberName ?? (() => null);
 
   // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
-  const originLineFor = (meta: { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null } | undefined): string | null => {
+  const originLineFor = (meta: RecordMetaLike | undefined): string | null => {
     if (!meta || meta.origin !== "manual") return null;
     const who = meta.submitted_by_user_id ? ` por ${resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
     return `Cargado a mano${who}${when ? ` el ${when}` : ""}`;
   };
   const originLine = (key: string): string | null => originLineFor(recordMeta?.[key]);
+  // "Corregido por {nombre} el {fecha}": solo si el servidor informó la corrección.
+  const editedLineFor = (meta: RecordMetaLike | undefined): string | null => {
+    if (!meta?.edited_at && !meta?.edited_by_user_id) return null;
+    const who = meta.edited_by_user_id ? ` por ${resolveName(meta.edited_by_user_id) ?? "Un miembro del equipo"}` : "";
+    const when = meta.edited_at ? formatWhen(meta.edited_at, timezone) : "";
+    return `Corregido${who}${when ? ` el ${when}` : ""}`;
+  };
+  // Un miembro que corrige un valor cargado por otra persona tiene que decir por qué.
+  const [reason, setReason] = useState("");
+  const authorOf = (key: string, currency: string | null | undefined, byCurrency: boolean | undefined): string | null => {
+    const meta = byCurrency ? recordMetaByCurrency?.[key]?.[currency ?? NONE] : recordMeta?.[key];
+    return meta?.submitted_by_user_id ?? null;
+  };
 
   const example = formatNumberExample(numberFormat);
   const ofPeriod = periodLabel ? ` de ${periodLabel}` : "";
@@ -250,10 +275,24 @@ export function InputsPanel({
         setError(`Para corregir, escribí el número sin separadores de miles (por ejemplo ${numberFormat === "en" ? "1234.5" : "1234,5"}).`);
         return;
       }
+      // Un miembro que corrige lo que cargó otra persona tiene que decir por qué (el servidor lo exige igual).
+      const author = authorOf(key, edit.currency, edit.byCurrency);
+      const needsReason = askReasonForOthers && !!author && author !== currentUserId;
+      if (needsReason && reason.trim() === "") {
+        setError("Contanos el motivo de la corrección para poder guardarla.");
+        return;
+      }
+      const why = needsReason ? reason.trim() : undefined;
       const run = ++runRef.current;
       setBusy(true);
       setError(null);
-      const result = edit.byCurrency ? await onCorrect(key, num, edit.recordId, edit.currency) : await onCorrect(key, num, edit.recordId);
+      const result = edit.byCurrency
+        ? why
+          ? await onCorrect(key, num, edit.recordId, edit.currency, why)
+          : await onCorrect(key, num, edit.recordId, edit.currency)
+        : why
+          ? await onCorrect(key, num, edit.recordId, undefined, why)
+          : await onCorrect(key, num, edit.recordId);
       if (run !== runRef.current) return;
       setBusy(false);
       if (result === true) {
@@ -443,6 +482,25 @@ export function InputsPanel({
                         )}
                       </div>
                     )}
+                    {edit.mode === "correct" && askReasonForOthers && (() => {
+                      const author = authorOf(key, edit.currency, edit.byCurrency);
+                      return author && author !== currentUserId ? (
+                        <div className="w-full sm:text-right">
+                          <label htmlFor={`motivo-${key}`} className="text-xs font-medium">
+                            Motivo de la corrección (obligatorio)
+                          </label>
+                          <Input
+                            id={`motivo-${key}`}
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            maxLength={300}
+                            aria-required="true"
+                            className="mt-1 min-h-11 sm:ml-auto sm:max-w-sm"
+                          />
+                          <p className="mt-1 text-xs text-muted-foreground">Este valor lo cargó otra persona. Queda registrado en el historial.</p>
+                        </div>
+                      ) : null;
+                    })()}
                     {error && (
                       <p role="alert" className="text-xs text-destructive-dark sm:text-right">
                         {error}
@@ -501,6 +559,9 @@ export function InputsPanel({
                             </button>
                           ) : null}
                           {curOrigin && <p className="w-full text-xs text-muted-foreground sm:text-right">{curOrigin}</p>}
+                          {editedLineFor(recordMetaByCurrency?.[key]?.[cur]) && (
+                            <p className="w-full text-xs text-muted-foreground sm:text-right">{editedLineFor(recordMetaByCurrency?.[key]?.[cur])}</p>
+                          )}
                         </li>
                       );
                     })}
@@ -536,6 +597,9 @@ export function InputsPanel({
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !multi && originLine(key) && (
                   <p className="text-xs text-muted-foreground sm:text-right">{originLine(key)}</p>
+                )}
+                {!syncedFrom && !isEditing && current !== undefined && !multi && editedLineFor(recordMeta?.[key]) && (
+                  <p className="text-xs text-muted-foreground sm:text-right">{editedLineFor(recordMeta?.[key])}</p>
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !multi && companyId && existingId && (
                   <button
@@ -614,6 +678,7 @@ export function InputsPanel({
             currency={history.currency}
             timezone={timezone}
             canUndo={canUndo}
+            undoOnlyBy={undoOnlyBy}
             memberName={resolveName}
             affectedMetrics={calculatedUsing?.(history.key)}
             onUndone={onReload ?? (async () => true)}

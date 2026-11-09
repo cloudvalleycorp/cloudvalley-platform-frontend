@@ -21,6 +21,8 @@ type Props = {
   timezone: string | null;
   /** Solo el dueño o un admin deshace; el backend es la autoridad. */
   canUndo: boolean;
+  /** Un miembro con permiso solo deshace sus propias correcciones: id de quien mira. Sin él (dueño/admin) se deshace cualquiera. */
+  undoOnlyBy?: string | null;
   /** Nombre del miembro a partir de su id; null si no se pudo resolver. Nunca se muestra un id. */
   memberName: (userId: string | null) => string | null;
   /** Nombres de las métricas calculadas que usan este valor (se recalculan al deshacer). Sin saberlo, no se pasa y no se dice nada. */
@@ -44,6 +46,7 @@ export function RecordHistoryDialog({
   currency,
   timezone,
   canUndo,
+  undoOnlyBy,
   memberName,
   affectedMetrics,
   onUndone,
@@ -174,14 +177,19 @@ export function RecordHistoryDialog({
             </ol>
           )}
 
-          {undoable && (
-            <div className="flex flex-col gap-1">
-              <Button type="button" variant="outline" className="min-h-11 self-start" disabled={!canUndo || busy} onClick={() => setConfirming(true)}>
-                Deshacer
-              </Button>
-              {!canUndo && <p className="text-xs text-muted-foreground">{NO_OWNER_REASON}</p>}
-            </div>
-          )}
+          {undoable && (() => {
+            const notMine = canUndo && undoOnlyBy != null && undoable.by_user_id !== undoOnlyBy;
+            const allowed = canUndo && !notMine;
+            return (
+              <div className="flex flex-col gap-1">
+                <Button type="button" variant="outline" className="min-h-11 self-start" disabled={!allowed || busy} onClick={() => setConfirming(true)}>
+                  Deshacer
+                </Button>
+                {!canUndo && <p className="text-xs text-muted-foreground">{NO_OWNER_REASON}</p>}
+                {notMine && <p className="text-xs text-muted-foreground">Solo podés deshacer tus propias correcciones.</p>}
+              </div>
+            );
+          })()}
 
           {undoError && (
             <div role="alert" className="rounded-lg border border-border bg-surface p-3">

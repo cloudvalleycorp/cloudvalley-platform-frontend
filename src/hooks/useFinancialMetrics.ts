@@ -19,6 +19,8 @@ import {
   type MetricScenario,
 } from "@/lib/financialData";
 import { updateRecord, deleteRecord } from "@/lib/workbookSync";
+import { WorkbookApiError } from "@/lib/workbookAnalysis";
+import { NOT_YOURS_MESSAGE } from "@/lib/memberPermissions";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
 import { periodKey, buildEntriesFromRecords } from "@/lib/metricPeriod";
 import { periodLabel } from "@/lib/workbookDecisions";
@@ -51,7 +53,14 @@ type FinancialData = {
   recordMetaByCurrency: Record<string, Record<string, Record<string, RecordMeta>>>;
 };
 
-export type RecordMeta = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null };
+export type RecordMeta = {
+  origin: string | null;
+  submitted_by_user_id: string | null;
+  submitted_at: string | null;
+  // Quién corrigió el valor por última vez y cuándo (D70). El investor no lo recibe.
+  edited_by_user_id: string | null;
+  edited_at: string | null;
+};
 
 /** Dato para abrir el historial de un valor recién corregido o eliminado (aviso "Deshacer"). */
 // `label` ("CAC de oct 2026") se fija al ofrecer el deshacer, con el período del cambio y no el vigente después.
@@ -112,26 +121,30 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     if (data?.record_ids && typeof data.record_ids === "object") recordIds = data.record_ids as Record<string, Record<string, string>>;
     const meta = data?.record_meta;
     if (meta && typeof meta === "object") {
-      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null; origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null }>>)) {
+      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null; origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null }>>)) {
         for (const [key, m] of Object.entries(byKey ?? {})) {
           (currencies[period] ??= {})[key] = m?.currency ?? null;
           (recordMeta[period] ??= {})[key] = {
             origin: typeof m?.origin === "string" ? m.origin : null,
             submitted_by_user_id: typeof m?.submitted_by_user_id === "string" ? m.submitted_by_user_id : null,
             submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
+            edited_by_user_id: typeof m?.edited_by_user_id === "string" ? m.edited_by_user_id : null,
+            edited_at: typeof m?.edited_at === "string" ? m.edited_at : null,
           };
         }
       }
     }
     const metaMulti = data?.record_meta_by_currency;
     if (metaMulti && typeof metaMulti === "object") {
-      for (const [period, byKey] of Object.entries(metaMulti as Record<string, Record<string, Record<string, { origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null }>>>)) {
+      for (const [period, byKey] of Object.entries(metaMulti as Record<string, Record<string, Record<string, { origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null }>>>)) {
         for (const [key, byCur] of Object.entries(byKey ?? {})) {
           for (const [cur, m] of Object.entries(byCur ?? {})) {
             ((recordMetaByCurrency[period] ??= {})[key] ??= {})[cur] = {
               origin: typeof m?.origin === "string" ? m.origin : null,
               submitted_by_user_id: typeof m?.submitted_by_user_id === "string" ? m.submitted_by_user_id : null,
               submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
+              edited_by_user_id: typeof m?.edited_by_user_id === "string" ? m.edited_by_user_id : null,
+              edited_at: typeof m?.edited_at === "string" ? m.edited_at : null,
             };
           }
         }
@@ -312,11 +325,11 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   };
 
   /** Corrige un valor ya cargado (update-record): conserva su origen y deja auditoría. Devuelve false si falló (ya avisó). `recordId` permite corregir un valor que acaba de informar submit-record (value_exists). */
-  const correctValue = async (periodStr: string, inputKey: string, value: number, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void } = {}): Promise<boolean> => {
+  const correctValue = async (periodStr: string, inputKey: string, value: number, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void; reason?: string } = {}): Promise<boolean> => {
     const recordId = opts.recordId ?? recordIds[periodStr]?.[inputKey];
     if (!companyId || !recordId) return false;
     try {
-      const res = await updateRecord({ company_id: companyId, record_id: recordId, value });
+      const res = await updateRecord({ company_id: companyId, record_id: recordId, value, ...(opts.reason ? { reason: opts.reason } : {}) });
       await refresh();
       reloadLogs();
       if (!opts.silent) {
@@ -329,7 +342,13 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       }
       return true;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "No pudimos corregir el valor. Probá de nuevo.";
+      // Sin permiso del equipo el servidor responde 403: se dice quién lo gestiona, no un error genérico.
+      const message =
+        err instanceof WorkbookApiError && err.status === 403
+          ? NOT_YOURS_MESSAGE
+          : err instanceof Error
+            ? err.message
+            : "No pudimos corregir el valor. Probá de nuevo.";
       if (opts.onError) opts.onError(message);
       else toast.error(message);
       return false;

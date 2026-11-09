@@ -73,7 +73,7 @@ describe("InputsPanel: una fila con varias monedas en el mismo mes (H-2)", () =>
     expect(screen.queryByRole("button", { name: /^Corregir/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Eliminar/ })).toBeNull();
     expect(screen.getAllByRole("button", { name: /Ver historial/ })).toHaveLength(2);
-    expect(screen.getByText(/Solo el dueño de la startup puede corregirlo/)).toBeInTheDocument();
+    expect(screen.getByText(/Esto lo gestiona quien administra tu startup/)).toBeInTheDocument();
   });
 
   it("sin ids por moneda no promete acciones que no existen", () => {

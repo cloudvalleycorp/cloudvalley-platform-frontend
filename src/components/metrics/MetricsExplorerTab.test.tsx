@@ -42,6 +42,8 @@ vi.mock("@/hooks/useCompanySettings", () => ({
   useCompanySettings: () => ({ settings: { number_format: "es", timezone: null }, isLoading: false }),
 }));
 vi.mock("@/hooks/useMemberNames", () => ({ useMemberNames: () => () => null }));
+vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user_id: "u1" }) }));
 vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
 vi.mock("@/components/metrics/AnnualGrid", () => ({ AnnualGrid: () => <div>grilla anual</div> }));
 vi.mock("@/components/metrics/InputsPanel", () => ({

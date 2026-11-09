@@ -26,6 +26,8 @@ import { usageOf } from "@/lib/metricUsage";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { useMemberNames } from "@/hooks/useMemberNames";
+import { useMemberPermissions } from "@/hooks/useMemberPermissions";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { MANUAL_FORM_PAUSED_MESSAGE } from "@/lib/financialData";
 
@@ -71,6 +73,10 @@ type Props = {
 // comportamiento ya verificado de Explorador, marcado como el de mayor
 // riesgo de regresión en el plan.
 export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
+  // D70: el dueño decide si los miembros corrigen valores. El servidor lo evalúa igual en cada corrección.
+  const { user_id: currentUserId } = useAuth();
+  const { permissions: memberPerms } = useMemberPermissions(companyId, !isOwner);
+  const canEditValues = isOwner || memberPerms?.edit_values === true;
   // Vista, categoría y período viven en la URL (?vista=anual|mensual, ?categoria=, ?mes=YYYY-MM, ?anio=YYYY):
   // se puede compartir el enlace y recargar sin perder el lugar. Vista y categoría hacen push; mes y año, replace.
   // Sin ?vista=, la última vista elegida (localStorage) es solo el valor por defecto.
@@ -496,7 +502,10 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                     recordMetaByCurrency={financial.recordMetaByCurrency?.[toPeriodString(period.month, period.year)]}
                     timezone={companySettings.settings?.timezone ?? null}
                     memberName={memberName}
-                    canUndo={isOwner}
+                    canUndo={canEditValues}
+                    undoOnlyBy={isOwner ? undefined : currentUserId}
+                    currentUserId={currentUserId}
+                    askReasonForOthers={!isOwner}
                     onInfo={setOpenInfo}
                     privacy={financial.privacy}
                     onTogglePrivacy={isOwner ? financial.togglePrivacy : undefined}
@@ -505,12 +514,13 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                     calculatedUsing={calculatedUsing}
                     periodLabel={periodLabel(toPeriodString(period.month, period.year))}
                     onCorrect={
-                      isOwner
-                        ? async (key, value, recordId, currency) => {
+                      canEditValues
+                        ? async (key, value, recordId, currency, reason) => {
                             const failure: { message: string | null } = { message: null };
                             const ok = await financial.correctValue(toPeriodString(period.month, period.year), key, value, {
                               recordId,
                               currency,
+                              reason,
                               onUndo: offerUndo,
                               onError: (m) => {
                                 failure.message = m;
@@ -592,7 +602,8 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
           valueType={undoOffer.valueType}
           currency={undoOffer.currency}
           timezone={companySettings.settings?.timezone ?? null}
-          canUndo={isOwner}
+          canUndo={canEditValues}
+          undoOnlyBy={isOwner ? undefined : currentUserId}
           memberName={memberName}
           affectedMetrics={calculatedUsing(undoOffer.inputKey)}
           onUndone={financial.refresh}
