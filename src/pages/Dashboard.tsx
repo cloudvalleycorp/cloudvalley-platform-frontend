@@ -1,7 +1,7 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -22,6 +22,10 @@ import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
+import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
+import { OnboardingRedirect } from "@/components/dashboard/OnboardingRedirect";
+import { EmptyState } from "@/components/EmptyState";
+import { Building2 } from "lucide-react";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
@@ -35,6 +39,7 @@ export default function Dashboard() {
   // AuthContext.tsx) — para comparar "es mi propia tarea" hace falta user_id.
   const { role, company_id, user_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (searchParams.get("message") === "email_updated") {
@@ -152,8 +157,14 @@ export default function Dashboard() {
       <AppLayout>
         <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
           <NoMembershipBanner role="user" onOpen={() => setReopenNoMembership(true)} />
-          <div className="border border-border rounded-lg p-12 text-center text-sm text-muted-foreground bg-card">
-            No hay contenido para mostrar hasta que te unas a una startup.
+          <div>
+            <EmptyState
+              icon={Building2}
+              title="Todavía no tenés una startup en CloudValley"
+              description="Creá la tuya en dos minutos o pedí acceso a una que ya exista con un código."
+              action={{ label: "Crear mi startup", onClick: () => navigate("/onboarding") }}
+              secondaryAction={{ label: "Unirme con un código", onClick: () => setReopenNoMembership(true) }}
+            />
           </div>
         </div>
       </AppLayout>
@@ -167,6 +178,8 @@ export default function Dashboard() {
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-6">
         <PageHeader size="compact" title={greeting} subtitle={today} className="mb-0" />
 
+        {company_id && <OnboardingRedirect companyId={company_id} isOwner={!!is_owner} />}
+        {company_id && <CompleteSettingsCard isOwner={!!is_owner} />}
         {company_id && <FirstUseGuide companyId={company_id} isOwner={!!is_owner} />}
 
         {pageLoading ? (

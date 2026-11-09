@@ -16,6 +16,8 @@ vi.mock("@/hooks/useDashboardKpis", () => ({ useDashboardKpis: () => ({ kpiIds: 
 vi.mock("@/components/dashboard/CompanyHealthStrip", () => ({ CompanyHealthStrip: () => null }));
 vi.mock("@/components/dashboard/DataReadinessSection", () => ({ DataReadinessSection: () => null }));
 vi.mock("@/components/dashboard/ActionCenterSection", () => ({ ActionCenterSection: () => <div>centro de acción</div> }));
+vi.mock("@/components/dashboard/CompleteSettingsCard", () => ({ CompleteSettingsCard: () => null }));
+vi.mock("@/components/dashboard/OnboardingRedirect", () => ({ OnboardingRedirect: () => null }));
 vi.mock("@/components/dashboard/FirstUseGuide", () => ({ FirstUseGuide: () => <div>guía de primeros pasos</div> }));
 const roadmap = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 const docs = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));

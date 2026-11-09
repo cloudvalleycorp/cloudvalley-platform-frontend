@@ -114,7 +114,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [profilePromptDismissed, setProfilePromptDismissed] = useState(false);
+  const { user_id: promptUserId } = useAuth();
+  // "Ahora no" se pide una sola vez: se recuerda por persona, así el nombre no vuelve a interrumpir cada sesión.
+  const promptKey = promptUserId ? `cv_profile_prompt_dismissed:${promptUserId}` : null;
+  const [profilePromptDismissed, setProfilePromptDismissedState] = useState(false);
+  const promptDismissed =
+    profilePromptDismissed ||
+    (() => {
+      try {
+        return !!promptKey && localStorage.getItem(promptKey) === "1";
+      } catch {
+        return false;
+      }
+    })();
+  const setProfilePromptDismissed = (v: boolean) => {
+    setProfilePromptDismissedState(v);
+    try {
+      if (v && promptKey) localStorage.setItem(promptKey, "1");
+    } catch {
+      // se pide de nuevo en la próxima sesión
+    }
+  };
   const { resolvedTheme, setTheme } = useTheme();
   const [mountedTheme, setMountedTheme] = useState(false);
   // Global, no por-página — pero el contexto que le manda al agente SÍ
@@ -200,7 +220,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // CodeInvite) todavía no tiene full_name — antes de mostrarle el resto de
   // la plataforma, pedírselo con la misma estética que el onboarding de
   // autoservicio, no un popup.
-  if (!full_name?.trim() && !profilePromptDismissed) {
+  if (!full_name?.trim() && !promptDismissed) {
     return <CompleteProfileScreen onSkip={() => setProfilePromptDismissed(true)} />;
   }
 

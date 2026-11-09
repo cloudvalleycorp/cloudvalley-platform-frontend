@@ -1,5 +1,7 @@
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useSessionPoll } from "@/hooks/useSessionPoll";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -32,8 +34,11 @@ export function NoMembershipScreen({
   email: string | null;
   onDismiss?: () => void;
 }) {
-  const { refreshSession } = useAuth();
+  const { refreshSession, company_id, fund_id } = useAuth();
+  const navigate = useNavigate();
   const w = entityWords(role === "investor");
+  // El dueño nuevo no crea la startup acá: el onboarding es el camino único de alta (D74).
+  const startCreate = () => (role === "user" ? navigate("/onboarding") : setMode("create"));
   const [mode, setMode] = useState<Mode>("menu");
   const [joinCode, setJoinCode] = useState("");
   const [name, setName] = useState("");
@@ -84,6 +89,13 @@ export function NoMembershipScreen({
     }
     setRetryAtState(at);
   };
+
+  // Solicitud ya enviada: se refresca la sesión sola (cada tanto y al volver a la pestaña),
+  // así quien fue aceptado entra sin apretar nada.
+  useSessionPoll(mode === "join" && joinSent);
+  useEffect(() => {
+    if (company_id || fund_id) forgetPendingMembership();
+  }, [company_id, fund_id]);
 
   const retrySecondsLeft = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
   const retryLabel = (() => {
@@ -403,7 +415,7 @@ export function NoMembershipScreen({
                 <ArrowRight size={16} strokeWidth={1.5} className="mt-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
               <button
-                onClick={() => setMode("create")}
+                onClick={startCreate}
                 className="w-full text-left p-4 rounded-lg border border-border hover:border-foreground/40 hover:bg-muted/30 transition-all flex items-start gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <div className="mt-0.5 text-muted-foreground group-hover:text-foreground transition-colors">
@@ -467,6 +479,9 @@ export function NoMembershipScreen({
                     <div className="text-muted-foreground mt-0.5">
                       Un miembro {w.ofThe} {w.noun} la va a revisar. Vas a recibir acceso cuando te aprueben.
                     </div>
+                    <div className="text-muted-foreground mt-1" role="status" aria-live="polite">
+                      Esperando que te acepten… Revisamos solos cada tanto: cuando te acepten, entrás sin hacer nada.
+                    </div>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -526,7 +541,7 @@ export function NoMembershipScreen({
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => { setJoinNote(null); setMode("create"); }}
+                      onClick={() => { setJoinNote(null); startCreate(); }}
                     >
                       Crear mi {w.own} {w.noun} en su lugar
                     </Button>
