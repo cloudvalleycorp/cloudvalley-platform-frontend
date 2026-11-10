@@ -10,6 +10,8 @@ import {
   LIST_FINANCIAL_IMPORT_LOG_URL,
   SUBMIT_FINANCIAL_RECORD_URL,
   submitRecordText,
+  CURRENCY_REQUIRED_CODE,
+  CURRENCY_REQUIRED_MESSAGE,
   MANUAL_FORM_DISABLED_CODE,
   MANUAL_FORM_PAUSED_MESSAGE,
   type SubmitTextOutcome,
@@ -252,9 +254,16 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const submitValues = async (
     periodStr: string,
     values: Record<string, number>,
-    scenario: MetricScenario = "actual"
+    scenario: MetricScenario = "actual",
+    currency: string | null = null
   ): Promise<boolean> => {
     if (!companyId) return false;
+    // D-01: una métrica de dinero no se guarda sin moneda (el servidor la rechaza); se pide antes de enviar.
+    const hasMoney = Object.keys(values).some((k) => metrics.find((m) => m.input_key === k)?.value_type === "money");
+    if (hasMoney && !currency) {
+      toast.error(CURRENCY_REQUIRED_MESSAGE);
+      return false;
+    }
     try {
       const res = await fetch(SUBMIT_FINANCIAL_RECORD_URL, {
         method: "POST",
@@ -264,6 +273,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           company_id: companyId,
           period: periodStr,
           ...(scenario !== "actual" ? { scenario } : {}),
+          ...(hasMoney && currency ? { currency } : {}),
           ...values,
         }),
       });
@@ -278,6 +288,10 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       }
       if (res.status === 400) {
         const data = await res.json().catch(() => ({}));
+        if (data?.code === CURRENCY_REQUIRED_CODE || data?.error === CURRENCY_REQUIRED_CODE) {
+          toast.error(CURRENCY_REQUIRED_MESSAGE);
+          return false;
+        }
         toast.error(data?.error || "No pudimos guardar los datos. Revisá lo que cargaste y probá de nuevo.");
         return false;
       }

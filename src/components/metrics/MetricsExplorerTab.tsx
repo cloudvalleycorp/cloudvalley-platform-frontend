@@ -285,12 +285,16 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
       if (ok) existingDone++;
       else failedExisting.push({ metricId: c.metricId, month: c.month });
     }
-    const byPeriod = new Map<string, { year: number; month: number; values: Record<string, number> }>();
+    // Un envío por período y moneda: las métricas de dinero llevan la moneda de la métrica o, si no tiene, la base de la empresa.
+    const baseCurrency = companySettings.settings?.base_currency ?? null;
+    const byPeriod = new Map<string, { year: number; month: number; currency: string | null; values: Record<string, number> }>();
     for (const c of toSave) {
       const inputKey = financial.inputKeyByMetricId[c.metricId];
       if (!inputKey) continue;
-      const pk = `${c.year}-${c.month}`;
-      if (!byPeriod.has(pk)) byPeriod.set(pk, { year: c.year, month: c.month, values: {} });
+      const def = financial.metrics.find((m) => m.id === c.metricId);
+      const currency = def?.value_type === "money" ? def.currency ?? baseCurrency : null;
+      const pk = `${c.year}-${c.month}|${currency ?? ""}`;
+      if (!byPeriod.has(pk)) byPeriod.set(pk, { year: c.year, month: c.month, currency, values: {} });
       byPeriod.get(pk)!.values[inputKey] = c.value as number;
     }
     // synced/cleared nunca se van a poder guardar (bloqueo estructural, ya
@@ -302,8 +306,8 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     // obligaba a escribirlo de nuevo a ciegas. Encontrado en vivo 2026-09-03.
     const failed: { metricId: string; month: number }[] = [];
     let anyFailed = false;
-    for (const { year: y, month: m, values } of byPeriod.values()) {
-      const ok = await financial.submitValues(toPeriodString(m, y), values);
+    for (const { year: y, month: m, currency, values } of byPeriod.values()) {
+      const ok = await financial.submitValues(toPeriodString(m, y), values, "actual", currency);
       if (!ok) {
         anyFailed = true;
         for (const inputKey of Object.keys(values)) {
