@@ -30,19 +30,37 @@ export function formatNumberExample(numberFormat: NumberFormat | null): string {
 }
 
 /**
- * Solo para corregir un valor que ya existe (update-record recibe un número): acepta un número sin
- * separadores de miles, con el separador decimal de la startup. No se usa para cargas nuevas, donde
- * el servidor es el único parser. Devuelve null si el texto no se puede leer sin ambigüedad.
+ * Solo para corregir un valor que ya existe (update-record recibe un número). Lee el texto con el formato de
+ * numeración de la startup: separador decimal propio y, opcionalmente, miles bien agrupados de a tres
+ * ("2.700,25" en es, "2,700.25" en en). Sin formato configurado no adivina los miles: un punto queda ambiguo y
+ * devuelve null. No se usa para cargas nuevas, donde el servidor es el único parser.
  */
 export function toPlainNumber(text: string, numberFormat: NumberFormat | null): number | null {
   const t = text.trim();
   if (!t) return null;
   const decimal = numberFormat === "en" ? "." : ",";
   const thousands = numberFormat === "en" ? "," : ".";
-  if (t.includes(thousands)) return null;
-  const normalized = decimal === "," ? t.replace(",", ".") : t;
-  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return null;
-  return Number(normalized);
+  let integerPart = t;
+  let fraction = "";
+  const at = t.indexOf(decimal);
+  if (at !== -1) {
+    integerPart = t.slice(0, at);
+    fraction = t.slice(at + 1);
+  }
+  if (fraction !== "" && !/^\d+$/.test(fraction)) return null;
+  if (at !== -1 && fraction === "") return null;
+  let digits: string;
+  if (integerPart.includes(thousands)) {
+    if (numberFormat === null) return null;
+    const groups = integerPart.replace(/^-/, "").split(thousands);
+    const wellGrouped = /^\d{1,3}$/.test(groups[0]) && groups.slice(1).every((g) => /^\d{3}$/.test(g));
+    if (!wellGrouped) return null;
+    digits = integerPart.split(thousands).join("");
+  } else {
+    if (!/^-?\d+$/.test(integerPart)) return null;
+    digits = integerPart;
+  }
+  return Number(fraction ? `${digits}.${fraction}` : digits);
 }
 
 const SCALE_TIERS = [

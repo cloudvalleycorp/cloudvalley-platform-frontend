@@ -37,10 +37,25 @@ describe("toPlainNumber: solo para corregir un valor existente (update-record re
     expect(toPlainNumber("1234.5", "en")).toBe(1234.5);
     expect(toPlainNumber("900", "es")).toBe(900);
   });
-  it("rechaza lo que tiene separadores de miles o no es un número", () => {
-    expect(toPlainNumber("1.234,5", "es")).toBeNull();
+  it("acepta separadores de miles bien agrupados con el formato de la startup (D-03)", () => {
+    expect(toPlainNumber("2.700,25", "es")).toBe(2700.25);
+    expect(toPlainNumber("1.234.567", "es")).toBe(1234567);
+    expect(toPlainNumber("2,700.25", "en")).toBe(2700.25);
+    expect(toPlainNumber("-1,000", "en")).toBe(-1000);
+  });
+  it("rechaza miles mal agrupados, el separador del otro formato o texto que no es un número", () => {
+    expect(toPlainNumber("12.34.5", "es")).toBeNull();
+    expect(toPlainNumber("1,234.5", "es")).toBeNull();
+    expect(toPlainNumber("2.700,25", "en")).toBeNull();
     expect(toPlainNumber("abc", "es")).toBeNull();
     expect(toPlainNumber("", "es")).toBeNull();
+  });
+});
+
+describe("toPlainNumber sin formato configurado", () => {
+  it("no adivina los miles: un número con puntos queda ambiguo", () => {
+    expect(toPlainNumber("1.234", null)).toBeNull();
+    expect(toPlainNumber("1234,5", null)).toBe(1234.5);
   });
 });
 

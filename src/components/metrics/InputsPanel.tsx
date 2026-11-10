@@ -275,7 +275,7 @@ export function InputsPanel({
       if (!onCorrect) return;
       const num = toPlainNumber(text, numberFormat);
       if (num === null) {
-        setError(`Para corregir, escribí el número sin separadores de miles (por ejemplo ${numberFormat === "en" ? "1234.5" : "1234,5"}).`);
+        setError(`No pudimos leer ese número. Escribilo así: ${example}${numberFormat === null ? " (sin puntos de miles hasta que elijas cómo escribís los números)" : ""}.`);
         return;
       }
       // Un miembro que corrige lo que cargó otra persona tiene que decir por qué (el servidor lo exige igual).
