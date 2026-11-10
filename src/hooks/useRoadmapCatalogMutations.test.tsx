@@ -40,3 +40,29 @@ describe("upsertTask: aviso por email", () => {
     expect(toast.error).toHaveBeenCalledWith("La startup no está conectada a este fondo");
   });
 });
+
+describe("upsertTask: client_request_id (duplicate y 409)", () => {
+  it("duplicate: true es un éxito sin repetir el aviso de email", async () => {
+    respond(200, { task_id: "t1", duplicate: true, notified: 0 });
+    const { result } = renderHook(() => useRoadmapCatalogMutations());
+    expect(await result.current.upsertTask({ title: "x", order_index: 0, client_request_id: "abc" }, { targets })).toBe(true);
+    expect(toast.success).toHaveBeenCalledWith("Esa tarea ya estaba creada. No la duplicamos.");
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("409 con client_request_id: avisa que se está guardando y no da por creada", async () => {
+    respond(409, { error: "request_in_progress" });
+    const { result } = renderHook(() => useRoadmapCatalogMutations());
+    expect(await result.current.upsertTask({ title: "x", order_index: 0, client_request_id: "abc" }, { targets })).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Esta tarea ya se está guardando. Esperá unos segundos y revisá la lista antes de volver a intentar.");
+  });
+
+  it("409 not_done sigue con su mensaje propio", async () => {
+    respond(409, { code: "not_done" });
+    const { result } = renderHook(() => useRoadmapCatalogMutations());
+    expect(await result.current.upsertTask({ title: "x", order_index: 0 }, { targets })).toBe(false);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("no está cumplida"));
+  });
+});

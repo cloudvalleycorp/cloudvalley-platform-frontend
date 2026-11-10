@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { describeUpsertResult, handleTaskWriteError, type UpsertTaskResult } from "@/lib/tasks";
+import { describeUpsertResult, handleTaskWriteError, TASK_ALREADY_CREATED_MESSAGE, TASK_IN_PROGRESS_MESSAGE, type UpsertTaskResult } from "@/lib/tasks";
 import { handleMembershipError } from "@/lib/membership";
 import {
   UPSERT_ROADMAP_PILLAR_URL,
@@ -61,12 +61,26 @@ export function useRoadmapCatalogMutations() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      // 409 al crear con client_request_id: el mismo pedido todavía se está procesando. No es éxito ni se duplica.
+      if (res.status === 409 && body.client_request_id) {
+        const conflict = await res.clone().json().catch(() => null);
+        const code = (conflict as { code?: string; error?: string } | null)?.code ?? (conflict as { error?: string } | null)?.error;
+        if (code !== "not_done") {
+          toast.error(TASK_IN_PROGRESS_MESSAGE);
+          return false;
+        }
+      }
       if (await handleTaskWriteError(res)) return false;
       let result: UpsertTaskResult | null = null;
       try {
         result = await res.json();
       } catch {
         result = null; // la tarea se guardó igual; solo faltan los datos del aviso
+      }
+      // duplicate: el servidor ya tenía esta tarea (reintento de un pedido que sí se había guardado). No se avisa de nuevo.
+      if (result?.duplicate === true) {
+        toast.success(TASK_ALREADY_CREATED_MESSAGE);
+        return true;
       }
       const { success, warning } = describeUpsertResult(!!body.task_id, result, opts.targets);
       toast.success(success);

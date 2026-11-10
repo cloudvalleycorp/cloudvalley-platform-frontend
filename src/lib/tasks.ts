@@ -264,6 +264,16 @@ export function buildUpsertBody(draft: TaskDraft, opts: { original?: EditableTas
   return body;
 }
 
+/** Identificador de una apertura del formulario de alta (1 a 64 caracteres A-Za-z0-9._-). */
+export function newClientRequestId(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export const TASK_ALREADY_CREATED_MESSAGE = "Esa tarea ya estaba creada. No la duplicamos.";
+export const TASK_IN_PROGRESS_MESSAGE = "Esta tarea ya se está guardando. Esperá unos segundos y revisá la lista antes de volver a intentar.";
+
 /** Cuántas filas dejó afuera un tope de página (para el aviso "Mostramos las primeras N"). */
 export function truncatedBy(total: number, shown: number): number {
   return Math.max(0, total - shown);
@@ -273,6 +283,7 @@ export function truncatedBy(total: number, shown: number): number {
 
 export type UpsertTaskResult = {
   task_id?: string;
+  duplicate?: boolean;
   notified?: number;
   notify_failed?: boolean | number;
   notify_skipped_company_ids?: string[];

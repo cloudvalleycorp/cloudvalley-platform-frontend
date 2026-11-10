@@ -52,6 +52,41 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("al crear manda un client_request_id válido y lo reutiliza en el reintento", async () => {
+    upsert.fn = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(2));
+    const first = upsert.fn.mock.calls[0][0].client_request_id as string;
+    const second = upsert.fn.mock.calls[1][0].client_request_id as string;
+    expect(first).toMatch(/^[A-Za-z0-9._-]{1,64}$/);
+    expect(second).toBe(first);
+  });
+
+  it("cada apertura del diálogo genera un client_request_id nuevo", async () => {
+    const { rerender } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
+    rerender(<AddRoadmapTaskDialog open={false} onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    rerender(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Otra tarea" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(2));
+    expect(upsert.fn.mock.calls[1][0].client_request_id).not.toBe(upsert.fn.mock.calls[0][0].client_request_id);
+  });
+
+  it("editar no manda client_request_id", async () => {
+    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table" }} />);
+    fireEvent.change(screen.getByDisplayValue("Cap table"), { target: { value: "Cap table 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
+    expect(upsert.fn.mock.calls[0][0]).not.toHaveProperty("client_request_id");
+  });
+
   it("Quitar vencimiento manda due_date null y solo aparece al editar con fecha", async () => {
     const { unmount } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();

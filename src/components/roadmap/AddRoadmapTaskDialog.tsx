@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRoadmapCatalogMutations } from "@/hooks/useRoadmapCatalogMutations";
 import { CRITICALITY_LABELS, type Criticality } from "@/lib/roadmap";
-import { buildUpsertBody, draftFromTask, emptyDraft, type EditableTask, type TaskDraft } from "@/lib/tasks";
+import { buildUpsertBody, draftFromTask, emptyDraft, newClientRequestId, type EditableTask, type TaskDraft } from "@/lib/tasks";
 
 export type { EditableTask } from "@/lib/tasks";
 
@@ -53,6 +53,11 @@ export function AddRoadmapTaskDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // Uno por apertura del diálogo: los reintentos de un mismo alta lo reutilizan para que el servidor no duplique la tarea.
+  const requestId = useRef(newClientRequestId());
+  useEffect(() => {
+    if (open) requestId.current = newClientRequestId();
+  }, [open]);
 
   const picking = !task && !!companies && !hideTargetPicker;
 
@@ -82,7 +87,7 @@ export function AddRoadmapTaskDialog({
       original: task,
       targetIds: task ? undefined : companies && hideTargetPicker ? companies.map((c) => c.id) : companies ? targetIds : undefined,
     });
-    const ok = await upsertTask(body, { targets: notifyTargets });
+    const ok = await upsertTask(task ? body : { ...body, client_request_id: requestId.current }, { targets: notifyTargets });
     setSaving(false);
     if (ok) {
       onOpenChange(false);

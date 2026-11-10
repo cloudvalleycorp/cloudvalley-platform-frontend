@@ -189,6 +189,9 @@ export type UpsertRoadmapTaskRequest = {
   target_startup_ids?: string[];
   // "YYYY-MM-DD", 400 si el formato no matchea. null quita el vencimiento (solo al editar).
   due_date?: string | null;
+  // Solo al crear: 1 a 64 caracteres A-Za-z0-9._-, uno por apertura del formulario y reutilizado en los reintentos.
+  // El servidor lo usa para no duplicar la tarea si la primera respuesta se perdió.
+  client_request_id?: string;
 };
 
 export const CRITICALITY_LABELS: Record<Criticality, string> = {
