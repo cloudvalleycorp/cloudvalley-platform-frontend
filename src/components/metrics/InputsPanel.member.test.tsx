@@ -63,6 +63,18 @@ describe("InputsPanel: miembros con permiso (M17, D70)", () => {
     await waitFor(() => expect(onCorrect).toHaveBeenCalledWith("cac", 1200, "rec-1", undefined, "Error de tipeo"));
   });
 
+  it("al volver a abrir Corregir el motivo anterior no queda precargado (D-05)", async () => {
+    const onCorrect = vi.fn().mockResolvedValue(true);
+    setup({ onCorrect, currentUserId: "u3", askReasonForOthers: true });
+    fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /CAC/ }), { target: { value: "1200" } });
+    fireEvent.change(screen.getByLabelText(/Motivo de la corrección/), { target: { value: "Error de tipeo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(onCorrect).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Corregir CAC de oct 2026" }));
+    expect((screen.getByLabelText(/Motivo de la corrección/) as HTMLInputElement).value).toBe("");
+  });
+
   it("un valor propio no pide motivo", async () => {
     const onCorrect = vi.fn().mockResolvedValue(true);
     setup({ onCorrect, currentUserId: "u1", askReasonForOthers: true });

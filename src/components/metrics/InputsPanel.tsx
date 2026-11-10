@@ -184,6 +184,7 @@ export function InputsPanel({
     runRef.current += 1;
     setEdit(null);
     setDraft("");
+    setReason(""); // el motivo de una corrección anterior no se reutiliza: hay que escribirlo de nuevo
     setError(null);
     setCandidates(null);
     setExists(null);
