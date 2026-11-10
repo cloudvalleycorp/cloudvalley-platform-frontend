@@ -16,6 +16,7 @@ async function fetchRoadmap(companyId: string): Promise<ListRoadmapResponse> {
   const data = await res.json();
   return {
     readiness_score: data?.readiness_score ?? 0,
+    readiness_applicable: data?.readiness_applicable,
     pillars: Array.isArray(data?.pillars) ? data.pillars : [],
     tasks: Array.isArray(data?.tasks) ? data.tasks : [],
   };
@@ -57,6 +58,8 @@ export function useRoadmap(companyId: string | null) {
     pillars: data?.pillars ?? [],
     tasks: data?.tasks ?? [],
     readinessScore: data?.readiness_score ?? 0,
+    /** Solo false oculta Readiness (empresa sin tareas del catálogo admin). */
+    readinessApplicable: data?.readiness_applicable !== false,
     loading,
     error: !!error,
     /** Estado HTTP del fallo de carga (null si fue de red). */

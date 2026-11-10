@@ -691,7 +691,14 @@ export default function InvestorCompany() {
 
               {tab === "tasks" && (
                 <SectionCard
-                  title="Tasks"
+                  title={
+                    <>
+                      Tasks
+                      {roadmap.readinessApplicable !== false && roadmap.tasks.length > 0 && (
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">Readiness {roadmap.readinessScore}/100</span>
+                      )}
+                    </>
+                  }
                   action={
                     <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)} disabled={noAccess}>
                       <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Pedir una tarea

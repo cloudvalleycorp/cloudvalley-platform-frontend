@@ -7,6 +7,7 @@ import { latestUpdate, readShareInfo } from "@/hooks/useConnectedCompanyMetrics"
 
 const toastInfo = vi.hoisted(() => vi.fn());
 const metricsState = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+const roadmapState = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("sonner", () => ({ toast: { info: toastInfo, error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/metrics/MetricInfoSheet", () => ({ MetricInfoSheet: () => null }));
@@ -19,7 +20,7 @@ vi.mock("@/hooks/useConnectedCompanyMetrics", async (orig) => ({
 }));
 vi.mock("@/hooks/useSharedFinancialReports", () => ({ useSharedFinancialReports: () => ({ reports: [], selectedId: null, setSelectedId: vi.fn(), forbidden: false }) }));
 vi.mock("@/hooks/useSharedDocuments", () => ({ useSharedDocuments: () => ({ documents: [], forbidden: false }) }));
-vi.mock("@/hooks/useSharedRoadmap", () => ({ useSharedRoadmap: () => ({ tasks: [], forbidden: false }) }));
+vi.mock("@/hooks/useSharedRoadmap", () => ({ useSharedRoadmap: () => roadmapState.v }));
 vi.mock("@/hooks/useUnauthorizedRedirect", () => ({ useUnauthorizedRedirect: () => {} }));
 vi.mock("@/hooks/useActivity", () => ({ useActivity: () => ({ events: [], loading: false }) }));
 vi.mock("@/hooks/useRoadmapPillars", () => ({ useRoadmapPillars: () => ({ pillars: [], isError: false, retry: vi.fn() }) }));
@@ -35,6 +36,7 @@ const def = (id: string, name: string, cls: string) => ({ id, name, metric_class
 
 beforeEach(() => {
   toastInfo.mockClear();
+  roadmapState.v = { tasks: [], forbidden: false, readinessScore: 64, readinessApplicable: true };
   metricsState.v = { metrics: [def("a", "Ventas", "standard")], entries: {}, loading: false, forbidden: false, updatedAt: "2026-10-20T12:00:00+00:00" };
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ company_id: "c1", name: "Acme", stage: null }) })));
 });
@@ -96,6 +98,21 @@ describe("InvestorCompany: versión enviada (D79)", () => {
     renderAt("/companies/c1?tab=metrics");
     expect(await screen.findByText("Ventas")).toBeInTheDocument();
     expect(screen.queryByText(/Versión enviada/)).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorCompany: Readiness según readiness_applicable (D12)", () => {
+  const task = { startup_task_id: "c1_t1", task_id: "t1", status: "pending", title: "Cap table", criticality: "recommended", is_overdue: false, due_date: null, created_at: null, scope: "fund" };
+  it("con readiness_applicable true y tareas, Tasks muestra el puntaje", async () => {
+    roadmapState.v = { ...roadmapState.v, tasks: [task] };
+    renderAt("/companies/c1?tab=tasks");
+    expect(await screen.findByText("Readiness 64/100")).toBeInTheDocument();
+  });
+  it("con readiness_applicable false no lo muestra", async () => {
+    roadmapState.v = { ...roadmapState.v, tasks: [task], readinessApplicable: false };
+    renderAt("/companies/c1?tab=tasks");
+    expect(await screen.findByText("Cap table")).toBeInTheDocument();
+    expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
   });
 });
 

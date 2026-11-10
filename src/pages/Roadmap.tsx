@@ -34,7 +34,7 @@ export default function Roadmap() {
   // AuthContext.tsx) — para "es mi propia tarea" hace falta user_id.
   const { role, user_id, company_id, loading: authLoading, user } = useAuth();
   const { startup } = useStartup();
-  const { tasks, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
+  const { tasks, readinessScore, readinessApplicable, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
   useUnauthorizedRedirect(roadmapStatus);
   const { createAndUpload, uploadFile } = useDocuments(company_id);
   const folders = useDocumentFolders(company_id);
@@ -164,6 +164,8 @@ export default function Roadmap() {
           subtitle={
             <span className="inline-flex items-center gap-2">
               <StageBadge stage={startup?.stage} />
+              {/* Readiness solo cuando el servidor dice que aplica (la empresa tiene tareas del catálogo de CloudValley). */}
+              {readinessApplicable !== false && <span>Readiness {readinessScore}/100</span>}
             </span>
           }
           action={

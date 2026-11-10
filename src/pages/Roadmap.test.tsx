@@ -150,7 +150,12 @@ describe("Roadmap: grupos por fondo (D83, D84)", () => {
     expect(screen.getByRole("checkbox", { name: /Solo el fondo puede reabrirla/ })).toBeDisabled();
   });
 
-  it("no muestra Readiness", () => {
+  it("muestra Readiness solo cuando readiness_applicable no es false", () => {
+    roadmap.v = { ...roadmap.v, readinessScore: 72, readinessApplicable: true };
+    const { unmount } = renderPage();
+    expect(screen.getByText("Readiness 72/100")).toBeInTheDocument();
+    unmount();
+    roadmap.v = { ...roadmap.v, readinessApplicable: false };
     renderPage();
     expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
   });
