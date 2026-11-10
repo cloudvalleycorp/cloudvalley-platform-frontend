@@ -346,7 +346,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </DropdownMenu>
             </div>
           </header>
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area="startup" /> : children}</main>
+          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area={location.pathname.startsWith("/admin") ? "admin" : "startup"} /> : children}</main>
         </div>
       </div>
 

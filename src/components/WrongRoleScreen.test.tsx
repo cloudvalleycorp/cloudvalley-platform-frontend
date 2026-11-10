@@ -35,6 +35,25 @@ describe("regla 8: sin permiso se explica, no se redirige en silencio", () => {
     expect(screen.getByText("dashboard")).toBeInTheDocument();
   });
 
+  it("un fondo en /admin/users ve que es la zona de administración, no de startups (N-1)", () => {
+    auth = { ...base, role: "investor", isAdmin: false, isOrgViewer: true, fund_name: "Fondo" };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/admin/users"]}>
+          <Routes>
+            <Route path="/admin/users" element={<AppLayout><p>contenido admin</p></AppLayout>} />
+            <Route path="/overview" element={<p>overview</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText("contenido admin")).toBeNull();
+    expect(screen.getByText(/Es para el equipo de administración\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Es para startups\./)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ir al Overview" }));
+    expect(screen.getByText("overview")).toBeInTheDocument();
+  });
+
   it("un fondo en /dashboard ve la explicación dentro del layout y vuelve al Overview", () => {
     auth = { ...base, role: "investor", isAdmin: false, isOrgViewer: true, fund_name: "Fondo" };
     render(
