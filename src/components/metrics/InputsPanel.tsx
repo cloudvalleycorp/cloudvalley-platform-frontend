@@ -218,12 +218,15 @@ export function InputsPanel({
     setEdit({ key: m.input_key!, mode: "new", currency: m.value_type === "money" ? m.currency ?? baseCurrency ?? null : null, period });
   };
 
+  // Borrador de un número existente: con el formato de la empresa ("2.700,25"); sin formato, sin separadores de miles.
+  const draftText = (n: number): string =>
+    numberFormat ? formatNumber(n, numberFormat) : String(n).replace(".", ",");
+
   const startCorrect = (key: string, current: number, recordId?: string, currency?: string | null) => {
     reset();
     setSavedKey(null);
     setStaleKey(null);
-    const plain = numberFormat === "en" ? String(current) : String(current).replace(".", ",");
-    setDraft(plain);
+    setDraft(draftText(current));
     setEdit({ key, mode: "correct", recordId: recordId ?? recordIds?.[key], currency: currency !== undefined ? currency : (currencies?.[key] ?? null), period, byCurrency: currency !== undefined });
   };
 
@@ -473,7 +476,7 @@ export function InputsPanel({
                               // update-record conserva la moneda del registro y recibe un número: el borrador pasa a
                               // número sin separadores (o se vacía si no se puede leer sin dudas).
                               const plain = toPlainNumber(draft, numberFormat);
-                              setDraft(plain === null ? "" : numberFormat === "en" ? String(plain) : String(plain).replace(".", ","));
+                              setDraft(plain === null ? "" : draftText(plain));
                               setExists(null);
                               setError(null);
                               setEdit({ ...edit, mode: "correct", recordId: exists.recordId ?? existingId, currency: currencies?.[key] ?? null });

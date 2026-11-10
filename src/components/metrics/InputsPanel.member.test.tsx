@@ -85,3 +85,21 @@ describe("InputsPanel: miembros con permiso (M17, D70)", () => {
     await waitFor(() => expect(onCorrect).toHaveBeenCalledWith("cac", 1200, "rec-1"));
   });
 });
+
+describe("InputsPanel: el borrador de Corregir usa el formato de la empresa", () => {
+  it("es: 2.700,25 y no 2700,25", () => {
+    setup({ values: { cac: 2700.25 }, onCorrect: vi.fn().mockResolvedValue(true) });
+    fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));
+    expect((screen.getByRole("textbox", { name: /CAC/ }) as HTMLInputElement).value).toBe("2.700,25");
+  });
+  it("en: 2,700.25", () => {
+    setup({ values: { cac: 2700.25 }, numberFormat: "en", onCorrect: vi.fn().mockResolvedValue(true) });
+    fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));
+    expect((screen.getByRole("textbox", { name: /CAC/ }) as HTMLInputElement).value).toBe("2,700.25");
+  });
+  it("sin formato configurado no agrega separadores de miles", () => {
+    setup({ values: { cac: 2700.25 }, numberFormat: null, onCorrect: vi.fn().mockResolvedValue(true) });
+    fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));
+    expect((screen.getByRole("textbox", { name: /CAC/ }) as HTMLInputElement).value).toBe("2700,25");
+  });
+});
