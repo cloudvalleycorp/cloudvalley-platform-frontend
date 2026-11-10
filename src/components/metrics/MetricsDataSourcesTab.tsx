@@ -38,7 +38,7 @@ export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConn
   const needsReconnect = accounts.filter((a) => a.reconnect_required);
   // Las planillas cargadas con el flujo de planillas (Google y Excel) y las conexiones anteriores salen del mismo origen que Fuentes.
   const sources = useSources(companyId, isOwner);
-  const premium = usePremiumStatus(companyId);
+  const premium = usePremiumStatus(companyId, isOwner);
   const reconnectIds = new Set(needsReconnect.map((a) => a.account_id));
   const sheets = sources.targets.map((t) => ({ t, state: targetState(t, reconnectIds, null, { noUsableAccount: accounts.length === 0 }) }));
   const excel = excelLoads(sources.imports);
