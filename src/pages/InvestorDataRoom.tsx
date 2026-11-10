@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+import { openExternalUrl } from "@/lib/safeUrl";
 import { useEffect, useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useAuth } from "@/contexts/AuthContext";
@@ -67,8 +69,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   const { trackOpen } = useDocumentViewTracking();
   const openDoc = (doc: DataRoomDocument) => {
     if (!doc.file_url) return;
+    if (!openExternalUrl(doc.file_url)) {
+      toast.error("No pudimos abrir el documento. Probá de nuevo.");
+      return;
+    }
     trackOpen(doc.id);
-    window.open(doc.file_url, "_blank");
   };
 
   const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);

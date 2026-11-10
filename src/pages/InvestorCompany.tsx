@@ -1,3 +1,4 @@
+import { openExternalUrl } from "@/lib/safeUrl";
 import { redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
@@ -264,7 +265,10 @@ export default function InvestorCompany() {
         return;
       }
       const data = (await res.json()) as ExportReportPdfResponse;
-      window.open(data.download_url, "_blank", "noopener,noreferrer");
+      if (!openExternalUrl(data?.download_url)) {
+        toast.error("No se pudo generar el PDF");
+        return;
+      }
     } catch {
       toast.error("No se pudo generar el PDF");
     } finally {
@@ -678,7 +682,7 @@ export default function InvestorCompany() {
                               isOwner={false}
                               showRoadmapBadge={false}
                               highlighted={doc.id === deepLinkDocId}
-                              onOpen={() => doc.file_url && window.open(doc.file_url, "_blank")}
+                              onOpen={() => doc.file_url && !openExternalUrl(doc.file_url) && toast.error("No pudimos abrir el documento. Probá de nuevo.")}
                               onUpload={() => {}}
                               onDelete={() => {}}
                               onLinkTask={() => {}}

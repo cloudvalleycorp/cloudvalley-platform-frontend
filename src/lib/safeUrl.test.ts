@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { safeHttpUrl } from "@/lib/safeUrl";
+import { describe, expect, it, vi } from "vitest";
+import { safeHttpUrl, openExternalUrl, safeGoogleAuthUrl } from "@/lib/safeUrl";
 
 describe("safeHttpUrl", () => {
   it("deja pasar solo http:// y https://", () => {
@@ -13,5 +13,27 @@ describe("safeHttpUrl", () => {
     }
     expect(safeHttpUrl(null)).toBeNull();
     expect(safeHttpUrl(undefined)).toBeNull();
+  });
+});
+
+describe("openExternalUrl", () => {
+  it("abre solo URLs http(s), con noopener y noreferrer", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    expect(openExternalUrl("https://storage.googleapis.com/x?sig=1")).toBe(true);
+    expect(open).toHaveBeenCalledWith("https://storage.googleapis.com/x?sig=1", "_blank", "noopener,noreferrer");
+    open.mockClear();
+    expect(openExternalUrl("javascript:alert(1)")).toBe(false);
+    expect(openExternalUrl(null)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+});
+
+describe("safeGoogleAuthUrl", () => {
+  it("acepta solo https://accounts.google.com/", () => {
+    expect(safeGoogleAuthUrl("https://accounts.google.com/o/oauth2/v2/auth?x=1")).toBe("https://accounts.google.com/o/oauth2/v2/auth?x=1");
+    for (const bad of ["http://accounts.google.com/", "https://accounts.google.com.evil.com/", "https://evil.com/?https://accounts.google.com/", "https://accounts.google.com@evil.com/", "javascript:alert(1)", "", null, undefined]) {
+      expect(safeGoogleAuthUrl(bad as string)).toBeNull();
+    }
   });
 });

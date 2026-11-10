@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "@/lib/safeUrl";
 import { useUrlPanel } from "@/hooks/useUrlState";
 import { BarChart3, Download, ExternalLink, FileText, MoreVertical, RefreshCw, ShieldCheck, Share2, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -65,12 +66,13 @@ export function DocumentRow({
   };
 
   const handleDownload = () => {
-    if (!doc.file_url) return;
+    const fileUrl = safeHttpUrl(doc.file_url);
+    if (!fileUrl) return;
     trackDownload(doc.id);
     const a = document.createElement("a");
-    a.href = doc.file_url;
+    a.href = fileUrl;
     a.download = doc.name;
-    a.rel = "noopener";
+    a.rel = "noopener noreferrer";
     a.target = "_blank";
     a.click();
   };

@@ -1,3 +1,4 @@
+import { openExternalUrl, safeHttpUrl } from "@/lib/safeUrl";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -594,12 +595,18 @@ export default function ReportEditor() {
         toast.error(result.message);
         return;
       }
+      const downloadUrl = safeHttpUrl(result.downloadUrl);
+      if (!downloadUrl) {
+        pdfWindow?.close();
+        toast.error(PDF_FAILED_MESSAGE);
+        return;
+      }
       if (pdfWindow) {
-        pdfWindow.location.href = result.downloadUrl;
+        pdfWindow.location.href = downloadUrl;
       } else {
         // Si el navegador igual bloqueó la pestaña, el botón del aviso la abre con un clic propio.
         toast.success("PDF listo.", {
-          action: { label: "Abrir PDF", onClick: () => window.open(result.downloadUrl, "_blank") },
+          action: { label: "Abrir PDF", onClick: () => openExternalUrl(downloadUrl) },
         });
       }
     } catch {

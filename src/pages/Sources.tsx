@@ -1,3 +1,4 @@
+import { openExternalUrl } from "@/lib/safeUrl";
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
@@ -228,7 +229,7 @@ export default function Sources() {
       const res = await fetch(`${GET_WORKBOOK_DOWNLOAD_URL}?company_id=${encodeURIComponent(company_id)}&connection_id=${encodeURIComponent(c.connection_id)}`, { credentials: "include" });
       if (!res.ok) throw new Error("download");
       const data = await res.json();
-      window.open(data.download_url, "_blank", "noopener,noreferrer");
+      if (!openExternalUrl(data?.download_url)) throw new Error("download");
     } catch {
       toast.error("No pudimos abrir el archivo original. Probá de nuevo.");
     }

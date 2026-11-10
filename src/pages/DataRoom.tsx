@@ -1,3 +1,4 @@
+import { openExternalUrl } from "@/lib/safeUrl";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -160,7 +161,7 @@ export default function DataRoom() {
   if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   const openDoc = (doc: DataRoomDocument) => {
-    if (doc.file_url) window.open(doc.file_url, "_blank");
+    if (doc.file_url && !openExternalUrl(doc.file_url)) toast.error("No pudimos abrir el documento. Probá de nuevo.");
   };
 
   const confirmDelete = async () => {
