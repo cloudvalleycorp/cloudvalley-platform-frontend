@@ -9,7 +9,7 @@ import { ProfileSection } from "@/components/ProfileSection";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
 export default function Settings() {
-  const { role, company_id, fund_id } = useAuth();
+  const { role, company_id, fund_id, is_owner } = useAuth();
 
   return (
     <AppLayout>
@@ -50,7 +50,7 @@ export default function Settings() {
             métricas/docs comparte, qué herramientas sincroniza) — no aplican
             a un fondo/inversor. Qué organizaciones están conectadas a la
             startup se gestiona en /conexiones, no acá. */}
-        {role === "user" && (
+        {role === "user" && is_owner && (
           <>
             <IntegrationsSection />
           </>

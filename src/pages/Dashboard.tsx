@@ -70,7 +70,7 @@ export default function Dashboard() {
   const financial = useFinancialMetrics(company_id ?? null, financialRange);
   const roadmap = useRoadmap(company_id ?? null);
   useUnauthorizedRedirect(roadmap.errorStatus);
-  const sources = useSheetsSources(company_id ?? null);
+  const sources = useSheetsSources(company_id ?? null, !!is_owner);
 
   // KPIs elegidos por la startup, guardados en el backend. Sin selección
   // guardada se usa el default. Mientras carga no se evalúa nada, así no se
@@ -100,12 +100,13 @@ export default function Dashboard() {
   // list-data-health-issues — mismo endpoint que Metrics > Salud de datos.
   const [backendHealthIssues, setBackendHealthIssues] = useState<DataHealthIssue[]>([]);
   useEffect(() => {
-    if (!company_id) return;
+    // Solo el dueño lee la salud de los datos: a un miembro el servidor le responde 403.
+    if (!company_id || !is_owner) return;
     fetch(`${LIST_DATA_HEALTH_ISSUES_URL}?company_id=${encodeURIComponent(company_id)}`, { credentials: "include" })
       .then((res) => (res.ok ? res.json() : { issues: [] }))
       .then((data) => setBackendHealthIssues(Array.isArray(data?.issues) ? data.issues : []))
       .catch(() => setBackendHealthIssues([]));
-  }, [company_id]);
+  }, [company_id, is_owner]);
 
   const healthIssues = useMemo(
     () =>

@@ -396,7 +396,11 @@ export default function Sources() {
               <EmptyState
                 icon={FileSpreadsheet}
                 title="Todavía no agregaste planillas"
-                description="Subí un Excel o conectá una hoja de Google y armamos tus métricas a partir de tus datos."
+                description={
+                  s.sourceEnabled
+                    ? "Subí un Excel o conectá una hoja de Google y armamos tus métricas a partir de tus datos."
+                    : "Todavía no hay planillas. Cuando tu startup tenga el plan premium vas a poder agregarlas desde acá."
+                }
                 action={s.sourceEnabled ? { label: "Subir Excel o CSV", onClick: addExcel } : undefined}
                 secondaryAction={s.sourceEnabled ? { label: "Conectar Google Sheets", onClick: addGoogle } : undefined}
               />

@@ -9,8 +9,9 @@ import { handleMembershipError } from "@/lib/membership";
  * duplicar la lógica de Promise.allSettled — ver comentario original sobre
  * por qué no es Promise.all (un solo fallo de red, ej. el CORS conocido de
  * list-raw-fields, no debe tirar las otras dos respuestas ya resueltas).
+ * `enabled` false (un miembro que no es dueño): el servidor responde 403 a estos listados, así que no se piden.
  */
-export function useSheetsSources(companyId: string | null) {
+export function useSheetsSources(companyId: string | null, enabled = true) {
   const [rawFields, setRawFields] = useState<RawField[]>([]);
   const [connections, setConnections] = useState<SheetConnection[]>([]);
   const [accounts, setAccounts] = useState<GoogleAccount[]>([]);
@@ -18,6 +19,13 @@ export function useSheetsSources(companyId: string | null) {
 
   const reload = async () => {
     if (!companyId) return;
+    if (!enabled) {
+      setRawFields([]);
+      setConnections([]);
+      setAccounts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const qs = `?company_id=${encodeURIComponent(companyId)}`;
     const [fieldsResult, connectionsResult, accountsResult] = await Promise.allSettled([
@@ -76,7 +84,7 @@ export function useSheetsSources(companyId: string | null) {
   useEffect(() => {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId]);
+  }, [companyId, enabled]);
 
   return { rawFields, connections, accounts, loading, reload };
 }

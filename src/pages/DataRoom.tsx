@@ -53,7 +53,7 @@ export default function DataRoom() {
   // sin request duplicado) — se reusa acá solo para saber qué carpetas ya
   // tienen algún share activo, sin agregar ningún fetch nuevo del lado
   // backend (list-all-document-shares no tiene equivalente por-carpeta).
-  const { shares: allShares } = useAllDocumentShares(company_id);
+  const { shares: allShares } = useAllDocumentShares(company_id, !!is_owner);
   const sharedFolderIds = useMemo(
     () => new Set(allShares.filter((s) => s.resource_type === "folder" && !s.is_expired && s.folder_id).map((s) => s.folder_id!)),
     [allShares]

@@ -55,9 +55,9 @@ export default function Metrics() {
   // Campos crudos + conexiones + cuentas de Google — compartidos por
   // Fuentes de datos, Salud de datos, y el lineage de Overview/Explorador
   // (y desde esta pasada, también por Data Readiness en el Dashboard).
-  const { rawFields, connections, accounts, loading: loadingSources, reload: reloadSources } = useSheetsSources(company_id);
+  const { rawFields, connections, accounts, loading: loadingSources, reload: reloadSources } = useSheetsSources(company_id, !!is_owner);
 
-  const premium = usePremiumStatus(company_id);
+  const premium = usePremiumStatus(company_id, !!is_owner);
 
   // Bug real (auditado 2026-09-21): sin guard de rol, investor/admin caían
   // acá con company_id null y los 4 tabs renderizaban vacíos/rotos sin
@@ -79,7 +79,8 @@ export default function Metrics() {
   const sectionUnavailable = !loadingSources && isMetricsSectionUnavailable(requestedTab, searchParams, connections.length > 0);
   const activeTab: MetricsTab = sectionUnavailable ? "explorer" : requestedTab;
   // El aviso va donde se miran y cargan los números, no en Fuentes ni en Salud de datos.
-  const showConnectPrompt = !loadingSources && connections.length === 0 && (activeTab === "overview" || activeTab === "explorer");
+  // Conectar planillas es del dueño: a un miembro no se le ofrece ni se le dice que es premium.
+  const showConnectPrompt = !!is_owner && !loadingSources && connections.length === 0 && (activeTab === "overview" || activeTab === "explorer");
 
   return (
     <AppLayout>

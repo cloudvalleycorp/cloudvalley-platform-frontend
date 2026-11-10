@@ -128,9 +128,9 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
 // design system, sin usar hasta ahora en este sidebar.
 function MetricsNavGroup() {
   const { pathname, search } = useLocation();
-  const { company_id } = useAuth();
-  // "Fuentes de datos" y "Salud de datos" solo existen para quien tiene planillas conectadas.
-  const { hasSheets } = useHasSheetConnections(company_id);
+  const { company_id, is_owner } = useAuth();
+  // "Fuentes de datos" y "Salud de datos" solo existen para quien tiene planillas conectadas (y las lista el dueño).
+  const { hasSheets } = useHasSheetConnections(company_id, !!is_owner);
   const subItems = METRICS_SUB_ITEMS.filter((item) => hasSheets || (item.tab !== "sources" && item.tab !== "health"));
   const activeTab = currentMetricsTab(pathname, search);
   const inMetricsArea = activeTab !== null;

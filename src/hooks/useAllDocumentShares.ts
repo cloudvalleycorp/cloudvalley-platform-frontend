@@ -20,14 +20,14 @@ async function fetchAllShares(companyId: string): Promise<AnyResourceShare[]> {
 // (indexados por recurso, uno a la vez), esta vista necesita "todo lo
 // compartido, agrupado por fondo" — por eso el único endpoint nuevo de esta
 // área (ver plan). El agrupado en sí es 100% composición del lado cliente.
-export function useAllDocumentShares(companyId: string | null) {
+export function useAllDocumentShares(companyId: string | null, enabled = true) {
   const queryClient = useQueryClient();
   const queryKey = ["data-room-all-shares", companyId] as const;
 
   const { data: shares = [], isLoading: loading } = useQuery({
     queryKey,
     queryFn: () => fetchAllShares(companyId!),
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });

@@ -26,11 +26,12 @@ export function isFeatureCheckFailed(status: number, body: unknown): boolean {
 /**
  * Estado premium de la startup, derivado de lo que ya existe: `list-google-accounts` informa `source_enabled`
  * (el interruptor "planillas" que maneja el admin). Si la consulta falla NO se asume bloqueo: `failed` permite reintentar.
+ * `enabled` false (un miembro que no es dueño no puede leer ese listado): no se consulta y no se afirma ningún bloqueo.
  */
-export function usePremiumStatus(companyId: string | null) {
+export function usePremiumStatus(companyId: string | null, enabled = true) {
   const query = useQuery({
     queryKey: ["premium-status", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
     staleTime: 60_000,
     queryFn: async (): Promise<boolean> => {
       const res = await fetch(`${LIST_GOOGLE_ACCOUNTS_URL}?company_id=${encodeURIComponent(companyId as string)}`, { credentials: "include" });

@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import Metrics from "@/pages/Metrics";
 
+const owner = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" } }),
+  useAuth: () => ({ role: "user", company_id: "c1", is_owner: owner.is_owner, loading: false, user: { id: "u1" } }),
 }));
 vi.mock("@/contexts/AssistantContext", () => ({ useOpenAssistant: () => () => {} }));
 vi.mock("@/hooks/useFinancialMetrics", () => ({
@@ -134,6 +135,18 @@ describe("Metrics: la puerta de la primera planilla", () => {
     abrir("/metrics?tab=explorer");
     expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
     sheets.connections = [];
+  });
+
+  it("un miembro que no es dueño no ve 'Conectar una planilla' ni el aviso premium (D-08)", () => {
+    owner.is_owner = false;
+    sheets.connections = [];
+    premium.locked = true;
+    abrir("/metrics?tab=explorer");
+    expect(screen.getByText("explorador")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Esta función es premium/)).not.toBeInTheDocument();
+    premium.locked = false;
+    owner.is_owner = true;
   });
 
   it("sin plan premium muestra el aviso en lugar de la acción", () => {
