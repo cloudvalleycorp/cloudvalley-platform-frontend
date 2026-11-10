@@ -382,21 +382,24 @@ export default function AdminRoadmap() {
       >
         {pillarDialog && (
           <>
-            <FormField label="Nombre">
+            <FormField label="Nombre" htmlFor="catalog-pillar-name">
               <Input
+                id="catalog-pillar-name"
                 value={pillarDialog.draft.name}
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, name: e.target.value } })}
               />
             </FormField>
-            <FormField label="Peso">
+            <FormField label="Peso" htmlFor="catalog-pillar-weight">
               <Input
+                id="catalog-pillar-weight"
                 type="number"
                 value={pillarDialog.draft.weight}
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, weight: e.target.value } })}
               />
             </FormField>
-            <FormField label="Orden">
+            <FormField label="Orden" htmlFor="catalog-pillar-order">
               <Input
+                id="catalog-pillar-order"
                 type="number"
                 value={pillarDialog.draft.order_index}
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, order_index: e.target.value } })}
@@ -441,12 +444,12 @@ export default function AdminRoadmap() {
       >
         {taskDialog && (
           <>
-            <FormField label="Pilar">
+            <FormField label="Pilar" htmlFor="catalog-task-pillar">
               <Select
                 value={taskDialog.draft.pillar_id}
                 onValueChange={(v) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, pillar_id: v } })}
               >
-                <SelectTrigger><SelectValue placeholder="Elegí un pilar" /></SelectTrigger>
+                <SelectTrigger id="catalog-task-pillar"><SelectValue placeholder="Elegí un pilar" /></SelectTrigger>
                 <SelectContent>
                   {pillars.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
@@ -454,39 +457,43 @@ export default function AdminRoadmap() {
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="Título">
+            <FormField label="Título" htmlFor="catalog-task-title">
               <Input
+                id="catalog-task-title"
                 value={taskDialog.draft.title}
                 onChange={(e) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, title: e.target.value } })}
               />
             </FormField>
-            <FormField label="Descripción">
+            <FormField label="Descripción" htmlFor="catalog-task-description">
               <Textarea
+                id="catalog-task-description"
                 rows={2}
                 value={taskDialog.draft.description}
                 onChange={(e) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, description: e.target.value } })}
               />
             </FormField>
-            <FormField label="Por qué importa">
+            <FormField label="Por qué importa" htmlFor="catalog-task-why">
               <Textarea
+                id="catalog-task-why"
                 rows={2}
                 value={taskDialog.draft.why_it_matters}
                 onChange={(e) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, why_it_matters: e.target.value } })}
               />
             </FormField>
-            <FormField label="Cómo hacerlo">
+            <FormField label="Cómo hacerlo" htmlFor="catalog-task-how">
               <Textarea
+                id="catalog-task-how"
                 rows={2}
                 value={taskDialog.draft.how_to_do_it}
                 onChange={(e) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, how_to_do_it: e.target.value } })}
               />
             </FormField>
-            <FormField label="Criticidad">
+            <FormField label="Criticidad" htmlFor="catalog-task-criticality">
               <Select
                 value={taskDialog.draft.criticality}
                 onValueChange={(v: Criticality) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, criticality: v } })}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="catalog-task-criticality"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(CRITICALITY_LABELS) as Criticality[]).map((c) => (
                     <SelectItem key={c} value={c}>{CRITICALITY_LABELS[c]}</SelectItem>
@@ -494,8 +501,9 @@ export default function AdminRoadmap() {
                 </SelectContent>
               </Select>
             </FormField>
-            <FormField label="Etapa requerida (opcional, texto libre)">
+            <FormField label="Etapa requerida (opcional, texto libre)" htmlFor="catalog-task-stage">
               <Input
+                id="catalog-task-stage"
                 value={taskDialog.draft.stage_required}
                 onChange={(e) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, stage_required: e.target.value } })}
                 placeholder="Ej: seed"
