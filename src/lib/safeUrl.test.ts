@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { safeHttpUrl, openExternalUrl, safeGoogleAuthUrl } from "@/lib/safeUrl";
+import { safeHttpUrl, openExternalUrl, safeGoogleAuthUrl, googleSheetUrl } from "@/lib/safeUrl";
 
 describe("safeHttpUrl", () => {
   it("deja pasar solo http:// y https://", () => {
@@ -35,5 +35,12 @@ describe("safeGoogleAuthUrl", () => {
     for (const bad of ["http://accounts.google.com/", "https://accounts.google.com.evil.com/", "https://evil.com/?https://accounts.google.com/", "https://accounts.google.com@evil.com/", "javascript:alert(1)", "", null, undefined]) {
       expect(safeGoogleAuthUrl(bad as string)).toBeNull();
     }
+  });
+});
+
+describe("googleSheetUrl (F-05)", () => {
+  it("codifica el id de la planilla", () => {
+    expect(googleSheetUrl("1AbC_d-9")).toBe("https://docs.google.com/spreadsheets/d/1AbC_d-9");
+    expect(googleSheetUrl("x/../../evil?a=b#c")).toBe("https://docs.google.com/spreadsheets/d/x%2F..%2F..%2Fevil%3Fa%3Db%23c");
   });
 });

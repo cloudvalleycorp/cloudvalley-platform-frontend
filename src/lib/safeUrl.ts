@@ -36,3 +36,8 @@ export function safeGoogleAuthUrl(value: string | null | undefined): string | nu
   }
   return url;
 }
+
+/** Enlace a una planilla de Google a partir de su id (el id viene del servidor: se codifica para que no altere la ruta). */
+export function googleSheetUrl(spreadsheetId: string): string {
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}`;
+}

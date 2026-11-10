@@ -1,3 +1,4 @@
+import { googleSheetUrl } from "@/lib/safeUrl";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { REVIEW_REASON_LABEL, type ReviewDiffItem, type SyncTarget } from "@/lib/workbookSync";
@@ -90,7 +91,7 @@ export function ReviewSheet({
             </Button>
             <div className="flex gap-2">
               <Button type="button" variant="ghost" asChild className="min-h-11 flex-1">
-                <a href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}`} target="_blank" rel="noopener noreferrer">Abrir en Google</a>
+                <a href={googleSheetUrl(target.spreadsheet_id)} target="_blank" rel="noopener noreferrer">Abrir en Google</a>
               </Button>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="min-h-11 flex-1">Cerrar</Button>
             </div>

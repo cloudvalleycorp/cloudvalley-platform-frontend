@@ -1,3 +1,4 @@
+import { googleSheetUrl } from "@/lib/safeUrl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -186,7 +187,7 @@ export function GoogleTargetCard(p: Props) {
         <>
           <Button type="button" onClick={p.onReview} className="min-h-11" aria-label={lbl("Revisar cambios")}>Revisar cambios</Button>
           <Button type="button" variant="ghost" asChild className="min-h-11">
-            <a href={`https://docs.google.com/spreadsheets/d/${t.spreadsheet_id}`} target="_blank" rel="noopener noreferrer" aria-label={lbl("Abrir en Google")}>Abrir en Google</a>
+            <a href={googleSheetUrl(t.spreadsheet_id)} target="_blank" rel="noopener noreferrer" aria-label={lbl("Abrir en Google")}>Abrir en Google</a>
           </Button>
         </>
       );
