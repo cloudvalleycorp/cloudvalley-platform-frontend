@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InvestorCompany from "@/pages/InvestorCompany";
-import { latestUpdate } from "@/hooks/useConnectedCompanyMetrics";
+import { latestUpdate, readShareInfo } from "@/hooks/useConnectedCompanyMetrics";
 
 const toastInfo = vi.hoisted(() => vi.fn());
 const metricsState = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
@@ -71,6 +71,42 @@ describe("InvestorCompany: pestaña Métricas unificada (D68)", () => {
     renderAt("/companies/c1?tab=metrics");
     expect(await screen.findByText("Ventas")).toBeInTheDocument();
     expect(screen.queryByText(/Actualizado el/)).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorCompany: versión enviada (D79)", () => {
+  it.each(["fixed", "mixed"])("con share_mode %s muestra 'Versión enviada el' junto a la fecha de actualización", async (mode) => {
+    metricsState.v = { ...metricsState.v, shareMode: mode, sentAt: "2026-10-15T12:00:00+00:00" };
+    renderAt("/companies/c1?tab=metrics");
+    expect(await screen.findByText("Ventas")).toBeInTheDocument();
+    expect(screen.getByText(/Versión enviada el 15 de octubre de 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Actualizado el 20 de octubre de 2026/)).toBeInTheDocument();
+  });
+
+  it("en live no cambia nada, aunque llegue sent_at", async () => {
+    metricsState.v = { ...metricsState.v, shareMode: "live", sentAt: "2026-10-15T12:00:00+00:00" };
+    renderAt("/companies/c1?tab=metrics");
+    expect(await screen.findByText("Ventas")).toBeInTheDocument();
+    expect(screen.queryByText(/Versión enviada/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Actualizado el 20 de octubre de 2026/)).toBeInTheDocument();
+  });
+
+  it("fixed sin sent_at no inventa la fecha", async () => {
+    metricsState.v = { ...metricsState.v, shareMode: "fixed", sentAt: null };
+    renderAt("/companies/c1?tab=metrics");
+    expect(await screen.findByText("Ventas")).toBeInTheDocument();
+    expect(screen.queryByText(/Versión enviada/)).not.toBeInTheDocument();
+  });
+});
+
+describe("readShareInfo", () => {
+  it("toma la primera fuente con share_mode válido y descarta valores raros", () => {
+    expect(readShareInfo({ share_mode: "fixed", sent_at: "2026-10-15T00:00:00Z" }, { share_mode: "live" })).toEqual({
+      shareMode: "fixed",
+      sentAt: "2026-10-15T00:00:00Z",
+    });
+    expect(readShareInfo(null, { share_mode: "mixed", sent_at: null })).toEqual({ shareMode: "mixed", sentAt: null });
+    expect(readShareInfo({ share_mode: "otro" }, undefined)).toEqual({ shareMode: null, sentAt: null });
   });
 });
 

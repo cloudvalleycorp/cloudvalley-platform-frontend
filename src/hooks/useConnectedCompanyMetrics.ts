@@ -9,12 +9,29 @@ import { toMetricDef, type MetricDef } from "@/lib/metrics";
 
 type PeriodRange = { from: string; to: string };
 
+export type ShareMode = "live" | "fixed" | "mixed";
+
+/** D79: `share_mode` y `sent_at` del lado fondo. Solo valores válidos; cualquier otra cosa es "sin dato". */
+export function readShareInfo(...sources: unknown[]): { shareMode: ShareMode | null; sentAt: string | null } {
+  for (const src of sources) {
+    const d = src as { share_mode?: unknown; sent_at?: unknown } | null | undefined;
+    const mode = d?.share_mode;
+    if (mode === "live" || mode === "fixed" || mode === "mixed") {
+      return { shareMode: mode, sentAt: typeof d?.sent_at === "string" && d.sent_at ? d.sent_at : null };
+    }
+  }
+  return { shareMode: null, sentAt: null };
+}
+
 type Result = {
   metrics: MetricDef[];
   entries: Record<string, Record<string, number>>;
   forbidden: boolean;
   // Fecha en que cambiaron los datos por última vez, solo si el servidor la informa (nunca se inventa).
   updatedAt: string | null;
+  // Modo del reporte compartido: en "fixed" y "mixed" el fondo ve la versión enviada, no el dato vivo.
+  shareMode: ShareMode | null;
+  sentAt: string | null;
 };
 
 // Usa data_updated_at si el servidor lo manda; si no, la fecha más reciente de updated_at entre los registros.
@@ -37,12 +54,14 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
   ]);
 
   if (defsRes.status === 403 || recordsRes.status === 403) {
-    return { metrics: [], entries: {}, forbidden: true, updatedAt: null };
+    return { metrics: [], entries: {}, forbidden: true, updatedAt: null, shareMode: null, sentAt: null };
   }
 
   let defs: FinancialMetricDef[] = [];
+  let defsData: unknown = null;
   if (defsRes.ok) {
     const data = await defsRes.json();
+    defsData = data;
     defs = Array.isArray(data?.metrics) ? data.metrics : [];
   }
   // list-metrics no filtra las métricas soft-deleted (active: false) — bug
@@ -54,14 +73,17 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
   // como undefined, directamente no están en la respuesta.
   let entries: Record<string, Record<string, number>> = {};
   let updatedAt: string | null = null;
+  let recordsData: unknown = null;
   if (recordsRes.ok) {
     const data = await recordsRes.json();
+    recordsData = data;
     const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
     entries = buildEntriesFromRecords(mapped, records);
     updatedAt = latestUpdate(data?.data_updated_at, records);
   }
 
-  return { metrics: mapped, entries, forbidden: false, updatedAt };
+  const { shareMode, sentAt } = readShareInfo(recordsData, defsData);
+  return { metrics: mapped, entries, forbidden: false, updatedAt, shareMode, sentAt };
 }
 
 /**
@@ -84,5 +106,7 @@ export function useConnectedCompanyMetrics(companyId: string | null, range: Peri
     loading: isLoading,
     forbidden: data?.forbidden ?? false,
     updatedAt: data?.updatedAt ?? null,
+    shareMode: data?.shareMode ?? null,
+    sentAt: data?.sentAt ?? null,
   };
 }

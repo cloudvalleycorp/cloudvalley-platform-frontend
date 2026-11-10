@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { StageBadge } from "@/components/StageBadge";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import { useConnectedCompanyMetrics } from "@/hooks/useConnectedCompanyMetrics";
+import { useConnectedCompanyMetrics, type ShareMode } from "@/hooks/useConnectedCompanyMetrics";
 import { useSharedFinancialReports } from "@/hooks/useSharedFinancialReports";
 import { SharedReportView } from "@/components/investor/SharedReportView";
 import { useReportViewTracking } from "@/hooks/useReportViewTracking";
@@ -487,6 +487,8 @@ export default function InvestorCompany() {
                   resolveValue={resolveValue}
                   onOpen={setOpenInfo}
                   updatedAt={metrics.updatedAt}
+                  shareMode={metrics.shareMode}
+                  sentAt={metrics.sentAt}
                 />
               )}
 
@@ -844,6 +846,8 @@ function MetricsGrid({
   resolveValue,
   onOpen,
   updatedAt,
+  shareMode,
+  sentAt,
 }: {
   emptyText: string;
   noAccess: boolean;
@@ -853,6 +857,8 @@ function MetricsGrid({
   resolveValue: (m: MetricDef, month: number, year: number) => number | null;
   onOpen: (m: MetricDef) => void;
   updatedAt: string | null;
+  shareMode: ShareMode | null;
+  sentAt: string | null;
 }) {
   if (noAccess) {
     return (
@@ -870,9 +876,17 @@ function MetricsGrid({
   }
   const prev = prevMonth(currentPeriod.month, currentPeriod.year);
   const when = updatedAt ? formatWhen(updatedAt, null) : "";
+  // D79: con un reporte "fixed" o "mixed" los valores son los de la versión enviada, no los vivos.
+  const sentWhen = (shareMode === "fixed" || shareMode === "mixed") && sentAt ? formatWhen(sentAt, null) : "";
   return (
     <div className="space-y-3">
-    {when && <p className="text-xs text-muted-foreground">Actualizado el {when}</p>}
+    {(when || sentWhen) && (
+      <p className="text-xs text-muted-foreground">
+        {sentWhen && <span>Versión enviada el {sentWhen}</span>}
+        {sentWhen && when && <span className="mx-1.5 text-border">·</span>}
+        {when && <span>Actualizado el {when}</span>}
+      </p>
+    )}
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       {metrics.map((m) => {
         const current = resolveValue(m, currentPeriod.month, currentPeriod.year);
