@@ -1,3 +1,4 @@
+import { safeGoogleAuthUrl } from "@/lib/safeUrl";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -84,7 +85,8 @@ export function IntegrationsSection() {
       }
       if (await handleMembershipError(res)) return;
       const data = await res.json();
-      if (data?.auth_url) window.location.href = data.auth_url;
+      const authUrl = safeGoogleAuthUrl(data?.auth_url);
+      if (authUrl) window.location.href = authUrl;
       else toast.error("No se pudo iniciar la conexión con Google");
     } catch {
       toast.error("No se pudo iniciar la conexión con Google");

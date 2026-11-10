@@ -1,3 +1,4 @@
+import { safeGoogleAuthUrl } from "@/lib/safeUrl";
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -238,7 +239,8 @@ export function useSources(companyId: string | null, isOwner: boolean) {
       }
       if (await handleMembershipError(res)) return;
       const data = await res.json();
-      if (data?.auth_url) window.location.href = data.auth_url;
+      const authUrl = safeGoogleAuthUrl(data?.auth_url);
+      if (authUrl) window.location.href = authUrl;
       else toast.error("No pudimos iniciar la conexión con Google. Probá de nuevo.");
     } catch {
       toast.error("No pudimos iniciar la conexión con Google. Revisá tu conexión y probá de nuevo.");
