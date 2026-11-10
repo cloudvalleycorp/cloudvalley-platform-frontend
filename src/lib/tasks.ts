@@ -269,6 +269,48 @@ export function truncatedBy(total: number, shown: number): number {
   return Math.max(0, total - shown);
 }
 
+// ---- Resultado de upsert-roadmap-task ----
+
+export type UpsertTaskResult = {
+  task_id?: string;
+  notified?: number;
+  notify_failed?: boolean | number;
+  notify_skipped_company_ids?: string[];
+};
+
+function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+
+/**
+ * Mensajes tras guardar una tarea del fondo. `success` es el éxito; `warning` es un aviso no bloqueante si algún
+ * email no salió (tope diario o fallo de envío). Los nombres salen solo de `targets` (startups ya cargadas):
+ * un id que no se conoce no se nombra.
+ */
+export function describeUpsertResult(
+  isEdit: boolean,
+  result: UpsertTaskResult | null,
+  targets: { id: string; name: string }[] = [],
+): { success: string; warning: string | null } {
+  const base = isEdit ? "Tarea guardada" : "Tarea creada";
+  const notified = typeof result?.notified === "number" ? result.notified : 0;
+  const success = notified > 0 ? `${base}. Avisamos a ${notified} ${plural(notified, "startup", "startups")} por email` : base;
+
+  const skippedIds = Array.isArray(result?.notify_skipped_company_ids) ? result.notify_skipped_company_ids : [];
+  const failed = !!result?.notify_failed;
+  const skippedNames = skippedIds.map((id) => targets.find((c) => c.id === id)?.name ?? null).filter((n): n is string => !!n);
+  const unknownSkipped = skippedIds.length - skippedNames.length;
+  let who: string | null = null;
+  if (skippedIds.length > 0) {
+    who = skippedNames.join(", ");
+    if (unknownSkipped > 0) who += `${who ? " y " : ""}${unknownSkipped} ${plural(unknownSkipped, "startup más", "startups más")}`;
+  } else if (failed) {
+    who = notified === 0 && targets.length > 0 ? targets.map((c) => c.name).join(", ") : "alguna de las startups";
+  }
+  const warning = who ? `No pudimos avisar por email a ${who}; la tarea igual quedó ${isEdit ? "guardada" : "creada"}` : null;
+  return { success, warning };
+}
+
 // ---- Errores de escritura ----
 
 const FORBIDDEN_DEFAULT = "No tenés permiso para hacer esto con esta tarea.";

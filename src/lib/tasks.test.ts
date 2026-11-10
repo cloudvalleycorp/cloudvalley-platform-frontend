@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   buildUpsertBody,
   compareTasks,
+  describeUpsertResult,
   completionLabel,
   groupStartupTasks,
   groupTasksByStartup,
@@ -99,6 +100,34 @@ describe("reopenedLabel", () => {
     );
     expect(reopenedLabel({ status: "pending" })).toBeNull();
     expect(reopenedLabel({ status: "done", reopened_at: "2026-11-05T15:00:00Z" })).toBeNull();
+  });
+});
+
+describe("describeUpsertResult", () => {
+  const targets = [
+    { id: "c1", name: "Acme" },
+    { id: "c2", name: "Beta" },
+  ];
+  it("éxito con cantidad avisada, singular y plural", () => {
+    expect(describeUpsertResult(false, { notified: 2, notify_failed: false, notify_skipped_company_ids: [] }, targets)).toEqual({
+      success: "Tarea creada. Avisamos a 2 startups por email",
+      warning: null,
+    });
+    expect(describeUpsertResult(false, { notified: 1 }, targets).success).toBe("Tarea creada. Avisamos a 1 startup por email");
+    expect(describeUpsertResult(true, { notified: 0 }, targets)).toEqual({ success: "Tarea guardada", warning: null });
+  });
+  it("las salteadas se nombran con lo ya cargado; un id desconocido no se inventa", () => {
+    const r = describeUpsertResult(false, { notified: 1, notify_skipped_company_ids: ["c2", "zzz"] }, targets);
+    expect(r.warning).toBe("No pudimos avisar por email a Beta y 1 startup más; la tarea igual quedó creada");
+  });
+  it("si falló el envío y nadie fue avisado, nombra a los destinos; si algunos sí, no adivina", () => {
+    expect(describeUpsertResult(false, { notified: 0, notify_failed: true }, targets).warning).toBe(
+      "No pudimos avisar por email a Acme, Beta; la tarea igual quedó creada",
+    );
+    expect(describeUpsertResult(false, { notified: 1, notify_failed: true }, targets).warning).toContain("alguna de las startups");
+  });
+  it("sin cuerpo legible, solo el éxito base", () => {
+    expect(describeUpsertResult(false, null)).toEqual({ success: "Tarea creada", warning: null });
   });
 });
 

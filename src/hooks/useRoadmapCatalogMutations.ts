@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { handleTaskWriteError } from "@/lib/tasks";
+import { describeUpsertResult, handleTaskWriteError, type UpsertTaskResult } from "@/lib/tasks";
 import { handleMembershipError } from "@/lib/membership";
 import {
   UPSERT_ROADMAP_PILLAR_URL,
@@ -52,7 +52,8 @@ export function useRoadmapCatalogMutations() {
     }
   };
 
-  const upsertTask = async (body: UpsertRoadmapTaskRequest): Promise<boolean> => {
+  // `targets`: startups ya cargadas por el caller, solo para nombrar a quién no se pudo avisar por email.
+  const upsertTask = async (body: UpsertRoadmapTaskRequest, opts: { targets?: { id: string; name: string }[] } = {}): Promise<boolean> => {
     try {
       const res = await fetch(UPSERT_ROADMAP_TASK_URL, {
         method: "POST",
@@ -61,7 +62,15 @@ export function useRoadmapCatalogMutations() {
         body: JSON.stringify(body),
       });
       if (await handleTaskWriteError(res)) return false;
-      toast.success(body.task_id ? "Tarea guardada" : "Tarea creada");
+      let result: UpsertTaskResult | null = null;
+      try {
+        result = await res.json();
+      } catch {
+        result = null; // la tarea se guardó igual; solo faltan los datos del aviso
+      }
+      const { success, warning } = describeUpsertResult(!!body.task_id, result, opts.targets);
+      toast.success(success);
+      if (warning) toast.warning(warning);
       return true;
     } catch {
       toast.error("No pudimos guardar la tarea. Revisá tu conexión y probá de nuevo.");

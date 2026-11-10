@@ -82,7 +82,7 @@ export function AddRoadmapTaskDialog({
       original: task,
       targetIds: task ? undefined : companies && hideTargetPicker ? companies.map((c) => c.id) : companies ? targetIds : undefined,
     });
-    const ok = await upsertTask(body);
+    const ok = await upsertTask(body, { targets: notifyTargets });
     setSaving(false);
     if (ok) {
       onOpenChange(false);
