@@ -84,9 +84,20 @@ describe("formatMetricUnit: valores de métricas con el formato de la startup", 
 describe("formatAmount: decimales significativos", () => {
   it("no redondea a 2 un valor guardado con más decimales", () => {
     expect(formatAmount(1.234, { numberFormat: "es", valueType: "money", currency: "ARS" })).toBe("ARS 1,234");
-    expect(formatAmount(1234.5, { numberFormat: "en", valueType: "money", currency: "USD" })).toBe("USD 1,234.5");
+    expect(formatAmount(1234.5, { numberFormat: "en", valueType: "money", currency: "USD" })).toBe("USD 1,234.50");
   });
   it("los valores calculados siguen con hasta 2 decimales", () => {
     expect(formatMetricUnit(3.14159, null, "es")).toBe("3,14");
+  });
+});
+
+describe("formatAmount: el cero final de un monto con decimales no se pierde (D-06)", () => {
+  it("muestra 2.500,50 y no 2.500,5", () => {
+    expect(formatAmount(2500.5, { numberFormat: "es", valueType: "money", currency: "USD" })).toBe("USD 2.500,50");
+    expect(formatAmount(2500.5, { numberFormat: "en", valueType: "money", currency: "USD" })).toBe("USD 2,500.50");
+  });
+  it("un monto entero no suma decimales y uno con más de dos los conserva", () => {
+    expect(formatAmount(10000, { numberFormat: "es", valueType: "money", currency: "USD" })).toBe("USD 10.000");
+    expect(formatAmount(2500.125, { numberFormat: "es", valueType: "money", currency: "USD" })).toBe("USD 2.500,125");
   });
 });

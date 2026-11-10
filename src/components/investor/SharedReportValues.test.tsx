@@ -84,9 +84,9 @@ describe("SharedSnapshotSections", () => {
   it("formato de números es y en", () => {
     const snap = { "2026-10": { rev: { USD: 1234567.5 } } };
     const { rerender } = render(<SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={snap} periodStr="2026-10" numberFormat="es" />);
-    expect(screen.getByText("USD 1.234.567,5")).toBeInTheDocument();
+    expect(screen.getByText("USD 1.234.567,50")).toBeInTheDocument();
     rerender(<SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={snap} periodStr="2026-10" numberFormat="en" />);
-    expect(screen.getByText("USD 1,234,567.5")).toBeInTheDocument();
+    expect(screen.getByText("USD 1,234,567.50")).toBeInTheDocument();
   });
 
   it("una métrica que no es un monto (porcentaje) bajo none usa su unidad, sin decir sin moneda", () => {

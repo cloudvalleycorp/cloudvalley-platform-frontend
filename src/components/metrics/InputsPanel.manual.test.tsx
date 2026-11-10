@@ -282,7 +282,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     type("1.234,5");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Corregirlo" }));
-    expect((screen.getByLabelText("CAC") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("CAC") as HTMLInputElement).value).toBe("1234,5");
     expect(screen.getByText("ARS")).toBeTruthy();
     expect(screen.queryByLabelText("Moneda de CAC")).toBeNull();
   });

@@ -17,10 +17,21 @@ export function formatNumber(value: number, numberFormat: NumberFormat | null, m
   return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
+function formatMoneyNumber(value: number, numberFormat: NumberFormat | null): string {
+  return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 6,
+  }).format(value);
+}
+
 export function formatAmount(value: number, { numberFormat, valueType, currency }: FormatAmountOptions): string {
   const n = formatNumber(value, numberFormat);
   if (valueType === "percentage") return `${n}%`;
-  if (valueType === "money") return currency ? `${currency} ${n}` : `${n} (sin moneda)`;
+  if (valueType === "money") {
+    // Un monto con decimales muestra al menos dos ("2.500,50"), no "2.500,5". Uno entero no suma decimales.
+    const m = formatMoneyNumber(value, numberFormat);
+    return currency ? `${currency} ${m}` : `${m} (sin moneda)`;
+  }
   return n;
 }
 
@@ -95,7 +106,7 @@ function abbreviate(value: number, numberFormat: NumberFormat | null): string {
 export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false): string {
   if (unit === "USD") {
     if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
-    return `USD ${formatNumber(value, numberFormat, 2)}`;
+    return `USD ${new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`;
   }
   if (unit === "%") return `${fixed(value, numberFormat, 1)}%`;
   if (unit === "x") return `${fixed(value, numberFormat, 2)}x`;
