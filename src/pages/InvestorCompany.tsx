@@ -45,6 +45,7 @@ import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange, formatMetricValue } from "@/lib/metrics";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
+import { freshnessLabels } from "@/lib/shareFreshness";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
@@ -890,13 +891,17 @@ function MetricsGrid({
   const when = updatedAt ? formatWhen(updatedAt, null) : "";
   // D79: con un reporte "fixed" o "mixed" los valores son los de la versión enviada, no los vivos.
   const sentWhen = (shareMode === "fixed" || shareMode === "mixed") && sentAt ? formatWhen(sentAt, null) : "";
+  const freshness = freshnessLabels(shareMode, sentWhen, when);
   return (
     <div className="space-y-3">
-    {(when || sentWhen) && (
+    {freshness.length > 0 && (
       <p className="text-xs text-muted-foreground">
-        {sentWhen && <span>Versión enviada el {sentWhen}</span>}
-        {sentWhen && when && <span className="mx-1.5 text-border">·</span>}
-        {when && <span>Actualizado el {when}</span>}
+        {freshness.map((label, i) => (
+          <span key={label}>
+            {i > 0 && <span className="mx-1.5 text-border">·</span>}
+            {label}
+          </span>
+        ))}
       </p>
     )}
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">

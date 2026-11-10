@@ -77,8 +77,16 @@ describe("InvestorCompany: pestaña Métricas unificada (D68)", () => {
 });
 
 describe("InvestorCompany: versión enviada (D79)", () => {
-  it.each(["fixed", "mixed"])("con share_mode %s muestra 'Versión enviada el' junto a la fecha de actualización", async (mode) => {
-    metricsState.v = { ...metricsState.v, shareMode: mode, sentAt: "2026-10-15T12:00:00+00:00" };
+  it("con share_mode fixed muestra solo la versión enviada (D-09)", async () => {
+    metricsState.v = { ...metricsState.v, shareMode: "fixed", sentAt: "2026-10-15T12:00:00+00:00" };
+    renderAt("/companies/c1?tab=metrics");
+    expect(await screen.findByText("Ventas")).toBeInTheDocument();
+    expect(screen.getByText(/Versión enviada el 15 de octubre de 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Actualizado el/)).not.toBeInTheDocument();
+  });
+
+  it("con share_mode mixed muestra la versión enviada y la actualización", async () => {
+    metricsState.v = { ...metricsState.v, shareMode: "mixed", sentAt: "2026-10-15T12:00:00+00:00" };
     renderAt("/companies/c1?tab=metrics");
     expect(await screen.findByText("Ventas")).toBeInTheDocument();
     expect(screen.getByText(/Versión enviada el 15 de octubre de 2026/)).toBeInTheDocument();
