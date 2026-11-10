@@ -103,7 +103,12 @@ function abbreviate(value: number, numberFormat: NumberFormat | null): string {
  * startup. `compact` abrevia miles y millones para tarjetas ("$1,7M"); sin `compact` es el valor
  * completo para tablas ("USD 12.500"). Los faltantes no pasan por acá: se dicen "Sin dato".
  */
-export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false): string {
+export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false, withoutCurrency = false): string {
+  if (unit === "USD" && withoutCurrency) {
+    // El valor se cargó sin moneda: no se afirma "$" ni USD.
+    const n = compact && Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatMoneyNumber(value, numberFormat);
+    return `${n} (sin moneda)`;
+  }
   if (unit === "USD") {
     if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
     return `USD ${new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`;

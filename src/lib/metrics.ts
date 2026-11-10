@@ -220,9 +220,12 @@ function abbreviateScale(value: number): string {
   return value.toFixed(0);
 }
 
-export function formatMetricValue(value: number | null, unit: string | null): string {
+export function formatMetricValue(value: number | null, unit: string | null, withoutCurrency = false): string {
   if (value === null || value === undefined) return "—";
   const abs = Math.abs(value);
+  if (unit === "USD" && withoutCurrency) {
+    return `${abs >= 1_000 ? abbreviateScale(value) : value.toFixed(0)} (sin moneda)`;
+  }
   if (unit === "USD") {
     if (abs >= 1_000) return `$${abbreviateScale(value)}`;
     return `$${value.toFixed(0)}`;

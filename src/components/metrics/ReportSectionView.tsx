@@ -7,6 +7,7 @@ import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
+import { isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
 import { EmptyState } from "@/components/EmptyState";
 
 type Props = {
@@ -32,6 +33,8 @@ type Props = {
   onInfo: (m: MetricDef) => void;
   // Formato de numeración que se aplica a los valores (la vista del fondo lo recibe del servidor); sin él, el de siempre.
   numberFormat?: NumberFormat | null;
+  // Moneda de cada valor cargado (período -> clave -> moneda). Con ella, un monto sin moneda se dice "(sin moneda)".
+  currencies?: ValueCurrencies;
 };
 
 // A report block can be an input or a calculated metric — unlike Growth
@@ -52,6 +55,7 @@ export function ReportSectionView({
   period,
   onInfo,
   numberFormat,
+  currencies = {},
 }: Props) {
   const resolvedBlocks = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
 
@@ -99,6 +103,7 @@ export function ReportSectionView({
               historyPeriodStrs={historyPeriodStrs}
               onInfo={onInfo}
               numberFormat={numberFormat}
+              withoutCurrency={isWithoutCurrency(def, currencies, currentPeriodStr)}
             />
           ))}
         </div>
@@ -123,8 +128,10 @@ function MetricBlockCard({
   historyPeriodStrs,
   onInfo,
   numberFormat,
+  withoutCurrency = false,
 }: {
   def: MetricDef;
+  withoutCurrency?: boolean;
   currentInputs: InputsMap;
   prevInputs: InputsMap;
   historyInputs: InputsMap[];
@@ -195,6 +202,7 @@ function MetricBlockCard({
       change={resolved.change}
       sparkData={resolved.sparkData}
       numberFormat={numberFormat}
+      withoutCurrency={withoutCurrency}
     />
   );
 }

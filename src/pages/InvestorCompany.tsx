@@ -44,6 +44,7 @@ import type { DataRoomFolder } from "@/lib/dataRoom";
 import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange, formatMetricValue } from "@/lib/metrics";
+import { isWithoutCurrency } from "@/lib/valueCurrency";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
@@ -485,6 +486,7 @@ export default function InvestorCompany() {
                   metrics={allMetrics}
                   currentPeriod={period}
                   resolveValue={resolveValue}
+                  withoutCurrency={(m, month, year) => isWithoutCurrency(m, metrics.currencies, toPeriodString(month, year))}
                   onOpen={setOpenInfo}
                   updatedAt={metrics.updatedAt}
                   shareMode={metrics.shareMode}
@@ -570,6 +572,7 @@ export default function InvestorCompany() {
                               period={period}
                               onInfo={setOpenInfo}
                               numberFormat={shared.numberFormat}
+                              currencies={metrics.currencies}
                             />
                           ))}
                         </div>
@@ -851,6 +854,7 @@ function MetricsGrid({
   metrics,
   currentPeriod,
   resolveValue,
+  withoutCurrency,
   onOpen,
   updatedAt,
   shareMode,
@@ -862,6 +866,7 @@ function MetricsGrid({
   metrics: MetricDef[];
   currentPeriod: { month: number; year: number };
   resolveValue: (m: MetricDef, month: number, year: number) => number | null;
+  withoutCurrency: (m: MetricDef, month: number, year: number) => boolean;
   onOpen: (m: MetricDef) => void;
   updatedAt: string | null;
   shareMode: ShareMode | null;
@@ -907,7 +912,7 @@ function MetricsGrid({
             className="text-left border border-border rounded-lg bg-card p-3 hover:border-foreground/30 transition-colors"
           >
             <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide truncate">{m.name}</p>
-            <p className="text-lg font-medium text-foreground tabular-nums mt-1">{formatMetricValue(current, m.unit)}</p>
+            <p className="text-lg font-medium text-foreground tabular-nums mt-1">{formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}</p>
             {change !== null && (
               <p className={cn("text-xs mt-0.5 tabular-nums", change >= 0 ? "text-success-dark" : "text-destructive-dark")}>
                 {change >= 0 ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%

@@ -38,6 +38,7 @@ import { LIST_FINANCIAL_METRICS_URL, LIST_FINANCIAL_RECORDS_URL, type FinancialM
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
 import { buildEntriesFromRecords, periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
+import { currenciesFromRecordMeta, isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
 import { evalFormula, FORMULA_SYNTAX } from "@/lib/formulaEngine";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
@@ -80,7 +81,8 @@ function formatSavedPeriod(period: string): string {
 
 // Valor de una tarjeta en formato es-AR, como en el mockup: "$84.000", "4,2%".
 // Sin abreviaturas (nada de "138.3k"): los números completos son el contrato.
-function formatCardValue(value: number, unit: string | null): string {
+function formatCardValue(value: number, unit: string | null, withoutCurrency = false): string {
+  if ((unit === "USD" || unit === "$") && withoutCurrency) return `${Math.round(value).toLocaleString("es-AR")} (sin moneda)`;
   if (unit === "USD" || unit === "$") return `$${Math.round(value).toLocaleString("es-AR")}`;
   if (unit === "%") return `${value.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
   const n = value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -193,6 +195,7 @@ export default function ReportEditor() {
 
   const [metrics, setMetrics] = useState<MetricDef[]>([]);
   const [entries, setEntries] = useState<Record<string, Record<string, number>>>({});
+  const [currencies, setCurrencies] = useState<ValueCurrencies>({});
   const metricById = useMemo(() => Object.fromEntries(metrics.map((m) => [m.id, m])), [metrics]);
 
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -329,6 +332,7 @@ export default function ReportEditor() {
         const data = await recordsRes.json();
         const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
         setEntries(buildEntriesFromRecords(mappedMetrics, records));
+        setCurrencies(currenciesFromRecordMeta(data?.record_meta));
       } else {
         failed.push("los valores cargados");
       }
@@ -1074,6 +1078,7 @@ export default function ReportEditor() {
                       companyId={company_id}
                       period={period}
                       onInfo={setOpenInfo}
+                      currencies={currencies}
                     />
                     <UnitGroupCharts
                       series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
@@ -1209,7 +1214,7 @@ export default function ReportEditor() {
                               <div className="flex min-w-0 flex-col gap-2 pr-16">
                                 <span className="text-xs text-muted-foreground truncate">{label}</span>
                                 <span className="text-2xl font-medium tracking-tight tabular-nums">
-                                  {formatCardValue(view.current, def?.unit ?? null)}
+                                  {formatCardValue(view.current, def?.unit ?? null, !!def && isWithoutCurrency(def, currencies, viewCurrentStr))}
                                 </span>
                                 {view.change != null && (
                                   <span className="text-xs text-muted-foreground">

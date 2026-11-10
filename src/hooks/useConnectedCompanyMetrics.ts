@@ -5,6 +5,7 @@ import {
   type FinancialMetricDef,
 } from "@/lib/financialData";
 import { buildEntriesFromRecords } from "@/lib/metricPeriod";
+import { currenciesFromRecordMeta, type ValueCurrencies } from "@/lib/valueCurrency";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
 
 type PeriodRange = { from: string; to: string };
@@ -26,6 +27,8 @@ export function readShareInfo(...sources: unknown[]): { shareMode: ShareMode | n
 type Result = {
   metrics: MetricDef[];
   entries: Record<string, Record<string, number>>;
+  // Moneda de cada valor (período -> clave -> moneda o null si se cargó sin moneda). Vacío si el servidor no la informa.
+  currencies: ValueCurrencies;
   forbidden: boolean;
   // Fecha en que cambiaron los datos por última vez, solo si el servidor la informa (nunca se inventa).
   updatedAt: string | null;
@@ -54,7 +57,7 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
   ]);
 
   if (defsRes.status === 403 || recordsRes.status === 403) {
-    return { metrics: [], entries: {}, forbidden: true, updatedAt: null, shareMode: null, sentAt: null };
+    return { metrics: [], entries: {}, currencies: {}, forbidden: true, updatedAt: null, shareMode: null, sentAt: null };
   }
 
   let defs: FinancialMetricDef[] = [];
@@ -72,6 +75,7 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
   // El servidor omite las métricas no publicadas: no llegan ni como null ni
   // como undefined, directamente no están en la respuesta.
   let entries: Record<string, Record<string, number>> = {};
+  let currencies: ValueCurrencies = {};
   let updatedAt: string | null = null;
   let recordsData: unknown = null;
   if (recordsRes.ok) {
@@ -80,10 +84,11 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
     const records: Record<string, unknown>[] = Array.isArray(data?.records) ? data.records : [];
     entries = buildEntriesFromRecords(mapped, records);
     updatedAt = latestUpdate(data?.data_updated_at, records);
+    currencies = currenciesFromRecordMeta(data?.record_meta);
   }
 
   const { shareMode, sentAt } = readShareInfo(recordsData, defsData);
-  return { metrics: mapped, entries, forbidden: false, updatedAt, shareMode, sentAt };
+  return { metrics: mapped, entries, currencies, forbidden: false, updatedAt, shareMode, sentAt };
 }
 
 /**
@@ -103,6 +108,7 @@ export function useConnectedCompanyMetrics(companyId: string | null, range: Peri
   return {
     metrics: data?.metrics ?? [],
     entries: data?.entries ?? {},
+    currencies: data?.currencies ?? {},
     loading: isLoading,
     forbidden: data?.forbidden ?? false,
     updatedAt: data?.updatedAt ?? null,

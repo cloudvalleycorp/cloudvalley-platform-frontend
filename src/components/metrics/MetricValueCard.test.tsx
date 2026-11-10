@@ -79,3 +79,16 @@ describe("MetricValueCard: valor repetido", () => {
     expect(screen.queryByText(/Sin dato este mes: se muestra/)).toBeNull();
   });
 });
+
+describe("MetricValueCard: valor de dinero sin moneda (D-07)", () => {
+  const base = { name: "Revenue", unit: "USD", onInfo: () => {}, current: 15000, missing: [], change: null, sparkData: [], numberFormat: "es" as const };
+  it("no afirma $ si el valor se cargó sin moneda", () => {
+    render(<MetricValueCard {...base} withoutCurrency />);
+    expect(screen.getByText("15,0k (sin moneda)")).toBeInTheDocument();
+    expect(screen.queryByText(/\$/)).toBeNull();
+  });
+  it("con moneda conocida o desconocida sigue como siempre", () => {
+    render(<MetricValueCard {...base} />);
+    expect(screen.getByText("$15,0k")).toBeInTheDocument();
+  });
+});
