@@ -110,3 +110,49 @@ describe("useDocuments: subida con validación (M19)", () => {
     expect(err).toHaveBeenCalledWith(expect.stringContaining(text));
   });
 });
+
+describe("useDocuments.createAndUpload: una subida fallida no deja un documento huérfano (D-02)", () => {
+  const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+  const pdf = () => new File(["abc"], "a.pdf", { type: "application/pdf" });
+  const setup = async (uploadUrl: () => Response, deleteRes: () => Response = () => json({ ok: true })) => {
+    const calls: { path: string; method?: string; body?: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split("?")[0];
+        calls.push({ path, method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        if (path.endsWith("/list-documents")) return json({ documents: [] });
+        if (path.endsWith("/create-document")) return json({ document_id: "d9" });
+        if (path.endsWith("/get-document-upload-url")) return uploadUrl();
+        if (path.endsWith("/delete-document")) return deleteRes();
+        return json({});
+      })
+    );
+    const { result } = renderHook(() => useDocuments("c1"), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    return { result, calls };
+  };
+
+  it("si falla el pedido de subida borra el documento recién creado", async () => {
+    vi.spyOn(toast, "error").mockImplementation(() => "" as never);
+    const { result, calls } = await setup(() => json({ error: "x" }, 503));
+    expect(await result.current.createAndUpload("f1", "Doc", pdf(), null, true)).toBe(false);
+    const del = calls.find((c) => c.path.endsWith("/delete-document"));
+    expect(del?.method).toBe("DELETE");
+    expect(del?.body).toEqual({ company_id: "c1", document_id: "d9" });
+  });
+
+  it("si el borrado también falla avisa que el documento quedó sin archivo", async () => {
+    const err = vi.spyOn(toast, "error").mockImplementation(() => "" as never);
+    const { result } = await setup(() => json({ error: "x" }, 503), () => json({ error: "x" }, 500));
+    expect(await result.current.createAndUpload("f1", "Doc", pdf(), null, true)).toBe(false);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("sin archivo"));
+  });
+
+  it("reemplazar el archivo de un documento existente no lo borra si falla", async () => {
+    vi.spyOn(toast, "error").mockImplementation(() => "" as never);
+    const { result, calls } = await setup(() => json({ error: "x" }, 503));
+    expect(await result.current.uploadFile("d1", pdf())).toBe(false);
+    expect(calls.some((c) => c.path.endsWith("/delete-document"))).toBe(false);
+  });
+});

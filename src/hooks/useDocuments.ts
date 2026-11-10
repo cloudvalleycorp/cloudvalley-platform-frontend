@@ -66,6 +66,21 @@ export function useDocuments(companyId: string | null) {
     queryClient.setQueryData<DataRoomDocument[]>(queryKey, (prev) => updater(prev ?? []));
   };
 
+  /** Borra un documento sin avisar en pantalla (rollback de una subida fallida). false si no se pudo. */
+  const removeSilently = async (documentId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(DELETE_DOCUMENT_URL, {
+        method: "DELETE",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company_id: companyId, document_id: documentId }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
   /** Crea el documento y sube el archivo en un solo paso (usado por "Agregar documento"). */
   const createAndUpload = async (
     folderId: string,
@@ -91,7 +106,12 @@ export function useDocuments(companyId: string | null) {
       if (await handleDocumentError(createRes)) return false;
       const { document_id } = await createRes.json();
       const ok = await uploadFile(document_id, file);
-      if (ok) reload();
+      if (!ok) {
+        // D-02: un documento sin archivo no debe quedar visible ni duplicarse al reintentar.
+        const removed = await removeSilently(document_id);
+        if (!removed) toast.error("El documento quedó sin archivo. Eliminalo desde la lista antes de volver a subirlo.");
+      }
+      reload();
       return ok;
     } catch {
       toast.error("No se pudo crear el documento");
