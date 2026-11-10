@@ -5,10 +5,12 @@ import { useAuth } from "@/contexts/AuthContext";
 
 export type WrongRoleArea = "fund" | "startup" | "admin";
 
-const AREA_TITLE: Record<WrongRoleArea, string> = {
-  fund: "Esta pantalla es para fondos.",
-  startup: "Esta pantalla es para startups.",
-  admin: "Esta pantalla es para el equipo de administración.",
+const ACCESS_TITLE = "No tenés acceso a esta pantalla.";
+
+const AREA_NOTE: Record<WrongRoleArea, string> = {
+  fund: "Es para fondos.",
+  startup: "Es para startups.",
+  admin: "Es para el equipo de administración.",
 };
 
 /** Inicio de cada perfil: a dónde ofrecemos volver. */
@@ -27,8 +29,8 @@ export function WrongRoleContent({ area = "fund" }: { area?: WrongRoleArea }) {
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
       <EmptyState
         icon={Compass}
-        title={AREA_TITLE[area]}
-        description={home.description}
+        title={ACCESS_TITLE}
+        description={`${AREA_NOTE[area]} ${home.description}`}
         action={{ label: home.label, onClick: () => navigate(home.path) }}
       />
     </div>

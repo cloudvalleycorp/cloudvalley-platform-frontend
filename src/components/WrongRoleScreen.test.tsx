@@ -28,7 +28,8 @@ describe("regla 8: sin permiso se explica, no se redirige en silencio", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText("Esta pantalla es para el equipo de administración.")).toBeInTheDocument();
+    expect(screen.getByText("No tenés acceso a esta pantalla.")).toBeInTheDocument();
+    expect(screen.getByText(/Es para el equipo de administración\./)).toBeInTheDocument();
     expect(screen.queryByText(/no-mostrar@x.com/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ir al Dashboard" }));
     expect(screen.getByText("dashboard")).toBeInTheDocument();
@@ -47,7 +48,8 @@ describe("regla 8: sin permiso se explica, no se redirige en silencio", () => {
       </QueryClientProvider>,
     );
     expect(screen.queryByText("contenido startup")).toBeNull();
-    expect(screen.getByText("Esta pantalla es para startups.")).toBeInTheDocument();
+    expect(screen.getByText("No tenés acceso a esta pantalla.")).toBeInTheDocument();
+    expect(screen.getByText(/Es para startups\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ir al Overview" }));
     expect(screen.getByText("overview")).toBeInTheDocument();
   });
