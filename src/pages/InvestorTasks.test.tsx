@@ -112,6 +112,13 @@ describe("InvestorTasks: agrupada por startup (D83)", () => {
     expect(screen.queryByText("Hecha")).not.toBeInTheDocument(); // filtro por defecto: pendientes
   });
 
+  it("el título de la tarea hace wrap y no se corta con puntos suspensivos (D-11)", () => {
+    renderPage();
+    const title = screen.getByText("Cap table");
+    expect(title.className).toContain("break-words");
+    expect(title.className).not.toContain("truncate");
+  });
+
   it("'Todas' muestra las cumplidas con su fecha y Reabrir las reabre", async () => {
     renderPage("/tasks?filtro=all");
     expect(screen.getByText(/Cumplida el 3 de noviembre de 2026/)).toBeInTheDocument();

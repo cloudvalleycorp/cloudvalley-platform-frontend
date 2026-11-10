@@ -207,7 +207,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                           return (
                             <li key={task.startup_task_id} className="flex items-center gap-3 px-4 py-3">
                               <button type="button" onClick={() => navigate(taskHref(task))} className="flex-1 min-w-0 text-left min-h-11">
-                                <span className={cn("block text-sm font-medium truncate", done ? "text-muted-foreground line-through" : "text-foreground")}>
+                                <span className={cn("block text-sm font-medium break-words", done ? "text-muted-foreground line-through" : "text-foreground")}>
                                   {task.title}
                                 </span>
                                 {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
