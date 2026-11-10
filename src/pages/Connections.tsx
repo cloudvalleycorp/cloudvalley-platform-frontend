@@ -1,3 +1,4 @@
+import { safeHttpUrl } from "@/lib/safeUrl";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -44,16 +45,19 @@ function CounterpartAvatar({ logoUrl, icon: Icon }: { logoUrl: string | null; ic
   );
 }
 
-function CounterpartLinks({ connection }: { connection: Connection }) {
-  if (!connection.counterpart_vertical && !connection.counterpart_website_url && !connection.counterpart_linkedin_url) {
+// Los enlaces vienen de datos que cargó la otra organización: solo se enlazan si empiezan con http:// o https://.
+export function CounterpartLinks({ connection }: { connection: Connection }) {
+  const website = safeHttpUrl(connection.counterpart_website_url);
+  const linkedin = safeHttpUrl(connection.counterpart_linkedin_url);
+  if (!connection.counterpart_vertical && !website && !linkedin) {
     return null;
   }
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
       {connection.counterpart_vertical && <span className="truncate">{connection.counterpart_vertical}</span>}
-      {connection.counterpart_website_url && (
+      {website && (
         <a
-          href={connection.counterpart_website_url}
+          href={website}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-foreground transition-colors shrink-0"
@@ -62,9 +66,9 @@ function CounterpartLinks({ connection }: { connection: Connection }) {
           <Globe size={12} strokeWidth={1.5} />
         </a>
       )}
-      {connection.counterpart_linkedin_url && (
+      {linkedin && (
         <a
-          href={connection.counterpart_linkedin_url}
+          href={linkedin}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-foreground transition-colors shrink-0"
