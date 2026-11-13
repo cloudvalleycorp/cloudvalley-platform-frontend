@@ -82,7 +82,7 @@ const PENDING_MEMBERSHIP_KEY = "cv:pending_membership";
  */
 export function rememberPendingMembership(code: string) {
   try {
-    localStorage.setItem(PENDING_MEMBERSHIP_KEY, JSON.stringify({ code, requestedAt: Date.now() }));
+    sessionStorage.setItem(PENDING_MEMBERSHIP_KEY, JSON.stringify({ code, requestedAt: Date.now() }));
   } catch {
     // ignore storage errors
   }
@@ -90,18 +90,28 @@ export function rememberPendingMembership(code: string) {
 
 export function forgetPendingMembership() {
   try {
-    localStorage.removeItem(PENDING_MEMBERSHIP_KEY);
+    sessionStorage.removeItem(PENDING_MEMBERSHIP_KEY);
+    localStorage.removeItem(PENDING_MEMBERSHIP_KEY); // valor de versiones anteriores
   } catch {
     // ignore storage errors
   }
 }
 
+// El código de unión es una credencial de invitación: vive solo en sessionStorage y vence a la hora.
+const PENDING_MEMBERSHIP_TTL_MS = 60 * 60 * 1000;
+
 export function getPendingMembership(): { code: string; requestedAt: number } | null {
   try {
-    const raw = localStorage.getItem(PENDING_MEMBERSHIP_KEY);
+    // Versiones anteriores lo guardaban en localStorage: se borra y no se usa.
+    localStorage.removeItem(PENDING_MEMBERSHIP_KEY);
+    const raw = sessionStorage.getItem(PENDING_MEMBERSHIP_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed?.code ? parsed : null;
+    if (!parsed?.code || typeof parsed.requestedAt !== "number" || Date.now() - parsed.requestedAt > PENDING_MEMBERSHIP_TTL_MS) {
+      sessionStorage.removeItem(PENDING_MEMBERSHIP_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }

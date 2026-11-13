@@ -1,3 +1,5 @@
+import { clearInviteParams } from "@/hooks/useInviteParams";
+import { forgetPendingMembership } from "@/lib/membership";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
@@ -167,6 +169,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore network errors, still clear local state and redirect
     }
+    // Credenciales de invitación y de unión: no sobreviven al cierre de sesión.
+    clearInviteParams();
+    forgetPendingMembership();
     setUser(null);
     setRole(null);
     setEmail(null);
