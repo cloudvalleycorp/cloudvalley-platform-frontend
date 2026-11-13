@@ -3,7 +3,13 @@
 const NEXT_KEY = "cv_next";
 
 // Caracteres de control (incluye tab y saltos de línea, que el navegador ignora dentro de una URL) y espacios.
-const CONTROL_OR_SPACE = /[\u0000-\u0020\u007f-\u009f]/;
+function hasControlOrSpace(text: string): boolean {
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (c <= 0x20 || (c >= 0x7f && c <= 0x9f)) return true;
+  }
+  return false;
+}
 
 /**
  * Devuelve la ruta si es interna; si no, null. Rechaza: vacío, lo que no empieza con una sola "/", "\",
@@ -12,7 +18,7 @@ const CONTROL_OR_SPACE = /[\u0000-\u0020\u007f-\u009f]/;
  */
 export function safeInternalPath(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || CONTROL_OR_SPACE.test(path) || path.startsWith("/login")) return null;
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || hasControlOrSpace(path) || path.startsWith("/login")) return null;
   const pathOnly = path.split(/[?#]/, 1)[0];
   let decoded: string;
   try {
@@ -20,7 +26,7 @@ export function safeInternalPath(path: string | null | undefined): string | null
   } catch {
     return null;
   }
-  if (decoded.startsWith("//") || decoded.includes("\\") || CONTROL_OR_SPACE.test(decoded)) return null;
+  if (decoded.startsWith("//") || decoded.includes("\\") || hasControlOrSpace(decoded)) return null;
   return path;
 }
 
