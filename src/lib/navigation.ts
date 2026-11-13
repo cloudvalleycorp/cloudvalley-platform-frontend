@@ -2,10 +2,25 @@
 
 const NEXT_KEY = "cv_next";
 
-/** Devuelve la ruta si es interna (empieza con una sola "/", sin "\" ni /login); si no, null. */
+// Caracteres de control (incluye tab y saltos de línea, que el navegador ignora dentro de una URL) y espacios.
+const CONTROL_OR_SPACE = /[\u0000-\u0020\u007f-\u009f]/;
+
+/**
+ * Devuelve la ruta si es interna; si no, null. Rechaza: vacío, lo que no empieza con una sola "/", "\",
+ * caracteres de control o espacios en cualquier parte, /login, y una ruta que decodificada (solo la parte antes
+ * de ? o #) empieza con "//" o trae "\" o caracteres de control (por ejemplo "/%2F/x.com").
+ */
 export function safeInternalPath(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || path.startsWith("/login")) return null;
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || CONTROL_OR_SPACE.test(path) || path.startsWith("/login")) return null;
+  const pathOnly = path.split(/[?#]/, 1)[0];
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathOnly);
+  } catch {
+    return null;
+  }
+  if (decoded.startsWith("//") || decoded.includes("\\") || CONTROL_OR_SPACE.test(decoded)) return null;
   return path;
 }
 

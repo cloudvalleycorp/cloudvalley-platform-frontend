@@ -11,6 +11,16 @@ describe("navigation", () => {
     expect(safeInternalPath("/login?next=/x")).toBeNull();
     expect(safeInternalPath(null)).toBeNull();
   });
+  it("rechaza caracteres de control, espacios, barras codificadas y esquemas (F-04)", () => {
+    const bad = ["/" + String.fromCharCode(9) + "/x.com", "/%2F/x.com", "/ /x.com", "/" + String.fromCharCode(92) + "x.com", "/%5Cx.com", "javascript:alert(1)", "", "/" + String.fromCharCode(10) + "/x.com", "/%09/x.com", "/a b"];
+    for (const p of bad) expect(safeInternalPath(p)).toBeNull();
+    expect(safeInternalPath(undefined)).toBeNull();
+  });
+  it("sigue aceptando rutas internas con query y codificación normal", () => {
+    expect(safeInternalPath("/data-room?doc=a%2Fb&x=1")).toBe("/data-room?doc=a%2Fb&x=1");
+    expect(safeInternalPath("/metrics/abc#sec")).toBe("/metrics/abc#sec");
+    expect(safeInternalPath("/companies/c%201")).toBeNull();
+  });
   it("loginUrlWithNext codifica el destino", () => {
     expect(loginUrlWithNext("/data-room?doc=1")).toBe("/login?next=%2Fdata-room%3Fdoc%3D1");
     expect(loginUrlWithNext("http://x")).toBe("/login");
