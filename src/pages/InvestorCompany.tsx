@@ -45,6 +45,7 @@ import type { DataRoomFolder } from "@/lib/dataRoom";
 import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange, formatMetricValue } from "@/lib/metrics";
+import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
 import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
 import { formatChangePercent, periodName, variationLabel } from "@/lib/variation";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
@@ -493,13 +494,16 @@ function InvestorCompanyContent() {
               </div>
 
               {tab === "overview" && (
-                <StartupProfileOverview
-                  profile={profile}
-                  startupName={profile.name}
-                  lastDataPeriod={lastDataPeriod}
-                  lastUpdateAt={lastUpdateAt}
-                  sharedLoading={metrics.loading || !!shared.loadingReports}
-                />
+                <div className="space-y-6">
+                  {company_id && <StartupDescriptionSection companyId={company_id} />}
+                  <StartupProfileOverview
+                    profile={profile}
+                    startupName={profile.name}
+                    lastDataPeriod={lastDataPeriod}
+                    lastUpdateAt={lastUpdateAt}
+                    sharedLoading={metrics.loading || !!shared.loadingReports}
+                  />
+                </div>
               )}
 
               {tab === "metrics" && (

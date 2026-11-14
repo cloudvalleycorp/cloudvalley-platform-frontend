@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Landmark } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -109,6 +110,9 @@ export function FundProfilePanel({
             )}
           </Row>
         </dl>
+        <Link to={`/funds/${connection.counterpart_id}`} className="mt-6 inline-flex min-h-11 items-center text-sm text-primary-dark hover:underline">
+          Ver el perfil completo del fondo
+        </Link>
       </SheetContent>
     </Sheet>
   );

@@ -27,6 +27,7 @@ const Sources = lazy(() => import("./pages/Sources"));
 const Reporting = lazy(() => import("./pages/Reporting"));
 const ReportEditor = lazy(() => import("./pages/ReportEditor"));
 const DataRoom = lazy(() => import("./pages/DataRoom"));
+const FundProfile = lazy(() => import("./pages/FundProfile"));
 
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminStartup = lazy(() => import("./pages/AdminStartup"));
@@ -81,6 +82,7 @@ const App = () => (
             <Route path="/settings" element={<Settings />} />
             <Route path="/account" element={<Account />} />
             <Route path="/plan" element={<Plan />} />
+            <Route path="/funds/:fund_id" element={<FundProfile />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/startup/:id" element={<AdminStartup />} />
             <Route path="/admin/companies" element={<AdminCompanies />} />

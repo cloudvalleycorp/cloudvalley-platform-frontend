@@ -14,6 +14,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/settings|^\/account/, "Ajustes"],
   [/^\/conexiones/, "Conexiones"],
   [/^\/plan/, "Tu plan"],
+  [/^\/funds\//, "Perfil del fondo"],
   [/^\/admin\/startup/, "Admin: startup"],
   [/^\/admin\/companies/, "Admin: empresas"],
   [/^\/admin\/users/, "Admin: usuarios"],

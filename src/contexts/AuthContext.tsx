@@ -1,6 +1,7 @@
 import { clearInviteParams } from "@/hooks/useInviteParams";
 import { forgetPendingMembership } from "@/lib/membership";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
 export const GET_SESSION_URL = `${API_BASE_URL}/get-session`;
@@ -62,6 +63,8 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  // Opcional: en tests el proveedor puede montarse sin QueryClient.
+  const queryClient = useContext(QueryClientContext);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<Role | null>(null);
@@ -172,6 +175,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Credenciales de invitación y de unión: no sobreviven al cierre de sesión.
     clearInviteParams();
     forgetPendingMembership();
+    // Nada de lo cacheado (perfiles de la otra organización incluidos) sobrevive al cierre de sesión.
+    queryClient?.clear();
     setUser(null);
     setRole(null);
     setEmail(null);
