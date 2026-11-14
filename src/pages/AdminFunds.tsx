@@ -116,7 +116,7 @@ export default function AdminFunds() {
     enabled: isAdmin,
   });
 
-  const fundPlansQuery = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, enabled: isAdmin });
+  const fundPlansQuery = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, enabled: isAdmin, staleTime: 60_000, refetchOnWindowFocus: false });
   const planByFund = useMemo(() => new Map((fundPlansQuery.data?.items ?? []).map((p) => [p.fund_id, p])), [fundPlansQuery.data]);
   const [managingPlan, setManagingPlan] = useState<Fund | null>(null);
 

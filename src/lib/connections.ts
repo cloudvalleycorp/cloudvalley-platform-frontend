@@ -130,7 +130,8 @@ export function isRetryableConnectionFailure(f: ConnectionFailure): boolean {
 
 export function connectionFailureMessage(f: ConnectionFailure, actor: ConnectionActor): string {
   const retry = isRetryableConnectionFailure(f);
-  if (f.message && !f.code) return f.message;
+  // A la startup nunca se le muestra un texto libre del servidor: podría traer datos del fondo (tope, plan).
+  if (f.message && !f.code && actor !== "startup") return f.message;
   if (actor === "startup") {
     // La startup recibe `invitation_unavailable` en lugar de tope y plan vencido. Si por algún motivo llegara otro código del
     // modelo comercial, no se explica: se muestra un texto genérico que no revela nada del fondo.

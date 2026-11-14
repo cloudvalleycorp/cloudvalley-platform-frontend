@@ -102,6 +102,8 @@ export default function AdminFinancialData() {
     queryKey: ["admin-company-plans-all"],
     queryFn: fetchAllCompanyPlans,
     enabled: isAdmin,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   const planByCompany = useMemo(() => new Map((planQuery.data?.items ?? []).map((p) => [p.company_id, p])), [planQuery.data]);
   const [managingPlan, setManagingPlan] = useState<Company | null>(null);

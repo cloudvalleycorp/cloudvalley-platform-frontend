@@ -75,8 +75,21 @@ export function planContactMailto(subject: string): string {
   return `mailto:${PLAN_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 }
 
+/** Un nombre editable por terceros nunca debe llevar saltos de línea ni caracteres de control al asunto del correo. */
+function cleanSubjectText(text: string): string {
+  return Array.from(text)
+    .map((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return code < 32 || code === 127 ? " " : ch;
+    })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
 export function startupPlanSubject(companyName: string | null | undefined): string {
-  return `Tu plan: ${companyName?.trim() || "mi startup"}`;
+  return `Tu plan: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
 }
 
 // ---------------------------------------------------------------------------
