@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { DEFAULT_MAX_UPLOAD_BYTES, fileTooLargeMessage, uploadCodeMessage } from "@/lib/uploadValidation";
 import { REQUEST_WORKBOOK_UPLOAD_URL, DELETE_WORKBOOK_UPLOAD_URL, CSV_CONTENT_TYPE, EXCEL_CONTENT_TYPE } from "@/lib/sheetsIntegration";
 import { PREMIUM_LOCKED_MESSAGE } from "@/lib/features";
 
@@ -73,6 +74,9 @@ export type ReadWorkbookErrorCode =
   | "not_uploaded"
   | "too_large"
   | "unreadable_file"
+  | "file_type_not_allowed"
+  | "file_too_large"
+  | "invalid_size"
   | "ai_feature_locked"
   | "feature_check_failed"
   | "network"
@@ -153,15 +157,23 @@ export function contentTypeFor(fileName: string, mime: string): string | null {
 export async function uploadWorkbookFile(companyId: string, file: File, signal?: AbortSignal): Promise<string> {
   const contentType = contentTypeFor(file.name, file.type);
   if (!contentType) throw new ReadWorkbookError("unreadable_file", "Por ahora leemos archivos .xlsx o .csv. Guardá tu planilla en uno de esos formatos y subila de nuevo.", false);
+  // El servidor valida igual (extensión, tipo y tamaño); acá se evita el viaje inútil con el tope por defecto.
+  if (file.size > DEFAULT_MAX_UPLOAD_BYTES) throw new ReadWorkbookError("file_too_large", fileTooLargeMessage(), false);
   const res = await fetch(REQUEST_WORKBOOK_UPLOAD_URL, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ company_id: companyId, file_name: file.name, content_type: contentType }),
+    body: JSON.stringify({ company_id: companyId, file_name: file.name, content_type: contentType, size_bytes: file.size }),
     signal,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
+    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown; max_bytes?: unknown } | null;
+    // Códigos de subida (F-13): tipo no permitido, archivo demasiado grande (con el tope que informa el servidor) y tamaño inválido.
+    const code = body?.code;
+    if (code === "file_type_not_allowed" || code === "file_too_large" || code === "invalid_size") {
+      const maxBytes = typeof body?.max_bytes === "number" ? body.max_bytes : undefined;
+      throw new ReadWorkbookError(code, uploadCodeMessage(code, maxBytes) ?? "No pudimos subir el archivo. Probá con otro.", false);
+    }
     throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null, typeof body?.code === "string" ? body.code : null);
   }
   const { upload_id, upload_url } = (await res.json()) as { upload_id: string; upload_url: string };
