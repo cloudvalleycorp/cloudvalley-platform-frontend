@@ -54,3 +54,9 @@ export function compareWithPrevious(series: Record<string, number | null | undef
   const change = percentChange(current, series[compared] as number);
   return { change, comparedPeriod: compared, label: change === null ? null : variationLabel(compared, period) };
 }
+
+/** Último mes completo ("YYYY-MM"): el mes anterior al de `now`. */
+export function lastCompletePeriod(now: Date = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}

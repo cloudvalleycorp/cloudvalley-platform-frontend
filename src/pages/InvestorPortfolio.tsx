@@ -31,7 +31,7 @@ import {
   type MetricRequirementCoverage,
 } from "@/lib/metricRequirements";
 import type { RelativeRange, Segment } from "@/lib/portfolioIntelligence";
-import { toPeriodString } from "@/lib/metricPeriod";
+import { lastCompletePeriod, periodName } from "@/lib/variation";
 import { Building2, Download, Plus, SlidersHorizontal, ArrowRight } from "lucide-react";
 
 type ViewMode = "list" | "compare";
@@ -246,8 +246,9 @@ function PortfolioCatalogView({
   onSegmentChange: (v: string | undefined) => void;
 }) {
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
-  const now = new Date();
-  const periodString = toPeriodString(now.getMonth() + 1, now.getFullYear());
+  // F.4 (D96): el catálogo usa el ÚLTIMO MES COMPLETO. A principios de mes el mes en curso todavía no terminó y
+  // marcaba "Sin reportar" a startups que sí reportaron. "Al día" es dato del último mes completo.
+  const periodString = lastCompletePeriod();
   const { rows, loading, forbidden } = usePortfolioMetricsDashboard(
     { period: periodString },
     { requirementIds: mandatory.map((r) => r.requirement_id) }
@@ -306,6 +307,10 @@ function PortfolioCatalogView({
           </Button>
         }
       />
+
+      <p className="text-xs text-muted-foreground">
+        Valores de {periodName(periodString, new Date().getFullYear())}, el último mes completo. "Al día" significa que hay dato de ese mes.
+      </p>
 
       {loading ? (
         <LoadingState variant="centered" className="py-16" />

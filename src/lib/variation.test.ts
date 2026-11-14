@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel } from "@/lib/variation";
+import { lastCompletePeriod, compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel } from "@/lib/variation";
 
 describe("variación rotulada (F.4)", () => {
   it("el mes anterior calendario cruza el año", () => {
@@ -31,5 +31,12 @@ describe("variación rotulada (F.4)", () => {
   });
   it("formatea con coma decimal", () => {
     expect(formatChangePercent(-12.34)).toBe("12,3");
+  });
+});
+
+describe("último mes completo (Portfolio)", () => {
+  it("es el mes anterior al actual y cruza el año", () => {
+    expect(lastCompletePeriod(new Date(2026, 10, 14))).toBe("2026-10");
+    expect(lastCompletePeriod(new Date(2026, 0, 2))).toBe("2025-12");
   });
 });
