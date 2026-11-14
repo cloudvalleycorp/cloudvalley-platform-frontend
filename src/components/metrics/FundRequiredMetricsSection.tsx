@@ -15,6 +15,8 @@ import { Landmark } from "lucide-react";
 type Props = {
   rows: FundRequiredMetricRow[];
   ownMetrics: MetricDef[];
+  // is_public por métrica; solo `false` cuenta como oculta por privacidad.
+  privacy?: Record<string, boolean>;
   onChanged: () => void;
   // Abre MetricPropertyPanel en modo creación, precargado con este pedido —
   // ver Metrics.tsx (dueño del panel) y useMetricPropertyForm's
@@ -27,7 +29,7 @@ type Props = {
 // Cada fila fund_required nunca es una MetricDefinition real (metric_id
 // null): acá solo se muestra el pedido + estado + acciones de cumplimiento
 // (vincular/desvincular/no aplicable), nunca edición de la definición en sí.
-export function FundRequiredMetricsSection({ rows, ownMetrics, onChanged, onCreateNew }: Props) {
+export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onChanged, onCreateNew }: Props) {
   const [linking, setLinking] = useState<FundRequiredMetricRow | null>(null);
   const [markingNa, setMarkingNa] = useState<FundRequiredMetricRow | null>(null);
   const [unlinking, setUnlinking] = useState<FundRequiredMetricRow | null>(null);
@@ -65,6 +67,13 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, onChanged, onCrea
                     {r.description ? ` · ${r.description}` : ""}
                     {linkedMetric ? ` · Vinculada a "${linkedMetric.name}"` : ""}
                   </p>
+                  {linkedMetric && (
+                    // D96: vincular es el consentimiento para que el fondo vea el valor. Se dice sin vueltas.
+                    <p className="text-xs text-muted-foreground mt-1 break-words">
+                      {r.source_fund_name} va a ver el valor en vivo de esta métrica, de todos los períodos, hasta que se desvincule.
+                      {privacy[linkedMetric.id] === false && " La métrica está oculta por privacidad: no se le muestra al fondo mientras esté oculta."}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {r.compliance_status === "not_applicable" ? (
@@ -140,7 +149,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, onChanged, onCrea
         open={!!unlinking}
         onOpenChange={(o) => !o && setUnlinking(null)}
         title="¿Desvincular esta métrica?"
-        description="El requisito del fondo vuelve a quedar sin cumplir. Tu métrica propia no se toca."
+        description="El fondo deja de ver el valor de esta métrica y el requisito vuelve a quedar sin cumplir. La métrica propia no se modifica."
         confirmLabel="Desvincular"
         onConfirm={async () => {
           if (!unlinking) return;
@@ -203,7 +212,7 @@ function LinkMetricDialog({
       open={!!requirement}
       onOpenChange={onOpenChange}
       title={`Vincular una métrica para "${requirement?.name ?? ""}"`}
-      description="El fondo va a ver el valor que calcules acá, nunca la fórmula."
+      description="El fondo va a ver el valor en vivo de esta métrica, de todos los períodos, hasta que se desvincule. Nunca ve la fórmula. Si la métrica se oculta por privacidad, no se le muestra mientras esté oculta."
       onSubmit={() => selected && onConfirm(selected)}
       submitLabel="Vincular"
       busy={busy}

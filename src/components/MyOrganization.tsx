@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FormActions } from "@/components/FormActions";
 import { FormField } from "@/components/FormField";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { LoadingCard } from "@/components/LoadingCard";
 import { ImageUploadField } from "@/components/ImageUploadField";
@@ -24,6 +25,13 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 
 const GET_MY_ORGANIZATION_URL = `${API_BASE_URL}/get-my-organization`;
 const INVITE_MEMBER_BY_EMAIL_URL = `${API_BASE_URL}/invite-member-by-email`;
+
+// Etapa y modelo de negocio los puede cambiar el dueño de la startup (D76); el fondo los ve en la ficha.
+const STAGE_OPTIONS = [
+  { value: "pre_seed", label: "Pre-Seed" },
+  { value: "seed", label: "Seed" },
+  { value: "series_a", label: "Serie A" },
+] as const;
 
 type OrgInfo = {
   type: "company" | "fund";
@@ -100,12 +108,18 @@ function DetailsView({
   onComplete,
 }: {
   org: OrgInfo;
-  startup: { vertical?: string | null; linkedin_url?: string | null; website_url?: string | null } | null | undefined;
+  startup: { vertical?: string | null; linkedin_url?: string | null; website_url?: string | null; stage?: string | null; business_model?: string | null } | null | undefined;
   onComplete: () => void;
 }) {
   const isFund = org.type === "fund";
   const rows: { label: string; value: string | null | undefined }[] = [
     { label: "Industria", value: org.industry },
+    ...(isFund
+      ? []
+      : [
+          { label: "Etapa", value: startup?.stage ? STAGE_OPTIONS.find((o) => o.value === startup.stage)?.label ?? startup.stage : null },
+          { label: "Modelo de negocio", value: startup?.business_model },
+        ]),
     { label: isFund ? "Tesis de inversión" : "Vertical", value: isFund ? org.vertical : startup?.vertical },
     { label: "Sitio web", value: (isFund ? org.website_url : startup?.website_url) || org.website },
     { label: "LinkedIn", value: isFund ? org.linkedin_url : startup?.linkedin_url },
@@ -182,6 +196,13 @@ export function MyOrganization() {
   const [linkedinDraft, setLinkedinDraft] = useState("");
   const [websiteUrlDraft, setWebsiteUrlDraft] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
+  const [stageDraft, setStageDraft] = useState("");
+  const [modelDraft, setModelDraft] = useState("");
+  useEffect(() => {
+    if (editingDetails) return;
+    setStageDraft(startup?.stage ?? "");
+    setModelDraft(startup?.business_model ?? "");
+  }, [startup, editingDetails]);
 
   useEffect(() => {
     if (org?.type === "fund") {
@@ -397,6 +418,9 @@ export function MyOrganization() {
           vertical: verticalDraft.trim() || null,
           linkedin_url: linkedinDraft.trim() || null,
           website_url: websiteUrlDraft.trim() || null,
+          // Solo la startup: etapa y modelo de negocio no admiten vacío en el servidor, así que solo viajan si tienen valor.
+          ...(org.type === "company" && stageDraft ? { stage: stageDraft } : {}),
+          ...(org.type === "company" && modelDraft.trim() ? { business_model: modelDraft.trim() } : {}),
         }),
       });
       if (await handleMembershipError(res)) return;
@@ -634,6 +658,27 @@ export function MyOrganization() {
                 />
               </FormField>
               {org.type === "company" && (
+                <FormField label="Etapa" htmlFor="org-stage">
+                  <Select value={stageDraft} onValueChange={setStageDraft}>
+                    <SelectTrigger id="org-stage" className="h-11">
+                      <SelectValue placeholder="Elegir etapa" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STAGE_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              )}
+              {org.type === "company" && (
+                <FormField label="Modelo de negocio" htmlFor="org-business-model" helpText="Por ejemplo: SaaS B2B. Los fondos conectados lo ven en la ficha de la startup.">
+                  <Input id="org-business-model" maxLength={120} value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} className="h-9" />
+                </FormField>
+              )}
+              {org.type === "company" && (
               <FormField label="Objetivo de ronda (USD)" htmlFor="org-target-raise">
                 <Input
                   id="org-target-raise"
@@ -673,6 +718,8 @@ export function MyOrganization() {
                 onCancel={() => {
                   setEditingDetails(false);
                   setIndustryDraft(org.industry);
+                  setStageDraft(startup?.stage ?? "");
+                  setModelDraft(startup?.business_model ?? "");
                   setWebsiteDraft(org.website);
                   setTargetDraft(org.target_raise_usd?.toString() ?? "");
                   setCohortNumberDraft(org.cohort_number?.toString() ?? "");

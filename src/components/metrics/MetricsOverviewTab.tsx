@@ -33,6 +33,8 @@ type Props = {
   metrics: MetricDef[];
   warnings: MetricClassWarning[];
   fundRequired: FundRequiredMetricRow[];
+  // is_public por métrica: false = oculta por privacidad (D96: gana sobre el vínculo con un requisito del fondo).
+  privacy?: Record<string, boolean>;
   rawFields: RawField[];
   loading: boolean;
   onChanged: () => void;
@@ -97,7 +99,7 @@ function lastNPeriodSpec(months: number) {
 // Destacados real (list-metric-highlights, ver Notas generales del handoff
 // de backend — no bloqueante por rate limit). Cada highlight trae `description`
 // como string, lista para mostrar.
-export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
+export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
   const companySettings = useCompanySettings();
   const numberFormat = companySettings.settings?.number_format ?? null;
   const standardMetrics = useMemo(() => metrics.filter((m) => m.metric_class === "standard"), [metrics]);
@@ -338,6 +340,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     <FundRequiredMetricsSection
       rows={fundRequired}
       ownMetrics={metrics}
+      privacy={privacy}
       onChanged={onChanged}
       onCreateNew={(row) => onGoToExplorer(row.requirement_id)}
     />

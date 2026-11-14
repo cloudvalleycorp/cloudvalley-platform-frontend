@@ -111,6 +111,7 @@ export default function Metrics() {
             metrics={financial.metrics}
             warnings={financial.warnings}
             fundRequired={financial.fundRequired}
+            privacy={financial.privacy}
             rawFields={rawFields}
             loading={financial.loading}
             onChanged={() => {
