@@ -27,8 +27,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
+import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
+import { PLAN_LABELS, PLAN_STATE_LABELS, fetchAllCompanyPlans, formatPlanDate } from "@/lib/plans";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { handleGatewayError } from "@/lib/adminGateway";
+import { errorStatus } from "@/lib/loadError";
 import {
   ASSIGN_FINANCIAL_SOURCE_URL,
   LIST_FINANCIAL_SOURCES_URL,
@@ -54,14 +57,13 @@ const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 
 type Company = { company_id: string; name: string; is_active: boolean };
 
-// El panel se lee como plan: la carga manual viene incluida en toda startup (el admin solo puede
-// pausarla) y las planillas con IA son premium. "stripe" no está porque su integración todavía no
-// escribe en el módulo financiero: exponer el toggle sería prometer algo que no hace nada.
-type PlanFlag = "manual_form" | "sheet";
-type PlanState = { manual_form: boolean; sheet: boolean };
+// El plan efectivo y sus fuentes salen de `manage-plans` y se gestionan en "Gestionar plan". Las planillas con IA
+// (premium) dejaron de ser un interruptor: `assign-source` ya no acepta `sheet` (responde 400 plan_managed_by_manage_plans).
+// Acá queda solo la carga manual, que viene incluida en toda startup y el admin puede pausar.
+type PlanFlag = "manual_form";
+type PlanState = { manual_form: boolean };
 const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off: string }[] = [
   { id: "manual_form", label: "Carga manual (incluida)", help: "Incluida en todos los planes. Pausala solo si hace falta.", on: "activa", off: "pausada" },
-  { id: "sheet", label: "Planillas con IA (premium)", help: "Plan Premium", on: "activas", off: "desactivadas" },
 ];
 
 // Revisado 2026-09-21 (Fase 5): antes texto de color plano — el estado
@@ -96,6 +98,14 @@ export default function AdminFinancialData() {
     enabled: isAdmin,
   });
 
+  const planQuery = useQuery({
+    queryKey: ["admin-company-plans-all"],
+    queryFn: fetchAllCompanyPlans,
+    enabled: isAdmin,
+  });
+  const planByCompany = useMemo(() => new Map((planQuery.data?.items ?? []).map((p) => [p.company_id, p])), [planQuery.data]);
+  const [managingPlan, setManagingPlan] = useState<Company | null>(null);
+
   const loadStatuses = async () => {
     setLoadingStatuses(true);
     try {
@@ -127,8 +137,8 @@ export default function AdminFinancialData() {
         return;
       }
       const data = await res.json();
-      const list: { company_id: string; manual_form_enabled?: boolean; sheet_enabled?: boolean }[] = Array.isArray(data?.sources) ? data.sources : [];
-      setPlans(Object.fromEntries(list.map((s) => [s.company_id, { manual_form: s.manual_form_enabled === true, sheet: s.sheet_enabled === true }])));
+      const list: { company_id: string; manual_form_enabled?: boolean }[] = Array.isArray(data?.sources) ? data.sources : [];
+      setPlans(Object.fromEntries(list.map((s) => [s.company_id, { manual_form: s.manual_form_enabled === true }])));
       setSourcesError(null);
     } catch {
       if (!silent) setPlans({});
@@ -347,7 +357,7 @@ export default function AdminFinancialData() {
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
-        <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup y el seguimiento de sus reportes mensuales." />
+        <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup, sus fuentes y el seguimiento de sus reportes mensuales." />
 
         <DataTableToolbar
           filters={
@@ -374,6 +384,13 @@ export default function AdminFinancialData() {
 
         {sourcesError !== null && !loadingSources && (
           <LoadError what="el plan de cada empresa" status={sourcesError} onRetry={() => loadSources()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+        )}
+
+        {planQuery.isError && (
+          <LoadError what="el plan efectivo de cada empresa" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+        )}
+        {planQuery.data?.truncated && (
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 2.000 empresas. Para ver el resto, abrí su ficha.</p>
         )}
 
         {loadingStatuses ? (
@@ -403,24 +420,52 @@ export default function AdminFinancialData() {
               {
                 header: "Plan",
                 cell: (c: Company) => {
-                  if (loadingSources) return <LoadingState variant="inline" className="text-xs" />;
-                  const plan = plans[c.company_id];
-                  if (!plan) return <span className="text-xs text-muted-foreground">Sin datos del plan</span>;
+                  const entry = planByCompany.get(c.company_id);
+                  const eff = entry?.effective;
                   return (
                     <div className="flex flex-col gap-2">
-                      {PLAN_OPTIONS.map((opt) => (
-                        <label key={opt.id} className="flex items-start gap-2 text-xs cursor-pointer">
-                          <Switch
-                            checked={plan[opt.id]}
-                            disabled={assigningId === c.company_id}
-                            onCheckedChange={(checked) => assignSource(c.company_id, opt.id, checked)}
-                          />
-                          <span>
-                            <span className="block text-foreground">{opt.label}</span>
-                            <span className="block text-muted-foreground">{opt.help}</span>
-                          </span>
-                        </label>
-                      ))}
+                      <div className="text-xs">
+                        {planQuery.isLoading ? (
+                          <LoadingState variant="inline" className="text-xs" />
+                        ) : planQuery.isError ? (
+                          <span className="text-muted-foreground">Sin datos del plan</span>
+                        ) : !eff || !eff.tier ? (
+                          <span className="text-muted-foreground">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "Sin datos del plan"}</span>
+                        ) : (
+                          <>
+                            <span className="block text-foreground font-medium">
+                              {PLAN_LABELS[eff.tier]}
+                              {eff.state ? `, ${PLAN_STATE_LABELS[eff.state].toLowerCase()}` : ""}
+                            </span>
+                            <span className="block text-muted-foreground">
+                              {formatPlanDate(eff.valid_until) ? `Hasta el ${formatPlanDate(eff.valid_until)}` : "Sin vencimiento"}
+                              {entry && entry.sources.length > 0 ? ` · ${entry.sources.length} fuente${entry.sources.length === 1 ? "" : "s"}` : ""}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <Button size="sm" variant="outline" className="self-start" onClick={() => setManagingPlan(c)} aria-label={`Gestionar el plan de ${c.name}`}>
+                        Gestionar plan
+                      </Button>
+                      {loadingSources ? (
+                        <LoadingState variant="inline" className="text-xs" />
+                      ) : (
+                        plans[c.company_id] &&
+                        PLAN_OPTIONS.map((opt) => (
+                          <label key={opt.id} className="flex items-start gap-2 text-xs cursor-pointer">
+                            <Switch
+                              checked={plans[c.company_id][opt.id]}
+                              disabled={assigningId === c.company_id}
+                              onCheckedChange={(checked) => assignSource(c.company_id, opt.id, checked)}
+                              aria-label={`${opt.label} de ${c.name}`}
+                            />
+                            <span>
+                              <span className="block text-foreground">{opt.label}</span>
+                              <span className="block text-muted-foreground">{opt.help}</span>
+                            </span>
+                          </label>
+                        ))
+                      )}
                     </div>
                   );
                 },
@@ -443,6 +488,21 @@ export default function AdminFinancialData() {
           />
         )}
       </div>
+
+      <FormDialog
+        open={!!managingPlan}
+        onOpenChange={(o) => !o && setManagingPlan(null)}
+        title={`Plan de ${managingPlan?.name}`}
+        description="Plan efectivo y fuentes. Cada cambio pide un motivo y queda registrado."
+        contentClassName="sm:max-w-4xl"
+        footer={
+          <Button variant="ghost" onClick={() => setManagingPlan(null)}>
+            Cerrar
+          </Button>
+        }
+      >
+        {managingPlan && <CompanyPlanPanel companyId={managingPlan.company_id} companyName={managingPlan.name} />}
+      </FormDialog>
 
       <FormDialog
         open={!!historyCompany}

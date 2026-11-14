@@ -21,6 +21,7 @@ import { handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
 import { Users as UsersIcon } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
+import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
@@ -173,6 +174,10 @@ export default function AdminStartup() {
                       </p>
                     </div>
                   </div>
+                </SectionCard>
+
+                <SectionCard padding="sm">
+                  {id && <CompanyPlanPanel companyId={id} companyName={startup.name} />}
                 </SectionCard>
 
                 <SectionCard title="Detalles" padding="sm">

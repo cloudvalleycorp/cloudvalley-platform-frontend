@@ -1,6 +1,6 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -30,7 +30,23 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Unlink, Landmark, Building2 } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
-import { REQUEST_CONNECTION_URL, DECIDE_CONNECTION_URL } from "@/lib/connections";
+import {
+  REQUEST_CONNECTION_URL,
+  DECIDE_CONNECTION_URL,
+  connectionFailureMessage,
+  isCapReached,
+  readConnectionFailure,
+  type ConnectionFailure,
+} from "@/lib/connections";
+import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
+import { FundPlanPanel, capText, reservedText } from "@/components/admin/FundPlanPanel";
+import { LoadError } from "@/components/LoadError";
+import { errorStatus } from "@/lib/loadError";
+import { PLAN_LABELS, REASON_MAX, fetchAllFundPlans, formatPlanDate, isValidReason, todayIso, type PlanTier } from "@/lib/plans";
+import { REASON_HELP, parseCap } from "@/lib/planForms";
+import { FormField } from "@/components/FormField";
+import { Textarea } from "@/components/ui/textarea";
+import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadingState } from "@/components/LoadingState";
@@ -100,7 +116,15 @@ export default function AdminFunds() {
     enabled: isAdmin,
   });
 
-  const invalidateFunds = () => queryClient.invalidateQueries({ queryKey: ["admin-funds"] });
+  const fundPlansQuery = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, enabled: isAdmin });
+  const planByFund = useMemo(() => new Map((fundPlansQuery.data?.items ?? []).map((p) => [p.fund_id, p])), [fundPlansQuery.data]);
+  const [managingPlan, setManagingPlan] = useState<Fund | null>(null);
+
+  const invalidateFunds = () => {
+    queryClient.invalidateQueries({ queryKey: ["admin-funds"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-fund-plans-all"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-fund-plan"] });
+  };
 
   const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
   const visibleFunds =
@@ -117,6 +141,13 @@ export default function AdminFunds() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  // Plan inicial opcional del alta (D95): tope de startups, plan, vigencia y motivo. Vacío no es 0.
+  const [newCap, setNewCap] = useState("");
+  const [newPlan, setNewPlan] = useState<PlanTier>("basic");
+  const [newUntil, setNewUntil] = useState("");
+  const [newReason, setNewReason] = useState("");
+  const [createSubmitted, setCreateSubmitted] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Fund | null>(null);
   const [editName, setEditName] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -135,21 +166,54 @@ export default function AdminFunds() {
     if (ok) setResendTarget(null);
   };
 
+  const sendsPlan = newCap.trim() !== "" || newUntil !== "" || newPlan !== "basic";
+  const capValue = parseCap(newCap);
+  const capInvalid = capValue !== null && (Number.isNaN(capValue) || capValue < 0 || capValue > 10000);
+  const reasonInvalid = sendsPlan && !isValidReason(newReason);
+
   const createMutation = useMutation({
     mutationFn: async () => {
+      const body: Record<string, unknown> = { action: "create_fund", name: newName.trim() };
+      if (sendsPlan) {
+        if (capValue !== null) body.connection_cap = capValue;
+        body.plan = newPlan;
+        if (newUntil) body.plan_valid_until = newUntil;
+        body.reason = newReason.trim();
+      }
       const res = await fetch(MANAGE_FUNDS_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create_fund", name: newName.trim() }),
+        body: JSON.stringify(body),
       });
-      if (await handleGatewayError(res)) throw new Error("create failed");
+      if (res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (res.status === 401) {
+        redirectToLogin();
+        throw new Error("unauthorized");
+      }
+      const message =
+        res.status === 403
+          ? "Solo un admin puede crear fondos."
+          : typeof data?.error === "string" && /\s/.test(data.error)
+            ? data.error
+            : "No pudimos crear el fondo. Revisá los datos y probá de nuevo.";
+      setCreateError(message);
+      throw new Error("create failed");
     },
     onSuccess: () => {
       toast.success("Fondo creado");
       setNewName("");
+      setNewCap("");
+      setNewPlan("basic");
+      setNewUntil("");
+      setNewReason("");
+      setCreateSubmitted(false);
       setCreateOpen(false);
       invalidateFunds();
+    },
+    onError: () => {
+      // El mensaje ya quedó en el diálogo; no se declara éxito.
     },
   });
 
@@ -188,23 +252,49 @@ export default function AdminFunds() {
   // POST /request-connection (admin salta el paso de aprobación y queda
   // "connected" directo) y se desconecta vía POST /decide-connection con el
   // connection_id que list-funds devuelve en cada item de portfolio.
-  const connectMutation = useMutation({
-    mutationFn: async () => {
-      if (!editing || !connectCompanyId) return;
+  const [connecting, setConnecting] = useState(false);
+  const [overrideTarget, setOverrideTarget] = useState<{ companyId: string; companyName: string; failure: ConnectionFailure } | null>(null);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+  const connect = async (reason?: string) => {
+    if (!editing || !connectCompanyId) return;
+    const companyName = companies.find((c) => c.company_id === connectCompanyId)?.name ?? "La empresa";
+    setConnecting(true);
+    try {
       const res = await fetch(REQUEST_CONNECTION_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_id: connectCompanyId, fund_id: editing.fund_id }),
+        body: JSON.stringify({ company_id: connectCompanyId, fund_id: editing.fund_id, ...(reason ? { override_cap: true, reason } : {}) }),
       });
-      if (await handleGatewayError(res)) throw new Error("connect failed");
-    },
-    onSuccess: () => {
-      toast.success("Empresa conectada al portfolio");
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) {
+        const failure = await readConnectionFailure(res);
+        if (isCapReached(failure) && !reason) {
+          // Sin cupo: el admin ve la causa exacta y puede conectar igual, con motivo, y queda auditado.
+          setOverrideError(null);
+          setOverrideTarget({ companyId: connectCompanyId, companyName, failure });
+          return;
+        }
+        const message = connectionFailureMessage(failure, "admin");
+        if (reason) setOverrideError(message);
+        else toast.error(message);
+        return;
+      }
+      toast.success(reason ? "Empresa conectada por encima del tope" : "Empresa conectada al portfolio");
       setConnectCompanyId("");
+      setOverrideTarget(null);
       invalidateFunds();
-    },
-  });
+    } catch {
+      const message = "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.";
+      if (reason) setOverrideError(message);
+      else toast.error(message);
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const disconnectMutation = useMutation({
     mutationFn: async () => {
@@ -236,7 +326,7 @@ export default function AdminFunds() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Fondo eliminado");
+      toast.success("Fondo eliminado. Queda inactivo y lo podés reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateFunds();
@@ -250,7 +340,10 @@ export default function AdminFunds() {
   );
 
   const create = () => {
+    setCreateError(null);
+    setCreateSubmitted(true);
     if (!newName.trim()) return toast.error("Nombre requerido");
+    if (capInvalid || reasonInvalid) return;
     createMutation.mutate();
   };
   const update = () => updateMutation.mutate();
@@ -288,6 +381,13 @@ export default function AdminFunds() {
           }
         />
 
+        {fundPlansQuery.isError && (
+          <LoadError what="el plan y los cupos de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+        )}
+        {fundPlansQuery.data?.truncated && (
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 2.000 fondos. Para ver el resto, abrí su ficha.</p>
+        )}
+
         {fundsLoading ? (
           <SkeletonSection rows={5} columns={5} />
         ) : (
@@ -308,6 +408,26 @@ export default function AdminFunds() {
                   ),
                 },
                 { header: "Estado", cell: (f) => <StatusBadge isActive={f.is_active} /> },
+                {
+                  header: "Plan y cupos",
+                  cell: (f) => {
+                    if (fundPlansQuery.isLoading) return <LoadingState variant="inline" className="text-xs" />;
+                    if (fundPlansQuery.isError) return <span className="text-xs text-muted-foreground">Sin datos del plan</span>;
+                    const plan = planByFund.get(f.fund_id)?.fund_plan ?? null;
+                    if (!plan) return <span className="text-xs text-muted-foreground">Sin plan ni tope cargado</span>;
+                    return (
+                      <div className="text-xs">
+                        <span className="block text-foreground font-medium">
+                          {plan.plan ? PLAN_LABELS[plan.plan] : "—"} · {capText(plan)}
+                        </span>
+                        <span className="block text-muted-foreground">
+                          {reservedText(plan)}
+                          {formatPlanDate(plan.plan_valid_until) ? ` · hasta el ${formatPlanDate(plan.plan_valid_until)}` : ""}
+                        </span>
+                      </div>
+                    );
+                  },
+                },
                 {
                   header: "Miembros",
                   cell: (f) => <MembersCell members={users.filter((u) => u.fund_id === f.fund_id)} />,
@@ -353,6 +473,9 @@ export default function AdminFunds() {
                       >
                         <Link2 size={12} />
                       </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setManagingPlan(f)} aria-label={`Plan y cupos de ${f.name}`}>
+                        Plan y cupos
+                      </Button>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
                         <Pencil size={12} className="mr-1" /> Editar
                       </Button>
@@ -381,13 +504,64 @@ export default function AdminFunds() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo fondo"
-        description="Se crea activo y sin usuarios ni portfolio todavía."
+        description="Se crea activo y sin usuarios ni portfolio todavía. Podés cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y cupos."
         onSubmit={create}
-        submitLabel="Crear"
+        submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
       >
-        <Label className="text-xs">Nombre</Label>
-        <Input value={newName} onChange={(e) => setNewName(e.target.value)} className="mt-1" />
+        <FormField label="Nombre" htmlFor="new-fund-name">
+          <Input id="new-fund-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </FormField>
+        <FormField
+          label="Tope de startups conectadas (opcional)"
+          htmlFor="new-fund-cap"
+          helpText="Si lo dejás vacío, el fondo no puede conectar startups hasta que cargues el tope."
+          error={createSubmitted && capInvalid ? "El tope es un número entero entre 0 y 10000." : undefined}
+        >
+          <Input id="new-fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={newCap} onChange={(e) => setNewCap(e.target.value)} className="h-11" />
+        </FormField>
+        <FormField label="Plan del fondo" htmlFor="new-fund-plan">
+          <Select value={newPlan} onValueChange={(v: PlanTier) => setNewPlan(v)}>
+            <SelectTrigger id="new-fund-plan" className="h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="basic">Basic</SelectItem>
+              <SelectItem value="premium">Premium</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="Vigente hasta (opcional)" htmlFor="new-fund-until" helpText="Vacío significa sin vencimiento.">
+          <Input id="new-fund-until" type="date" min={todayIso()} value={newUntil} onChange={(e) => setNewUntil(e.target.value)} className="h-11" />
+        </FormField>
+        {sendsPlan && (
+          <FormField
+            label="Motivo"
+            htmlFor="new-fund-reason"
+            helpText={`${REASON_HELP} ${newReason.trim().length} de ${REASON_MAX}.`}
+            error={createSubmitted && reasonInvalid ? "El motivo es obligatorio al cargar tope o plan." : undefined}
+          >
+            <Textarea id="new-fund-reason" rows={3} value={newReason} onChange={(e) => setNewReason(e.target.value)} />
+          </FormField>
+        )}
+        {createError && (
+          <p role="alert" className="text-sm text-destructive-dark">
+            {createError}
+          </p>
+        )}
+      </FormDialog>
+
+      <FormDialog
+        open={!!managingPlan}
+        onOpenChange={(o) => !o && setManagingPlan(null)}
+        title={`Plan y cupos de ${managingPlan?.name}`}
+        description="Tope de startups conectadas, plan y vigencia. Cada cambio pide un motivo y queda registrado."
+        contentClassName="sm:max-w-2xl"
+        footer={
+          <Button variant="ghost" onClick={() => setManagingPlan(null)}>
+            Cerrar
+          </Button>
+        }
+      >
+        {managingPlan && <FundPlanPanel fundId={managingPlan.fund_id} fundName={managingPlan.name} />}
       </FormDialog>
 
       <FormDialog
@@ -415,14 +589,14 @@ export default function AdminFunds() {
         </div>
         <div className="flex items-center justify-between">
           <Label className="text-sm">{editing?.is_active ? "Activo" : "Reactivar"}</Label>
-          <Switch checked={editActive} onCheckedChange={setEditActive} />
+          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"} />
         </div>
         <div className="flex items-center justify-between">
           <div>
             <Label className="text-sm">Cuenta demo</Label>
             <p className="text-xs text-muted-foreground">Para pruebas/demos — excluida de KPIs y actividad real.</p>
           </div>
-          <Switch checked={editDemo} onCheckedChange={setEditDemo} />
+          <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         </div>
         <div>
           <Label className="text-xs">Empresas en el portfolio</Label>
@@ -447,7 +621,7 @@ export default function AdminFunds() {
           </div>
           <div className="mt-2 flex items-center gap-2">
             <Select value={connectCompanyId} onValueChange={setConnectCompanyId}>
-              <SelectTrigger className="h-9 flex-1">
+              <SelectTrigger className="h-9 flex-1" aria-label="Empresa para conectar">
                 <SelectValue placeholder="Elegir empresa para conectar…" />
               </SelectTrigger>
               <SelectContent>
@@ -465,8 +639,8 @@ export default function AdminFunds() {
             <Button
               size="sm"
               variant="outline"
-              disabled={!connectCompanyId || connectMutation.isPending}
-              onClick={() => connectMutation.mutate()}
+              disabled={!connectCompanyId || connecting}
+              onClick={() => connect()}
             >
               <Link2 size={12} className="mr-1" /> Conectar
             </Button>
@@ -476,6 +650,18 @@ export default function AdminFunds() {
           </p>
         </div>
       </FormDialog>
+
+      {overrideTarget && editing && (
+        <ConnectAnywayDialog
+          companyName={overrideTarget.companyName}
+          fundName={editing.name}
+          cause={connectionFailureMessage(overrideTarget.failure, "admin")}
+          busy={connecting}
+          error={overrideError}
+          onClose={() => setOverrideTarget(null)}
+          onConfirm={(reason) => connect(reason)}
+        />
+      )}
 
       <ConfirmationDialog
         open={!!disconnectTarget}
@@ -498,7 +684,7 @@ export default function AdminFunds() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="Esta acción no se puede deshacer. Los inversores asociados quedarán sin fondo asignado, pero no se eliminan."
+        description="El fondo queda inactivo: sus datos se conservan y lo podés reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}

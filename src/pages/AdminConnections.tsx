@@ -14,7 +14,18 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTablePage } from "@/hooks/useTablePage";
 import { handleGatewayError } from "@/lib/adminGateway";
-import { LIST_ALL_CONNECTIONS_URL, DECIDE_CONNECTION_URL, type AdminConnection, type ConnectionStatus } from "@/lib/connections";
+import {
+  LIST_ALL_CONNECTIONS_URL,
+  DECIDE_CONNECTION_URL,
+  connectionFailureMessage,
+  isCapReached,
+  readConnectionFailure,
+  type AdminConnection,
+  type ConnectionFailure,
+  type ConnectionStatus,
+} from "@/lib/connections";
+import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
+import { redirectToLogin } from "@/lib/navigation";
 import {
   Select,
   SelectContent,
@@ -34,6 +45,7 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
   rejected: "Rechazada",
   cancelled: "Cancelada",
   disconnected: "Desconectada",
+  expired: "Invitación vencida",
 };
 const STATUS_BADGE: Record<ConnectionStatus, "default" | "secondary" | "destructive" | "success"> = {
   pending: "secondary",
@@ -41,6 +53,7 @@ const STATUS_BADGE: Record<ConnectionStatus, "default" | "secondary" | "destruct
   rejected: "destructive",
   cancelled: "secondary",
   disconnected: "secondary",
+  expired: "secondary",
 };
 
 function daysAgo(iso: string): number {
@@ -50,7 +63,7 @@ function daysAgo(iso: string): number {
 export default function AdminConnections() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected", "expired"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data: connections = [], isLoading } = useQuery({
@@ -66,20 +79,47 @@ export default function AdminConnections() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-all-connections"] });
 
-  const decide = async (connection_id: string, decision: "approve" | "reject" | "disconnect", successMsg: string) => {
+  // "Conectar igual": cuando el fondo no tiene cupo el servidor responde 409 y el admin puede sobrescribir con motivo.
+  const [override, setOverride] = useState<{ connection: AdminConnection; failure: ConnectionFailure } | null>(null);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+
+  const decide = async (
+    connection_id: string,
+    decision: "approve" | "reject" | "disconnect",
+    successMsg: string,
+    opts?: { reason?: string; connection?: AdminConnection },
+  ) => {
     setBusyId(connection_id);
     try {
       const res = await fetch(DECIDE_CONNECTION_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ connection_id, decision }),
+        body: JSON.stringify({ connection_id, decision, ...(opts?.reason ? { override_cap: true, reason: opts.reason } : {}) }),
       });
-      if (await handleGatewayError(res)) return;
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) {
+        const failure = await readConnectionFailure(res);
+        if (isCapReached(failure) && decision === "approve" && opts?.connection && !opts.reason) {
+          setOverrideError(null);
+          setOverride({ connection: opts.connection, failure });
+          return;
+        }
+        const message = connectionFailureMessage(failure, "admin");
+        if (opts?.reason) setOverrideError(message);
+        else toast.error(message);
+        return;
+      }
       toast.success(successMsg);
+      setOverride(null);
       invalidate();
     } catch {
-      toast.error("No se pudo procesar la conexión");
+      const message = "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.";
+      if (opts?.reason) setOverrideError(message);
+      else toast.error(message);
     } finally {
       setBusyId(null);
     }
@@ -119,6 +159,7 @@ export default function AdminConnections() {
                 <SelectItem value="rejected">Rechazadas</SelectItem>
                 <SelectItem value="cancelled">Canceladas</SelectItem>
                 <SelectItem value="disconnected">Desconectadas</SelectItem>
+                <SelectItem value="expired">Invitaciones vencidas</SelectItem>
               </SelectContent>
             </Select>
           }
@@ -169,7 +210,7 @@ export default function AdminConnections() {
                 cell: (c) =>
                   c.status === "pending" ? (
                     <>
-                      <Button size="sm" variant="outline" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "approve", "Conexión aprobada")}>
+                      <Button size="sm" variant="outline" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "approve", "Conexión aprobada", { connection: c })}>
                         Aprobar
                       </Button>
                       <Button size="sm" variant="ghost" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}>
@@ -204,6 +245,18 @@ export default function AdminConnections() {
           />
         )}
       </div>
+
+      {override && (
+        <ConnectAnywayDialog
+          companyName={override.connection.company_name}
+          fundName={override.connection.fund_name}
+          cause={connectionFailureMessage(override.failure, "admin")}
+          busy={busyId === override.connection.connection_id}
+          error={overrideError}
+          onClose={() => setOverride(null)}
+          onConfirm={(reason) => decide(override.connection.connection_id, "approve", "Conexión aprobada por encima del tope.", { reason, connection: override.connection })}
+        />
+      )}
     </AppLayout>
   );
 }

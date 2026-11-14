@@ -15,18 +15,32 @@ const acme: Entry = { company_id: "c1", company_name: "Acme", sources: ["manual_
 let listSources: () => Response;
 let assign: (body: unknown) => Response;
 let assignBodies: unknown[];
+let managePlans: (url: string) => Response;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
   vi.clearAllMocks();
   assignBodies = [];
+  managePlans = () =>
+    json({
+      companies: [
+        {
+          company_id: "c1", name: "Acme", is_active: true, missing_plan: false,
+          effective: { tier: "premium", state: "active", payer_type: "granted", payer_fund_id: null, valid_until: "2027-01-31" },
+          sources: [{ source_id: "s1", plan: "premium", payer_type: "granted", payer_fund_id: null, valid_until: "2027-01-31", review_at: "2026-12-15", status: "active", reason: "Piloto acordado", created_by: "a", created_at: null }],
+        },
+      ],
+      next_cursor: null,
+    });
   listSources = () => json({ sources: [acme] });
   assign = () => json({ company_id: "c1", sources: [], changed: [] });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
     if (url.includes("list-companies")) return json({ companies: [{ company_id: "c1", name: "Acme", is_active: true }] });
     if (url.includes("list-report-status")) return json({ statuses: [] });
+    if (url.includes("manage-plans")) return managePlans(url);
+    if (url.includes("list-funds")) return json({ funds: [] });
     if (url.includes("list-sources")) return listSources();
     if (url.includes("assign-source")) {
       const body = JSON.parse(String(init?.body));
@@ -49,22 +63,46 @@ function renderPage() {
   );
 }
 const manualSwitch = () => screen.findByRole("switch", { name: /Carga manual \(incluida\)/ });
-const sheetSwitch = () => screen.findByRole("switch", { name: /Planillas con IA \(premium\)/ });
 
-describe("AdminFinancialData: el panel se lee como plan (M16)", () => {
-  it("usa las etiquetas del plan y la ayuda de Plan Premium", async () => {
+describe("AdminFinancialData: plan y datos", () => {
+  it("el interruptor de planillas premium ya no existe: el plan se gestiona desde manage-plans", async () => {
     renderPage();
     await manualSwitch();
-    expect(screen.getByText(/Plan Premium/)).toBeInTheDocument();
-    expect(screen.queryByText("Formulario manual")).not.toBeInTheDocument();
-    expect(screen.queryByText("Google Sheets")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /Planillas con IA/ })).not.toBeInTheDocument();
   });
 
-  it("el estado inicial sale de manual_form_enabled y sheet_enabled, no de sources", async () => {
-    listSources = () => json({ sources: [{ ...acme, sources: [], manual_form_enabled: true, sheet_enabled: true }] });
+  it("muestra el plan efectivo de cada empresa, con vigencia y cantidad de fuentes", async () => {
     renderPage();
-    expect(await manualSwitch()).toBeChecked();
-    expect(await sheetSwitch()).toBeChecked();
+    expect(await screen.findByText("Premium, vigente")).toBeInTheDocument();
+    expect(screen.getByText(/Hasta el 31 de enero de 2027 · 1 fuente/)).toBeInTheDocument();
+  });
+
+  it("si manage-plans falla avisa con Reintentar y no inventa un plan", async () => {
+    managePlans = () => json({}, 403);
+    renderPage();
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.some((a) => a.textContent?.includes("No pudimos cargar el plan efectivo de cada empresa"))).toBe(true);
+    expect(screen.queryByText("Premium, vigente")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Sin datos del plan").length).toBeGreaterThan(0);
+  });
+
+  it("'Gestionar plan' abre las fuentes de esa empresa con sus acciones", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Gestionar el plan de Acme" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("table", { name: "Fuentes del plan de Acme" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Piloto acordado")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Suspender la fuente Premium de Acme/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Conceder fuente/ })).toBeInTheDocument();
+  });
+
+  it("el interruptor de la carga manual manda solo set.manual_form", async () => {
+    assign = () => json({ company_id: "c1", sources: [], changed: [{ source: "manual_form", previous_is_active: true, is_active: false }] });
+    renderPage();
+    fireEvent.click(await manualSwitch());
+    await waitFor(() => expect(assignBodies).toEqual([{ company_id: "c1", set: { manual_form: false } }]));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(toast.success.mock.calls[0][0]).toMatch(/Plan actualizado/);
   });
 
   it("una empresa pausada se ve apagada en la carga manual", async () => {
@@ -73,30 +111,13 @@ describe("AdminFinancialData: el panel se lee como plan (M16)", () => {
     expect(await manualSwitch()).not.toBeChecked();
   });
 
-  it("el interruptor de planillas manda solo set.sheet y no toca la carga manual", async () => {
-    assign = () => json({ company_id: "c1", sources: ["manual_form", "sheet"], changed: [{ source: "sheet", previous_is_active: false, is_active: true }] });
-    renderPage();
-    fireEvent.click(await sheetSwitch());
-    await waitFor(() => expect(assignBodies).toEqual([{ company_id: "c1", set: { sheet: true } }]));
-    expect(assignBodies[0]).not.toHaveProperty("sources");
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(toast.success.mock.calls[0][0]).toMatch(/Plan actualizado/);
-  });
-
-  it("el interruptor de la carga manual manda solo set.manual_form", async () => {
-    assign = () => json({ company_id: "c1", sources: [], changed: [{ source: "manual_form", previous_is_active: true, is_active: false }] });
-    renderPage();
-    fireEvent.click(await manualSwitch());
-    await waitFor(() => expect(assignBodies).toEqual([{ company_id: "c1", set: { manual_form: false } }]));
-  });
-
   it("un error del servidor revierte el interruptor y lo explica, sin éxito", async () => {
     assign = () => json({ error: "boom" }, 500);
     renderPage();
-    const sw = await sheetSwitch();
+    const sw = await manualSwitch();
     fireEvent.click(sw);
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(sw).not.toBeChecked();
+    expect(sw).toBeChecked();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -105,34 +126,26 @@ describe("AdminFinancialData: el panel se lee como plan (M16)", () => {
       throw new Error("red");
     };
     renderPage();
-    const sw = await sheetSwitch();
+    const sw = await manualSwitch();
     fireEvent.click(sw);
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(sw).not.toBeChecked();
+    expect(sw).toBeChecked();
   });
 
   it("si changed viene vacío no dice Plan actualizado", async () => {
     assign = () => json({ company_id: "c1", sources: ["manual_form"], changed: [] });
     renderPage();
-    fireEvent.click(await sheetSwitch());
+    fireEvent.click(await manualSwitch());
     await waitFor(() => expect(assignBodies).toHaveLength(1));
     await waitFor(() => expect(toast.info).toHaveBeenCalled());
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("tras guardar vuelve a leer el estado del servidor", async () => {
-    assign = () => json({ company_id: "c1", sources: ["manual_form", "sheet"], changed: [{ source: "sheet", previous_is_active: false, is_active: true }] });
-    renderPage();
-    const sw = await sheetSwitch();
-    listSources = () => json({ sources: [{ ...acme, sheet_enabled: true }] });
-    fireEvent.click(sw);
-    await waitFor(() => expect(sw).toBeChecked());
-  });
-
   it("si list-sources falla muestra el error con Reintentar y no interruptores falsos", async () => {
     listSources = () => json({}, 500);
     renderPage();
-    const alert = await screen.findByRole("alert");
+    const alerts = await screen.findAllByRole("alert");
+    const alert = alerts.find((a) => a.textContent?.includes("el plan de cada empresa"))!;
     expect(within(alert).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     listSources = () => json({ sources: [acme] });

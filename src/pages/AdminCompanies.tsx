@@ -33,6 +33,12 @@ import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadingState } from "@/components/LoadingState";
+import { FormField } from "@/components/FormField";
+import { PlanSourceFields } from "@/components/admin/PlanSourceFields";
+import { useFundOptions } from "@/components/admin/CompanyPlanPanel";
+import { buildCompanyPlanField, emptySourceForm, validateSourceForm, type SourceFormState } from "@/lib/planForms";
+import { PLAN_LABELS, todayIso, type PlanTier } from "@/lib/plans";
+import { redirectToLogin } from "@/lib/navigation";
 
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 const MANAGE_COMPANIES_URL = `${API_BASE_URL}/manage-companies`;
@@ -102,6 +108,12 @@ export default function AdminCompanies() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  // Alta con elección de plan (D92.3, D95): Basic por defecto; Premium pide pagador, vigencia y motivo.
+  const [newPlan, setNewPlan] = useState<PlanTier>("basic");
+  const [planForm, setPlanForm] = useState<SourceFormState>({ ...emptySourceForm(), plan: "premium" });
+  const [createSubmitted, setCreateSubmitted] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const funds = useFundOptions(isAdmin && createOpen);
   const [editing, setEditing] = useState<Company | null>(null);
   const [editName, setEditName] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -163,7 +175,7 @@ export default function AdminCompanies() {
           })
         )
       );
-      toast.success(`${selected.size} empresa${selected.size === 1 ? "" : "s"} eliminada${selected.size === 1 ? "" : "s"}`);
+      toast.success(`${selected.size} empresa${selected.size === 1 ? "" : "s"} eliminada${selected.size === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
       setSelected(new Set());
       setConfirmBulkDelete(false);
       invalidateCompanies();
@@ -174,21 +186,48 @@ export default function AdminCompanies() {
     }
   };
 
+  const planErrors = newPlan === "premium" ? validateSourceForm({ ...planForm, plan: "premium" }, null) : {};
+  const resetCreate = () => {
+    setNewName("");
+    setNewPlan("basic");
+    setPlanForm({ ...emptySourceForm(), plan: "premium" });
+    setCreateSubmitted(false);
+    setCreateError(null);
+  };
+
   const createMutation = useMutation({
     mutationFn: async () => {
+      const body: Record<string, unknown> = { name: newName.trim() };
+      if (newPlan === "premium") body.plan = buildCompanyPlanField({ ...planForm, plan: "premium" });
       const res = await fetch(MANAGE_COMPANIES_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim() }),
+        body: JSON.stringify(body),
       });
-      if (await handleGatewayError(res)) throw new Error("create failed");
+      if (res.ok) return;
+      if (res.status === 401) {
+        redirectToLogin();
+        throw new Error("unauthorized");
+      }
+      const data = await res.json().catch(() => null);
+      // Si el plan no se pudo aplicar el servidor NO crea la empresa: se dice así, sin declarar éxito.
+      const detail = typeof data?.error === "string" && /\s/.test(data.error) ? ` ${data.error}` : "";
+      setCreateError(
+        res.status === 403
+          ? "Solo un admin puede crear empresas."
+          : `No pudimos crear la empresa.${detail || " Revisá los datos y probá de nuevo."}${newPlan === "premium" ? " No se creó ninguna empresa." : ""}`,
+      );
+      throw new Error("create failed");
     },
     onSuccess: () => {
-      toast.success("Empresa creada");
-      setNewName("");
+      toast.success(newPlan === "premium" ? "Empresa creada con plan Premium" : "Empresa creada con plan Basic");
+      resetCreate();
       setCreateOpen(false);
       invalidateCompanies();
+    },
+    onError: () => {
+      // El mensaje ya quedó en el diálogo.
     },
   });
 
@@ -234,7 +273,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Empresa eliminada");
+      toast.success("Empresa eliminada. Queda inactiva y la podés reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -244,7 +283,10 @@ export default function AdminCompanies() {
   const busy = createMutation.isPending || updateMutation.isPending || removeMutation.isPending;
 
   const create = () => {
+    setCreateError(null);
+    setCreateSubmitted(true);
     if (!newName.trim()) return toast.error("Nombre requerido");
+    if (Object.keys(planErrors).length > 0) return;
     createMutation.mutate();
   };
   const update = () => updateMutation.mutate();
@@ -378,15 +420,47 @@ export default function AdminCompanies() {
 
       <FormDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(o) => {
+          setCreateOpen(o);
+          if (!o) resetCreate();
+        }}
         title="Nueva empresa"
-        description="Se crea activa y sin usuarios asignados todavía."
+        description="Se crea activa y sin usuarios asignados todavía. Elegí con qué plan arranca: el plan queda aplicado antes de mandarle el link de acceso."
         onSubmit={create}
-        submitLabel="Crear"
+        submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
+        contentClassName="sm:max-w-lg"
       >
-        <Label className="text-xs">Nombre</Label>
-        <Input value={newName} onChange={(e) => setNewName(e.target.value)} className="mt-1" />
+        <FormField label="Nombre" htmlFor="new-company-name">
+          <Input id="new-company-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </FormField>
+        <FormField label="Plan inicial" htmlFor="new-company-plan" helpText="Basic es el plan por defecto y no pide más datos.">
+          <Select value={newPlan} onValueChange={(v: PlanTier) => setNewPlan(v)}>
+            <SelectTrigger id="new-company-plan" className="h-11"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="basic">{PLAN_LABELS.basic}</SelectItem>
+              <SelectItem value="premium">{PLAN_LABELS.premium}</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        {newPlan === "premium" && (
+          <PlanSourceFields
+            form={planForm}
+            set={(patch) => setPlanForm((f) => ({ ...f, ...patch }))}
+            errors={planErrors}
+            showErrors={createSubmitted}
+            funds={(funds.data ?? []).filter((f) => f.is_active)}
+            fundsFailed={funds.isError}
+            minDate={todayIso()}
+            hidePlanChoice
+            idPrefix="new-company"
+          />
+        )}
+        {createError && (
+          <p role="alert" className="text-sm text-destructive-dark">
+            {createError}
+          </p>
+        )}
       </FormDialog>
 
       <FormDialog
@@ -413,14 +487,14 @@ export default function AdminCompanies() {
         </div>
         <div className="flex items-center justify-between">
           <Label className="text-sm">{editing?.is_active ? "Activa" : "Reactivar"}</Label>
-          <Switch checked={editActive} onCheckedChange={setEditActive} />
+          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Empresa activa" : "Reactivar empresa"} />
         </div>
         <div className="flex items-center justify-between">
           <div>
             <Label className="text-sm">Cuenta demo</Label>
             <p className="text-xs text-muted-foreground">Para pruebas/demos — excluida de KPIs y actividad real.</p>
           </div>
-          <Switch checked={editDemo} onCheckedChange={setEditDemo} />
+          <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         </div>
       </FormDialog>
 
@@ -438,7 +512,7 @@ export default function AdminCompanies() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="Esta acción no se puede deshacer. Los usuarios asociados quedarán sin empresa asignada, pero no se eliminan."
+        description="La empresa queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la empresa (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
@@ -449,7 +523,7 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} empresa${selected.size === 1 ? "" : "s"}?`}
-        description="Esta acción no se puede deshacer. Los usuarios asociados quedarán sin empresa asignada, pero no se eliminan."
+        description="La empresa queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la empresa (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

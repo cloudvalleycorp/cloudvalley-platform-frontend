@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { Building2 } from "lucide-react";
+import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
 import { LoadingState } from "@/components/LoadingState";
 
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
@@ -114,6 +115,10 @@ export default function AdminFund() {
                       </p>
                     </div>
                   </div>
+                </SectionCard>
+
+                <SectionCard padding="sm">
+                  <FundPlanPanel fundId={fund.fund_id} fundName={fund.name} />
                 </SectionCard>
 
                 <SectionCard title={`Portfolio (${activePortfolio.length})`} padding="sm">

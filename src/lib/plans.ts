@@ -193,9 +193,8 @@ export async function fetchAllFundPlans(): Promise<{ items: AdminFundPlan[]; tru
   return { items, truncated: true };
 }
 
-export type PlanWriteResult =
-  | { ok: true; status: number; body: Record<string, unknown> }
-  | { ok: false; status: number; code: string | null; message: string };
+// Un solo tipo (sin unión discriminada): el proyecto compila sin strictNullChecks y ahí la unión no se acota.
+export type PlanWriteResult = { ok: boolean; status: number; body: Record<string, unknown>; code: string | null; message: string };
 
 /** Mensajes en español llano para los errores del panel del admin. Los códigos son los que confirma el backend. */
 const ADMIN_PLAN_ERRORS: Record<string, string> = {
@@ -231,10 +230,10 @@ export async function postManagePlans(payload: Record<string, unknown>): Promise
       body: JSON.stringify(payload),
     });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (res.ok) return { ok: true, status: res.status, body };
-    return { ok: false, status: res.status, code: typeof body?.code === "string" ? body.code : null, message: planAdminErrorMessage(res.status, body) };
+    if (res.ok) return { ok: true, status: res.status, body, code: null, message: "" };
+    return { ok: false, status: res.status, body, code: typeof body?.code === "string" ? body.code : null, message: planAdminErrorMessage(res.status, body) };
   } catch {
-    return { ok: false, status: 0, code: null, message: "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo." };
+    return { ok: false, status: 0, body: {}, code: null, message: "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo." };
   }
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminStartup from "@/pages/AdminStartup";
 import AdminFund from "@/pages/AdminFund";
 
@@ -14,6 +15,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(async (url: string) => {
     const u = String(url);
     if (u.includes("get-company-profile")) return { ok: true, status: 200, json: async () => ({ name: "Maritos", stage: "seed" }) };
+    if (u.includes("manage-plans")) return { ok: true, status: 200, json: async () => ({ companies: [], funds: [], next_cursor: null }) };
     if (u.includes("list-funds")) return { ok: true, status: 200, json: async () => ({ funds: [{ fund_id: "f1", name: "Fondo Uno", is_active: true, is_demo: false, created_at: null }] }) };
     return { ok: true, status: 200, json: async () => ({ connections: [], statuses: [], users: [] }) };
   });
@@ -24,9 +26,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("detalle de startup y de fondo del admin (A5)", () => {
   it("la startup no repite 'Accesos rápidos' ni 'Reenviar acceso' (viven en la barra lateral y en las listas)", async () => {
     render(
-      <MemoryRouter initialEntries={["/admin/startup/c1"]}>
-        <Routes><Route path="/admin/startup/:id" element={<AdminStartup />} /></Routes>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/admin/startup/c1"]}>
+          <Routes><Route path="/admin/startup/:id" element={<AdminStartup />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     await screen.findByText("Maritos");
     expect(screen.queryByText("Accesos rápidos")).toBeNull();
@@ -35,9 +39,11 @@ describe("detalle de startup y de fondo del admin (A5)", () => {
 
   it("el fondo tampoco", async () => {
     render(
-      <MemoryRouter initialEntries={["/admin/funds/f1"]}>
-        <Routes><Route path="/admin/funds/:id" element={<AdminFund />} /></Routes>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/admin/funds/f1"]}>
+          <Routes><Route path="/admin/funds/:id" element={<AdminFund />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     await screen.findByText("Fondo Uno");
     expect(screen.queryByText("Accesos rápidos")).toBeNull();
