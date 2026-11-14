@@ -13,6 +13,7 @@ vi.mock("@/hooks/useFinancialMetrics", () => ({
 vi.mock("@/hooks/useSheetsSources", () => ({ useSheetsSources: () => ({ accounts: [], connections: [], rawFields: [], loading: false }) }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({ useEvaluatedMetrics: () => ({ values: {}, loading: false }) }));
 vi.mock("@/hooks/useDashboardKpis", () => ({ useDashboardKpis: () => ({ kpiIds: [], loading: false, saving: false, saveKpis: vi.fn() }) }));
+vi.mock("@/components/dashboard/ReportViewsSection", () => ({ ReportViewsSection: () => null }));
 vi.mock("@/components/dashboard/CompanyHealthStrip", () => ({ CompanyHealthStrip: () => null }));
 vi.mock("@/components/dashboard/DataReadinessSection", () => ({ DataReadinessSection: () => null }));
 vi.mock("@/components/dashboard/ActionCenterSection", () => ({ ActionCenterSection: () => <div>centro de acción</div> }));

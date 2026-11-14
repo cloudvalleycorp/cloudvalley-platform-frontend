@@ -19,6 +19,7 @@ import { useDashboardKpis } from "@/hooks/useDashboardKpis";
 import type { RoadmapTask } from "@/lib/roadmap";
 
 import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
+import { ReportViewsSection } from "@/components/dashboard/ReportViewsSection";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
@@ -200,6 +201,8 @@ export default function Dashboard() {
               saving={kpisSaving}
               onChangeSelected={handleChangeKpis}
             />
+
+            {company_id && <ReportViewsSection />}
 
             <div className="grid lg:grid-cols-2 gap-6 items-start">
               {roadmap.error ? (

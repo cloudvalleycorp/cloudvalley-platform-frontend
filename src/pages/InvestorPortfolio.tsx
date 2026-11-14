@@ -309,7 +309,7 @@ function PortfolioCatalogView({
       />
 
       <p className="text-xs text-muted-foreground">
-        Valores de {periodName(periodString, new Date().getFullYear())}, el último mes completo. "Al día" significa que hay dato de ese mes.
+        Valores de {periodName(periodString, new Date().getFullYear())}, el último mes completo. "Al día" significa que hay dato de ese mes. El valor de cada requisito es el dato en vivo que la startup vinculó, y una métrica oculta por la startup no se muestra.
       </p>
 
       {loading ? (
@@ -347,11 +347,15 @@ function PortfolioCatalogView({
                       const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
                       const value = row?.values[periodString] ?? null;
                       const status = row?.compliance_status[periodString] ?? "unfulfilled";
+                      const hidden = status === "hidden";
                       return (
                         <div key={r.requirement_id} className="flex items-center justify-between gap-2 text-xs">
                           <span className="text-muted-foreground truncate">{r.name}</span>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="tabular-nums text-foreground">{formatRequirementValue(value, r)}</span>
+                            <span className="tabular-nums text-foreground">
+                              {hidden ? "No visible" : formatRequirementValue(value, r)}
+                            </span>
+                            {row?.live && !hidden && <span className="text-muted-foreground">en vivo</span>}
                             <ComplianceStatusPill status={status} />
                           </div>
                         </div>

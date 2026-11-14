@@ -146,3 +146,20 @@ export const RAW_INPUT_KEYS = [
   "customers",
   "cac",
 ] as const;
+
+// D96 F.3: resumen "enviado y visto" por fondo para el Dashboard del dueño o miembro de la startup. Sin personas del fondo.
+export const LIST_REPORT_VIEWS_SUMMARY_URL = `${API_BASE_URL}/list-report-views-summary`;
+
+export type ReportViewFund = {
+  fund_id: string;
+  fund_name: string;
+  connection_id: string;
+  version: number | null;
+  mode: ShareMode;
+  is_active: boolean;
+  shared_at: string | null;
+  first_viewed_at: string | null;
+  last_viewed_at: string | null;
+  opens: number;
+};
+export type ReportViewsSummary = { reports: { report_id: string; report_name: string; funds: ReportViewFund[] }[]; truncated: boolean };

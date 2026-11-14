@@ -117,7 +117,9 @@ export type ComplianceStatus =
   | "not_applicable"
   | "error"
   | "unfulfilled"
-  | "not_required_then";
+  | "not_required_then"
+  // D96: la startup vinculó la métrica pero la ocultó por privacidad; el valor viene null y no se muestra.
+  | "hidden";
 
 export type MetricRequirementCoverage = {
   requirement_id: string;
@@ -148,6 +150,8 @@ export type PortfolioDashboardRow = {
   metric_id: string | null;
   values: Record<string, number | null>; // período -> valor
   compliance_status: Record<string, ComplianceStatus>; // período -> estado
+  // D96 (aditivo): el valor de un requisito es el dato EN VIVO de la métrica vinculada, aunque el reporte compartido sea fijo.
+  live?: boolean;
 };
 
 export type PortfolioAggregateEntry = { sum?: number; count_with_data?: number; avg?: number; median?: number };
@@ -242,4 +246,5 @@ export const COMPLIANCE_STATUS_LABELS: Record<ComplianceStatus, string> = {
   error: "Error",
   unfulfilled: "Sin vincular",
   not_required_then: "Todavía no exigido",
+  hidden: "Oculta por la startup",
 };

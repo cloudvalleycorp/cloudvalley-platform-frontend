@@ -18,6 +18,7 @@ const STYLES: Record<ComplianceStatus, string> = {
   unfulfilled: "bg-muted text-muted-foreground",
   not_applicable: "bg-secondary text-secondary-foreground",
   not_required_then: "bg-muted text-muted-foreground",
+  hidden: "bg-muted text-muted-foreground",
 };
 
 export function ComplianceStatusPill({ status, className }: { status: ComplianceStatus; className?: string }) {
