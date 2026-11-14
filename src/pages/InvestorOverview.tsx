@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -10,6 +11,7 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { SectionCard } from "@/components/SectionCard";
+import { FundPlanCard } from "@/components/investor/FundPlanCard";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
@@ -33,7 +35,7 @@ export default function InvestorOverview() {
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return null;
+  if (!user) return <LoginRedirect />;
   // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
   if (role && role !== "investor") return <WrongRoleScreen />;
 
@@ -120,6 +122,8 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
           subtitle={`${filteredCompanies.length} empresa${filteredCompanies.length === 1 ? "" : "s"}`}
           action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
         />
+
+        <FundPlanCard />
 
         {companies.length === 0 ? (
           <EmptyState icon={Compass} title="Tu fondo todavía no tiene empresas conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />

@@ -91,14 +91,17 @@ export type ConnectionFailure = {
   code: string | null;
   /** Solo para el admin: cap_reached, fund_plan_missing o fund_plan_invalid. */
   detail: string | null;
+  /** Texto del servidor para un 400 de validación (frase en español). */
+  message: string | null;
 };
 
 export async function readConnectionFailure(res: Response): Promise<ConnectionFailure> {
-  const body = (await res.json().catch(() => null)) as { code?: unknown; detail?: unknown } | null;
+  const body = (await res.json().catch(() => null)) as { code?: unknown; detail?: unknown; error?: unknown } | null;
   return {
     status: res.status,
     code: typeof body?.code === "string" ? body.code : null,
     detail: typeof body?.detail === "string" ? body.detail : null,
+    message: res.status === 400 && typeof body?.error === "string" && /\s/.test(body.error.trim()) ? body.error : null,
   };
 }
 
@@ -127,6 +130,7 @@ export function isRetryableConnectionFailure(f: ConnectionFailure): boolean {
 
 export function connectionFailureMessage(f: ConnectionFailure, actor: ConnectionActor): string {
   const retry = isRetryableConnectionFailure(f);
+  if (f.message && !f.code) return f.message;
   if (actor === "startup") {
     // La startup recibe `invitation_unavailable` en lugar de tope y plan vencido. Si por algún motivo llegara otro código del
     // modelo comercial, no se explica: se muestra un texto genérico que no revela nada del fondo.

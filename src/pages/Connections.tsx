@@ -22,9 +22,15 @@ import {
   DECIDE_CONNECTION_URL,
   UPDATE_CONNECTION_URL,
   LIST_CONNECTION_TARGETS_URL,
+  STARTUP_PENDING_APPROVAL,
+  connectionFailureMessage,
+  isRetryableConnectionFailure,
+  readConnectionFailure,
   type Connection,
   type ConnectionTarget,
 } from "@/lib/connections";
+import { useFundConnectGate } from "@/lib/fundPlan";
+import { redirectToLogin } from "@/lib/navigation";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
 import { toast } from "sonner";
 import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, type LucideIcon } from "lucide-react";
@@ -156,6 +162,26 @@ export default function Connections() {
     return m;
   }, [connections]);
 
+  // Fondo sin cupo, con plan vencido o sin plan: aprobar e invitar se deshabilitan y la causa se lee en pantalla.
+  // El servidor igual rechaza con 409 `connection_limit_reached` o 403 `plan_expired`: esto solo explica por qué.
+  const gate = useFundConnectGate(isFundSide && !!fund_id);
+  const noSlotsCause = isFundSide ? gate.cause : null;
+
+  // Error de conexión según quién mira: la startup nunca ve tope ni plan del fondo; el fondo ve la causa formal.
+  const failWith = async (res: Response, retry?: () => void) => {
+    if (res.status === 401) {
+      redirectToLogin();
+      return;
+    }
+    const failure = await readConnectionFailure(res);
+    const message = connectionFailureMessage(failure, isFundSide ? "fund" : "startup");
+    toast.error(message, retry && isRetryableConnectionFailure(failure) ? { action: { label: "Reintentar", onClick: retry } } : undefined);
+    if (failure.code === "connection_state_changed" || failure.code === "invitation_unavailable" || failure.code === "connection_exists") {
+      setApproveTarget(null);
+      loadConnections();
+    }
+  };
+
   const [busyId, setBusyId] = useState<string | null>(null);
   const decide = async (connection_id: string, decision: "approve" | "reject" | "cancel" | "disconnect", successMsg: string) => {
     setBusyId(connection_id);
@@ -166,7 +192,10 @@ export default function Connections() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ connection_id, decision }),
       });
-      if (await handleMembershipError(res)) return;
+      if (!res.ok) {
+        await failWith(res, () => void decide(connection_id, decision, successMsg));
+        return;
+      }
       toast.success(successMsg);
       setDisconnectTarget(null);
       setApproveTarget(null);
@@ -268,8 +297,11 @@ export default function Connections() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target_id: applyingTo.id, message: message.trim() || undefined }),
       });
-      if (await handleMembershipError(res)) return;
-      toast.success(`Solicitud enviada a ${applyingTo.name}`);
+      if (!res.ok) {
+        await failWith(res, () => void submitRequest());
+        return;
+      }
+      toast.success(isFundSide ? `Invitación enviada a ${applyingTo.name}` : `Solicitud enviada a ${applyingTo.name}`);
       setApplyingTo(null);
       setMessage("");
       setBrowseOpen(false);
@@ -325,12 +357,18 @@ export default function Connections() {
           subtitle={`Conexiones institucionales con ${counterpartWords.noun}s.`}
           action={
             is_owner && (
-              <Button onClick={() => setBrowseOpen(true)}>
+              <Button onClick={() => setBrowseOpen(true)} disabled={!!noSlotsCause} aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}>
                 <Plus size={14} className="mr-1" /> Solicitar conexión
               </Button>
             )
           }
         />
+
+        {noSlotsCause && (
+          <p id="no-slots-cause" role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+            {noSlotsCause} Las solicitudes recibidas quedan pendientes hasta que haya cupo.
+          </p>
+        )}
 
         {loadingConnections ? (
           <LoadingState />
@@ -367,7 +405,8 @@ export default function Connections() {
                           </Button>
                           <Button
                             size="sm"
-                            disabled={busyId === c.connection_id}
+                            disabled={busyId === c.connection_id || !!noSlotsCause}
+                            aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
                             onClick={() => setApproveTarget(c)}
                           >
                             Aprobar
@@ -394,7 +433,8 @@ export default function Connections() {
                           <div className="font-medium truncate">{c.counterpart_name}</div>
                           <CounterpartLinks connection={c} />
                           <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                            <Clock size={11} strokeWidth={1.5} /> Pendiente · {new Date(c.created_at).toLocaleDateString("es-AR")}
+                            <Clock size={11} strokeWidth={1.5} />{" "}
+                            {isFundSide ? "Pendiente de aprobación de la startup" : STARTUP_PENDING_APPROVAL} · {new Date(c.created_at).toLocaleDateString("es-AR")}
                           </div>
                         </div>
                       </div>
@@ -428,7 +468,7 @@ export default function Connections() {
                       ? `Solicitá una conexión para empezar a compartir información con ${counterpartWords.a} ${counterpartWords.noun}.`
                       : undefined
                   }
-                  action={is_owner ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) } : undefined}
+                  action={is_owner && !noSlotsCause ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) } : undefined}
                   className="p-8"
                 />
               ) : (
@@ -536,6 +576,7 @@ export default function Connections() {
                       size="sm"
                       variant="outline"
                       className="shrink-0"
+                      disabled={!!noSlotsCause}
                       onClick={() => {
                         setApplyingTo(t);
                         setMessage("");
