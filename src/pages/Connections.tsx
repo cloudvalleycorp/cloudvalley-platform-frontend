@@ -1,7 +1,7 @@
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -33,7 +33,10 @@ import { useFundConnectGate } from "@/lib/fundPlan";
 import { redirectToLogin } from "@/lib/navigation";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
 import { toast } from "sonner";
-import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, type LucideIcon } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { FundProfilePanel, type FundTaskSummary } from "@/components/connections/FundProfilePanel";
+import { useRoadmap } from "@/hooks/useRoadmap";
+import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, ChevronDown, type LucideIcon } from "lucide-react";
 
 // Logo + vertical/website/LinkedIn de la contraparte — bonus que backend
 // entregó junto al paquete de logos de fondo/portfolio (2026-09-19), sin
@@ -86,6 +89,13 @@ export function CounterpartLinks({ connection }: { connection: Connection }) {
     </div>
   );
 }
+
+const HISTORY_STATUS_LABEL: Partial<Record<Connection["status"], string>> = {
+  disconnected: "Desconectada",
+  rejected: "Rechazada",
+  cancelled: "Cancelada",
+  expired: "Invitación vencida",
+};
 
 export default function Connections() {
   const { user, loading, role, isAdmin, company_id, fund_id, email, is_owner } = useAuth();
@@ -154,6 +164,14 @@ export default function Connections() {
     [connections]
   );
   const active = useMemo(() => connections.filter((c) => c.status === "connected"), [connections]);
+  // Historial (F.5, D96): conexiones que ya no están vivas, con su estado y fecha. Aparte y colapsado.
+  const history = useMemo(
+    () =>
+      connections
+        .filter((c) => c.status === "disconnected" || c.status === "rejected" || c.status === "cancelled" || c.status === "expired")
+        .sort((a, b) => (b.responded_at ?? b.created_at).localeCompare(a.responded_at ?? a.created_at)),
+    [connections],
+  );
   const relatedStatus = useMemo(() => {
     const m = new Map<string, "pending" | "connected">();
     for (const c of connections) {
@@ -181,6 +199,45 @@ export default function Connections() {
       loadConnections();
     }
   };
+
+  // Perfil del fondo (F.2): enlace profundo `?panel=fondo-<id del fondo>`.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const panelParam = searchParams.get("panel");
+  const openFundId = !isFundSide && panelParam?.startsWith("fondo-") ? panelParam.slice("fondo-".length) : null;
+  const openFundConnection = openFundId ? active.find((c) => c.counterpart_id === openFundId) ?? null : null;
+  const setFundPanel = (fundId: string | null) =>
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (fundId) p.set("panel", `fondo-${fundId}`);
+        else p.delete("panel");
+        return p;
+      },
+      { replace: !fundId },
+    );
+  // Si el enlace apunta a un fondo sin conexión viva no se abre nada en silencio: se avisa y se limpia.
+  useEffect(() => {
+    if (openFundId && !loadingConnections && !openFundConnection) {
+      toast.info("No encontramos una conexión activa con ese fondo.");
+      setFundPanel(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openFundId, loadingConnections, openFundConnection]);
+
+  // Tareas que cada fondo le pidió a la startup (el Roadmap ya las trae con fund_id).
+  const roadmap = useRoadmap(!isFundSide ? company_id ?? null : null);
+  const tasksByFund = useMemo(() => {
+    const m = new Map<string, FundTaskSummary>();
+    for (const t of roadmap.tasks) {
+      if (t.scope !== "fund" || !t.fund_id) continue;
+      const cur = m.get(t.fund_id) ?? { requested: 0, pending: 0, done: 0 };
+      cur.requested += 1;
+      if (t.status === "done") cur.done += 1;
+      else cur.pending += 1;
+      m.set(t.fund_id, cur);
+    }
+    return m;
+  }, [roadmap.tasks]);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const decide = async (connection_id: string, decision: "approve" | "reject" | "cancel" | "disconnect", successMsg: string) => {
@@ -478,7 +535,16 @@ export default function Connections() {
                       <div className="flex items-center gap-3 min-w-0">
                         <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
                         <div className="min-w-0">
-                          <div className="font-medium truncate">{c.counterpart_name}</div>
+                          <div className="font-medium truncate">
+                            {isFundSide ? (
+                              // F.5: la tarjeta lleva a la ficha de la startup.
+                              <Link to={`/companies/${c.counterpart_id}`} className="hover:underline">
+                                {c.counterpart_name}
+                              </Link>
+                            ) : (
+                              c.counterpart_name
+                            )}
+                          </div>
                           <CounterpartLinks connection={c} />
                           <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
                             <Check size={11} strokeWidth={1.5} /> Conectado
@@ -497,6 +563,17 @@ export default function Connections() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {isFundSide ? (
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to={`/companies/${c.counterpart_id}`} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
+                              Ver ficha
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setFundPanel(c.counterpart_id)} aria-label={`Ver el perfil de ${c.counterpart_name}`}>
+                            Ver perfil
+                          </Button>
+                        )}
                         {is_owner && isFundSide && (
                           <Button size="sm" variant="ghost" onClick={() => openBatchEdit(c)}>
                             <Pencil size={12} className="mr-1" /> Cohorte
@@ -518,9 +595,42 @@ export default function Connections() {
                 </div>
               )}
             </section>
+
+            {history.length > 0 && (
+              <Collapsible asChild>
+                <section>
+                  <CollapsibleTrigger className="group flex min-h-11 items-center gap-1.5 text-xs font-medium text-foreground uppercase tracking-wide">
+                    <ChevronDown size={14} className="transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+                    Historial de conexiones ({history.length})
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <ul className="space-y-2 mt-2" aria-label="Historial de conexiones">
+                      {history.map((c) => (
+                        <li key={c.connection_id} className="border border-border rounded-lg p-3 bg-card flex items-center justify-between gap-3">
+                          <span className="font-medium truncate min-w-0">{c.counterpart_name}</span>
+                          <span className="text-xs text-muted-foreground shrink-0">
+                            {HISTORY_STATUS_LABEL[c.status]} · {new Date(c.responded_at ?? c.created_at).toLocaleDateString("es-AR")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CollapsibleContent>
+                </section>
+              </Collapsible>
+            )}
           </>
         )}
       </div>
+
+      {openFundConnection && (
+        <FundProfilePanel
+          connection={openFundConnection}
+          sharedReports={is_owner ? reportNamesByConnection[openFundConnection.connection_id] ?? [] : null}
+          tasks={roadmap.loading ? null : tasksByFund.get(openFundConnection.counterpart_id) ?? { requested: 0, pending: 0, done: 0 }}
+          tasksFailed={roadmap.error}
+          onClose={() => setFundPanel(null)}
+        />
+      )}
 
       <FormDialog
         open={browseOpen}
@@ -616,17 +726,18 @@ export default function Connections() {
         description={
           isFundSide ? (
             <>
-              Al aprobar, vas a poder ver las métricas y documentos que{" "}
-              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> marque como
-              públicos. Todavía no hay ninguna pantalla para verlos, pero la conexión ya queda habilitada para
-              cuando esté disponible.
+              Al aprobar, vas a ver lo que{" "}
+              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> publique y te comparta:
+              sus reportes compartidos, los documentos del Data Room que te comparta y el valor de las métricas que vincule
+              a los requisitos de tu fondo. Podés desconectarla cuando quieras.
             </>
           ) : (
             <>
               Al aprobar,{" "}
-              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> va a poder
-              ver las métricas y documentos que marques como públicos. Todavía no hay ninguna pantalla para que
-              los vean, pero la conexión ya queda habilitada para cuando esté disponible.
+              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> va a ver los reportes y
+              documentos que le compartas, y el valor en vivo de las métricas que vincules a sus requisitos, de todos los
+              períodos, hasta que las desvincules. Una métrica oculta por privacidad no se le muestra mientras esté oculta.
+              Podés desconectarlo cuando quieras.
             </>
           )
         }
