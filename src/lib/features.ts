@@ -4,7 +4,7 @@ import { LIST_GOOGLE_ACCOUNTS_URL } from "@/lib/sheetsIntegration";
 // Premium (D56, D62, D71): lo que lee planillas y archivos. El servidor decide: responde 403 con
 // code "ai_feature_locked" (la empresa no tiene el plan) o 503 con "feature_check_failed" (no pudo verificarlo,
 // se puede reintentar y NO significa que no sea premium).
-export const PREMIUM_LOCKED_MESSAGE = "Esta función es premium. Hablá con el equipo de soporte para subir de plan.";
+export const PREMIUM_LOCKED_MESSAGE = "Esta función es premium y se activa con el equipo de CloudValley.";
 export const AI_FEATURE_LOCKED = "ai_feature_locked";
 export const FEATURE_CHECK_FAILED = "feature_check_failed";
 

@@ -13,6 +13,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/data-room/, "Data Room"],
   [/^\/settings|^\/account/, "Ajustes"],
   [/^\/conexiones/, "Conexiones"],
+  [/^\/plan/, "Tu plan"],
   [/^\/admin\/startup/, "Admin: startup"],
   [/^\/admin\/companies/, "Admin: empresas"],
   [/^\/admin\/users/, "Admin: usuarios"],

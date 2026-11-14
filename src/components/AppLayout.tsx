@@ -9,7 +9,7 @@ import { AppSidebar } from "./AppSidebar";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteProfileScreen } from "@/components/CompleteProfileScreen";
-import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, Building2 } from "lucide-react";
+import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, Building2, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -292,6 +292,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <span className="hidden sm:inline">Asistente</span>
                 </Button>
               )}
+              {role === "user" && (
+                <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex text-foreground">
+                  <Link to="/plan">Tu plan</Link>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -333,6 +338,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {role === "user" && (
+                    <DropdownMenuItem onClick={() => navigate("/plan")} className="min-h-11 md:hidden">
+                      <BadgeCheck size={14} strokeWidth={1.5} className="mr-2" />
+                      Tu plan
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={() => navigate("/settings")}>
                     <SettingsIcon size={14} strokeWidth={1.5} className="mr-2" />
                     Configuración

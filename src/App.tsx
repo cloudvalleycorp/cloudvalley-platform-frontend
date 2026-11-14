@@ -16,6 +16,7 @@ import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Account from "./pages/Account";
 import Connections from "./pages/Connections";
+import Plan from "./pages/Plan";
 import NotFound from "./pages/NotFound";
 
 // Role-gated route groups — lazy-loaded so an admin never downloads the
@@ -79,6 +80,7 @@ const App = () => (
             <Route path="/data-room" element={<DataRoom />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/account" element={<Account />} />
+            <Route path="/plan" element={<Plan />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/startup/:id" element={<AdminStartup />} />
             <Route path="/admin/companies" element={<AdminCompanies />} />

@@ -1,0 +1,264 @@
+import { useQuery } from "@tanstack/react-query";
+import { API_BASE_URL } from "@/lib/apiConfig";
+import { HttpError, retryUnlessClientError } from "@/lib/loadError";
+
+// Modelo comercial, etapa 1 (D89 a D95). Contrato del backend: `task-etapa1-backend-report.md`.
+// El plan se lee del servidor; ninguna pantalla lo deduce ni lo guarda por su cuenta.
+
+export const GET_PLAN_URL = `${API_BASE_URL}/get-plan`;
+export const MANAGE_PLANS_URL = `${API_BASE_URL}/manage-plans`;
+
+/** Dirección del equipo (D93.4). Constante del frontend, sin variable de entorno. */
+export const PLAN_CONTACT_EMAIL = "team@cloudvalley.vc";
+
+export type PlanTier = "basic" | "premium";
+export type PlanPayer = "none" | "startup" | "fund" | "granted";
+export type PlanState = "active" | "expiring" | "expired" | "check_failed";
+
+/** Respuesta de `get-plan` para una startup (dueño o miembro). */
+export type MyPlan = {
+  tier: PlanTier | null;
+  sheets_ai: boolean;
+  payer: PlanPayer | null;
+  payer_fund_name: string | null;
+  valid_until: string | null;
+  state: PlanState;
+  can_manage: boolean;
+};
+
+export type FundPlanState = PlanState | "not_configured";
+
+/** Respuesta de `get-plan` para un fondo (dueño o miembro). Nunca trae datos de startups. */
+export type MyFundPlan = {
+  plan: PlanTier | null;
+  plan_valid_until: string | null;
+  state: FundPlanState;
+  connection_cap: number | null;
+  connected_count: number | null;
+  reserved_invites_count: number | null;
+  occupied: number | null;
+  available: number | null;
+  can_manage: boolean;
+};
+
+export type GetPlanResponse = { plan?: MyPlan; fund_plan?: MyFundPlan };
+
+export async function fetchMyPlan(): Promise<GetPlanResponse> {
+  const res = await fetch(GET_PLAN_URL, { credentials: "include" });
+  if (!res.ok) throw new HttpError(res.status);
+  return (await res.json()) as GetPlanResponse;
+}
+
+/** Plan de la startup (o del fondo) de la sesión. Solo se pide cuando el rol corresponde. */
+export function useMyPlanQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: ["my-plan"],
+    queryFn: fetchMyPlan,
+    enabled,
+    staleTime: 30_000,
+    retry: retryUnlessClientError,
+  });
+}
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-10-03" -> "3 de octubre de 2026". Se arma con las partes de la fecha: no depende del huso del navegador. */
+export function formatPlanDate(iso: string | null | undefined): string | null {
+  const m = typeof iso === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  if (!m) return null;
+  const month = MONTHS[Number(m[2]) - 1];
+  if (!month) return null;
+  return `${Number(m[3])} de ${month} de ${m[1]}`;
+}
+
+export function planContactMailto(subject: string): string {
+  return `mailto:${PLAN_CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}`;
+}
+
+export function startupPlanSubject(companyName: string | null | undefined): string {
+  return `Tu plan: ${companyName?.trim() || "mi startup"}`;
+}
+
+// ---------------------------------------------------------------------------
+// Panel del admin (`manage-plans`, solo admin)
+// ---------------------------------------------------------------------------
+
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
+export const MAX_CONNECTION_CAP = 10000;
+
+export type SourceStatus = "active" | "suspended";
+
+export type PlanSource = {
+  source_id: string;
+  plan: PlanTier;
+  payer_type: PlanPayer;
+  payer_fund_id: string | null;
+  valid_until: string | null;
+  review_at: string | null;
+  status: SourceStatus;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string | null;
+};
+
+export type EffectivePlan = {
+  tier: PlanTier | null;
+  state: PlanState | null;
+  payer_type: PlanPayer | null;
+  payer_fund_id: string | null;
+  valid_until: string | null;
+};
+
+export type AdminCompanyPlan = {
+  company_id: string;
+  name: string;
+  is_active: boolean;
+  effective: EffectivePlan | null;
+  sources: PlanSource[];
+  missing_plan: boolean;
+};
+
+export type AdminFundPlanData = {
+  plan: PlanTier | null;
+  connection_cap: number | null;
+  connected_count: number;
+  reserved_invites_count: number;
+  occupied: number;
+  available: number;
+  plan_valid_until: string | null;
+};
+
+export type AdminFundPlan = {
+  fund_id: string;
+  name: string;
+  is_active: boolean;
+  fund_plan: AdminFundPlanData | null;
+  missing_plan: boolean;
+};
+
+type ListPage<T> = { items: T[]; nextCursor: string | null };
+
+async function getManagePlans(params: Record<string, string>): Promise<Record<string, unknown>> {
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(`${MANAGE_PLANS_URL}?${qs}`, { credentials: "include" });
+  if (!res.ok) throw new HttpError(res.status);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export async function fetchCompanyPlans(opts: { companyId?: string; after?: string | null; limit?: number } = {}): Promise<ListPage<AdminCompanyPlan>> {
+  const params: Record<string, string> = { entity: "companies", limit: String(opts.limit ?? 200) };
+  if (opts.companyId) params.company_id = opts.companyId;
+  if (opts.after) params.after = opts.after;
+  const data = await getManagePlans(params);
+  return {
+    items: Array.isArray(data.companies) ? (data.companies as AdminCompanyPlan[]) : [],
+    nextCursor: typeof data.next_cursor === "string" && data.next_cursor ? data.next_cursor : null,
+  };
+}
+
+export async function fetchFundPlans(opts: { fundId?: string; after?: string | null; limit?: number } = {}): Promise<ListPage<AdminFundPlan>> {
+  const params: Record<string, string> = { entity: "funds", limit: String(opts.limit ?? 200) };
+  if (opts.fundId) params.fund_id = opts.fundId;
+  if (opts.after) params.after = opts.after;
+  const data = await getManagePlans(params);
+  return {
+    items: Array.isArray(data.funds) ? (data.funds as AdminFundPlan[]) : [],
+    nextCursor: typeof data.next_cursor === "string" && data.next_cursor ? data.next_cursor : null,
+  };
+}
+
+/** Todas las páginas (tope de seguridad de 10 páginas de 200). `truncated` avisa si quedó algo sin leer. */
+export async function fetchAllCompanyPlans(): Promise<{ items: AdminCompanyPlan[]; truncated: boolean }> {
+  const items: AdminCompanyPlan[] = [];
+  let after: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const page: ListPage<AdminCompanyPlan> = await fetchCompanyPlans({ after });
+    items.push(...page.items);
+    if (!page.nextCursor) return { items, truncated: false };
+    after = page.nextCursor;
+  }
+  return { items, truncated: true };
+}
+
+export async function fetchAllFundPlans(): Promise<{ items: AdminFundPlan[]; truncated: boolean }> {
+  const items: AdminFundPlan[] = [];
+  let after: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const page: ListPage<AdminFundPlan> = await fetchFundPlans({ after });
+    items.push(...page.items);
+    if (!page.nextCursor) return { items, truncated: false };
+    after = page.nextCursor;
+  }
+  return { items, truncated: true };
+}
+
+export type PlanWriteResult =
+  | { ok: true; status: number; body: Record<string, unknown> }
+  | { ok: false; status: number; code: string | null; message: string };
+
+/** Mensajes en español llano para los errores del panel del admin. Los códigos son los que confirma el backend. */
+const ADMIN_PLAN_ERRORS: Record<string, string> = {
+  admin_is_member: "No podés modificar el plan de una empresa de la que sos miembro. Pedile a otro admin.",
+  reason_required: `El motivo es obligatorio y tiene que tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`,
+  unknown_fields: "El pedido trae un dato que el servidor no reconoce. Recargá la pantalla y probá de nuevo.",
+  company_not_found: "La empresa ya no existe. Recargá la lista.",
+  fund_not_found: "El fondo no existe o está inactivo. Recargá la lista.",
+  source_not_found: "Esa fuente ya no existe. Recargá la pantalla para ver el estado actual.",
+  too_many_sources: "La empresa llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
+  temporarily_unavailable: "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.",
+  plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
+};
+
+export function planAdminErrorMessage(status: number, body: unknown): string {
+  const b = body as { code?: unknown; error?: unknown } | null | undefined;
+  const code = typeof b?.code === "string" ? b.code : null;
+  if (code && ADMIN_PLAN_ERRORS[code]) return ADMIN_PLAN_ERRORS[code];
+  if (status === 401) return "Tu sesión venció. Ingresá de nuevo para seguir.";
+  if (status === 403) return "Solo un admin puede cambiar planes.";
+  if (status === 503) return ADMIN_PLAN_ERRORS.temporarily_unavailable;
+  // `validation_error`: el servidor explica el motivo en `error` y es una frase en español.
+  if (typeof b?.error === "string" && /\s/.test(b.error.trim())) return b.error;
+  return "No pudimos guardar el cambio. Revisá los datos y probá de nuevo.";
+}
+
+export async function postManagePlans(payload: Record<string, unknown>): Promise<PlanWriteResult> {
+  try {
+    const res = await fetch(MANAGE_PLANS_URL, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (res.ok) return { ok: true, status: res.status, body };
+    return { ok: false, status: res.status, code: typeof body?.code === "string" ? body.code : null, message: planAdminErrorMessage(res.status, body) };
+  } catch {
+    return { ok: false, status: 0, code: null, message: "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo." };
+  }
+}
+
+export function isValidReason(reason: string): boolean {
+  const n = reason.trim().length;
+  return n >= REASON_MIN && n <= REASON_MAX;
+}
+
+export const PLAN_LABELS: Record<PlanTier, string> = { basic: "Basic", premium: "Premium" };
+export const PAYER_LABELS: Record<PlanPayer, string> = {
+  none: "Sin pagador",
+  startup: "La startup",
+  fund: "Un fondo",
+  granted: "Acceso liberado",
+};
+export const PLAN_STATE_LABELS: Record<PlanState, string> = {
+  active: "Vigente",
+  expiring: "Por vencer",
+  expired: "Vencido",
+  check_failed: "Sin verificar",
+};
+
+/** Fecha de hoy en formato YYYY-MM-DD (para el mínimo de los selectores de vigencia). */
+export function todayIso(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
