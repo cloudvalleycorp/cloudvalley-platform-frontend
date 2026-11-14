@@ -151,12 +151,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer acá."
           />
         ) : mandatory.length === 0 ? (
-          <EmptyState
-            icon={SlidersHorizontal}
-            title="Todavía no marcaste ninguna métrica como obligatoria."
-            description="Definí qué necesitás medir de tu portfolio — cada startup decide después cómo lo calcula con sus propios datos."
-            action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos") }}
-          />
+          <PortfolioWithoutRequirements companies={filteredCompanies} />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Building2}
@@ -192,6 +187,42 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         companies={companies}
       />
     </AppLayout>
+  );
+}
+
+// Sin métricas obligatorias el fondo igual ve a sus empresas conectadas: el estado explica por qué no hay valores
+// y qué hacer. Los valores aparecen cuando define un requisito (A-03).
+export function PortfolioWithoutRequirements({ companies }: { companies: PortfolioCompany[] }) {
+  const navigate = useNavigate();
+  return (
+    <div className="space-y-4">
+      <EmptyState
+        icon={SlidersHorizontal}
+        title="Todavía no hay métricas obligatorias definidas."
+        description="Abajo ves las empresas conectadas. Definí qué necesitás medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
+        action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos"), className: "min-h-11" }}
+        bordered
+      />
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Empresas conectadas">
+        {companies.map((c) => (
+          <li key={c.id}>
+            <Link
+              to={`/companies/${c.id}`}
+              className="border border-border rounded-lg bg-card p-3.5 flex items-center gap-2.5 min-h-11 hover:border-foreground/30 transition-colors"
+            >
+              <Avatar className="h-8 w-8 shrink-0">
+                <AvatarImage src={c.logo_url ?? undefined} alt="" />
+                <AvatarFallback className="text-xs font-medium">{c.name.trim().slice(0, 2).toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground truncate">{c.name}</span>
+                <span className="block text-xs text-muted-foreground">Conectada. Sin métricas obligatorias para medir.</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

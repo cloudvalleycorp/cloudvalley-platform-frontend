@@ -4,6 +4,7 @@ import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
+import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
 
 const COOLDOWN_SECONDS = 60;
@@ -17,6 +18,7 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   // El destino viaja en ?next=; se recuerda hasta que el enlace mágico vuelva a la app (Index lo consume).
   useEffect(() => {
@@ -34,14 +36,18 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || cooldown > 0) return;
+    if (cooldown > 0) return;
+    if (!isValidEmailFormat(email)) {
+      setEmailError(EMAIL_FORMAT_MESSAGE);
+      return;
+    }
     setSubmitting(true);
     try {
       await fetch(REQUEST_MAGIC_LINK_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
     } catch {
       // Intencional: no diferenciar errores del backend al usuario.
@@ -82,16 +88,27 @@ export default function Login() {
             </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} noValidate className="space-y-3">
             <Input
               type="email"
               placeholder="tu@email.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setEmailError(null);
+              }}
+              aria-label="Email"
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? "login-email-error" : undefined}
               required
               autoFocus
               className="h-11"
             />
+            {emailError && (
+              <p id="login-email-error" role="alert" className="text-xs text-destructive-dark">
+                {emailError}
+              </p>
+            )}
             <Button type="submit" disabled={submitting || cooldown > 0} className="w-full h-11">
               {submitting
                 ? "Enviando…"

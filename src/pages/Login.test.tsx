@@ -1,0 +1,45 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import Login from "@/pages/Login";
+
+vi.mock("@/contexts/AuthContext", () => ({
+  REQUEST_MAGIC_LINK_URL: "https://api.test/request-magic-link",
+  useAuth: () => ({ user: null, loading: false }),
+}));
+
+beforeEach(() => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+});
+afterEach(() => vi.restoreAllMocks());
+
+const type = (v: string) => fireEvent.change(screen.getByLabelText("Email"), { target: { value: v } });
+const submit = () => fireEvent.click(screen.getByRole("button", { name: "Enviar enlace de acceso" }));
+
+describe("Login: formato de email (A-12)", () => {
+  it.each(["hola", "hola@", "hola@dominio", "a b@c.com"])("%j: avisa el formato y no envía nada", (v) => {
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type(v);
+    submit();
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisá el email: tiene que ser algo como nombre@empresa.com.");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("un email válido se envía sin espacios y pasa al aviso de enlace", async () => {
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("  ana@empresa.com ");
+    submit();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body))).toEqual({ email: "ana@empresa.com" });
+    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+  });
+
+  it("al corregir el valor desaparece el aviso", () => {
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("hola");
+    submit();
+    type("hola@x.com");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

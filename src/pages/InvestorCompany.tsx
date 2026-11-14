@@ -108,7 +108,17 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "activity", label: "Activity" },
 ];
 
+// Guardia de rol afuera del contenido: un perfil que no es fondo (startup o admin) no dispara los pedidos de datos del
+// fondo, que siempre terminaban en 403 antes de mostrar la explicación (A-09).
 export default function InvestorCompany() {
+  const { user, loading, isOrgViewer } = useAuth();
+  if (loading) return <LoadingState variant="fullScreen" />;
+  if (!user) return <LoginRedirect />;
+  if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
+  return <InvestorCompanyContent />;
+}
+
+function InvestorCompanyContent() {
   const { company_id } = useParams<{ company_id: string }>();
   const { user, loading, isOrgViewer, fund_name, portfolio_company_ids, portfolio_company_names, user_id } = useAuth();
   const queryClient = useQueryClient();

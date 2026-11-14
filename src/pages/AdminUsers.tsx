@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Copy, Check, Users as UsersIcon } from "lucide-react";
+import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
@@ -210,6 +211,7 @@ export default function AdminUsers() {
     if (ok) setResendTarget(null);
   };
 
+  const [createEmailError, setCreateEmailError] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteRole, setInviteRole] = useState<"user" | "investor">("user");
   const [inviteResult, setInviteResult] = useState<{ url: string; expires_at: string } | null>(null);
@@ -325,6 +327,7 @@ export default function AdminUsers() {
 
   const openCreate = () => {
     setForm({ email: "", full_name: "", role: "user", company_id: "", fund_id: "" });
+    setCreateEmailError(null);
     setCreateOpen(true);
   };
 
@@ -350,6 +353,10 @@ export default function AdminUsers() {
     if (!form.email.trim() || !form.full_name.trim()) {
       return toast.error("Email y nombre son requeridos");
     }
+    if (!isValidEmailFormat(form.email)) {
+      setCreateEmailError(EMAIL_FORMAT_MESSAGE);
+      return;
+    }
     if (form.role === "user" && !form.company_id) {
       return toast.error("Empresa requerida");
     }
@@ -372,6 +379,9 @@ export default function AdminUsers() {
   };
 
   const update = () => {
+    if (!isValidEmailFormat(editForm.email)) {
+      return toast.error(EMAIL_FORMAT_MESSAGE);
+    }
     if (editForm.role === "user" && !editForm.company_id) {
       return toast.error("Empresa requerida");
     }
@@ -537,12 +547,28 @@ export default function AdminUsers() {
         busy={busy}
       >
         <div>
-          <Label className="text-xs">Email</Label>
-          <Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1" />
+          <Label htmlFor="create-user-email" className="text-xs">Email</Label>
+          <Input
+            id="create-user-email"
+            type="email"
+            value={form.email}
+            onChange={(e) => {
+              setForm({ ...form, email: e.target.value });
+              setCreateEmailError(null);
+            }}
+            aria-invalid={createEmailError ? true : undefined}
+            aria-describedby={createEmailError ? "create-user-email-error" : undefined}
+            className="mt-1"
+          />
+          {createEmailError && (
+            <p id="create-user-email-error" role="alert" className="mt-1 text-xs text-destructive-dark">
+              {createEmailError}
+            </p>
+          )}
         </div>
         <div>
-          <Label className="text-xs">Nombre completo</Label>
-          <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="mt-1" />
+          <Label htmlFor="create-user-name" className="text-xs">Nombre completo</Label>
+          <Input id="create-user-name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="mt-1" />
         </div>
         <div>
           <Label className="text-xs">Rol</Label>
@@ -667,7 +693,7 @@ export default function AdminUsers() {
         {editing && !editing.is_active && (
           <div className="flex items-center justify-between">
             <Label className="text-sm">Reactivar</Label>
-            <Switch checked={editReactivate} onCheckedChange={setEditReactivate} />
+            <Switch checked={editReactivate} onCheckedChange={setEditReactivate} aria-label="Reactivar usuario" />
           </div>
         )}
       </FormDialog>

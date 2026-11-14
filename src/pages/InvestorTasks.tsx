@@ -1,6 +1,7 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
+import { LoginRedirect } from "@/components/LoginRedirect";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +52,7 @@ export default function InvestorTasks() {
   const [reopen, setReopen] = useState(false);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (!user) return null;
+  if (!user) return <LoginRedirect />;
   // Otro perfil (startup o admin) en una pantalla de fondo: se explica, no se muestra su correo ni se redirige en silencio.
   if (role && role !== "investor") return <WrongRoleScreen />;
 
