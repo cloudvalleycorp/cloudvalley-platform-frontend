@@ -5,7 +5,7 @@ import { connectionFailureMessage, type ConnectionFailure } from "@/lib/connecti
 describe("asunto del correo de Tu plan", () => {
   it("no deja saltos de línea ni caracteres de control del nombre", () => {
     const subject = startupPlanSubject("Acme\r\nBcc: x@y.z\u0007");
-    expect(subject).not.toMatch(/[\u0000-\u001F\u007F]/);
+    expect(Array.from(subject).some((ch) => (ch.codePointAt(0) ?? 0) < 32 || ch.codePointAt(0) === 127)).toBe(false);
     expect(subject.startsWith("Tu plan: Acme")).toBe(true);
   });
   it("limita el largo y cae a un nombre genérico si queda vacío", () => {
