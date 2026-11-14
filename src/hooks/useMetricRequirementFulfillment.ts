@@ -62,6 +62,12 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requirement_id: requirementId }),
       });
+      if (res.status === 503) {
+        // El servidor no pudo confirmar la baja del consentimiento: se dice y se puede reintentar.
+        toast.error("No pudimos confirmar el cambio. Se recomienda reintentar en unos segundos: hasta entonces el fondo puede seguir viendo el valor.");
+        onDone();
+        return false;
+      }
       if (await handleMembershipError(res)) return false;
       toast.success("Métrica desvinculada");
       onDone();

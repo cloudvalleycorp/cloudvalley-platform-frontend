@@ -419,6 +419,12 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, metric_id: metricId, is_public: next }),
       });
+      if (res.status === 503) {
+        // El cambio quedó escrito pero el servidor no pudo confirmar que el fondo deje de verla: se relee lo real y se avisa.
+        toast.error("No pudimos confirmar el cambio de privacidad. Se recomienda reintentar en unos segundos: hasta entonces el fondo puede seguir viendo la métrica.");
+        void queryClient.invalidateQueries({ queryKey: dataQueryKey });
+        return;
+      }
       if (await handleMembershipError(res)) {
         queryClient.setQueryData<FinancialData>(dataQueryKey, (prev) =>
           prev ? { ...prev, privacy: { ...prev.privacy, [metricId]: !next } } : prev
