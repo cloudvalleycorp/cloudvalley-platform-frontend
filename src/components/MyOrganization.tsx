@@ -10,6 +10,9 @@ import { FormActions } from "@/components/FormActions";
 import { FormField } from "@/components/FormField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { OrganizationProfileView } from "@/components/profile/OrganizationProfileView";
 import { LoadingCard } from "@/components/LoadingCard";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import {
@@ -33,6 +36,8 @@ const STAGE_OPTIONS = [
   { value: "series_a", label: "Serie A" },
 ] as const;
 
+const DESCRIPTION_MAX = 1000;
+
 type OrgInfo = {
   type: "company" | "fund";
   id: string;
@@ -52,6 +57,8 @@ type OrgInfo = {
   vertical: string | null;
   linkedin_url: string | null;
   website_url: string | null;
+  // D98: descripción que ve la contraparte (hasta 1000 caracteres).
+  description: string | null;
 };
 
 type OrganizationResponse = Partial<{
@@ -81,6 +88,7 @@ type OrganizationResponse = Partial<{
   logo_url: string | null;
   vertical: string | null;
   linkedin_url: string | null;
+  description: string | null;
   website_url: string | null;
 }>;
 
@@ -196,6 +204,8 @@ export function MyOrganization() {
   const [linkedinDraft, setLinkedinDraft] = useState("");
   const [websiteUrlDraft, setWebsiteUrlDraft] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
+  const [descriptionDraft, setDescriptionDraft] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [stageDraft, setStageDraft] = useState("");
   const [modelDraft, setModelDraft] = useState("");
   useEffect(() => {
@@ -251,6 +261,7 @@ export function MyOrganization() {
         vertical: raw.vertical ?? null,
         linkedin_url: raw.linkedin_url ?? null,
         website_url: raw.website_url ?? null,
+        description: typeof raw.description === "string" ? raw.description : null,
       };
       setOrg(normalized);
       setMemberPerms(parseMemberPermissions(raw));
@@ -260,6 +271,7 @@ export function MyOrganization() {
       setTargetDraft(normalized.target_raise_usd?.toString() ?? "");
       setCohortNumberDraft(normalized.cohort_number?.toString() ?? "");
       setCohortYearDraft(normalized.cohort_year?.toString() ?? "");
+      setDescriptionDraft(normalized.description ?? "");
     } catch {
       toast.error(role === "user" ? "No se pudo cargar tu startup" : "No se pudo cargar tu organización");
     }
@@ -419,6 +431,8 @@ export function MyOrganization() {
           linkedin_url: linkedinDraft.trim() || null,
           website_url: websiteUrlDraft.trim() || null,
           // Solo la startup: etapa y modelo de negocio no admiten vacío en el servidor, así que solo viajan si tienen valor.
+          // La descripción solo viaja si cambió ("" la borra).
+          ...(descriptionDraft.trim() !== (org.description ?? "").trim() ? { description: descriptionDraft.trim() } : {}),
           ...(org.type === "company" && stageDraft ? { stage: stageDraft } : {}),
           ...(org.type === "company" && modelDraft.trim() ? { business_model: modelDraft.trim() } : {}),
         }),
@@ -616,6 +630,31 @@ export function MyOrganization() {
 
           {editingDetails ? (
             <div className="space-y-3">
+              <FormField
+                label="Descripción"
+                htmlFor="org-description"
+                helpText={
+                  org.type === "company"
+                    ? "La ven todos los fondos con los que esté conectada la startup."
+                    : "La ven todas las startups con las que esté conectado el fondo."
+                }
+              >
+                <Textarea
+                  id="org-description"
+                  rows={5}
+                  maxLength={DESCRIPTION_MAX}
+                  value={descriptionDraft}
+                  onChange={(e) => setDescriptionDraft(e.target.value)}
+                  placeholder={org.type === "company" ? "Describa a qué se dedica la startup." : "Describa la tesis y el enfoque del fondo."}
+                  aria-describedby="org-description-count"
+                />
+                <p id="org-description-count" className={`text-xs ${descriptionDraft.length >= DESCRIPTION_MAX ? "text-destructive-dark" : "text-muted-foreground"}`} aria-live="polite">
+                  {descriptionDraft.length} de {DESCRIPTION_MAX} caracteres
+                </p>
+              </FormField>
+              <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPreviewOpen(true)}>
+                {org.type === "company" ? "Ver cómo lo ve un fondo" : "Ver cómo lo ve una startup"}
+              </Button>
               <FormField label="Industria" htmlFor="org-industry">
                 <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-9" />
               </FormField>
@@ -720,6 +759,7 @@ export function MyOrganization() {
                   setIndustryDraft(org.industry);
                   setStageDraft(startup?.stage ?? "");
                   setModelDraft(startup?.business_model ?? "");
+                  setDescriptionDraft(org.description ?? "");
                   setWebsiteDraft(org.website);
                   setTargetDraft(org.target_raise_usd?.toString() ?? "");
                   setCohortNumberDraft(org.cohort_number?.toString() ?? "");
@@ -745,6 +785,35 @@ export function MyOrganization() {
         </div>
       )}
     </section>
+    <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+      <DialogContent className="w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{org.type === "company" ? "Así lo ve un fondo conectado" : "Así lo ve una startup conectada"}</DialogTitle>
+          <DialogDescription>Vista previa con lo que se está editando. Todavía no está guardado.</DialogDescription>
+        </DialogHeader>
+        <OrganizationProfileView
+          kind={org.type === "company" ? "company" : "fund"}
+          profile={{
+            name: org.name,
+            logo_url: org.type === "fund" ? org.logo_url : startup?.logo_url ?? null,
+            vertical: verticalDraft.trim() || null,
+            description: descriptionDraft.trim() || null,
+            website_url: websiteUrlDraft.trim() || null,
+            linkedin_url: linkedinDraft.trim() || null,
+            connected_since: null,
+            industry: org.type === "company" ? industryDraft.trim() || null : null,
+            stage: org.type === "company" ? stageDraft || null : null,
+            business_model: org.type === "company" ? modelDraft.trim() || null : null,
+            target_raise_usd: org.type === "company" && targetDraft ? Number(targetDraft) : null,
+            cohort_number: org.type === "company" && cohortNumberDraft ? Number(cohortNumberDraft) : null,
+            cohort_year: org.type === "company" && cohortYearDraft ? Number(cohortYearDraft) : null,
+          }}
+        />
+        <p className="text-xs text-muted-foreground">
+          {org.type === "company" ? "La ven todos los fondos con los que esté conectada la startup." : "La ven todas las startups con las que esté conectado el fondo."}
+        </p>
+      </DialogContent>
+    </Dialog>
     <ConfirmationDialog
       open={confirmRegenerate}
       onOpenChange={setConfirmRegenerate}

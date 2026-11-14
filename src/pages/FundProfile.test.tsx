@@ -197,7 +197,7 @@ describe("/funds/:fund_id: detectar la desconexión", () => {
     await screen.findByText("Fondo Norte");
     const q = qc.getQueryCache().find({ queryKey: ["counterpart-profile", "f1"] })!;
     expect(q.options.gcTime).toBe(0);
-    expect(q.options.staleTime).toBe(0);
+    expect((q.options as { staleTime?: number }).staleTime).toBe(0);
   });
 });
 
