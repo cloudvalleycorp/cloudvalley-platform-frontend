@@ -147,7 +147,7 @@ async function getManagePlans(params: Record<string, string>): Promise<Record<st
 }
 
 export async function fetchCompanyPlans(opts: { companyId?: string; after?: string | null; limit?: number } = {}): Promise<ListPage<AdminCompanyPlan>> {
-  const params: Record<string, string> = { entity: "companies", limit: String(opts.limit ?? 200) };
+  const params: Record<string, string> = { entity: "companies", limit: String(opts.limit ?? 100) };
   if (opts.companyId) params.company_id = opts.companyId;
   if (opts.after) params.after = opts.after;
   const data = await getManagePlans(params);
@@ -158,7 +158,7 @@ export async function fetchCompanyPlans(opts: { companyId?: string; after?: stri
 }
 
 export async function fetchFundPlans(opts: { fundId?: string; after?: string | null; limit?: number } = {}): Promise<ListPage<AdminFundPlan>> {
-  const params: Record<string, string> = { entity: "funds", limit: String(opts.limit ?? 200) };
+  const params: Record<string, string> = { entity: "funds", limit: String(opts.limit ?? 100) };
   if (opts.fundId) params.fund_id = opts.fundId;
   if (opts.after) params.after = opts.after;
   const data = await getManagePlans(params);
@@ -168,7 +168,7 @@ export async function fetchFundPlans(opts: { fundId?: string; after?: string | n
   };
 }
 
-/** Todas las páginas (tope de seguridad de 10 páginas de 200). `truncated` avisa si quedó algo sin leer. */
+/** Todas las páginas (tope de seguridad de 10 páginas de 100). `truncated` avisa si quedó algo sin leer. */
 export async function fetchAllCompanyPlans(): Promise<{ items: AdminCompanyPlan[]; truncated: boolean }> {
   const items: AdminCompanyPlan[] = [];
   let after: string | null = null;

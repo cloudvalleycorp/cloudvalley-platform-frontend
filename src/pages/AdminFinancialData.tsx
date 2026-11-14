@@ -390,7 +390,7 @@ export default function AdminFinancialData() {
           <LoadError what="el plan efectivo de cada empresa" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {planQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 2.000 empresas. Para ver el resto, abrí su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 empresas. Para ver el resto, abrí su ficha.</p>
         )}
 
         {loadingStatuses ? (

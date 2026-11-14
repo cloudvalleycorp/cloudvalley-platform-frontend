@@ -385,7 +385,7 @@ export default function AdminFunds() {
           <LoadError what="el plan y los cupos de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {fundPlansQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 2.000 fondos. Para ver el resto, abrí su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abrí su ficha.</p>
         )}
 
         {fundsLoading ? (
