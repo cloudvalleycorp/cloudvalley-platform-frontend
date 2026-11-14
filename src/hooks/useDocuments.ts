@@ -13,6 +13,7 @@ import {
   LINK_DOCUMENT_TASK_URL,
   SET_DOCUMENT_VERIFIED_URL,
   type DataRoomDocument,
+  SIGNED_URL_QUERY_OPTIONS,
 } from "@/lib/dataRoom";
 
 /**
@@ -58,6 +59,7 @@ export function useDocuments(companyId: string | null) {
     queryFn: () => fetchDocuments(companyId!),
     enabled: !!companyId,
     retry: retryUnlessClientError,
+    ...SIGNED_URL_QUERY_OPTIONS,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });

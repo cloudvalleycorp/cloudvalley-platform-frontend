@@ -21,6 +21,9 @@ import { missingInputsFor } from "@/lib/metricInputs";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import type { MetricClassWarning } from "@/lib/financialData";
 import { EXPLAIN_METRIC_DISCREPANCY_URL, type ExplainMetricDiscrepancyResponse, visibleHighlights } from "@/lib/metricIntelligence";
+import { toast } from "sonner";
+import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
+import { isPremiumLocked } from "@/lib/features";
 import { LIST_METRIC_SOURCE_COVERAGE_URL, type ListMetricSourceCoverageResponse, type NewStandardKpiRow } from "@/lib/metricSourceCoverage";
 import { handleMembershipError } from "@/lib/membership";
 import { periodKey, toPeriodString } from "@/lib/metricPeriod";
@@ -52,11 +55,13 @@ function categoryLabel(cat: string) {
   return cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, " ");
 }
 
-type CoverageErrorKind = "rate_limit" | "unavailable" | "generic";
+type CoverageErrorKind = "rate_limit" | "unavailable" | "generic" | "premium_locked";
 const COVERAGE_ERROR_MESSAGES: Record<CoverageErrorKind, string> = {
   rate_limit: "Se alcanzó el límite de uso de IA por ahora. Probá de nuevo en un rato.",
   unavailable: "El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.",
   generic: "Puede ser un problema temporal del servicio. Probá de nuevo en un rato.",
+  // El aviso premium se muestra aparte (PremiumLockedNotice); este texto no se usa.
+  premium_locked: "",
 };
 
 // Ventana fija de lectura: los rangos 3/6/12 meses no cambiaban nada visible y se quitaron.
@@ -143,6 +148,17 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       }
       if (res.status === 503) {
         setCoverageError("unavailable");
+        return;
+      }
+      if (res.status === 403) {
+        // 403 ai_feature_locked: la startup no tiene Premium. No es un error de permisos ni se reintenta.
+        const body = await res.json().catch(() => null);
+        if (isPremiumLocked(res.status, body)) {
+          setCoverageError("premium_locked");
+          return;
+        }
+        toast.error("No autorizado");
+        setCoverageError("generic");
         return;
       }
       if (!res.ok) {
@@ -480,7 +496,8 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           {(loadingCoverage || loadingHighlights) && (
             <p className="text-sm text-muted-foreground">Revisando tus fuentes conectadas y los cambios del período…</p>
           )}
-          {!loadingCoverage && !loadingHighlights && (coverageError || highlightsError) && (
+          {!loadingCoverage && coverageError === "premium_locked" && <PremiumLockedNotice />}
+          {!loadingCoverage && !loadingHighlights && coverageError !== "premium_locked" && (coverageError || highlightsError) && (
             <EmptyState
               bordered={false}
               icon={Wand2}

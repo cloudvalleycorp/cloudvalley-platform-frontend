@@ -222,3 +222,13 @@ export const DATA_ROOM_CATEGORIES: { id: DocumentCategory; label: string }[] = [
   { id: "pitch", label: "Pitch" },
   { id: "other", label: "Otros" },
 ];
+
+// Las URLs firmadas de lectura (`file_url`, `download_url`) vencen a los 5 minutos en el servidor. Las listas que las traen se
+// vuelven a pedir cada 4 minutos mientras la pantalla está abierta, al volver a la pestaña y al montar, y no se conservan en
+// caché más de 2 minutos: así un clic nunca abre un enlace vencido por haberlo guardado de más.
+export const SIGNED_URL_QUERY_OPTIONS = {
+  refetchInterval: 4 * 60_000,
+  refetchOnWindowFocus: "always" as const,
+  refetchOnMount: "always" as const,
+  gcTime: 2 * 60_000,
+};

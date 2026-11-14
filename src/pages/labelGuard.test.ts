@@ -6,8 +6,9 @@ import { join, relative, sep } from "node:path";
 // Se mantienen, por decisión expresa, el aviso previo del envío a un modelo externo (D36)
 // y el indicador de uso de IA del encabezado (D40): no coinciden con ninguno de estos patrones.
 const PROHIBIDOS: { nombre: string; patron: RegExp }[] = [
-  // "Planillas con IA (premium)" es el nombre del plan en el panel del admin (D62), no un rótulo de autoría.
-  { nombre: "rótulo de autoría de IA (D48)", patron: /(?<!Planillas )con IA\b/ },
+  // "Planillas con IA (premium)" es el nombre del plan en el panel del admin (D62), y "Tu plan" (D90) nombra la lectura de
+  // "planillas y archivos con IA" y la "carga nueva con IA" que Premium suma: describen una función, no la autoría de un texto.
+  { nombre: "rótulo de autoría de IA (D48)", patron: /(?<!Planillas |archivos |carga nueva |cargar )con IA\b/ },
   { nombre: "porcentaje de confianza (D49)", patron: /de confianza/ },
   { nombre: "Muy desactualizada en una carga puntual (D49)", patron: /Muy desactualizada/ },
   { nombre: "Aplicada como etiqueta del historial (D49)", patron: /\bAplicada\b/ },

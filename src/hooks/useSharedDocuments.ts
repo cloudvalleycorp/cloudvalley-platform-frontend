@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
-import { LIST_SHARED_DOCUMENTS_URL, type DataRoomDocument } from "@/lib/dataRoom";
+import { LIST_SHARED_DOCUMENTS_URL, SIGNED_URL_QUERY_OPTIONS, type DataRoomDocument } from "@/lib/dataRoom";
 
 type Result = { documents: DataRoomDocument[]; forbidden: boolean };
 
@@ -32,6 +32,7 @@ export function useSharedDocuments(companyId: string | null) {
     queryFn: () => fetchSharedDocuments(companyId!),
     enabled: !!companyId,
     retry: retryUnlessClientError,
+    ...SIGNED_URL_QUERY_OPTIONS,
   });
   return {
     documents: data?.documents ?? [],
@@ -87,6 +88,7 @@ export function usePortfolioDocuments(opts: {
     queryFn: () =>
       fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, opts.page ?? 1, opts.pageSize ?? 50),
     retry: retryUnlessClientError,
+    ...SIGNED_URL_QUERY_OPTIONS,
   });
   return { ...data, loading, isError: !!error, errorStatus: errorStatus(error), retry: () => refetch() };
 }
