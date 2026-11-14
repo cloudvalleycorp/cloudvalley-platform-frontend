@@ -109,15 +109,10 @@ describe("InvestorCompany: versión enviada (D79)", () => {
   });
 });
 
-describe("InvestorCompany: Readiness según readiness_applicable (D12)", () => {
+describe("InvestorCompany: el fondo no ve Readiness (D85a, D96)", () => {
   const task = { startup_task_id: "c1_t1", task_id: "t1", status: "pending", title: "Cap table", criticality: "recommended", is_overdue: false, due_date: null, created_at: null, scope: "fund" };
-  it("con readiness_applicable true y tareas, Tasks muestra el puntaje", async () => {
+  it("Tasks lista las tareas sin mostrar el puntaje, aunque readiness sea aplicable", async () => {
     roadmapState.v = { ...roadmapState.v, tasks: [task] };
-    renderAt("/companies/c1?tab=tasks");
-    expect(await screen.findByText("Readiness 64/100")).toBeInTheDocument();
-  });
-  it("con readiness_applicable false no lo muestra", async () => {
-    roadmapState.v = { ...roadmapState.v, tasks: [task], readinessApplicable: false };
     renderAt("/companies/c1?tab=tasks");
     expect(await screen.findByText("Cap table")).toBeInTheDocument();
     expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
@@ -140,5 +135,26 @@ describe("latestUpdate", () => {
     expect(latestUpdate("2026-10-01T00:00:00Z", [{ updated_at: "2026-11-01T00:00:00Z" }])).toBe("2026-10-01T00:00:00Z");
     expect(latestUpdate(undefined, [{ updated_at: "2026-10-01T00:00:00Z" }, { updated_at: "2026-11-01T00:00:00Z" }, {}])).toBe("2026-11-01T00:00:00Z");
     expect(latestUpdate(undefined, [{ period: "2026-10" }])).toBeNull();
+  });
+});
+
+describe("InvestorCompany: ficha (F.1, D96)", () => {
+  it("el Overview usa website_url, vertical y LinkedIn que devuelve get-company-profile", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
+      company_id: "c1", name: "Acme", stage: "seed", industry: "Fintech", business_model: "saas_b2b", website: null,
+      website_url: "https://acme.com", vertical: "Pagos B2B", linkedin_url: "https://linkedin.com/company/acme", readiness_score: 64,
+    }) })));
+    renderAt("/companies/c1");
+    expect(await screen.findByText("Pagos B2B")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /acme\.com/ })).toHaveAttribute("href", "https://acme.com");
+    expect(screen.getByRole("link", { name: /LinkedIn/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
+  });
+
+  it("sin conexión viva (403) explica el motivo y a dónde ir", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) })));
+    renderAt("/companies/c1");
+    expect(await screen.findByText(/Tu fondo no tiene una conexión activa con esta startup/)).toBeInTheDocument();
+    expect(screen.getByText(/revisá el estado en Conexiones/)).toBeInTheDocument();
   });
 });

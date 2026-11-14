@@ -45,6 +45,8 @@ import type { DataRoomFolder } from "@/lib/dataRoom";
 import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange, formatMetricValue } from "@/lib/metrics";
+import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
+import { formatChangePercent, periodName, variationLabel } from "@/lib/variation";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
 import { freshnessLabels } from "@/lib/shareFreshness";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
@@ -92,6 +94,10 @@ type CompanyProfile = {
   target_raise_usd: number | null;
   cohort_number: number | null;
   cohort_year: number | null;
+  // `get-company-profile` ya los devuelve (F.1, D96): el sitio público es `website_url`; `website` es el campo legado.
+  vertical: string | null;
+  linkedin_url: string | null;
+  website_url: string | null;
   // Mismo endpoint que ya usa useStartup.ts del lado founder — logo_url ya
   // viene en la respuesta real, este tipo simplemente no lo leía todavía
   // (Fase 6 del rediseño investor).
@@ -402,6 +408,22 @@ function InvestorCompanyContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openInfo, metrics.entries, rawFieldValuesByPeriod]);
 
+  // F.1: lo último que la startup le compartió al fondo.
+  const lastDataPeriod = useMemo(() => {
+    let last: string | null = null;
+    for (const series of Object.values(metrics.entries ?? {})) {
+      for (const [p, v] of Object.entries(series ?? {})) {
+        if (typeof v === "number" && Number.isFinite(v) && (last === null || p > last)) last = p;
+      }
+    }
+    return last;
+  }, [metrics.entries]);
+  const lastUpdateAt = useMemo(() => {
+    let last: string | null = null;
+    for (const r of shared.reports) if (r.published_at && (last === null || r.published_at > last)) last = r.published_at;
+    return last;
+  }, [shared.reports]);
+
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
@@ -420,7 +442,7 @@ function InvestorCompanyContent() {
         ) : status === "loading" ? (
           <LoadingState variant="inline" />
         ) : status === "forbidden" ? (
-          <div className="text-sm text-muted-foreground">No tenés acceso a este perfil.</div>
+          <div className="text-sm text-muted-foreground">Tu fondo no tiene una conexión activa con esta startup, por eso no podés ver su perfil. Si creés que es un error, revisá el estado en Conexiones.</div>
         ) : status === "not_found" ? (
           <div className="text-sm text-muted-foreground">Empresa no encontrada.</div>
         ) : status === "error" ? (
@@ -471,26 +493,13 @@ function InvestorCompanyContent() {
               </div>
 
               {tab === "overview" && (
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Website</dt>
-                    <dd className="text-foreground truncate">{profile.website || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Objetivo de ronda</dt>
-                    <dd className="text-foreground">
-                      {profile.target_raise_usd != null ? `USD ${profile.target_raise_usd.toLocaleString()}` : "—"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Cohort</dt>
-                    <dd className="text-foreground">
-                      {profile.cohort_number != null
-                        ? `#${profile.cohort_number}${profile.cohort_year ? ` · ${profile.cohort_year}` : ""}`
-                        : "—"}
-                    </dd>
-                  </div>
-                </dl>
+                <StartupProfileOverview
+                  profile={profile}
+                  startupName={profile.name}
+                  lastDataPeriod={lastDataPeriod}
+                  lastUpdateAt={lastUpdateAt}
+                  sharedLoading={metrics.loading || !!shared.loadingReports}
+                />
               )}
 
               {tab === "metrics" && (
@@ -710,12 +719,8 @@ function InvestorCompanyContent() {
               {tab === "tasks" && (
                 <SectionCard
                   title={
-                    <>
-                      Tasks
-                      {roadmap.readinessApplicable !== false && roadmap.tasks.length > 0 && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">Readiness {roadmap.readinessScore}/100</span>
-                      )}
-                    </>
+                    // El fondo no ve "Readiness" (D85a, D96).
+                    "Tasks"
                   }
                   action={
                     <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)} disabled={noAccess}>
@@ -902,6 +907,8 @@ function MetricsGrid({
     return <EmptyState icon={FileText} title={emptyText} className="p-8" />;
   }
   const prev = prevMonth(currentPeriod.month, currentPeriod.year);
+  const currentKey = toPeriodString(currentPeriod.month, currentPeriod.year);
+  const prevKey = toPeriodString(prev.m, prev.y);
   const when = updatedAt ? formatWhen(updatedAt, null) : "";
   // D79: con un reporte "fixed" o "mixed" los valores son los de la versión enviada, no los vivos.
   const sentWhen = (shareMode === "fixed" || shareMode === "mixed") && sentAt ? formatWhen(sentAt, null) : "";
@@ -932,10 +939,13 @@ function MetricsGrid({
           >
             <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide truncate">{m.name}</p>
             <p className="text-lg font-medium text-foreground tabular-nums mt-1">{formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}</p>
-            {change !== null && (
+            {change !== null ? (
               <p className={cn("text-xs mt-0.5 tabular-nums", change >= 0 ? "text-success-dark" : "text-destructive-dark")}>
-                {change >= 0 ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%
+                {change >= 0 ? "↑" : "↓"} {formatChangePercent(change)}%{" "}
+                <span className="font-normal text-muted-foreground">{variationLabel(prevKey, currentKey)}</span>
               </p>
+            ) : (
+              current !== null && <p className="text-xs mt-0.5 text-muted-foreground">Sin dato en {periodName(prevKey, currentPeriod.year)} para comparar</p>
             )}
           </button>
         );

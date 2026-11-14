@@ -5,8 +5,9 @@ import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { KpiPickerDialog } from "@/components/metrics/KpiPickerDialog";
-import { formatMetricValue, latestReading, percentChange, periodMonthName, type MetricDef } from "@/lib/metrics";
+import { formatMetricValue, latestReading, periodMonthName, type MetricDef } from "@/lib/metrics";
 import { DASHBOARD_KPI_MAX, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
+import { compareWithPrevious, formatChangePercent } from "@/lib/variation";
 import { cn } from "@/lib/utils";
 
 // up=true: subir es buena noticia. up=false: subir es mala (burn). Solo aplica
@@ -39,8 +40,10 @@ function currentPeriod(): string {
 }
 
 function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Record<string, number>; monthLabel: string }) {
-  const { period, current, prev, stale } = latestReading(series);
-  const change = current == null ? null : percentChange(current, prev);
+  const { period, current, stale } = latestReading(series);
+  // Misma regla en todo el producto (F.4): contra el mes calendario anterior, rotulado.
+  const comparison = period ? compareWithPrevious(series, period) : { change: null, label: null };
+  const change = current == null ? null : comparison.change;
   const goodUp = metric.standard_key ? (GOOD_DIRECTION_UP[metric.standard_key] ?? true) : null;
   const isGood = change == null || change === 0 || goodUp == null ? null : (change > 0) === goodUp;
 
@@ -72,7 +75,7 @@ function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Re
           )
         ) : change === 0 ? (
           <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-            <Minus size={12} strokeWidth={1.5} aria-hidden="true" /> Sin cambios
+            <Minus size={12} strokeWidth={1.5} aria-hidden="true" /> Sin cambios {comparison.label}
           </div>
         ) : (
           <div
@@ -88,7 +91,8 @@ function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Re
             ) : (
               <ArrowDownRight size={12} strokeWidth={1.5} aria-hidden="true" />
             )}
-            {Math.abs(change).toFixed(1)}%
+            {formatChangePercent(change)}%{" "}
+            <span className="font-normal text-muted-foreground">{comparison.label}</span>
           </div>
         )}
       </div>

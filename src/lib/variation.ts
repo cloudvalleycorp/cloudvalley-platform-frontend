@@ -1,0 +1,56 @@
+import { percentChange } from "@/lib/metrics";
+
+// F.4 (D96): "variación" siempre dice contra qué período compara. Regla única para Dashboard y ficha del fondo:
+// se compara contra el MES CALENDARIO ANTERIOR al del dato mostrado. Si ese mes no tiene dato no se inventa nada:
+// se compara contra el último dato anterior y se rotula con su mes; si tampoco hay, se omite.
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-01" -> "2025-12". */
+export function previousCalendarPeriod(period: string): string {
+  const [y, m] = period.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** "2026-09" -> "septiembre". Con `withYearIfNot`, agrega el año cuando difiere de ese año: "diciembre 2025". */
+export function periodName(period: string, withYearIfNot?: number): string {
+  const [y, m] = period.split("-").map(Number);
+  const name = MONTHS[m - 1] ?? period;
+  return withYearIfNot !== undefined && y !== withYearIfNot ? `${name} ${y}` : name;
+}
+
+/** "vs. septiembre": el rótulo de una variación contra `comparedPeriod`. */
+export function variationLabel(comparedPeriod: string, readingPeriod: string): string {
+  const readingYear = Number(readingPeriod.split("-")[0]);
+  return `vs. ${periodName(comparedPeriod, readingYear)}`;
+}
+
+/** Número es-AR con coma decimal: 12,3. */
+export function formatChangePercent(change: number): string {
+  return Math.abs(change).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+export type Comparison = { change: number | null; comparedPeriod: string | null; label: string | null };
+
+const hasValue = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * Variación del dato de `period` en `series` ({ "YYYY-MM": valor }). Mes anterior si tiene dato; si no, el último
+ * dato anterior (rotulado con su mes); si no hay ninguno, sin variación.
+ */
+export function compareWithPrevious(series: Record<string, number | null | undefined>, period: string): Comparison {
+  const current = series[period];
+  if (!hasValue(current)) return { change: null, comparedPeriod: null, label: null };
+  const calendar = previousCalendarPeriod(period);
+  let compared: string | null = hasValue(series[calendar]) ? calendar : null;
+  if (!compared) {
+    const earlier = Object.keys(series)
+      .filter((p) => p < period && hasValue(series[p]))
+      .sort();
+    compared = earlier.length ? earlier[earlier.length - 1] : null;
+  }
+  if (!compared) return { change: null, comparedPeriod: null, label: null };
+  const change = percentChange(current, series[compared] as number);
+  return { change, comparedPeriod: compared, label: change === null ? null : variationLabel(compared, period) };
+}
