@@ -1,22 +1,13 @@
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
-import { formatRequirementValue, type MetricRequirement } from "@/lib/metricRequirements";
-
-type Row = { name: string; value: number | null; status: string };
+import type { MetricRequirement } from "@/lib/metricRequirements";
+import { portfolioBarData, type PortfolioBarRow as Row } from "./portfolioBarData";
 
 // Comparación de magnitud entre startups para UNA métrica — un solo hue
 // (identidad ya la da el nombre en el eje, no hace falta paleta categórica).
 // Barras sin dato se pintan con el token muted, nunca 0 inventado: la
 // etiqueta dice "Sin datos" en vez de un valor real de 0 indistinguible.
 export function PortfolioMetricBarChart({ requirement, rows }: { requirement: MetricRequirement; rows: Row[] }) {
-  const data = rows
-    .slice()
-    .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity))
-    .map((r) => ({
-      name: r.name,
-      value: r.value,
-      displayValue: r.value ?? 0,
-      label: r.value === null ? "Sin datos" : formatRequirementValue(r.value, requirement),
-    }));
+  const data = portfolioBarData(rows, requirement);
 
   const height = Math.max(120, data.length * 40 + 16);
 

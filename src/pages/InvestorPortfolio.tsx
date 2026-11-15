@@ -275,7 +275,10 @@ function PortfolioCatalogView({
       const cells = [
         c.name,
         ...mandatory.map((r) => {
-          const value = rowByKey.get(`${c.id}|${r.requirement_id}`)?.values[periodString];
+          const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
+          // S-D4: oculta por la startup: no se lee el valor.
+          if (row?.compliance_status[periodString] === "hidden") return "No visible";
+          const value = row?.values[periodString];
           return value !== null && value !== undefined ? String(value) : "";
         }),
       ];
@@ -345,9 +348,9 @@ function PortfolioCatalogView({
                   <div className="flex flex-col gap-1 pt-2 border-t border-border">
                     {shown.map((r) => {
                       const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
-                      const value = row?.values[periodString] ?? null;
                       const status = row?.compliance_status[periodString] ?? "unfulfilled";
                       const hidden = status === "hidden";
+                      const value = hidden ? null : row?.values[periodString] ?? null;
                       return (
                         <div key={r.requirement_id} className="flex items-center justify-between gap-2 text-xs">
                           <span className="text-muted-foreground truncate">{r.name}</span>
@@ -533,10 +536,12 @@ function PortfolioCompareView({
                   requirement={metric}
                   rows={pagedCompanies.map((c) => {
                     const row = rowByKey.get(`${c.id}|${metric.requirement_id}`);
+                    const status = period ? row?.compliance_status[period] ?? "unfulfilled" : "unfulfilled";
                     return {
                       name: c.name,
-                      value: period ? row?.values[period] ?? null : null,
-                      status: period ? row?.compliance_status[period] ?? "unfulfilled" : "unfulfilled",
+                      // S-D4: oculta por la startup: no se lee el valor.
+                      value: period && status !== "hidden" ? row?.values[period] ?? null : null,
+                      status,
                     };
                   })}
                 />
@@ -567,7 +572,7 @@ function PortfolioTrendView({
 }: {
   metrics: MetricRequirement[];
   companies: { id: string; name: string }[];
-  rowByKey: Map<string, { values: Record<string, number | null> }>;
+  rowByKey: Map<string, { values: Record<string, number | null>; compliance_status: Record<string, string> }>;
   periods: string[];
 }) {
   if (periods.length < 2) {
@@ -594,10 +599,12 @@ function PortfolioTrendView({
                     <tr key={c.id} className="border-t border-border/50">
                       <td className="py-1.5 pr-3 text-foreground font-medium whitespace-nowrap">{c.name}</td>
                       {periods.map((p) => {
-                        const v = row?.values[p];
+                        // S-D4: oculta por la startup: no se lee el valor.
+                        const hidden = row?.compliance_status[p] === "hidden";
+                        const v = hidden ? undefined : row?.values[p];
                         return (
-                          <td key={p} className="text-right py-1.5 px-2 text-foreground">
-                            {v !== null && v !== undefined ? formatRequirementValue(v, metric) : "Sin reportar"}
+                          <td key={p} className={`text-right py-1.5 px-2 ${hidden ? "text-muted-foreground" : "text-foreground"}`}>
+                            {hidden ? "No visible" : v !== null && v !== undefined ? formatRequirementValue(v, metric) : "Sin reportar"}
                           </td>
                         );
                       })}
