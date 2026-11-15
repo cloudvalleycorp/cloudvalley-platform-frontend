@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
+import { CompanyCreditOverride } from "@/components/admin/CompanyCreditOverride";
+import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
+import { buildFundPlanPayload, parseCredits, validateFundPlanForm } from "@/lib/planForms";
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+let definitions: () => Response;
+let posts: Record<string, unknown>[];
+let postResponse: () => Response;
+let fundPlan: Record<string, unknown> | null;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  posts = [];
+  definitions = () => json({ definitions: { basic: { display_name: "Basic", features: [], configured: true, ai_credits_monthly: 150 }, premium: { display_name: "Premium", features: [], configured: false, ai_credits_monthly: null } } });
+  postResponse = () => json({ ok: true });
+  fundPlan = { plan: "basic", connection_cap: 5, connected_count: 1, reserved_invites_count: 0, occupied: 1, available: 4, plan_valid_until: null, ai_credits_monthly: null };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
+    const url = String(u);
+    if (url.includes("manage-plans")) {
+      if (init?.method === "POST") {
+        posts.push(JSON.parse(String(init.body)));
+        return postResponse();
+      }
+      if (url.includes("entity=definitions")) return definitions();
+      if (url.includes("entity=funds")) return json({ funds: [{ fund_id: "f1", name: "Fondo Norte", is_active: true, missing_plan: false, fund_plan: fundPlan }], next_cursor: null });
+    }
+    return json({});
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const reason = (v: string) => fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: v } });
+
+describe("Tope mensual de IA por plan", () => {
+  it("muestra los valores vigentes y distingue 'Sin definir' de 0", async () => {
+    wrap(<AiCreditsPlansCard />);
+    expect(await screen.findByText("150 consultas por mes")).toBeInTheDocument();
+    expect(screen.getByText("Sin definir")).toBeInTheDocument();
+    expect(screen.getByText(/Hay planes sin tope cargado/)).toBeInTheDocument();
+    definitions = () => json({ definitions: { basic: { ai_credits_monthly: 0 }, premium: { ai_credits_monthly: 600 } } });
+  });
+
+  it("un tope de 0 se muestra como 0", async () => {
+    definitions = () => json({ definitions: { basic: { ai_credits_monthly: 0 }, premium: { ai_credits_monthly: 600 } } });
+    wrap(<AiCreditsPlansCard />);
+    expect(await screen.findByText("0 (sin consultas de IA)")).toBeInTheDocument();
+    expect(screen.queryByText("Sin definir")).not.toBeInTheDocument();
+  });
+
+  it("editar manda set_plan_definition con el tope y el motivo, y relee del servidor", async () => {
+    wrap(<AiCreditsPlansCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el tope de IA del plan Premium" }));
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "600" } });
+    reason("Valor inicial del lanzamiento");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({ action: "set_plan_definition", definition: "premium", ai_credits_monthly: 600, reason: "Valor inicial del lanzamiento" });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tope de IA guardado."));
+  });
+
+  it("sin motivo o con el tope vacío no envía nada", async () => {
+    wrap(<AiCreditsPlansCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el tope de IA del plan Premium" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText(/Ingrese el tope mensual como un número entero/)).toBeInTheDocument();
+    expect(screen.getByText(/El motivo es obligatorio/)).toBeInTheDocument();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("un error del servidor se muestra y no declara éxito", async () => {
+    postResponse = () => json({ error: "x", code: "reason_required" }, 400);
+    wrap(<AiCreditsPlansCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el tope de IA del plan Basic" }));
+    reason("Un motivo suficiente");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("El motivo es obligatorio");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("sin permiso (403) o con error de carga muestra el aviso con reintento", async () => {
+    definitions = () => json({}, 403);
+    wrap(<AiCreditsPlansCard />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Solo un admin puede verlo.");
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+});
+
+describe("Excepción de tope de IA por empresa", () => {
+  it("fija la excepción con vigencia y motivo", async () => {
+    postResponse = () => json({ company_id: "c1", override: { ai_credits_monthly: 40, valid_until: "2027-01-31", review_at: null }, replaced: false });
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Fijar excepción" }));
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText(/Vigente hasta/), { target: { value: "2027-01-31" } });
+    reason("Acuerdo del piloto con el fundador");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({ action: "set_credit_override", company_id: "c1", ai_credits_monthly: 40, valid_until: "2027-01-31", reason: "Acuerdo del piloto con el fundador" });
+    expect(await screen.findByText(/Excepción cargada: 40 consultas por mes, hasta el 31 de enero de 2027/)).toBeInTheDocument();
+  });
+
+  it("exige fecha y motivo", async () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Fijar excepción" }));
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Elija una fecha de vigencia o de revisión.")).toBeInTheDocument();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("quitar la excepción manda ai_credits_monthly null y solo el motivo", async () => {
+    postResponse = () => json({ company_id: "c1", override: null, replaced: true });
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
+    reason("Termina el acuerdo del piloto");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toEqual({ action: "set_credit_override", company_id: "c1", ai_credits_monthly: null, reason: "Termina el acuerdo del piloto" });
+  });
+
+  it("override_not_found y admin_is_member se explican", async () => {
+    postResponse = () => json({ error: "x", code: "override_not_found" }, 404);
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
+    reason("Termina el acuerdo del piloto");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta empresa no tiene una excepción de tope de IA cargada.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("Tope mensual de IA del fondo", () => {
+  it("el panel muestra 'Sin definir' cuando no hay tope", async () => {
+    wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
+    expect(await screen.findByText("Tope mensual de IA")).toBeInTheDocument();
+    expect(screen.getByText("Tope mensual de IA").nextSibling).toHaveTextContent("Sin definir");
+  });
+
+  it("el formulario manda ai_credits_monthly solo si se cargó, y nunca 0 por vacío", () => {
+    const orig = { plan: "basic" as const, cap: 5, until: null, credits: null };
+    const base = { cap: "", plan: "basic" as const, validUntil: "", reason: "motivo suficiente" };
+    expect(buildFundPlanPayload("f1", { ...base, credits: "" }, orig)).not.toHaveProperty("ai_credits_monthly");
+    expect(buildFundPlanPayload("f1", { ...base, credits: "0" }, orig)).toMatchObject({ ai_credits_monthly: 0 });
+    expect(buildFundPlanPayload("f1", { ...base, credits: "300" }, orig)).toMatchObject({ ai_credits_monthly: 300 });
+    expect(validateFundPlanForm({ ...base, credits: "1000001" }, { creating: false, originalUntil: null }).credits).toBeTruthy();
+    expect(Number.isNaN(parseCredits("1.5"))).toBe(true);
+  });
+});

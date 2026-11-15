@@ -1,4 +1,4 @@
-import { REASON_MAX, REASON_MIN, isValidReason, todayIso, type PlanPayer, type PlanSource, type PlanTier } from "@/lib/plans";
+import { MAX_AI_CREDITS, REASON_MAX, REASON_MIN, isValidReason, todayIso, type PlanPayer, type PlanSource, type PlanTier } from "@/lib/plans";
 
 // Formularios de fuentes de plan del admin. Solo arman y validan lo que el contrato de `manage-plans` acepta:
 // plan, payer_type, payer_fund_id, valid_until | no_expiry, review_at, reason (y status al suspender o reactivar).
@@ -111,7 +111,19 @@ export function buildSourceStatusPayload(companyId: string, sourceId: string, st
 // Plan del fondo
 // ---------------------------------------------------------------------------
 
+/** Entero 0..1.000.000 o null si el campo está vacío ("sin definir", no 0). NaN si no es un entero válido. */
+export function parseCredits(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return null;
+  if (!/^\d+$/.test(t)) return Number.NaN;
+  const n = Number(t);
+  return n > MAX_AI_CREDITS ? Number.NaN : n;
+}
+export const CREDITS_RANGE_MESSAGE = `El tope es un número entero entre 0 y ${MAX_AI_CREDITS.toLocaleString("es-AR")}.`;
+
 export type FundPlanFormState = {
+  /** Tope mensual de IA del fondo. Vacío = no se toca (o sin definir al crear). */
+  credits?: string;
   /** Texto del campo. Vacío = "sin definir", nunca 0. */
   cap: string;
   plan: PlanTier;
@@ -120,7 +132,7 @@ export type FundPlanFormState = {
   reason: string;
 };
 
-export type FundPlanFormErrors = Partial<Record<"cap" | "validUntil" | "reason", string>>;
+export type FundPlanFormErrors = Partial<Record<"cap" | "credits" | "validUntil" | "reason", string>>;
 
 /** Entero 0..10000 o null si el campo está vacío. Devuelve NaN si no es un entero válido. */
 export function parseCap(text: string): number | null {
@@ -138,18 +150,64 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
   } else if (Number.isNaN(cap) || cap < 0 || cap > 10000) {
     errors.cap = "El tope es un número entero entre 0 y 10000.";
   }
+  const credits = parseCredits(form.credits ?? "");
+  if (credits !== null && Number.isNaN(credits)) errors.credits = CREDITS_RANGE_MESSAGE;
   if (form.validUntil && form.validUntil < today && form.validUntil !== opts.originalUntil) errors.validUntil = "La vigencia no puede estar en el pasado.";
   if (!isValidReason(form.reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
   return errors;
 }
 
 /** Cuerpo de `set_fund_plan`. El tope vacío no se manda (no se convierte en 0); sin contadores. */
-export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { plan: PlanTier | null; cap: number | null; until: string | null } | null): Record<string, unknown> {
+export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { plan: PlanTier | null; cap: number | null; until: string | null; credits?: number | null } | null): Record<string, unknown> {
   const payload: Record<string, unknown> = { action: "set_fund_plan", fund_id: fundId, reason: form.reason.trim() };
   const cap = parseCap(form.cap);
   if (cap !== null && !Number.isNaN(cap) && (!original || original.cap !== cap)) payload.connection_cap = cap;
+  const credits = parseCredits(form.credits ?? "");
+  if (credits !== null && !Number.isNaN(credits) && (!original || (original.credits ?? null) !== credits)) payload.ai_credits_monthly = credits;
   if (!original || original.plan !== form.plan) payload.plan = form.plan;
   const until = form.validUntil || null;
   if (!original || original.until !== until) payload.plan_valid_until = until;
   return payload;
+}
+
+// ---------------------------------------------------------------------------
+// Tope mensual de IA: definición de plan y excepción por empresa (D99)
+// ---------------------------------------------------------------------------
+
+export function validateCreditsAndReason(credits: string, reason: string): { credits?: string; reason?: string } {
+  const errors: { credits?: string; reason?: string } = {};
+  const n = parseCredits(credits);
+  if (n === null) errors.credits = "Ingrese el tope mensual como un número entero (puede ser 0).";
+  else if (Number.isNaN(n)) errors.credits = CREDITS_RANGE_MESSAGE;
+  if (!isValidReason(reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
+  return errors;
+}
+
+export function buildPlanDefinitionPayload(plan: PlanTier, credits: number, reason: string): Record<string, unknown> {
+  return { action: "set_plan_definition", definition: plan, ai_credits_monthly: credits, reason: reason.trim() };
+}
+
+export type OverrideFormState = { credits: string; mode: "valid_until" | "review_at"; date: string; reason: string };
+
+export function validateOverrideForm(form: OverrideFormState, today = todayIso()): { credits?: string; date?: string; reason?: string } {
+  const errors: { credits?: string; date?: string; reason?: string } = validateCreditsAndReason(form.credits, form.reason);
+  if (!form.date) errors.date = "Elija una fecha de vigencia o de revisión.";
+  else if (form.mode === "valid_until" && form.date < today) errors.date = "La vigencia no puede estar en el pasado.";
+  return errors;
+}
+
+/** Fija la excepción de la empresa. Exige `valid_until` o `review_at` (nunca las dos). */
+export function buildSetOverridePayload(companyId: string, form: OverrideFormState): Record<string, unknown> {
+  return {
+    action: "set_credit_override",
+    company_id: companyId,
+    ai_credits_monthly: parseCredits(form.credits),
+    [form.mode]: form.date,
+    reason: form.reason.trim(),
+  };
+}
+
+/** Quita la excepción: solo `ai_credits_monthly: null` y el motivo. */
+export function buildRemoveOverridePayload(companyId: string, reason: string): Record<string, unknown> {
+  return { action: "set_credit_override", company_id: companyId, ai_credits_monthly: null, reason: reason.trim() };
 }

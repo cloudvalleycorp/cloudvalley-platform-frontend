@@ -41,7 +41,16 @@ export type MyFundPlan = {
   can_manage: boolean;
 };
 
-export type GetPlanResponse = { plan?: MyPlan; fund_plan?: MyFundPlan };
+// D99: uso del mes de IA de la propia cuenta. Quien no es dueño recibe solo `state` y `renews_at`.
+export type MyAiCredits = {
+  state: "ok" | "exhausted" | "not_configured" | "check_failed";
+  used?: number | null;
+  limit?: number | null;
+  remaining?: number | null;
+  renews_at?: string | null;
+};
+
+export type GetPlanResponse = { plan?: MyPlan; fund_plan?: MyFundPlan; ai_credits?: MyAiCredits };
 
 export async function fetchMyPlan(): Promise<GetPlanResponse> {
   const res = await fetch(GET_PLAN_URL, { credentials: "include" });
@@ -96,6 +105,16 @@ export function startupPlanSubject(companyName: string | null | undefined): stri
 // Panel del admin (`manage-plans`, solo admin)
 // ---------------------------------------------------------------------------
 
+export const MAX_AI_CREDITS = 1_000_000;
+
+export type PlanDefinition = { display_name: string | null; features: string[]; configured: boolean; ai_credits_monthly: number | null };
+
+export async function fetchPlanDefinitions(): Promise<Record<"basic" | "premium", PlanDefinition>> {
+  const data = await getManagePlans({ entity: "definitions" });
+  const defs = (data.definitions ?? {}) as Record<string, PlanDefinition>;
+  return { basic: defs.basic, premium: defs.premium };
+}
+
 export const REASON_MIN = 10;
 export const REASON_MAX = 500;
 export const MAX_CONNECTION_CAP = 10000;
@@ -140,6 +159,8 @@ export type AdminFundPlanData = {
   occupied: number;
   available: number;
   plan_valid_until: string | null;
+  // D99: tope mensual de IA del fondo; null = sin definir (no es 0).
+  ai_credits_monthly?: number | null;
 };
 
 export type AdminFundPlan = {
@@ -219,6 +240,7 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   source_not_found: "Esa fuente ya no existe. Recargá la pantalla para ver el estado actual.",
   too_many_sources: "La empresa llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
   temporarily_unavailable: "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.",
+  override_not_found: "Esta empresa no tiene una excepción de tope de IA cargada.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 

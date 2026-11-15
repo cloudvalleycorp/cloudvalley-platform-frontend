@@ -12,6 +12,7 @@ import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { PLAN_LABELS, REASON_MAX, fetchFundPlans, formatPlanDate, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData, type PlanTier } from "@/lib/plans";
+import { creditsText } from "@/components/admin/AiCreditsPlansCard";
 import { REASON_HELP, buildFundPlanPayload, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
 
 /** "3 de 10" cuando hay tope, "Sin definir" cuando el fondo no tiene tope cargado. Un tope de 0 es 0, no "sin definir". */
@@ -83,6 +84,10 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
                 <td className="py-2.5 text-foreground">{reservedText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
+                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Tope mensual de IA</th>
+                <td className="py-2.5 text-foreground">{creditsText(plan.ai_credits_monthly)}</td>
+              </tr>
+              <tr className="border-t border-border">
                 <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Cupos libres</th>
                 <td className="py-2.5 text-foreground">{plan.connection_cap === null ? "—" : plan.available}</td>
               </tr>
@@ -123,9 +128,10 @@ export function FundPlanDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const creating = !plan;
-  const original = useMemo(() => (plan ? { plan: plan.plan, cap: plan.connection_cap, until: plan.plan_valid_until } : null), [plan]);
+  const original = useMemo(() => (plan ? { plan: plan.plan, cap: plan.connection_cap, until: plan.plan_valid_until, credits: plan.ai_credits_monthly ?? null } : null), [plan]);
   const [form, setForm] = useState<FundPlanFormState>({
     cap: plan && plan.connection_cap !== null && plan.connection_cap !== undefined ? String(plan.connection_cap) : "",
+    credits: plan?.ai_credits_monthly !== null && plan?.ai_credits_monthly !== undefined ? String(plan.ai_credits_monthly) : "",
     plan: (plan?.plan ?? "basic") as PlanTier,
     validUntil: plan?.plan_valid_until ?? "",
     reason: "",
@@ -172,6 +178,14 @@ export function FundPlanDialog({
         error={submitted ? errors.cap : undefined}
       >
         <Input id="fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={form.cap} onChange={(e) => set({ cap: e.target.value })} className="h-11" />
+      </FormField>
+      <FormField
+        label="Tope mensual de IA del fondo (consultas)"
+        htmlFor="fund-credits"
+        helpText="Es el cupo del Asistente del fondo. Vacío deja el valor como está (sin definir si todavía no se cargó); 0 deja al fondo sin IA."
+        error={submitted ? errors.credits : undefined}
+      >
+        <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} className="h-11" aria-describedby={undefined} />
       </FormField>
       <FormField label="Plan" htmlFor="fund-plan-tier">
         <Select value={form.plan} onValueChange={(v: PlanTier) => set({ plan: v })}>

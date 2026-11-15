@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
+import { CompanyCreditOverride } from "@/components/admin/CompanyCreditOverride";
 import { PlanSourceFields, ReasonField, type FundOption } from "@/components/admin/PlanSourceFields";
 import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
@@ -169,6 +170,8 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
           </table>
         </div>
       )}
+
+      <CompanyCreditOverride companyId={companyId} companyName={companyName} />
 
       {dialog && (dialog.kind === "grant" || dialog.kind === "update") && (
         <SourceDialog

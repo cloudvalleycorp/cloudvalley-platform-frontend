@@ -1,0 +1,96 @@
+import { PLAN_CONTACT_EMAIL, formatPlanDate } from "@/lib/plans";
+
+// Tope mensual de IA (D99, D100). Contrato: `task-d99-backend-report.md`. Un crédito por consulta de IA; el pozo es de la
+// cuenta (startup o fondo) y se renueva el día 1. Textos en trato formal. Nunca se muestran topes ni usos de otras partes.
+
+export const AI_CREDIT_CODES = ["credits_exhausted", "ai_credits_not_configured", "ai_credits_check_failed", "ai_credits_account_unresolved"] as const;
+export type AiCreditCode = (typeof AI_CREDIT_CODES)[number];
+
+export function isAiCreditCode(code: unknown): code is AiCreditCode {
+  return typeof code === "string" && (AI_CREDIT_CODES as readonly string[]).includes(code);
+}
+
+/** Quién mira: cambia la salida que se ofrece (qué puede hacer cada rol). */
+export type CreditAudience = "owner" | "member" | "fund" | "admin";
+
+export function creditAudience(role: string | null | undefined, isOwner: boolean | null | undefined): CreditAudience {
+  if (role === "admin") return "admin";
+  if (role === "investor") return "fund";
+  return isOwner ? "owner" : "member";
+}
+
+export type AiCreditFailure = { code: AiCreditCode; message: string; retryable: boolean };
+
+export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): AiCreditFailure {
+  switch (code) {
+    case "credits_exhausted": {
+      const base = "Se agotaron los créditos de IA del mes. Se renuevan el día 1.";
+      const exit =
+        audience === "owner"
+          ? ` Mientras tanto se puede seguir cargando y consultando datos sin IA. Para ampliar el cupo, escriba a ${PLAN_CONTACT_EMAIL}.`
+          : audience === "member"
+            ? " Mientras tanto se puede seguir cargando y consultando datos sin IA. El cupo lo gestiona el dueño de la startup."
+            : audience === "fund"
+              ? ` Para ampliar el cupo del fondo, escriba a ${PLAN_CONTACT_EMAIL}.`
+              : " El tope se ajusta en Planes y datos.";
+      return { code, message: base + exit, retryable: false };
+    }
+    case "ai_credits_not_configured":
+      return {
+        code,
+        message: audience === "admin" ? "El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en Planes y datos." : "El Asistente no está disponible por ahora.",
+        retryable: false,
+      };
+    case "ai_credits_check_failed":
+      return { code, message: "No pudimos verificar los créditos de IA en este momento. Reintente en unos segundos.", retryable: true };
+    case "ai_credits_account_unresolved":
+      return {
+        code,
+        message: audience === "admin" ? "Para usar el Asistente, primero hay que seleccionar una startup." : "No es posible usar el Asistente en esta pantalla.",
+        retryable: false,
+      };
+  }
+}
+
+/** Lee `code` de una respuesta de error ya parseada y devuelve el aviso de créditos, o null si no es de créditos. */
+export function aiCreditFailureFromBody(body: unknown, audience: CreditAudience): AiCreditFailure | null {
+  const code = (body as { code?: unknown } | null | undefined)?.code;
+  return isAiCreditCode(code) ? aiCreditFailure(code, audience) : null;
+}
+
+/** Códigos de `analyze-workbook` en `ai.error.code` / `ai.status=failed` cuando faltan créditos. */
+export function isWorkbookCreditCode(code: unknown): boolean {
+  return code === "ai_credits_exhausted" || code === "ai_credits_unavailable";
+}
+
+export const WORKBOOK_AI_UNAVAILABLE =
+  "La lectura asistida no está disponible por ahora. Los datos ya están leídos y se puede seguir: los nombres de las filas se asignan a mano.";
+
+// ---------------------------------------------------------------------------
+// Uso del mes en "Tu plan" (`get-plan.ai_credits`)
+// ---------------------------------------------------------------------------
+
+export type AiCreditsView = {
+  state: "ok" | "exhausted" | "not_configured" | "check_failed";
+  used?: number | null;
+  limit?: number | null;
+  remaining?: number | null;
+  renews_at?: string | null;
+};
+
+/** Línea de uso del mes. El dueño ve las cifras; quien no es dueño solo el estado y la renovación. */
+export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
+  const renews = formatPlanDate(c.renews_at ?? null);
+  switch (c.state) {
+    case "ok":
+      return showNumbers && typeof c.used === "number" && typeof c.limit === "number"
+        ? `Usó ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
+        : "Quedan consultas de IA este mes; se renuevan el día 1.";
+    case "exhausted":
+      return `Se agotaron las consultas de IA de este mes; se renuevan el día 1${renews ? ` (${renews})` : ""}.`;
+    case "not_configured":
+      return "El cupo mensual de IA todavía no está configurado.";
+    default:
+      return "No pudimos verificar el uso de IA en este momento.";
+  }
+}
