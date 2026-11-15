@@ -5,6 +5,7 @@ import { ContactAddress } from "@/components/plan/ContactAddress";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { describeAiUsage } from "@/lib/aiCredits";
 import { describeFundPlan } from "@/lib/fundPlan";
 import { errorStatus } from "@/lib/loadError";
 import { planContactMailto, useMyPlanQuery } from "@/lib/plans";
@@ -56,6 +57,11 @@ export function FundPlanCard() {
           </tbody>
         </table>
       </div>
+      {query.data?.ai_credits && (
+        <p className="mt-3 text-sm text-foreground" data-testid="ai-usage">
+          {describeAiUsage(query.data.ai_credits, fp.can_manage)}
+        </p>
+      )}
       {view.cause && (
         <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
           {view.cause}

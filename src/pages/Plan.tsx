@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus } from "@/lib/loadError";
+import { describeAiUsage } from "@/lib/aiCredits";
 import { MEMBER_MANAGED_BY_OWNER, PREMIUM_ADDS, describeStartupPlan } from "@/lib/planCopy";
 import { planContactMailto, startupPlanSubject, useMyPlanQuery } from "@/lib/plans";
 import { Mail } from "lucide-react";
@@ -88,6 +89,12 @@ function PlanContent() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!view.showRetry && query.data.ai_credits && (
+            // D99: uso de IA del mes. El dueño ve las cifras; quien no es dueño, solo el estado y la renovación.
+            <p className="mt-4 text-sm text-foreground" data-testid="ai-usage">
+              {describeAiUsage(query.data.ai_credits, plan.can_manage)}
+            </p>
           )}
           {view.showRetry && (
             <Button type="button" variant="outline" size="sm" className="mt-4" onClick={() => void query.refetch()} disabled={query.isFetching}>
