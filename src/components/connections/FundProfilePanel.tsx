@@ -43,6 +43,8 @@ export function FundProfilePanel({
 }) {
   const site = safeHttpUrl(connection.counterpart_website_url);
   const linkedin = safeHttpUrl(connection.counterpart_linkedin_url);
+  // S-D2: el logo también viene del servidor; solo se usa si es http(s).
+  const logo = safeHttpUrl(connection.counterpart_logo_url);
   const since = longDate(connection.responded_at ?? connection.created_at);
   const cohort = [connection.batch, connection.year].filter(Boolean).join(" · ");
 
@@ -52,7 +54,7 @@ export function FundProfilePanel({
         <SheetHeader>
           <SheetTitle className="flex items-center gap-3">
             <Avatar className="h-10 w-10 rounded-md shrink-0">
-              <AvatarImage src={connection.counterpart_logo_url ?? undefined} alt="" />
+              {logo && <AvatarImage src={logo} alt="" />}
               <AvatarFallback className="rounded-md bg-surface"><Landmark size={16} strokeWidth={1.5} /></AvatarFallback>
             </Avatar>
             <span className="min-w-0 truncate">{connection.counterpart_name}</span>

@@ -63,6 +63,8 @@ function SafeLink({ href, label, ariaLabel }: { href: string; label: string; ari
 export function OrganizationProfileView({ kind, profile, className }: { kind: "fund" | "company"; profile: CounterpartProfile; className?: string }) {
   const site = safeHttpUrl(profile.website_url);
   const linkedin = safeHttpUrl(profile.linkedin_url);
+  // S-D2: el logo también viene del servidor; solo se usa si es http(s).
+  const logo = safeHttpUrl(profile.logo_url);
   const since = longDate(profile.connected_since);
   const isFund = kind === "fund";
   const Icon = isFund ? Landmark : Building2;
@@ -87,7 +89,7 @@ export function OrganizationProfileView({ kind, profile, className }: { kind: "f
     <article className={className} aria-label={`Perfil de ${profile.name}`}>
       <div className="flex items-center gap-3 min-w-0">
         <Avatar className="h-12 w-12 rounded-md shrink-0">
-          <AvatarImage src={profile.logo_url ?? undefined} alt="" />
+          {logo && <AvatarImage src={logo} alt="" />}
           <AvatarFallback className="rounded-md bg-surface">
             <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
           </AvatarFallback>
