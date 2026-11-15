@@ -11,7 +11,6 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { SectionCard } from "@/components/SectionCard";
-import { FundPlanCard } from "@/components/investor/FundPlanCard";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
@@ -122,8 +121,6 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
           subtitle={`${filteredCompanies.length} empresa${filteredCompanies.length === 1 ? "" : "s"}`}
           action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
         />
-
-        <FundPlanCard />
 
         {companies.length === 0 ? (
           <EmptyState icon={Compass} title="Tu fondo todavía no tiene empresas conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />

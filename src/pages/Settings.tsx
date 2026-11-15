@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { MyOrganization } from "@/components/MyOrganization";
+import { FundPlanCard } from "@/components/investor/FundPlanCard";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
@@ -42,6 +43,8 @@ export default function Settings() {
           <>
             <MyOrganization />
             {role === "user" && <RegionalSettingsSection />}
+            {/* El plan del fondo vive en Configuración: no aporta valor en la pantalla de inicio cada vez que se ingresa. */}
+            {role === "investor" && <FundPlanCard />}
             <OrganizationSection />
           </>
         )}

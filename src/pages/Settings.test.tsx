@@ -4,8 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import Settings from "@/pages/Settings";
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
-const auth = vi.hoisted(() => ({ is_owner: true }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "user", company_id: "c1", fund_id: null, is_owner: auth.is_owner }) }));
+const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" as string | null, fund_id: null as string | null }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: auth.role, company_id: auth.company_id, fund_id: auth.fund_id, is_owner: auth.is_owner }) }));
+vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => <div>plan del fondo</div> }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
 vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi startup</div> }));
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
@@ -34,5 +35,26 @@ describe("Settings", () => {
     expect(screen.queryByText("integraciones")).not.toBeInTheDocument();
     expect(screen.getByText("perfil")).toBeInTheDocument();
     auth.is_owner = true;
+  });
+
+  it("el plan del fondo vive en Configuración del investor y no aparece para una startup", () => {
+    auth.role = "investor";
+    auth.company_id = null;
+    auth.fund_id = "f1";
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("plan del fondo")).toBeInTheDocument();
+    auth.role = "user";
+    auth.company_id = "c1";
+    auth.fund_id = null;
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+    expect(screen.getAllByText("plan del fondo")).toHaveLength(1);
   });
 });
