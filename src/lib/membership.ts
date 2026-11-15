@@ -134,7 +134,7 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
     toast.error("No autorizado");
     return true;
   }
-  if (res.status === 400) {
+  if (res.status === 400 || res.status === 409) {
     try {
       const data = await res.json();
       toast.error(data?.error ?? "Error");
@@ -145,6 +145,21 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
   }
   toast.error("Error inesperado");
   return true;
+}
+
+/**
+ * S-D1 (D98): manage-companies y manage-funds responden 409 `code: "profile_changed"` cuando el `expected_updated_at` enviado ya no
+ * coincide con el perfil guardado (otra persona lo editó). Lee una copia del cuerpo para que, si no es ese caso, handleMembershipError
+ * todavía pueda leerlo.
+ */
+export async function isProfileChangedConflict(res: Response): Promise<boolean> {
+  if (res.status !== 409) return false;
+  try {
+    const data = await res.clone().json();
+    return data?.code === "profile_changed";
+  } catch {
+    return false;
+  }
 }
 // D73: aviso breve para quien invita y para quien recibe la invitación a una startup.
 export const MEMBER_PERMISSIONS_NOTICE =

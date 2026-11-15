@@ -19,6 +19,7 @@ import {
   MANAGE_COMPANIES_URL,
   MANAGE_FUNDS_URL,
   handleMembershipError,
+  isProfileChangedConflict,
   entityWords,
 } from "@/lib/membership";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,6 +60,8 @@ type OrgInfo = {
   website_url: string | null;
   // D98: descripción que ve la contraparte (hasta 1000 caracteres).
   description: string | null;
+  // S-D1: versión del perfil cargado; viaja como expected_updated_at en el PATCH para no pisar cambios ajenos.
+  updated_at: string | null;
 };
 
 type OrganizationResponse = Partial<{
@@ -90,6 +93,7 @@ type OrganizationResponse = Partial<{
   linkedin_url: string | null;
   description: string | null;
   website_url: string | null;
+  updated_at: string | null;
 }>;
 
 const firstText = (...values: Array<string | null | undefined>) =>
@@ -208,6 +212,8 @@ export function MyOrganization() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [stageDraft, setStageDraft] = useState("");
   const [modelDraft, setModelDraft] = useState("");
+  // S-D1: el servidor rechazó el guardado porque el perfil cambió desde que se cargó. El borrador se conserva.
+  const [profileConflict, setProfileConflict] = useState(false);
   useEffect(() => {
     if (editingDetails) return;
     setStageDraft(startup?.stage ?? "");
@@ -215,6 +221,8 @@ export function MyOrganization() {
   }, [startup, editingDetails]);
 
   useEffect(() => {
+    // Mientras se edita no se pisa el borrador (por ejemplo, al refrescar la versión tras subir un logo).
+    if (editingDetails) return;
     if (org?.type === "fund") {
       setVerticalDraft(org.vertical ?? "");
       setLinkedinDraft(org.linkedin_url ?? "");
@@ -224,16 +232,18 @@ export function MyOrganization() {
       setLinkedinDraft(startup?.linkedin_url ?? "");
       setWebsiteUrlDraft(startup?.website_url ?? "");
     }
-  }, [startup, org]);
+  }, [startup, org, editingDetails]);
 
   const handleLogoSelect = async (file: File) => {
     const ok = await uploadLogo(file);
     if (!ok) return;
-    if (org?.type === "fund") await load();
-    else refetchStartup();
+    // Subir el logo cambia el updated_at del perfil: se refresca la versión sin tocar el borrador.
+    await load({ keepDrafts: true });
+    if (org?.type !== "fund") refetchStartup();
   };
 
-  const load = async () => {
+  // keepDrafts: solo actualiza los datos cargados (versión, código, logo) sin pisar lo que se está editando.
+  const load = async ({ keepDrafts = false }: { keepDrafts?: boolean } = {}) => {
     try {
       const res = await fetch(GET_MY_ORGANIZATION_URL, { credentials: "include" });
       if (res.status === 401) {
@@ -262,9 +272,11 @@ export function MyOrganization() {
         linkedin_url: raw.linkedin_url ?? null,
         website_url: raw.website_url ?? null,
         description: typeof raw.description === "string" ? raw.description : null,
+        updated_at: typeof raw.updated_at === "string" && raw.updated_at ? raw.updated_at : null,
       };
       setOrg(normalized);
       setMemberPerms(parseMemberPermissions(raw));
+      if (keepDrafts) return;
       setNameDraft(normalized.name);
       setIndustryDraft(normalized.industry);
       setWebsiteDraft(normalized.website);
@@ -398,19 +410,25 @@ export function MyOrganization() {
       if (await handleMembershipError(res)) return;
       const data = await res.json().catch(() => null);
       const nextCode = getJoinCode(data);
-      if (nextCode) {
-        setOrg((prev) => (prev ? { ...prev, join_code: nextCode } : prev));
-      } else {
-        await load();
-      }
+      if (nextCode) setOrg((prev) => (prev ? { ...prev, join_code: nextCode } : prev));
+      // Regenerar el código cambia el updated_at del perfil: se refresca la versión sin tocar el borrador.
+      await load({ keepDrafts: true });
       toast.success(org.join_code ? "Código regenerado" : "Código generado");
     } finally {
       setRegenerating(false);
     }
   };
 
+  const reloadAfterConflict = async () => {
+    setProfileConflict(false);
+    setEditingDetails(false);
+    await load();
+    if (org.type === "company") refetchStartup();
+  };
+
   const saveDetails = async () => {
     setSavingDetails(true);
+    setProfileConflict(false);
     try {
       const res = await fetch(orgUrl, {
         method: "PATCH",
@@ -435,8 +453,15 @@ export function MyOrganization() {
           ...(descriptionDraft.trim() !== (org.description ?? "").trim() ? { description: descriptionDraft.trim() } : {}),
           ...(org.type === "company" && stageDraft ? { stage: stageDraft } : {}),
           ...(org.type === "company" && modelDraft.trim() ? { business_model: modelDraft.trim() } : {}),
+          // S-D1: precondición contra pisado. Sin versión conocida (perfil heredado sin updated_at) no se manda.
+          ...(org.updated_at ? { expected_updated_at: org.updated_at } : {}),
         }),
       });
+      if (await isProfileChangedConflict(res)) {
+        // No se recarga solo: eso borraría el borrador. Quien edita decide si recarga.
+        setProfileConflict(true);
+        return;
+      }
       if (await handleMembershipError(res)) return;
       toast.success("Detalles actualizados");
       setEditingDetails(false);
@@ -753,8 +778,20 @@ export function MyOrganization() {
                 </FormField>
               </div>
               )}
+              {profileConflict && (
+                <div role="alert" className="rounded-md border border-border bg-muted/40 p-3 space-y-2">
+                  <p className="text-sm text-foreground">
+                    El perfil cambió desde que se abrió esta edición. Los cambios no se guardaron y siguen en el formulario.
+                  </p>
+                  <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void reloadAfterConflict()}>
+                    <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
+                    Recargar los datos actuales
+                  </Button>
+                </div>
+              )}
               <FormActions
                 onCancel={() => {
+                  setProfileConflict(false);
                   setEditingDetails(false);
                   setIndustryDraft(org.industry);
                   setStageDraft(startup?.stage ?? "");
