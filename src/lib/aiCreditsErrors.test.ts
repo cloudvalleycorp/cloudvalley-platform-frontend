@@ -53,6 +53,20 @@ describe("Planillas: créditos de IA", () => {
     expect(err.message).toMatch(/Se renuevan el día 1/);
   });
 
+  it("S-D5: la salida del aviso depende del rol de quien analiza, no se fija la del dueño", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => res(403, { code: "credits_exhausted" }));
+    const member = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "member").catch((e) => e)) as WorkbookApiError;
+    expect(member.message).toContain("El cupo lo gestiona el dueño de la startup.");
+    expect(member.message).not.toContain("team@cloudvalley.vc");
+    const admin = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "admin").catch((e) => e)) as WorkbookApiError;
+    expect(admin.message).toContain("Planes y datos");
+    const owner = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "owner").catch((e) => e)) as WorkbookApiError;
+    expect(owner.message).toContain("team@cloudvalley.vc");
+    // Sin rol conocido no se promete la salida del dueño.
+    const unknown = (await analyzeWorkbook({ company_id: "c1" } as never).catch((e) => e)) as WorkbookApiError;
+    expect(unknown.message).not.toContain("team@cloudvalley.vc");
+  });
+
   it("un 503 ai_credits_check_failed es reintentable", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(res(503, { code: "ai_credits_check_failed" }));
     const err = (await analyzeWorkbook({ company_id: "c1" } as never).catch((e) => e)) as WorkbookApiError;

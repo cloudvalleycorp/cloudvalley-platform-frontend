@@ -1,4 +1,4 @@
-import { aiCreditFailureFromBody } from "@/lib/aiCredits";
+import { aiCreditFailureFromBody, type CreditAudience } from "@/lib/aiCredits";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import type { ManualRegion, PeriodScenario, ReadWorkbookSource, WorkbookLocale } from "@/lib/workbookIngest";
 
@@ -225,8 +225,10 @@ export class WorkbookApiError extends Error {
   }
 }
 
-export function postWorkbook<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  return requestWorkbook<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal);
+// S-D5: `audience` es la salida del rol de quien hace el pedido (creditAudience(role, is_owner), igual que usePlatformAgent) para el
+// aviso de créditos de IA. Sin rol conocido se usa "member", que no promete la salida del dueño.
+export function postWorkbook<T>(url: string, body: unknown, signal?: AbortSignal, audience?: CreditAudience): Promise<T> {
+  return requestWorkbook<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal, audience);
 }
 
 // Lecturas del flujo de planillas (GET con query): mismo manejo de errores { error, message } que los POST.
@@ -235,7 +237,7 @@ export function getWorkbook<T>(url: string, params: Record<string, string | unde
   return requestWorkbook<T>(`${url}${query ? `?${query}` : ""}`, { method: "GET" }, signal);
 }
 
-async function requestWorkbook<T>(url: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
+async function requestWorkbook<T>(url: string, init: RequestInit, signal?: AbortSignal, audience: CreditAudience = "member"): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, { ...init, credentials: "include", signal });
@@ -247,7 +249,7 @@ async function requestWorkbook<T>(url: string, init: RequestInit, signal?: Abort
     const data = (await res.json().catch(() => null)) as ({ error?: unknown; message?: unknown } & Record<string, unknown>) | null;
     // El bloqueo premium trae `code` estable (en `error` va la frase): ese código decide la pantalla.
     // D99: créditos de IA agotados o sin verificar. El código decide; 503 es reintentable.
-    const creditFailure = aiCreditFailureFromBody(data, "owner");
+    const creditFailure = aiCreditFailureFromBody(data, audience);
     if (creditFailure) throw new WorkbookApiError(res.status, creditFailure.code, creditFailure.message, data ?? {});
     const premiumCode = typeof data?.code === "string" && (data.code === "ai_feature_locked" || data.code === "feature_check_failed") ? data.code : null;
     const code = premiumCode ?? (typeof data?.error === "string" ? data.error : `http_${res.status}`);
@@ -258,12 +260,12 @@ async function requestWorkbook<T>(url: string, init: RequestInit, signal?: Abort
   return (await res.json()) as T;
 }
 
-export function analyzeWorkbook(req: AnalyzeWorkbookRequest, signal?: AbortSignal): Promise<AnalyzeWorkbookResponse> {
-  return postWorkbook<AnalyzeWorkbookResponse>(ANALYZE_WORKBOOK_URL, req, signal);
+export function analyzeWorkbook(req: AnalyzeWorkbookRequest, signal?: AbortSignal, audience?: CreditAudience): Promise<AnalyzeWorkbookResponse> {
+  return postWorkbook<AnalyzeWorkbookResponse>(ANALYZE_WORKBOOK_URL, req, signal, audience);
 }
 
-export function confirmWorkbook(req: ConfirmWorkbookRequest, signal?: AbortSignal): Promise<ConfirmWorkbookResponse> {
-  return postWorkbook<ConfirmWorkbookResponse>(CONFIRM_WORKBOOK_URL, req, signal);
+export function confirmWorkbook(req: ConfirmWorkbookRequest, signal?: AbortSignal, audience?: CreditAudience): Promise<ConfirmWorkbookResponse> {
+  return postWorkbook<ConfirmWorkbookResponse>(CONFIRM_WORKBOOK_URL, req, signal, audience);
 }
 
 // Un valor que la carga escribió y que el deshacer no pudo tocar porque cambió después.

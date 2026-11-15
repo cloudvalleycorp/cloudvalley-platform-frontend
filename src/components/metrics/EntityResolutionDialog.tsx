@@ -1,4 +1,5 @@
-import { aiCreditFailureFromBody } from "@/lib/aiCredits";
+import { aiCreditFailureFromBody, creditAudience } from "@/lib/aiCredits";
+import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -47,6 +48,8 @@ type Props = {
 // confirmación explícita. Nunca reprocesa filas históricas — se aplica desde
 // la próxima sincronización (ver Notas del handoff de backend).
 export function EntityResolutionDialog({ open, onOpenChange, companyId, connectionId, fields, onResolved }: Props) {
+  // S-D5: el aviso de créditos usa la salida del rol de quien mira, igual que usePlatformAgent.
+  const { role, is_owner } = useAuth();
   const [fieldKey, setFieldKey] = useState<string>("");
   const [mode, setMode] = useState<Mode>("entity");
   const [entityType, setEntityType] = useState<EntityType>("customer");
@@ -91,7 +94,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       });
       // D99: sin créditos de IA del mes (o sin poder verificarlos): se explica con la salida del rol.
       if (res.status === 403 || res.status === 503) {
-        const cf = aiCreditFailureFromBody(await res.clone().json().catch(() => null), "owner");
+        const cf = aiCreditFailureFromBody(await res.clone().json().catch(() => null), creditAudience(role, is_owner));
         if (cf) {
           toast.error(cf.message);
           return;

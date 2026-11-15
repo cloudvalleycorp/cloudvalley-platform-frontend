@@ -9,6 +9,8 @@ import {
   type WorkbookLocale,
 } from "@/lib/workbookIngest";
 import { regionsForSheets, resolvePartialDecisions } from "@/lib/workbookDecisions";
+import { creditAudience } from "@/lib/aiCredits";
+import { useOptionalAuth } from "@/contexts/AuthContext";
 import {
   ANALYZE_TIMEOUT_MS,
   analyzeWorkbook,
@@ -176,6 +178,10 @@ export function useWorkbookConnect(companyId: string | null) {
   const cancelledRef = useRef(new WeakSet<AbortController>());
   // Una respuesta de vista previa que llega tarde (el usuario ya cambió algo, o se volvió a analizar) se descarta.
   const previewSeq = useRef(0);
+  // S-D5: el aviso de créditos de IA usa la salida del rol (igual que usePlatformAgent). Ref para no rehacer los callbacks.
+  const auth = useOptionalAuth();
+  const audienceRef = useRef(creditAudience(auth?.role, auth?.is_owner));
+  audienceRef.current = creditAudience(auth?.role, auth?.is_owner);
 
   const discardUpload = () => {
     if (companyId && uploadRef.current) void deleteWorkbookUpload(companyId, uploadRef.current);
@@ -244,7 +250,8 @@ export function useWorkbookConnect(companyId: string | null) {
             ...(include ? { include_sheets: include } : {}),
             ...(opts?.force ? { force: true } : {}),
           },
-          controller.signal
+          controller.signal,
+          audienceRef.current
         );
         previewSeq.current++;
         dispatch({ type: "analysis", runId, analysis });
@@ -338,7 +345,7 @@ export function useWorkbookConnect(companyId: string | null) {
       const runId = s.runId;
       dispatch({ type: "preview_start", runId });
       try {
-        const res = await confirmWorkbook({ ...body, dry_run: true });
+        const res = await confirmWorkbook({ ...body, dry_run: true }, undefined, audienceRef.current);
         if (seq === previewSeq.current) dispatch({ type: "preview", runId, dryRun: res });
       } catch (err) {
         if (seq === previewSeq.current) dispatch({ type: "fail", runId, error: toError(err, "check") });
@@ -358,7 +365,7 @@ export function useWorkbookConnect(companyId: string | null) {
       const runId = s.runId;
       dispatch({ type: "busy", runId, busy: "saving" });
       try {
-        const res = await confirmWorkbook({ ...body, dry_run: false });
+        const res = await confirmWorkbook({ ...body, dry_run: false }, undefined, audienceRef.current);
         dispatch({ type: "applied", runId, applied: res });
       } catch (err) {
         // Un mes parcial que pisaría un valor cargado no se escribe: se muestra cuáles son
