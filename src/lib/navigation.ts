@@ -65,8 +65,50 @@ export function consumeNext(): string | null {
   }
 }
 
-/** Params que son credenciales de invitación: nunca van a la analítica (regla 10). */
-export const SENSITIVE_URL_PARAMS = ["invite", "code", "token", "invitation_id"] as const;
+/**
+ * Params que nunca van a la analítica: credenciales de invitación (regla 10) y `panel`, que lleva el id de la contraparte
+ * (`?panel=fondo-<id>`, S-D3).
+ */
+export const SENSITIVE_URL_PARAMS = ["invite", "code", "token", "invitation_id", "panel"] as const;
+
+/** S-D3: params con ids de documento, tarea o reporte, búsqueda libre o un destino con ids. Solo se quitan para la analítica. */
+const ANALYTICS_ID_PARAMS = ["doc", "task", "report", "q", "next"] as const;
+
+/** S-D3: rutas con un id en el path; la analítica recibe la plantilla. El orden importa: primero las más específicas. */
+const ID_ROUTE_TEMPLATES: ReadonlyArray<[RegExp, string]> = [
+  [/^\/admin\/startup\/[^/]+/, "/admin/startup/:id"],
+  [/^\/admin\/funds\/[^/]+/, "/admin/funds/:id"],
+  [/^\/funds\/[^/]+/, "/funds/:id"],
+  [/^\/companies\/[^/]+/, "/companies/:id"],
+  [/^\/portfolio\/[^/]+/, "/portfolio/:id"],
+  [/^\/reporting\/[^/]+/, "/reporting/:id"],
+  [/^\/metrics\/[^/]+/, "/metrics/:id"],
+];
+
+/** Reemplaza el id de una ruta conocida por `:id` (lo que sigue al id, si hubiera, también se descarta). */
+export function templatePath(pathname: string): string {
+  for (const [pattern, template] of ID_ROUTE_TEMPLATES) {
+    if (pattern.test(pathname)) return template;
+  }
+  return pathname;
+}
+
+/**
+ * URL que se manda a Vercel Analytics (S-D3): ruta como plantilla, sin params sensibles ni con ids, sin hash.
+ * Una URL no parseable se reduce a su ruta como plantilla.
+ */
+export function analyticsUrl(url: string): string {
+  const base = "http://local.invalid";
+  try {
+    const u = new URL(url, base);
+    for (const k of [...SENSITIVE_URL_PARAMS, ...ANALYTICS_ID_PARAMS]) u.searchParams.delete(k);
+    const query = u.searchParams.toString();
+    const rel = `${templatePath(u.pathname)}${query ? `?${query}` : ""}`;
+    return u.origin === base ? rel : `${u.origin}${rel}`;
+  } catch {
+    return templatePath(url.split(/[?#]/, 1)[0]);
+  }
+}
 
 /** Quita de una URL los params sensibles (para la analítica). Una URL no parseable se devuelve sin query. */
 export function stripSensitiveParams(url: string, params: readonly string[] = SENSITIVE_URL_PARAMS): string {
