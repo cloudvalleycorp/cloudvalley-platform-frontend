@@ -324,7 +324,6 @@ function InvestorCompanyContent() {
     if (!doc) return;
     const leafId = doc.folder_path && doc.folder_path.length > 0 ? doc.folder_path[doc.folder_path.length - 1].id : ROOT_LEGACY_ID;
     setCurrentFolderId(leafId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepLinkDocId, sharedDocs.documents]);
 
   const { inputsForPeriod, currentInputs, prevInputs, prev, historyInputs, formulaHistory, baseRawFieldPeriods } =
