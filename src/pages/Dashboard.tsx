@@ -202,8 +202,6 @@ export default function Dashboard() {
               onChangeSelected={handleChangeKpis}
             />
 
-            {company_id && <ReportViewsSection />}
-
             <div className="grid lg:grid-cols-2 gap-6 items-start">
               {roadmap.error ? (
                 // Un fallo de carga no es "sin tareas".
@@ -213,6 +211,8 @@ export default function Dashboard() {
               )}
               <DataReadinessSection issues={healthIssues} loading={sources.loading || financial.loadingLogs} />
             </div>
+
+            {company_id && <ReportViewsSection />}
           </>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportViewsSection } from "@/components/dashboard/ReportViewsSection";
@@ -45,11 +45,13 @@ describe("Dashboard: reportes enviados y vistos por fondo (D96 F.3)", () => {
     await screen.findByText("Sin abrir");
     expect(document.body.textContent).not.toMatch(/@|viewer|persona/i);
   });
-  it("sin envíos: vacío con acción", async () => {
+  it("sin envíos: no se muestra la sección (el vacío lo cubre la guía de primer uso)", async () => {
     response = () => json({ reports: [], truncated: false });
     renderIt();
-    expect(await screen.findByText("Todavía no se envió ningún Reporte a un fondo.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ir a Reporting" })).toBeInTheDocument();
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Reportes enviados y vistos por cada fondo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Todavía no se envió ningún Reporte a un fondo.")).not.toBeInTheDocument();
   });
   it("los envíos que ya no se comparten se cuentan aparte", async () => {
     response = () => json({ reports: [{ report_id: "r1", report_name: "Q3", funds: [fund({ is_active: false })] }], truncated: false });
@@ -62,6 +64,6 @@ describe("Dashboard: reportes enviados y vistos por fondo (D96 F.3)", () => {
     expect(await screen.findByRole("alert", {}, { timeout: 4000 })).toHaveTextContent("No pudimos cargar los reportes enviados.");
     response = () => json({ reports: [], truncated: false });
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Todavía no se envió ningún Reporte a un fondo.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Reportes enviados y vistos por cada fondo")).not.toBeInTheDocument());
   });
 });

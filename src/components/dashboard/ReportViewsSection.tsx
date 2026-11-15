@@ -1,8 +1,6 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Send } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
-import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
@@ -27,7 +25,6 @@ async function fetchSummary(): Promise<ReportViewsSummary> {
  * El servidor nunca informa qué persona del fondo lo abrió, y acá tampoco se muestra.
  */
 export function ReportViewsSection() {
-  const navigate = useNavigate();
   const query = useQuery({ queryKey: ["report-views-summary"], queryFn: fetchSummary, retry: retryUnlessClientError });
   useUnauthorizedRedirect(errorStatus(query.error));
 
@@ -35,21 +32,14 @@ export function ReportViewsSection() {
   const active = rows.filter((x) => x.fund.is_active);
   const past = rows.filter((x) => !x.fund.is_active);
 
+  // Sin ningún envío no hay nada que mostrar ni accionar: el vacío ya lo cubre la guía de primer uso ("Compartirlo con su fondo").
+  // Mientras carga tampoco se reserva espacio, para no empujar lo accionable del inicio.
+  if (query.isLoading || (!query.isError && active.length === 0 && past.length === 0)) return null;
+
   return (
     <SectionCard padding="sm" title="Reportes enviados y vistos por cada fondo">
-      {query.isLoading ? (
-        <SkeletonSection rows={3} columns={3} />
-      ) : query.isError ? (
+      {query.isError ? (
         <LoadError what="los reportes enviados" status={errorStatus(query.error)} onRetry={() => void query.refetch()} bordered={false} className="p-4" />
-      ) : active.length === 0 && past.length === 0 ? (
-        <EmptyState
-          bordered={false}
-          icon={Send}
-          title="Todavía no se envió ningún Reporte a un fondo."
-          description="Al compartir un Reporte con un fondo conectado, acá se ve si lo abrió."
-          action={{ label: "Ir a Reporting", onClick: () => navigate("/reporting"), className: "min-h-11" }}
-          className="p-6"
-        />
       ) : (
         <div className="space-y-4">
           <ul className="divide-y divide-border" aria-label="Reportes enviados">
