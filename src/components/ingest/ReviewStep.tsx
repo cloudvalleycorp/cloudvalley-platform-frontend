@@ -1,3 +1,4 @@
+import { isWorkbookCreditCode } from "@/lib/aiCredits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -1045,6 +1046,8 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
   }, [visible]);
   const ready = analysis.findings.length - needsDecisionIds.size;
   const aiError = analysis.status === "partial" ? analysis.ai?.error : undefined;
+  // D99: sin créditos de IA del mes la lectura asistida no está disponible; no es reintentable y los datos ya están leídos.
+  const aiCreditsOut = isWorkbookCreditCode(analysis.ai?.error?.code) || isWorkbookCreditCode(analysis.ai?.reason);
   const nothing = analysis.findings.length === 0;
 
   return (
@@ -1064,7 +1067,15 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
         )}
       </div>
 
-      {aiError && (
+      {aiCreditsOut && (
+        <div role="status" className="rounded-lg border border-warning bg-warning/10 p-4">
+          <p className="text-sm">
+            <span className="font-medium">La lectura asistida no está disponible por ahora.</span> Los datos ya están leídos y se puede seguir: los nombres de las filas se asignan a mano. Los créditos de IA se renuevan el día 1.
+          </p>
+        </div>
+      )}
+
+      {aiError && !aiCreditsOut && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning/10 p-4">
           <p className="text-sm">
             <span className="font-medium">No pudimos terminar las sugerencias de nombres.</span> Tus datos ya están leídos y podés seguir. Si querés, probá de nuevo para sumar las que faltan.

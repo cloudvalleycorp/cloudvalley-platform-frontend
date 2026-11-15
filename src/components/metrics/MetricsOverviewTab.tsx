@@ -1,3 +1,4 @@
+import { aiCreditFailureFromBody } from "@/lib/aiCredits";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
@@ -57,13 +58,14 @@ function categoryLabel(cat: string) {
   return cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, " ");
 }
 
-type CoverageErrorKind = "rate_limit" | "unavailable" | "generic" | "premium_locked";
+type CoverageErrorKind = "rate_limit" | "unavailable" | "generic" | "premium_locked" | "credits";
 const COVERAGE_ERROR_MESSAGES: Record<CoverageErrorKind, string> = {
   rate_limit: "Se alcanzó el límite de uso de IA por ahora. Probá de nuevo en un rato.",
   unavailable: "El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.",
   generic: "Puede ser un problema temporal del servicio. Probá de nuevo en un rato.",
   // El aviso premium se muestra aparte (PremiumLockedNotice); este texto no se usa.
   premium_locked: "",
+  credits: "",
 };
 
 // Ventana fija de lectura: los rangos 3/6/12 meses no cambiaban nada visible y se quitaron.
@@ -134,6 +136,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   const [coverage, setCoverage] = useState<ListMetricSourceCoverageResponse | null>(null);
   const [loadingCoverage, setLoadingCoverage] = useState(false);
   const [coverageError, setCoverageError] = useState<CoverageErrorKind | null>(null);
+  const [coverageCreditMessage, setCoverageCreditMessage] = useState<string | null>(null);
   const [reviewItem, setReviewItem] = useState<CoverageReviewItem | null>(null);
 
   const loadCoverage = async () => {
@@ -157,6 +160,13 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         const body = await res.json().catch(() => null);
         if (isPremiumLocked(res.status, body)) {
           setCoverageError("premium_locked");
+          return;
+        }
+        // D99: sin créditos de IA del mes (o cuenta sin tope cargado): mensaje del rol, sin reintento.
+        const cf = aiCreditFailureFromBody(body, "owner");
+        if (cf) {
+          setCoverageCreditMessage(cf.message);
+          setCoverageError("credits");
           return;
         }
         toast.error("No autorizado");
@@ -505,7 +515,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               bordered={false}
               icon={Wand2}
               title="No pudimos buscar mejoras ahora."
-              description={coverageError ? COVERAGE_ERROR_MESSAGES[coverageError] : "Puede ser un problema temporal del servicio. Probá de nuevo en un rato."}
+              description={coverageError === "credits" ? coverageCreditMessage ?? "" : coverageError ? COVERAGE_ERROR_MESSAGES[coverageError] : "Puede ser un problema temporal del servicio. Probá de nuevo en un rato."}
               action={{ label: "Reintentar", onClick: searchImprovements }}
             />
           )}

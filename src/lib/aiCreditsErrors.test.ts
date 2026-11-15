@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agentFailureFromResponse } from "@/lib/agentProposal";
+import { analyzeWorkbook, WorkbookApiError } from "@/lib/workbookAnalysis";
+import { aiCreditFailureFromBody, creditAudience, isWorkbookCreditCode } from "@/lib/aiCredits";
+
+const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+afterEach(() => vi.restoreAllMocks());
+
+describe("Asistente: errores de créditos de IA (D99)", () => {
+  it("credits_exhausted (403) no es 'sin permiso': explica la renovación y la salida del rol", async () => {
+    const f = await agentFailureFromResponse(res(403, { error: "x", code: "credits_exhausted" }), { confirming: false, audience: "owner" });
+    expect(f.message).toMatch(/Se agotaron los créditos de IA del mes\. Se renuevan el día 1\./);
+    expect(f.message).not.toMatch(/permiso/);
+    expect(f.kind).toBe("forbidden");
+  });
+
+  it("el miembro y el fondo reciben su propia salida, sin cifras", async () => {
+    const m = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("user", false) });
+    expect(m.message).toMatch(/lo gestiona el dueño de la startup/);
+    const f = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("investor", true) });
+    expect(f.message).toMatch(/cupo del fondo/);
+    expect(m.message + f.message).not.toMatch(/\d{2,}/);
+  });
+
+  it("ai_credits_not_configured dice solo que el Asistente no está disponible", async () => {
+    const f = await agentFailureFromResponse(res(403, { code: "ai_credits_not_configured" }), { confirming: false, audience: "owner" });
+    expect(f.message).toBe("El Asistente no está disponible por ahora.");
+  });
+
+  it("ai_credits_check_failed (503) es reintentable", async () => {
+    const f = await agentFailureFromResponse(res(503, { code: "ai_credits_check_failed" }), { confirming: false, audience: "owner" });
+    expect(f.kind).toBe("retry");
+    expect(f.message).toMatch(/Reintente en unos segundos/);
+  });
+
+  it("ai_credits_account_unresolved: el admin debe seleccionar una startup", async () => {
+    const f = await agentFailureFromResponse(res(403, { code: "ai_credits_account_unresolved" }), { confirming: false, audience: "admin" });
+    expect(f.message).toBe("Para usar el Asistente, primero hay que seleccionar una startup.");
+  });
+
+  it("un 403 común sigue siendo sin permiso", async () => {
+    const f = await agentFailureFromResponse(res(403, { error: "forbidden" }), { confirming: false });
+    expect(f.kind).toBe("forbidden");
+  });
+});
+
+describe("Planillas: créditos de IA", () => {
+  it("un 403 credits_exhausted de analyze-workbook se explica por código", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(res(403, { error: "x", message: "x", code: "credits_exhausted" }));
+    const err = (await analyzeWorkbook({ company_id: "c1" } as never).catch((e) => e)) as WorkbookApiError;
+    expect(err).toBeInstanceOf(WorkbookApiError);
+    expect(err.code).toBe("credits_exhausted");
+    expect(err.message).toMatch(/Se renuevan el día 1/);
+  });
+
+  it("un 503 ai_credits_check_failed es reintentable", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(res(503, { code: "ai_credits_check_failed" }));
+    const err = (await analyzeWorkbook({ company_id: "c1" } as never).catch((e) => e)) as WorkbookApiError;
+    expect(err.code).toBe("ai_credits_check_failed");
+    expect(err.retryable).toBe(true);
+  });
+
+  it("los códigos de ai.status de analyze-workbook se reconocen", () => {
+    expect(isWorkbookCreditCode("ai_credits_exhausted")).toBe(true);
+    expect(isWorkbookCreditCode("ai_credits_unavailable")).toBe(true);
+    expect(isWorkbookCreditCode("timeout")).toBe(false);
+    expect(aiCreditFailureFromBody({ code: "otra_cosa" }, "owner")).toBeNull();
+  });
+});

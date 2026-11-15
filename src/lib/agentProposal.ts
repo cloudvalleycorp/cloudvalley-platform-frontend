@@ -1,3 +1,4 @@
+import { aiCreditFailureFromBody, type CreditAudience } from "@/lib/aiCredits";
 // Propuestas de escritura del Asistente emitidas por el servidor (contrato M5) y errores de la llamada.
 // El cliente nunca confirma parámetros propios: manda proposal_id y el servidor ejecuta lo que guardó.
 
@@ -40,7 +41,7 @@ function waitText(seconds: number): string {
 }
 
 /** Traduce una respuesta no-ok de /platform-agent a un motivo claro para mostrar. */
-export async function agentFailureFromResponse(res: Response, ctx: { confirming: boolean }): Promise<AgentFailure> {
+export async function agentFailureFromResponse(res: Response, ctx: { confirming: boolean; audience?: CreditAudience }): Promise<AgentFailure> {
   const status = res.status;
   let body: Record<string, unknown> | null = null;
   try {
@@ -48,6 +49,9 @@ export async function agentFailureFromResponse(res: Response, ctx: { confirming:
   } catch {
     body = null;
   }
+  // D99: créditos de IA. El código manda sobre el estado; cada rol ve su salida y nunca el tope de otra cuenta.
+  const credit = aiCreditFailureFromBody(body, ctx.audience ?? "owner");
+  if (credit) return { status, kind: credit.retryable ? "retry" : "forbidden", message: credit.message };
   if (ctx.confirming && (status === 404 || status === 409 || status === 410)) {
     return { status, kind: "proposal_gone", message: PROPOSAL_UNAVAILABLE_TEXT };
   }

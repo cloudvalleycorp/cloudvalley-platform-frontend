@@ -1,3 +1,4 @@
+import { aiCreditFailureFromBody } from "@/lib/aiCredits";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import type { ManualRegion, PeriodScenario, ReadWorkbookSource, WorkbookLocale } from "@/lib/workbookIngest";
 
@@ -245,6 +246,9 @@ async function requestWorkbook<T>(url: string, init: RequestInit, signal?: Abort
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as ({ error?: unknown; message?: unknown } & Record<string, unknown>) | null;
     // El bloqueo premium trae `code` estable (en `error` va la frase): ese código decide la pantalla.
+    // D99: créditos de IA agotados o sin verificar. El código decide; 503 es reintentable.
+    const creditFailure = aiCreditFailureFromBody(data, "owner");
+    if (creditFailure) throw new WorkbookApiError(res.status, creditFailure.code, creditFailure.message, data ?? {});
     const premiumCode = typeof data?.code === "string" && (data.code === "ai_feature_locked" || data.code === "feature_check_failed") ? data.code : null;
     const code = premiumCode ?? (typeof data?.error === "string" ? data.error : `http_${res.status}`);
     const fallback =

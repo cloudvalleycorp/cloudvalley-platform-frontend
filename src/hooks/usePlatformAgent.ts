@@ -8,6 +8,8 @@ import {
   type PlatformAgentResponse,
   type ReportProposal,
 } from "@/lib/aiInsights";
+import { useOptionalAuth } from "@/contexts/AuthContext";
+import { creditAudience } from "@/lib/aiCredits";
 import { agentFailureFromResponse, networkFailure, type AgentFailure } from "@/lib/agentProposal";
 import { loginUrlWithNext } from "@/lib/financialData";
 import type { SectionNotesFields } from "@/lib/reportSectionNotes";
@@ -79,6 +81,7 @@ export type AskOptions = {
  */
 export function usePlatformAgent(companyId: string | null, surface: PlatformAgentSurface) {
   const [asking, setAsking] = useState(false);
+  const auth = useOptionalAuth();
 
   // Devuelve el resultado o el motivo del fallo: el panel muestra el motivo y conserva lo que la persona escribió.
   // Un 401 lleva a /login conservando el destino (?next=).
@@ -123,7 +126,7 @@ export function usePlatformAgent(companyId: string | null, surface: PlatformAgen
         return { ok: false, failure: { status: 401, kind: "retry", message: "Tu sesión terminó. Iniciá sesión de nuevo." } };
       }
       if (!res.ok) {
-        return { ok: false, failure: await agentFailureFromResponse(res, { confirming: !!opts.proposalId || !!opts.confirmWrite }) };
+        return { ok: false, failure: await agentFailureFromResponse(res, { confirming: !!opts.proposalId || !!opts.confirmWrite, audience: creditAudience(auth?.role, auth?.is_owner) }) };
       }
       return { ok: true, response: (await res.json()) as PlatformAgentResponse };
     } catch {

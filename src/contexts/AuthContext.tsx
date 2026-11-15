@@ -242,6 +242,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Como `useAuth`, pero devuelve undefined fuera del proveedor (componentes que pueden montarse sin sesión, como el panel del Asistente en tests). */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}
+
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be inside AuthProvider");

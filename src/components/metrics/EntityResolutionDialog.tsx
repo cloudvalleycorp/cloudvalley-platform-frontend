@@ -1,3 +1,4 @@
+import { aiCreditFailureFromBody } from "@/lib/aiCredits";
 import { useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -88,6 +89,14 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
           ...(mode === "entity" ? { entity_type: entityType } : {}),
         }),
       });
+      // D99: sin créditos de IA del mes (o sin poder verificarlos): se explica con la salida del rol.
+      if (res.status === 403 || res.status === 503) {
+        const cf = aiCreditFailureFromBody(await res.clone().json().catch(() => null), "owner");
+        if (cf) {
+          toast.error(cf.message);
+          return;
+        }
+      }
       if (res.status === 400) {
         const data = await res.json().catch(() => ({}));
         toast.error(data?.error ?? "No se pudo generar una propuesta para esta columna");
