@@ -25,6 +25,7 @@ import { DataReadinessSection } from "@/components/dashboard/DataReadinessSectio
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
 import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
 import { OnboardingRedirect } from "@/components/dashboard/OnboardingRedirect";
+import { planContactMailto } from "@/lib/plans";
 import { EmptyState } from "@/components/EmptyState";
 import { Building2 } from "lucide-react";
 import { LoadError } from "@/components/LoadError";
@@ -53,6 +54,11 @@ export default function Dashboard() {
 
   const [dismissed, setDismissed] = useState(false);
   const [reopenNoMembership, setReopenNoMembership] = useState(false);
+  // "Unirme con un código" desde el Asistente o "Tu plan" (D108): reabre la pantalla sin organización en el modo código.
+  const wantsJoin = searchParams.get("unirme") === "1";
+  useEffect(() => {
+    if (wantsJoin) setReopenNoMembership(true);
+  }, [wantsJoin]);
 
   // 12 meses alcanza para KPIs + comparación de período.
   const financialRange = useMemo(() => {
@@ -163,8 +169,8 @@ export default function Dashboard() {
             <EmptyState
               icon={Building2}
               title="Todavía no tienes una startup en CloudValley"
-              description="Crea la tuya en dos minutos o pide acceso a una que ya exista con un código."
-              action={{ label: "Crear mi startup", onClick: () => navigate("/onboarding") }}
+              description="Las startups se dan de alta con el equipo de CloudValley. Escríbenos o, si ya tienes un código, úsalo para unirte a una."
+              action={{ label: "Hablar con el equipo", onClick: () => { window.location.href = planContactMailto("Alta de startup en CloudValley"); } }}
               secondaryAction={{ label: "Unirme con un código", onClick: () => setReopenNoMembership(true) }}
             />
           </div>

@@ -139,6 +139,8 @@ export function OwnerOnboarding() {
   if (!user) return <LoginRedirect />;
   if (isOrgViewer) return <Navigate to="/portfolio" replace />;
   if (isAdmin || role !== "user") return <Navigate to="/" replace />;
+  // D108: no hay alta de startup por autoservicio. Sin startup, se va a la pantalla sin organización.
+  if (!company_id) return <Navigate to="/dashboard" replace />;
   // Quien entró por invitación como miembro no es dueño: no pasa por el alta de dueño.
   if (company_id && !is_owner) return <Navigate to="/dashboard" replace />;
 
@@ -216,27 +218,12 @@ export function OwnerOnboarding() {
       };
       let res: Response;
       try {
-        res = hasCompany
-          ? await fetch(MANAGE_COMPANIES_URL, {
-              method: "PATCH",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ company_id, name: name.trim(), industry: industry.trim() || null, ...cohort }),
-            })
-          : await fetch(MANAGE_COMPANIES_URL, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                action: "create_own_with_profile",
-                name: name.trim(),
-                industry: industry.trim(),
-                stage,
-                business_model: model,
-                target_raise_usd: null,
-                ...cohort,
-              }),
-            });
+        res = await fetch(MANAGE_COMPANIES_URL, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ company_id, name: name.trim(), industry: industry.trim() || null, ...cohort }),
+        });
       } catch {
         setError("No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo.");
         return;

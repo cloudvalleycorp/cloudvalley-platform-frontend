@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
+import { planContactMailto } from "@/lib/plans";
 import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
 
 const COOLDOWN_SECONDS = 60;
@@ -14,6 +15,7 @@ export default function Login() {
   const [params] = useSearchParams();
   const nextParam = params.get("next");
   const invalidLink = params.get("error") === "invalid_link";
+  const invalidInviteCode = params.get("error") === "invite_code_invalid";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -72,10 +74,23 @@ export default function Login() {
           </div>
         )}
 
+        {invalidInviteCode && (
+          <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+            El código de invitación no es válido o ya no está disponible. Si ya tienes cuenta, entra con tu email. Si no, escríbenos y te ayudamos.
+          </div>
+        )}
+
         {sent ? (
           <div className="space-y-4 animate-fade-in">
             <p className="text-sm text-foreground text-center">
               Si tu email está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos.
+            </p>
+            <p className="text-xs text-muted-foreground text-center">
+              Si aún no tienes cuenta o no recibes el enlace, escríbenos a{" "}
+              <a href="mailto:team@cloudvalley.vc" className="text-foreground underline underline-offset-2 hover:no-underline">
+                team@cloudvalley.vc
+              </a>
+              .
             </p>
             <Button
               type="button"
@@ -118,6 +133,14 @@ export default function Login() {
             </Button>
             <p className="text-xs text-muted-foreground text-center pt-2">
               Te enviamos un link a tu email. Sin contraseña.
+            </p>
+            <p className="text-xs text-muted-foreground text-center">
+              <a
+                href={planContactMailto("Quiero hablar con el equipo de CloudValley")}
+                className="text-foreground underline underline-offset-2 hover:no-underline"
+              >
+                Hablar con el equipo
+              </a>
             </p>
           </form>
         )}

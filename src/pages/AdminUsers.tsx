@@ -26,18 +26,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Link2, Copy, Check, Users as UsersIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Link2, Users as UsersIcon } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
+import { RESEND_USER_ACCESS_URL } from "@/lib/membership";
 import { LoadingState } from "@/components/LoadingState";
 
 const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
 const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
-const CREATE_INVITE_LINK_URL = `${API_BASE_URL}/create-invite-link`;
 
 type Role = "admin" | "user" | "investor";
 
@@ -50,6 +50,7 @@ type User = {
   company_name: string | null;
   fund_id: string | null;
   fund_name: string | null;
+  is_owner?: boolean;
   is_active: boolean;
   // Confirmado y desplegado 2026-09-21 (Bloque 3) — last_login_at en null
   // es normal para cuentas viejas que no volvieron a loguearse desde que se
@@ -121,20 +122,22 @@ export default function AdminUsers() {
   const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string }>({
+  const [form, setForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string; is_owner: boolean }>({
     email: "",
     full_name: "",
     role: "user",
     company_id: "",
     fund_id: "",
+    is_owner: false,
   });
   const [editing, setEditing] = useState<User | null>(null);
-  const [editForm, setEditForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string }>({
+  const [editForm, setEditForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string; is_owner: boolean }>({
     email: "",
     full_name: "",
     role: "user",
     company_id: "",
     fund_id: "",
+    is_owner: false,
   });
   const [editReactivate, setEditReactivate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -207,15 +210,12 @@ export default function AdminUsers() {
   const [resendTarget, setResendTarget] = useState<User | null>(null);
   const confirmResendAccess = async () => {
     if (!resendTarget) return;
-    const ok = await resendAccess({ user_id: resendTarget.user_id });
+    const ok = await resendAccess({ user_id: resendTarget.user_id }, resendTarget.email);
     if (ok) setResendTarget(null);
   };
 
   const [createEmailError, setCreateEmailError] = useState<string | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteRole, setInviteRole] = useState<"user" | "investor">("user");
-  const [inviteResult, setInviteResult] = useState<{ url: string; expires_at: string } | null>(null);
-  const [inviteCopied, setInviteCopied] = useState(false);
+  const [sendAccessNow, setSendAccessNow] = useState(true);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -229,12 +229,31 @@ export default function AdminUsers() {
           role: form.role,
           company_id: form.role === "user" ? form.company_id : null,
           fund_id: form.role === "investor" ? form.fund_id : null,
+          ...(form.role !== "admin" && form.is_owner ? { is_owner: true } : {}),
         }),
       });
       if (await handleGatewayError(res)) throw new Error("create failed");
+      const created = (await res.json().catch(() => null)) as { user_id?: string } | null;
+      const email = form.email.trim();
+      if (!sendAccessNow) return { email, access: "skipped" as const };
+      // El usuario ya existe: si el envío falla no se vuelve a crear, se avisa y se reenvía desde la lista.
+      try {
+        const r = await fetch(RESEND_USER_ACCESS_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: created?.user_id }),
+        });
+        const data = r.ok ? ((await r.json().catch(() => null)) as { sent?: string[] } | null) : null;
+        return { email, access: data?.sent && data.sent.length > 0 ? ("sent" as const) : ("failed" as const) };
+      } catch {
+        return { email, access: "failed" as const };
+      }
     },
-    onSuccess: () => {
-      toast.success("Usuario creado");
+    onSuccess: (result) => {
+      if (result.access === "sent") toast.success(`Usuario creado. Enviamos el acceso a ${result.email}. El enlace es de un solo uso y vence en 7 días.`);
+      else if (result.access === "failed") toast.error("Usuario creado, el acceso no se envió. Reenvíalo desde la lista.");
+      else toast.success("Usuario creado");
       setCreateOpen(false);
       invalidateUsers();
     },
@@ -251,6 +270,9 @@ export default function AdminUsers() {
         company_id: editForm.role === "user" ? editForm.company_id || null : null,
         fund_id: editForm.role === "investor" ? editForm.fund_id || null : null,
       };
+      if (editForm.role !== "admin" && editForm.is_owner !== !!editing.is_owner) {
+        body.is_owner = editForm.is_owner;
+      }
       if (!editing.is_active && editReactivate) {
         body.is_active = true;
       }
@@ -305,48 +327,14 @@ export default function AdminUsers() {
     },
   });
 
-  const createInviteMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(CREATE_INVITE_LINK_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: inviteRole }),
-      });
-      if (await handleGatewayError(res)) throw new Error("create invite failed");
-      return (await res.json()) as { invite_token: string; url: string; expires_at: string };
-    },
-    onSuccess: (data) => {
-      setInviteResult({ url: data.url, expires_at: data.expires_at });
-      setInviteCopied(false);
-    },
-  });
-
   const busy =
     createMutation.isPending || updateMutation.isPending || deactivateMutation.isPending || removeMutation.isPending;
 
   const openCreate = () => {
-    setForm({ email: "", full_name: "", role: "user", company_id: "", fund_id: "" });
+    setForm({ email: "", full_name: "", role: "user", company_id: "", fund_id: "", is_owner: false });
+    setSendAccessNow(true);
     setCreateEmailError(null);
     setCreateOpen(true);
-  };
-
-  const openInvite = () => {
-    setInviteRole("user");
-    setInviteResult(null);
-    setInviteOpen(true);
-  };
-
-  const copyInviteUrl = async () => {
-    if (!inviteResult) return;
-    try {
-      await navigator.clipboard.writeText(inviteResult.url);
-      setInviteCopied(true);
-      toast.success("Link copiado");
-      setTimeout(() => setInviteCopied(false), 2000);
-    } catch {
-      toast.error("No se pudo copiar");
-    }
   };
 
   const create = () => {
@@ -374,6 +362,7 @@ export default function AdminUsers() {
       role: u.role,
       company_id: u.company_id ?? "",
       fund_id: u.fund_id ?? "",
+      is_owner: !!u.is_owner,
     });
     setEditReactivate(false);
   };
@@ -404,9 +393,6 @@ export default function AdminUsers() {
           subtitle="Gestión de usuarios y roles."
           action={
             <>
-              <Button variant="outline" onClick={openInvite}>
-                <Link2 size={14} className="mr-1" /> Generar link de invitación
-              </Button>
               <Button onClick={openCreate}>
                 <Plus size={14} className="mr-1" /> Nuevo usuario
               </Button>
@@ -492,7 +478,7 @@ export default function AdminUsers() {
                 header: "Último acceso",
                 cell: (u) => (
                   <span className="text-xs text-muted-foreground">
-                    {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString("es-AR") : "Nunca"}
+                    {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString("es-AR") : "Aún no ingresó"}
                   </span>
                 ),
               },
@@ -607,6 +593,28 @@ export default function AdminUsers() {
             </Select>
           </div>
         )}
+        {form.role !== "admin" && (
+          <div className="flex items-start gap-3">
+            <Switch
+              id="form-owner"
+              checked={form.is_owner}
+              onCheckedChange={(v) => setForm({ ...form, is_owner: v })}
+              aria-label={form.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
+            />
+            <div>
+              <Label htmlFor="form-owner" className="text-sm">{form.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}</Label>
+              <p className="text-xs text-muted-foreground">
+                {form.role === "investor"
+                  ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
+                  : "Puede completar el perfil, invitar a su equipo y compartir con fondos."}
+              </p>
+            </div>
+          </div>
+        )}
+        <div className="flex items-center gap-3">
+          <Switch id="create-send-access" checked={sendAccessNow} onCheckedChange={setSendAccessNow} aria-label="Enviar acceso por correo ahora" />
+          <Label htmlFor="create-send-access" className="text-sm">Enviar acceso por correo ahora</Label>
+        </div>
       </FormDialog>
 
       <FormDialog
@@ -690,6 +698,24 @@ export default function AdminUsers() {
             </Select>
           </div>
         )}
+        {editForm.role !== "admin" && (
+          <div className="flex items-start gap-3">
+            <Switch
+              id="editForm-owner"
+              checked={editForm.is_owner}
+              onCheckedChange={(v) => setEditForm({ ...editForm, is_owner: v })}
+              aria-label={editForm.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
+            />
+            <div>
+              <Label htmlFor="editForm-owner" className="text-sm">{editForm.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}</Label>
+              <p className="text-xs text-muted-foreground">
+                {editForm.role === "investor"
+                  ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
+                  : "Puede completar el perfil, invitar a su equipo y compartir con fondos."}
+              </p>
+            </div>
+          </div>
+        )}
         {editing && !editing.is_active && (
           <div className="flex items-center justify-between">
             <Label className="text-sm">Reactivar</Label>
@@ -729,56 +755,6 @@ export default function AdminUsers() {
         onConfirm={confirmResendAccess}
         busy={resendingAccess}
       />
-
-      <FormDialog
-        open={inviteOpen}
-        onOpenChange={setInviteOpen}
-        title="Generar link de invitación"
-        description={!inviteResult ? "Elegí el rol con el que se va a unir quien reciba el link." : undefined}
-        footer={
-          inviteResult ? (
-            <Button onClick={() => setInviteOpen(false)}>Cerrar</Button>
-          ) : (
-            <>
-              <Button variant="ghost" onClick={() => setInviteOpen(false)}>Cancelar</Button>
-              <Button onClick={() => createInviteMutation.mutate()} disabled={createInviteMutation.isPending}>
-                {createInviteMutation.isPending ? "Generando…" : "Generar"}
-              </Button>
-            </>
-          )
-        }
-      >
-        {inviteResult ? (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={copyInviteUrl}
-              className="w-full text-left px-3 py-2 rounded-md border border-border bg-surface font-mono text-xs break-all flex items-start justify-between gap-2 hover:border-foreground/40 transition-all"
-            >
-              <span>{inviteResult.url}</span>
-              {inviteCopied ? (
-                <Check size={14} className="shrink-0 mt-0.5" />
-              ) : (
-                <Copy size={14} className="shrink-0 mt-0.5 text-muted-foreground" />
-              )}
-            </button>
-            <p className="text-xs text-muted-foreground">
-              Vence el {new Date(inviteResult.expires_at).toLocaleString()}.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <Label className="text-xs">Rol</Label>
-            <Select value={inviteRole} onValueChange={(v: "user" | "investor") => setInviteRole(v)}>
-              <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="user">Usuario (startup)</SelectItem>
-                <SelectItem value="investor">Inversor (fondo)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </FormDialog>
     </AppLayout>
   );
 }

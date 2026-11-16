@@ -141,35 +141,12 @@ describe("OwnerOnboarding", () => {
     expect(screen.getByText("portfolio")).toBeInTheDocument();
   });
 
-  it("sin startup: si falla guardar el nombre lo muestra y no crea; al reintentar crea con el perfil y sigue al paso 2", async () => {
-    auth.v = { ...auth.v, company_id: null, full_name: null };
-    settingsHook.v = { ...settingsHook.v, settings: null };
-    startupHook.v = { startup: null, loading: false };
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
-    renderAt("/onboarding");
-    fireEvent.change(screen.getByLabelText(/Tu nombre/), { target: { value: "Ana Paz" } });
-    fireEvent.change(screen.getByLabelText("Nombre de la startup"), { target: { value: "Acme" } });
-    fireEvent.change(screen.getByLabelText("Industria"), { target: { value: "Fintech" } });
-    fireEvent.change(screen.getByLabelText("Etapa"), { target: { value: "seed" } });
-    fireEvent.change(screen.getByLabelText("Modelo de negocio"), { target: { value: "saas" } });
-    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar tu nombre");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 200 }));
-    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ company_id: "c9" }), { status: 201 }));
-    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    await waitFor(() => expect(refreshSession).toHaveBeenCalled());
-    const create = JSON.parse(fetchMock.mock.calls[2][1].body);
-    expect(create).toMatchObject({ action: "create_own_with_profile", name: "Acme", industry: "Fintech", stage: "seed", business_model: "saas", cohort_number: null });
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("paso=2"));
-  });
-
-  it("sin startup, una URL con ?paso=2 vuelve al paso 1", async () => {
+  it("sin startup no hay alta por autoservicio: lleva a la pantalla sin organización y no llama al backend", () => {
     auth.v = { ...auth.v, company_id: null };
     settingsHook.v = { ...settingsHook.v, settings: null };
     startupHook.v = { startup: null, loading: false };
-    renderAt("/onboarding?paso=2");
-    await waitFor(() => expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument());
+    renderAt("/onboarding");
+    expect(screen.getByText("dashboard")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

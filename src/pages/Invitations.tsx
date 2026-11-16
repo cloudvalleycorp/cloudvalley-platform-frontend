@@ -12,7 +12,7 @@ type InvitationInfo = {
   target_type: "company" | "fund";
   target_name: string;
   invited_by_name: string;
-  status: "pending" | "accepted" | "declined";
+  status: "pending" | "accepted" | "declined" | "expired";
   expires_at: string;
 };
 
@@ -144,10 +144,16 @@ export default function Invitations() {
         ) : info && info.status !== "pending" ? (
           <div className="animate-fade-in text-center space-y-5">
             <h1 className="text-3xl font-medium tracking-tight">
-              {info.status === "accepted" ? "Ya aceptaste esta invitación" : "Ya rechazaste esta invitación"}
+              {info.status === "expired"
+                ? "Esta invitación venció"
+                : info.status === "accepted"
+                  ? "Ya aceptaste esta invitación"
+                  : "Ya rechazaste esta invitación"}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {info.invited_by_name} te invitó a unirte a {info.target_name}.
+              {info.status === "expired"
+                ? `${info.invited_by_name} te invitó a unirte a ${info.target_name}. Pídele que te envíe una invitación nueva.`
+                : `${info.invited_by_name} te invitó a unirte a ${info.target_name}.`}
             </p>
             <Button onClick={() => navigate("/")}>Ir a la plataforma</Button>
           </div>

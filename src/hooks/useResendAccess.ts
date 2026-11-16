@@ -14,7 +14,7 @@ export type ResendAccessTarget = { user_id: string } | { company_id: string } | 
 export function useResendAccess() {
   const [sending, setSending] = useState(false);
 
-  const resendAccess = async (target: ResendAccessTarget): Promise<boolean> => {
+  const resendAccess = async (target: ResendAccessTarget, email?: string): Promise<boolean> => {
     setSending(true);
     try {
       const res = await fetch(RESEND_USER_ACCESS_URL, {
@@ -23,8 +23,17 @@ export function useResendAccess() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(target),
       });
-      if (await handleGatewayError(res)) return false;
+      if (await handleGatewayError(res)) {
+        if (email) toast.error(`No pudimos reenviar el acceso a ${email}. Puedes reintentarlo.`);
+        return false;
+      }
       const data = (await res.json()) as { sent: string[]; failed: { user_id: string; error: string }[] };
+      if (email) {
+        // Un usuario puntual: mensaje con el correo; si falla, el diálogo sigue abierto para reintentar.
+        if (data.sent.length > 0) toast.success(`Enviamos un nuevo acceso a ${email}. El anterior ya no sirve. El nuevo es de un solo uso y vence en 7 días.`);
+        else toast.error(`No pudimos reenviar el acceso a ${email}. Puedes reintentarlo.`);
+        return data.sent.length > 0;
+      }
       if (data.sent.length > 0) {
         toast.success(`Acceso reenviado a ${data.sent.length} usuario${data.sent.length === 1 ? "" : "s"}`);
       }
@@ -33,7 +42,7 @@ export function useResendAccess() {
       }
       return data.sent.length > 0;
     } catch {
-      toast.error("No se pudo reenviar el acceso");
+      toast.error(email ? `No pudimos reenviar el acceso a ${email}. Puedes reintentarlo.` : "No se pudo reenviar el acceso");
       return false;
     } finally {
       setSending(false);

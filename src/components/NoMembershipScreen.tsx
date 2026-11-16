@@ -1,18 +1,15 @@
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useSessionPoll } from "@/hooks/useSessionPoll";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Copy, Check, Building2, Users, Clock, ArrowRight, Mail } from "lucide-react";
+import { Users, Clock, ArrowRight, Mail } from "lucide-react";
 import {
-  MANAGE_COMPANIES_URL,
-  MANAGE_FUNDS_URL,
   REQUEST_MEMBERSHIP_URL,
   DECIDE_INVITATION_URL,
   LIST_MY_INVITATIONS_URL,
-  handleMembershipError,
   rememberPendingMembership,
   forgetPendingMembership,
   getPendingMembership,
@@ -25,7 +22,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ContactAddress } from "@/components/plan/ContactAddress";
 import { planContactMailto } from "@/lib/plans";
 
-type Mode = "menu" | "join" | "create" | "later";
+type Mode = "menu" | "join" | "later";
 
 export function NoMembershipScreen({
   role,
@@ -37,13 +34,11 @@ export function NoMembershipScreen({
   onDismiss?: () => void;
 }) {
   const { refreshSession, company_id, fund_id } = useAuth();
-  const navigate = useNavigate();
   const w = entityWords(role === "investor");
-  // El dueño nuevo no crea la startup acá: el onboarding es el camino único de alta (D74).
-  const startCreate = () => (role === "user" ? navigate("/onboarding") : setMode("create"));
-  const [mode, setMode] = useState<Mode>("menu");
+  // D108: no hay alta por autoservicio. "Unirme con un código" de las otras pantallas llega con ?unirme=1.
+  const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<Mode>(searchParams.get("unirme") === "1" ? "join" : "menu");
   const [joinCode, setJoinCode] = useState("");
-  const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [joinSent, setJoinSent] = useState(false);
   // Backend's actual response text for a failed join attempt — shown persistently
@@ -57,8 +52,6 @@ export function NoMembershipScreen({
   // reset it.
   const [retryAt, setRetryAtState] = useState(0);
   const [, forceTick] = useState(0);
-  const [createdCode, setCreatedCode] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Invitaciones por mail pendientes — coexisten con el flujo de join-by-code,
   // no lo reemplazan (alguien puede tener ambas cosas al mismo tiempo).
@@ -148,7 +141,7 @@ export function NoMembershipScreen({
   // Consume intent saved during PublicInvite to pre-fill this screen.
   useEffect(() => {
     // A real pending request (already sent to the backend) is a stronger signal than
-    // an old PublicInvite intent, and takes priority — otherwise a stale "create" intent
+    // an old PublicInvite intent, and takes priority — otherwise a stale intent
     // from a much earlier attempt could hide the fact that a join request is already
     // sitting there waiting for approval.
     const pending = getPendingMembership();
@@ -180,13 +173,6 @@ export function NoMembershipScreen({
             // Auto-submit membership request so the user actually appears
             // in the target org without an extra manual click.
             void autoSubmitJoin(intent.code);
-          } else if (intent?.kind === "create" && intent.name) {
-            // A diferencia de "join" (idempotente, seguro de auto-enviar), crear una
-            // organización es una acción consecuente — no la disparamos ni saltamos
-            // el menú solo porque eligieron "crear" en un paso anterior, capaz hace
-            // rato (y para entonces la organización puede ya existir, creada por otra
-            // vía). Solo dejamos precargado el nombre por si igual la crean.
-            setName(intent.name);
           }
         } else {
           localStorage.removeItem(MEMBERSHIP_INTENT_KEY);
@@ -295,46 +281,6 @@ export function NoMembershipScreen({
     }
   };
 
-  const submitCreate = async () => {
-    if (!name.trim()) return;
-    setSubmitting(true);
-    try {
-      const url = role === "user" ? MANAGE_COMPANIES_URL : MANAGE_FUNDS_URL;
-      const res = await fetch(url, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "create_own", name: name.trim() }),
-      });
-      if (await handleMembershipError(res)) return;
-      const data = await res.json();
-      setCreatedCode(data?.join_code ?? "—");
-      // Refrescar la sesión para incluir el nuevo company_id/fund_id.
-      await refreshSession();
-    } catch {
-      toast.error("No se pudo crear. Revisá tu conexión.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const continueAfterCreate = async () => {
-    // La sesión ya fue refrescada tras crear; solo navegamos al dashboard.
-    window.location.assign("/");
-  };
-
-  const copyCode = async () => {
-    if (!createdCode) return;
-    try {
-      await navigator.clipboard.writeText(createdCode);
-      setCopied(true);
-      toast.success("Código copiado");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("No se pudo copiar");
-    }
-  };
-
   return (
     <div className="max-w-2xl mx-auto px-6 sm:px-8 py-12 sm:py-16">
       <div className="mb-8">
@@ -342,11 +288,12 @@ export function NoMembershipScreen({
           Configuración de {w.noun}
         </div>
         <h1 className="text-3xl font-medium tracking-tight">
-          Conecta tu cuenta a {w.a} {w.noun}
+          Tu cuenta todavía no está asociada a {w.a} {w.noun}
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
           {email ? <>Estás conectado como <span className="text-foreground">{email}</span>. </> : null}
-          Para ver el contenido necesitas formar parte de {w.a} {w.noun}.
+          Las startups y los fondos se dan de alta con el equipo de CloudValley. Si ya te invitaron, usa el código o el
+          link que recibiste. Si no, escríbenos y te ayudamos a empezar.
         </p>
       </div>
 
@@ -396,41 +343,15 @@ export function NoMembershipScreen({
       <div className="border border-border rounded-xl p-6 sm:p-8 bg-card shadow-sm">
         {mode === "menu" && (
           <>
-            <h2 className="text-lg font-medium">Elige cómo continuar</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Puedes unirte con un código o crear tu {w.own} {w.noun}.
-            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)}>Hablar con el equipo</a>
+              </Button>
+              <Button variant="outline" onClick={() => setMode("join")}>
+                Unirme con un código
+              </Button>
+            </div>
             <div className="space-y-3 mt-6">
-              <button
-                onClick={() => setMode("join")}
-                className="w-full text-left p-4 rounded-lg border border-border hover:border-foreground/40 hover:bg-muted/30 transition-all flex items-start gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <div className="mt-0.5 text-muted-foreground group-hover:text-foreground transition-colors">
-                  <Users size={18} strokeWidth={1.5} />
-                </div>
-                <div className="flex-1">
-                  <div className="font-medium">Unirme con un código</div>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    Ingresa el código que te compartió tu {w.noun}.
-                  </div>
-                </div>
-                <ArrowRight size={16} strokeWidth={1.5} className="mt-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-              </button>
-              <button
-                onClick={startCreate}
-                className="w-full text-left p-4 rounded-lg border border-border hover:border-foreground/40 hover:bg-muted/30 transition-all flex items-start gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <div className="mt-0.5 text-muted-foreground group-hover:text-foreground transition-colors">
-                  <Building2 size={18} strokeWidth={1.5} />
-                </div>
-                <div className="flex-1">
-                  <div className="font-medium">Crear mi {w.own} {w.noun}</div>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    Vas a recibir un código para invitar a tu equipo.
-                  </div>
-                </div>
-                <ArrowRight size={16} strokeWidth={1.5} className="mt-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-              </button>
               <button
                 onClick={() => (onDismiss ? onDismiss() : setMode("later"))}
                 className="w-full text-left p-4 rounded-lg border border-border hover:border-foreground/40 hover:bg-muted/30 transition-all flex items-start gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -536,63 +457,6 @@ export function NoMembershipScreen({
                         : joinNote
                           ? "Reintentar"
                           : "Enviar solicitud"}
-                  </Button>
-                </div>
-                {(joinNote || retryLabel) && (
-                  <div className="pt-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => { setJoinNote(null); startCreate(); }}
-                    >
-                      Crear mi {w.own} {w.noun} en su lugar
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-        {mode === "create" && (
-          <>
-            <h2 className="text-lg font-medium">Crear mi {w.own} {w.noun}</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Elige un nombre. Después podrás invitar a tu equipo con el código.
-            </p>
-            {createdCode ? (
-              <div className="mt-6 space-y-4">
-                <p className="text-sm text-foreground">
-                  Comparte este código con tu equipo para que se sumen:
-                </p>
-                <button
-                  type="button"
-                  onClick={copyCode}
-                  className="w-full p-4 rounded-lg border border-border bg-surface font-mono text-lg tracking-widest flex items-center justify-center gap-3 hover:border-foreground/40 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <span>{createdCode}</span>
-                  {copied ? (
-                    <Check size={16} strokeWidth={1.5} className="text-foreground" />
-                  ) : (
-                    <Copy size={16} strokeWidth={1.5} className="text-muted-foreground" />
-                  )}
-                </button>
-                <Button className="w-full" onClick={continueAfterCreate}>Ir a mi {w.noun}</Button>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-3">
-                <Input
-                  placeholder={`Nombre ${w.ofThe} ${w.noun}`}
-                  aria-label={`Nombre ${w.ofThe} ${w.noun}`}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="h-11"
-                  autoFocus
-                />
-                <div className="flex gap-2">
-                  <Button variant="ghost" onClick={() => setMode("menu")}>Atrás</Button>
-                  <Button onClick={submitCreate} disabled={submitting || !name.trim()}>
-                    {submitting ? "Creando…" : "Crear"}
                   </Button>
                 </div>
               </div>

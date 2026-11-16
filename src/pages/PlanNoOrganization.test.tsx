@@ -12,7 +12,7 @@ const fetchMock = vi.fn();
 
 function Probe() {
   const l = useLocation();
-  return <p data-testid="loc">{l.pathname}</p>;
+  return <p data-testid="loc">{l.pathname + l.search}</p>;
 }
 
 const renderPlan = () =>
@@ -41,8 +41,10 @@ describe("Tu plan sin startup ni fondo (D106)", () => {
     expect(screen.getByText("El plan es de la startup, no de tu cuenta. Todavía no formas parte de una startup.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /reintentar/i })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Crear mi startup" }));
-    expect(screen.getByTestId("loc")).toHaveTextContent("/onboarding");
+    expect(screen.queryByText(/Crear mi/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Hablar con el equipo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+    fireEvent.click(screen.getByRole("button", { name: "Unirme con un código" }));
+    expect(screen.getByTestId("loc")).toHaveTextContent("/dashboard?unirme=1");
   });
 
   it("fondo: texto del fondo, sin pedir el plan", () => {

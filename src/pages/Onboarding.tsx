@@ -66,7 +66,6 @@ export default function Onboarding() {
 
 type MembershipIntent =
   | { kind: "join"; code: string }
-  | { kind: "create"; name: string }
   | { kind: "later" };
 
 export const MEMBERSHIP_INTENT_KEY = "cv:membership_intent";
@@ -344,9 +343,8 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [choice, setChoice] = useState<"join" | "create" | "later" | "">("");
+  const [choice, setChoice] = useState<"join" | "later" | "">("");
   const [joinCode, setJoinCode] = useState("");
-  const [entityName, setEntityName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -359,9 +357,7 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
   const canNext =
     (step === 1 && fullName.trim() && /\S+@\S+\.\S+/.test(email)) ||
     (step === 2 && !!choice) ||
-    (step === 3 &&
-      ((choice === "join" && joinCode.trim().length > 0) ||
-        (choice === "create" && entityName.trim().length > 0)));
+    (step === 3 && choice === "join" && joinCode.trim().length > 0);
 
   const isLastStep =
     (step === 2 && choice === "later") || step === 3;
@@ -371,7 +367,6 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
     // Persist intent for NoMembershipScreen to consume after login.
     let intent: MembershipIntent = { kind: "later" };
     if (choice === "join") intent = { kind: "join", code: joinCode.trim() };
-    else if (choice === "create") intent = { kind: "create", name: entityName.trim() };
     try {
       localStorage.setItem(MEMBERSHIP_INTENT_KEY, JSON.stringify({ role, intent }));
     } catch {
@@ -386,7 +381,6 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
           role,
           email,
           full_name: fullName,
-          ...(choice === "create" ? { entity_name: entityName.trim() } : {}),
           ...(choice === "join" ? { join_code: joinCode.trim().toUpperCase() } : {}),
         }),
       });
@@ -480,11 +474,6 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
                       desc: `Tengo un código de acceso compartido por mi ${w.noun}.`,
                     },
                     {
-                      id: "create" as const,
-                      title: `Crear ${w.a} ${w.new_} ${w.noun}`,
-                      desc: `Voy a generar un código para invitar a mi equipo.`,
-                    },
-                    {
                       id: "later" as const,
                       title: "Decidir más tarde",
                       desc: "Prefiero configurarlo después de iniciar sesión.",
@@ -520,24 +509,6 @@ function PublicInvite({ role }: { role: "user" | "investor" }) {
                   value={joinCode}
                   onChange={(e) => setJoinCode(extractJoinCode(e.target.value))}
                   className="h-11 tracking-widest font-mono"
-                />
-              </div>
-            )}
-
-            {step === 3 && choice === "create" && (
-              <div className="animate-fade-in space-y-6">
-                <h2 className="text-2xl font-medium tracking-tight">
-                  ¿Cómo se llama tu {w.noun}?
-                </h2>
-                <p className="text-sm text-muted-foreground -mt-4">
-                  Después de iniciar sesión generamos el código para tu equipo.
-                </p>
-                <Input
-                  placeholder={`Nombre ${w.ofThe} ${w.noun}`}
-                  aria-label={`Nombre ${w.ofThe} ${w.noun}`}
-                  value={entityName}
-                  onChange={(e) => setEntityName(e.target.value)}
-                  className="h-11"
                 />
               </div>
             )}
