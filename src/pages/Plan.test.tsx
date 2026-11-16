@@ -69,12 +69,15 @@ const FORBIDDEN: [string, RegExp][] = [
   ["guion largo", /—/],
   ["emoji", /\p{Extended_Pictographic}/u],
   ["exclamación", /[!¡]/],
-  ["voseo", /\b(tenés|podés|querés|seguís|hablá|reintentá|probá|cargá|cargaste|usaste|escribí|escribinos|escribinós|pedile|pedí|mirá|revisá|subí|andá|sos|vos|contactanos)\b/i],
-  ["tuteo", /\b(tu|tus|te|tenés)\b/i],
+  ["voseo", /\b(tenés|podés|querés|seguís|hablá|reintentá|probá|cargá|cargaste|usaste|escribí|escribinos|escribinós|pedile|pedí|mirá|revisá|subí|andá|sos|vos|contactanos|selecciónala)\b/i],
   ["promesas no verificadas", /gratis|sin cobro|ilimitad|sincroniz|google|entrena|disponible hoy|ya lee|cuenta regresiva|últim[oa]s? (lugares|cupos)/i],
 ];
 
-function assertNoForbiddenText() {
+// La página de la startup habla de tú (decisión del dueño): no admite usted. La del fondo conserva el trato formal sin tuteo.
+const NO_USTED = /\b(usted|ustedes|su|sus|suyo|suyos|suya|suyas)\b/i;
+const NO_TUTEO = /\b(tu|tus|te|ti|tuyo|tuyos)\b/i;
+
+function assertNoForbiddenText(audience: "startup" | "fund" = "startup") {
   expandAll();
   // "—" solo como celda "sin dato" de una tabla es una convención de UI permitida (CLAUDE.md), no un guion en el texto.
   const clone = document.body.cloneNode(true) as HTMLElement;
@@ -84,6 +87,8 @@ function assertNoForbiddenText() {
   // "Tu plan" es el nombre fijo de la entrada (D90); se excluye solo esa frase antes de buscar tuteo.
   const text = (clone.textContent ?? "").replace(/Tu plan/g, "");
   for (const [name, re] of FORBIDDEN) expect(text, `texto prohibido: ${name}`).not.toMatch(re);
+  if (audience === "startup") expect(text, "texto prohibido: usted").not.toMatch(NO_USTED);
+  else expect(text, "texto prohibido: tuteo").not.toMatch(NO_TUTEO);
 }
 
 beforeEach(() => {
@@ -155,14 +160,19 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
   it("el bloque principal se titula por su valor y contrasta la carga manual con la lectura de planillas, en presente", async () => {
     mockPlan({});
     renderPlan();
-    const hero = (await screen.findByRole("heading", { name: "De cargar a mano a que la plataforma lea su planilla" })).closest("section")!;
+    const hero = (await screen.findByRole("heading", { name: "De cargar a mano a que la plataforma lea tu planilla" })).closest("section")!;
     expect(within(hero).getByText("Así funciona la lectura de planillas con Premium, frente a la carga manual de hoy.")).toBeInTheDocument();
     expect(within(hero).getByRole("heading", { name: "Hoy, con carga manual" })).toBeInTheDocument();
     expect(within(hero).getByRole("heading", { name: "Con Premium" })).toBeInTheDocument();
-    expect(within(hero).getByText("Se sube la planilla que ya se usa, en lugar de cargar cada período.")).toBeInTheDocument();
+    expect(within(hero).getByText("Sube la planilla que ya usas, en lugar de cargar cada período.")).toBeInTheDocument();
     expect(within(hero).getByText("La plataforma propone a qué métrica va cada dato.")).toBeInTheDocument();
+    expect(within(hero).getByText("Tus números salen de las celdas de tu archivo; la IA no los calcula.")).toBeInTheDocument();
+    expect(within(hero).getByText("El Asistente opera por ti: crea métricas, reportes y tareas, con los mismos permisos que tú.")).toBeInTheDocument();
+    // La confirmación se dice una sola vez en la página (paso 4 de "Cómo funciona"); no se repite en el bloque ni en la ilustración.
+    expect(screen.queryByText(/Nada se guarda sin su confirmación|Queda pendiente de su confirmación/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/confirm/i)).toHaveLength(1);
     // La pieza visual está marcada como ilustración con datos de ejemplo.
-    expect(within(hero).getByText("Ilustración con datos de ejemplo. No son sus datos.")).toBeInTheDocument();
+    expect(within(hero).getByText("Ilustración con datos de ejemplo. No son tus datos.")).toBeInTheDocument();
     expect(within(hero).getByRole("table", { name: "Planilla de ejemplo con la columna Ventas marcada" })).toBeInTheDocument();
   });
 
@@ -173,14 +183,14 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     const list = heading.closest("section")!.querySelector("ol")!;
     const steps = within(list).getAllByRole("listitem");
     expect(steps).toHaveLength(4);
-    expect(steps[0]).toHaveTextContent("Subir la planilla en formato .xlsx o .csv, de hasta 25 MB.");
-    expect(steps[3]).toHaveTextContent("Se confirma, y recién entonces se guardan los datos.");
+    expect(steps[0]).toHaveTextContent("Subes la planilla en formato .xlsx o .csv, de hasta 25 MB.");
+    expect(steps[3]).toHaveTextContent("Confirmas, y recién entonces se guardan los datos.");
   });
 
-  it("'Qué sigue siendo suyo' y 'Qué queda igual en Basic' con 'Generar fórmulas'; la comparación arranca plegada", async () => {
+  it("'Qué sigue siendo tuyo' y 'Qué queda igual en Basic' con 'Generar fórmulas'; la comparación arranca plegada", async () => {
     mockPlan({});
     renderPlan();
-    expect(await screen.findByRole("heading", { name: "Qué sigue siendo suyo" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Qué sigue siendo tuyo" })).toBeInTheDocument();
     expect(screen.getByText("La carga manual sigue disponible siempre, con o sin Premium.")).toBeInTheDocument();
     const included = screen.getByRole("heading", { name: "Qué queda igual en Basic" }).closest("section")!;
     expect(within(included).getByText("Generar fórmulas")).toBeInTheDocument();
@@ -202,7 +212,7 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Consulta sobre Premium: Maritos")}`);
     expect(screen.getByRole("heading", { name: "Hablar con el equipo" })).toBeInTheDocument();
-    expect(screen.getByText("Para conocer Premium y cómo incorporarlo, se puede escribir al equipo.")).toBeInTheDocument();
+    expect(screen.getByText("Para conocer Premium y cómo incorporarlo, escríbenos.")).toBeInTheDocument();
     expect(screen.queryByText(/Sin costo|compromiso/)).not.toBeInTheDocument();
     expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
   });
@@ -218,16 +228,16 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
   it("Basic cubierto por un fondo: nombra al fondo, nunca montos, y no sugiere pedirle Premium", async () => {
     mockPlan({ payer: "fund", payer_fund_name: "Fondo Norte" });
     renderPlan();
-    await screen.findByText(/Fondo Norte cubre el plan Basic de su startup/);
+    await screen.findByText(/Fondo Norte cubre el plan Basic de tu startup/);
     expect(screen.queryByText(/pedile.*fondo|pedirle/i)).not.toBeInTheDocument();
   });
 
   it("vencido: hechos y fecha, se conserva todo, y vuelve a ofrecer hablar con el equipo", async () => {
     mockPlan({ tier: "basic", payer: "none", valid_until: "2026-10-31", state: "expired" });
     renderPlan();
-    await screen.findByText("El Premium venció el 31 de octubre de 2026. Se puede seguir viendo y exportando todo lo cargado.");
+    await screen.findByText("El Premium venció el 31 de octubre de 2026. Puedes seguir viendo y exportando todo lo cargado.");
     expect(screen.getByText("Tu plan: Basic")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "De cargar a mano a que la plataforma lea su planilla" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "De cargar a mano a que la plataforma lea tu planilla" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Hablar con el equipo sobre Premium/ })).toBeInTheDocument();
   });
 });
@@ -238,10 +248,10 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
     renderPlan();
     await screen.findByText("Tu plan: Premium");
     expect(screen.getByText(/Premium incluido por Fondo Norte\..*mientras la conexión con Fondo Norte esté activa\. Vigente hasta el 31 de marzo de 2027\./)).toBeInTheDocument();
-    expect(screen.getByText(/Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por usted./)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "De cargar a mano a que la plataforma lea su planilla" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por ti./)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "De cargar a mano a que la plataforma lea tu planilla" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Qué incluye su plan" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué incluye tu plan" })).toBeInTheDocument();
   });
 
   it("Premium propio: detalle abierto con la vigencia y contacto secundario", async () => {
@@ -249,7 +259,7 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
     renderPlan();
     await screen.findByText("Tu plan: Premium");
     expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Hasta el 15 de enero de 2027");
-    expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Su startup");
+    expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Tu startup");
     expect(screen.getByRole("link", { name: /Hablar con el equipo/ })).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Tu plan: Maritos")}`);
     expect(screen.queryByRole("link", { name: /Hablar con el equipo sobre Premium/ })).not.toBeInTheDocument();
   });
@@ -259,7 +269,7 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
     renderPlan();
     await screen.findByText("Tu plan: Premium (acceso liberado)");
     const notice = screen.getByText(/El acceso liberado vence el 20 de noviembre de 2026/);
-    expect(notice).toHaveTextContent("se puede seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.");
+    expect(notice).toHaveTextContent("puedes seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.");
     expect(notice).toHaveAttribute("role", "status");
     expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Por vencer");
     expect(screen.queryByText(/última|ahora mismo|días restantes/i)).not.toBeInTheDocument();
@@ -268,7 +278,7 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
   it("falla de verificación: texto literal, sin bloque de venta y con reintento", async () => {
     mockPlan({ tier: null, state: "check_failed" });
     renderPlan();
-    await screen.findByText("No se pudo verificar el plan en este momento. Puede volver a intentarlo en unos segundos.");
+    await screen.findByText("No pudimos verificar el plan en este momento. Puedes volver a intentarlo en unos segundos.");
     expect(screen.queryByText(/venció|no incluido|De cargar a mano|Hablar con el equipo sobre Premium/i)).not.toBeInTheDocument();
     fetchMock.mockClear();
     mockPlan({});
@@ -282,8 +292,8 @@ describe("Tu plan de la startup: miembro", () => {
   it("ve el plan y el bloque en lectura, sin botón, y que lo gestiona el dueño", async () => {
     mockPlan({ can_manage: false });
     renderPlan();
-    await screen.findByText("El plan lo gestiona el dueño de la startup.");
-    expect(screen.getByRole("heading", { name: "De cargar a mano a que la plataforma lea su planilla" })).toBeInTheDocument();
+    await screen.findByText("El plan lo gestiona el dueño de tu startup.");
+    expect(screen.getByRole("heading", { name: "De cargar a mano a que la plataforma lea tu planilla" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
   });
@@ -291,7 +301,7 @@ describe("Tu plan de la startup: miembro", () => {
   it("con Premium tampoco tiene botón", async () => {
     mockPlan({ tier: "premium", payer: "startup", can_manage: false });
     renderPlan();
-    await screen.findByText("El plan lo gestiona el dueño de la startup.");
+    await screen.findByText("El plan lo gestiona el dueño de tu startup.");
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
   });
 });
@@ -324,7 +334,7 @@ describe("Tu plan: guardia de textos prohibidos (D90, D97, D101)", () => {
     mockFundPlan(fp);
     renderPlan();
     await screen.findByRole("heading", { name: "Plan de su fondo" });
-    assertNoForbiddenText();
+    assertNoForbiddenText("fund");
   });
 });
 
@@ -397,7 +407,7 @@ describe("Tu plan: contacto y estados de carga", () => {
   it("un 403 explica quién puede verlo", async () => {
     mockPlan({ status: 403 });
     renderPlan();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Solo las personas de una startup pueden ver su plan.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo las personas de una startup pueden ver el plan.");
   });
 
   it("un 401 lleva a login conservando /plan", async () => {

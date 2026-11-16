@@ -79,12 +79,12 @@ export type AiCreditsView = {
 };
 
 /** Línea de uso del mes. El dueño ve las cifras; quien no es dueño solo el estado y la renovación. */
-export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
+export function describeAiUsage(c: AiCreditsView, showNumbers: boolean, informal = false): string {
   const renews = formatPlanDate(c.renews_at ?? null);
   switch (c.state) {
     case "ok":
       return showNumbers && typeof c.used === "number" && typeof c.limit === "number"
-        ? `Usó ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
+        ? `${informal ? "Has usado" : "Usó"} ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
         : "Quedan consultas de IA este mes; se renuevan el día 1.";
     case "exhausted":
       return `Se agotaron las consultas de IA de este mes; se renuevan el día 1${renews ? ` (${renews})` : ""}.`;

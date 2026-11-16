@@ -27,7 +27,7 @@ describe("Tu plan: uso de IA del mes (D99)", () => {
   it("el dueño ve cuánto usó y que se renueva el día 1", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "ok", used: 42, limit: 600, remaining: 558, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Usó 42 de 600 consultas de IA este mes; se renuevan el día 1.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 42 de 600 consultas de IA este mes; se renuevan el día 1.");
   });
 
   it("quien no es dueño ve solo el estado y la renovación, sin cifras", async () => {

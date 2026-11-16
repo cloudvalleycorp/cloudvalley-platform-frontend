@@ -67,7 +67,7 @@ const highlighted = "border-primary/50 bg-primary-subtle text-foreground";
 function SpreadsheetIllustration() {
   return (
     <figure className="mt-6 rounded-lg border border-border bg-background p-4" data-testid="spreadsheet-illustration">
-      <figcaption className="text-xs text-muted-foreground">Ilustración con datos de ejemplo. No son sus datos.</figcaption>
+      <figcaption className="text-xs text-muted-foreground">Ilustración con datos de ejemplo. No son tus datos.</figcaption>
       <div className="mt-3 flex flex-col items-start gap-3 md:flex-row md:items-center">
         <div className="max-w-full overflow-x-auto">
           <table className="border-collapse text-xs tabular-nums text-foreground">
@@ -106,7 +106,6 @@ function SpreadsheetIllustration() {
         >
           <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Propuesta de la plataforma</p>
           <p className="mt-0.5 text-sm text-foreground">Columna Ventas en la métrica Ingresos mensuales</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Queda pendiente de su confirmación.</p>
         </div>
       </div>
     </figure>
@@ -154,7 +153,7 @@ export function StaysYours() {
 /** Lo que Basic ya incluye, con la comparación completa plegada. `premium` cambia el título para quien ya tiene Premium. */
 export function IncludedFeatures({ premium = false }: { premium?: boolean }) {
   return (
-    <SectionCard title={premium ? "Qué incluye su plan" : "Qué queda igual en Basic"}>
+    <SectionCard title={premium ? "Qué incluye tu plan" : "Qué queda igual en Basic"}>
       <ul className="grid gap-x-6 gap-y-2 text-sm text-foreground sm:grid-cols-2">
         {BASIC_FEATURES.map((f) => (
           <li key={f} className="flex items-center gap-2.5">

@@ -1,18 +1,18 @@
 import { formatPlanDate, type MyPlan } from "@/lib/plans";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 
-// Textos de "Tu plan" de la startup (D90, D97, D101). Trato formal: sin voseo ni tuteo, infinitivos o formas impersonales.
+// Textos de "Tu plan" de la startup (D90, D97, D101). Trato de tú, cálido y directo (decisión del dueño solo para esta página): sin usted, sin voseo.
 // Sin precios, sin "Comprar" ni "Subir de plan", sin cuenta regresiva, sin cifras de ahorro, sin fechas prometidas.
 // Premium se describe como función existente, en presente simple. El cobro y la activación se hacen fuera de la plataforma:
 // el único camino es hablar con el equipo por correo. Sin compromisos comerciales (costo, plazos) que no tengan decisión.
 // Todo el estado sale del objeto `plan` que devuelve el servidor: nada se deduce en el cliente.
 
 export const INCLUDED_IN_BASIC = "Incluye Data Room, Reporting, Roadmap, Asistente y carga manual.";
-export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de la startup.";
-export const CHECK_FAILED_TEXT = "No se pudo verificar el plan en este momento. Puede volver a intentarlo en unos segundos.";
-const KEEPS_READING = "Después se puede seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.";
+export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de tu startup.";
+export const CHECK_FAILED_TEXT = "No pudimos verificar el plan en este momento. Puedes volver a intentarlo en unos segundos.";
+const KEEPS_READING = "Después puedes seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.";
 const PREMIUM_INCLUDES =
-  "Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por usted.";
+  "Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por ti.";
 
 export const PREMIUM_CONTACT_CTA = "Hablar con el equipo sobre Premium";
 
@@ -20,21 +20,20 @@ const MAX_MB = Math.round(DEFAULT_MAX_UPLOAD_BYTES / (1024 * 1024));
 
 /** Bloque principal: el contraste entre la carga manual y la lectura de planillas con Premium. */
 export const VALUE_HERO = {
-  title: "De cargar a mano a que la plataforma lea su planilla",
+  title: "De cargar a mano a que la plataforma lea tu planilla",
   lead: "Así funciona la lectura de planillas con Premium, frente a la carga manual de hoy.",
   todayTitle: "Hoy, con carga manual",
   today: [
-    "Cada dato se carga a mano, período por período.",
-    "Los números se copian desde la planilla a la plataforma.",
-    "Cada métrica se elige y se crea por separado.",
+    "Cargas cada dato a mano, período por período.",
+    "Copias los números desde tu planilla a la plataforma.",
+    "Eliges y creas cada métrica por separado.",
   ],
   premiumTitle: "Con Premium",
   premium: [
-    "Se sube la planilla que ya se usa, en lugar de cargar cada período.",
+    "Sube la planilla que ya usas, en lugar de cargar cada período.",
     "La plataforma propone a qué métrica va cada dato.",
-    "Los números salen de las celdas del archivo; la IA no los calcula.",
-    "El Asistente opera por usted: crea métricas, reportes y tareas, con los mismos permisos que usted.",
-    "Nada se guarda sin su confirmación.",
+    "Tus números salen de las celdas de tu archivo; la IA no los calcula.",
+    "El Asistente opera por ti: crea métricas, reportes y tareas, con los mismos permisos que tú.",
   ],
 } as const;
 
@@ -42,19 +41,18 @@ export const HOW_IT_WORKS = {
   title: "Cómo funciona, con un ejemplo",
   description: "Flujo de la lectura de planillas con Premium.",
   steps: [
-    `Subir la planilla en formato .xlsx o .csv, de hasta ${MAX_MB} MB.`,
+    `Subes la planilla en formato .xlsx o .csv, de hasta ${MAX_MB} MB.`,
     "La plataforma la lee y propone a qué métrica va cada dato.",
-    "Se revisa cada propuesta y se puede corregir.",
-    "Se confirma, y recién entonces se guardan los datos.",
+    "Revisas cada propuesta y puedes corregirla.",
+    "Confirmas, y recién entonces se guardan los datos.",
   ],
 } as const;
 
 export const STAYS_YOURS = {
-  title: "Qué sigue siendo suyo",
+  title: "Qué sigue siendo tuyo",
   items: [
-    "Nada se guarda sin su confirmación en pantalla.",
     "La carga manual sigue disponible siempre, con o sin Premium.",
-    "Si Premium se pausa, se conserva todo lo cargado y se puede exportar.",
+    "Si Premium se pausa, conservas todo lo cargado y puedes exportarlo.",
   ],
 } as const;
 
@@ -65,7 +63,7 @@ export const BASIC_FEATURES = [
   "Roadmap",
   "Asistente",
   "Explicar métricas",
-  "Responder preguntas sobre sus datos",
+  "Responder preguntas sobre tus datos",
   "Generar fórmulas",
   "Carga manual",
 ] as const;
@@ -81,13 +79,13 @@ export const COMPARE_ROWS: PlanFeatureRow[] = [
   { name: "Generar fórmulas", basic: "Incluido", premium: "Incluido" },
   { name: "Carga manual", basic: "Incluido", premium: "Incluido" },
   { name: "Lectura de planillas y archivos con IA", basic: "No incluido", premium: "Incluido" },
-  { name: "Asistente que opera por usted (crea y modifica con su confirmación)", basic: "No incluido", premium: "Incluido" },
+  { name: "Asistente que opera por ti", basic: "No incluido", premium: "Incluido" },
 ];
 
 export const PREMIUM_CONTACT_CLOSING = {
   title: "Hablar con el equipo",
-  owner: "Para conocer Premium y cómo incorporarlo, se puede escribir al equipo.",
-  member: "Para conocer Premium y cómo incorporarlo, el dueño de la startup puede escribir al equipo.",
+  owner: "Para conocer Premium y cómo incorporarlo, escríbenos.",
+  member: "Para conocer Premium y cómo incorporarlo, el dueño de tu startup puede escribirle al equipo.",
 } as const;
 
 export type StartupPlanView = {
@@ -109,14 +107,14 @@ export type StartupPlanView = {
 
 function payerLabel(plan: MyPlan): string {
   if (plan.payer === "fund") return plan.payer_fund_name?.trim() || "Un fondo";
-  if (plan.payer === "startup") return "Su startup";
+  if (plan.payer === "startup") return "Tu startup";
   if (plan.payer === "granted") return "Acceso liberado";
   return "Ninguno";
 }
 
 export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   const until = formatPlanDate(plan.valid_until);
-  const fundName = plan.payer_fund_name?.trim() || "Su fondo";
+  const fundName = plan.payer_fund_name?.trim() || "Tu fondo";
   const coveredBy = payerLabel(plan);
 
   if (plan.state === "check_failed") {
@@ -137,7 +135,7 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   if (plan.state === "expired") {
     return {
       title: "Tu plan: Basic",
-      body: `${until ? `El Premium venció el ${until}.` : "El Premium venció."} Se puede seguir viendo y exportando todo lo cargado.`,
+      body: `${until ? `El Premium venció el ${until}.` : "El Premium venció."} Puedes seguir viendo y exportando todo lo cargado.`,
       notice: null,
       stateLabel: "Vencido",
       coveredBy: "Ninguno",
@@ -161,7 +159,7 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
       body = `Premium incluido por ${fundName}. ${PREMIUM_INCLUDES} Este beneficio se mantiene mientras la conexión con ${fundName} esté activa.`;
       if (until) body += ` Vigente hasta el ${until}.`;
     } else {
-      body = `Premium contratado por su startup. ${PREMIUM_INCLUDES}`;
+      body = `Premium contratado por tu startup. ${PREMIUM_INCLUDES}`;
       if (until) body += ` Vigente hasta el ${until}.`;
     }
     let notice: string | null = null;
@@ -184,7 +182,7 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
 
   return {
     title: "Tu plan: Basic",
-    body: plan.payer === "fund" ? `${fundName} cubre el plan Basic de su startup. ${INCLUDED_IN_BASIC}` : INCLUDED_IN_BASIC,
+    body: plan.payer === "fund" ? `${fundName} cubre el plan Basic de tu startup. ${INCLUDED_IN_BASIC}` : INCLUDED_IN_BASIC,
     notice: null,
     stateLabel,
     coveredBy,

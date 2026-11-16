@@ -85,7 +85,7 @@ function StartupPlanContent() {
         what="el plan"
         status={errorStatus(query.error)}
         onRetry={() => void query.refetch()}
-        forbiddenHint="Solo las personas de una startup pueden ver su plan."
+        forbiddenHint="Solo las personas de una startup pueden ver el plan."
       />
     );
   } else {
@@ -105,7 +105,7 @@ function StartupPlanContent() {
           {!view.showRetry && query.data.ai_credits && (
             // D99: uso de IA del mes. El dueño ve las cifras; quien no es dueño, solo el estado y la renovación.
             <p className="mt-3 text-sm text-muted-foreground" data-testid="ai-usage">
-              {describeAiUsage(query.data.ai_credits, isOwner)}
+              {describeAiUsage(query.data.ai_credits, isOwner, true)}
             </p>
           )}
           {!view.showRetry && (
@@ -179,7 +179,7 @@ function StartupPlanContent() {
                   </Button>
                 </div>
               )}
-              <ContactAddress label={isOwner ? "También puede escribir a" : "Contacto del equipo:"} />
+              <ContactAddress informal label={isOwner ? "También puedes escribirnos a" : "Contacto del equipo:"} />
             </div>
           </SectionCard>
         ) : (
@@ -196,7 +196,7 @@ function StartupPlanContent() {
               ) : (
                 <p className="text-sm text-foreground">{MEMBER_MANAGED_BY_OWNER}</p>
               )}
-              <ContactAddress />
+              <ContactAddress informal label="Escríbenos a" />
             </div>
           </SectionCard>
         )}
@@ -204,5 +204,5 @@ function StartupPlanContent() {
     );
   }
 
-  return <PageShell subtitle="Qué incluye la cuenta de su startup y hasta cuándo.">{content}</PageShell>;
+  return <PageShell subtitle="Qué incluye la cuenta de tu startup y hasta cuándo.">{content}</PageShell>;
 }
