@@ -37,16 +37,18 @@ describe("Settings", () => {
     auth.is_owner = true;
   });
 
-  it("el plan del fondo vive en Configuración del investor y no aparece para una startup", () => {
+  it("D101: el plan del fondo ya no está en Configuración (vive en Tu plan) para ningún rol", () => {
     auth.role = "investor";
     auth.company_id = null;
     auth.fund_id = "f1";
-    render(
+    const first = render(
       <MemoryRouter>
         <Settings />
       </MemoryRouter>
     );
-    expect(screen.getByText("plan del fondo")).toBeInTheDocument();
+    expect(screen.getByText("miembros")).toBeInTheDocument();
+    expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
+    first.unmount();
     auth.role = "user";
     auth.company_id = "c1";
     auth.fund_id = null;
@@ -55,6 +57,6 @@ describe("Settings", () => {
         <Settings />
       </MemoryRouter>
     );
-    expect(screen.getAllByText("plan del fondo")).toHaveLength(1);
+    expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
   });
 });

@@ -64,7 +64,31 @@ describe("AppLayout: entrada 'Tu plan'", () => {
     expect(item).toHaveClass("md:hidden", "min-h-11");
   });
 
-  it.each(["investor", "admin"])("un %s no ve la entrada", async (role) => {
+  it("D101: el fondo (dueño o miembro) también la ve, en el encabezado y en el menú móvil", async () => {
+    auth.role = "investor";
+    renderIt();
+    const link = screen.getByRole("link", { name: "Tu plan" });
+    expect(link).toHaveAttribute("href", "/plan");
+    expect(link).toHaveClass("hidden", "md:inline-flex");
+    openUserMenu();
+    expect(await screen.findByRole("menuitem", { name: "Tu plan" })).toHaveClass("md:hidden", "min-h-11");
+  });
+
+  it("D101: el fondo no ve el aviso de pantalla ajena en /plan", () => {
+    auth.role = "investor";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/plan"]}>
+          <AppLayout>
+            <p>contenido</p>
+          </AppLayout>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("contenido")).toBeInTheDocument();
+  });
+
+  it.each(["admin"])("un %s no ve la entrada", async (role) => {
     auth.role = role;
     renderIt();
     expect(screen.queryByRole("link", { name: "Tu plan" })).not.toBeInTheDocument();

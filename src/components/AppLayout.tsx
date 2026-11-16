@@ -205,6 +205,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     location.pathname === "/settings" ||
     location.pathname === "/conexiones" ||
     location.pathname === "/requisitos" ||
+    location.pathname === "/plan" || // D101: el fondo también tiene "Tu plan"
     location.pathname === "/analiticas"; // ruta vieja, redirige sola (ver App.tsx)
   const blockedForOrgViewer = !authLoading && !!user && isOrgViewer && !allowedForOrgViewer;
 
@@ -292,7 +293,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <span className="hidden sm:inline">Asistente</span>
                 </Button>
               )}
-              {role === "user" && (
+              {/* "Tu plan" (D90, D101): startup y fondo, dueño y miembro. El admin no la tiene. */}
+              {(role === "user" || role === "investor") && (
                 <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex text-foreground">
                   <Link to="/plan">Tu plan</Link>
                 </Button>
@@ -338,7 +340,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {role === "user" && (
+                  {(role === "user" || role === "investor") && (
                     <DropdownMenuItem onClick={() => navigate("/plan")} className="min-h-11 md:hidden">
                       <BadgeCheck size={14} strokeWidth={1.5} className="mr-2" />
                       Tu plan
