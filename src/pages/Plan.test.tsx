@@ -238,7 +238,7 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
     renderPlan();
     await screen.findByText("Tu plan: Premium");
     expect(screen.getByText(/Premium incluido por Fondo Norte\..*mientras la conexión con Fondo Norte esté activa\. Vigente hasta el 31 de marzo de 2027\./)).toBeInTheDocument();
-    expect(screen.getByText(/Incluye todo lo de Basic y la lectura de planillas y archivos con IA\./)).toBeInTheDocument();
+    expect(screen.getByText(/Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por usted./)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "De cargar a mano a que la plataforma lea su planilla" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Qué incluye su plan" })).toBeInTheDocument();
