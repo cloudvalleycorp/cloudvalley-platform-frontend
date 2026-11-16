@@ -1,7 +1,7 @@
 import { formatPlanDate, type MyPlan } from "@/lib/plans";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 
-// Textos de "Tu plan" de la startup (D90, D97, D101). Trato de tú, cálido y directo (decisión del dueño solo para esta página): sin usted, sin voseo.
+// Textos de "Tu plan" de la startup (D90, D97, D101). Trato de tú, cálido y directo (D104: toda la plataforma): sin usted, sin voseo.
 // Sin precios, sin "Comprar" ni "Subir de plan", sin cuenta regresiva, sin cifras de ahorro, sin fechas prometidas.
 // Premium se describe como función existente, en presente simple. El cobro y la activación se hacen fuera de la plataforma:
 // el único camino es hablar con el equipo por correo. Sin compromisos comerciales (costo, plazos) que no tengan decisión.

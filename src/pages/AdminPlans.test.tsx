@@ -239,7 +239,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
     choose("Empresa para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El servicio no está disponible por un momento. Probá de nuevo en unos segundos."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El servicio no está disponible por un momento. Prueba de nuevo en unos segundos."));
   });
 
   it("el texto de Eliminar dice que el fondo queda inactivo y se puede reactivar", async () => {

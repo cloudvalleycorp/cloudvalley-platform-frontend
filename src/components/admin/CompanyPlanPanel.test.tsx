@@ -174,7 +174,7 @@ describe("CompanyPlanPanel", () => {
     typeReason("Pago no confirmado");
     fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No podés modificar el plan de una empresa de la que sos miembro. Pedile a otro admin.");
+    expect(alert).toHaveTextContent("No puedes modificar el plan de una empresa de la que eres miembro. Pídele a otro admin.");
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

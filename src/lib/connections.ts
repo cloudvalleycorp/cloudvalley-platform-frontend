@@ -81,7 +81,7 @@ export type AdminConnection = {
 //
 // El servidor manda `{error, code}`. Cada actor ve su propio texto:
 // - La startup NUNCA ve el tope ni el plan del fondo: solo "Pendiente de aprobación del fondo" o una invitación no vigente.
-// - El fondo (registro formal, D86) y el admin ven la causa exacta.
+// - El fondo (trato de tú, D104) y el admin ven la causa exacta.
 // ---------------------------------------------------------------------------
 
 export type ConnectionActor = "startup" | "fund" | "admin";
@@ -105,17 +105,17 @@ export async function readConnectionFailure(res: Response): Promise<ConnectionFa
   };
 }
 
-export const FUND_CAP_CAUSE = "Alcanzó el máximo de startups conectadas de su plan. Comuníquese con CloudValley.";
+export const FUND_CAP_CAUSE = "Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.";
 export const FUND_PLAN_EXPIRED_CAUSE =
-  "El plan de su fondo está vencido. Puede seguir viendo lo ya compartido, pero no conectar nuevas startups. Para renovarlo, escriba a team@cloudvalley.vc.";
-export const FUND_PLAN_MISSING_CAUSE = "Su fondo todavía no tiene un plan configurado. Comuníquese con CloudValley.";
-export const STARTUP_INVITATION_UNAVAILABLE = "Esta invitación ya no está vigente. Pedile al fondo que la reenvíe.";
+  "El plan de tu fondo está vencido. Puedes seguir viendo lo ya compartido, pero no conectar nuevas startups. Para renovarlo, escríbenos a team@cloudvalley.vc.";
+export const FUND_PLAN_MISSING_CAUSE = "Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.";
+export const STARTUP_INVITATION_UNAVAILABLE = "Esta invitación ya no está vigente. Pídele al fondo que la reenvíe.";
 export const STARTUP_PENDING_APPROVAL = "Pendiente de aprobación del fondo";
 
 const ADMIN_DETAIL: Record<string, string> = {
   cap_reached: "El fondo alcanzó su tope de startups conectadas.",
   fund_plan_missing: "El fondo no tiene plan ni tope cargado.",
-  fund_plan_invalid: "El plan del fondo tiene datos inválidos. Revisalo en su ficha.",
+  fund_plan_invalid: "El plan del fondo tiene datos inválidos. Revísalo en su ficha.",
 };
 
 /** ¿Es un error de tope que el admin puede sobrescribir con motivo ("conectar igual")? */
@@ -136,28 +136,28 @@ export function connectionFailureMessage(f: ConnectionFailure, actor: Connection
     // La startup recibe `invitation_unavailable` en lugar de tope y plan vencido. Si por algún motivo llegara otro código del
     // modelo comercial, no se explica: se muestra un texto genérico que no revela nada del fondo.
     if (f.code === "invitation_unavailable") return STARTUP_INVITATION_UNAVAILABLE;
-    if (f.code === "connection_exists") return "Ya tenés una conexión o una solicitud con este fondo.";
-    if (f.code === "connection_state_changed") return "La conexión cambió mientras la procesábamos. Recargá la pantalla y revisá su estado.";
-    if (retry) return "No pudimos procesar la conexión ahora. Probá de nuevo en unos segundos.";
-    if (f.code === "connection_limit_reached" || f.code === "plan_expired") return "No pudimos completar la conexión ahora. Probá de nuevo más tarde.";
-    return "No pudimos procesar la conexión. Probá de nuevo.";
+    if (f.code === "connection_exists") return "Ya tienes una conexión o una solicitud con este fondo.";
+    if (f.code === "connection_state_changed") return "La conexión cambió mientras la procesábamos. Recarga la pantalla y revisa su estado.";
+    if (retry) return "No pudimos procesar la conexión ahora. Prueba de nuevo en unos segundos.";
+    if (f.code === "connection_limit_reached" || f.code === "plan_expired") return "No pudimos completar la conexión ahora. Prueba de nuevo más tarde.";
+    return "No pudimos procesar la conexión. Prueba de nuevo.";
   }
   if (actor === "fund") {
     if (f.code === "connection_limit_reached") return FUND_CAP_CAUSE;
     if (f.code === "plan_expired") return FUND_PLAN_EXPIRED_CAUSE;
-    if (f.code === "invitation_unavailable") return "La invitación ya no está vigente. Envíela nuevamente.";
+    if (f.code === "invitation_unavailable") return "La invitación ya no está vigente. Envíala nuevamente.";
     if (f.code === "connection_exists") return "Ya existe una conexión o una solicitud con esta startup.";
-    if (f.code === "connection_state_changed") return "La conexión cambió mientras se procesaba. Recargue la pantalla y revise su estado.";
-    if (retry) return "El servicio no está disponible por un momento. Intente nuevamente en unos segundos.";
-    return "No pudimos procesar la conexión. Intente nuevamente.";
+    if (f.code === "connection_state_changed") return "La conexión cambió mientras se procesaba. Recarga la pantalla y revisa su estado.";
+    if (retry) return "El servicio no está disponible por un momento. Inténtalo nuevamente en unos segundos.";
+    return "No pudimos procesar la conexión. Inténtalo nuevamente.";
   }
   // admin
   if (f.code === "connection_limit_reached") return ADMIN_DETAIL[f.detail ?? ""] ?? "El fondo no tiene cupo disponible.";
   if (f.code === "plan_expired") return "El plan del fondo está vencido: no puede conectar nuevas startups hasta renovarlo.";
   if (f.code === "invitation_unavailable") return "La invitación venció o ya no está disponible.";
   if (f.code === "connection_exists") return "Ya existe una conexión o una solicitud entre esta startup y este fondo.";
-  if (f.code === "connection_state_changed") return "La conexión cambió mientras la procesábamos. Recargá la pantalla y revisá su estado.";
-  if (retry) return "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.";
+  if (f.code === "connection_state_changed") return "La conexión cambió mientras la procesábamos. Recarga la pantalla y revisa su estado.";
+  if (retry) return "El servicio no está disponible por un momento. Prueba de nuevo en unos segundos.";
   if (f.status === 403) return "Solo un admin puede hacer esto.";
-  return "No pudimos procesar la conexión. Probá de nuevo.";
+  return "No pudimos procesar la conexión. Prueba de nuevo.";
 }

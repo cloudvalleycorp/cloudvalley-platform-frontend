@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 export type WrongRoleArea = "fund" | "startup" | "admin" | "account";
 
-const ACCESS_TITLE = "No tenés acceso a esta pantalla.";
+const ACCESS_TITLE = "No tienes acceso a esta pantalla.";
 
 const AREA_NOTE: Record<WrongRoleArea, string> = {
   fund: "Es para fondos.",

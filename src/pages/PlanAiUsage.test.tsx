@@ -69,13 +69,13 @@ describe("Plan del fondo: uso de IA", () => {
       ai_credits: { state: "ok", used: 10, limit: 100, remaining: 90, renews_at: "2026-12-01T00:00:00+00:00" },
     });
     renderUi(<FundPlanCard />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Usó 10 de 100 consultas de IA este mes; se renuevan el día 1.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 10 de 100 consultas de IA este mes; se renuevan el día 1.");
   });
 });
 
-describe("Mensajes de créditos: salida por rol, en trato formal", () => {
+describe("Mensajes de créditos: salida por rol, en tú", () => {
   it("credits_exhausted: el dueño sabe qué hacer; el miembro, quién gestiona; el fondo, a quién escribir; el admin, dónde ajustar", () => {
-    expect(aiCreditFailure("credits_exhausted", "owner").message).toMatch(/Se renuevan el día 1\..*escriba a team@cloudvalley\.vc/);
+    expect(aiCreditFailure("credits_exhausted", "owner").message).toMatch(/Se renuevan el día 1\..*escríbenos a team@cloudvalley\.vc/);
     expect(aiCreditFailure("credits_exhausted", "member").message).toMatch(/lo gestiona el dueño de la startup/);
     expect(aiCreditFailure("credits_exhausted", "fund").message).toMatch(/cupo del fondo.*team@cloudvalley\.vc/);
     expect(aiCreditFailure("credits_exhausted", "admin").message).toMatch(/Planes y datos/);
@@ -86,12 +86,12 @@ describe("Mensajes de créditos: salida por rol, en trato formal", () => {
     expect(aiCreditFailure("ai_credits_not_configured", "owner").message).toBe("El Asistente no está disponible por ahora.");
   });
   it("ai_credits_account_unresolved pide seleccionar una startup solo al admin", () => {
-    expect(aiCreditFailure("ai_credits_account_unresolved", "admin").message).toMatch(/seleccionar una startup/);
+    expect(aiCreditFailure("ai_credits_account_unresolved", "admin").message).toMatch(/selecciona una startup/);
     expect(aiCreditFailure("ai_credits_account_unresolved", "owner").message).not.toMatch(/seleccionar/);
   });
   it("ningún texto usa voseo ni cifras de otras cuentas", () => {
     for (const code of ["credits_exhausted", "ai_credits_not_configured", "ai_credits_check_failed", "ai_credits_account_unresolved"] as const)
-      for (const a of ["owner", "member", "fund", "admin"] as const) expect(aiCreditFailure(code, a).message).not.toMatch(/\b(tenés|podés|probá|revisá|escribí|tu|tus)\b|\d{2,}/i);
+      for (const a of ["owner", "member", "fund", "admin"] as const) expect(aiCreditFailure(code, a).message).not.toMatch(/\b(tenés|podés|probá|revisá|escribí|usted|su|sus|escriba|reintente)\b|\d{2,}/i);
     expect(describeAiUsage({ state: "ok", used: 1, limit: 2 }, true)).not.toMatch(/tenés|usaste/i);
   });
 });

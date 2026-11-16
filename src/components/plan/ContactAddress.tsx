@@ -3,15 +3,15 @@ import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PLAN_CONTACT_EMAIL } from "@/lib/plans";
 
-/** La dirección del equipo siempre visible como texto, con "Copiar dirección" (para quien no tiene cliente de correo). Trato formal (D97). */
-export function ContactAddress({ label = "Escriba al equipo a", informal = false }: { label?: string; informal?: boolean }) {
+/** La dirección del equipo siempre visible como texto, con "Copiar dirección" (para quien no tiene cliente de correo). Trato de tú (D104). */
+export function ContactAddress({ label = "Escríbenos a" }: { label?: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(PLAN_CONTACT_EMAIL);
       setMessage("Dirección copiada.");
     } catch {
-      setMessage(informal ? "No se pudo copiar. Selecciónala y cópiala a mano." : "No se pudo copiar. Puede seleccionarla y copiarla a mano.");
+      setMessage("No se pudo copiar. Selecciónala y cópiala a mano.");
     }
   };
   return (

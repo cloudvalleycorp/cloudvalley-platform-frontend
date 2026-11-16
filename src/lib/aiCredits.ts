@@ -1,7 +1,7 @@
 import { PLAN_CONTACT_EMAIL, formatPlanDate } from "@/lib/plans";
 
 // Tope mensual de IA (D99, D100). Contrato: `task-d99-backend-report.md`. Un crédito por consulta de IA; el pozo es de la
-// cuenta (startup o fondo) y se renueva el día 1. Textos en trato formal. Nunca se muestran topes ni usos de otras partes.
+// cuenta (startup o fondo) y se renueva el día 1. Textos de tú (D104). Nunca se muestran topes ni usos de otras partes.
 
 export const AI_CREDIT_CODES = ["credits_exhausted", "ai_credits_not_configured", "ai_credits_check_failed", "ai_credits_account_unresolved"] as const;
 export type AiCreditCode = (typeof AI_CREDIT_CODES)[number];
@@ -27,11 +27,11 @@ export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): A
       const base = "Se agotaron los créditos de IA del mes. Se renuevan el día 1.";
       const exit =
         audience === "owner"
-          ? ` Mientras tanto se puede seguir cargando y consultando datos sin IA. Para ampliar el cupo, escriba a ${PLAN_CONTACT_EMAIL}.`
+          ? ` Mientras tanto puedes seguir cargando y consultando datos sin IA. Para ampliar el cupo, escríbenos a ${PLAN_CONTACT_EMAIL}.`
           : audience === "member"
-            ? " Mientras tanto se puede seguir cargando y consultando datos sin IA. El cupo lo gestiona el dueño de la startup."
+            ? " Mientras tanto puedes seguir cargando y consultando datos sin IA. El cupo lo gestiona el dueño de la startup."
             : audience === "fund"
-              ? ` Para ampliar el cupo del fondo, escriba a ${PLAN_CONTACT_EMAIL}.`
+              ? ` Para ampliar el cupo del fondo, escríbenos a ${PLAN_CONTACT_EMAIL}.`
               : " El tope se ajusta en Planes y datos.";
       return { code, message: base + exit, retryable: false };
     }
@@ -42,11 +42,11 @@ export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): A
         retryable: false,
       };
     case "ai_credits_check_failed":
-      return { code, message: "No pudimos verificar los créditos de IA en este momento. Reintente en unos segundos.", retryable: true };
+      return { code, message: "No pudimos verificar los créditos de IA en este momento. Inténtalo de nuevo en unos segundos.", retryable: true };
     case "ai_credits_account_unresolved":
       return {
         code,
-        message: audience === "admin" ? "Para usar el Asistente, primero hay que seleccionar una startup." : "No es posible usar el Asistente en esta pantalla.",
+        message: audience === "admin" ? "Para usar el Asistente, primero selecciona una startup." : "No puedes usar el Asistente en esta pantalla.",
         retryable: false,
       };
   }
@@ -64,7 +64,7 @@ export function isWorkbookCreditCode(code: unknown): boolean {
 }
 
 export const WORKBOOK_AI_UNAVAILABLE =
-  "La lectura asistida no está disponible por ahora. Los datos ya están leídos y se puede seguir: los nombres de las filas se asignan a mano.";
+  "La lectura asistida no está disponible por ahora. Los datos ya están leídos y puedes seguir: puedes asignar a mano los nombres de las filas.";
 
 // ---------------------------------------------------------------------------
 // Uso del mes en "Tu plan" (`get-plan.ai_credits`)
@@ -78,13 +78,13 @@ export type AiCreditsView = {
   renews_at?: string | null;
 };
 
-/** Línea de uso del mes. El dueño ve las cifras; quien no es dueño solo el estado y la renovación. */
-export function describeAiUsage(c: AiCreditsView, showNumbers: boolean, informal = false): string {
+/** Línea de uso del mes. El dueño ve las cifras; quien no es dueño solo ve el estado y la renovación. */
+export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
   const renews = formatPlanDate(c.renews_at ?? null);
   switch (c.state) {
     case "ok":
       return showNumbers && typeof c.used === "number" && typeof c.limit === "number"
-        ? `${informal ? "Has usado" : "Usó"} ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
+        ? `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
         : "Quedan consultas de IA este mes; se renuevan el día 1.";
     case "exhausted":
       return `Se agotaron las consultas de IA de este mes; se renuevan el día 1${renews ? ` (${renews})` : ""}.`;

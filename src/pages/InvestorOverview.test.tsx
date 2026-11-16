@@ -74,7 +74,7 @@ describe("InvestorOverview: otro perfil", () => {
   it("una startup ve por qué no es su pantalla, sin su correo, y un botón al Dashboard", () => {
     auth.role = "user";
     renderPage();
-    expect(screen.getByText("No tenés acceso a esta pantalla.")).toBeInTheDocument();
+    expect(screen.getByText("No tienes acceso a esta pantalla.")).toBeInTheDocument();
     expect(screen.getByText(/Es para fondos\./)).toBeInTheDocument();
     expect(screen.getByText(/Tu startup empieza en el Dashboard./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ir al Dashboard" })).toBeInTheDocument();

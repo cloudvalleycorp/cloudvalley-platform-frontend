@@ -67,10 +67,10 @@ describe("Conexiones del fondo: cupo", () => {
     renderIt();
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeEnabled();
     for (const b of screen.getAllByRole("button", { name: /Solicitar conexión/ })) expect(b).toBeEnabled();
-    expect(screen.queryByText(/Alcanzó el máximo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/alcanzó el máximo/)).not.toBeInTheDocument();
   });
 
-  it("sin cupo, Aprobar e invitar quedan deshabilitados y la causa se lee en pantalla, en registro formal", async () => {
+  it("sin cupo, Aprobar e invitar quedan deshabilitados y la causa se lee en pantalla, en tú", async () => {
     fundPlan = { fund_plan: fp({ available: 0, occupied: 5, connected_count: 4, reserved_invites_count: 1 }) };
     asFund();
     renderIt();
@@ -78,7 +78,7 @@ describe("Conexiones del fondo: cupo", () => {
     await waitFor(() => expect(approve).toBeDisabled());
     expect(screen.getByRole("button", { name: /Solicitar conexión/ })).toBeDisabled();
     const cause = screen.getByRole("status");
-    expect(cause).toHaveTextContent("Alcanzó el máximo de startups conectadas de su plan. Comuníquese con CloudValley.");
+    expect(cause).toHaveTextContent("Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.");
     expect(approve).toHaveAttribute("aria-describedby", cause.id);
   });
 
@@ -86,7 +86,7 @@ describe("Conexiones del fondo: cupo", () => {
     fundPlan = { fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) };
     asFund();
     renderIt();
-    expect(await screen.findByText(/El plan de su fondo está vencido\. Puede seguir viendo lo ya compartido/)).toBeInTheDocument();
+    expect(await screen.findByText(/El plan de tu fondo está vencido\. Puedes seguir viendo lo ya compartido/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
   });
 
@@ -94,7 +94,7 @@ describe("Conexiones del fondo: cupo", () => {
     fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null, available: 0 }) };
     asFund();
     renderIt();
-    expect(await screen.findByText(/Su fondo todavía no tiene un plan configurado\. Comuníquese con CloudValley\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Tu fondo todavía no tiene un plan configurado\. Escríbenos y lo configuramos\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
   });
 
@@ -105,14 +105,14 @@ describe("Conexiones del fondo: cupo", () => {
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeEnabled();
   });
 
-  it("aunque el cliente lo permita, el 409 del servidor se explica en formal", async () => {
+  it("aunque el cliente lo permita, el 409 del servidor se explica en tú", async () => {
     decideResponse = () => json({ error: "x", code: "connection_limit_reached" }, 409);
     asFund();
     renderIt();
     fireEvent.click(await screen.findByRole("button", { name: "Aprobar" }));
     fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Aprobar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0][0]).toBe("Alcanzó el máximo de startups conectadas de su plan. Comuníquese con CloudValley.");
+    expect(toast.error.mock.calls[0][0]).toBe("Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -125,7 +125,7 @@ describe("Conexiones del fondo: cupo", () => {
     fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Aprobar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     const [message, opts] = toast.error.mock.calls[0];
-    expect(message).toBe("El servicio no está disponible por un momento. Intente nuevamente en unos segundos.");
+    expect(message).toBe("El servicio no está disponible por un momento. Inténtalo nuevamente en unos segundos.");
     expect(opts.action.label).toBe("Reintentar");
     opts.action.onClick();
     await waitFor(() => expect(posts("decide-connection")).toHaveLength(2));
@@ -158,7 +158,7 @@ describe("Conexiones de la startup: nunca ve tope ni plan del fondo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Aprobar" }));
     fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Aprobar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0][0]).toBe("Esta invitación ya no está vigente. Pedile al fondo que la reenvíe.");
+    expect(toast.error.mock.calls[0][0]).toBe("Esta invitación ya no está vigente. Pídele al fondo que la reenvíe.");
   });
 
   it("si por error llegara connection_limit_reached, la startup recibe un texto genérico que no revela nada", async () => {

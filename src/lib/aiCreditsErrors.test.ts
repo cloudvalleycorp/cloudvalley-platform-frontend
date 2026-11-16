@@ -30,12 +30,12 @@ describe("Asistente: errores de créditos de IA (D99)", () => {
   it("ai_credits_check_failed (503) es reintentable", async () => {
     const f = await agentFailureFromResponse(res(503, { code: "ai_credits_check_failed" }), { confirming: false, audience: "owner" });
     expect(f.kind).toBe("retry");
-    expect(f.message).toMatch(/Reintente en unos segundos/);
+    expect(f.message).toMatch(/Inténtalo de nuevo en unos segundos/);
   });
 
   it("ai_credits_account_unresolved: el admin debe seleccionar una startup", async () => {
     const f = await agentFailureFromResponse(res(403, { code: "ai_credits_account_unresolved" }), { confirming: false, audience: "admin" });
-    expect(f.message).toBe("Para usar el Asistente, primero hay que seleccionar una startup.");
+    expect(f.message).toBe("Para usar el Asistente, primero selecciona una startup.");
   });
 
   it("un 403 común sigue siendo sin permiso", async () => {

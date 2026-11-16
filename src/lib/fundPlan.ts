@@ -1,7 +1,7 @@
 import { FUND_CAP_CAUSE, FUND_PLAN_EXPIRED_CAUSE, FUND_PLAN_MISSING_CAUSE } from "@/lib/connections";
 import { formatPlanDate, useMyPlanQuery, type MyFundPlan } from "@/lib/plans";
 
-// Vista del plan del fondo (investor). Registro FORMAL (D86): sin voseo ni tuteo, tercera persona o "su fondo".
+// Vista del plan del fondo (investor). Trato de tú (D104).
 // Todo sale de `get-plan` (`fund_plan`); jamás trae datos de las startups.
 
 export type FundPlanView = {
@@ -24,14 +24,14 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
     : null;
 
   if (fp.state === "not_configured") {
-    return { stateText: "Su fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "—", planLabel: "—" };
+    return { stateText: "Tu fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "—", planLabel: "—" };
   }
   if (fp.state === "check_failed") {
-    return { stateText: "No pudimos verificar el plan de su fondo ahora. Intente nuevamente en un momento.", cause: null, slotsText: null, validity: "—", planLabel: "—" };
+    return { stateText: "No pudimos verificar el plan de tu fondo ahora. Inténtalo de nuevo en un momento.", cause: null, slotsText: null, validity: "—", planLabel: "—" };
   }
   if (fp.state === "expired") {
     return {
-      stateText: "El plan de su fondo está vencido.",
+      stateText: "El plan de tu fondo está vencido.",
       cause: FUND_PLAN_EXPIRED_CAUSE,
       slotsText,
       validity: until ? `Venció el ${until}` : "Venció",
@@ -43,8 +43,8 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   return {
     stateText:
       fp.state === "expiring" && until
-        ? `El plan de su fondo vence el ${until}. Después no podrá conectar nuevas startups; lo ya compartido seguirá visible en solo lectura.`
-        : "Su plan está vigente.",
+        ? `El plan de tu fondo vence el ${until}. Después no podrás conectar nuevas startups; lo ya compartido seguirá visible en solo lectura.`
+        : "Tu plan está vigente.",
     cause: full ? FUND_CAP_CAUSE : null,
     slotsText,
     validity,

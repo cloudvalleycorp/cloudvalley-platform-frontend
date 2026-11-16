@@ -233,7 +233,7 @@ export type PlanWriteResult = { ok: boolean; status: number; body: Record<string
 
 /** Mensajes en español llano para los errores del panel del admin. Los códigos son los que confirma el backend. */
 const ADMIN_PLAN_ERRORS: Record<string, string> = {
-  admin_is_member: "No podés modificar el plan de una empresa de la que sos miembro. Pedile a otro admin.",
+  admin_is_member: "No puedes modificar el plan de una empresa de la que eres miembro. Pídele a otro admin.",
   reason_required: `El motivo es obligatorio y tiene que tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`,
   unknown_fields: "El pedido trae un dato que el servidor no reconoce. Recargá la pantalla y probá de nuevo.",
   company_not_found: "La empresa ya no existe. Recargá la lista.",

@@ -73,9 +73,9 @@ const FORBIDDEN: [string, RegExp][] = [
   ["promesas no verificadas", /gratis|sin cobro|ilimitad|sincroniz|google|entrena|disponible hoy|ya lee|cuenta regresiva|últim[oa]s? (lugares|cupos)/i],
 ];
 
-// La página de la startup habla de tú (decisión del dueño): no admite usted. La del fondo conserva el trato formal sin tuteo.
+// D104: toda la plataforma habla de tú, en todos los roles: no admite usted.
 const NO_USTED = /\b(usted|ustedes|su|sus|suyo|suyos|suya|suyas)\b/i;
-const NO_TUTEO = /\b(tu|tus|te|ti|tuyo|tuyos)\b/i;
+const NO_USTED_VERBOS = /\b(escriba|comuníquese|comunique|intente|reintente|solicite|recargue|revise|verifique|consulte|seleccione)\b/i;
 
 function assertNoForbiddenText(audience: "startup" | "fund" = "startup") {
   expandAll();
@@ -87,8 +87,8 @@ function assertNoForbiddenText(audience: "startup" | "fund" = "startup") {
   // "Tu plan" es el nombre fijo de la entrada (D90); se excluye solo esa frase antes de buscar tuteo.
   const text = (clone.textContent ?? "").replace(/Tu plan/g, "");
   for (const [name, re] of FORBIDDEN) expect(text, `texto prohibido: ${name}`).not.toMatch(re);
-  if (audience === "startup") expect(text, "texto prohibido: usted").not.toMatch(NO_USTED);
-  else expect(text, "texto prohibido: tuteo").not.toMatch(NO_TUTEO);
+  expect(text, `texto prohibido: usted (${audience})`).not.toMatch(NO_USTED);
+  expect(text, `texto prohibido: formas de usted en verbos (${audience})`).not.toMatch(NO_USTED_VERBOS);
 }
 
 beforeEach(() => {
@@ -120,9 +120,9 @@ describe("Tu plan: acceso por rol", () => {
     auth.v = { ...auth.v, role: "investor" };
     mockFundPlan({});
     renderPlan();
-    expect(await screen.findByText("Su plan está vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tu plan");
-    expect(screen.getByRole("heading", { name: "Plan de su fondo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Plan de tu fondo" })).toBeInTheDocument();
     expect(screen.getByText("Cupos: 3 de 10, 2 reservados por invitaciones")).toBeInTheDocument();
     expect(screen.queryByText(/Hablar con el equipo sobre Premium|De cargar a mano/)).not.toBeInTheDocument();
   });
@@ -329,11 +329,11 @@ describe("Tu plan: guardia de textos prohibidos (D90, D97, D101)", () => {
     ["miembro", { can_manage: false }],
     ["vencido", { state: "expired" as const, plan_valid_until: "2026-10-31" }],
     ["sin configurar", { state: "not_configured" as const, plan: null, connection_cap: null }],
-  ])("fondo %s: mismas reglas en trato formal", async (_name, fp) => {
+  ])("fondo %s: mismas reglas de tú", async (_name, fp) => {
     auth.v = { ...auth.v, role: "investor" };
     mockFundPlan(fp);
     renderPlan();
-    await screen.findByRole("heading", { name: "Plan de su fondo" });
+    await screen.findByRole("heading", { name: "Plan de tu fondo" });
     assertNoForbiddenText("fund");
   });
 });
@@ -421,12 +421,12 @@ describe("Tu plan: contacto y estados de carga", () => {
     auth.v = { ...auth.v, role: "investor" };
     mockFundPlan({ state: "check_failed", plan: null, connection_cap: null });
     renderPlan();
-    await screen.findByText(/No pudimos verificar el plan de su fondo ahora/);
+    await screen.findByText(/No pudimos verificar el plan de tu fondo ahora/);
     expect(screen.queryByRole("link", { name: /Comunicarse con CloudValley/ })).not.toBeInTheDocument();
     fetchMock.mockClear();
     mockFundPlan({});
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Su plan está vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
   });
 });
 

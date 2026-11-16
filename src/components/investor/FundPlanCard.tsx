@@ -12,7 +12,7 @@ import { planContactMailto, useMyPlanQuery } from "@/lib/plans";
 import { Mail } from "lucide-react";
 
 /**
- * Plan del fondo, vigencia, cupos "X de N" e invitaciones reservadas, en registro formal (D86). Lo ven el dueño y el miembro
+ * Plan del fondo, vigencia, cupos "X de N" e invitaciones reservadas, en trato de tú (D104). Lo ven el dueño y el miembro
  * del fondo; solo el dueño actúa. Todo viene de `get-plan`; sin datos de startups.
  * D101: vive en la página "Tu plan" del fondo (`/plan`), no en el inicio ni en Configuración.
  */
@@ -26,10 +26,10 @@ export function FundPlanCard() {
   if (query.isError || !fp) {
     return (
       <LoadError
-        what="el plan de su fondo"
+        what="el plan de tu fondo"
         status={errorStatus(query.error)}
         onRetry={() => void query.refetch()}
-        forbiddenHint="Si cree que es un error, solicite acceso al dueño de su fondo."
+        forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo."
       />
     );
   }
@@ -37,11 +37,11 @@ export function FundPlanCard() {
   const view = describeFundPlan(fp);
   const subject = `Plan del fondo: ${fund_name?.trim() || "mi fondo"}`;
   return (
-    <SectionCard title="Plan de su fondo">
+    <SectionCard title="Plan de tu fondo">
       <p className="text-sm text-foreground">{view.stateText}</p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">Plan y cupos de su fondo</caption>
+          <caption className="sr-only">Plan y cupos de tu fondo</caption>
           <tbody>
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Plan</th>
@@ -68,7 +68,7 @@ export function FundPlanCard() {
           {view.cause}
         </p>
       )}
-      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">Los cupos y el plan los gestiona el dueño de su fondo.</p>}
+      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">Los cupos y el plan los gestiona el dueño de tu fondo.</p>}
       {fp.state === "check_failed" && (
         <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>
           Reintentar
@@ -82,7 +82,7 @@ export function FundPlanCard() {
             </a>
           </Button>
         )}
-        <ContactAddress label="Para ampliar o renovar su plan, escriba a" />
+        <ContactAddress label="Para ampliar o renovar tu plan, escríbenos a" />
       </div>
     </SectionCard>
   );

@@ -27,38 +27,38 @@ const renderIt = () =>
     </QueryClientProvider>,
   );
 
-describe("FundPlanCard (registro formal)", () => {
+describe("FundPlanCard (trato de tú)", () => {
   it("vigente: plan, vigencia y cupos 'X de N' con reservados, sin montos ni datos de startups", async () => {
     renderIt();
-    expect(await screen.findByText("Su plan está vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
     expect(screen.getByText("Cupos: 3 de 10, 2 reservados por invitaciones")).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Plan y cupos de su fondo" })).toHaveTextContent("Sin vencimiento");
+    expect(screen.getByRole("table", { name: "Plan y cupos de tu fondo" })).toHaveTextContent("Sin vencimiento");
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
-  it("sin cupo: dice la causa en formal", async () => {
+  it("sin cupo: dice la causa en tú", async () => {
     response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
     renderIt();
-    expect(await screen.findByText("Alcanzó el máximo de startups conectadas de su plan. Comuníquese con CloudValley.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.")).toBeInTheDocument();
   });
 
   it("por vencer: fecha y qué pasa después, sin urgencia", async () => {
     response = () => json({ fund_plan: fp({ state: "expiring", plan_valid_until: "2026-11-25" }) });
     renderIt();
-    expect(await screen.findByText(/El plan de su fondo vence el 25 de noviembre de 2026\. Después no podrá conectar nuevas startups; lo ya compartido seguirá visible en solo lectura\./)).toBeInTheDocument();
+    expect(await screen.findByText(/El plan de tu fondo vence el 25 de noviembre de 2026\. Después no podrás conectar nuevas startups; lo ya compartido seguirá visible en solo lectura\./)).toBeInTheDocument();
   });
 
-  it("vencido: texto formal con la dirección para renovar", async () => {
+  it("vencido: texto con la dirección para renovar", async () => {
     response = () => json({ fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) });
     renderIt();
-    expect(await screen.findByText("El plan de su fondo está vencido.")).toBeInTheDocument();
-    expect(screen.getByText(/Puede seguir viendo lo ya compartido, pero no conectar nuevas startups\. Para renovarlo, escriba a team@cloudvalley\.vc\./)).toBeInTheDocument();
+    expect(await screen.findByText("El plan de tu fondo está vencido.")).toBeInTheDocument();
+    expect(screen.getByText(/Puedes seguir viendo lo ya compartido, pero no conectar nuevas startups\. Para renovarlo, escríbenos a team@cloudvalley\.vc\./)).toBeInTheDocument();
   });
 
   it("not_configured: no muestra cupos inventados", async () => {
     response = () => json({ fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null, connected_count: null, reserved_invites_count: null, occupied: null, available: null }) });
     renderIt();
-    expect(await screen.findByText("Su fondo todavía no tiene un plan configurado.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu fondo todavía no tiene un plan configurado.")).toBeInTheDocument();
     expect(screen.getByText("Sin datos de cupos")).toBeInTheDocument();
     expect(screen.queryByText(/Cupos:/)).not.toBeInTheDocument();
   });
@@ -78,7 +78,7 @@ describe("FundPlanCard (registro formal)", () => {
   it("miembro: lectura de cupos, sin botón, y aclara que los gestiona el dueño", async () => {
     response = () => json({ fund_plan: fp({ can_manage: false }) });
     renderIt();
-    expect(await screen.findByText("Los cupos y el plan los gestiona el dueño de su fondo.")).toBeInTheDocument();
+    expect(await screen.findByText("Los cupos y el plan los gestiona el dueño de tu fondo.")).toBeInTheDocument();
     expect(screen.getByText("Cupos: 3 de 10, 2 reservados por invitaciones")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Comunicarse con CloudValley/ })).not.toBeInTheDocument();
     expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
@@ -87,18 +87,18 @@ describe("FundPlanCard (registro formal)", () => {
   it("falla de verificación del servidor (check_failed): no afirma bloqueo", async () => {
     response = () => json({ fund_plan: fp({ state: "check_failed", plan: null, connection_cap: null }) });
     renderIt();
-    expect(await screen.findByText(/No pudimos verificar el plan de su fondo ahora/)).toBeInTheDocument();
-    expect(screen.queryByText(/Alcanzó el máximo|vencido/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/No pudimos verificar el plan de tu fondo ahora/)).toBeInTheDocument();
+    expect(screen.queryByText(/alcanzó el máximo|vencido/i)).not.toBeInTheDocument();
   });
 
-  it("un error de carga muestra el aviso formal con Reintentar", async () => {
+  it("un error de carga muestra el aviso con Reintentar", async () => {
     response = () => json({}, 403);
     renderIt();
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No pudimos cargar el plan de su fondo.");
-    expect(alert).toHaveTextContent("solicite acceso al dueño de su fondo");
+    expect(alert).toHaveTextContent("No pudimos cargar el plan de tu fondo.");
+    expect(alert).toHaveTextContent("pide acceso al dueño de tu fondo");
     response = () => json({ fund_plan: fp() });
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Su plan está vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
   });
 });

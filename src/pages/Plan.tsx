@@ -64,7 +64,7 @@ function PageShell({ subtitle, children }: { subtitle: string; children: ReactNo
 
 function FundPlanContent() {
   return (
-    <PageShell subtitle="Plan de su fondo, vigencia, cupos de startups conectadas y uso de IA.">
+    <PageShell subtitle="Plan de tu fondo, vigencia, cupos de startups conectadas y uso de IA.">
       <FundPlanCard />
     </PageShell>
   );
@@ -105,7 +105,7 @@ function StartupPlanContent() {
           {!view.showRetry && query.data.ai_credits && (
             // D99: uso de IA del mes. El dueño ve las cifras; quien no es dueño, solo el estado y la renovación.
             <p className="mt-3 text-sm text-muted-foreground" data-testid="ai-usage">
-              {describeAiUsage(query.data.ai_credits, isOwner, true)}
+              {describeAiUsage(query.data.ai_credits, isOwner)}
             </p>
           )}
           {!view.showRetry && (
@@ -179,7 +179,7 @@ function StartupPlanContent() {
                   </Button>
                 </div>
               )}
-              <ContactAddress informal label={isOwner ? "También puedes escribirnos a" : "Contacto del equipo:"} />
+              <ContactAddress label={isOwner ? "También puedes escribirnos a" : "Contacto del equipo:"} />
             </div>
           </SectionCard>
         ) : (
@@ -196,7 +196,7 @@ function StartupPlanContent() {
               ) : (
                 <p className="text-sm text-foreground">{MEMBER_MANAGED_BY_OWNER}</p>
               )}
-              <ContactAddress informal label="Escríbenos a" />
+              <ContactAddress label="Escríbenos a" />
             </div>
           </SectionCard>
         )}
