@@ -12,7 +12,7 @@ export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de la star
 export const CHECK_FAILED_TEXT = "No se pudo verificar el plan en este momento. Puede volver a intentarlo en unos segundos.";
 const KEEPS_READING = "Después se puede seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.";
 const PREMIUM_INCLUDES =
-  "Incluye todo lo de Basic y la lectura de planillas y archivos con IA.";
+  "Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por usted.";
 
 export const PREMIUM_CONTACT_CTA = "Hablar con el equipo sobre Premium";
 
@@ -33,6 +33,7 @@ export const VALUE_HERO = {
     "Se sube la planilla que ya se usa, en lugar de cargar cada período.",
     "La plataforma propone a qué métrica va cada dato.",
     "Los números salen de las celdas del archivo; la IA no los calcula.",
+    "El Asistente opera por usted: crea métricas, reportes y tareas, con los mismos permisos que usted.",
     "Nada se guarda sin su confirmación.",
   ],
 } as const;
@@ -80,6 +81,7 @@ export const COMPARE_ROWS: PlanFeatureRow[] = [
   { name: "Generar fórmulas", basic: "Incluido", premium: "Incluido" },
   { name: "Carga manual", basic: "Incluido", premium: "Incluido" },
   { name: "Lectura de planillas y archivos con IA", basic: "No incluido", premium: "Incluido" },
+  { name: "Asistente que opera por usted (crea y modifica con su confirmación)", basic: "No incluido", premium: "Incluido" },
 ];
 
 export const PREMIUM_CONTACT_CLOSING = {
