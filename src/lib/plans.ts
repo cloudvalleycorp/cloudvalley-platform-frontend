@@ -101,6 +101,11 @@ export function startupPlanSubject(companyName: string | null | undefined): stri
   return `Tu plan: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
 }
 
+/** D101: asunto del pedido de acceso anticipado a Premium, con el mismo saneado que el resto de los asuntos. */
+export function earlyAccessSubject(companyName: string | null | undefined): string {
+  return `Acceso anticipado Premium: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
+}
+
 // ---------------------------------------------------------------------------
 // Panel del admin (`manage-plans`, solo admin)
 // ---------------------------------------------------------------------------

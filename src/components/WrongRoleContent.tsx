@@ -3,7 +3,7 @@ import { Compass } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
 
-export type WrongRoleArea = "fund" | "startup" | "admin";
+export type WrongRoleArea = "fund" | "startup" | "admin" | "account";
 
 const ACCESS_TITLE = "No tenés acceso a esta pantalla.";
 
@@ -11,6 +11,7 @@ const AREA_NOTE: Record<WrongRoleArea, string> = {
   fund: "Es para fondos.",
   startup: "Es para startups.",
   admin: "Es para el equipo de administración.",
+  account: "Es para startups y fondos.",
 };
 
 /** Inicio de cada perfil: a dónde ofrecemos volver. */

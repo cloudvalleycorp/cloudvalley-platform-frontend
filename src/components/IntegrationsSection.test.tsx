@@ -50,7 +50,7 @@ describe("IntegrationsSection", () => {
   it("sin plan premium muestra el aviso en lugar de conectar", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ accounts: [], source_enabled: false, code: "ai_feature_locked" }) });
     renderIt();
-    expect(await screen.findByText("Esta función es premium y se activa con el equipo de CloudValley.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta función es parte de Premium, en desarrollo con acceso anticipado.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Conectar una planilla/ })).not.toBeInTheDocument();
   });
 

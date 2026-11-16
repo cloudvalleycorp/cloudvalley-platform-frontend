@@ -14,6 +14,7 @@ import { Mail } from "lucide-react";
 /**
  * Plan del fondo, vigencia, cupos "X de N" e invitaciones reservadas, en registro formal (D86). Lo ven el dueño y el miembro
  * del fondo; solo el dueño actúa. Todo viene de `get-plan`; sin datos de startups.
+ * D101: vive en la página "Tu plan" del fondo (`/plan`), no en el inicio ni en Configuración.
  */
 export function FundPlanCard() {
   const { fund_name } = useAuth();
@@ -36,7 +37,7 @@ export function FundPlanCard() {
   const view = describeFundPlan(fp);
   const subject = `Plan del fondo: ${fund_name?.trim() || "mi fondo"}`;
   return (
-    <SectionCard title="Plan de su fondo" padding="sm">
+    <SectionCard title="Plan de su fondo">
       <p className="text-sm text-foreground">{view.stateText}</p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">
@@ -68,9 +69,14 @@ export function FundPlanCard() {
         </p>
       )}
       {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">Los cupos y el plan los gestiona el dueño de su fondo.</p>}
-      <div className="mt-3 space-y-2">
+      {fp.state === "check_failed" && (
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>
+          Reintentar
+        </Button>
+      )}
+      <div className="mt-4 space-y-2">
         {fp.can_manage && fp.state !== "check_failed" && (
-          <Button asChild variant="outline" size="sm">
+          <Button asChild>
             <a href={planContactMailto(subject)}>
               <Mail size={14} aria-hidden="true" /> Comunicarse con CloudValley
             </a>

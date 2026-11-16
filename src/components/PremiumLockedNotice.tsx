@@ -1,11 +1,13 @@
 import { Link, useInRouterContext } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { PREMIUM_LOCKED_MESSAGE } from "@/lib/features";
+import { PREMIUM_NOTICE_NAV_STATE } from "@/lib/planAnalytics";
 import { cn } from "@/lib/utils";
 
 /**
  * Aviso único para una función premium que la startup no tiene. Va en lugar de la acción, nunca como error rojo.
- * Solo se muestra en pantallas de startup; el enlace lleva a "Tu plan", que explica qué incluye cada plan.
+ * Solo se muestra en pantallas de startup; el enlace lleva a "Tu plan" marcando el origen para la analítica anónima
+ * (estado de navegación, no la URL).
  */
 export function PremiumLockedNotice({ className }: { className?: string }) {
   const inRouter = useInRouterContext();
@@ -17,8 +19,12 @@ export function PremiumLockedNotice({ className }: { className?: string }) {
         {inRouter && (
           <>
             {" "}
-            <Link to="/plan" className="inline-flex min-h-11 items-center text-primary-dark underline underline-offset-4 sm:min-h-0">
-              Ver tu plan
+            <Link
+              to="/plan"
+              state={PREMIUM_NOTICE_NAV_STATE}
+              className="inline-flex min-h-11 items-center text-primary-dark underline underline-offset-4 sm:min-h-0"
+            >
+              Ver Tu plan
             </Link>
           </>
         )}

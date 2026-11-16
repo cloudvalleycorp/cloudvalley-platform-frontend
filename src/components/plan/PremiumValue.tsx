@@ -1,0 +1,203 @@
+import { ArrowDown, ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { SectionCard } from "@/components/SectionCard";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  BASIC_FEATURES,
+  COMPARE_ROWS,
+  HOW_IT_WORKS,
+  IN_DEVELOPMENT_LABEL,
+  STAYS_YOURS,
+  VALUE_HERO,
+} from "@/lib/planCopy";
+
+// Piezas de la página "Tu plan" de la startup (D101). Todo lo de Premium se presenta como en desarrollo, en futuro.
+// Colores solo por tokens (con modo oscuro). Movimiento: fade con transform/opacity, apagado con prefers-reduced-motion.
+
+/** Bloque principal y único destacado: el contraste entre la carga manual y la lectura de planillas prevista. */
+export function PremiumValueHero() {
+  return (
+    <SectionCard padding="lg" className="border-primary/40 animate-fade-in motion-reduce:animate-none">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-dark">
+          {IN_DEVELOPMENT_LABEL}
+        </span>
+        <span className="text-xs text-muted-foreground">Premium, con acceso anticipado</span>
+      </div>
+      <h2 id="premium-value-title" className="mt-3 max-w-[32ch] text-xl font-medium tracking-tight text-foreground">
+        {VALUE_HERO.title}
+      </h2>
+      <p className="mt-2 max-w-prose text-sm text-muted-foreground">{VALUE_HERO.lead}</p>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <h3 className="text-sm font-medium text-muted-foreground">{VALUE_HERO.todayTitle}</h3>
+          <ul className="mt-3 space-y-2.5 text-sm text-foreground">
+            {VALUE_HERO.today.map((t) => (
+              <li key={t} className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/60" />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-lg border border-primary/30 bg-primary-subtle/40 p-4">
+          <h3 className="text-sm font-medium text-primary-dark">{VALUE_HERO.premiumTitle}</h3>
+          <ul className="mt-3 space-y-2.5 text-sm text-foreground">
+            {VALUE_HERO.premium.map((t) => (
+              <li key={t} className="flex gap-2.5">
+                <Check size={16} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-primary-dark" />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <SpreadsheetIllustration />
+    </SectionCard>
+  );
+}
+
+const SAMPLE_ROWS = [
+  { month: "Ene", sales: "12.400", clients: "41", costs: "9.800" },
+  { month: "Feb", sales: "13.100", clients: "44", costs: "10.200" },
+  { month: "Mar", sales: "13.900", clients: "47", costs: "10.050" },
+];
+
+const cell = "border border-border px-2.5 py-1.5 text-right";
+const highlighted = "border-primary/50 bg-primary-subtle text-foreground";
+
+/**
+ * Fragmento de planilla con datos de ejemplo y la propuesta que haría la plataforma. Marcado como ilustración:
+ * no son datos de la startup ni una lectura real.
+ */
+function SpreadsheetIllustration() {
+  return (
+    <figure className="mt-6 rounded-lg border border-border bg-background p-4" data-testid="spreadsheet-illustration">
+      <figcaption className="text-xs text-muted-foreground">Ilustración con datos de ejemplo. No son sus datos.</figcaption>
+      <div className="mt-3 flex flex-col items-start gap-3 md:flex-row md:items-center">
+        <div className="max-w-full overflow-x-auto">
+          <table className="border-collapse text-xs tabular-nums text-foreground">
+            <caption className="sr-only">Planilla de ejemplo con la columna Ventas marcada</caption>
+            <thead>
+              <tr aria-hidden="true" className="text-muted-foreground">
+                <td className="px-2.5 pb-1 text-center font-normal">A</td>
+                <td className="px-2.5 pb-1 text-center font-normal text-primary-dark">B</td>
+                <td className="px-2.5 pb-1 text-center font-normal">C</td>
+                <td className="px-2.5 pb-1 text-center font-normal">D</td>
+              </tr>
+              <tr>
+                <th scope="col" className={`${cell} bg-surface text-left font-medium`}>Mes</th>
+                <th scope="col" className={`${cell} ${highlighted} font-medium`}>Ventas</th>
+                <th scope="col" className={`${cell} bg-surface font-medium`}>Clientes</th>
+                <th scope="col" className={`${cell} bg-surface font-medium`}>Gastos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SAMPLE_ROWS.map((r) => (
+                <tr key={r.month}>
+                  <th scope="row" className={`${cell} text-left font-normal text-muted-foreground`}>{r.month}</th>
+                  <td className={`${cell} ${highlighted}`}>{r.sales}</td>
+                  <td className={cell}>{r.clients}</td>
+                  <td className={cell}>{r.costs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ArrowDown size={16} aria-hidden="true" className="ml-8 shrink-0 text-primary-dark md:hidden" />
+        <ArrowRight size={16} aria-hidden="true" className="hidden shrink-0 text-primary-dark md:block" />
+        <div
+          className="rounded-lg border border-primary/40 bg-card px-3 py-2.5 animate-fade-in motion-reduce:animate-none"
+          style={{ animationDelay: "240ms", animationFillMode: "both" }}
+        >
+          <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Propuesta de la plataforma</p>
+          <p className="mt-0.5 text-sm text-foreground">Columna Ventas en la métrica Ingresos mensuales</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Queda pendiente de su confirmación.</p>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+export function HowItWorks() {
+  return (
+    <SectionCard title={HOW_IT_WORKS.title} description={HOW_IT_WORKS.description}>
+      <ol role="list" className="grid gap-4 sm:grid-cols-2">
+        {HOW_IT_WORKS.steps.map((step, i) => (
+          <li key={step} className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/40 text-xs font-medium tabular-nums text-primary-dark"
+            >
+              {i + 1}
+            </span>
+            <span className="pt-1 text-sm text-foreground">{step}</span>
+          </li>
+        ))}
+      </ol>
+    </SectionCard>
+  );
+}
+
+export function StaysYours() {
+  return (
+    <section aria-labelledby="stays-yours-title" className="border-l-2 border-primary/40 py-1 pl-4">
+      <h2 id="stays-yours-title" className="text-sm font-medium text-foreground">
+        {STAYS_YOURS.title}
+      </h2>
+      <ul className="mt-3 space-y-2 text-sm text-foreground">
+        {STAYS_YOURS.items.map((t) => (
+          <li key={t} className="flex gap-2.5">
+            <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground" />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Lo que Basic ya incluye, con la comparación completa plegada. `premium` cambia el título para quien ya tiene Premium. */
+export function IncludedFeatures({ premium = false }: { premium?: boolean }) {
+  return (
+    <SectionCard title={premium ? "Qué incluye su plan" : "Qué queda igual en Basic"}>
+      <ul className="grid gap-x-6 gap-y-2 text-sm text-foreground sm:grid-cols-2">
+        {BASIC_FEATURES.map((f) => (
+          <li key={f} className="flex items-center gap-2.5">
+            <Check size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <Accordion type="single" collapsible className="mt-4 border-t border-border">
+        <AccordionItem value="compare" className="border-b-0">
+          <AccordionTrigger className="min-h-11 py-3 text-sm hover:no-underline">Comparar planes</AccordionTrigger>
+          <AccordionContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Funciones de cada plan</caption>
+                <thead>
+                  <tr className="text-xs text-muted-foreground">
+                    <th scope="col" className="py-2 pr-4 text-left font-normal">Función</th>
+                    <th scope="col" className="py-2 pr-4 text-left font-normal">Basic</th>
+                    <th scope="col" className="py-2 text-left font-normal">Premium</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARE_ROWS.map((f) => (
+                    <tr key={f.name} className="border-t border-border">
+                      <th scope="row" className="py-2.5 pr-4 text-left font-normal text-foreground">{f.name}</th>
+                      <td className="py-2.5 pr-4 text-foreground">{f.basic}</td>
+                      <td className="py-2.5 text-foreground">{f.premium}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </SectionCard>
+  );
+}
