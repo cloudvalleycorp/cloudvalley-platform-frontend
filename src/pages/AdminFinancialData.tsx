@@ -92,7 +92,7 @@ export default function AdminFinancialData() {
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (await handleGatewayError(res)) throw new Error("No se pudo cargar empresas");
+      if (await handleGatewayError(res)) throw new Error("No se pudo cargar startups");
       const data = await res.json();
       return (data.companies ?? []) as Company[];
     },
@@ -372,7 +372,7 @@ export default function AdminFinancialData() {
                 <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="mt-1 h-9 w-40" />
               </div>
               <div>
-                <Label className="text-xs">Empresa</Label>
+                <Label className="text-xs">Startup</Label>
                 <Select value={companyFilter} onValueChange={setCompanyFilter}>
                   <SelectTrigger className="mt-1 w-56 h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -388,14 +388,14 @@ export default function AdminFinancialData() {
         />
 
         {sourcesError !== null && !loadingSources && (
-          <LoadError what="el plan de cada empresa" status={sourcesError} onRetry={() => loadSources()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+          <LoadError what="el plan de cada startup" status={sourcesError} onRetry={() => loadSources()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
 
         {planQuery.isError && (
-          <LoadError what="el plan efectivo de cada empresa" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+          <LoadError what="el plan efectivo de cada startup" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {planQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 empresas. Para ver el resto, abrí su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abrí su ficha.</p>
         )}
 
         {loadingStatuses ? (
@@ -403,7 +403,7 @@ export default function AdminFinancialData() {
         ) : (
           <DataTable
             columns={[
-              { header: "Empresa", cell: (c: Company) => <span className="font-medium">{c.name}</span> },
+              { header: "Startup", cell: (c: Company) => <span className="font-medium">{c.name}</span> },
               {
                 header: `Estado (${period})`,
                 cell: (c: Company) => {
@@ -488,7 +488,7 @@ export default function AdminFinancialData() {
             rows={visibleCompanies}
             rowKey={(c) => c.company_id}
             emptyLabel={
-              <EmptyState bordered={false} icon={Building2} title="No hay empresas todavía." />
+              <EmptyState bordered={false} icon={Building2} title="No hay startups todavía." />
             }
           />
         )}

@@ -230,7 +230,7 @@ function InvestorCompanyContent() {
   const wasForbidden = useRef(false);
   useEffect(() => {
     if (noAccess && !wasForbidden.current) {
-      toast.error("No tenés acceso a la información financiera de esta empresa.");
+      toast.error("No tenés acceso a la información financiera de esta startup.");
     }
     wasForbidden.current = noAccess;
   }, [noAccess]);
@@ -437,16 +437,16 @@ function InvestorCompanyContent() {
         <BackLink to="/portfolio" label="Volver al portfolio" className="mb-6" />
         {name === null ? (
           <div className="text-sm text-muted-foreground">
-            Esta empresa no forma parte del portfolio de {fund_name ?? "tu fondo"}.
+            Esta startup no forma parte del portfolio de {fund_name ?? "tu fondo"}.
           </div>
         ) : status === "loading" ? (
           <LoadingState variant="inline" />
         ) : status === "forbidden" ? (
           <div className="text-sm text-muted-foreground">Tu fondo no tiene una conexión activa con esta startup, por eso no podés ver su perfil. Si creés que es un error, revisá el estado en Conexiones.</div>
         ) : status === "not_found" ? (
-          <div className="text-sm text-muted-foreground">Empresa no encontrada.</div>
+          <div className="text-sm text-muted-foreground">Startup no encontrada.</div>
         ) : status === "error" ? (
-          <div className="text-sm text-muted-foreground">No se pudo cargar el perfil de la empresa.</div>
+          <div className="text-sm text-muted-foreground">No se pudo cargar el perfil de la startup.</div>
         ) : (
           profile && (
             <>
@@ -557,7 +557,7 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={FileText}
                       title="No tenés acceso a esta información."
-                      description="La conexión con esta empresa ya no está activa."
+                      description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : shared.loadingReports ? (
@@ -625,7 +625,7 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={FileText}
                       title="No tenés acceso a esta información."
-                      description="La conexión con esta empresa ya no está activa."
+                      description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : sharedDocs.loading ? (
@@ -735,7 +735,7 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={Map}
                       title="No tenés acceso a esta información."
-                      description="La conexión con esta empresa ya no está activa."
+                      description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : roadmap.loading ? (
@@ -777,7 +777,7 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={FileText}
                       title="No tenés acceso a esta información."
-                      description="La conexión con esta empresa ya no está activa."
+                      description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : activityLoading ? (
@@ -900,7 +900,7 @@ function MetricsGrid({
       <EmptyState
         icon={FileText}
         title="No tenés acceso a esta información."
-        description="La conexión con esta empresa ya no está activa."
+        description="La conexión con esta startup ya no está activa."
         className="p-8"
       />
     );

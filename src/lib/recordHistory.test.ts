@@ -56,7 +56,7 @@ describe("undoRecordChange", () => {
 });
 
 describe("formatWhen", () => {
-  it("usa el huso de la empresa: a las 02:00 UTC del 31 en Buenos Aires todavía es 30", () => {
+  it("usa el huso de la startup: a las 02:00 UTC del 31 en Buenos Aires todavía es 30", () => {
     expect(formatWhen("2026-10-31T02:00:00Z", "America/Argentina/Buenos_Aires")).toBe("30 de octubre de 2026");
   });
   it("con un huso inválido cae al del navegador sin romper", () => {

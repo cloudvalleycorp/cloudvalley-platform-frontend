@@ -336,7 +336,7 @@ function AdminGestionNavGroup() {
         <SidebarMenuSub>
           <SidebarMenuSubItem>
             <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/companies") || pathname.startsWith("/admin/startup")}>
-              <NavLink to="/admin/companies">Empresas</NavLink>
+              <NavLink to="/admin/companies">Startups</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
           <SidebarMenuSubItem>
@@ -460,7 +460,7 @@ export function AppSidebar() {
                 {/* Rediseño Investor 2026-09: Portfolio y Gestión pasan a
                     grupos colapsables con sub-ítems propios (Catálogo/
                     Comparar, Métricas/Segmentos) en vez de ítems planos o
-                    toggles inline — no escalaban con muchas empresas o
+                    toggles inline — no escalaban con muchas startups o
                     requisitos reales. Gestión vuelve a tener lugar fijo acá
                     (antes solo se llegaba desde un link dentro de Portfolio). */}
                 <NavItem to="/overview" end icon={Compass} label="Overview" />
@@ -501,7 +501,7 @@ export function AppSidebar() {
                 {/* Rediseño Admin 2026-09-21 (Fase 2): antes 6 ítems planos,
                     ahora agrupados por concepto igual que Investor
                     (Portfolio/Gestión) — "Ecosistema" (dashboard) suelto
-                    arriba, "Gestión" (empresas/usuarios/fondos) y "Datos"
+                    arriba, "Gestión" (startups/usuarios/fondos) y "Datos"
                     (financieros/roadmap) como grupos colapsables. Conexiones
                     se suma al grupo Gestión recién cuando esa página exista
                     (Fase 4, bloqueada por backend). */}

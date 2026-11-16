@@ -82,7 +82,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(options.some((o) => /\(XAU\)$/.test(o))).toBe(false); // metales y fondos excluidos
   });
 
-  it("primero la moneda base y las ya usadas por la empresa, después el resto; la moneda puede ser otra", async () => {
+  it("primero la moneda base y las ya usadas por la startup, después el resto; la moneda puede ser otra", async () => {
     const p = setup({ baseCurrency: "ARS", currencies: { otra: "EUR" }, valuesByCurrency: { mix: { BRL: 1, none: 2 } } });
     open();
     fireEvent.click(currencyBox()!);

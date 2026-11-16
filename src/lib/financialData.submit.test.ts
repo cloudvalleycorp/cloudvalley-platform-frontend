@@ -51,15 +51,15 @@ describe("submitRecordText", () => {
     expect(out).toEqual({ status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." });
   });
   it("un 403 con code manual_form_disabled es la pausa de la carga manual, con su mensaje", async () => {
-    mockFetch(403, { error: "forbidden", code: "manual_form_disabled", message: "La carga manual está pausada para tu empresa." });
+    mockFetch(403, { error: "forbidden", code: "manual_form_disabled", message: "La carga manual está pausada para tu startup." });
     expect(await submitRecordText({ ...base, text: "5", currency: "USD" })).toEqual({
       status: "forbidden",
       code: "manual_form_disabled",
-      message: "La carga manual está pausada para tu empresa. Hablá con el equipo de soporte.",
+      message: "La carga manual está pausada para tu startup. Hablá con el equipo de soporte.",
     });
   });
   it("la pausa se reconoce por el code, no por el texto", async () => {
-    mockFetch(403, { error: "manual_form habilitado", message: "La carga manual está pausada para tu empresa." });
+    mockFetch(403, { error: "manual_form habilitado", message: "La carga manual está pausada para tu startup." });
     expect(await submitRecordText({ ...base, text: "5", currency: "USD" })).toEqual({
       status: "forbidden",
       message: "No tenés permiso para cargar datos en esta startup.",

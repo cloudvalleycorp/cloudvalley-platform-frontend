@@ -77,7 +77,7 @@ describe("useSharedFinancialReports (D55)", () => {
     expect(result.current.errorStatus).toBe(500);
   });
 
-  it("usa number_format y timezone de la empresa que manda el servidor (detalle primero, lista después)", async () => {
+  it("usa number_format y timezone de la startup que manda el servidor (detalle primero, lista después)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>

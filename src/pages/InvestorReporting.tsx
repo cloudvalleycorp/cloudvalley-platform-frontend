@@ -79,13 +79,13 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
         {companies.length === 0 ? (
           <EmptyState
             icon={FileBarChart}
-            title="Tu fondo todavía no tiene empresas conectadas."
+            title="Tu fondo todavía no tiene startups conectadas."
             description="Las conexiones con startups se gestionan desde Conexiones."
           />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={FileBarChart}
-            title="Ninguna empresa de este segmento."
+            title="Ninguna startup de este segmento."
             description="Elegí otro segmento o volvé a Todos los segmentos."
           />
         ) : loading ? (

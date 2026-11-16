@@ -94,7 +94,7 @@ describe("Tope mensual de IA por plan", () => {
   });
 });
 
-describe("Excepción de tope de IA por empresa", () => {
+describe("Excepción de tope de IA por startup", () => {
   it("fija la excepción con vigencia y motivo", async () => {
     postResponse = () => json({ company_id: "c1", override: { ai_credits_monthly: 40, valid_until: "2027-01-31", review_at: null }, replaced: false });
     wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
@@ -133,7 +133,7 @@ describe("Excepción de tope de IA por empresa", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
     reason("Termina el acuerdo del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Esta empresa no tiene una excepción de tope de IA cargada.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta startup no tiene una excepción de tope de IA cargada.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

@@ -121,7 +121,7 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
 
       {data.missing_plan && (
         <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-          Esta empresa no tiene un plan cargado. Se trata como Basic hasta que concedas una fuente.
+          Esta startup no tiene un plan cargado. Se trata como Basic hasta que concedas una fuente.
         </p>
       )}
 

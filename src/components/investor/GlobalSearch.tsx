@@ -62,7 +62,7 @@ const NAV_SHORTCUTS_FOUNDER = [
 // reorganizado (AppSidebar.tsx, AdminGestionNavGroup/AdminDatosNavGroup).
 const NAV_SHORTCUTS_ADMIN = [
   { label: "Ecosistema", to: "/admin", icon: Shield },
-  { label: "Empresas", to: "/admin/companies", icon: Building2 },
+  { label: "Startups", to: "/admin/companies", icon: Building2 },
   { label: "Usuarios", to: "/admin/users", icon: Users },
   { label: "Fondos", to: "/admin/funds", icon: Landmark },
   { label: "Planes y datos", to: "/admin/financial-data", icon: DollarSign },
@@ -142,15 +142,15 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           pantalla, el input de abajo ya es el título visible real. */}
       <DialogTitle className="sr-only">Buscar</DialogTitle>
       <DialogDescription className="sr-only">
-        Buscar {role === "user" ? "una tarea" : role === "admin" ? "una empresa, un usuario o un fondo" : "una empresa o una tarea"}, o ir a una sección de la plataforma.
+        Buscar {role === "user" ? "una tarea" : role === "admin" ? "una startup, un usuario o un fondo" : "una startup o una tarea"}, o ir a una sección de la plataforma.
       </DialogDescription>
       <CommandInput
         placeholder={
           role === "user"
             ? "Buscar una tarea, o ir a una sección…"
             : role === "admin"
-              ? "Buscar una empresa, un usuario, un fondo…"
-              : "Buscar una empresa, una tarea, o ir a una sección…"
+              ? "Buscar una startup, un usuario, un fondo…"
+              : "Buscar una startup, una tarea, o ir a una sección…"
         }
       />
       <CommandList>
@@ -180,7 +180,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           ))}
         </CommandGroup>
         {role === "investor" && companies.length > 0 && (
-          <CommandGroup heading="Empresas">
+          <CommandGroup heading="Startups">
             {companies.map((c) => (
               <CommandItem key={c.id} value={c.name} onSelect={() => go(`/companies/${c.id}`)}>
                 <Building2 size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
@@ -219,7 +219,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           </CommandGroup>
         )}
         {role === "admin" && adminCompanies.length > 0 && (
-          <CommandGroup heading="Empresas">
+          <CommandGroup heading="Startups">
             {adminCompanies.map((c) => (
               <CommandItem key={c.company_id} value={c.name} onSelect={() => go(`/admin/startup/${c.company_id}`)}>
                 <Building2 size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />

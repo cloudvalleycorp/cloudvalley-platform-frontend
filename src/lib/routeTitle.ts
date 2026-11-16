@@ -16,7 +16,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/plan/, "Tu plan"],
   [/^\/funds\//, "Perfil del fondo"],
   [/^\/admin\/startup/, "Admin: startup"],
-  [/^\/admin\/companies/, "Admin: empresas"],
+  [/^\/admin\/companies/, "Admin: startups"],
   [/^\/admin\/users/, "Admin: usuarios"],
   [/^\/admin\/funds/, "Admin: fondos"],
   [/^\/admin\/financial-data/, "Admin: planes y datos"],
@@ -25,7 +25,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin/, "Admin"],
   [/^\/overview/, "Overview"],
   [/^\/portfolio/, "Portfolio"],
-  [/^\/companies\//, "Empresa"],
+  [/^\/companies\//, "Startup"],
   [/^\/tasks/, "Tareas"],
   [/^\/requisitos/, "Requisitos"],
 ];

@@ -204,7 +204,7 @@ describe("dataset", () => {
     expect(datasetProposals(dataset).map((p) => p.key)).toEqual(["p-new", "p-renewal", "p-churn"]);
   });
 
-  it("arranca solo con lo recomendado que la empresa puede recibir", () => {
+  it("arranca solo con lo recomendado que la startup puede recibir", () => {
     const plan = initialDatasetPlan(dataset, assignable);
     expect(plan.choices["p-new"].metricId).toBe("new_mrr");
     expect(plan.choices["p-renewal"].metricId).toBeNull();

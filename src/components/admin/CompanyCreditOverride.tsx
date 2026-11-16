@@ -23,7 +23,7 @@ export function CompanyCreditOverride({ companyId, companyName }: { companyId: s
 
   return (
     <section aria-labelledby={`credit-override-${companyId}`} className="space-y-3 border-t border-border pt-4">
-      <h3 id={`credit-override-${companyId}`} className="text-sm font-medium text-foreground">Tope mensual de IA de esta empresa</h3>
+      <h3 id={`credit-override-${companyId}`} className="text-sm font-medium text-foreground">Tope mensual de IA de esta startup</h3>
       <p className="text-sm text-muted-foreground">
         Por defecto vale el tope de su plan. Una excepción lo reemplaza hasta una fecha de vigencia o de revisión. Esta pantalla todavía no puede leer si ya hay una cargada.
       </p>
@@ -102,7 +102,7 @@ function SetOverrideDialog({ companyId, companyName, onClose, onSaved }: { compa
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
     >
-      <FormField label="Consultas de IA por mes" htmlFor="override-credits" helpText="Un número entero. 0 deja a la empresa sin IA." error={submitted ? errors.credits : undefined}>
+      <FormField label="Consultas de IA por mes" htmlFor="override-credits" helpText="Un número entero. 0 deja a la startup sin IA." error={submitted ? errors.credits : undefined}>
         <Input id="override-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits} onChange={(e) => set({ credits: e.target.value })} className="h-11" />
       </FormField>
       <FormField label="Tipo de fecha" htmlFor="override-mode">

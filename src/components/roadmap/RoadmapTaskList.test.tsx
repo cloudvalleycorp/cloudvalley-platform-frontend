@@ -47,7 +47,7 @@ describe("RoadmapTaskList: evidencia y reapertura", () => {
   });
 });
 
-describe("RoadmapTaskList (pestaña Tasks de la empresa)", () => {
+describe("RoadmapTaskList (pestaña Tasks de la startup)", () => {
   it("el fondo ve editar y cancelar cuando el servidor devuelve requested_by_user_id", () => {
     const onEdit = vi.fn();
     const onCancel = vi.fn();

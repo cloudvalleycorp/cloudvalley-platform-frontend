@@ -86,7 +86,7 @@ describe("InputsPanel: miembros con permiso (M17, D70)", () => {
   });
 });
 
-describe("InputsPanel: el borrador de Corregir usa el formato de la empresa", () => {
+describe("InputsPanel: el borrador de Corregir usa el formato de la startup", () => {
   it("es: 2.700,25 y no 2700,25", () => {
     setup({ values: { cac: 2700.25 }, onCorrect: vi.fn().mockResolvedValue(true) });
     fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));

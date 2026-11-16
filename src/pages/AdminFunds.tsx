@@ -98,7 +98,7 @@ export default function AdminFunds() {
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (await handleGatewayError(res)) throw new Error("No se pudo cargar empresas");
+      if (await handleGatewayError(res)) throw new Error("No se pudo cargar startups");
       const data = await res.json();
       return (data.companies ?? []) as Company[];
     },
@@ -257,7 +257,7 @@ export default function AdminFunds() {
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const connect = async (reason?: string) => {
     if (!editing || !connectCompanyId) return;
-    const companyName = companies.find((c) => c.company_id === connectCompanyId)?.name ?? "La empresa";
+    const companyName = companies.find((c) => c.company_id === connectCompanyId)?.name ?? "La startup";
     setConnecting(true);
     try {
       const res = await fetch(REQUEST_CONNECTION_URL, {
@@ -283,7 +283,7 @@ export default function AdminFunds() {
         else toast.error(message);
         return;
       }
-      toast.success(reason ? "Empresa conectada por encima del tope" : "Empresa conectada al portfolio");
+      toast.success(reason ? "Startup conectada por encima del tope" : "Startup conectada al portfolio");
       setConnectCompanyId("");
       setOverrideTarget(null);
       invalidateFunds();
@@ -308,7 +308,7 @@ export default function AdminFunds() {
       if (await handleGatewayError(res)) throw new Error("disconnect failed");
     },
     onSuccess: () => {
-      toast.success("Empresa desconectada del portfolio");
+      toast.success("Startup desconectada del portfolio");
       setDisconnectTarget(null);
       invalidateFunds();
     },
@@ -357,7 +357,7 @@ export default function AdminFunds() {
       <div className="max-w-6xl mx-auto px-8 py-12">
         <PageHeader
           title="Fondos"
-          subtitle="Gestión de fondos y su portfolio de empresas."
+          subtitle="Gestión de fondos y su portfolio de startups."
           action={
             <Button onClick={() => setCreateOpen(true)}>
               <Plus size={14} className="mr-1" /> Nuevo fondo
@@ -436,7 +436,7 @@ export default function AdminFunds() {
                   header: "Portfolio",
                   cell: (f) =>
                     f.portfolio.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">Sin empresas asignadas</span>
+                      <span className="text-xs text-muted-foreground">Sin startups asignadas</span>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {f.portfolio.map((p) => (
@@ -599,10 +599,10 @@ export default function AdminFunds() {
           <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         </div>
         <div>
-          <Label className="text-xs">Empresas en el portfolio</Label>
+          <Label className="text-xs">Startups en el portfolio</Label>
           <div className="mt-2 max-h-48 overflow-y-auto border border-border rounded-md divide-y divide-border">
             {!currentFund || currentFund.portfolio.length === 0 ? (
-              <EmptyState bordered={false} icon={Building2} title="Sin empresas conectadas." className="p-4" />
+              <EmptyState bordered={false} icon={Building2} title="Sin startups conectadas." className="p-4" />
             ) : (
               currentFund.portfolio.map((p) => (
                 <div key={p.company_id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -621,12 +621,12 @@ export default function AdminFunds() {
           </div>
           <div className="mt-2 flex items-center gap-2">
             <Select value={connectCompanyId} onValueChange={setConnectCompanyId}>
-              <SelectTrigger className="h-9 flex-1" aria-label="Empresa para conectar">
-                <SelectValue placeholder="Elegir empresa para conectar…" />
+              <SelectTrigger className="h-9 flex-1" aria-label="Startup para conectar">
+                <SelectValue placeholder="Elegir startup para conectar…" />
               </SelectTrigger>
               <SelectContent>
                 {connectableCompanies.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">No hay más empresas para conectar.</div>
+                  <div className="px-3 py-2 text-xs text-muted-foreground">No hay más startups para conectar.</div>
                 ) : (
                   connectableCompanies.map((c) => (
                     <SelectItem key={c.company_id} value={c.company_id}>
@@ -666,7 +666,7 @@ export default function AdminFunds() {
       <ConfirmationDialog
         open={!!disconnectTarget}
         onOpenChange={(open) => !open && setDisconnectTarget(null)}
-        title="Desconectar empresa"
+        title="Desconectar startup"
         description={
           <>
             ¿Desconectar a{" "}

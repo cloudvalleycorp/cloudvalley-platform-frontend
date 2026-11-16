@@ -114,10 +114,10 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
-        <PageHeader title="Data Room" subtitle={`${companies.length} empresa${companies.length === 1 ? "" : "s"} conectadas`} />
+        <PageHeader title="Data Room" subtitle={`${companies.length} startup${companies.length === 1 ? "" : "s"} conectadas`} />
 
         {companies.length === 0 ? (
-          <EmptyState icon={FolderOpen} title="Tu fondo todavía no tiene empresas conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
+          <EmptyState icon={FolderOpen} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +126,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todas las empresas</SelectItem>
+                  <SelectItem value="all">Todas las startups</SelectItem>
                   {companies.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}
@@ -145,7 +145,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
             </div>
             {segmentDisabled && segments.length > 0 && (
               <p className="text-xs text-muted-foreground -mt-3">
-                El filtro de segmento se desactiva al elegir una empresa puntual.
+                El filtro de segmento se desactiva al elegir una startup puntual.
               </p>
             )}
 

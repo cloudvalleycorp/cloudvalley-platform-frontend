@@ -73,7 +73,7 @@ export default function AdminCompanies() {
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (await handleGatewayError(res)) throw new Error("No se pudo cargar empresas");
+      if (await handleGatewayError(res)) throw new Error("No se pudo cargar startups");
       const data = await res.json();
       return (data.companies ?? []) as Company[];
     },
@@ -152,7 +152,7 @@ export default function AdminCompanies() {
       const data = (await res.json()) as { results: { id: string; success: boolean; error?: string }[] };
       const failed = data.results.filter((r) => !r.success);
       const okCount = data.results.length - failed.length;
-      if (okCount > 0) toast.success(`${okCount} empresa${okCount === 1 ? "" : "s"} desactivada${okCount === 1 ? "" : "s"}`);
+      if (okCount > 0) toast.success(`${okCount} startup${okCount === 1 ? "" : "s"} desactivada${okCount === 1 ? "" : "s"}`);
       if (failed.length > 0) toast.error(`${failed.length} no se pudo${failed.length === 1 ? "" : "n"} desactivar`);
       setSelected(new Set());
       invalidateCompanies();
@@ -175,7 +175,7 @@ export default function AdminCompanies() {
           })
         )
       );
-      toast.success(`${selected.size} empresa${selected.size === 1 ? "" : "s"} eliminada${selected.size === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
+      toast.success(`${selected.size} startup${selected.size === 1 ? "" : "s"} eliminada${selected.size === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
       setSelected(new Set());
       setConfirmBulkDelete(false);
       invalidateCompanies();
@@ -215,13 +215,13 @@ export default function AdminCompanies() {
       const detail = typeof data?.error === "string" && /\s/.test(data.error) ? ` ${data.error}` : "";
       setCreateError(
         res.status === 403
-          ? "Solo un admin puede crear empresas."
-          : `No pudimos crear la empresa.${detail || " Revisá los datos y probá de nuevo."}${newPlan === "premium" ? " No se creó ninguna empresa." : ""}`,
+          ? "Solo un admin puede crear startups."
+          : `No pudimos crear la startup.${detail || " Revisá los datos y probá de nuevo."}${newPlan === "premium" ? " No se creó ninguna startup." : ""}`,
       );
       throw new Error("create failed");
     },
     onSuccess: () => {
-      toast.success(newPlan === "premium" ? "Empresa creada con plan Premium" : "Empresa creada con plan Basic");
+      toast.success(newPlan === "premium" ? "Startup creada con plan Premium" : "Startup creada con plan Basic");
       resetCreate();
       setCreateOpen(false);
       invalidateCompanies();
@@ -255,7 +255,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("update failed");
     },
     onSuccess: () => {
-      toast.success("Empresa actualizada");
+      toast.success("Startup actualizada");
       setEditing(null);
       invalidateCompanies();
     },
@@ -273,7 +273,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Empresa eliminada. Queda inactiva y la podés reactivar desde Editar.");
+      toast.success("Startup eliminada. Queda inactiva y la podés reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -299,11 +299,11 @@ export default function AdminCompanies() {
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12">
         <PageHeader
-          title="Empresas"
-          subtitle="Gestión de empresas del ecosistema."
+          title="Startups"
+          subtitle="Gestión de startups del ecosistema."
           action={
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus size={14} className="mr-1" /> Nueva empresa
+              <Plus size={14} className="mr-1" /> Nueva startup
             </Button>
           }
         />
@@ -311,7 +311,7 @@ export default function AdminCompanies() {
         <DataTableToolbar
           search={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Buscar empresa por nombre…"
+          searchPlaceholder="Buscar startup por nombre…"
           filters={
             <Select value={statusFilter} onValueChange={(v: StatusFilter) => setStatusFilter(v)}>
               <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
@@ -327,7 +327,7 @@ export default function AdminCompanies() {
         {selected.size > 0 && (
           <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary-subtle px-4 py-2.5 mb-3">
             <span className="text-sm font-medium text-primary-dark flex-1">
-              {selected.size} empresa{selected.size === 1 ? "" : "s"} seleccionada{selected.size === 1 ? "" : "s"}
+              {selected.size} startup{selected.size === 1 ? "" : "s"} seleccionada{selected.size === 1 ? "" : "s"}
             </span>
             <Button size="sm" variant="outline" onClick={bulkDeactivate} disabled={bulkBusy}>
               Desactivar
@@ -407,9 +407,9 @@ export default function AdminCompanies() {
                 <EmptyState
                   bordered={false}
                   icon={Building2}
-                  title="No hay empresas todavía."
-                  description="Cuando se cree una empresa en el ecosistema, va a aparecer acá."
-                  action={{ label: "Nueva empresa", onClick: () => setCreateOpen(true) }}
+                  title="No hay startups todavía."
+                  description="Cuando se cree una startup en el ecosistema, va a aparecer acá."
+                  action={{ label: "Nueva startup", onClick: () => setCreateOpen(true) }}
                 />
               }
             />
@@ -424,7 +424,7 @@ export default function AdminCompanies() {
           setCreateOpen(o);
           if (!o) resetCreate();
         }}
-        title="Nueva empresa"
+        title="Nueva startup"
         description="Se crea activa y sin usuarios asignados todavía. Elegí con qué plan arranca: el plan queda aplicado antes de mandarle el link de acceso."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
@@ -466,7 +466,7 @@ export default function AdminCompanies() {
       <FormDialog
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
-        title="Editar empresa"
+        title="Editar startup"
         description="Cambiá el nombre, activala o desactivala, o marcala como cuenta demo."
         footerClassName="sm:justify-between"
         footer={
@@ -487,7 +487,7 @@ export default function AdminCompanies() {
         </div>
         <div className="flex items-center justify-between">
           <Label className="text-sm">{editing?.is_active ? "Activa" : "Reactivar"}</Label>
-          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Empresa activa" : "Reactivar empresa"} />
+          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Startup activa" : "Reactivar startup"} />
         </div>
         <div className="flex items-center justify-between">
           <div>
@@ -502,7 +502,7 @@ export default function AdminCompanies() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a todos los miembros de ${resendTarget?.name}?`}
-        description="Cada miembro activo de esta empresa recibe un magic link real por email."
+        description="Cada miembro activo de esta startup recibe un magic link real por email."
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}
@@ -512,7 +512,7 @@ export default function AdminCompanies() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="La empresa queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la empresa (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="La startup queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
@@ -522,8 +522,8 @@ export default function AdminCompanies() {
       <ConfirmationDialog
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
-        title={`¿Eliminar ${selected.size} empresa${selected.size === 1 ? "" : "s"}?`}
-        description="La empresa queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la empresa (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
+        description="La startup queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

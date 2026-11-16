@@ -287,10 +287,10 @@ function ReportProposalCard({
 function surfaceDescription(surface: PlatformAgentSurface): string {
   switch (surface) {
     case "metrics":
-      return "Preguntame sobre el estado financiero de tu empresa.";
+      return "Preguntame sobre el estado financiero de tu startup.";
     case "investor_portfolio":
     case "investor_overview":
-      return "Contame qué necesitás saber sobre las empresas de tu portfolio.";
+      return "Contame qué necesitás saber sobre las startups de tu portfolio.";
     case "investor_reporting":
       return "Preguntame sobre el estado de reporting de tus startups.";
     case "investor_data_room":
@@ -324,9 +324,9 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
     case "investor_portfolio":
     case "investor_overview":
       return companyIds && companyIds.length > 0 ? (
-        <>Ej: "compará el Revenue de estas empresas" o "¿cuál viene quemando más caja este trimestre?".</>
+        <>Ej: "compará el Revenue de estas startups" o "¿cuál viene quemando más caja este trimestre?".</>
       ) : (
-        <>Ej: "¿cómo viene mi portfolio este trimestre?" o "¿qué empresa necesita más atención ahora?".</>
+        <>Ej: "¿cómo viene mi portfolio este trimestre?" o "¿qué startup necesita más atención ahora?".</>
       );
     case "investor_reporting":
       return <>Ej: "¿quién no reportó este trimestre?" o "¿qué startups tienen datos faltantes?".</>;

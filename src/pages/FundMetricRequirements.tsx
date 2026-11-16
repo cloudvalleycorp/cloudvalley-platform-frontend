@@ -370,7 +370,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                 <div className="min-w-0 flex-1">
                   <span className="text-sm font-medium text-foreground truncate">{s.name}</span>
                   <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    {s.company_ids.length} empresa{s.company_ids.length === 1 ? "" : "s"}
+                    {s.company_ids.length} startup{s.company_ids.length === 1 ? "" : "s"}
                     {s.created_by_name ? ` · creado por ${s.created_by_name}` : ""}
                   </p>
                 </div>
@@ -531,7 +531,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
             </div>
             <FormField
               label="Tipo de métrica"
-              helpText="Estándar es comparable entre todas tus startups (ARR, Burn, Runway...). Propia es un KPI específico de esa empresa."
+              helpText="Estándar es comparable entre todas tus startups (ARR, Burn, Runway...). Propia es un KPI específico de esa startup."
             >
               <Select
                 value={editing.metric_class}

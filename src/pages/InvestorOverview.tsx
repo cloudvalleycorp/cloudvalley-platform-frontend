@@ -118,14 +118,14 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
       <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-8">
         <PageHeader
           title="Overview"
-          subtitle={`${filteredCompanies.length} empresa${filteredCompanies.length === 1 ? "" : "s"}`}
+          subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
           action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
         />
 
         {companies.length === 0 ? (
-          <EmptyState icon={Compass} title="Tu fondo todavía no tiene empresas conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
+          <EmptyState icon={Compass} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
         ) : filteredCompanies.length === 0 ? (
-          <EmptyState icon={Compass} title="Ninguna empresa de este segmento." description="Elegí otro segmento o volvé a Todos los segmentos." />
+          <EmptyState icon={Compass} title="Ninguna startup de este segmento." description="Elegí otro segmento o volvé a Todos los segmentos." />
         ) : loading ? (
           <LoadingState variant="centered" className="py-16" />
         ) : (
@@ -152,7 +152,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   );
                 })}
                 <div className="border border-border rounded-lg bg-card p-3">
-                  <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide">Empresas</p>
+                  <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide">Startups</p>
                   <p className="text-lg font-medium text-foreground tabular-nums mt-1">{filteredCompanies.length}</p>
                 </div>
               </div>
@@ -171,7 +171,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   // Sin las tareas no se sabe si hay vencidas: no se afirma que nada necesita atención.
                   <p className="text-sm text-muted-foreground">No pudimos revisar las tareas vencidas. Reintentá desde Tareas pendientes.</p>
                 ) : attention.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Ninguna empresa necesita atención ahora.</p>
+                  <p className="text-sm text-muted-foreground">Ninguna startup necesita atención ahora.</p>
                 ) : (
                   <div className="space-y-1">
                     {attention.slice(0, 6).map((a, i) => (

@@ -68,7 +68,7 @@ const posts = (path: string) => calls.filter((c) => c.method === "POST" && c.url
 describe("AdminCompanies: alta con elección de plan", () => {
   const openCreate = async () => {
     wrap(<AdminCompanies />);
-    fireEvent.click((await screen.findAllByRole("button", { name: /Nueva empresa/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /Nueva startup/ }))[0]);
     fireEvent.change(await screen.findByLabelText("Nombre"), { target: { value: "Nueva SA" } });
   };
 
@@ -78,7 +78,7 @@ describe("AdminCompanies: alta con elección de plan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
     await waitFor(() => expect(posts("manage-companies")).toHaveLength(1));
     expect(posts("manage-companies")[0].body).toEqual({ name: "Nueva SA" });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Empresa creada con plan Basic"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Startup creada con plan Basic"));
   });
 
   it("Premium exige pagador, vigencia y motivo antes de enviar", async () => {
@@ -104,10 +104,10 @@ describe("AdminCompanies: alta con elección de plan", () => {
       name: "Nueva SA",
       plan: { plan: "premium", payer_type: "granted", reason: "Piloto acordado con el fundador", valid_until: "2031-01-31", review_at: "2030-12-01" },
     });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Empresa creada con plan Premium"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Startup creada con plan Premium"));
   });
 
-  it("si el servidor rechaza el plan no declara éxito y avisa que no se creó la empresa", async () => {
+  it("si el servidor rechaza el plan no declara éxito y avisa que no se creó la startup", async () => {
     routes = (url, method) => (url.includes("manage-companies") && method === "POST" ? json({ error: "Premium requiere un pagador", code: "validation_error" }, 400) : undefined);
     await openCreate();
     choose("Plan inicial", "Premium");
@@ -116,8 +116,8 @@ describe("AdminCompanies: alta con elección de plan", () => {
     fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: "Alta manual acordada" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No pudimos crear la empresa.");
-    expect(alert).toHaveTextContent("No se creó ninguna empresa.");
+    expect(alert).toHaveTextContent("No pudimos crear la startup.");
+    expect(alert).toHaveTextContent("No se creó ninguna startup.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe("AdminCompanies: alta con elección de plan", () => {
   it("los interruptores de la ficha tienen nombre accesible", async () => {
     wrap(<AdminCompanies />);
     fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
-    expect(await screen.findByRole("switch", { name: "Empresa activa" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Startup activa" })).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Cuenta demo" })).toBeInTheDocument();
   });
 });
@@ -205,7 +205,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
-    choose("Empresa para conectar", "Acme");
+    choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     const dialog = await screen.findByRole("dialog", { name: "Conectar igual" });
     expect(dialog).toHaveTextContent("El fondo alcanzó su tope de startups conectadas.");
@@ -218,7 +218,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     await waitFor(() => expect(attempts).toBe(2));
     const second = posts("request-connection")[1].body!;
     expect(second).toMatchObject({ company_id: "c1", fund_id: "f1", override_cap: true, reason: "Excepción acordada con el fondo" });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Empresa conectada por encima del tope"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Startup conectada por encima del tope"));
   });
 
   it("plan vencido: el admin ve la causa y no se ofrece sobrescribir", async () => {
@@ -226,7 +226,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
-    choose("Empresa para conectar", "Acme");
+    choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El plan del fondo está vencido: no puede conectar nuevas startups hasta renovarlo."));
     expect(screen.queryByRole("dialog", { name: "Conectar igual" })).not.toBeInTheDocument();
@@ -237,7 +237,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
     fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
-    choose("Empresa para conectar", "Acme");
+    choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El servicio no está disponible por un momento. Prueba de nuevo en unos segundos."));
   });

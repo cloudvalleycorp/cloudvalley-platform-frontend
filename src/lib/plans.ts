@@ -233,15 +233,15 @@ export type PlanWriteResult = { ok: boolean; status: number; body: Record<string
 
 /** Mensajes en español llano para los errores del panel del admin. Los códigos son los que confirma el backend. */
 const ADMIN_PLAN_ERRORS: Record<string, string> = {
-  admin_is_member: "No puedes modificar el plan de una empresa de la que eres miembro. Pídele a otro admin.",
+  admin_is_member: "No puedes modificar el plan de una startup de la que eres miembro. Pídele a otro admin.",
   reason_required: `El motivo es obligatorio y tiene que tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`,
   unknown_fields: "El pedido trae un dato que el servidor no reconoce. Recargá la pantalla y probá de nuevo.",
-  company_not_found: "La empresa ya no existe. Recargá la lista.",
+  company_not_found: "La startup ya no existe. Recargá la lista.",
   fund_not_found: "El fondo no existe o está inactivo. Recargá la lista.",
   source_not_found: "Esa fuente ya no existe. Recargá la pantalla para ver el estado actual.",
-  too_many_sources: "La empresa llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
+  too_many_sources: "La startup llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
   temporarily_unavailable: "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.",
-  override_not_found: "Esta empresa no tiene una excepción de tope de IA cargada.",
+  override_not_found: "Esta startup no tiene una excepción de tope de IA cargada.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 

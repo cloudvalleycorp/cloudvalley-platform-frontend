@@ -123,7 +123,7 @@ export default function AdminFund() {
 
                 <SectionCard title={`Portfolio (${activePortfolio.length})`} padding="sm">
                   {activePortfolio.length === 0 ? (
-                    <EmptyState bordered={false} icon={Building2} title="Sin empresas conectadas." className="p-4" />
+                    <EmptyState bordered={false} icon={Building2} title="Sin startups conectadas." className="p-4" />
                   ) : (
                     <div className="space-y-1">
                       {activePortfolio.map((c) => (

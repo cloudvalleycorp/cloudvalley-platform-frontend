@@ -56,8 +56,8 @@ describe("A-01: sin sesión, /overview y /tasks llevan a login conservando el de
   });
 });
 
-describe("A-03: el Portfolio lista las empresas conectadas aunque no haya requisito obligatorio", () => {
-  it("el componente explica el estado y enlaza a cada empresa", () => {
+describe("A-03: el Portfolio lista las startups conectadas aunque no haya requisito obligatorio", () => {
+  it("el componente explica el estado y enlaza a cada startup", () => {
     wrap("/portfolio", <PortfolioWithoutRequirements companies={[{ id: "c1", name: "Acme" }, { id: "c2", name: "Beta" }]} />);
     expect(screen.getByText("Todavía no hay métricas obligatorias definidas.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Acme/ })).toHaveAttribute("href", "/companies/c1");

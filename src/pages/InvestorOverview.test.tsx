@@ -38,7 +38,7 @@ describe("InvestorOverview: errores de tareas", () => {
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar las tareas");
     expect(screen.queryByText("Sin tareas pendientes.")).not.toBeInTheDocument();
-    expect(screen.queryByText("Ninguna empresa necesita atención ahora.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ninguna startup necesita atención ahora.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(tasks.v.retry).toHaveBeenCalledTimes(1);
   });

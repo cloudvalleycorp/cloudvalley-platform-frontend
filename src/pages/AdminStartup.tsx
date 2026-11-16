@@ -132,15 +132,15 @@ export default function AdminStartup() {
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto px-8 py-12">
-        <BackLink to="/admin/companies" label="Volver a Empresas" className="mb-6" />
+        <BackLink to="/admin/companies" label="Volver a Startups" className="mb-6" />
 
         {loadingStartup ? (
           <LoadingCard lines={4} />
         ) : !startup ? (
           <EmptyState
             icon={UsersIcon}
-            title="No se pudo cargar esta empresa."
-            description="El id no existe o no corresponde a ninguna empresa del ecosistema."
+            title="No se pudo cargar esta startup."
+            description="El id no existe o no corresponde a ninguna startup del ecosistema."
           />
         ) : (
           <>

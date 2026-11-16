@@ -57,7 +57,7 @@ function choose(triggerName: RegExp | string, optionName: RegExp | string) {
 const typeReason = (text: string) => fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: text } });
 
 describe("CompanyPlanPanel", () => {
-  it("lee el plan de la empresa de manage-plans y muestra plan efectivo, origen, vigencia y motivo", async () => {
+  it("lee el plan de la startup de manage-plans y muestra plan efectivo, origen, vigencia y motivo", async () => {
     renderPanel();
     expect(await screen.findByText(/Premium, vigente\. Paga: acceso liberado\. Hasta el 31 de enero de 2027\./)).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Fuentes del plan de Acme" });
@@ -174,7 +174,7 @@ describe("CompanyPlanPanel", () => {
     typeReason("Pago no confirmado");
     fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No puedes modificar el plan de una empresa de la que eres miembro. Pídele a otro admin.");
+    expect(alert).toHaveTextContent("No puedes modificar el plan de una startup de la que eres miembro. Pídele a otro admin.");
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

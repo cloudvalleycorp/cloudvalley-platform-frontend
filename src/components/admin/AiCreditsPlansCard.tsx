@@ -33,7 +33,7 @@ export function AiCreditsPlansCard() {
     <SectionCard
       padding="sm"
       title="Tope mensual de IA por plan"
-      description="Cantidad de consultas de IA que tiene cada startup por mes según su plan. Se renueva el día 1. Una excepción por empresa y el tope de cada fondo se cargan en sus fichas."
+      description="Cantidad de consultas de IA que tiene cada startup por mes según su plan. Se renueva el día 1. Una excepción por startup y el tope de cada fondo se cargan en sus fichas."
       className="mb-6"
     >
       {query.isLoading ? (

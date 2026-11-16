@@ -90,7 +90,7 @@ describe("useFinancialMetrics: carga manual pausada (M30)", () => {
     await act(async () => {
       outcome = await result.current.submitText("2026-01", "cac", "5", "USD");
     });
-    expect(outcome?.message).toBe("La carga manual está pausada para tu empresa. Hablá con el equipo de soporte.");
+    expect(outcome?.message).toBe("La carga manual está pausada para tu startup. Hablá con el equipo de soporte.");
     await waitFor(() => expect(result.current.notEnabled).toBe(true));
   });
 

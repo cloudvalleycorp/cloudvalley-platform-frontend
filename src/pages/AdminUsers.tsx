@@ -358,7 +358,7 @@ export default function AdminUsers() {
       return;
     }
     if (form.role === "user" && !form.company_id) {
-      return toast.error("Empresa requerida");
+      return toast.error("Startup requerida");
     }
     if (form.role === "investor" && !form.fund_id) {
       return toast.error("Fondo requerido");
@@ -383,7 +383,7 @@ export default function AdminUsers() {
       return toast.error(EMAIL_FORMAT_MESSAGE);
     }
     if (editForm.role === "user" && !editForm.company_id) {
-      return toast.error("Empresa requerida");
+      return toast.error("Startup requerida");
     }
     if (editForm.role === "investor" && !editForm.fund_id) {
       return toast.error("Fondo requerido");
@@ -472,7 +472,7 @@ export default function AdminUsers() {
               { header: "Email", cell: (u) => <span className="text-muted-foreground">{u.email}</span> },
               { header: "Rol", cell: (u) => <RoleBadge role={u.role} /> },
               {
-                header: "Empresa / Fondo",
+                header: "Startup / Fondo",
                 cell: (u) => (
                   <span className="text-muted-foreground">
                     {u.role === "investor" ? (u.fund_name ?? "—") : (u.company_name ?? "—")}
@@ -541,7 +541,7 @@ export default function AdminUsers() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo usuario"
-        description="Elegí el rol y, si corresponde, la empresa o el fondo al que pertenece."
+        description="Elegí el rol y, si corresponde, la startup o el fondo al que pertenece."
         onSubmit={create}
         submitLabel="Crear"
         busy={busy}
@@ -583,9 +583,9 @@ export default function AdminUsers() {
         </div>
         {form.role === "user" && (
           <div>
-            <Label className="text-xs">Empresa</Label>
+            <Label className="text-xs">Startup</Label>
             <Select value={form.company_id} onValueChange={(v) => setForm({ ...form, company_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar empresa" /></SelectTrigger>
+              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
               <SelectContent>
                 {companies.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>{c.name}</SelectItem>
@@ -613,7 +613,7 @@ export default function AdminUsers() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar usuario"
-        description="Cambiá sus datos, reasigná su rol o moveló de empresa/fondo."
+        description="Cambiá sus datos, reasigná su rol o moveló de startup/fondo."
         footerClassName="sm:justify-between gap-2"
         footer={
           <>
@@ -666,9 +666,9 @@ export default function AdminUsers() {
         </div>
         {editForm.role === "user" && (
           <div>
-            <Label className="text-xs">Empresa</Label>
+            <Label className="text-xs">Startup</Label>
             <Select value={editForm.company_id} onValueChange={(v) => setEditForm({ ...editForm, company_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar empresa" /></SelectTrigger>
+              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
               <SelectContent>
                 {companies.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>{c.name}</SelectItem>
@@ -772,7 +772,7 @@ export default function AdminUsers() {
             <Select value={inviteRole} onValueChange={(v: "user" | "investor") => setInviteRole(v)}>
               <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="user">Usuario (empresa)</SelectItem>
+                <SelectItem value="user">Usuario (startup)</SelectItem>
                 <SelectItem value="investor">Inversor (fondo)</SelectItem>
               </SelectContent>
             </Select>

@@ -82,7 +82,7 @@ export default function InvestorPortfolio() {
           <EmptyState
             icon={Building2}
             title="No hay portfolio para mostrar."
-            description="Vas a ver acá las empresas de tu fondo apenas te unas a uno."
+            description="Vas a ver acá las startups de tu fondo apenas te unas a uno."
           />
         </div>
       </AppLayout>
@@ -127,7 +127,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
       <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
         <PageHeader
           title="Portfolio"
-          subtitle={`${filteredCompanies.length} empresa${filteredCompanies.length === 1 ? "" : "s"}`}
+          subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
           action={
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" asChild>
@@ -147,7 +147,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         {companies.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="Tu fondo todavía no tiene empresas conectadas."
+            title="Tu fondo todavía no tiene startups conectadas."
             description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer acá."
           />
         ) : mandatory.length === 0 ? (
@@ -155,7 +155,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="Ninguna empresa de este segmento."
+            title="Ninguna startup de este segmento."
             description="Elegí otro segmento o volvé a Todos los segmentos."
           />
         ) : mode === "list" ? (
@@ -199,11 +199,11 @@ export function PortfolioWithoutRequirements({ companies }: { companies: Portfol
       <EmptyState
         icon={SlidersHorizontal}
         title="Todavía no hay métricas obligatorias definidas."
-        description="Abajo ves las empresas conectadas. Definí qué necesitás medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
+        description="Abajo ves las startups conectadas. Definí qué necesitás medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
         action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos"), className: "min-h-11" }}
         bordered
       />
-      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Empresas conectadas">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Startups conectadas">
         {companies.map((c) => (
           <li key={c.id}>
             <Link
@@ -268,7 +268,7 @@ function PortfolioCatalogView({
   // es un dump para un deck/reporte a LPs, no la vista compacta de pantalla.
   // 100% client-side, los datos ya están en memoria, sin pedido a backend.
   const exportCsv = () => {
-    const header = ["Empresa", ...mandatory.map((r) => r.name)];
+    const header = ["Startup", ...mandatory.map((r) => r.name)];
     const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const lines = [header.map(csvCell).join(",")];
     for (const c of companies) {
@@ -302,7 +302,7 @@ function PortfolioCatalogView({
       <DataTableToolbar
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Buscar empresa…"
+        searchPlaceholder="Buscar startup…"
         filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
         actions={
           <Button variant="outline" size="sm" onClick={exportCsv}>
@@ -318,7 +318,7 @@ function PortfolioCatalogView({
       {loading ? (
         <LoadingState variant="centered" className="py-16" />
       ) : visibleCompanies.length === 0 ? (
-        <EmptyState icon={Building2} title="Ninguna empresa coincide con la búsqueda." />
+        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {visibleCompanies.map((c) => {
@@ -467,7 +467,7 @@ function PortfolioCompareView({
           setSearch(v);
           setVisibleCount(PAGE_SIZE);
         }}
-        searchPlaceholder="Buscar empresa…"
+        searchPlaceholder="Buscar startup…"
         filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
       />
 
@@ -510,7 +510,7 @@ function PortfolioCompareView({
           description="Elegí al menos una arriba para ver la comparación."
         />
       ) : searchedCompanies.length === 0 ? (
-        <EmptyState icon={Building2} title="Ninguna empresa coincide con la búsqueda." />
+        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
       ) : compareMode === "trend" ? (
         <PortfolioTrendView metrics={selectedMetrics} companies={pagedCompanies} rowByKey={rowByKey} periods={periods} />
       ) : (
@@ -586,7 +586,7 @@ function PortfolioTrendView({
             <table className="w-full text-xs tabular-nums">
               <thead>
                 <tr className="text-muted-foreground">
-                  <th className="text-left font-normal py-1 pr-3">Empresa</th>
+                  <th className="text-left font-normal py-1 pr-3">Startup</th>
                   {periods.map((p) => (
                     <th key={p} className="text-right font-normal py-1 px-2 whitespace-nowrap">{p}</th>
                   ))}

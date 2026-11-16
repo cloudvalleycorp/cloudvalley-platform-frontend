@@ -9,7 +9,7 @@ const SECTIONS = [{ title: "Resumen", subtitle: null, blocks: [{ metric_id: "rev
 const DEFS = { rev: def("rev", "Revenue", "USD", "money"), churn: def("churn", "Churn", "%"), cash: def("cash", "Caja") };
 
 describe("SharedReportFreshness", () => {
-  it("Como lo enviaste: Enviado el con la fecha en el huso de la empresa y que quedó fija", () => {
+  it("Como lo enviaste: Enviado el con la fecha en el huso de la startup y que quedó fija", () => {
     // 2026-11-01 02:00 UTC es 31 de octubre en Buenos Aires
     render(
       <SharedReportFreshness mode="fixed" publishedAt="2026-11-01T02:00:00+00:00" dataUpdatedAt="2026-11-02T00:00:00+00:00" timezone="America/Argentina/Buenos_Aires" />
