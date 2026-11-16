@@ -162,8 +162,8 @@ export default function Dashboard() {
           <div>
             <EmptyState
               icon={Building2}
-              title="Todavía no tenés una startup en CloudValley"
-              description="Creá la tuya en dos minutos o pedí acceso a una que ya exista con un código."
+              title="Todavía no tienes una startup en CloudValley"
+              description="Crea la tuya en dos minutos o pide acceso a una que ya exista con un código."
               action={{ label: "Crear mi startup", onClick: () => navigate("/onboarding") }}
               secondaryAction={{ label: "Unirme con un código", onClick: () => setReopenNoMembership(true) }}
             />

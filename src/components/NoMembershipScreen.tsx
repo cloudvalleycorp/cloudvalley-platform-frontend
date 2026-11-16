@@ -22,6 +22,8 @@ import {
 } from "@/lib/membership";
 import { MEMBERSHIP_INTENT_KEY } from "@/pages/Onboarding";
 import { useAuth } from "@/contexts/AuthContext";
+import { ContactAddress } from "@/components/plan/ContactAddress";
+import { planContactMailto } from "@/lib/plans";
 
 type Mode = "menu" | "join" | "create" | "later";
 
@@ -340,18 +342,18 @@ export function NoMembershipScreen({
           Configuración de {w.noun}
         </div>
         <h1 className="text-3xl font-medium tracking-tight">
-          Conectá tu cuenta a {w.a} {w.noun}
+          Conecta tu cuenta a {w.a} {w.noun}
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
-          {email ? <>Estás logueado como <span className="text-foreground">{email}</span>. </> : null}
-          Para ver el contenido necesitás formar parte de {w.a} {w.noun}.
+          {email ? <>Estás conectado como <span className="text-foreground">{email}</span>. </> : null}
+          Para ver el contenido necesitas formar parte de {w.a} {w.noun}.
         </p>
       </div>
 
       {!loadingInvitations && invitations.length > 0 && (
         <div className="mb-6 space-y-3">
           <h2 className="text-sm font-medium text-foreground">
-            {invitations.length === 1 ? "Tenés una invitación pendiente" : `Tenés ${invitations.length} invitaciones pendientes`}
+            {invitations.length === 1 ? "Tienes una invitación pendiente" : `Tienes ${invitations.length} invitaciones pendientes`}
           </h2>
           {invitations.map((inv) => {
             const invW = entityWords(inv.target_type === "fund");
@@ -394,9 +396,9 @@ export function NoMembershipScreen({
       <div className="border border-border rounded-xl p-6 sm:p-8 bg-card shadow-sm">
         {mode === "menu" && (
           <>
-            <h2 className="text-lg font-medium">Elegí cómo continuar</h2>
+            <h2 className="text-lg font-medium">Elige cómo continuar</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Podés unirte con un código o crear tu {w.own} {w.noun}.
+              Puedes unirte con un código o crear tu {w.own} {w.noun}.
             </p>
             <div className="space-y-3 mt-6">
               <button
@@ -409,7 +411,7 @@ export function NoMembershipScreen({
                 <div className="flex-1">
                   <div className="font-medium">Unirme con un código</div>
                   <div className="text-sm text-muted-foreground mt-0.5">
-                    Ingresá el código que te compartió tu {w.noun}.
+                    Ingresa el código que te compartió tu {w.noun}.
                   </div>
                 </div>
                 <ArrowRight size={16} strokeWidth={1.5} className="mt-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -439,7 +441,7 @@ export function NoMembershipScreen({
                 <div className="flex-1">
                   <div className="font-medium">Decidir más tarde</div>
                   <div className="text-sm text-muted-foreground mt-0.5">
-                    Podés volver a este flujo cuando quieras.
+                    Puedes volver a este flujo cuando quieras.
                   </div>
                 </div>
               </button>
@@ -468,7 +470,7 @@ export function NoMembershipScreen({
           <>
             <h2 className="text-lg font-medium">Unirme con un código</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Ingresá el código que te compartió tu {w.noun}. Un miembro va a aprobar tu solicitud.
+              Ingresa el código que te compartió tu {w.noun}. Un miembro va a aprobar tu solicitud.
             </p>
             {joinSent ? (
               <div className="mt-6 space-y-4">
@@ -480,7 +482,7 @@ export function NoMembershipScreen({
                       Un miembro {w.ofThe} {w.noun} la va a revisar. Vas a recibir acceso cuando te aprueben.
                     </div>
                     <div className="text-muted-foreground mt-1" role="status" aria-live="polite">
-                      Esperando que te acepten… Revisamos solos cada tanto: cuando te acepten, entrás sin hacer nada.
+                      Esperando que te acepten… Revisamos solos cada tanto: cuando te acepten, entras sin hacer nada.
                     </div>
                   </div>
                 </div>
@@ -510,7 +512,7 @@ export function NoMembershipScreen({
                       </div>
                       {retryLabel && (
                         <div className="text-muted-foreground mt-0.5">
-                          Para no volver a avisarle {w.toThe} {w.noun}, podés reintentar en {retryLabel}.
+                          Para no volver a avisarle {w.toThe} {w.noun}, puedes reintentar en {retryLabel}.
                         </div>
                       )}
                     </div>
@@ -556,12 +558,12 @@ export function NoMembershipScreen({
           <>
             <h2 className="text-lg font-medium">Crear mi {w.own} {w.noun}</h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Elegí un nombre. Después vas a poder invitar a tu equipo con el código.
+              Elige un nombre. Después podrás invitar a tu equipo con el código.
             </p>
             {createdCode ? (
               <div className="mt-6 space-y-4">
                 <p className="text-sm text-foreground">
-                  Compartí este código con tu equipo para que se sumen:
+                  Comparte este código con tu equipo para que se sumen:
                 </p>
                 <button
                   type="button"
@@ -599,9 +601,19 @@ export function NoMembershipScreen({
         )}
       </div>
 
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        ¿Problemas? Escribinos y te ayudamos a conectar tu cuenta.
-      </p>
+      <div className="mt-6 flex flex-col items-center gap-1 text-center">
+        <p className="text-xs text-muted-foreground">
+          ¿Problemas para conectar tu cuenta?{" "}
+          <a
+            href={planContactMailto("Ayuda para conectar mi cuenta")}
+            className="text-foreground underline underline-offset-2 hover:no-underline"
+          >
+            Escríbenos
+          </a>{" "}
+          y te ayudamos.
+        </p>
+        <ContactAddress label="O a" />
+      </div>
     </div>
   );
 }
@@ -611,7 +623,7 @@ export function NoMembershipBanner({ onOpen, role }: { onOpen: () => void; role:
   return (
     <div className="border border-border rounded-lg px-4 py-3 bg-muted/40 flex items-center justify-between gap-3 mb-6">
       <span className="text-sm text-foreground">
-        Todavía no formás parte de {w.no} {w.noun}.
+        Todavía no formas parte de {w.no} {w.noun}.
       </span>
       <button
         onClick={onOpen}

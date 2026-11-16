@@ -6,7 +6,7 @@ import Plan from "@/pages/Plan";
 import { FundPlanCard } from "@/components/investor/FundPlanCard";
 import { aiCreditFailure, describeAiUsage } from "@/lib/aiCredits";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, loading: false, role: "user", company_name: "Maritos", fund_name: "Fondo Norte" }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, loading: false, role: "user", company_id: "c1", company_name: "Maritos", fund_name: "Fondo Norte" }) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PlatformAgentPanel } from "@/components/ai/PlatformAgentPanel";
+import { AssistantNoOrganizationPanel } from "@/components/ai/AssistantNoOrganizationPanel";
 import type { PlatformAgentSurface, PlatformAgentMetricFields } from "@/lib/aiInsights";
 import { FORMULA_SYNTAX } from "@/lib/formulaEngine";
 import { toPeriodString } from "@/lib/metricPeriod";
@@ -98,6 +99,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     role,
     company_id,
     company_name,
+    fund_id,
     fund_name,
     email,
     full_name,
@@ -175,6 +177,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // company_id (domain:"admin" lo maneja usePlatformAgent.ts).
   const showHeaderAssistant =
     role === "investor" || role === "admin" || (role === "user" && founderHeaderAssistantAvailable(location.pathname));
+  // D106: el plan y los créditos son de la startup o del fondo, no de la persona. Sin organización no hay
+  // "Tu plan" ni Asistente con datos: el panel explica y ofrece las salidas, sin pedir nada al backend.
+  const noOrganization = (role === "user" && !company_id) || (role === "investor" && !fund_id);
+  const hasPlanEntry = (role === "user" || role === "investor") && !noOrganization;
 
   // Global Search (⌘K) — investor, founder y (desde 2026-09-21, Fase 7 del
   // plan de Admin) admin. MVP client-side, ver GlobalSearch.tsx — con 0
@@ -294,7 +300,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </Button>
               )}
               {/* "Tu plan" (D90, D101): startup y fondo, dueño y miembro. El admin no la tiene. */}
-              {(role === "user" || role === "investor") && (
+              {hasPlanEntry && (
                 <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex text-foreground">
                   <Link to="/plan">Tu plan</Link>
                 </Button>
@@ -340,7 +346,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {(role === "user" || role === "investor") && (
+                  {hasPlanEntry && (
                     <DropdownMenuItem onClick={() => navigate("/plan")} className="min-h-11 md:hidden">
                       <BadgeCheck size={14} strokeWidth={1.5} className="mr-2" />
                       Tu plan
@@ -373,7 +379,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         />
       )}
 
-      {showHeaderAssistant && (
+      {showHeaderAssistant && noOrganization && (role === "user" || role === "investor") && (
+        <AssistantNoOrganizationPanel open={assistantOpen} onOpenChange={setAssistantOpen} role={role} />
+      )}
+      {showHeaderAssistant && !noOrganization && (
         <PlatformAgentPanel
           key={assistantCompanyId ?? "portfolio"}
           open={assistantOpen}

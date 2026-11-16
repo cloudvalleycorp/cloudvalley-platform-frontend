@@ -12,6 +12,8 @@ import { SectionCard } from "@/components/SectionCard";
 import { ContactAddress } from "@/components/plan/ContactAddress";
 import { IncludedFeatures, PremiumValueHero, StaysYours } from "@/components/plan/PremiumValue";
 import { FundPlanCard } from "@/components/investor/FundPlanCard";
+import { NoOrganizationActions } from "@/components/NoOrganizationActions";
+import { entityWords } from "@/lib/membership";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,9 +34,17 @@ import { originFromNavState, trackPlanInterest } from "@/lib/planAnalytics";
 // Fondo (dueño y miembro): plan, vigencia, cupos y uso de IA. El admin no tiene "Tu plan".
 // El servidor decide el plan; acá solo se muestra.
 export default function Plan() {
-  const { user, loading, role } = useAuth();
+  const { user, loading, role, company_id, fund_id } = useAuth();
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
+  // D106: el plan es de la startup o del fondo. Sin organización no se pide get-plan: se explica y se ofrecen salidas.
+  if ((role === "user" && !company_id) || (role === "investor" && !fund_id)) {
+    return (
+      <AppLayout>
+        <NoOrganizationPlan role={role} />
+      </AppLayout>
+    );
+  }
   if (role === "user") {
     return (
       <AppLayout>
@@ -59,6 +69,22 @@ function PageShell({ subtitle, children }: { subtitle: string; children: ReactNo
       <PageHeader title="Tu plan" subtitle={subtitle} />
       {children}
     </div>
+  );
+}
+
+function NoOrganizationPlan({ role }: { role: "user" | "investor" }) {
+  const w = entityWords(role === "investor");
+  return (
+    <PageShell subtitle={`Qué incluye el plan ${w.ofThe} ${w.noun} y hasta cuándo.`}>
+      <SectionCard title={`Todavía no formas parte de ${w.a} ${w.noun}`}>
+        <p className="max-w-prose text-sm text-foreground">
+          El plan es {w.ofThe} {w.noun}, no de tu cuenta. Todavía no formas parte de {w.a} {w.noun}.
+        </p>
+        <div className="mt-4">
+          <NoOrganizationActions role={role} />
+        </div>
+      </SectionCard>
+    </PageShell>
   );
 }
 

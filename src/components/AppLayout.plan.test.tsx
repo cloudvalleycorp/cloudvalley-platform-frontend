@@ -13,6 +13,7 @@ vi.mock("@/contexts/AuthContext", () => ({
     isAdmin: auth.role === "admin",
     role: auth.role,
     company_id: "c1",
+    fund_id: auth.role === "investor" ? "f1" : null,
     company_name: "Maritos",
     fund_name: null,
     email: "m@x.com",

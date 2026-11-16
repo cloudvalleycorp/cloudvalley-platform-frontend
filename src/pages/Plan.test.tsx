@@ -119,7 +119,7 @@ describe("Tu plan: acceso por rol", () => {
   });
 
   it("D101: el fondo ve su plan en /plan (y no la vista de la startup)", async () => {
-    auth.v = { ...auth.v, role: "investor" };
+    auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
     mockFundPlan({});
     renderPlan();
     expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
@@ -359,7 +359,7 @@ describe("Tu plan: guardia de textos prohibidos (D90, D97, D101)", () => {
     ["vencido", { state: "expired" as const, plan_valid_until: "2026-10-31" }],
     ["sin configurar", { state: "not_configured" as const, plan: null, connection_cap: null }],
   ])("fondo %s: mismas reglas de tú", async (_name, fp) => {
-    auth.v = { ...auth.v, role: "investor" };
+    auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
     mockFundPlan(fp);
     renderPlan();
     await screen.findByRole("heading", { name: "Plan de tu fondo" });
@@ -447,7 +447,7 @@ describe("Tu plan: contacto y estados de carga", () => {
   });
 
   it("fondo con falla de verificación: reintenta sin afirmar bloqueo", async () => {
-    auth.v = { ...auth.v, role: "investor" };
+    auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
     mockFundPlan({ state: "check_failed", plan: null, connection_cap: null });
     renderPlan();
     await screen.findByText(/No pudimos verificar el plan de tu fondo\./);
@@ -461,7 +461,7 @@ describe("Tu plan: contacto y estados de carga", () => {
 
 describe("Tu plan del fondo: estructura", () => {
   beforeEach(() => {
-    auth.v = { ...auth.v, role: "investor" };
+    auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
   });
 
   it("sin fila Plan: muestra vigencia y cupos disponibles, y un solo botón del dueño", async () => {
