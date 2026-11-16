@@ -6,7 +6,7 @@ import { RESEND_USER_ACCESS_URL } from "@/lib/membership";
 export type ResendAccessTarget = { user_id: string } | { company_id: string } | { fund_id: string };
 
 // Admin-only (Fase 6 del plan de Admin, backend confirmado 2026-09-21):
-// dispara un magic link real por email a cada destinatario — sin URL para
+// dispara un acceso nuevo por email a cada destinatario — sin URL para
 // copiar, sin pantalla de confirmación intermedia del lado backend. Un solo
 // mecanismo para los 3 casos (usuario puntual, todos los miembros activos
 // de una startup, o de un fondo) y también para loguearse a las 2 cuentas

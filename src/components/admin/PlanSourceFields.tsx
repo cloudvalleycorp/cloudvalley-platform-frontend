@@ -67,7 +67,7 @@ export function PlanSourceFields({
       </div>
 
       {form.payer === "fund" && (
-        <FormField label="Fondo que paga" htmlFor={id("fund")} error={showErrors ? errors.fundId : fundsFailed ? "No pudimos cargar los fondos. Cerrá y volvé a abrir para reintentar." : undefined}>
+        <FormField label="Fondo que paga" htmlFor={id("fund")} error={showErrors ? errors.fundId : fundsFailed ? "No pudimos cargar los fondos. Cierra y vuelve a abrir para reintentar." : undefined}>
           <Select value={form.fundId} onValueChange={(v) => set({ fundId: v })}>
             <SelectTrigger id={id("fund")} className="h-11"><SelectValue placeholder="Elegir fondo…" /></SelectTrigger>
             <SelectContent>

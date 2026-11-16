@@ -26,7 +26,7 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
     // be present by the time someone can reach "Continuar"; the check is a
     // safeguard against a race, not the expected path.
     if (!user_id) {
-      toast.error("Todavía no se cargó tu cuenta. Esperá un segundo y volvé a intentar.");
+      toast.error("Todavía no se cargó tu cuenta. Espera un segundo y vuelve a intentar.");
       return;
     }
     setSaving(true);
@@ -55,7 +55,7 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
       }
       await refreshSession();
     } catch {
-      toast.error("No se pudo guardar tu nombre. Revisá tu conexión.");
+      toast.error("No se pudo guardar tu nombre. Revisa tu conexión.");
     } finally {
       setSaving(false);
     }
@@ -67,9 +67,9 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
       <div className="w-full max-w-xl">
         <div className="animate-fade-in space-y-6">
           <div>
-            <h1 className="text-2xl font-medium tracking-tight">¡Bienvenido a CloudValley!</h1>
+            <h1 className="text-2xl font-medium tracking-tight">Te damos la bienvenida a CloudValley.</h1>
             <p className="text-sm text-muted-foreground mt-2">
-              Contanos tu nombre para terminar de configurar tu cuenta.
+              Cuéntanos tu nombre para terminar de configurar tu cuenta.
             </p>
           </div>
           <div className="space-y-3">

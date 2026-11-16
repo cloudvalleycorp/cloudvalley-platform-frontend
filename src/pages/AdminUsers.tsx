@@ -513,7 +513,7 @@ export default function AdminUsers() {
                 title={search || roleFilter !== "all" ? "Ningún usuario coincide con el filtro." : "No hay usuarios todavía."}
                 description={
                   search || roleFilter !== "all"
-                    ? "Probá con otro nombre, email o rol."
+                    ? "Prueba con otro nombre, email o rol."
                     : "Cuando se cree un usuario, va a aparecer acá."
                 }
                 action={{ label: "Nuevo usuario", onClick: openCreate }}
@@ -527,7 +527,7 @@ export default function AdminUsers() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo usuario"
-        description="Elegí el rol y, si corresponde, la startup o el fondo al que pertenece."
+        description="Elige el rol y, si corresponde, la startup o el fondo al que pertenece."
         onSubmit={create}
         submitLabel="Crear"
         busy={busy}
@@ -621,7 +621,7 @@ export default function AdminUsers() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar usuario"
-        description="Cambiá sus datos, reasigná su rol o moveló de startup/fondo."
+        description="Cambia sus datos, reasigna su rol o muévelo de startup/fondo."
         footerClassName="sm:justify-between gap-2"
         footer={
           <>
@@ -750,7 +750,7 @@ export default function AdminUsers() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a ${resendTarget?.full_name ?? resendTarget?.email}?`}
-        description="Se le manda un magic link real por email para que pueda volver a entrar."
+        description={`Enviaremos un nuevo acceso a ${resendTarget?.email ?? ""}. El anterior dejará de servir. El nuevo es de un solo uso y vence en 7 días.`}
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}

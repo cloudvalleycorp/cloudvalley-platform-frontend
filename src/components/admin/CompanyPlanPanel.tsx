@@ -240,7 +240,7 @@ function SourceDialog({
     if (Object.keys(errors).length > 0) return;
     const payload = source ? buildUpdatePayload(companyId, source, form) : buildGrantPayload(companyId, form, requestId.current);
     if (source && !hasSourceChanges(payload)) {
-      setServerError("No cambiaste nada de la fuente. Modificá algún dato o cancelá.");
+      setServerError("No has cambiado nada de la fuente. Modifica algún dato o cancela.");
       return;
     }
     setBusy(true);
@@ -324,7 +324,7 @@ function StatusDialog({
       title={suspending ? "Suspender fuente de plan" : "Reactivar fuente de plan"}
       description={
         suspending
-          ? `La fuente ${PLAN_LABELS[source.plan]} de ${companyName} deja de contar para su plan. No se borra: la podés reactivar después.`
+          ? `La fuente ${PLAN_LABELS[source.plan]} de ${companyName} deja de contar para su plan. No se borra: la puedes reactivar después.`
           : `La fuente ${PLAN_LABELS[source.plan]} de ${companyName} vuelve a contar para su plan.`
       }
       onSubmit={submit}

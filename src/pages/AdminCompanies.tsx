@@ -216,7 +216,7 @@ export default function AdminCompanies() {
       setCreateError(
         res.status === 403
           ? "Solo un admin puede crear startups."
-          : `No pudimos crear la startup.${detail || " Revisá los datos y probá de nuevo."}${newPlan === "premium" ? " No se creó ninguna startup." : ""}`,
+          : `No pudimos crear la startup.${detail || " Revisa los datos y prueba de nuevo."}${newPlan === "premium" ? " No se creó ninguna startup." : ""}`,
       );
       throw new Error("create failed");
     },
@@ -273,7 +273,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Startup eliminada. Queda inactiva y la podés reactivar desde Editar.");
+      toast.success("Startup eliminada. Queda inactiva y la puedes reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -425,7 +425,7 @@ export default function AdminCompanies() {
           if (!o) resetCreate();
         }}
         title="Nueva startup"
-        description="Se crea activa y sin usuarios asignados todavía. Elegí con qué plan arranca: el plan queda aplicado antes de mandarle el link de acceso."
+        description="Se crea activa y sin usuarios asignados todavía. Elige con qué plan arranca: el plan queda aplicado antes de mandarle el link de acceso."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
@@ -434,7 +434,7 @@ export default function AdminCompanies() {
         <FormField label="Nombre" htmlFor="new-company-name">
           <Input id="new-company-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </FormField>
-        <FormField label="Plan inicial" htmlFor="new-company-plan" helpText="Basic es el plan por defecto y no pide más datos.">
+        <FormField label="Plan inicial" htmlFor="new-company-plan" helpText={newPlan === "premium" ? "Premium pide el pagador, la vigencia y el motivo del plan." : "Basic es el plan por defecto y no pide más datos."}>
           <Select value={newPlan} onValueChange={(v: PlanTier) => setNewPlan(v)}>
             <SelectTrigger id="new-company-plan" className="h-11"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -467,7 +467,7 @@ export default function AdminCompanies() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar startup"
-        description="Cambiá el nombre, activala o desactivala, o marcala como cuenta demo."
+        description="Cambia el nombre, actívala o desactívala, o márcala como cuenta demo."
         footerClassName="sm:justify-between"
         footer={
           <>
@@ -502,7 +502,7 @@ export default function AdminCompanies() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a todos los miembros de ${resendTarget?.name}?`}
-        description="Cada miembro activo de esta startup recibe un magic link real por email."
+        description="Cada miembro activo de esta startup recibe un nuevo acceso por email. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}
@@ -512,7 +512,7 @@ export default function AdminCompanies() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="La startup queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="La startup queda inactiva: sus datos se conservan y la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
@@ -523,7 +523,7 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description="La startup queda inactiva: sus datos se conservan y la podés reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="La startup queda inactiva: sus datos se conservan y la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

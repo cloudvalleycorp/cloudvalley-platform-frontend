@@ -171,16 +171,16 @@ export function OwnerOnboarding() {
   };
 
   const failure = (status: number | null, serverMessage?: string): string => {
-    if (status === 400 && serverMessage && /ya existe/i.test(serverMessage)) return "Ya existe una startup con ese nombre. Probá con otro.";
+    if (status === 400 && serverMessage && /ya existe/i.test(serverMessage)) return "Ya existe una startup con ese nombre. Prueba con otro.";
     if (status === 403) return "Solo el dueño de la startup puede hacer este cambio.";
-    return "No pudimos guardar los datos. Revisá tu conexión y probá de nuevo.";
+    return "No pudimos guardar los datos. Revisa tu conexión y prueba de nuevo.";
   };
 
   const saveFounderName = async (): Promise<boolean> => {
     const n = founderName.trim();
     if (!n || n === (full_name ?? "")) return true;
     if (!user_id) {
-      setError("Todavía no se cargó tu cuenta. Esperá un segundo y probá de nuevo.");
+      setError("Todavía no se cargó tu cuenta. Espera un segundo y prueba de nuevo.");
       return false;
     }
     let res: Response;
@@ -192,7 +192,7 @@ export function OwnerOnboarding() {
         body: JSON.stringify({ user_id, full_name: n }),
       });
     } catch {
-      setError("No pudimos guardar tu nombre. Revisá tu conexión y probá de nuevo.");
+      setError("No pudimos guardar tu nombre. Revisa tu conexión y prueba de nuevo.");
       return false;
     }
     if (res.status === 401) {
@@ -200,7 +200,7 @@ export function OwnerOnboarding() {
       return false;
     }
     if (!res.ok) {
-      setError("No pudimos guardar tu nombre. Probá de nuevo.");
+      setError("No pudimos guardar tu nombre. Prueba de nuevo.");
       return false;
     }
     return true;
@@ -225,7 +225,7 @@ export function OwnerOnboarding() {
           body: JSON.stringify({ company_id, name: name.trim(), industry: industry.trim() || null, ...cohort }),
         });
       } catch {
-        setError("No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo.");
+        setError("No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.");
         return;
       }
       if (res.status === 401) {
@@ -241,7 +241,7 @@ export function OwnerOnboarding() {
       const refreshed = await refreshSession();
       await qc.invalidateQueries({ queryKey: ["startup"] });
       if (!refreshed) {
-        setError("Creamos tu startup, pero no pudimos actualizar tu sesión. Recargá la página para seguir.");
+        setError("Creamos tu startup, pero no pudimos actualizar tu sesión. Recarga la página para seguir.");
         return;
       }
       createdHere.current = true;
@@ -262,7 +262,7 @@ export function OwnerOnboarding() {
       });
       setStep("3");
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "No pudimos guardar la configuración. Probá de nuevo.");
+      setError(e instanceof Error && e.message ? e.message : "No pudimos guardar la configuración. Prueba de nuevo.");
     }
   };
 
@@ -285,7 +285,7 @@ export function OwnerOnboarding() {
           <div className="animate-fade-in space-y-6">
             <div>
               <h1 className="text-2xl font-medium tracking-tight">Contanos de tu startup</h1>
-              <p className="text-sm text-muted-foreground mt-2">Son pocos datos y los podés cambiar después desde Configuración.</p>
+              <p className="text-sm text-muted-foreground mt-2">Son pocos datos y los puedes cambiar después desde Configuración.</p>
             </div>
             <div className="space-y-4">
               <FormField label="Tu nombre (opcional)" htmlFor="ob-founder">
@@ -304,7 +304,7 @@ export function OwnerOnboarding() {
                 <>
                   <FormField label="Etapa" htmlFor="ob-stage">
                     <select id="ob-stage" value={stage} onChange={(e) => setStage(e.target.value)} className={SELECT_CLASS}>
-                      <option value="">Elegí una etapa</option>
+                      <option value="">Elige una etapa</option>
                       {STAGES.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.label}
@@ -314,7 +314,7 @@ export function OwnerOnboarding() {
                   </FormField>
                   <FormField label="Modelo de negocio" htmlFor="ob-model">
                     <select id="ob-model" value={model} onChange={(e) => setModel(e.target.value)} className={SELECT_CLASS}>
-                      <option value="">Elegí un modelo</option>
+                      <option value="">Elige un modelo</option>
                       {MODELS.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.label}
@@ -354,7 +354,7 @@ export function OwnerOnboarding() {
             <div>
               <h1 className="text-2xl font-medium tracking-tight">Cómo leemos tus números y fechas</h1>
               <p className="text-sm text-muted-foreground mt-2">
-                Esto evita que una cifra se lea mal. Podés cargar datos igual si lo dejás para después.
+                Esto evita que una cifra se lea mal. Puedes cargar datos igual si lo dejás para después.
               </p>
             </div>
             <div className="space-y-6">
@@ -362,8 +362,8 @@ export function OwnerOnboarding() {
                 <legend className="text-sm font-medium mb-1">Formato de números</legend>
                 <p className="text-xs text-muted-foreground">
                   {suggestedFormat
-                    ? `Según tu navegador, lo más probable es ${FORMAT_PREVIEW[suggestedFormat]}. Confirmalo con un clic.`
-                    : "No pudimos deducirlo de tu navegador. Elegí cómo escribís los números."}
+                    ? `Según tu navegador, lo más probable es ${FORMAT_PREVIEW[suggestedFormat]}. Confírmalo con un clic.`
+                    : "No pudimos deducirlo de tu navegador. Elige cómo escribes los números."}
                 </p>
                 <div role="radiogroup" aria-label="Formato de números" className="grid gap-2 sm:grid-cols-2">
                   {(["es", "en"] as NumberFormat[]).map((f) => (
@@ -397,8 +397,8 @@ export function OwnerOnboarding() {
                 htmlFor="ob-currency"
                 helpText={
                   currencySuggestion && currency === currencySuggestion
-                    ? "Sugerida por tu huso horario. Podés elegir otra en cada valor."
-                    : "Se propone al cargar valores de dinero. Podés elegir otra en cada valor."
+                    ? "Sugerida por tu huso horario. Puedes elegir otra en cada valor."
+                    : "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor."
                 }
               >
                 <CurrencyCombobox
@@ -411,7 +411,7 @@ export function OwnerOnboarding() {
               </FormField>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
-            {!formatChosen && <p className="text-xs text-muted-foreground">Confirmá el formato de números para guardar.</p>}
+            {!formatChosen && <p className="text-xs text-muted-foreground">Confirma el formato de números para guardar.</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <Button type="button" variant="ghost" className="min-h-11" onClick={() => setStep("1")} disabled={isSaving}>
                 Atrás
@@ -431,9 +431,9 @@ export function OwnerOnboarding() {
         {step === "3" && (
           <div className="animate-fade-in space-y-6">
             <div>
-              <h1 className="text-2xl font-medium tracking-tight">Listo, ahora cargá tu primer dato</h1>
+              <h1 className="text-2xl font-medium tracking-tight">Listo, ahora carga tu primer dato</h1>
               <p className="text-sm text-muted-foreground mt-2">
-                Con un mes de métricas ya podés armar un Reporte y compartirlo con tu fondo.
+                Con un mes de métricas ya puedes armar un Reporte y compartirlo con tu fondo.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">

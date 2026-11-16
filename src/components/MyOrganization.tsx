@@ -367,7 +367,7 @@ export function MyOrganization() {
       setInviteEmail("");
       setInviteRetryAt(Date.now() + 30_000);
     } catch {
-      setInviteEmailNote("No se pudo enviar la invitación. Revisá tu conexión.");
+      setInviteEmailNote("No se pudo enviar la invitación. Revisa tu conexión.");
     } finally {
       setInvitingByEmail(false);
     }
@@ -574,7 +574,7 @@ export function MyOrganization() {
           </div>
         )}
         <p className="text-xs text-muted-foreground mt-3">
-          Compartí este código con las personas de tu equipo para que puedan unirse.
+          Comparte este código con las personas de tu equipo para que puedan unirse.
         </p>
         {org.type === "company" && org.is_owner && memberPerms && (
           <p className="text-xs text-muted-foreground mt-2">{memberPermissionsNotice(memberPerms)}</p>
@@ -582,7 +582,7 @@ export function MyOrganization() {
 
         {org.is_owner && (
           <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-muted-foreground mb-2">O invitá directamente por email:</p>
+            <p className="text-xs text-muted-foreground mb-2">O invita directamente por email:</p>
             <div className="flex flex-wrap gap-2">
               <Input
                 type="email"
@@ -605,7 +605,7 @@ export function MyOrganization() {
                 {invitingByEmail
                   ? "Enviando…"
                   : inviteRetrySecondsLeft > 0
-                    ? `Esperá ${inviteRetrySecondsLeft}s`
+                    ? `Espera ${inviteRetrySecondsLeft}s`
                     : "Invitar por email"}
               </Button>
             </div>
@@ -670,7 +670,7 @@ export function MyOrganization() {
                   maxLength={DESCRIPTION_MAX}
                   value={descriptionDraft}
                   onChange={(e) => setDescriptionDraft(e.target.value)}
-                  placeholder={org.type === "company" ? "Describa a qué se dedica la startup." : "Describa la tesis y el enfoque del fondo."}
+                  placeholder={org.type === "company" ? "Describe a qué se dedica la startup." : "Describe la tesis y el enfoque del fondo."}
                   aria-describedby="org-description-count"
                 />
                 <p id="org-description-count" className={`text-xs ${descriptionDraft.length >= DESCRIPTION_MAX ? "text-destructive-dark" : "text-muted-foreground"}`} aria-live="polite">

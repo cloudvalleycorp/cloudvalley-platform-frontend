@@ -22,7 +22,7 @@ const OPTIONS: { key: MemberPermissionKey; label: string; help: string }[] = [
   {
     key: "publish",
     label: "Los miembros pueden publicar y enviar reportes al fondo",
-    help: "Si lo apagás, solo vos podés publicar, compartir y dejar de compartir reportes.",
+    help: "Si lo apagas, solo tú puedes publicar, compartir y dejar de compartir reportes.",
   },
 ];
 

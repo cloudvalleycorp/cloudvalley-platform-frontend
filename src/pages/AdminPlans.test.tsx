@@ -81,6 +81,14 @@ describe("AdminCompanies: alta con elección de plan", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Startup creada con plan Basic"));
   });
 
+  it("la ayuda del plan cambia con la elección: Premium dice qué datos pide", async () => {
+    await openCreate();
+    expect(screen.getByText("Basic es el plan por defecto y no pide más datos.")).toBeInTheDocument();
+    choose("Plan inicial", "Premium");
+    expect(screen.getByText("Premium pide el pagador, la vigencia y el motivo del plan.")).toBeInTheDocument();
+    expect(screen.queryByText(/no pide más datos/)).not.toBeInTheDocument();
+  });
+
   it("Premium exige pagador, vigencia y motivo antes de enviar", async () => {
     await openCreate();
     choose("Plan inicial", "Premium");
@@ -127,7 +135,7 @@ describe("AdminCompanies: alta con elección de plan", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Eliminar/ }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("queda inactiva");
-    expect(dialog).toHaveTextContent("la podés reactivar");
+    expect(dialog).toHaveTextContent("la puedes reactivar");
     expect(dialog).not.toHaveTextContent("no se puede deshacer");
   });
 
@@ -174,7 +182,12 @@ describe("AdminFunds: plan, tope y cupos", () => {
     fireEvent.change(await screen.findByLabelText("Nombre"), { target: { value: "Fondo Nuevo" } });
     fireEvent.change(screen.getByLabelText(/Tope de startups/), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
-    expect(await screen.findByText("El motivo es obligatorio al cargar tope o plan.")).toBeInTheDocument();
+    const err = await screen.findByText("El motivo es obligatorio al cargar tope o plan.");
+    expect(err).toHaveAttribute("role", "alert");
+    const reason = screen.getByLabelText(/Motivo/);
+    expect(reason).toHaveFocus();
+    expect(reason).toHaveAttribute("aria-invalid", "true");
+    expect(reason).toHaveAttribute("aria-describedby", err.id);
     expect(posts("manage-funds")).toHaveLength(0);
   });
 

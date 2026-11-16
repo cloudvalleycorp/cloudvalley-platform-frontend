@@ -21,7 +21,7 @@ describe("Login: formato de email (A-12)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type(v);
     submit();
-    expect(screen.getByRole("alert")).toHaveTextContent("Revisá el email: tiene que ser algo como nombre@empresa.com.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa el email: tiene que ser algo como nombre@empresa.com.");
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
     expect(fetch).not.toHaveBeenCalled();
   });

@@ -148,7 +148,7 @@ export function FundPlanDialog({
     if (Object.keys(errors).length > 0) return;
     const payload = buildFundPlanPayload(fundId, form, original);
     if (!creating && Object.keys(payload).every((k) => ["action", "fund_id", "reason"].includes(k))) {
-      setServerError("No cambiaste nada del plan. Modificá algún dato o cancelá.");
+      setServerError("No has cambiado nada del plan. Modifica algún dato o cancela.");
       return;
     }
     setBusy(true);
@@ -174,7 +174,7 @@ export function FundPlanDialog({
       <FormField
         label="Tope de startups conectadas"
         htmlFor="fund-cap"
-        helpText={creating ? "Obligatorio al crear. Escribí 0 si todavía no puede conectar." : "Vacío deja el tope como está. 0 significa que no puede conectar."}
+        helpText={creating ? "Obligatorio al crear. Escribe 0 si todavía no puede conectar." : "Vacío deja el tope como está. 0 significa que no puede conectar."}
         error={submitted ? errors.cap : undefined}
       >
         <Input id="fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={form.cap} onChange={(e) => set({ cap: e.target.value })} className="h-11" />

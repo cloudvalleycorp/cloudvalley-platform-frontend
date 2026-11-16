@@ -67,7 +67,7 @@ export default function Invitations() {
         setPhase("ready");
       } catch {
         if (!cancelled) {
-          setLoadError("No se pudo cargar la invitación. Revisá tu conexión.");
+          setLoadError("No se pudo cargar la invitación. Revisa tu conexión.");
           setPhase("error");
         }
       }
@@ -116,7 +116,7 @@ export default function Invitations() {
       }
       setPhase("declined");
     } catch {
-      setDecideError("No se pudo procesar tu decisión. Revisá tu conexión.");
+      setDecideError("No se pudo procesar tu decisión. Revisa tu conexión.");
       setPhase("ready");
     }
   };

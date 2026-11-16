@@ -56,7 +56,7 @@ describe("AdminUsers: formato de email al crear (A-02)", () => {
     fireEvent.change(email, { target: { value: "no-es-un-email" } });
     fireEvent.change(name, { target: { value: "Ana Gómez" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Revisá el email: tiene que ser algo como nombre@empresa.com.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Revisa el email: tiene que ser algo como nombre@empresa.com.");
     expect(email).toHaveAttribute("aria-invalid", "true");
     expect(posts).toHaveLength(0);
     expect(toast.success).not.toHaveBeenCalled();
@@ -107,6 +107,8 @@ describe("AdminUsers: formato de email al crear (A-02)", () => {
     resendOk = false;
     fireEvent.click(screen.getByRole("button", { name: "Reenviar acceso a Dueña" }));
     fireEvent.click(await screen.findByRole("button", { name: "Reenviar" }));
+    expect(screen.getByText("Enviaremos un nuevo acceso a dueno@acme.com. El anterior dejará de servir. El nuevo es de un solo uso y vence en 7 días.")).toBeInTheDocument();
+    expect(screen.queryByText(/magic link/i)).not.toBeInTheDocument();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos reenviar el acceso a dueno@acme.com. Puedes reintentarlo."));
     resendOk = true;
     fireEvent.click(screen.getByRole("button", { name: "Reenviar" }));

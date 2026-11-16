@@ -23,7 +23,7 @@ export default function Settings() {
             <>
               Tu perfil, tu {role === "investor" ? "organización" : "startup"}, quién forma parte
               {role === "user" ? " y tus integraciones" : ""}. Para gestionar{" "}
-              {role === "investor" ? "las startups conectadas" : "los fondos conectados"}, andá a{" "}
+              {role === "investor" ? "las startups conectadas" : "los fondos conectados"}, ve a{" "}
               <Link to="/conexiones" className="underline underline-offset-2 hover:text-foreground">
                 Conexiones
               </Link>

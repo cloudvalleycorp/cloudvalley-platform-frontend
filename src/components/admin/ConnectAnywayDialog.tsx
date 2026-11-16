@@ -34,7 +34,7 @@ export function ConnectAnywayDialog({
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Conectar igual"
-      description={`${cause} Si conectás igual, ${companyName} queda conectada a ${fundName} por encima del tope. Queda registrado con tu motivo.`}
+      description={`${cause} Si conectas igual, ${companyName} queda conectada a ${fundName} por encima del tope. Queda registrado con tu motivo.`}
       onSubmit={() => {
         setSubmitted(true);
         if (isValidReason(reason)) onConfirm(reason.trim());

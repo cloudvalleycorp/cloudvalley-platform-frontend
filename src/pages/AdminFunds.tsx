@@ -1,6 +1,6 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -166,6 +166,7 @@ export default function AdminFunds() {
     if (ok) setResendTarget(null);
   };
 
+  const newReasonRef = useRef<HTMLTextAreaElement>(null);
   const sendsPlan = newCap.trim() !== "" || newUntil !== "" || newPlan !== "basic";
   const capValue = parseCap(newCap);
   const capInvalid = capValue !== null && (Number.isNaN(capValue) || capValue < 0 || capValue > 10000);
@@ -197,7 +198,7 @@ export default function AdminFunds() {
           ? "Solo un admin puede crear fondos."
           : typeof data?.error === "string" && /\s/.test(data.error)
             ? data.error
-            : "No pudimos crear el fondo. Revisá los datos y probá de nuevo.";
+            : "No pudimos crear el fondo. Revisa los datos y prueba de nuevo.";
       setCreateError(message);
       throw new Error("create failed");
     },
@@ -288,7 +289,7 @@ export default function AdminFunds() {
       setOverrideTarget(null);
       invalidateFunds();
     } catch {
-      const message = "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.";
+      const message = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
       if (reason) setOverrideError(message);
       else toast.error(message);
     } finally {
@@ -326,7 +327,7 @@ export default function AdminFunds() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Fondo eliminado. Queda inactivo y lo podés reactivar desde Editar.");
+      toast.success("Fondo eliminado. Queda inactivo y lo puedes reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateFunds();
@@ -343,7 +344,11 @@ export default function AdminFunds() {
     setCreateError(null);
     setCreateSubmitted(true);
     if (!newName.trim()) return toast.error("Nombre requerido");
-    if (capInvalid || reasonInvalid) return;
+    if (capInvalid) return;
+    if (reasonInvalid) {
+      newReasonRef.current?.focus();
+      return;
+    }
     createMutation.mutate();
   };
   const update = () => updateMutation.mutate();
@@ -385,7 +390,7 @@ export default function AdminFunds() {
           <LoadError what="el plan y los cupos de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {fundPlansQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abrí su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abre su ficha.</p>
         )}
 
         {fundsLoading ? (
@@ -504,7 +509,7 @@ export default function AdminFunds() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo fondo"
-        description="Se crea activo y sin usuarios ni portfolio todavía. Podés cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y cupos."
+        description="Se crea activo y sin usuarios ni portfolio todavía. Puedes cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y cupos."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
@@ -515,7 +520,7 @@ export default function AdminFunds() {
         <FormField
           label="Tope de startups conectadas (opcional)"
           htmlFor="new-fund-cap"
-          helpText="Si lo dejás vacío, el fondo no puede conectar startups hasta que cargues el tope."
+          helpText="Si lo dejas vacío, el fondo no puede conectar startups hasta que cargues el tope."
           error={createSubmitted && capInvalid ? "El tope es un número entero entre 0 y 10000." : undefined}
         >
           <Input id="new-fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={newCap} onChange={(e) => setNewCap(e.target.value)} className="h-11" />
@@ -539,7 +544,7 @@ export default function AdminFunds() {
             helpText={`${REASON_HELP} ${newReason.trim().length} de ${REASON_MAX}.`}
             error={createSubmitted && reasonInvalid ? "El motivo es obligatorio al cargar tope o plan." : undefined}
           >
-            <Textarea id="new-fund-reason" rows={3} value={newReason} onChange={(e) => setNewReason(e.target.value)} />
+            <Textarea id="new-fund-reason" ref={newReasonRef} aria-invalid={createSubmitted && reasonInvalid ? true : undefined} aria-describedby={createSubmitted && reasonInvalid ? "new-fund-reason-error" : undefined} rows={3} value={newReason} onChange={(e) => setNewReason(e.target.value)} />
           </FormField>
         )}
         {createError && (
@@ -568,7 +573,7 @@ export default function AdminFunds() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar fondo"
-        description="Cambiá su nombre y estado, gestioná el portfolio conectado o marcalo como cuenta demo."
+        description="Cambia su nombre y estado, gestiona el portfolio conectado o márcalo como cuenta demo."
         contentClassName="sm:max-w-lg"
         footerClassName="sm:justify-between"
         footer={
@@ -684,7 +689,7 @@ export default function AdminFunds() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="El fondo queda inactivo: sus datos se conservan y lo podés reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="El fondo queda inactivo: sus datos se conservan y lo puedes reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
@@ -695,7 +700,7 @@ export default function AdminFunds() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a todos los miembros de ${resendTarget?.name}?`}
-        description="Cada miembro activo de este fondo recibe un magic link real por email."
+        description="Cada miembro activo de este fondo recibe un nuevo acceso por email. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}
