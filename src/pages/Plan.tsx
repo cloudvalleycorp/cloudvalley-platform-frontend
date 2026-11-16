@@ -19,17 +19,16 @@ import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus } from "@/lib/loadError";
 import { describeAiUsage } from "@/lib/aiCredits";
 import {
-  EARLY_ACCESS_CLOSING,
-  EARLY_ACCESS_CTA,
+  PREMIUM_CONTACT_CLOSING,
+  PREMIUM_CONTACT_CTA,
   MEMBER_MANAGED_BY_OWNER,
-  NO_COST_NOTE,
   describeStartupPlan,
 } from "@/lib/planCopy";
-import { earlyAccessSubject, planContactMailto, startupPlanSubject, useMyPlanQuery } from "@/lib/plans";
+import { premiumInterestSubject, planContactMailto, startupPlanSubject, useMyPlanQuery } from "@/lib/plans";
 import { originFromNavState, trackPlanInterest } from "@/lib/planAnalytics";
 
 // "Tu plan" (D90, D101): informa y deriva. Sin precios, sin "Comprar" ni "Subir de plan", sin cuenta regresiva.
-// La ruta es una sola; el contenido depende del rol. Startup (dueño y miembro): su plan y Premium en desarrollo.
+// La ruta es una sola; el contenido depende del rol. Startup (dueño y miembro): su plan y Premium.
 // Fondo (dueño y miembro): plan, vigencia, cupos y uso de IA. El admin no tiene "Tu plan".
 // El servidor decide el plan; acá solo se muestra.
 export default function Plan() {
@@ -164,21 +163,20 @@ function StartupPlanContent() {
         {!view.showRetry && <IncludedFeatures premium={plan.tier === "premium" && plan.state !== "expired"} />}
 
         {showHero ? (
-          <SectionCard title={EARLY_ACCESS_CLOSING.title}>
+          <SectionCard title={PREMIUM_CONTACT_CLOSING.title}>
             <div className="space-y-4">
-              <p className="max-w-prose text-sm text-foreground">{isOwner ? EARLY_ACCESS_CLOSING.owner : EARLY_ACCESS_CLOSING.member}</p>
+              <p className="max-w-prose text-sm text-foreground">{isOwner ? PREMIUM_CONTACT_CLOSING.owner : PREMIUM_CONTACT_CLOSING.member}</p>
               {!isOwner && <p className="text-sm text-muted-foreground">{MEMBER_MANAGED_BY_OWNER}</p>}
               {isOwner && (
                 <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
                   <Button asChild>
                     <a
-                      href={planContactMailto(earlyAccessSubject(company_name))}
+                      href={planContactMailto(premiumInterestSubject(company_name))}
                       onClick={() => trackPlanInterest(view.analyticsState, originFromNavState(location.state))}
                     >
-                      <Mail size={14} aria-hidden="true" /> {EARLY_ACCESS_CTA}
+                      <Mail size={14} aria-hidden="true" /> {PREMIUM_CONTACT_CTA}
                     </a>
                   </Button>
-                  <p className="text-sm text-muted-foreground">{NO_COST_NOTE}</p>
                 </div>
               )}
               <ContactAddress label={isOwner ? "También puede escribir a" : "Contacto del equipo:"} />

@@ -5,25 +5,18 @@ import {
   BASIC_FEATURES,
   COMPARE_ROWS,
   HOW_IT_WORKS,
-  IN_DEVELOPMENT_LABEL,
   STAYS_YOURS,
   VALUE_HERO,
 } from "@/lib/planCopy";
 
-// Piezas de la página "Tu plan" de la startup (D101). Todo lo de Premium se presenta como en desarrollo, en futuro.
+// Piezas de la página "Tu plan" de la startup .
 // Colores solo por tokens (con modo oscuro). Movimiento: fade con transform/opacity, apagado con prefers-reduced-motion.
 
-/** Bloque principal y único destacado: el contraste entre la carga manual y la lectura de planillas prevista. */
+/** Bloque principal y único destacado: el contraste entre la carga manual y la lectura de planillas con Premium. */
 export function PremiumValueHero() {
   return (
     <SectionCard padding="lg" className="border-primary/40 animate-fade-in motion-reduce:animate-none">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-dark">
-          {IN_DEVELOPMENT_LABEL}
-        </span>
-        <span className="text-xs text-muted-foreground">Premium, con acceso anticipado</span>
-      </div>
-      <h2 id="premium-value-title" className="mt-3 max-w-[32ch] text-xl font-medium tracking-tight text-foreground">
+      <h2 id="premium-value-title" className="max-w-[32ch] text-xl font-medium tracking-tight text-foreground">
         {VALUE_HERO.title}
       </h2>
       <p className="mt-2 max-w-prose text-sm text-muted-foreground">{VALUE_HERO.lead}</p>

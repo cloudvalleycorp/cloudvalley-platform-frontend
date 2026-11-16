@@ -153,7 +153,7 @@ describe("Metrics: la puerta de la primera planilla", () => {
     sheets.connections = [];
     premium.locked = true;
     abrir("/metrics?tab=explorer");
-    expect(screen.getByText("Esta función es parte de Premium, en desarrollo con acceso anticipado.")).toBeInTheDocument();
+    expect(screen.getByText("Esta función es parte de Premium.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
     premium.locked = false;
   });

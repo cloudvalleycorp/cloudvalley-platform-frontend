@@ -3,8 +3,8 @@ import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 
 // Textos de "Tu plan" de la startup (D90, D97, D101). Trato formal: sin voseo ni tuteo, infinitivos o formas impersonales.
 // Sin precios, sin "Comprar" ni "Subir de plan", sin cuenta regresiva, sin cifras de ahorro, sin fechas prometidas.
-// D101: Premium se muestra antes de estar construido para medir demanda. Todo lo que lo describe va en futuro o condicional
-// y se presenta como "en desarrollo, con acceso anticipado"; nunca se afirma que ya lee planillas ni que está disponible hoy.
+// Premium se describe como función existente, en presente simple. El cobro y la activación se hacen fuera de la plataforma:
+// el único camino es hablar con el equipo por correo. Sin compromisos comerciales (costo, plazos) que no tengan decisión.
 // Todo el estado sale del objeto `plan` que devuelve el servidor: nada se deduce en el cliente.
 
 export const INCLUDED_IN_BASIC = "Incluye Data Room, Reporting, Roadmap, Asistente y carga manual.";
@@ -12,19 +12,16 @@ export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de la star
 export const CHECK_FAILED_TEXT = "No se pudo verificar el plan en este momento. Puede volver a intentarlo en unos segundos.";
 const KEEPS_READING = "Después se puede seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.";
 const PREMIUM_INCLUDES =
-  "Incluye todo lo de Basic y el acceso anticipado a la lectura de planillas y archivos con IA, una función en desarrollo.";
+  "Incluye todo lo de Basic y la lectura de planillas y archivos con IA.";
 
-/** Etiqueta visible del bloque de Premium (D101). */
-export const IN_DEVELOPMENT_LABEL = "En desarrollo";
-export const EARLY_ACCESS_CTA = "Quiero acceso anticipado";
-export const NO_COST_NOTE = "Sin costo ni compromiso en esta etapa.";
+export const PREMIUM_CONTACT_CTA = "Hablar con el equipo sobre Premium";
 
 const MAX_MB = Math.round(DEFAULT_MAX_UPLOAD_BYTES / (1024 * 1024));
 
-/** Bloque principal: el contraste entre la carga manual de hoy y lo que Premium propondrá. */
+/** Bloque principal: el contraste entre la carga manual y la lectura de planillas con Premium. */
 export const VALUE_HERO = {
   title: "De cargar a mano a que la plataforma lea su planilla",
-  lead: "Premium está en desarrollo. Así funcionará la lectura de planillas, comparada con la carga manual de hoy.",
+  lead: "Así funciona la lectura de planillas con Premium, frente a la carga manual de hoy.",
   todayTitle: "Hoy, con carga manual",
   today: [
     "Cada dato se carga a mano, período por período.",
@@ -33,28 +30,28 @@ export const VALUE_HERO = {
   ],
   premiumTitle: "Con Premium",
   premium: [
-    "Podrá subir la planilla que ya usa, en lugar de cargar cada período.",
-    "La plataforma propondrá a qué métrica va cada dato.",
-    "Los números saldrán de las celdas de su archivo; la IA no los calculará.",
-    "Nada se guardará sin su confirmación.",
+    "Se sube la planilla que ya se usa, en lugar de cargar cada período.",
+    "La plataforma propone a qué métrica va cada dato.",
+    "Los números salen de las celdas del archivo; la IA no los calcula.",
+    "Nada se guarda sin su confirmación.",
   ],
 } as const;
 
 export const HOW_IT_WORKS = {
-  title: "Cómo funcionará, con un ejemplo",
-  description: "Flujo previsto para Premium, hoy en desarrollo.",
+  title: "Cómo funciona, con un ejemplo",
+  description: "Flujo de la lectura de planillas con Premium.",
   steps: [
     `Subir la planilla en formato .xlsx o .csv, de hasta ${MAX_MB} MB.`,
-    "La plataforma la leerá y propondrá a qué métrica va cada dato.",
-    "Usted revisará cada propuesta y podrá corregirla.",
-    "Usted confirmará, y recién entonces se guardarán los datos.",
+    "La plataforma la lee y propone a qué métrica va cada dato.",
+    "Se revisa cada propuesta y se puede corregir.",
+    "Se confirma, y recién entonces se guardan los datos.",
   ],
 } as const;
 
 export const STAYS_YOURS = {
   title: "Qué sigue siendo suyo",
   items: [
-    "Nada se guardará sin su confirmación en pantalla.",
+    "Nada se guarda sin su confirmación en pantalla.",
     "La carga manual sigue disponible siempre, con o sin Premium.",
     "Si Premium se pausa, se conserva todo lo cargado y se puede exportar.",
   ],
@@ -74,7 +71,7 @@ export const BASIC_FEATURES = [
 
 export type PlanFeatureRow = { name: string; basic: string; premium: string };
 
-/** Tabla "Comparar planes". Premium no se muestra como "Incluido" en lo que todavía está en desarrollo. */
+/** Tabla "Comparar planes". */
 export const COMPARE_ROWS: PlanFeatureRow[] = [
   { name: "Data Room", basic: "Incluido", premium: "Incluido" },
   { name: "Reporting", basic: "Incluido", premium: "Incluido" },
@@ -82,13 +79,13 @@ export const COMPARE_ROWS: PlanFeatureRow[] = [
   { name: "Asistente", basic: "Incluido", premium: "Incluido" },
   { name: "Generar fórmulas", basic: "Incluido", premium: "Incluido" },
   { name: "Carga manual", basic: "Incluido", premium: "Incluido" },
-  { name: "Lectura de planillas y archivos con IA", basic: "No incluido", premium: "En desarrollo, con acceso anticipado" },
+  { name: "Lectura de planillas y archivos con IA", basic: "No incluido", premium: "Incluido" },
 ];
 
-export const EARLY_ACCESS_CLOSING = {
-  title: "Acceso anticipado",
-  owner: "Premium se está validando con las primeras startups. Para sumarse, se puede escribir al equipo desde este botón.",
-  member: "Premium se está validando con las primeras startups. El pedido de acceso anticipado lo hace el dueño de la startup.",
+export const PREMIUM_CONTACT_CLOSING = {
+  title: "Hablar con el equipo",
+  owner: "Para conocer Premium y cómo incorporarlo, se puede escribir al equipo.",
+  member: "Para conocer Premium y cómo incorporarlo, el dueño de la startup puede escribir al equipo.",
 } as const;
 
 export type StartupPlanView = {
@@ -99,7 +96,7 @@ export type StartupPlanView = {
   stateLabel: string;
   coveredBy: string;
   validity: string;
-  /** Bloque de valor de Premium (en desarrollo): no se muestra si ya es Premium ni si no se pudo verificar. */
+  /** Bloque de valor de Premium: no se muestra si ya es Premium ni si no se pudo verificar. */
   showPremiumBlock: boolean;
   showRetry: boolean;
   /** ¿Tiene sentido ofrecer el contacto con el equipo? No si ya tiene Premium cubierto por un fondo ni si no se pudo verificar. */

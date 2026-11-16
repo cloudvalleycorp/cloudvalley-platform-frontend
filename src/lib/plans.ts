@@ -86,24 +86,20 @@ export function planContactMailto(subject: string): string {
 
 /** Un nombre editable por terceros nunca debe llevar saltos de línea ni caracteres de control al asunto del correo. */
 function cleanSubjectText(text: string): string {
-  return Array.from(text)
-    .map((ch) => {
-      const code = ch.codePointAt(0) ?? 0;
-      return code < 32 || code === 127 ? " " : ch;
-    })
-    .join("")
+  const cleaned = text
+    .replace(/[\p{Cc}\p{Cf}]/gu, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 120);
+    .trim();
+  return Array.from(cleaned).slice(0, 120).join("").trim();
 }
 
 export function startupPlanSubject(companyName: string | null | undefined): string {
   return `Tu plan: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
 }
 
-/** D101: asunto del pedido de acceso anticipado a Premium, con el mismo saneado que el resto de los asuntos. */
-export function earlyAccessSubject(companyName: string | null | undefined): string {
-  return `Acceso anticipado Premium: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
+/** Asunto de la consulta sobre Premium, con el mismo saneado que el resto de los asuntos. */
+export function premiumInterestSubject(companyName: string | null | undefined): string {
+  return `Consulta sobre Premium: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
 }
 
 // ---------------------------------------------------------------------------
