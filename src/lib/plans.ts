@@ -43,7 +43,7 @@ export type MyFundPlan = {
 
 // D99: uso del mes de IA de la propia cuenta. Quien no es dueño recibe solo `state` y `renews_at`.
 export type MyAiCredits = {
-  state: "ok" | "exhausted" | "not_configured" | "check_failed";
+  state: "ok" | "exhausted" | "not_configured" | "check_failed" | "exempt" | "unavailable";
   used?: number | null;
   limit?: number | null;
   remaining?: number | null;

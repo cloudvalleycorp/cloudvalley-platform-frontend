@@ -1,4 +1,5 @@
-import { aiCreditFailureFromBody } from "@/lib/aiCredits";
+import { aiCreditFailureFromBody, creditAudience } from "@/lib/aiCredits";
+import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
@@ -102,6 +103,7 @@ function lastNPeriodSpec(months: number) {
 // de backend — no bloqueante por rate limit). Cada highlight trae `description`
 // como string, lista para mostrar.
 export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
+  const auth = useOptionalAuth();
   const companySettings = useCompanySettings();
   const numberFormat = companySettings.settings?.number_format ?? null;
   const standardMetrics = useMemo(() => metrics.filter((m) => m.metric_class === "standard"), [metrics]);
@@ -163,7 +165,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           return;
         }
         // D99: sin créditos de IA del mes (o cuenta sin tope cargado): mensaje del rol, sin reintento.
-        const cf = aiCreditFailureFromBody(body, "owner");
+        const cf = aiCreditFailureFromBody(body, creditAudience(auth?.role, auth?.is_owner));
         if (cf) {
           setCoverageCreditMessage(cf.message);
           setCoverageError("credits");

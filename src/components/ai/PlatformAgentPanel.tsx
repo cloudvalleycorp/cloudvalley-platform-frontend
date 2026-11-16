@@ -266,7 +266,7 @@ function ReportProposalCard({
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Se crea como borrador. Podés editarlo después.</p>
+      <p className="text-xs text-muted-foreground">Se crea como borrador. Puedes editarlo después.</p>
       <div className="flex items-center gap-2 pt-1">
         <Button size="sm" onClick={onCreate}>
           Crear reporte
@@ -287,28 +287,28 @@ function ReportProposalCard({
 function surfaceDescription(surface: PlatformAgentSurface): string {
   switch (surface) {
     case "metrics":
-      return "Preguntame sobre el estado financiero de tu startup.";
+      return "Pregúntame sobre el estado financiero de tu startup.";
     case "investor_portfolio":
     case "investor_overview":
-      return "Contame qué necesitás saber sobre las startups de tu portfolio.";
+      return "Cuéntame qué necesitas saber sobre las startups de tu portfolio.";
     case "investor_reporting":
-      return "Preguntame sobre el estado de reporting de tus startups.";
+      return "Pregúntame sobre el estado de reporting de tus startups.";
     case "investor_data_room":
-      return "Preguntame sobre los documentos de tu portfolio.";
+      return "Pregúntame sobre los documentos de tu portfolio.";
     case "investor_tasks":
-      return "Preguntame sobre las tareas pendientes de tu portfolio.";
+      return "Pregúntame sobre las tareas pendientes de tu portfolio.";
     case "founder_dashboard":
       return "Preguntame cómo viene tu startup, qué cambió y qué deberías priorizar.";
     case "founder_roadmap":
-      return "Preguntame sobre tu roadmap de fundraising y qué tenés pendiente.";
+      return "Pregúntame sobre tu roadmap de fundraising y qué tienes pendiente.";
     case "founder_data_room":
-      return "Preguntame sobre los documentos de tu Data Room.";
+      return "Pregúntame sobre los documentos de tu Data Room.";
     case "report_editor":
-      return "Preguntame sobre este reporte o pedime que agregue una métrica.";
+      return "Pregúntame sobre este reporte o pídeme que agregue una métrica.";
     case "admin_dashboard":
-      return "Preguntame sobre el estado agregado de la plataforma.";
+      return "Pregúntame sobre el estado agregado de la plataforma.";
     default:
-      return "Contame qué necesitás: puedo responder dudas, proponer una métrica o armarte un reporte.";
+      return "Cuéntame qué necesitas: puedo responder dudas, proponer una métrica o armarte un reporte.";
   }
 }
 
@@ -341,7 +341,7 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
     case "founder_data_room":
       return <>Ej: "¿qué documentos me faltan subir?" o "¿cuál es el estado de mi cap table?".</>;
     case "report_editor":
-      return <>Ej: "agregá el ARR a este reporte" o "¿qué métricas me faltan para un board update completo?".</>;
+      return <>Ej: "agrega el ARR a este reporte" o "¿qué métricas me faltan para un board update completo?".</>;
     case "admin_dashboard":
       return <>Ej: "¿cuántas startups activas hay?" o "¿qué pasó esta semana en la plataforma?".</>;
     default:
@@ -542,7 +542,7 @@ export function PlatformAgentPanel({
       const data = (await res.json()) as ListAgentConversationsResponse;
       setConversations(data.conversations ?? []);
     } catch {
-      // Un error no es "no tenés conversaciones": se muestra con Reintentar dentro del menú.
+      // Un error no es "no tienes conversaciones": se muestra con Reintentar dentro del menú.
       setConversationsError(true);
     } finally {
       setLoadingConversations(false);
@@ -1089,7 +1089,7 @@ export function PlatformAgentPanel({
                       <p className="text-xs text-foreground">
                         Esto creó un reporte nuevo en vez de agregarlo al que tenías abierto: el asistente todavía
                         no puede editar un reporte existente. Puede que sea un duplicado, revisalo antes de
-                        compartirlo. Para agregar una métrica a este reporte usá el selector "Agregar métrica a esta
+                        compartirlo. Para agregar una métrica a este reporte usa el selector "Agregar métrica a esta
                         sección" más abajo.
                       </p>
                       <Button size="sm" variant="outline" onClick={() => navigate(`/reporting/${reportId}`)}>
@@ -1178,8 +1178,8 @@ export function PlatformAgentPanel({
               }
             }}
             rows={2}
-            placeholder="Escribí tu pedido…"
-            aria-label="Escribí tu pedido…"
+            placeholder="Escribe tu pedido…"
+            aria-label="Escribe tu pedido…"
             className="resize-none"
           />
           <Button size="sm" onClick={handleAsk} disabled={!question.trim() || asking} aria-label="Enviar">

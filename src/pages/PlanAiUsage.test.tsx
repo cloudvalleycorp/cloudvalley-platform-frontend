@@ -41,7 +41,8 @@ describe("Tu plan: uso de IA del mes (D99)", () => {
   it("agotado: lo dice con la fecha de renovación", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "exhausted", used: 150, limit: 150, remaining: 0, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Se agotaron las consultas de IA de este mes. Se renuevan el 1 de diciembre de 2026. Si necesitas más, escríbenos.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Se agotaron las consultas de IA de este mes. Se renuevan el 1 de diciembre de 2026. Si necesitas más, escríbenos a team@cloudvalley.vc.");
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
   });
 
   it("no configurado y falla de verificación no inventan cifras", async () => {
@@ -59,6 +60,41 @@ describe("Tu plan: uso de IA del mes (D99)", () => {
     renderUi(<Plan />);
     await screen.findByText("Plan Premium");
     expect(screen.queryByTestId("ai-usage")).not.toBeInTheDocument();
+  });
+});
+
+describe("Tu plan: aviso al 80% del cupo (D109)", () => {
+  const ok = (used: number, limit: number | null) => ({ state: "ok", used, limit, remaining: limit === null ? null : limit - used, renews_at: "2026-12-01T00:00:00+00:00" });
+  it("el dueño con 80% o más ve cuántas le quedan y el correo como enlace mailto", async () => {
+    body = () => ({ plan: plan(), ai_credits: ok(120, 150) });
+    renderUi(<Plan />);
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Te quedan 30 consultas este mes. Si necesitas más, escríbenos a team@cloudvalley.vc.");
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+  });
+  it("por debajo del 80% o con tope 0 no hay aviso", () => {
+    expect(describeAiUsage(ok(119, 150) as never, true)).not.toMatch(/Te quedan/);
+    expect(describeAiUsage(ok(0, 0) as never, true)).not.toMatch(/Te quedan/);
+  });
+  it("el miembro no recibe cifras ni aviso aunque esté al 90%", async () => {
+    body = () => ({ plan: plan({ can_manage: false }), ai_credits: { state: "ok", renews_at: "2026-12-01T00:00:00+00:00" } });
+    renderUi(<Plan />);
+    const line = await screen.findByTestId("ai-usage");
+    expect(line).toHaveTextContent("Quedan consultas de IA este mes. Se renuevan el día 1.");
+    expect(line.textContent).not.toMatch(/Te quedan|team@/);
+    expect(describeAiUsage(ok(90, 100) as never, false)).toBe("Quedan consultas de IA este mes. Se renuevan el día 1.");
+  });
+  it("el fondo dueño también recibe el aviso", async () => {
+    body = () => ({
+      fund_plan: { plan: "basic", plan_valid_until: null, state: "active", connection_cap: 5, connected_count: 1, reserved_invites_count: 0, occupied: 1, available: 4, can_manage: true },
+      ai_credits: ok(90, 100),
+    });
+    renderUi(<FundPlanCard />);
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Te quedan 10 consultas este mes.");
+  });
+  it("exempt (admin) y unavailable no dicen que no se pudo verificar", () => {
+    expect(describeAiUsage({ state: "exempt" }, true)).not.toMatch(/No pudimos verificar/);
+    expect(describeAiUsage({ state: "exempt" }, true)).toBe("Tu cuenta no tiene tope mensual de IA.");
+    expect(describeAiUsage({ state: "unavailable" }, false)).toBe("El Asistente no está disponible por ahora.");
   });
 });
 

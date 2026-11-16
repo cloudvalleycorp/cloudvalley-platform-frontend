@@ -19,7 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus } from "@/lib/loadError";
-import { describeAiUsage } from "@/lib/aiCredits";
+import { AiUsageLine } from "@/components/plan/AiUsageLine";
 import {
   PREMIUM_CONTACT_CLOSING,
   PREMIUM_CONTACT_CTA,
@@ -130,9 +130,7 @@ function StartupPlanContent() {
           )}
           {!view.showRetry && query.data.ai_credits && (
             // D99: uso de IA del mes. El dueño ve las cifras; quien no es dueño, solo el estado y la renovación.
-            <p className="mt-3 text-sm text-muted-foreground" data-testid="ai-usage">
-              {describeAiUsage(query.data.ai_credits, isOwner)}
-            </p>
+            <AiUsageLine credits={query.data.ai_credits} showNumbers={isOwner} className="mt-3 text-sm text-muted-foreground" data-testid="ai-usage" />
           )}
           {!view.showRetry && (
             // Con el bloque de Premium, el detalle va plegado para no competir con él; sin bloque, abierto.

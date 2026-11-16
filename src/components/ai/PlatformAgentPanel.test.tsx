@@ -56,7 +56,7 @@ function renderPanel(onAgentWrote = vi.fn()) {
   return { onAgentWrote };
 }
 
-const box = () => screen.getByLabelText("Escribí tu pedido…") as HTMLTextAreaElement;
+const box = () => screen.getByLabelText("Escribe tu pedido…") as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(box(), { target: { value: text } });
 const enter = (init: KeyboardEventInit = {}) => fireEvent.keyDown(box(), { key: "Enter", ...init });
 const bodyOf = (init?: RequestInit) => JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;

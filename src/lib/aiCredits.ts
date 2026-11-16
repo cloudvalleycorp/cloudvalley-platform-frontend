@@ -71,27 +71,40 @@ export const WORKBOOK_AI_UNAVAILABLE =
 // ---------------------------------------------------------------------------
 
 export type AiCreditsView = {
-  state: "ok" | "exhausted" | "not_configured" | "check_failed";
+  // "exempt" lo devuelve el backend para admin (sin tope). "unavailable" está reservado y todavía no se emite.
+  state: "ok" | "exhausted" | "not_configured" | "check_failed" | "exempt" | "unavailable";
   used?: number | null;
   limit?: number | null;
   remaining?: number | null;
   renews_at?: string | null;
 };
 
-/** Línea de uso del mes. El dueño ve las cifras y la salida; quien no es dueño, solo el estado y la renovación. */
+/** Umbral desde el cual el dueño recibe el aviso de cupo por agotarse. */
+export const AI_USAGE_WARN_RATIO = 0.8;
+
+/** Línea de uso del mes. El dueño ve las cifras y la salida; quien no es dueño, solo el estado y la renovación (D99). */
 export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
   const renews = formatPlanDate(c.renews_at ?? null);
   switch (c.state) {
-    case "ok":
-      return showNumbers && typeof c.used === "number" && typeof c.limit === "number"
-        ? `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes. Se renuevan el día 1.`
-        : "Quedan consultas de IA este mes. Se renuevan el día 1.";
+    case "ok": {
+      if (!(showNumbers && typeof c.used === "number" && typeof c.limit === "number")) return "Quedan consultas de IA este mes. Se renuevan el día 1.";
+      const base = `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes. Se renuevan el día 1.`;
+      if (c.limit > 0 && c.used / c.limit >= AI_USAGE_WARN_RATIO) {
+        const left = Math.max(0, typeof c.remaining === "number" ? c.remaining : c.limit - c.used);
+        return `${base} Te quedan ${left.toLocaleString("es-AR")} consultas este mes. Si necesitas más, escríbenos a ${PLAN_CONTACT_EMAIL}.`;
+      }
+      return base;
+    }
     case "exhausted":
-      return `Se agotaron las consultas de IA de este mes. Se renuevan el ${renews ?? "día 1"}.${showNumbers ? " Si necesitas más, escríbenos." : ""}`;
+      return `Se agotaron las consultas de IA de este mes. Se renuevan el ${renews ?? "día 1"}.${showNumbers ? ` Si necesitas más, escríbenos a ${PLAN_CONTACT_EMAIL}.` : ""}`;
     case "not_configured":
       return showNumbers
         ? "Tu cupo mensual de IA todavía no está configurado. Escríbenos y lo activamos."
         : "Tu cupo mensual de IA todavía no está configurado.";
+    case "exempt":
+      return "Tu cuenta no tiene tope mensual de IA.";
+    case "unavailable":
+      return "El Asistente no está disponible por ahora.";
     default:
       return "No pudimos verificar tu uso de IA en este momento.";
   }

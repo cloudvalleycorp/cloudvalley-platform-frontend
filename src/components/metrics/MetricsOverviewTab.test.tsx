@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
@@ -8,6 +8,9 @@ import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 
 const evaluated = vi.hoisted(() => ({ values: {} as Record<string, Record<string, number>> }));
 const scenarioArgs = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+const authState = vi.hoisted(() => ({ value: null as { role: string; is_owner: boolean } | null }));
+
+vi.mock("@/contexts/AuthContext", async (orig) => ({ ...(await orig<typeof import("@/contexts/AuthContext")>()), useOptionalAuth: () => authState.value }));
 
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
   useEvaluatedMetrics: (...args: unknown[]) => {
@@ -195,5 +198,24 @@ describe("Overview: período del dato y objetivos táctiles", () => {
     for (const name of ["3 meses", "6 meses", "12 meses"]) {
       expect(screen.queryByRole("radio", { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("crédito agotado en Qué podemos mejorar: audiencia real (D109)", () => {
+  const run = async (auth: { role: string; is_owner: boolean }) => {
+    authState.value = auth;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ code: "credits_exhausted" }), { status: 403 }));
+    renderOverview();
+    fireEvent.click(screen.getByRole("button", { name: /Buscar mejoras/ }));
+    return waitFor(() => expect(screen.getByText(/Se agotaron los créditos de IA del mes/)).toBeInTheDocument()).then(() => document.body.textContent ?? "");
+  };
+  it("el miembro no ve 'escríbenos'; ve quién gestiona el cupo", async () => {
+    const text = await run({ role: "user", is_owner: false });
+    expect(text).toMatch(/lo gestiona el dueño de la startup/);
+    expect(text).not.toMatch(/escríbenos/);
+  });
+  it("el dueño sí ve cómo ampliar el cupo", async () => {
+    const text = await run({ role: "user", is_owner: true });
+    expect(text).toMatch(/escríbenos a team@cloudvalley\.vc/);
   });
 });
