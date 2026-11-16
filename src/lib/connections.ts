@@ -105,9 +105,10 @@ export async function readConnectionFailure(res: Response): Promise<ConnectionFa
   };
 }
 
-export const FUND_CAP_CAUSE = "Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.";
+// Estas constantes se usan también en Conexiones (aprobar, invitar): cada una debe entenderse sola, fuera de "Tu plan".
+export const FUND_CAP_CAUSE = "Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.";
 export const FUND_PLAN_EXPIRED_CAUSE =
-  "El plan de tu fondo está vencido. Puedes seguir viendo lo ya compartido, pero no conectar nuevas startups. Para renovarlo, escríbenos a team@cloudvalley.vc.";
+  "El plan de tu fondo venció. Tus startups siguen conectadas, pero no puedes conectar startups nuevas. Para renovarlo, escríbenos.";
 export const FUND_PLAN_MISSING_CAUSE = "Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.";
 export const STARTUP_INVITATION_UNAVAILABLE = "Esta invitación ya no está vigente. Pídele al fondo que la reenvíe.";
 export const STARTUP_PENDING_APPROVAL = "Pendiente de aprobación del fondo";

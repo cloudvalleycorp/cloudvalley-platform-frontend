@@ -10,7 +10,7 @@ import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionCard } from "@/components/SectionCard";
 import { ContactAddress } from "@/components/plan/ContactAddress";
-import { HowItWorks, IncludedFeatures, PremiumValueHero, StaysYours } from "@/components/plan/PremiumValue";
+import { IncludedFeatures, PremiumValueHero, StaysYours } from "@/components/plan/PremiumValue";
 import { FundPlanCard } from "@/components/investor/FundPlanCard";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -64,7 +64,7 @@ function PageShell({ subtitle, children }: { subtitle: string; children: ReactNo
 
 function FundPlanContent() {
   return (
-    <PageShell subtitle="Plan de tu fondo, vigencia, cupos de startups conectadas y uso de IA.">
+    <PageShell subtitle="La vigencia de tu plan, tus cupos de startups y tu uso de IA.">
       <FundPlanCard />
     </PageShell>
   );
@@ -85,7 +85,7 @@ function StartupPlanContent() {
         what="el plan"
         status={errorStatus(query.error)}
         onRetry={() => void query.refetch()}
-        forbiddenHint="Solo las personas de una startup pueden ver el plan."
+        forbiddenHint="Solo el equipo de la startup puede ver su plan."
       />
     );
   } else {
@@ -98,7 +98,7 @@ function StartupPlanContent() {
         <SectionCard title={view.title}>
           <p className="max-w-prose text-sm text-foreground">{view.body}</p>
           {view.notice && (
-            <p role="status" className="mt-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+            <p className="mt-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
               {view.notice}
             </p>
           )}
@@ -131,10 +131,12 @@ function StartupPlanContent() {
                         <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Estado</th>
                         <td className="py-2.5 text-foreground">{view.stateLabel}</td>
                       </tr>
-                      <tr className="border-t border-border">
-                        <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Cubierto por</th>
-                        <td className="py-2.5 text-foreground">{view.coveredBy}</td>
-                      </tr>
+                      {view.coveredBy && (
+                        <tr className="border-t border-border">
+                          <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Cubierto por</th>
+                          <td className="py-2.5 text-foreground">{view.coveredBy}</td>
+                        </tr>
+                      )}
                       <tr className="border-t border-border">
                         <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
                         <td className="py-2.5 text-foreground">{view.validity}</td>
@@ -153,56 +155,44 @@ function StartupPlanContent() {
         </SectionCard>
 
         {showHero && (
-          <>
-            <PremiumValueHero />
-            <HowItWorks />
+          <PremiumValueHero>
             <StaysYours />
-          </>
-        )}
-
-        {!view.showRetry && <IncludedFeatures premium={plan.tier === "premium" && plan.state !== "expired"} />}
-
-        {showHero ? (
-          <SectionCard title={PREMIUM_CONTACT_CLOSING.title}>
-            <div className="space-y-4">
-              <p className="max-w-prose text-sm text-foreground">{isOwner ? PREMIUM_CONTACT_CLOSING.owner : PREMIUM_CONTACT_CLOSING.member}</p>
-              {!isOwner && <p className="text-sm text-muted-foreground">{MEMBER_MANAGED_BY_OWNER}</p>}
-              {isOwner && (
-                <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
-                  <Button asChild>
-                    <a
-                      href={planContactMailto(premiumInterestSubject(company_name))}
-                      onClick={() => trackPlanInterest(view.analyticsState, originFromNavState(location.state))}
-                    >
-                      <Mail size={14} aria-hidden="true" /> {PREMIUM_CONTACT_CTA}
-                    </a>
-                  </Button>
-                </div>
-              )}
-              <ContactAddress label={isOwner ? "También puedes escribirnos a" : "Contacto del equipo:"} />
-            </div>
-          </SectionCard>
-        ) : (
-          <SectionCard title="Contacto">
             <div className="space-y-3">
-              {isOwner ? (
-                view.offerContact && (
-                  <Button asChild variant="outline">
-                    <a href={planContactMailto(startupPlanSubject(company_name))}>
-                      <Mail size={14} aria-hidden="true" /> Hablar con el equipo
-                    </a>
-                  </Button>
-                )
-              ) : (
-                <p className="text-sm text-foreground">{MEMBER_MANAGED_BY_OWNER}</p>
+              <p className="max-w-prose text-sm text-foreground">{isOwner ? PREMIUM_CONTACT_CLOSING.owner : PREMIUM_CONTACT_CLOSING.member}</p>
+              {isOwner && (
+                <Button asChild>
+                  <a
+                    href={planContactMailto(premiumInterestSubject(company_name))}
+                    onClick={() => trackPlanInterest(view.analyticsState, originFromNavState(location.state))}
+                  >
+                    <Mail size={14} aria-hidden="true" /> {PREMIUM_CONTACT_CTA}
+                  </a>
+                </Button>
               )}
-              <ContactAddress label="Escríbenos a" />
             </div>
-          </SectionCard>
+          </PremiumValueHero>
         )}
+
+        {!view.showRetry && <IncludedFeatures premium={plan.tier === "premium" && plan.state !== "expired"} owner={isOwner} />}
+
+        <div className="space-y-3">
+          {!showHero &&
+            (isOwner ? (
+              view.offerContact && (
+                <Button asChild variant="outline">
+                  <a href={planContactMailto(startupPlanSubject(company_name))}>
+                    <Mail size={14} aria-hidden="true" /> Hablar con el equipo
+                  </a>
+                </Button>
+              )
+            ) : (
+              <p className="text-sm text-foreground">{MEMBER_MANAGED_BY_OWNER}</p>
+            ))}
+          <ContactAddress label={showHero ? (isOwner ? "También puedes escribirnos a" : "Correo del equipo:") : "Escríbenos a"} />
+        </div>
       </div>
     );
   }
 
-  return <PageShell subtitle="Qué incluye la cuenta de tu startup y hasta cuándo.">{content}</PageShell>;
+  return <PageShell subtitle="Qué incluye el plan de tu startup y hasta cuándo.">{content}</PageShell>;
 }

@@ -29,7 +29,7 @@ export function FundPlanCard() {
         what="el plan de tu fondo"
         status={errorStatus(query.error)}
         onRetry={() => void query.refetch()}
-        forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo."
+        forbiddenHint="Si crees que es un error, pídele acceso al dueño de tu fondo."
       />
     );
   }
@@ -38,22 +38,19 @@ export function FundPlanCard() {
   const subject = `Plan del fondo: ${fund_name?.trim() || "mi fondo"}`;
   return (
     <SectionCard title="Plan de tu fondo">
-      <p className="text-sm text-foreground">{view.stateText}</p>
+      {/* Con una causa (cupo lleno, vencido, sin plan) se muestra la causa y no el estado, para no decir lo mismo dos veces. */}
+      {(!view.cause || fp.state === "expiring") && <p className="text-sm text-foreground">{view.stateText}</p>}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">Plan y cupos de tu fondo</caption>
+          <caption className="sr-only">Vigencia y cupos de tu fondo</caption>
           <tbody>
-            <tr className="border-t border-border">
-              <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Plan</th>
-              <td className="py-2 text-foreground">{view.planLabel}</td>
-            </tr>
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
               <td className="py-2 text-foreground">{view.validity}</td>
             </tr>
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
-              <td className="py-2 text-foreground">{view.slotsText ?? "Sin datos de cupos"}</td>
+              <td className="py-2 text-foreground">{view.slotsText ?? "Sin dato"}</td>
             </tr>
           </tbody>
         </table>
@@ -68,7 +65,7 @@ export function FundPlanCard() {
           {view.cause}
         </p>
       )}
-      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">Los cupos y el plan los gestiona el dueño de tu fondo.</p>}
+      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">El plan y los cupos los gestiona el dueño de tu fondo.</p>}
       {fp.state === "check_failed" && (
         <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>
           Reintentar
@@ -78,11 +75,11 @@ export function FundPlanCard() {
         {fp.can_manage && fp.state !== "check_failed" && (
           <Button asChild>
             <a href={planContactMailto(subject)}>
-              <Mail size={14} aria-hidden="true" /> Comunicarse con CloudValley
+              <Mail size={14} aria-hidden="true" /> Hablar con el equipo
             </a>
           </Button>
         )}
-        <ContactAddress label="Para ampliar o renovar tu plan, escríbenos a" />
+        <ContactAddress label={fp.can_manage ? "Para ampliar cupos o renovar tu plan, escríbenos a" : "Correo del equipo:"} />
       </div>
     </SectionCard>
   );

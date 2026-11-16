@@ -1,10 +1,14 @@
+import type { ReactNode } from "react";
 import { ArrowDown, ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
+  ASSISTANT_EXAMPLE_MEMBER,
+  ASSISTANT_EXAMPLE_OWNER,
   BASIC_FEATURES,
+  BASIC_FEATURES_OWNER_EXTRA,
   COMPARE_ROWS,
-  HOW_IT_WORKS,
+  PREMIUM_FEATURES,
   STAYS_YOURS,
   VALUE_HERO,
 } from "@/lib/planCopy";
@@ -13,7 +17,7 @@ import {
 // Colores solo por tokens (con modo oscuro). Movimiento: fade con transform/opacity, apagado con prefers-reduced-motion.
 
 /** Bloque principal y único destacado: el contraste entre la carga manual y la lectura de planillas con Premium. */
-export function PremiumValueHero() {
+export function PremiumValueHero({ children }: { children?: ReactNode }) {
   return (
     <SectionCard padding="lg" className="border-primary/40 animate-fade-in motion-reduce:animate-none">
       <h2 id="premium-value-title" className="max-w-[32ch] text-xl font-medium tracking-tight text-foreground">
@@ -47,14 +51,15 @@ export function PremiumValueHero() {
       </div>
 
       <SpreadsheetIllustration />
+      {children && <div className="mt-6 space-y-4">{children}</div>}
     </SectionCard>
   );
 }
 
 const SAMPLE_ROWS = [
-  { month: "Ene", sales: "12.400", clients: "41", costs: "9.800" },
-  { month: "Feb", sales: "13.100", clients: "44", costs: "10.200" },
-  { month: "Mar", sales: "13.900", clients: "47", costs: "10.050" },
+  { month: "Ene 2026", sales: "12.400", clients: "41", costs: "9.800" },
+  { month: "Feb 2026", sales: "13.100", clients: "44", costs: "10.200" },
+  { month: "Mar 2026", sales: "13.900", clients: "47", costs: "10.050" },
 ];
 
 const cell = "border border-border px-2.5 py-1.5 text-right";
@@ -81,9 +86,9 @@ function SpreadsheetIllustration() {
               </tr>
               <tr>
                 <th scope="col" className={`${cell} bg-surface text-left font-medium`}>Mes</th>
-                <th scope="col" className={`${cell} ${highlighted} font-medium`}>Ventas</th>
+                <th scope="col" className={`${cell} ${highlighted} font-medium`}>Ventas (USD)</th>
                 <th scope="col" className={`${cell} bg-surface font-medium`}>Clientes</th>
-                <th scope="col" className={`${cell} bg-surface font-medium`}>Gastos</th>
+                <th scope="col" className={`${cell} bg-surface font-medium`}>Gastos (USD)</th>
               </tr>
             </thead>
             <tbody>
@@ -105,30 +110,10 @@ function SpreadsheetIllustration() {
           style={{ animationDelay: "240ms", animationFillMode: "both" }}
         >
           <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Propuesta de la plataforma</p>
-          <p className="mt-0.5 text-sm text-foreground">Columna Ventas en la métrica Ingresos mensuales</p>
+          <p className="mt-0.5 text-sm text-foreground">La columna Ventas va a la métrica Ingresos mensuales</p>
         </div>
       </div>
     </figure>
-  );
-}
-
-export function HowItWorks() {
-  return (
-    <SectionCard title={HOW_IT_WORKS.title} description={HOW_IT_WORKS.description}>
-      <ol role="list" className="grid gap-4 sm:grid-cols-2">
-        {HOW_IT_WORKS.steps.map((step, i) => (
-          <li key={step} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/40 text-xs font-medium tabular-nums text-primary-dark"
-            >
-              {i + 1}
-            </span>
-            <span className="pt-1 text-sm text-foreground">{step}</span>
-          </li>
-        ))}
-      </ol>
-    </SectionCard>
   );
 }
 
@@ -150,18 +135,23 @@ export function StaysYours() {
   );
 }
 
-/** Lo que Basic ya incluye, con la comparación completa plegada. `premium` cambia el título para quien ya tiene Premium. */
-export function IncludedFeatures({ premium = false }: { premium?: boolean }) {
+/**
+ * Lo que incluye el plan, con la comparación completa plegada. Con Premium la lista suma lo de Premium (UX-4) y cambia el título.
+ * `owner` agrega el Asistente que crea métricas y Reportes (solo en la vista de quien gestiona el plan).
+ */
+export function IncludedFeatures({ premium = false, owner = false }: { premium?: boolean; owner?: boolean }) {
+  const features = [...BASIC_FEATURES, ...(owner ? BASIC_FEATURES_OWNER_EXTRA : []), ...(premium ? PREMIUM_FEATURES : [])];
   return (
-    <SectionCard title={premium ? "Qué incluye tu plan" : "Qué queda igual en Basic"}>
+    <SectionCard title={premium ? "Qué incluye tu plan" : "Lo que ya tienes en Basic"}>
       <ul className="grid gap-x-6 gap-y-2 text-sm text-foreground sm:grid-cols-2">
-        {BASIC_FEATURES.map((f) => (
+        {features.map((f) => (
           <li key={f} className="flex items-center gap-2.5">
             <Check size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <span>{f}</span>
           </li>
         ))}
       </ul>
+      <p className="mt-4 max-w-prose text-sm text-muted-foreground">{owner ? ASSISTANT_EXAMPLE_OWNER : ASSISTANT_EXAMPLE_MEMBER}</p>
       <Accordion type="single" collapsible className="mt-4 border-t border-border">
         <AccordionItem value="compare" className="border-b-0">
           <AccordionTrigger className="min-h-11 py-3 text-sm hover:no-underline">Comparar planes</AccordionTrigger>

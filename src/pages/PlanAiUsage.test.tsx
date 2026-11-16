@@ -27,37 +27,37 @@ describe("Tu plan: uso de IA del mes (D99)", () => {
   it("el dueño ve cuánto usó y que se renueva el día 1", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "ok", used: 42, limit: 600, remaining: 558, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 42 de 600 consultas de IA este mes; se renuevan el día 1.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 42 de 600 consultas de IA este mes. Se renuevan el día 1.");
   });
 
   it("quien no es dueño ve solo el estado y la renovación, sin cifras", async () => {
     body = () => ({ plan: plan({ can_manage: false }), ai_credits: { state: "ok", renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
     const line = await screen.findByTestId("ai-usage");
-    expect(line).toHaveTextContent("Quedan consultas de IA este mes; se renuevan el día 1.");
+    expect(line).toHaveTextContent("Quedan consultas de IA este mes. Se renuevan el día 1.");
     expect(line.textContent).not.toMatch(/\d+ de \d+/);
   });
 
   it("agotado: lo dice con la fecha de renovación", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "exhausted", used: 150, limit: 150, remaining: 0, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Se agotaron las consultas de IA de este mes; se renuevan el día 1 (1 de diciembre de 2026).");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Se agotaron las consultas de IA de este mes. Se renuevan el 1 de diciembre de 2026. Si necesitas más, escríbenos.");
   });
 
   it("no configurado y falla de verificación no inventan cifras", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "not_configured", used: 0, limit: null, remaining: null, renews_at: null } });
     const first = renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("El cupo mensual de IA todavía no está configurado.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Tu cupo mensual de IA todavía no está configurado. Escríbenos y lo activamos.");
     first.unmount();
     body = () => ({ plan: plan(), ai_credits: { state: "check_failed", used: null, limit: null, remaining: null, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("No pudimos verificar el uso de IA en este momento.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("No pudimos verificar tu uso de IA en este momento.");
   });
 
   it("si el servidor no manda ai_credits no se muestra la línea", async () => {
     body = () => ({ plan: plan() });
     renderUi(<Plan />);
-    await screen.findByText("Tu plan: Premium");
+    await screen.findByText("Plan Premium");
     expect(screen.queryByTestId("ai-usage")).not.toBeInTheDocument();
   });
 });
@@ -69,7 +69,7 @@ describe("Plan del fondo: uso de IA", () => {
       ai_credits: { state: "ok", used: 10, limit: 100, remaining: 90, renews_at: "2026-12-01T00:00:00+00:00" },
     });
     renderUi(<FundPlanCard />);
-    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 10 de 100 consultas de IA este mes; se renuevan el día 1.");
+    expect(await screen.findByTestId("ai-usage")).toHaveTextContent("Has usado 10 de 100 consultas de IA este mes. Se renuevan el día 1.");
   });
 });
 

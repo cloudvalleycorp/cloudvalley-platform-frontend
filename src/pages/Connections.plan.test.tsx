@@ -67,7 +67,7 @@ describe("Conexiones del fondo: cupo", () => {
     renderIt();
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeEnabled();
     for (const b of screen.getAllByRole("button", { name: /Solicitar conexión/ })) expect(b).toBeEnabled();
-    expect(screen.queryByText(/alcanzó el máximo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Llegaste al máximo/)).not.toBeInTheDocument();
   });
 
   it("sin cupo, Aprobar e invitar quedan deshabilitados y la causa se lee en pantalla, en tú", async () => {
@@ -78,7 +78,7 @@ describe("Conexiones del fondo: cupo", () => {
     await waitFor(() => expect(approve).toBeDisabled());
     expect(screen.getByRole("button", { name: /Solicitar conexión/ })).toBeDisabled();
     const cause = screen.getByRole("status");
-    expect(cause).toHaveTextContent("Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.");
+    expect(cause).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.");
     expect(approve).toHaveAttribute("aria-describedby", cause.id);
   });
 
@@ -86,7 +86,7 @@ describe("Conexiones del fondo: cupo", () => {
     fundPlan = { fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) };
     asFund();
     renderIt();
-    expect(await screen.findByText(/El plan de tu fondo está vencido\. Puedes seguir viendo lo ya compartido/)).toBeInTheDocument();
+    expect(await screen.findByText(/El plan de tu fondo venció\. Tus startups siguen conectadas, pero no puedes conectar startups nuevas\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
   });
 
@@ -112,7 +112,7 @@ describe("Conexiones del fondo: cupo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Aprobar" }));
     fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Aprobar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0][0]).toBe("Tu fondo alcanzó el máximo de startups conectadas que permite el plan. Escríbenos para ampliarlo.");
+    expect(toast.error.mock.calls[0][0]).toBe("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 

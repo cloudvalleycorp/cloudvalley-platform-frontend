@@ -78,19 +78,21 @@ export type AiCreditsView = {
   renews_at?: string | null;
 };
 
-/** Línea de uso del mes. El dueño ve las cifras; quien no es dueño solo ve el estado y la renovación. */
+/** Línea de uso del mes. El dueño ve las cifras y la salida; quien no es dueño, solo el estado y la renovación. */
 export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
   const renews = formatPlanDate(c.renews_at ?? null);
   switch (c.state) {
     case "ok":
       return showNumbers && typeof c.used === "number" && typeof c.limit === "number"
-        ? `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes; se renuevan el día 1.`
-        : "Quedan consultas de IA este mes; se renuevan el día 1.";
+        ? `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes. Se renuevan el día 1.`
+        : "Quedan consultas de IA este mes. Se renuevan el día 1.";
     case "exhausted":
-      return `Se agotaron las consultas de IA de este mes; se renuevan el día 1${renews ? ` (${renews})` : ""}.`;
+      return `Se agotaron las consultas de IA de este mes. Se renuevan el ${renews ?? "día 1"}.${showNumbers ? " Si necesitas más, escríbenos." : ""}`;
     case "not_configured":
-      return "El cupo mensual de IA todavía no está configurado.";
+      return showNumbers
+        ? "Tu cupo mensual de IA todavía no está configurado. Escríbenos y lo activamos."
+        : "Tu cupo mensual de IA todavía no está configurado.";
     default:
-      return "No pudimos verificar el uso de IA en este momento.";
+      return "No pudimos verificar tu uso de IA en este momento.";
   }
 }

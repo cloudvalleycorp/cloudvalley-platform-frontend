@@ -8,34 +8,35 @@ export type FundPlanView = {
   stateText: string;
   /** Por qué el fondo no puede conectar o invitar ahora; null si puede (o si no se pudo verificar). */
   cause: string | null;
-  /** "Cupos: 3 de 10, 2 reservados por invitaciones" o null si no hay números para mostrar. */
+  /** "3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 cupos libres." o null si no hay números para mostrar. */
   slotsText: string | null;
   validity: string;
-  planLabel: string;
 };
 
+// Plan del fondo: sin etiqueta Basic/Premium (DO-3). Solo vigencia, cupos y uso de IA.
 export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   const until = formatPlanDate(fp.plan_valid_until);
-  const planLabel = fp.plan === "premium" ? "Premium" : fp.plan === "basic" ? "Basic" : "—";
   const hasNumbers = fp.state !== "not_configured" && fp.state !== "check_failed" && typeof fp.connection_cap === "number";
   const reserved = fp.reserved_invites_count ?? 0;
-  const slotsText = hasNumbers
-    ? `Cupos: ${fp.connected_count ?? 0} de ${fp.connection_cap}, ${reserved} reservado${reserved === 1 ? "" : "s"} por invitaciones`
-    : null;
+  const free = typeof fp.available === "number" ? fp.available : null;
+  let slotsText: string | null = null;
+  if (hasNumbers) {
+    slotsText = `${fp.connected_count ?? 0} de ${fp.connection_cap} conectadas, ${reserved} reservada${reserved === 1 ? "" : "s"} por invitaciones.`;
+    if (free !== null && free > 0) slotsText += free === 1 ? " Te queda 1 cupo libre." : ` Te quedan ${free} cupos libres.`;
+  }
 
   if (fp.state === "not_configured") {
-    return { stateText: "Tu fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "—", planLabel: "—" };
+    return { stateText: "Tu fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "Sin dato" };
   }
   if (fp.state === "check_failed") {
-    return { stateText: "No pudimos verificar el plan de tu fondo ahora. Inténtalo de nuevo en un momento.", cause: null, slotsText: null, validity: "—", planLabel: "—" };
+    return { stateText: "No pudimos verificar el plan de tu fondo. Vuelve a intentarlo en unos segundos.", cause: null, slotsText: null, validity: "Sin dato" };
   }
   if (fp.state === "expired") {
     return {
-      stateText: "El plan de tu fondo está vencido.",
+      stateText: until ? `Tu plan venció el ${until}.` : "Tu plan venció.",
       cause: FUND_PLAN_EXPIRED_CAUSE,
       slotsText,
       validity: until ? `Venció el ${until}` : "Venció",
-      planLabel,
     };
   }
   const full = typeof fp.available === "number" ? fp.available <= 0 : typeof fp.connection_cap === "number" && (fp.occupied ?? 0) >= fp.connection_cap;
@@ -43,12 +44,11 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   return {
     stateText:
       fp.state === "expiring" && until
-        ? `El plan de tu fondo vence el ${until}. Después no podrás conectar nuevas startups; lo ya compartido seguirá visible en solo lectura.`
+        ? `Tu plan vence el ${until}. Después no podrás conectar startups nuevas; las que ya tienes siguen conectadas y sigues viendo lo que te comparten.`
         : "Tu plan está vigente.",
     cause: full ? FUND_CAP_CAUSE : null,
     slotsText,
     validity,
-    planLabel,
   };
 }
 

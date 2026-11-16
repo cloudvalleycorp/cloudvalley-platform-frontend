@@ -24,7 +24,7 @@ export function PremiumLockedNotice({ className }: { className?: string }) {
               state={PREMIUM_NOTICE_NAV_STATE}
               className="inline-flex min-h-11 items-center text-primary-dark underline underline-offset-4 sm:min-h-0"
             >
-              Ver Tu plan
+              Ver tu plan
             </Link>
           </>
         )}

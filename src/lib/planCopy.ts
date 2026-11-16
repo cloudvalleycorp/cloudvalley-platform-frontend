@@ -6,13 +6,19 @@ import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 // Premium se describe como función existente, en presente simple. El cobro y la activación se hacen fuera de la plataforma:
 // el único camino es hablar con el equipo por correo. Sin compromisos comerciales (costo, plazos) que no tengan decisión.
 // Todo el estado sale del objeto `plan` que devuelve el servidor: nada se deduce en el cliente.
+// Revisión de permisos en curso: estos textos NO dicen quién puede subir planillas (dueño o también miembros) ni prometen
+// "los mismos permisos" para el miembro. Tampoco dicen nada sobre entrenamiento de modelos ni cifras de cupos de IA.
+// Fuente: docs/despliegue/mvp-tu-plan-descripciones.md (secciones 6, 12.4 y 12.5).
 
-export const INCLUDED_IN_BASIC = "Incluye Data Room, Reporting, Roadmap, Asistente y carga manual.";
+export const INCLUDED_IN_BASIC = "Tu startup tiene todo lo necesario para cargar datos a mano, armar Reportes y usar el Asistente.";
+export const INCLUDED_IN_BASIC_MEMBER = "Tu startup puede cargar datos a mano, armar Reportes y usar el Asistente para consultar los datos.";
 export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de tu startup.";
-export const CHECK_FAILED_TEXT = "No pudimos verificar el plan en este momento. Puedes volver a intentarlo en unos segundos.";
-const KEEPS_READING = "Después puedes seguir viendo y exportando todo lo cargado; solo se pausa la carga nueva con IA.";
+export const CHECK_FAILED_TEXT = "No pudimos verificar tu plan en este momento. Tus datos no cambian. Vuelve a intentarlo en unos segundos.";
+const KEEPS_READING =
+  "Si no se renueva, tu startup pasa a Basic: conservas todo lo cargado y tus Reportes, y ya no puedes subir ni actualizar planillas.";
 const PREMIUM_INCLUDES =
-  "Incluye todo lo de Basic, la lectura de planillas y archivos con IA y el Asistente que opera por ti.";
+  "Además de todo lo de Basic, subes tus planillas, la plataforma te propone dónde va cada dato y tienes más consultas de IA al mes.";
+const PREMIUM_INCLUDES_MEMBER = "Además de todo lo de Basic, tu startup puede subir planillas y tiene más consultas de IA al mes.";
 
 export const PREMIUM_CONTACT_CTA = "Hablar con el equipo sobre Premium";
 
@@ -20,39 +26,25 @@ const MAX_MB = Math.round(DEFAULT_MAX_UPLOAD_BYTES / (1024 * 1024));
 
 /** Bloque principal: el contraste entre la carga manual y la lectura de planillas con Premium. */
 export const VALUE_HERO = {
-  title: "De cargar a mano a que la plataforma lea tu planilla",
-  lead: "Así funciona la lectura de planillas con Premium, frente a la carga manual de hoy.",
+  title: "Sube tu planilla en lugar de copiar números",
+  lead: "Con Premium, la plataforma lee la planilla que ya usas y te propone dónde va cada dato. Tú revisas, corriges lo que haga falta y confirmas: solo entonces se guardan los datos.",
   todayTitle: "Hoy, con carga manual",
-  today: [
-    "Cargas cada dato a mano, período por período.",
-    "Copias los números desde tu planilla a la plataforma.",
-    "Eliges y creas cada métrica por separado.",
-  ],
+  today: ["Copias cada número de tu planilla, métrica por métrica y mes por mes.", "Cada mes repites la misma carga."],
   premiumTitle: "Con Premium",
   premium: [
-    "Sube la planilla que ya usas, en lugar de cargar cada período.",
-    "La plataforma propone a qué métrica va cada dato.",
-    "Tus números salen de las celdas de tu archivo; la IA no los calcula.",
-    "El Asistente opera por ti: crea métricas, reportes y tareas, con los mismos permisos que tú.",
-  ],
-} as const;
-
-export const HOW_IT_WORKS = {
-  title: "Cómo funciona, con un ejemplo",
-  description: "Flujo de la lectura de planillas con Premium.",
-  steps: [
-    `Subes la planilla en formato .xlsx o .csv, de hasta ${MAX_MB} MB.`,
-    "La plataforma la lee y propone a qué métrica va cada dato.",
-    "Revisas cada propuesta y puedes corregirla.",
-    "Confirmas, y recién entonces se guardan los datos.",
+    `Subes el archivo .xlsx, .xls o .csv que ya usas, de hasta ${MAX_MB} MB, o conectas tu Google Sheets.`,
+    "Los números salen de las celdas de tu archivo: la IA ordena los datos, no los calcula.",
+    "Tienes más consultas de IA al mes para el Asistente y para leer planillas.",
+    "Si una carga no era la correcta, la deshaces.",
   ],
 } as const;
 
 export const STAYS_YOURS = {
-  title: "Qué sigue siendo tuyo",
+  title: "Si cambias de plan",
   items: [
-    "La carga manual sigue disponible siempre, con o sin Premium.",
-    "Si Premium se pausa, conservas todo lo cargado y puedes exportarlo.",
+    "La carga manual está en los dos planes.",
+    "Si Premium termina, conservas todo lo cargado y tus Reportes.",
+    "Los fondos conectados ven lo que compartes con ellos, con Basic o con Premium.",
   ],
 } as const;
 
@@ -61,31 +53,39 @@ export const BASIC_FEATURES = [
   "Data Room",
   "Reporting",
   "Roadmap",
-  "Asistente",
-  "Explicar métricas",
-  "Responder preguntas sobre tus datos",
-  "Generar fórmulas",
   "Carga manual",
+  "Asistente que responde sobre tus datos y genera fórmulas",
 ] as const;
+/** Se suma solo en la vista de quien gestiona el plan. */
+export const BASIC_FEATURES_OWNER_EXTRA = ["Asistente que crea métricas y Reportes cuando lo confirmas"] as const;
+/** Lo que se suma con Premium. Sin decir quién sube las planillas. */
+export const PREMIUM_FEATURES = [
+  "Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets",
+  "Propuesta de a qué métrica va cada dato",
+  "Más consultas de IA al mes",
+] as const;
+
+export const ASSISTANT_EXAMPLE_OWNER =
+  'Prueba pedirle al Asistente: "Arma un Reporte de este mes con mis métricas principales". Te muestra la propuesta y lo crea cuando confirmas.';
+export const ASSISTANT_EXAMPLE_MEMBER = 'Prueba preguntarle al Asistente: "¿Qué cambió en mis métricas frente al mes pasado?"';
 
 export type PlanFeatureRow = { name: string; basic: string; premium: string };
 
 /** Tabla "Comparar planes". */
 export const COMPARE_ROWS: PlanFeatureRow[] = [
-  { name: "Data Room", basic: "Incluido", premium: "Incluido" },
-  { name: "Reporting", basic: "Incluido", premium: "Incluido" },
-  { name: "Roadmap", basic: "Incluido", premium: "Incluido" },
-  { name: "Asistente", basic: "Incluido", premium: "Incluido" },
-  { name: "Generar fórmulas", basic: "Incluido", premium: "Incluido" },
+  { name: "Data Room, Reporting y Roadmap", basic: "Incluido", premium: "Incluido" },
   { name: "Carga manual", basic: "Incluido", premium: "Incluido" },
-  { name: "Lectura de planillas y archivos con IA", basic: "No incluido", premium: "Incluido" },
-  { name: "Asistente que opera por ti", basic: "No incluido", premium: "Incluido" },
+  { name: "Asistente: responde, explica y genera fórmulas", basic: "Incluido", premium: "Incluido" },
+  { name: "Asistente: crea métricas y Reportes cuando lo confirmas", basic: "Incluido", premium: "Incluido" },
+  { name: "Consultas de IA al mes", basic: "Cupo mensual", premium: "Cupo mensual mayor" },
+  { name: "Subir planillas .xlsx, .xls y .csv", basic: "No incluido", premium: "Incluido" },
+  { name: "Propuesta de a qué métrica va cada dato", basic: "No incluido", premium: "Incluido" },
+  { name: "Conectar Google Sheets", basic: "No incluido", premium: "Incluido" },
 ];
 
 export const PREMIUM_CONTACT_CLOSING = {
-  title: "Hablar con el equipo",
-  owner: "Para conocer Premium y cómo incorporarlo, escríbenos.",
-  member: "Para conocer Premium y cómo incorporarlo, el dueño de tu startup puede escribirle al equipo.",
+  owner: "Escríbenos para conocer Premium y cómo activarlo para tu startup.",
+  member: "El plan lo gestiona el dueño de tu startup. Si te interesa Premium, coméntaselo.",
 } as const;
 
 export type StartupPlanView = {
@@ -94,6 +94,7 @@ export type StartupPlanView = {
   /** Aviso previo (state=expiring). Hechos y fecha, sin urgencia. */
   notice: string | null;
   stateLabel: string;
+  /** Vacío = no se muestra la fila "Cubierto por" (Basic sin pagador). */
   coveredBy: string;
   validity: string;
   /** Bloque de valor de Premium: no se muestra si ya es Premium ni si no se pudo verificar. */
@@ -109,22 +110,25 @@ function payerLabel(plan: MyPlan): string {
   if (plan.payer === "fund") return plan.payer_fund_name?.trim() || "Un fondo";
   if (plan.payer === "startup") return "Tu startup";
   if (plan.payer === "granted") return "Acceso liberado";
-  return "Ninguno";
+  return "";
 }
 
 export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   const until = formatPlanDate(plan.valid_until);
+  const owner = plan.can_manage;
   const fundName = plan.payer_fund_name?.trim() || "Tu fondo";
   const coveredBy = payerLabel(plan);
+  const bodyBasic = owner ? INCLUDED_IN_BASIC : INCLUDED_IN_BASIC_MEMBER;
+  const premiumInc = owner ? PREMIUM_INCLUDES : PREMIUM_INCLUDES_MEMBER;
 
   if (plan.state === "check_failed") {
     return {
-      title: "Tu plan",
+      title: "Plan sin verificar",
       body: CHECK_FAILED_TEXT,
       notice: null,
       stateLabel: "Sin verificar",
-      coveredBy: "—",
-      validity: "—",
+      coveredBy: "Sin dato",
+      validity: "Sin dato",
       showPremiumBlock: false,
       showRetry: true,
       offerContact: false,
@@ -133,13 +137,16 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   }
 
   if (plan.state === "expired") {
+    // El servidor devuelve `expired` mientras haya un Premium vencido y gane Basic: Basic en sí no está vencido.
+    const premiumEnded = until ? `Tu Premium venció el ${until}.` : "Tu Premium venció.";
+    const byFund = plan.payer === "fund";
     return {
-      title: "Tu plan: Basic",
-      body: `${until ? `El Premium venció el ${until}.` : "El Premium venció."} Puedes seguir viendo y exportando todo lo cargado.`,
+      title: "Plan Basic",
+      body: `${premiumEnded} Conservas todo lo cargado y tus Reportes. ${byFund ? `${fundName} cubre el plan Basic de tu startup.` : bodyBasic}`,
       notice: null,
-      stateLabel: "Vencido",
-      coveredBy: "Ninguno",
-      validity: until ? `Venció el ${until}` : "Venció",
+      stateLabel: "Vigente",
+      coveredBy,
+      validity: byFund ? "Sin dato" : "Sin vencimiento",
       showPremiumBlock: true,
       showRetry: false,
       offerContact: true,
@@ -152,22 +159,23 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
 
   if (plan.tier === "premium") {
     const granted = plan.payer === "granted";
+    const byFund = plan.payer === "fund";
     let body: string;
     if (granted) {
-      body = until ? `Acceso liberado hasta el ${until}. ${PREMIUM_INCLUDES}` : `Acceso liberado. ${PREMIUM_INCLUDES}`;
-    } else if (plan.payer === "fund") {
-      body = `Premium incluido por ${fundName}. ${PREMIUM_INCLUDES} Este beneficio se mantiene mientras la conexión con ${fundName} esté activa.`;
-      if (until) body += ` Vigente hasta el ${until}.`;
+      body = `${until ? `Tienes Premium con acceso liberado hasta el ${until}.` : "Tienes Premium con acceso liberado."} ${premiumInc}`;
+    } else if (byFund) {
+      body = `${fundName} cubre tu Premium mientras tu startup siga conectada con ${fundName}. ${premiumInc}`;
     } else {
-      body = `Premium contratado por tu startup. ${PREMIUM_INCLUDES}`;
-      if (until) body += ` Vigente hasta el ${until}.`;
+      body = `Premium contratado por tu startup. ${premiumInc}`;
     }
     let notice: string | null = null;
     if (plan.state === "expiring" && until) {
-      notice = granted ? `El acceso liberado vence el ${until}. ${KEEPS_READING}` : `El Premium vence el ${until}. ${KEEPS_READING}`;
+      if (granted) notice = `Tu acceso liberado vence el ${until}. ${KEEPS_READING}${owner ? " Si quieres seguir con Premium, escríbenos." : ""}`;
+      else if (byFund) notice = `La cobertura de ${fundName} vence el ${until}. ${KEEPS_READING}`;
+      else notice = `Tu Premium vence el ${until}. ${KEEPS_READING}`;
     }
     return {
-      title: granted ? "Tu plan: Premium (acceso liberado)" : "Tu plan: Premium",
+      title: granted ? "Plan Premium (acceso liberado)" : "Plan Premium",
       body,
       notice,
       stateLabel,
@@ -180,13 +188,15 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
     };
   }
 
+  // Basic: si vence la cobertura de Basic de un fondo no se pierde nada, así que no se marca "Por vencer" (UX-7).
+  const byFund = plan.payer === "fund";
   return {
-    title: "Tu plan: Basic",
-    body: plan.payer === "fund" ? `${fundName} cubre el plan Basic de tu startup. ${INCLUDED_IN_BASIC}` : INCLUDED_IN_BASIC,
+    title: "Plan Basic",
+    body: byFund ? `${fundName} cubre el plan Basic de tu startup. ${bodyBasic}` : bodyBasic,
     notice: null,
-    stateLabel,
+    stateLabel: "Vigente",
     coveredBy,
-    validity,
+    validity: byFund && plan.state === "expiring" && until ? `Cubierto por ${fundName} hasta el ${until}` : validity,
     showPremiumBlock: true,
     showRetry: false,
     offerContact: true,
