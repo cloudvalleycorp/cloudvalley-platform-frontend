@@ -18,7 +18,7 @@ import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { redirectToLogin, safeInternalPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { SUPPORTED_CURRENCIES } from "@/lib/financialData";
+import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import type { NumberFormat } from "@/lib/companySettings";
 import { FORMAT_PREVIEW, suggestCurrency, suggestNumberFormat, suggestTimezone } from "@/lib/onboardingRegion";
 import { markOnboardingSkipped } from "@/lib/onboardingState";
@@ -414,14 +414,13 @@ export function OwnerOnboarding() {
                     : "Se propone al cargar valores de dinero. Podés elegir otra en cada valor."
                 }
               >
-                <select id="ob-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={cn(SELECT_CLASS, "sm:w-48")}>
-                  <option value="">Elegí una moneda</option>
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                <CurrencyCombobox
+                  id="ob-currency"
+                  label="Moneda base"
+                  value={currency || null}
+                  suggested={currencySuggestion}
+                  onChange={setCurrency}
+                />
               </FormField>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}

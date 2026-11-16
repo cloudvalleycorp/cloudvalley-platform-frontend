@@ -10,7 +10,8 @@ import { FormField } from "@/components/FormField";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
 import type { NumberFormat } from "@/lib/companySettings";
-import { SUPPORTED_CURRENCIES } from "@/lib/financialData";
+import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
+import { suggestCurrency } from "@/lib/currencies";
 
 const FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: "es", label: "Punto para miles y coma para decimales", example: "1.234,56" },
@@ -75,6 +76,8 @@ export function RegionalSettingsSection() {
   }, [settings]);
 
   const suggested = useMemo(browserTimezone, []);
+  // Sugerencia de moneda por el huso elegido (o la región del navegador si no hay huso); solo se ofrece primero.
+  const currencySuggestion = useMemo(() => suggestCurrency({ timezone }), [timezone]);
   const zones = useMemo(() => timezoneList([suggested, settings?.timezone ?? null, timezone]), [suggested, settings?.timezone, timezone]);
 
   const patch = useMemo(() => {
@@ -193,20 +196,14 @@ export function RegionalSettingsSection() {
           htmlFor="company-base-currency"
           helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Podés elegir otra en cada valor." : "Todavía no elegiste una moneda base."}
         >
-          <select
+          <CurrencyCombobox
             id="company-base-currency"
-            value={baseCurrency ?? ""}
+            label="Moneda base"
+            value={baseCurrency}
+            suggested={currencySuggestion}
+            onChange={setBaseCurrency}
             disabled={disabled}
-            onChange={(e) => setBaseCurrency(e.target.value || null)}
-            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-48"
-          >
-            <option value="">Sin elegir</option>
-            {SUPPORTED_CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          />
         </FormField>
 
         {saveError && <ErrorNote>{saveError}</ErrorNote>}

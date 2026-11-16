@@ -103,9 +103,7 @@ export type SubmitFinancialRecordResponse = {
   warnings?: { field: string; reason: string }[];
 };
 
-// Monedas que acepta el servidor (submit-record).
-export const SUPPORTED_CURRENCIES = ["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"] as const;
-export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
+// Las monedas que se ofrecen salen de Intl (src/lib/currencies.ts); el servidor valida contra ISO 4217 (submit-record).
 
 export { loginUrlWithNext } from "@/lib/navigation";
 import { loginUrlWithNext } from "@/lib/navigation";

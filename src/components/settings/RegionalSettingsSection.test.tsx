@@ -199,6 +199,51 @@ describe("RegionalSettingsSection", () => {
     expect(alert.textContent).not.toMatch(/boom|upstream/);
   });
 
+  it("la moneda base es un buscador ISO con etiqueta arriba, sin desplegable nativo, y guarda una moneda fuera de la lista vieja", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockResolvedValue({ configured: true, number_format: null, timezone: null, base_currency: "JPY" });
+    const { container } = renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    expect(container.querySelector("select")).toBeNull();
+    expect(screen.queryByText("Sin elegir")).not.toBeInTheDocument();
+    const box = screen.getByLabelText("Moneda base");
+    expect(box).toHaveAttribute("role", "combobox");
+    expect(box).toHaveAccessibleName("Moneda base: sin elegir");
+    expect(box.className).toContain("w-full"); // mismo ancho que el huso horario
+    fireEvent.click(box);
+    fireEvent.change(screen.getByPlaceholderText("Buscar por nombre o código"), { target: { value: "yen" } });
+    fireEvent.click(await screen.findByRole("option", { name: /\(JPY\)$/ }));
+    expect(screen.getByLabelText("Moneda base")).toHaveAccessibleName(/\(JPY\)$/);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith("c1", { base_currency: "JPY" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Configuración guardada."));
+  });
+
+  it("un 400 de la moneda base muestra el mensaje del servidor y no dice que se guardó", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockRejectedValue(new CompanySettingsError("La moneda base no es válida.", 400, "base_currency"));
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByLabelText("Moneda base"));
+    fireEvent.change(screen.getByPlaceholderText("Buscar por nombre o código"), { target: { value: "KWD" } });
+    fireEvent.click(await screen.findByRole("option", { name: /\(KWD\)$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La moneda base no es válida.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("con un huso de un solo país sugiere su moneda primero, sin elegirla sola", async () => {
+    api.get.mockResolvedValue({ ...unconfigured, timezone: "America/Argentina/Buenos_Aires" });
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    const box = screen.getByLabelText("Moneda base");
+    expect(box).toHaveAccessibleName("Moneda base: sin elegir");
+    fireEvent.click(box);
+    const group = await screen.findByRole("group", { name: "Sugerida por la región" });
+    expect(within(group).getByRole("option")).toHaveTextContent(/\(ARS\)$/);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
   it("400 muestra el mensaje del campo", async () => {
     api.get.mockResolvedValue(unconfigured);
     api.save.mockRejectedValue(new CompanySettingsError("El huso horario no es válido.", 400, "timezone"));

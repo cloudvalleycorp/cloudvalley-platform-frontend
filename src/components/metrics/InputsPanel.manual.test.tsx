@@ -36,6 +36,20 @@ function setup(over: Partial<React.ComponentProps<typeof InputsPanel>> = {}) {
 const open = () => fireEvent.click(screen.getByRole("button", { name: /Cargar CAC/ }));
 const type = (v: string) => fireEvent.change(screen.getByLabelText("CAC"), { target: { value: v } });
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+const currencyBox = (name = "CAC") => screen.queryByRole("combobox", { name: new RegExp(`^Moneda de ${name}:`) });
+const pickCurrency = (code: string, name = "CAC") => {
+  fireEvent.click(currencyBox(name)!);
+  // Por texto y no por rol: el nombre accesible de ~160 opciones hace lento a getByRole.
+  fireEvent.click(screen.getAllByText(new RegExp(`\\(${code}\\)$`)).find((el) => el.closest("[role=option]"))!);
+};
+
+globalThis.ResizeObserver =
+  globalThis.ResizeObserver ??
+  (class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver);
 
 describe("InputsPanel: carga manual con moneda y sin dato", () => {
   it("un faltante dice Sin dato con la acción Cargar valor visible, nunca 0 ni un guion", () => {
@@ -55,19 +69,37 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     expect(screen.getByText(/1\.234,56/)).toBeTruthy();
   });
 
-  it("la moneda es un selector de las monedas soportadas, con la moneda base precargada (D65)", () => {
+  it("la moneda es un buscador de todas las monedas ISO, con la moneda base precargada (D65)", () => {
     setup();
     open();
-    const sel = screen.getByLabelText("Moneda de CAC") as HTMLSelectElement;
-    expect(sel.value).toBe("USD");
-    const codes = Array.from(sel.options).map((o) => o.value).filter(Boolean);
-    expect(codes).toEqual(["USD", "ARS", "EUR", "BRL", "CLP", "UYU", "MXN", "COP", "PEN", "GBP", "CAD", "BOB", "PYG"]);
+    const box = currencyBox()!;
+    expect(box).toHaveAccessibleName(/\(USD\)$/);
+    fireEvent.click(box);
+    const options = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+    expect(options.length).toBeGreaterThan(100);
+    expect(options[0]).toMatch(/\(USD\)$/); // la base va primero
+    expect(options.some((o) => /\(JPY\)$/.test(o))).toBe(true); // fuera de la lista vieja de 13
+    expect(options.some((o) => /\(XAU\)$/.test(o))).toBe(false); // metales y fondos excluidos
+  });
+
+  it("primero la moneda base y las ya usadas por la empresa, después el resto; la moneda puede ser otra", async () => {
+    const p = setup({ baseCurrency: "ARS", currencies: { otra: "EUR" }, valuesByCurrency: { mix: { BRL: 1, none: 2 } } });
+    open();
+    fireEvent.click(currencyBox()!);
+    const pinned = screen.getByRole("group", { name: "Moneda base y monedas ya usadas" });
+    const codes = Array.from(pinned.querySelectorAll("[role=option]")).map((o) => o.textContent?.match(/\((\w{3})\)$/)?.[1]);
+    expect(codes).toEqual(["ARS", "EUR", "BRL"]);
+    fireEvent.change(screen.getByPlaceholderText("Buscar por nombre o código"), { target: { value: "yen" } });
+    fireEvent.click(screen.getByRole("option", { name: /\(JPY\)$/ }));
+    type("1.234");
+    save();
+    await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "1.234", "JPY", "2026-01"));
   });
 
   it("guarda el monto como texto tal cual con la moneda, y solo con Enter o Guardar", async () => {
     const p = setup();
     open();
-    fireEvent.change(screen.getByLabelText("Moneda de CAC"), { target: { value: "USD" } });
+    pickCurrency("USD");
     type("1.234,56");
     fireEvent.blur(screen.getByLabelText("CAC"));
     expect(p.onSubmit).not.toHaveBeenCalled();
@@ -105,7 +137,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     save();
     expect(await screen.findByText("Elegí la moneda de este valor")).toBeTruthy();
     expect(p.onSubmit).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Moneda de CAC"), { target: { value: "ARS" } });
+    pickCurrency("ARS");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "500", "ARS", "2026-01"));
   });
@@ -114,7 +146,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     const churn = { ...cac, id: "churn", name: "Churn", input_key: "churn", value_type: "percentage" } as unknown as MetricDef;
     const p = setup({ inputs: [churn], baseCurrency: null });
     fireEvent.click(screen.getByRole("button", { name: /Cargar Churn/ }));
-    expect(screen.queryByLabelText("Moneda de Churn")).toBeNull();
+    expect(currencyBox("Churn")).toBeNull();
     fireEvent.change(screen.getByLabelText("Churn"), { target: { value: "5" } });
     save();
     await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("churn", "5", null, "2026-01"));
@@ -278,13 +310,13 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     const onSubmit = vi.fn<Submit>().mockResolvedValue({ status: "exists", recordId: "r9", existingValue: 100 });
     setup({ onSubmit, currencies: { cac: "ARS" } });
     open();
-    fireEvent.change(screen.getByLabelText("Moneda de CAC"), { target: { value: "USD" } });
+    pickCurrency("USD");
     type("1.234,5");
     save();
     fireEvent.click(await screen.findByRole("button", { name: "Corregirlo" }));
     expect((screen.getByLabelText("CAC") as HTMLInputElement).value).toBe("1.234,5");
     expect(screen.getByText("ARS")).toBeTruthy();
-    expect(screen.queryByLabelText("Moneda de CAC")).toBeNull();
+    expect(currencyBox()).toBeNull();
   });
 
   it("value_exists: un miembro que no es dueño ve el motivo y no puede corregir", async () => {

@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { sourceLabel, type MetricDef, type InputsMap } from "@/lib/metrics";
-import { SUPPORTED_CURRENCIES, CURRENCY_REQUIRED_MESSAGE, type SubmitTextOutcome } from "@/lib/financialData";
+import { CURRENCY_REQUIRED_MESSAGE, type SubmitTextOutcome } from "@/lib/financialData";
+import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
@@ -171,6 +172,12 @@ export function InputsPanel({
   })();
   const setHistory = (t: HistoryTarget | null) => setHistorialParam(t ? t.recordId : "", t ? undefined : { replace: true });
   // Regla 9: un valor que no existe (enlace viejo o valor eliminado) se avisa y se limpia de la URL.
+  // Moneda de cada valor (puede no ser la base): primero la base y las que la empresa ya usó en el período, después el buscador.
+  const usedCurrencies = [
+    baseCurrency,
+    ...Object.values(currencies ?? {}),
+    ...Object.values(valuesByCurrency ?? {}).flatMap((byCur) => Object.keys(byCur).filter((c) => c !== NONE)),
+  ];
   const hasRecords = Object.keys(recordIds ?? {}).length > 0 || Object.keys(recordIdsByCurrency ?? {}).length > 0;
   useEffect(() => {
     if (historialParam && !history && hasRecords) {
@@ -389,20 +396,15 @@ export function InputsPanel({
                   >
                     <div className="flex w-full flex-wrap items-center gap-2 sm:justify-end">
                       {isMoney && edit.mode === "new" && (
-                        <select
-                          aria-label={`Moneda de ${m.name}`}
-                          value={edit.currency ?? ""}
+                        <CurrencyCombobox
+                          label={`Moneda de ${m.name}`}
+                          value={edit.currency}
                           disabled={busy}
-                          onChange={(e) => setEdit({ ...edit, currency: e.target.value || null })}
-                          className="h-11 rounded-lg border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <option value="">Elegí la moneda</option>
-                          {SUPPORTED_CURRENCIES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
+                          pinned={usedCurrencies}
+                          placeholder="Elegir la moneda"
+                          onChange={(code) => setEdit({ ...edit, currency: code })}
+                          className="sm:w-56"
+                        />
                       )}
                       {isMoney && edit.mode === "correct" && (
                         <span className="text-sm text-muted-foreground">{edit.currency ?? "Sin moneda"}</span>

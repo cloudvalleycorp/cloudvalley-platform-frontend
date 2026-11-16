@@ -98,7 +98,7 @@ describe("OwnerOnboarding", () => {
   it("sin moneda inequívoca no prefija ninguna", () => {
     mockZone("America/Panama");
     renderAt("/onboarding?paso=2");
-    expect((screen.getByLabelText("Moneda base") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName("Moneda base: sin elegir");
   });
 
   it("un error al guardar se muestra y deja reintentar", async () => {
