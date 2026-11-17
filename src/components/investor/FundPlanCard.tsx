@@ -44,6 +44,12 @@ export function FundPlanCard() {
         <table className="w-full text-sm">
           <caption className="sr-only">Vigencia y cupos de tu fondo</caption>
           <tbody>
+            {view.planLabel && (
+              <tr className="border-t border-border">
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Plan</th>
+                <td className="py-2 text-foreground">{view.planLabel}</td>
+              </tr>
+            )}
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
               <td className="py-2 text-foreground">{view.validity}</td>

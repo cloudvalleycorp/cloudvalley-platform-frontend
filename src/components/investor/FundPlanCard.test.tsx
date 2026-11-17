@@ -36,6 +36,33 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
+  it("muestra la etiqueta Basic o Premium al dueño y a los miembros del fondo", async () => {
+    for (const [plan, can_manage] of [["basic", true], ["premium", true], ["basic", false], ["premium", false]] as const) {
+      response = () => json({ fund_plan: fp({ plan, can_manage }) });
+      const { unmount } = renderIt();
+      const label = plan === "basic" ? "Basic" : "Premium";
+      await screen.findByText("Tu plan está vigente.");
+      expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent(label);
+      unmount();
+    }
+  });
+
+  it("no muestra precios junto a la etiqueta del plan", async () => {
+    response = () => json({ fund_plan: fp({ plan: "premium" }) });
+    renderIt();
+    await screen.findByText("Tu plan está vigente.");
+    expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent("Premium");
+    expect(document.body.textContent).not.toMatch(/\$|USD|precio|mensual|al mes/i);
+  });
+
+  it("tolera campos nuevos ausentes y un plan ausente o desconocido: sin fila Plan ni error", async () => {
+    response = () => json({ fund_plan: { state: "active", connection_cap: 10, can_manage: true } });
+    renderIt();
+    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
+    expect(screen.getByText(/0 de 10 conectadas, 0 reservadas por invitaciones\./)).toBeInTheDocument();
+  });
+
   it("sin cupo: dice la causa en tú", async () => {
     response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
     renderIt();

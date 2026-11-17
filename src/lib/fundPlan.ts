@@ -1,10 +1,12 @@
 import { FUND_CAP_CAUSE, FUND_PLAN_EXPIRED_CAUSE, FUND_PLAN_MISSING_CAUSE } from "@/lib/connections";
-import { formatPlanDate, useMyPlanQuery, type MyFundPlan } from "@/lib/plans";
+import { PLAN_LABELS, formatPlanDate, useMyPlanQuery, type MyFundPlan } from "@/lib/plans";
 
 // Vista del plan del fondo (investor). Trato de tú (D104).
 // Todo sale de `get-plan` (`fund_plan`); jamás trae datos de las startups.
 
 export type FundPlanView = {
+  /** "Basic" o "Premium" (decisión C, DO-3 revocado); null si el servidor no lo informa o no se reconoce. Sin precios. */
+  planLabel: string | null;
   stateText: string;
   /** Por qué el fondo no puede conectar o invitar ahora; null si puede (o si no se pudo verificar). */
   cause: string | null;
@@ -13,8 +15,9 @@ export type FundPlanView = {
   validity: string;
 };
 
-// Plan del fondo: sin etiqueta Basic/Premium (DO-3). Solo vigencia, cupos y uso de IA.
+// Plan del fondo: el dueño y los miembros ven Basic o Premium, sin precios (decisión C; DO-3 revocado), más vigencia, cupos y uso de IA.
 export function describeFundPlan(fp: MyFundPlan): FundPlanView {
+  const planLabel = fp.plan === "basic" || fp.plan === "premium" ? PLAN_LABELS[fp.plan] : null;
   const until = formatPlanDate(fp.plan_valid_until);
   const hasNumbers = fp.state !== "not_configured" && fp.state !== "check_failed" && typeof fp.connection_cap === "number";
   const reserved = fp.reserved_invites_count ?? 0;
@@ -26,13 +29,14 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   }
 
   if (fp.state === "not_configured") {
-    return { stateText: "Tu fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "Sin dato" };
+    return { planLabel, stateText: "Tu fondo todavía no tiene un plan configurado.", cause: FUND_PLAN_MISSING_CAUSE, slotsText: null, validity: "Sin dato" };
   }
   if (fp.state === "check_failed") {
-    return { stateText: "No pudimos verificar el plan de tu fondo. Vuelve a intentarlo en unos segundos.", cause: null, slotsText: null, validity: "Sin dato" };
+    return { planLabel, stateText: "No pudimos verificar el plan de tu fondo. Vuelve a intentarlo en unos segundos.", cause: null, slotsText: null, validity: "Sin dato" };
   }
   if (fp.state === "expired") {
     return {
+      planLabel,
       stateText: until ? `Tu plan venció el ${until}.` : "Tu plan venció.",
       cause: FUND_PLAN_EXPIRED_CAUSE,
       slotsText,
@@ -42,6 +46,7 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   const full = typeof fp.available === "number" ? fp.available <= 0 : typeof fp.connection_cap === "number" && (fp.occupied ?? 0) >= fp.connection_cap;
   const validity = until ? `Hasta el ${until}` : "Sin vencimiento";
   return {
+    planLabel,
     stateText:
       fp.state === "expiring" && until
         ? `Tu plan vence el ${until}. Después no podrás conectar startups nuevas; las que ya tienes siguen conectadas y sigues viendo lo que te comparten.`
