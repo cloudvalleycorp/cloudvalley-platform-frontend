@@ -118,11 +118,13 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
 
 describe("Admin: invitaciones de un fondo", () => {
   it("pide la lista con fund_id y muestra correo, estado y admin_blocked_reason", async () => {
-    invitations = [inv({ admin_blocked_reason: "plan_expired" })];
+    invitations = [inv({ admin_blocked_reason: "ineligible_email" }), inv({ invitation_id: "i2", email: "b@startup.com", admin_blocked_reason: "codigo_nuevo" })];
     wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
     expect(await screen.findByText("ana@startup.com")).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("manage-fund-invitations") && c.url.includes("fund_id=f1"))).toBe(true);
-    expect(screen.getByText(/Motivo del bloqueo: plan_expired/)).toBeInTheDocument();
+    expect(screen.getByText(/Motivo del bloqueo: El correo ya tiene una cuenta en CloudValley/)).toBeInTheDocument();
+    expect(screen.queryByText(/ineligible_email/)).not.toBeInTheDocument();
+    expect(screen.getByText("Motivo del bloqueo: codigo_nuevo")).toBeInTheDocument();
   });
 
   it("estado vacío y error con reintento", async () => {
@@ -207,6 +209,18 @@ describe("Admin: ajustes globales de invitación", () => {
       resend_cooldown_seconds: 3600,
       reason: "Ajuste inicial del piloto",
     });
+  });
+
+  it("muestra un resumen del impacto que refleja enabled y los valores", async () => {
+    wrap(<InvitationSettingsCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar ajustes de invitación" }));
+    expect(screen.getByText(/Vas a reemplazar los cuatro valores vigentes para todos los fondos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Apagadas" }));
+    fireEvent.change(screen.getByLabelText(/Tope diario por fondo/), { target: { value: "50" } });
+    expect(screen.getByText(/quedarán apagadas para todos los fondos/)).toBeInTheDocument();
+    expect(screen.getByText(/tope diario por fondo 50/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Activadas" }));
+    expect(screen.getByText(/encendidas, siempre que cada fondo también las tenga activadas/)).toBeInTheDocument();
   });
 
   it("valida los rangos y el motivo antes de enviar", async () => {

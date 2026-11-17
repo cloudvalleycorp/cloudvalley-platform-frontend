@@ -41,6 +41,14 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const inflight = useRef(false); // guarda síncrona contra el doble clic
   const errors = validateInvitationSettings(form);
+  const summary =
+    form.enabled === ""
+      ? "Vas a reemplazar los cuatro valores vigentes para todos los fondos."
+      : `Vas a reemplazar los cuatro valores vigentes para todos los fondos. ${
+          form.enabled === "off"
+            ? "Las invitaciones quedarán apagadas para todos los fondos."
+            : "Las invitaciones quedarán encendidas, siempre que cada fondo también las tenga activadas."
+        } Se guardará: tope diario por fondo ${form.fundDailyMax || "sin completar"}, tope semanal por correo ${form.recipientWeeklyMax || "sin completar"}, espera para reenviar ${form.resendCooldown || "sin completar"} segundos.`;
   const set = (patch: Partial<InvitationSettingsForm>) => setForm((f) => ({ ...f, ...patch }));
 
   const submit = async () => {
@@ -93,6 +101,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       <FormField label="Espera para reenviar (segundos)" htmlFor="inv-cooldown" helpText="Entre 60 y 86400 segundos." error={submitted ? errors.resendCooldown : undefined}>
         <Input id="inv-cooldown" type="number" inputMode="numeric" min={60} max={86400} step={1} value={form.resendCooldown} onChange={(e) => set({ resendCooldown: e.target.value })} className="h-11" />
       </FormField>
+      <p role="status" className="text-sm text-muted-foreground">{summary}</p>
       <FormField label="Motivo" htmlFor="inv-settings-reason" helpText={`${REASON_HELP} ${form.reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="inv-settings-reason" rows={3} value={form.reason} onChange={(e) => set({ reason: e.target.value })} />
       </FormField>

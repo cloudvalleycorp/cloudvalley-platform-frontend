@@ -22,6 +22,11 @@ const COVERED_REQUIRED_FOR_SWITCH =
   "Para activar las invitaciones de un fondo Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y datos, tope mensual de IA por plan).";
 
 const STATUS_LABEL: Record<string, string> = { pending: "Pendiente", expired: "Vencida", redeemed: "Aceptada", revoked: "Revocada" };
+/** Razones de bloqueo del canje que el spec nombra (4.2, punto 3). Un código desconocido se muestra tal cual como respaldo. */
+const BLOCKED_REASON_TEXT: Record<string, string> = {
+  ineligible_email: "El correo ya tiene una cuenta en CloudValley, así que no puede crear una startup con esta invitación.",
+};
+export const blockedReasonText = (code: string) => BLOCKED_REASON_TEXT[code] ?? code;
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : null);
 
 export function inviteStateText(plan: AdminFundPlanData | null): string {
@@ -174,7 +179,7 @@ function InvitationsList({ fundId }: { fundId: string }) {
                     {inv.status === "pending" && fmt(inv.expires_at) && ` · Vence el ${fmt(inv.expires_at)}`}
                     {inv.company_name && ` · ${inv.company_name}`}
                   </div>
-                  {inv.admin_blocked_reason && <div className="text-xs text-foreground mt-1">Motivo del bloqueo: {inv.admin_blocked_reason}</div>}
+                  {inv.admin_blocked_reason && <div className="text-xs text-foreground mt-1">Motivo del bloqueo: {blockedReasonText(inv.admin_blocked_reason)}</div>}
                   {inv.status === "redeemed" && (
                     <div className="text-xs text-muted-foreground mt-1">Ya fue aceptada y no se revoca. Para quitar la conexión, desconecta la startup.</div>
                   )}
