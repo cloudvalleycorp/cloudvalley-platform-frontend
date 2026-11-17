@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
@@ -12,7 +12,7 @@ import { LoadingCard } from "@/components/LoadingCard";
 import { SectionCard } from "@/components/SectionCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { PLAN_LABELS, REASON_MAX, fetchPlanDefinitions, postManagePlans, type PlanTier } from "@/lib/plans";
-import { REASON_HELP, buildPlanDefinitionPayload, parseCredits, validateCreditsAndReason } from "@/lib/planForms";
+import { REASON_HELP, buildCoveredCreditsPayload, buildPlanDefinitionPayload, parseCredits, validateCreditsAndReason } from "@/lib/planForms";
 
 /** "Sin definir" cuando el plan no tiene tope cargado. Un tope de 0 es 0 y se dice. */
 export function creditsText(value: number | null | undefined): string {
@@ -28,6 +28,7 @@ export function AiCreditsPlansCard() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["admin-plan-definitions"], queryFn: fetchPlanDefinitions, retry: retryUnlessClientError });
   const [editing, setEditing] = useState<PlanTier | null>(null);
+  const [editingCovered, setEditingCovered] = useState(false);
 
   return (
     <SectionCard
@@ -58,6 +59,21 @@ export function AiCreditsPlansCard() {
               );
             })}
           </ul>
+          <div className="border-t border-border py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Cupo de IA de startups cubiertas por un fondo</p>
+              <p className="text-sm text-muted-foreground">{query.data.premium?.ai_credits_monthly_fund_covered == null ? "Sin cargar" : creditsText(query.data.premium.ai_credits_monthly_fund_covered)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Lo usa el Premium incluido de las startups que entran por invitación de un fondo. Tiene que ser menor que el tope del plan Premium.</p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditingCovered(true)}
+              aria-label={`${query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"} el cupo de IA de startups cubiertas`}
+            >
+              <Pencil size={14} aria-hidden="true" /> {query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"}
+            </Button>
+          </div>
           {(query.data.basic?.ai_credits_monthly == null || query.data.premium?.ai_credits_monthly == null) && (
             <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
               Hay planes sin tope cargado. Hasta que se cargue, la IA no está disponible para las startups de ese plan.
@@ -77,39 +93,62 @@ export function AiCreditsPlansCard() {
           }}
         />
       )}
+      {editingCovered && (
+        <PlanCreditsDialog
+          covered
+          plan="premium"
+          current={query.data?.premium?.ai_credits_monthly_fund_covered ?? null}
+          onClose={() => setEditingCovered(false)}
+          onSaved={async () => {
+            setEditingCovered(false);
+            await queryClient.invalidateQueries({ queryKey: ["admin-plan-definitions"] });
+            toast.success("Cupo de IA de startups cubiertas guardado.");
+          }}
+        />
+      )}
     </SectionCard>
   );
 }
 
-function PlanCreditsDialog({ plan, current, onClose, onSaved }: { plan: PlanTier; current: number | null; onClose: () => void; onSaved: () => void | Promise<void> }) {
+const COVERED_REQUIRED_TEXT = "No puedes vaciar este cupo mientras haya fondos Premium con invitaciones activas o startups cubiertas.";
+
+function PlanCreditsDialog({ plan, current, covered = false, onClose, onSaved }: { plan: PlanTier; current: number | null; covered?: boolean; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const [credits, setCredits] = useState(current === null ? "" : String(current));
   const [reason, setReason] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const inflight = useRef(false); // guarda síncrona contra el doble clic
   const errors = validateCreditsAndReason(credits, reason);
 
   const submit = async () => {
+    if (inflight.current) return;
     setSubmitted(true);
     setServerError(null);
     if (errors.credits || errors.reason) return;
+    const value = parseCredits(credits) as number;
+    inflight.current = true;
     setBusy(true);
-    const result = await postManagePlans(buildPlanDefinitionPayload(plan, parseCredits(credits) as number, reason));
-    setBusy(false);
-    if (!result.ok) {
-      setServerError(result.message);
-      return;
+    try {
+      const result = await postManagePlans(covered ? buildCoveredCreditsPayload(value, reason) : buildPlanDefinitionPayload(plan, value, reason));
+      if (!result.ok) {
+        setServerError(covered && result.code === "covered_required" ? COVERED_REQUIRED_TEXT : result.message);
+        return;
+      }
+      await onSaved();
+    } finally {
+      inflight.current = false;
+      setBusy(false);
     }
-    await onSaved();
   };
 
   return (
     <FormDialog
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={`Tope mensual de IA del plan ${PLAN_LABELS[plan]}`}
-      description="El cambio vale para todas las startups de este plan desde la próxima consulta y queda registrado con el motivo."
-      onSubmit={submit}
+      title={covered ? "Cupo de IA de startups cubiertas por un fondo" : `Tope mensual de IA del plan ${PLAN_LABELS[plan]}`}
+      description={covered ? "Es el cupo mensual de las startups que usan el Premium incluido de un fondo. Queda registrado con el motivo." : "El cambio vale para todas las startups de este plan desde la próxima consulta y queda registrado con el motivo."}
+      onSubmit={() => void submit()}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
     >

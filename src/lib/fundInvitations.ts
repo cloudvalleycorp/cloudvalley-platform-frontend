@@ -131,6 +131,11 @@ export function revokeFundInvitation(id: string, reasonCode: string, note?: stri
   return postJson<Record<string, unknown>>(MANAGE_FUND_INVITATIONS_URL, payload);
 }
 
+/** Revocación del admin (spec 3.4): lleva `reason` de 10 a 500 caracteres, no `reason_code`. */
+export function revokeFundInvitationAsAdmin(id: string, reason: string) {
+  return postJson<Record<string, unknown>>(MANAGE_FUND_INVITATIONS_URL, { action: "revoke", invitation_id: id, reason: reason.trim() });
+}
+
 /** Vista previa: no consume la invitación. El token va en el cuerpo, nunca en la URL. */
 export function previewFundInvitation(token: string) {
   return postJson<PreviewData>(FUND_INVITATION_URL, { action: "preview", token });

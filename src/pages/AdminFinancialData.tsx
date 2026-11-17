@@ -29,6 +29,7 @@ import {
 import { FormDialog } from "@/components/FormDialog";
 import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
+import { InvitationSettingsCard } from "@/components/admin/InvitationSettingsCard";
 import { PLAN_LABELS, PLAN_STATE_LABELS, fetchAllCompanyPlans, formatPlanDate } from "@/lib/plans";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { handleGatewayError } from "@/lib/adminGateway";
@@ -363,6 +364,7 @@ export default function AdminFinancialData() {
         <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup, sus fuentes y el seguimiento de sus reportes mensuales." />
 
         <AiCreditsPlansCard />
+        <InvitationSettingsCard />
 
         <DataTableToolbar
           filters={

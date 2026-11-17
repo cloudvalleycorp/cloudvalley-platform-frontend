@@ -211,3 +211,68 @@ export function buildSetOverridePayload(companyId: string, form: OverrideFormSta
 export function buildRemoveOverridePayload(companyId: string, reason: string): Record<string, unknown> {
   return { action: "set_credit_override", company_id: companyId, ai_credits_monthly: null, reason: reason.trim() };
 }
+
+// ---------------------------------------------------------------------------
+// Invitación de startups por el fondo (spec mvp-invitacion-fondo 3.8)
+// ---------------------------------------------------------------------------
+
+export const REASON_RANGE_MESSAGE = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
+
+/** Entero positivo (sin signo ni decimales) o NaN. Vacío = NaN: aquí ningún campo puede quedar sin valor. */
+export function parseWholeNumber(text: string): number {
+  const t = text.trim();
+  return /^\d+$/.test(t) ? Number(t) : Number.NaN;
+}
+
+export type InviteSwitchFormState = { enabled: boolean; dailyMax: string; reason: string };
+
+export function validateInviteSwitchForm(form: InviteSwitchFormState): Partial<Record<"dailyMax" | "reason", string>> {
+  const errors: Partial<Record<"dailyMax" | "reason", string>> = {};
+  const n = parseWholeNumber(form.dailyMax);
+  if (Number.isNaN(n) || n < 1) errors.dailyMax = "El tope diario es un número entero de 1 en adelante.";
+  if (!isValidReason(form.reason)) errors.reason = REASON_RANGE_MESSAGE;
+  return errors;
+}
+
+/** Cuerpo de `set_fund_plan` solo con el interruptor y el tope diario que cambiaron, más el motivo. */
+export function buildInviteSwitchPayload(fundId: string, form: InviteSwitchFormState, original: { enabled: boolean; dailyMax: number | null }): Record<string, unknown> {
+  const payload: Record<string, unknown> = { action: "set_fund_plan", fund_id: fundId, reason: form.reason.trim() };
+  if (form.enabled !== original.enabled) payload.invitations_enabled = form.enabled;
+  const n = parseWholeNumber(form.dailyMax);
+  if (!Number.isNaN(n) && n !== original.dailyMax) payload.invite_daily_max = n;
+  return payload;
+}
+
+export type InvitationSettingsForm = { enabled: "" | "on" | "off"; fundDailyMax: string; recipientWeeklyMax: string; resendCooldown: string; reason: string };
+export type InvitationSettingsErrors = Partial<Record<"enabled" | "fundDailyMax" | "recipientWeeklyMax" | "resendCooldown" | "reason", string>>;
+
+const inRange = (text: string, min: number, max: number) => {
+  const n = parseWholeNumber(text);
+  return !Number.isNaN(n) && n >= min && n <= max;
+};
+
+export function validateInvitationSettings(form: InvitationSettingsForm): InvitationSettingsErrors {
+  const errors: InvitationSettingsErrors = {};
+  if (form.enabled === "") errors.enabled = "Elige si las invitaciones quedan activadas o apagadas.";
+  if (!inRange(form.fundDailyMax, 1, 200)) errors.fundDailyMax = "Escribe un número entero entre 1 y 200.";
+  if (!inRange(form.recipientWeeklyMax, 1, 50)) errors.recipientWeeklyMax = "Escribe un número entero entre 1 y 50.";
+  if (!inRange(form.resendCooldown, 60, 86400)) errors.resendCooldown = "Escribe una cantidad de segundos entera entre 60 y 86400.";
+  if (!isValidReason(form.reason)) errors.reason = REASON_RANGE_MESSAGE;
+  return errors;
+}
+
+export function buildInvitationSettingsPayload(form: InvitationSettingsForm): Record<string, unknown> {
+  return {
+    action: "set_invitation_settings",
+    enabled: form.enabled === "on",
+    fund_daily_max: parseWholeNumber(form.fundDailyMax),
+    recipient_weekly_max: parseWholeNumber(form.recipientWeeklyMax),
+    resend_cooldown_seconds: parseWholeNumber(form.resendCooldown),
+    reason: form.reason.trim(),
+  };
+}
+
+/** Cupo de IA de una startup cubierta por un fondo: se guarda en la definición del plan Premium. */
+export function buildCoveredCreditsPayload(credits: number, reason: string): Record<string, unknown> {
+  return { action: "set_plan_definition", definition: "premium", ai_credits_monthly_fund_covered: credits, reason: reason.trim() };
+}

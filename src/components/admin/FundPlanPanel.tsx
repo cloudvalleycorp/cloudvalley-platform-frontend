@@ -12,6 +12,7 @@ import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { PLAN_LABELS, REASON_MAX, fetchFundPlans, formatPlanDate, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData, type PlanTier } from "@/lib/plans";
+import { FundInvitationsAdmin } from "@/components/admin/FundInvitationsAdmin";
 import { creditsText } from "@/components/admin/AiCreditsPlansCard";
 import { REASON_HELP, buildFundPlanPayload, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
 
@@ -96,6 +97,8 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
         </div>
       )}
 
+      <FundInvitationsAdmin fundId={fundId} fundName={fundName} plan={plan} />
+
       {editing && (
         <FundPlanDialog
           fundId={fundId}
@@ -155,7 +158,7 @@ export function FundPlanDialog({
     const result = await postManagePlans(payload);
     setBusy(false);
     if (!result.ok) {
-      setServerError(result.message);
+      setServerError(result.code === "covered_required" ? "Para pasar el fondo a Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y datos, tope mensual de IA por plan)." : result.message);
       return;
     }
     await onSaved();

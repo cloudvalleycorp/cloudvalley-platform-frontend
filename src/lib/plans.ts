@@ -112,7 +112,14 @@ export function premiumInterestSubject(companyName: string | null | undefined): 
 
 export const MAX_AI_CREDITS = 1_000_000;
 
-export type PlanDefinition = { display_name: string | null; features: string[]; configured: boolean; ai_credits_monthly: number | null };
+export type PlanDefinition = {
+  display_name: string | null;
+  features: string[];
+  configured: boolean;
+  ai_credits_monthly: number | null;
+  /** Solo en Premium: cupo de IA de una startup cubierta por un fondo (spec 3.8). null o ausente = sin definir. */
+  ai_credits_monthly_fund_covered?: number | null;
+};
 
 export async function fetchPlanDefinitions(): Promise<Record<"basic" | "premium", PlanDefinition>> {
   const data = await getManagePlans({ entity: "definitions" });
@@ -166,6 +173,9 @@ export type AdminFundPlanData = {
   plan_valid_until: string | null;
   // D99: tope mensual de IA del fondo; null = sin definir (no es 0).
   ai_credits_monthly?: number | null;
+  // Invitación de startups por el fondo (spec 3.8). Opcionales: respuestas anteriores no los traen.
+  invitations_enabled?: boolean;
+  invite_daily_max?: number | null;
 };
 
 export type AdminFundPlan = {
@@ -246,6 +256,8 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   too_many_sources: "La startup llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
   temporarily_unavailable: "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.",
   override_not_found: "Esta startup no tiene una excepción de tope de IA cargada.",
+  covered_not_lower: "El cupo de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
+  covered_required: "Falta cargar el cupo de IA de las startups cubiertas por un fondo.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 
