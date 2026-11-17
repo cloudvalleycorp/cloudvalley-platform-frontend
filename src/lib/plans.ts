@@ -39,6 +39,10 @@ export type MyFundPlan = {
   occupied: number | null;
   available: number | null;
   can_manage: boolean;
+  // Invitación de startups (spec 3.7). Solo los recibe el dueño; opcionales para no romper respuestas anteriores.
+  invitations_enabled?: boolean;
+  pending_invitations_count?: number;
+  pending_invitations_truncated?: boolean;
 };
 
 // D99: uso del mes de IA de la propia cuenta. Quien no es dueño recibe solo `state` y `renews_at`.
