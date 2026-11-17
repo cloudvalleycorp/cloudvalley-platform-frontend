@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { RouteTitle } from "@/components/RouteTitle";
-import { analyticsUrl } from "@/lib/navigation";
+import { analyticsBeforeSend } from "@/lib/navigation";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -12,6 +12,7 @@ import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Onboarding from "./pages/Onboarding";
 import Invitations from "./pages/Invitations";
+import FundInvitation from "./pages/FundInvitation";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Account from "./pages/Account";
@@ -61,7 +62,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Sonner />
-      <Analytics beforeSend={(event) => ({ ...event, url: analyticsUrl(event.url) })} />
+      <Analytics beforeSend={analyticsBeforeSend} />
       <BrowserRouter>
         <RouteTitle />
         <AuthProvider>
@@ -71,6 +72,8 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/invitations" element={<Invitations />} />
+            {/* Pública: el token llega en el fragmento y la página lo quita antes de cualquier POST (spec 8.3). */}
+            <Route path="/invitacion-fondo" element={<FundInvitation />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/roadmap" element={<Roadmap />} />
             <Route path="/metrics" element={<Metrics />} />

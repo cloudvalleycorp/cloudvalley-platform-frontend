@@ -110,6 +110,29 @@ export function analyticsUrl(url: string): string {
   }
 }
 
+/**
+ * Rutas que no van a la analítica en absoluto (spec 8.3, T-2): `/invitacion-fondo` lleva el token de la invitación en el
+ * fragmento hasta que la página lo quita, y la visita misma no debe salir hacia terceros.
+ */
+const ANALYTICS_EXCLUDED_PATHS = ["/invitacion-fondo"] as const;
+
+function analyticsExcluded(url: string): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(url, "http://local.invalid").pathname;
+  } catch {
+    pathname = url.split(/[?#]/, 1)[0];
+  }
+  const p = pathname.replace(/\/+$/, "").toLowerCase();
+  return ANALYTICS_EXCLUDED_PATHS.some((x) => p === x);
+}
+
+/** `beforeSend` de Vercel Analytics: descarta las rutas excluidas y normaliza el resto con `analyticsUrl`. */
+export function analyticsBeforeSend<E extends { url: string }>(event: E): E | null {
+  if (analyticsExcluded(event.url)) return null;
+  return { ...event, url: analyticsUrl(event.url) };
+}
+
 /** Quita de una URL los params sensibles (para la analítica). Una URL no parseable se devuelve sin query. */
 export function stripSensitiveParams(url: string, params: readonly string[] = SENSITIVE_URL_PARAMS): string {
   try {
