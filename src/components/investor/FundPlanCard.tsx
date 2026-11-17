@@ -56,7 +56,7 @@ export function FundPlanCard() {
             </tr>
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
-              <td className="py-2 text-foreground">{view.slotsText ?? "Sin dato"}</td>
+              <td className="py-2 text-foreground">{view.slotsSummary ?? "Sin dato"}</td>
             </tr>
           </tbody>
         </table>

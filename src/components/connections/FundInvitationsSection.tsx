@@ -1,0 +1,342 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { FormDialog } from "@/components/FormDialog";
+import { FormField } from "@/components/FormField";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { EmptyState } from "@/components/EmptyState";
+import { SkeletonSection } from "@/components/SkeletonSection";
+import { FUND_INVITE_CAUSE_TEXT, pendingExceedsFree, useFundInviteGate } from "@/lib/fundPlan";
+import { useMyPlanQuery } from "@/lib/plans";
+import {
+  createFundInvitations,
+  listFundInvitations,
+  resendFundInvitation,
+  revokeFundInvitation,
+  type CreateItemStatus,
+  type FundInvitation,
+  type RevokeReasonCode,
+  type SlotsWarning,
+} from "@/lib/fundInvitations";
+
+// Invitar startups nuevas por correo, desde /conexiones (spec mvp-invitacion-fondo 3.1 a 3.4 y 8.2). Trato de tú (D104).
+// Solo el dueño envía, reenvía y revoca; el miembro ve la lista completa en solo lectura. La autorización real es del servidor.
+
+const EXPLAIN_SLOTS = "Invitar a una startup que ya existe reserva un cupo. Invitar a una startup nueva no reserva cupo: se ocupa cuando acepta.";
+const SLOTS_WARNING =
+  "Tienes más invitaciones enviadas que cupos libres. Las primeras en aceptarse ocupan los cupos. Para ampliar el tope, escribe a team@cloudvalley.vc.";
+const MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones.";
+const MAX_EMAILS = 10;
+
+const ITEM_TEXT: Record<CreateItemStatus, string> = {
+  sent: "Enviada",
+  already_pending: "Ya tenía una invitación pendiente",
+  invalid_email: "Correo no válido",
+  fund_daily_limit: "Llegaste al límite diario de invitaciones de tu fondo. Prueba mañana",
+  failed_to_send: "No pudimos enviarla ahora. Prueba de nuevo más tarde",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pendiente",
+  expired: "Vencida",
+  redeemed: "Aceptada",
+  revoked: "Revocada",
+};
+
+const ATTENTION_TEXT: Record<string, string> = {
+  cap_reached: "Intentó aceptar y no había cupo",
+  plan_unavailable: "Intentó aceptar y el plan del fondo no lo permitió",
+};
+
+const REVOKE_REASONS: { value: RevokeReasonCode; label: string }[] = [
+  { value: "no_longer_needed", label: "Ya no hace falta" },
+  { value: "wrong_email", label: "Me equivoqué de correo" },
+  { value: "other", label: "Otro motivo" },
+];
+
+const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : null);
+
+function parseEmails(raw: string): string[] {
+  const seen = new Set<string>();
+  for (const part of raw.split(/[\s,;]+/)) {
+    const e = part.trim().toLowerCase();
+    if (e) seen.add(e);
+  }
+  return [...seen];
+}
+
+export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
+  const qc = useQueryClient();
+  const gate = useFundInviteGate(isOwner);
+  const plan = useMyPlanQuery(isOwner);
+  const list = useQuery({
+    queryKey: ["fund-invitations"],
+    queryFn: async () => {
+      const r = await listFundInvitations();
+      if (!r.ok) throw new Error(r.message);
+      return r.data?.invitations ?? [];
+    },
+    retry: false,
+  });
+
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [results, setResults] = useState<{ email: string; status: CreateItemStatus }[] | null>(null);
+  const [slotsWarning, setSlotsWarning] = useState<SlotsWarning | null>(null);
+  const sendingRef = useRef(false); // el estado llega tarde: el doble clic se frena con una marca síncrona
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<FundInvitation | null>(null);
+  const [revokeReason, setRevokeReason] = useState<RevokeReasonCode>("no_longer_needed");
+
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["fund-invitations"] });
+    void qc.invalidateQueries({ queryKey: ["my-plan"] });
+  };
+
+  const openDialog = () => {
+    setRaw("");
+    setFormError(null);
+    setResults(null);
+    setOpen(true);
+  };
+
+  const submit = async () => {
+    if (sendingRef.current) return;
+    const emails = parseEmails(raw);
+    if (emails.length === 0) return setFormError("Escribe al menos un correo.");
+    if (emails.length > MAX_EMAILS) return setFormError(`Puedes invitar hasta ${MAX_EMAILS} correos por vez.`);
+    setFormError(null);
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      const res = await createFundInvitations(emails);
+      if (!res.ok) {
+        setFormError(res.message);
+        return;
+      }
+      setResults((res.data?.results ?? []).map((r) => ({ email: r.email, status: r.status })));
+      setSlotsWarning(res.data?.warnings?.slots ?? null);
+      refresh();
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const resend = async (inv: FundInvitation) => {
+    if (busyId) return;
+    setBusyId(inv.invitation_id);
+    try {
+      const res = await resendFundInvitation(inv.invitation_id);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success("Invitación reenviada. El enlace anterior ya no sirve.");
+      refresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const revoke = async () => {
+    if (!revokeTarget || busyId) return;
+    setBusyId(revokeTarget.invitation_id);
+    try {
+      const res = await revokeFundInvitation(revokeTarget.invitation_id, revokeReason);
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success("Invitación revocada");
+      setRevokeTarget(null);
+      refresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const showSlotsWarning = isOwner && (slotsWarning ? slotsWarning.pending > slotsWarning.free : pendingExceedsFree(plan.data?.fund_plan));
+  // "Sin plan" ya lo explica el aviso de la página (mismo texto); aquí no se repite, pero igual se bloquea el envío.
+  const blocked = isOwner && !!gate.cause;
+  const cause = blocked && gate.cause !== "plan_missing" ? FUND_INVITE_CAUSE_TEXT[gate.cause] : null;
+  const invitations = list.data ?? [];
+
+  return (
+    <section aria-labelledby="fund-invitations-title" className="space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <h3 id="fund-invitations-title" className="text-xs font-medium text-foreground uppercase tracking-wide">
+            Invitar startups nuevas
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1">{EXPLAIN_SLOTS}</p>
+        </div>
+        {isOwner && !blocked && !gate.loading && (
+          <Button size="sm" onClick={openDialog}>
+            <Mail size={14} className="mr-1" /> Invitar startups nuevas
+          </Button>
+        )}
+      </div>
+
+      {!isOwner && <p className="text-sm text-muted-foreground">{MEMBER_NOTE}</p>}
+      {cause && (
+        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+          {cause}
+        </p>
+      )}
+      {showSlotsWarning && (
+        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+          {SLOTS_WARNING}
+        </p>
+      )}
+
+      {list.isLoading ? (
+        <div aria-label="Cargando invitaciones">
+          <SkeletonSection rows={3} columns={3} />
+        </div>
+      ) : list.isError ? (
+        <div className="rounded-lg border border-border p-4 text-sm flex items-center justify-between gap-3" aria-live="polite">
+          <span className="text-destructive-dark">No pudimos cargar las invitaciones. {list.error instanceof Error ? list.error.message : ""}</span>
+          <Button size="sm" variant="outline" onClick={() => void list.refetch()}>
+            Reintentar
+          </Button>
+        </div>
+      ) : invitations.length === 0 ? (
+        <EmptyState
+          icon={Mail}
+          title={isOwner ? "Todavía no enviaste invitaciones a startups nuevas." : "Todavía no hay invitaciones a startups nuevas."}
+          className="p-8"
+        />
+      ) : (
+        <ul className="space-y-2" aria-label="Invitaciones a startups nuevas">
+          {invitations.map((inv) => {
+            const attention = inv.attention ? ATTENTION_TEXT[inv.attention] : null;
+            const attempt = fmt(inv.last_redeem_attempt_at);
+            const actionable = isOwner && (inv.status === "pending" || inv.status === "expired");
+            return (
+              <li key={inv.invitation_id} className="border border-border rounded-lg p-3 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-medium truncate">{inv.email}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    {STATUS_LABEL[inv.status] ?? inv.status}
+                    {fmt(inv.created_at) && ` · Enviada el ${fmt(inv.created_at)}`}
+                    {inv.status === "pending" && fmt(inv.expires_at) && ` · Vence el ${fmt(inv.expires_at)}`}
+                    {inv.company_name && ` · ${inv.company_name}`}
+                  </div>
+                  {attention && (
+                    <div className="text-xs text-foreground mt-1">
+                      {attention}
+                      {attempt && ` · Último intento: ${attempt}`}
+                    </div>
+                  )}
+                </div>
+                {actionable && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button size="sm" variant="outline" disabled={!!busyId} aria-label={`Reenviar invitación a ${inv.email}`} onClick={() => void resend(inv)}>
+                      Reenviar
+                    </Button>
+                    {inv.status === "pending" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!!busyId}
+                        aria-label={`Revocar invitación a ${inv.email}`}
+                        onClick={() => {
+                          setRevokeReason("no_longer_needed");
+                          setRevokeTarget(inv);
+                        }}
+                      >
+                        Revocar
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <FormDialog
+        open={open}
+        onOpenChange={(o) => !sending && setOpen(o)}
+        title="Invitar startups nuevas"
+        description="Cada correo recibe un enlace para crear su startup y conectarla a tu fondo. Se ocupa un cupo cuando acepta."
+        footer={
+          results ? (
+            <Button onClick={() => setOpen(false)}>Cerrar</Button>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)} disabled={sending}>
+                Cancelar
+              </Button>
+              <Button onClick={() => void submit()} disabled={sending}>
+                {sending ? "Enviando…" : "Enviar invitación"}
+              </Button>
+            </>
+          )
+        }
+      >
+        {results ? (
+          <div className="space-y-2" aria-live="polite">
+            <ul className="text-sm space-y-1">
+              {results.map((r) => (
+                <li key={r.email}>
+                  <span className="font-medium">{r.email}</span>: {ITEM_TEXT[r.status] ?? r.status}
+                </li>
+              ))}
+            </ul>
+            {slotsWarning && slotsWarning.pending > slotsWarning.free && <p className="text-sm">{SLOTS_WARNING}</p>}
+          </div>
+        ) : (
+          <FormField
+            label="Correos"
+            htmlFor="invite-emails"
+            helpText={`Hasta ${MAX_EMAILS}, separados por coma, espacio o salto de línea.`}
+            error={formError ?? undefined}
+          >
+            <Textarea id="invite-emails" value={raw} onChange={(e) => setRaw(e.target.value)} rows={4} placeholder="fundador@startup.com" />
+          </FormField>
+        )}
+      </FormDialog>
+
+      <ConfirmationDialog
+        open={!!revokeTarget}
+        onOpenChange={(o) => !o && setRevokeTarget(null)}
+        title="Revocar invitación"
+        description={
+          <>
+            El enlace enviado a <span className="text-foreground font-medium">{revokeTarget?.email}</span> dejará de servir.
+            <span className="block mt-3">
+              <label htmlFor="revoke-reason" className="text-foreground text-sm">
+                Motivo
+              </label>
+              <select
+                id="revoke-reason"
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value as RevokeReasonCode)}
+                className="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              >
+                {REVOKE_REASONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </>
+        }
+        confirmLabel="Revocar"
+        variant="destructive"
+        busy={!!busyId}
+        onConfirm={() => void revoke()}
+      />
+    </section>
+  );
+}
