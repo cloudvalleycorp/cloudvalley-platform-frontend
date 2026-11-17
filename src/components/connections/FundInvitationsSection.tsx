@@ -68,7 +68,7 @@ function parseEmails(raw: string): string[] {
   return [...seen];
 }
 
-export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
+export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }: { isOwner: boolean; planCauseShownAbove?: boolean }) {
   const qc = useQueryClient();
   const gate = useFundInviteGate(isOwner);
   const plan = useMyPlanQuery(isOwner);
@@ -90,6 +90,7 @@ export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
   const [slotsWarning, setSlotsWarning] = useState<SlotsWarning | null>(null);
   const sendingRef = useRef(false); // el estado llega tarde: el doble clic se frena con una marca síncrona
 
+  const actingRef = useRef(false); // guarda síncrona de Reenviar y Revocar (busyId se lee de un cierre viejo)
   const [busyId, setBusyId] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<FundInvitation | null>(null);
   const [revokeReason, setRevokeReason] = useState<RevokeReasonCode>("no_longer_needed");
@@ -130,7 +131,8 @@ export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
   };
 
   const resend = async (inv: FundInvitation) => {
-    if (busyId) return;
+    if (actingRef.current) return;
+    actingRef.current = true;
     setBusyId(inv.invitation_id);
     try {
       const res = await resendFundInvitation(inv.invitation_id);
@@ -141,12 +143,14 @@ export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
       toast.success("Invitación reenviada. El enlace anterior ya no sirve.");
       refresh();
     } finally {
+      actingRef.current = false;
       setBusyId(null);
     }
   };
 
   const revoke = async () => {
-    if (!revokeTarget || busyId) return;
+    if (!revokeTarget || actingRef.current) return;
+    actingRef.current = true;
     setBusyId(revokeTarget.invitation_id);
     try {
       const res = await revokeFundInvitation(revokeTarget.invitation_id, revokeReason);
@@ -158,14 +162,15 @@ export function FundInvitationsSection({ isOwner }: { isOwner: boolean }) {
       setRevokeTarget(null);
       refresh();
     } finally {
+      actingRef.current = false;
       setBusyId(null);
     }
   };
 
   const showSlotsWarning = isOwner && (slotsWarning ? slotsWarning.pending > slotsWarning.free : pendingExceedsFree(plan.data?.fund_plan));
-  // "Sin plan" ya lo explica el aviso de la página (mismo texto); aquí no se repite, pero igual se bloquea el envío.
+  // "Sin plan": si la página ya muestra el mismo texto (planCauseShownAbove) no se repite; si no, se muestra aquí.
   const blocked = isOwner && !!gate.cause;
-  const cause = blocked && gate.cause !== "plan_missing" ? FUND_INVITE_CAUSE_TEXT[gate.cause] : null;
+  const cause = blocked && !(gate.cause === "plan_missing" && planCauseShownAbove) ? FUND_INVITE_CAUSE_TEXT[gate.cause] : null;
   const invitations = list.data ?? [];
 
   return (

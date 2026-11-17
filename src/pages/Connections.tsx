@@ -597,7 +597,7 @@ export default function Connections() {
               )}
             </section>
 
-            {isFundSide && <FundInvitationsSection isOwner={!!is_owner} />}
+            {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
 
             {history.length > 0 && (
               <Collapsible asChild>

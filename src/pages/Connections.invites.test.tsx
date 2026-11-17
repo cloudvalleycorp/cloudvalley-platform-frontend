@@ -3,6 +3,7 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Connections from "@/pages/Connections";
+import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
 import { useFundInviteGate } from "@/lib/fundPlan";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -263,5 +264,37 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.error.mock.calls[0][0]).toMatch(/Espera un momento/);
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("doble clic en Reenviar manda un solo POST", async () => {
+    listResponse = () => json(listBody([inv()]));
+    postResponse = () => new Promise<Response>(() => {});
+    asOwner();
+    renderIt();
+    const b = await screen.findByRole("button", { name: "Reenviar invitación a nueva@startup.com" });
+    fireEvent.click(b);
+    fireEvent.click(b);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()).toHaveLength(1);
+  });
+
+  it("doble clic en Revocar manda un solo POST", async () => {
+    listResponse = () => json(listBody([inv()]));
+    postResponse = () => new Promise<Response>(() => {});
+    asOwner();
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Revocar invitación a nueva@startup.com" }));
+    const ok = within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Revocar" });
+    fireEvent.click(ok);
+    fireEvent.click(ok);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()).toHaveLength(1);
+  });
+
+  it("la sección sola, sin plan configurado: sin botón de invitar y con la causa en texto", async () => {
+    fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null }) };
+    render(<FundInvitationsSection isOwner />, { wrapper });
+    expect(await screen.findByText("Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).not.toBeInTheDocument();
   });
 });
