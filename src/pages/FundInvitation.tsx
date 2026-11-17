@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/BrandMark";
 import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,13 @@ function uncertainOutcome(status: number): boolean {
 
 export default function FundInvitation() {
   const auth = useOptionalAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Refs: el efecto de lectura del token corre solo al montar, sin depender de la identidad de location o navigate.
+  const locationRef = useRef(location);
+  locationRef.current = location;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
   const tokenRef = useRef<string | null | undefined>(undefined);
   const submittingRef = useRef(false);
   const doneRef = useRef(false);
@@ -106,6 +113,10 @@ export default function FundInvitation() {
   useEffect(() => {
     // Una sola lectura del fragmento aunque el efecto corra dos veces (StrictMode).
     if (tokenRef.current === undefined) tokenRef.current = takeTokenFromFragment();
+    // replaceState por fuera del router no actualiza su `location`: se reemplaza también ahí, sin el hash, antes del
+    // primer POST, para que ningún componente lea el token desde useLocation(). No re-ejecuta este efecto.
+    const { pathname, search, hash, state } = locationRef.current;
+    if (hash) navigateRef.current({ pathname, search }, { replace: true, state });
     let cancelled = false;
     void loadPreview(() => cancelled);
     return () => {
@@ -159,8 +170,9 @@ export default function FundInvitation() {
     } else if (res.status === 0 || res.status >= 500 || res.status === 409) {
       if (uncertainOutcome(res.status)) uncertainRef.current = true;
       setFormError({ kind: "temporary" });
-    } else if (uncertainRef.current) {
-      // Un intento anterior pudo crear la cuenta sin que llegara la respuesta (spec 4.5): ya no se puede canjear.
+    } else if (uncertainRef.current && res.status === 404) {
+      // Un intento anterior pudo crear la cuenta sin que llegara la respuesta y el reintento recibe el 404 uniforme
+      // (spec 4.5). Un 401, 403 (Origin) o 415 se rechaza antes de mirar la invitación y no prueba nada: error único.
       doneRef.current = true;
       setPhase("fallback");
     } else {

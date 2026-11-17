@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MemoryRouter } from "react-router-dom";
+import { StrictMode } from "react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import FundInvitation from "@/pages/FundInvitation";
 import { FUND_INVITATION_URL } from "@/lib/fundInvitations";
 import { GET_SESSION_URL } from "@/contexts/AuthContext";
@@ -316,6 +317,93 @@ describe("FundInvitation: sesión", () => {
     fireEvent.click(submitButton());
     expect(await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("FundInvitation: resultado incierto (spec 4.5)", () => {
+  const network = () => Promise.reject(new TypeError("Failed to fetch"));
+  function sequence(...steps: Array<() => Promise<Response>>) {
+    let i = 0;
+    return () => steps[Math.min(i++, steps.length - 1)]();
+  }
+  async function twoAttempts() {
+    await fillForm();
+    fireEvent.click(submitButton());
+    await screen.findByText("No pudimos completar la operación ahora. Vuelve a intentarlo.");
+    fireEvent.click(submitButton());
+  }
+
+  it("status 0 seguido de 404 muestra el fallback", async () => {
+    routes({ redeem: sequence(network, () => json(404, { code: "invitation_unavailable" })) });
+    renderPage();
+    await twoAttempts();
+    expect(await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.")).toBeInTheDocument();
+  });
+
+  it("503 seguido de 404 no muestra el fallback", async () => {
+    routes({ redeem: sequence(() => json(503, { code: "temporarily_unavailable" }), () => json(404, { code: "invitation_unavailable" })) });
+    renderPage();
+    await twoAttempts();
+    expect(await screen.findByText("No pudimos abrir esta invitación. Escríbele a quien te la envió.")).toBeInTheDocument();
+    expect(screen.queryByText(/Tu cuenta quedó creada/)).toBeNull();
+  });
+
+  it.each([403, 415, 401])("status 0 seguido de %i muestra el error único y no el fallback", async (status) => {
+    routes({ redeem: sequence(network, () => json(status, {})) });
+    renderPage();
+    await twoAttempts();
+    expect(await screen.findByText("No pudimos abrir esta invitación. Escríbele a quien te la envió.")).toBeInTheDocument();
+    expect(screen.queryByText(/Tu cuenta quedó creada/)).toBeNull();
+  });
+
+  it("un 404 sin intento incierto previo muestra el error único", async () => {
+    routes({ redeem: () => json(404, { code: "invitation_unavailable" }) });
+    renderPage();
+    await fillForm();
+    fireEvent.click(submitButton());
+    expect(await screen.findByText("No pudimos abrir esta invitación. Escríbele a quien te la envió.")).toBeInTheDocument();
+    expect(screen.queryByText(/Tu cuenta quedó creada/)).toBeNull();
+  });
+});
+
+describe("FundInvitation: location del router", () => {
+  function HashProbe() {
+    const { hash } = useLocation();
+    return <span data-testid="router-hash">{hash}</span>;
+  }
+
+  it("tras leer el token, useLocation().hash queda vacío y la vista previa se pide una sola vez", async () => {
+    routes({});
+    render(
+      <MemoryRouter initialEntries={[`/invitacion-fondo#token=${TOKEN}`]}>
+        <FundInvitation />
+        <HashProbe />
+      </MemoryRouter>
+    );
+    await screen.findByText("Fondo Austral");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId("router-hash").textContent).toBe("");
+    expect(calls("preview")).toHaveLength(1);
+  });
+
+  it("en StrictMode el hash del router también queda vacío y la vista previa usa el token en memoria", async () => {
+    routes({});
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/invitacion-fondo#token=${TOKEN}`]}>
+          <FundInvitation />
+          <HashProbe />
+        </MemoryRouter>
+      </StrictMode>
+    );
+    await screen.findByText("Fondo Austral");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByTestId("router-hash").textContent).toBe("");
+    // StrictMode monta el efecto dos veces (solo en desarrollo); la primera vista previa se descarta.
+    const tokens = calls("preview").map(([, i]) => JSON.parse(i.body).token);
+    expect(tokens.length).toBeGreaterThanOrEqual(1);
+    expect(tokens.length).toBeLessThanOrEqual(2);
+    expect(new Set(tokens)).toEqual(new Set([TOKEN]));
   });
 });
 
