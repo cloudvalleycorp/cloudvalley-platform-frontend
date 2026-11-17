@@ -8,7 +8,10 @@ export const FUND_INVITATION_URL = `${API_BASE_URL}/fund-invitation`;
 
 /** Mensaje único del 404 `invitation_unavailable`: no distingue el motivo (no filtra el estado del fondo ni de la cuenta). */
 export const INVITATION_UNAVAILABLE_MESSAGE =
-  "Este enlace ya no está disponible. Pídele al fondo que te envíe una invitación nueva.";
+  "No pudimos abrir esta invitación. Escríbele a quien te la envió.";
+
+/** Contacto de soporte que acompaña al mensaje único (spec 8.2). */
+export const INVITATION_SUPPORT_MESSAGE = "Si necesitas ayuda, escribe a team@cloudvalley.vc.";
 
 export type CreateItemStatus = "sent" | "already_pending" | "invalid_email" | "fund_daily_limit" | "failed_to_send";
 export type RevokeReasonCode = "wrong_email" | "no_longer_needed" | "other";
@@ -65,13 +68,13 @@ const ERRORS: Record<string, string> = {
   invitations_disabled: "Las invitaciones no están habilitadas por ahora. Escribe al equipo de CloudValley si las necesitas.",
   fund_not_ready: "Tu fondo todavía no está listo para invitar. El equipo de CloudValley debe terminar su configuración.",
   plan_expired: "El plan de tu fondo venció, así que no se pueden enviar invitaciones. Contacta al equipo de CloudValley.",
-  rate_limited: "Hiciste muchas solicitudes seguidas. Espera unos minutos y prueba de nuevo.",
+  rate_limited: "Hiciste demasiados intentos. Vuelve a intentarlo en unos minutos.",
   resend_cooldown: "Esta invitación se envió hace muy poco. Espera un momento antes de reenviarla.",
   invitation_not_revocable: "Esta invitación ya fue aceptada y no se puede revocar. Para quitar la conexión, desconecta la startup.",
   invalid_cursor: "No pudimos leer la página siguiente. Recarga la lista.",
   validation_error: "Revisa los datos ingresados y prueba de nuevo.",
-  startup_name_taken: "Ya existe una startup con ese nombre. Elige otro nombre.",
-  temporarily_unavailable: "El servicio no está disponible por un momento. Prueba de nuevo en unos segundos.",
+  startup_name_taken: "Ya existe una startup con ese nombre. Prueba con otro.",
+  temporarily_unavailable: "No pudimos completar la operación ahora. Vuelve a intentarlo.",
 };
 
 const NETWORK_MESSAGE = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  INVITATION_SUPPORT_MESSAGE,
   INVITATION_UNAVAILABLE_MESSAGE,
   MANAGE_FUND_INVITATIONS_URL,
   FUND_INVITATION_URL,
@@ -130,5 +131,21 @@ describe("fundInvitations", () => {
     const r = await redeemFundInvitation({ token: TOKEN, startupName: "A", fullName: "B" });
     expect(!r.ok && r.code).toBe("startup_name_taken");
     expect(!r.ok && r.message).not.toBe(INVITATION_UNAVAILABLE_MESSAGE);
+  });
+
+  it("los textos de la pagina coinciden con el spec 8.2", async () => {
+    expect(INVITATION_UNAVAILABLE_MESSAGE).toBe("No pudimos abrir esta invitación. Escríbele a quien te la envió.");
+    expect(INVITATION_SUPPORT_MESSAGE).toBe("Si necesitas ayuda, escribe a team@cloudvalley.vc.");
+    expect(INVITATION_UNAVAILABLE_MESSAGE).not.toMatch(/pídele al fondo|invitación nueva/i);
+    const expected: Record<string, [number, string]> = {
+      startup_name_taken: [409, "Ya existe una startup con ese nombre. Prueba con otro."],
+      rate_limited: [429, "Hiciste demasiados intentos. Vuelve a intentarlo en unos minutos."],
+      temporarily_unavailable: [503, "No pudimos completar la operación ahora. Vuelve a intentarlo."],
+    };
+    for (const [code, [status, text]] of Object.entries(expected)) {
+      fetchMock.mockImplementation(() => reply(status, { code }));
+      const r = await redeemFundInvitation({ token: TOKEN, startupName: "A", fullName: "B" });
+      expect(!r.ok && r.message).toBe(text);
+    }
   });
 });
