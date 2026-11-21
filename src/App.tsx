@@ -37,6 +37,7 @@ const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const AdminFunds = lazy(() => import("./pages/AdminFunds"));
 const AdminFund = lazy(() => import("./pages/AdminFund"));
 const AdminFinancialData = lazy(() => import("./pages/AdminFinancialData"));
+const AdminPlansPage = lazy(() => import("./pages/AdminPlansPage"));
 const AdminRoadmap = lazy(() => import("./pages/AdminRoadmap"));
 const AdminConnections = lazy(() => import("./pages/AdminConnections"));
 
@@ -93,6 +94,7 @@ const App = () => (
             <Route path="/admin/funds" element={<AdminFunds />} />
             <Route path="/admin/funds/:id" element={<AdminFund />} />
             <Route path="/admin/financial-data" element={<AdminFinancialData />} />
+            <Route path="/admin/plans" element={<AdminPlansPage />} />
             <Route path="/admin/roadmap" element={<AdminRoadmap />} />
             <Route path="/admin/connections" element={<AdminConnections />} />
             <Route path="/overview" element={<InvestorOverview />} />

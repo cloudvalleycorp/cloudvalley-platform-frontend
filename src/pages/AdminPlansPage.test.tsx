@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import AdminPlansPage from "@/pages/AdminPlansPage";
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));
+vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+type Call = { url: string; method: string; body: Record<string, unknown> | null };
+let calls: Call[];
+let funds: () => Response;
+let setting: (entity: string) => Response;
+let post: (body: Record<string, unknown>) => Response;
+
+const plusDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const plan = (over: Record<string, unknown> = {}) => ({
+  plan: "basic", connection_cap: 10, connected_count: 3, reserved_invites_count: 1, occupied: 4, available: 6, plan_valid_until: plusDays(200),
+  ai_credits_monthly: null, invitations_enabled: true, invite_daily_max: null, seat_quota: 5, seats_assigned_count: 2, seats_free: 3, ...over,
+});
+const fundRow = (id: string, name: string, over: Record<string, unknown> = {}) => ({ fund_id: id, name, is_active: true, missing_plan: false, fund_plan: plan(over) });
+
+const asAdmin = () => (auth.v = { user: { id: "a" }, loading: false, isAdmin: true, role: "admin" });
+const wrap = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <AdminPlansPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+const posts = () => calls.filter((c) => c.method === "POST");
+const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls = [];
+  asAdmin();
+  funds = () => json({ funds: [fundRow("f1", "Fondo Norte"), fundRow("f2", "Fondo Vence", { plan_valid_until: plusDays(10) })], next_cursor: null });
+  setting = (entity) => {
+    if (entity === "seat_settings") return json({ seat_settings: { min_months: 3, configured: true } });
+    if (entity === "pilot") return json({ pilot: { max_fund_connection_cap_total: 20, max_link_uses: 100, configured: true, current_total: 12 } });
+    if (entity === "ai_global") return json({ ai_global: { enforce: false, monthly_cap_usd_cents: null, usd_per_credit_micro: null, configured: false, effective: false } });
+    return json({});
+  };
+  post = () => json({ ok: true });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
+    const url = String(u);
+    const method = init?.method ?? "GET";
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+    calls.push({ url, method, body });
+    if (url.includes("manage-plans")) {
+      if (method === "POST") return post(body as Record<string, unknown>);
+      const entity = new URL(url, "http://x").searchParams.get("entity") ?? "";
+      if (entity === "funds") return funds();
+      if (entity === "definitions") return json({ definitions: { basic: { display_name: "Basic", features: [], configured: true, ai_credits_monthly: 10 }, premium: { display_name: "Premium", features: [], configured: true, ai_credits_monthly: 50, ai_credits_monthly_fund_covered: 5 } } });
+      return setting(entity);
+    }
+    if (url.includes("list-companies")) return json({ companies: [{ company_id: "c1", name: "Acme" }, { company_id: "c2", name: "Beta" }] });
+    return json({});
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("AdminPlansPage: acceso", () => {
+  it("un rol que no es admin ve la pantalla de rol equivocado y no pide nada", () => {
+    auth.v = { user: { id: "u" }, loading: false, isAdmin: false, role: "user" };
+    wrap();
+    expect(screen.queryByText("Planes y cobros")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("AdminPlansPage: fondos y seats", () => {
+  it("lista conectadas, vigencia, seats y marca el fondo que vence en menos de 30 días", async () => {
+    wrap();
+    const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
+    expect(within(row).getByText("3 de 10")).toBeInTheDocument();
+    expect(within(row).getByText("2 de 5 usados")).toBeInTheDocument();
+    expect(within(row).queryByTestId("expiry-flag-f1")).toBeNull();
+    const soon = screen.getByText("Fondo Vence").closest("tr")!;
+    expect(within(soon).getByTestId("expiry-flag-f2")).toHaveTextContent("Por vencer");
+    expect(soon).toHaveTextContent("vence en 10 días");
+  });
+
+  it("no muestra etiqueta Basic ni Premium del fondo", async () => {
+    wrap();
+    const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
+    expect(row.textContent).not.toMatch(/Basic|Premium/);
+  });
+
+  it("un fondo sin plan se lista como 'Sin plan' y deja cargarlo", async () => {
+    funds = () => json({ funds: [{ fund_id: "f9", name: "Fondo Nuevo", is_active: true, missing_plan: true, fund_plan: null }], next_cursor: null });
+    wrap();
+    const row = (await screen.findByText("Fondo Nuevo")).closest("tr")!;
+    expect(within(row).getByText("Sin plan")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: /Editar el plan de Fondo Nuevo/ })).toHaveTextContent("Cargar");
+  });
+
+  it("estado vacío y error con reintento", async () => {
+    funds = () => json({ funds: [], next_cursor: null });
+    const first = wrap();
+    expect(await screen.findByText("Todavía no hay fondos.")).toBeInTheDocument();
+    first.unmount();
+    funds = () => json({ error: "x" }, 503);
+    wrap();
+    expect(await screen.findByText(/No pudimos cargar los planes de los fondos/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    funds = () => json({ funds: [fundRow("f1", "Fondo Norte")], next_cursor: null });
+    fireEvent.click(screen.getAllByRole("button", { name: "Reintentar" })[0]);
+    expect(await screen.findByText("Fondo Norte")).toBeInTheDocument();
+  });
+
+  it("editar manda solo lo cambiado (cupo de seats) con motivo, sin plan ni contadores", async () => {
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
+    fireEvent.change(await screen.findByLabelText(/Cupo de seats Premium/), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toEqual({ action: "set_fund_plan", fund_id: "f1", seat_quota: 8, reason: "Ampliación acordada con el fondo" });
+    expect(screen.queryByRole("combobox", { name: "Plan" })).toBeNull();
+  });
+
+  it("bajar el cupo por debajo de lo asignado pide confirmación y no envía hasta confirmar", async () => {
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
+    fireEvent.change(await screen.findByLabelText(/Cupo de seats Premium/), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Reducción acordada con el fondo" } });
+    expect(screen.getByText(/El fondo tiene 2 seats activos y el cupo nuevo es 1\. No se quita ningún seat/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Marca la confirmación para guardar.")).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ seat_quota: 1 });
+  });
+
+  it("409 pilot_cap_exceeded muestra el texto del servidor y no declara éxito", async () => {
+    post = () => json({ error: "La suma de topes de conexión de los fondos activos pasaría a 30 y el límite del piloto es 20.", code: "pilot_cap_exceeded" }, 409);
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
+    fireEvent.change(await screen.findByLabelText(/Tope de startups conectadas/), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("el límite del piloto es 20");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("revocar un seat pide startup y motivo y manda fund_id, company_id y reason", async () => {
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    typeReason("Pedido del fondo por error de asignación");
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    expect(await screen.findByText("Elige la startup a la que se le revoca el seat.")).toBeInTheDocument();
+    await screen.findByRole("option", { name: "Acme" });
+    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toEqual({ action: "revoke_seat", fund_id: "f1", company_id: "c1", reason: "Pedido del fondo por error de asignación" });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat de Acme revocado."));
+  });
+
+  it("revocar un par sin seat: 404 seat_not_found se explica y no hay éxito falso", async () => {
+    post = () => json({ error: "El seat no existe", code: "seat_not_found" }, 404);
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    await screen.findByRole("option", { name: "Beta" });
+    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c2" } });
+    typeReason("Pedido del fondo por error de asignación");
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esa startup no tiene un seat de ese fondo.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("revocar con 403 muestra que solo un admin puede", async () => {
+    post = () => json({ error: "No autorizado" }, 403);
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    await screen.findByRole("option", { name: "Acme" });
+    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    typeReason("Pedido del fondo por error de asignación");
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo un admin puede cambiar planes.");
+  });
+});
+
+describe("AdminPlansPage: ajustes globales", () => {
+  it("muestra el período mínimo, la válvula con la suma actual y el tope global 'sin efecto todavía'", async () => {
+    wrap();
+    expect(await screen.findByTestId("seat-min-months")).toHaveTextContent("3 meses");
+    expect(await screen.findByTestId("pilot-values")).toHaveTextContent("12 de 20");
+    const ai = await screen.findByTestId("ai-global-values");
+    expect(ai).toHaveTextContent("Sin efecto todavía");
+    expect(ai).toHaveTextContent("apagado");
+  });
+
+  it("si el tope global ya tiene efecto, no muestra la etiqueta", async () => {
+    const base = setting;
+    setting = (e) => (e === "ai_global" ? json({ ai_global: { enforce: true, monthly_cap_usd_cents: 5000, usd_per_credit_micro: 20, configured: true, effective: true } }) : base(e));
+    wrap();
+    const ai = await screen.findByTestId("ai-global-values");
+    expect(ai).toHaveTextContent("encendido");
+    expect(ai).not.toHaveTextContent("Sin efecto todavía");
+  });
+
+  it("edita el período mínimo con motivo y relee", async () => {
+    wrap();
+    await screen.findByTestId("seat-min-months");
+    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo del seat" }));
+    fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    typeReason("Acuerdo comercial de seis meses");
+    setting = (e) => (e === "seat_settings" ? json({ seat_settings: { min_months: 6, configured: true } }) : json({}));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toEqual({ action: "set_seat_settings", min_months: 6, reason: "Acuerdo comercial de seis meses" });
+    await waitFor(() => expect(screen.getByTestId("seat-min-months")).toHaveTextContent("6 meses"));
+  });
+
+  it("un período inválido no se envía", async () => {
+    wrap();
+    await screen.findByTestId("seat-min-months");
+    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo del seat" }));
+    fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "13" } });
+    typeReason("Acuerdo comercial de seis meses");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("El período mínimo es de 1 a 12 meses.");
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("edita la válvula y el tope global de IA con motivo", async () => {
+    wrap();
+    await screen.findByTestId("pilot-values");
+    fireEvent.click(screen.getByRole("button", { name: "Editar la válvula de startups" }));
+    fireEvent.change(screen.getByLabelText(/Tope de la suma de topes/), { target: { value: "40" } });
+    typeReason("Se suman dos fondos al piloto");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ action: "set_pilot_settings", max_fund_connection_cap_total: 40, max_link_uses: 100 });
+
+    await screen.findByTestId("ai-global-values");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
+    fireEvent.click(screen.getByLabelText("Encendido"));
+    fireEvent.change(screen.getByLabelText(/Tope mensual \(centavos/), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText(/Costo por crédito/), { target: { value: "20" } });
+    typeReason("Dejo cargado el tope sin encender el corte");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posts()[1].body).toEqual({ action: "set_ai_global", enforce: true, monthly_cap_usd_cents: 5000, usd_per_credit_micro: 20, reason: "Dejo cargado el tope sin encender el corte" });
+  });
+
+  it("si el servidor rechaza el tope global, se muestra el motivo", async () => {
+    post = () => json({ error: "Para encender el tope global hay que cargar monthly_cap_usd_cents y usd_per_credit_micro", code: "validation_error" }, 400);
+    wrap();
+    await screen.findByTestId("ai-global-values");
+    fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
+    fireEvent.click(screen.getByLabelText("Encendido"));
+    typeReason("Pruebo encenderlo sin valores cargados");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("hay que cargar monthly_cap_usd_cents");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("un ajuste que no carga muestra su error con Reintentar y los demás siguen", async () => {
+    const base = setting;
+    setting = (e) => (e === "pilot" ? json({ error: "x" }, 503) : base(e));
+    wrap();
+    expect(await screen.findByText(/No pudimos cargar los ajustes de válvula de startups/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByTestId("seat-min-months")).toBeInTheDocument();
+  });
+
+  it("incluye las tarjetas existentes de IA por plan e invitaciones", async () => {
+    wrap();
+    expect(await screen.findByText("Tope mensual de IA por plan")).toBeInTheDocument();
+    expect(screen.getByText("Invitación de startups por los fondos")).toBeInTheDocument();
+  });
+});

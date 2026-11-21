@@ -28,8 +28,6 @@ import {
 } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
 import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
-import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
-import { InvitationSettingsCard } from "@/components/admin/InvitationSettingsCard";
 import { PLAN_LABELS, PLAN_STATE_LABELS, fetchAllCompanyPlans, formatPlanDate } from "@/lib/plans";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { handleGatewayError } from "@/lib/adminGateway";
@@ -362,9 +360,6 @@ export default function AdminFinancialData() {
       <div className="max-w-6xl mx-auto px-8 py-12">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
         <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup, sus fuentes y el seguimiento de sus reportes mensuales." />
-
-        <AiCreditsPlansCard />
-        <InvitationSettingsCard />
 
         <DataTableToolbar
           filters={

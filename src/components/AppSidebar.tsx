@@ -364,7 +364,7 @@ function AdminGestionNavGroup() {
 // criterio que AdminGestionNavGroup.
 function AdminDatosNavGroup() {
   const { pathname } = useLocation();
-  const inDatosArea = pathname.startsWith("/admin/financial-data") || pathname.startsWith("/admin/roadmap");
+  const inDatosArea = pathname.startsWith("/admin/financial-data") || pathname.startsWith("/admin/plans") || pathname.startsWith("/admin/roadmap");
   const [open, setOpen] = useState(inDatosArea);
   useEffect(() => {
     if (inDatosArea) setOpen(true);
@@ -389,6 +389,11 @@ function AdminDatosNavGroup() {
           <SidebarMenuSubItem>
             <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/financial-data")}>
               <NavLink to="/admin/financial-data">Planes y datos</NavLink>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
+          <SidebarMenuSubItem>
+            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/plans")}>
+              <NavLink to="/admin/plans">Planes y cobros</NavLink>
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
         </SidebarMenuSub>
