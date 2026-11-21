@@ -196,7 +196,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     wrap(<AdminFunds />);
     fireEvent.click(await screen.findByRole("button", { name: "Plan y cupos de Fondo Norte" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Editar tope y plan/ }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Editar tope y vigencia/ }));
     const cap = await screen.findByLabelText(/Tope de startups conectadas/);
     fireEvent.change(cap, { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: "Ampliación acordada" } });

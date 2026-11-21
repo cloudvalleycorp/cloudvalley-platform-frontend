@@ -164,7 +164,8 @@ export type AdminCompanyPlan = {
 };
 
 export type AdminFundPlanData = {
-  plan: PlanTier | null;
+  /** Sin significado desde el modelo de seats: el fondo no tiene plan Basic o Premium. No se muestra ni se edita. */
+  plan?: PlanTier | null;
   connection_cap: number | null;
   connected_count: number;
   reserved_invites_count: number;
@@ -176,6 +177,10 @@ export type AdminFundPlanData = {
   // Invitación de startups por el fondo (spec 3.8). Opcionales: respuestas anteriores no los traen.
   invitations_enabled?: boolean;
   invite_daily_max?: number | null;
+  // Seats Premium (aditivo, solo admin): cupo cargado, asignados y libres. Ausentes en respuestas anteriores.
+  seat_quota?: number;
+  seats_assigned_count?: number;
+  seats_free?: number;
 };
 
 export type AdminFundPlan = {
@@ -259,6 +264,8 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   covered_not_lower: "El cupo de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
   covered_required: "Falta cargar el cupo de IA de las startups cubiertas por un fondo.",
   fund_payer_not_allowed: "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.",
+  seat_not_found: "Esa startup no tiene un seat de ese fondo. Revisa la startup elegida.",
+  fund_inactive: "El fondo está inactivo.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 
@@ -308,6 +315,36 @@ export const PLAN_STATE_LABELS: Record<PlanState, string> = {
   expired: "Vencido",
   check_failed: "Sin verificar",
 };
+
+export const PLAN_EXPIRY_ALERT_DAYS = 30;
+
+/**
+ * Días enteros hasta el último día de vigencia (inclusive), en UTC: 0 = vence hoy, negativo = ya venció, null = sin vencimiento o fecha ilegible.
+ * Se calcula en el cliente a partir de `plan_valid_until` (YYYY-MM-DD); el servidor sigue siendo quien decide si el plan vale.
+ */
+export function daysUntilPlanEnd(iso: string | null | undefined, now = new Date()): number | null {
+  const m = typeof iso === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  if (!m) return null;
+  const end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.round((end - today) / 86_400_000);
+}
+
+/** "expired" si ya venció, "soon" si vence en menos de 30 días (incluido hoy), null si no hay nada que marcar. */
+export function planExpiryAlert(iso: string | null | undefined, now = new Date()): "expired" | "soon" | null {
+  const days = daysUntilPlanEnd(iso, now);
+  if (days === null) return null;
+  if (days < 0) return "expired";
+  return days < PLAN_EXPIRY_ALERT_DAYS ? "soon" : null;
+}
+
+/** Lectura de un ajuste global del admin (`seat_settings`, `pilot`, `ai_global`). */
+export async function fetchAdminSetting<T>(entity: "seat_settings" | "pilot" | "ai_global"): Promise<T> {
+  const data = await getManagePlans({ entity });
+  const value = data[entity];
+  if (!value || typeof value !== "object") throw new HttpError(502); // fuera de contrato: no se inventan valores
+  return value as T;
+}
 
 /** Fecha de hoy en formato YYYY-MM-DD (para el mínimo de los selectores de vigencia). */
 export function todayIso(now = new Date()): string {

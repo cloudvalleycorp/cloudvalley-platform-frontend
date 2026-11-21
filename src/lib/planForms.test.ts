@@ -82,12 +82,22 @@ describe("plan del fondo: el tope vacío no es 0", () => {
     expect(validateFundPlanForm({ ...f, cap: "0" }, { creating: true, originalUntil: null }, today).cap).toBeUndefined();
   });
   it("el payload no manda connection_cap si el campo está vacío, y manda 0 si el admin escribió 0", () => {
-    const orig = { plan: "basic" as const, cap: 5, until: null };
-    expect(buildFundPlanPayload("f1", { cap: "", plan: "basic", validUntil: "", reason: "motivo largo ok" }, orig)).not.toHaveProperty("connection_cap");
-    expect(buildFundPlanPayload("f1", { cap: "0", plan: "basic", validUntil: "", reason: "motivo largo ok" }, orig)).toMatchObject({ connection_cap: 0 });
+    const orig = { cap: 5, until: null };
+    expect(buildFundPlanPayload("f1", { cap: "", validUntil: "", reason: "motivo largo ok" }, orig)).not.toHaveProperty("connection_cap");
+    expect(buildFundPlanPayload("f1", { cap: "0", validUntil: "", reason: "motivo largo ok" }, orig)).toMatchObject({ connection_cap: 0 });
   });
   it("nunca manda contadores", () => {
-    const p = buildFundPlanPayload("f1", { cap: "4", plan: "premium", validUntil: "2027-01-01", reason: "motivo largo ok" }, null);
-    expect(Object.keys(p).sort()).toEqual(["action", "connection_cap", "fund_id", "plan", "plan_valid_until", "reason"]);
+    const p = buildFundPlanPayload("f1", { cap: "4", plan: "premium", seatQuota: "2", validUntil: "2027-01-01", reason: "motivo largo ok" }, null);
+    expect(Object.keys(p).sort()).toEqual(["action", "connection_cap", "fund_id", "plan_valid_until", "reason", "seat_quota"]);
+  });
+  it("el cupo de seats vacío no se manda; 0 sí; fuera de 0 a 1000 no valida", () => {
+    const orig = { cap: 5, until: null, seatQuota: 3 };
+    expect(buildFundPlanPayload("f1", { cap: "", seatQuota: "", validUntil: "", reason: "motivo largo ok" }, orig)).not.toHaveProperty("seat_quota");
+    expect(buildFundPlanPayload("f1", { cap: "", seatQuota: "0", validUntil: "", reason: "motivo largo ok" }, orig)).toMatchObject({ seat_quota: 0 });
+    expect(buildFundPlanPayload("f1", { cap: "", seatQuota: "3", validUntil: "", reason: "motivo largo ok" }, orig)).not.toHaveProperty("seat_quota");
+    const f = { cap: "1", validUntil: "", reason: "motivo largo ok" };
+    expect(validateFundPlanForm({ ...f, seatQuota: "1001" }, { creating: false, originalUntil: null }, today).seatQuota).toBeTruthy();
+    expect(validateFundPlanForm({ ...f, seatQuota: "-1" }, { creating: false, originalUntil: null }, today).seatQuota).toBeTruthy();
+    expect(validateFundPlanForm({ ...f, seatQuota: "1000" }, { creating: false, originalUntil: null }, today).seatQuota).toBeUndefined();
   });
 });

@@ -124,13 +124,27 @@ export type FundPlanFormState = {
   credits?: string;
   /** Texto del campo. Vacío = "sin definir", nunca 0. */
   cap: string;
-  plan: PlanTier;
+  /** Ya no se manda: el fondo no tiene plan Basic o Premium (el Premium es de cada startup, por seat). Se acepta por compatibilidad. */
+  plan?: PlanTier;
+  /** Cupo de seats Premium. Vacío = no se toca (o 0 al crear). */
+  seatQuota?: string;
   /** Vacío = sin vencimiento. */
   validUntil: string;
   reason: string;
 };
 
-export type FundPlanFormErrors = Partial<Record<"cap" | "credits" | "validUntil" | "reason", string>>;
+export type FundPlanFormErrors = Partial<Record<"cap" | "credits" | "seatQuota" | "validUntil" | "reason", string>>;
+
+export const MAX_SEAT_QUOTA = 1000;
+
+/** Entero 0..1000 o null si el campo está vacío. Devuelve NaN si no es un entero válido. */
+export function parseSeatQuota(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return null;
+  if (!/^\d+$/.test(t)) return Number.NaN;
+  const n = Number(t);
+  return n > MAX_SEAT_QUOTA ? Number.NaN : n;
+}
 
 /** Entero 0..10000 o null si el campo está vacío. Devuelve NaN si no es un entero válido. */
 export function parseCap(text: string): number | null {
@@ -144,25 +158,28 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
   const errors: FundPlanFormErrors = {};
   const cap = parseCap(form.cap);
   if (cap === null) {
-    if (opts.creating) errors.cap = "El fondo todavía no tiene tope. Cargá un número (puede ser 0).";
+    if (opts.creating) errors.cap = "El fondo todavía no tiene tope. Carga un número (puede ser 0).";
   } else if (Number.isNaN(cap) || cap < 0 || cap > 10000) {
     errors.cap = "El tope es un número entero entre 0 y 10000.";
   }
   const credits = parseCredits(form.credits ?? "");
   if (credits !== null && Number.isNaN(credits)) errors.credits = CREDITS_RANGE_MESSAGE;
+  const quota = parseSeatQuota(form.seatQuota ?? "");
+  if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `El cupo de seats es un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
   if (form.validUntil && form.validUntil < today && form.validUntil !== opts.originalUntil) errors.validUntil = "La vigencia no puede estar en el pasado.";
   if (!isValidReason(form.reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
   return errors;
 }
 
-/** Cuerpo de `set_fund_plan`. El tope vacío no se manda (no se convierte en 0); sin contadores. */
-export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { plan: PlanTier | null; cap: number | null; until: string | null; credits?: number | null } | null): Record<string, unknown> {
+/** Cuerpo de `set_fund_plan`. El tope vacío no se manda (no se convierte en 0); sin contadores ni `plan` (el fondo no tiene plan Basic o Premium). */
+export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { cap: number | null; until: string | null; credits?: number | null; seatQuota?: number | null; plan?: PlanTier | null } | null): Record<string, unknown> {
   const payload: Record<string, unknown> = { action: "set_fund_plan", fund_id: fundId, reason: form.reason.trim() };
   const cap = parseCap(form.cap);
   if (cap !== null && !Number.isNaN(cap) && (!original || original.cap !== cap)) payload.connection_cap = cap;
   const credits = parseCredits(form.credits ?? "");
   if (credits !== null && !Number.isNaN(credits) && (!original || (original.credits ?? null) !== credits)) payload.ai_credits_monthly = credits;
-  if (!original || original.plan !== form.plan) payload.plan = form.plan;
+  const quota = parseSeatQuota(form.seatQuota ?? "");
+  if (quota !== null && !Number.isNaN(quota) && (!original || (original.seatQuota ?? null) !== quota)) payload.seat_quota = quota;
   const until = form.validUntil || null;
   if (!original || original.until !== until) payload.plan_valid_until = until;
   return payload;

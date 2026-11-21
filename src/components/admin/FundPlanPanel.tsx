@@ -5,21 +5,39 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
-import { PLAN_LABELS, REASON_MAX, fetchFundPlans, formatPlanDate, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData, type PlanTier } from "@/lib/plans";
+import { REASON_MAX, fetchFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData } from "@/lib/plans";
 import { FundInvitationsAdmin } from "@/components/admin/FundInvitationsAdmin";
 import { creditsText } from "@/components/admin/AiCreditsPlansCard";
-import { REASON_HELP, buildFundPlanPayload, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
+import { REASON_HELP, buildFundPlanPayload, parseSeatQuota, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
 
 /** "3 de 10" cuando hay tope, "Sin definir" cuando el fondo no tiene tope cargado. Un tope de 0 es 0, no "sin definir". */
 export function capText(plan: AdminFundPlanData | null): string {
   if (!plan || plan.connection_cap === null || plan.connection_cap === undefined) return "Sin definir";
   return `${plan.connected_count} de ${plan.connection_cap}`;
+}
+
+/** "2 usados de 5" cuando hay cupo de seats cargado; "Sin cupo de seats" con 0 (el servidor trata un cupo ausente como 0). */
+export function seatsText(plan: AdminFundPlanData | null): string {
+  if (!plan) return "—";
+  const quota = plan.seat_quota ?? 0;
+  if (quota === 0) return "Sin cupo de seats";
+  return `${plan.seats_assigned_count ?? 0} de ${quota} usados`;
+}
+
+/** Aviso al editar: bajar el cupo por debajo de lo asignado no quita ningún seat (blando hacia adelante), pero el admin debe saberlo. */
+export function affectedSeatsWarning(plan: AdminFundPlanData | null, form: FundPlanFormState): string | null {
+  const used = plan?.seats_assigned_count ?? 0;
+  const quota = parseSeatQuota(form.seatQuota ?? "");
+  if (quota !== null && !Number.isNaN(quota) && used > quota) {
+    const n = used === 1 ? "1 seat activo" : `${used} seats activos`;
+    return `El fondo tiene ${n} y el cupo nuevo es ${quota}. No se quita ningún seat: solo se frenan las asignaciones nuevas.`;
+  }
+  return null;
 }
 
 export function reservedText(plan: AdminFundPlanData | null): string {
@@ -50,13 +68,13 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <h2 id={`fund-plan-${fundId}`} className="text-sm font-medium text-foreground">Plan y cupos</h2>
         <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-          <Pencil size={14} aria-hidden="true" /> {plan ? "Editar tope y plan" : "Cargar tope y plan"}
+          <Pencil size={14} aria-hidden="true" /> {plan ? "Editar tope y vigencia" : "Cargar tope y vigencia"}
         </Button>
       </div>
 
       {(data.missing_plan || !plan) && (
         <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-          Este fondo no tiene plan ni tope cargado. No puede conectar startups hasta que lo cargues.
+          Este fondo no tiene tope ni vigencia cargados. No puede conectar startups hasta que lo cargues.
         </p>
       )}
 
@@ -66,12 +84,16 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
             <caption className="sr-only">Plan y cupos de {fundName}</caption>
             <tbody>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Plan</th>
-                <td className="py-2.5 text-foreground">{plan.plan ? PLAN_LABELS[plan.plan] : "—"}</td>
+                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
+                <td className="py-2.5 text-foreground">
+                  {formatPlanDate(plan.plan_valid_until) ? `Hasta el ${formatPlanDate(plan.plan_valid_until)}` : "Sin vencimiento"}
+                  {planExpiryAlert(plan.plan_valid_until) === "soon" && <span className="text-muted-foreground">{" "}(vence en menos de 30 días)</span>}
+                  {planExpiryAlert(plan.plan_valid_until) === "expired" && <span className="text-muted-foreground">{" "}(vencido)</span>}
+                </td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
-                <td className="py-2.5 text-foreground">{formatPlanDate(plan.plan_valid_until) ? `Hasta el ${formatPlanDate(plan.plan_valid_until)}` : "Sin vencimiento"}</td>
+                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Seats Premium</th>
+                <td className="py-2.5 text-foreground">{seatsText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
                 <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
@@ -131,17 +153,22 @@ export function FundPlanDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const creating = !plan;
-  const original = useMemo(() => (plan ? { plan: plan.plan, cap: plan.connection_cap, until: plan.plan_valid_until, credits: plan.ai_credits_monthly ?? null } : null), [plan]);
+  const original = useMemo(
+    () => (plan ? { cap: plan.connection_cap, until: plan.plan_valid_until, credits: plan.ai_credits_monthly ?? null, seatQuota: plan.seat_quota ?? 0 } : null),
+    [plan],
+  );
   const [form, setForm] = useState<FundPlanFormState>({
     cap: plan && plan.connection_cap !== null && plan.connection_cap !== undefined ? String(plan.connection_cap) : "",
     credits: plan?.ai_credits_monthly !== null && plan?.ai_credits_monthly !== undefined ? String(plan.ai_credits_monthly) : "",
-    plan: (plan?.plan ?? "basic") as PlanTier,
+    seatQuota: plan ? String(plan.seat_quota ?? 0) : "",
     validUntil: plan?.plan_valid_until ?? "",
     reason: "",
   });
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [mustConfirm, setMustConfirm] = useState(false);
   const errors = validateFundPlanForm(form, { creating, originalUntil: plan?.plan_valid_until ?? null });
   const set = (patch: Partial<FundPlanFormState>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -149,6 +176,10 @@ export function FundPlanDialog({
     setSubmitted(true);
     setServerError(null);
     if (Object.keys(errors).length > 0) return;
+    if (affectedSeatsWarning(plan, form) && !confirmed) {
+      setMustConfirm(true);
+      return;
+    }
     const payload = buildFundPlanPayload(fundId, form, original);
     if (!creating && Object.keys(payload).every((k) => ["action", "fund_id", "reason"].includes(k))) {
       setServerError("No has cambiado nada del plan. Modifica algún dato o cancela.");
@@ -158,7 +189,7 @@ export function FundPlanDialog({
     const result = await postManagePlans(payload);
     setBusy(false);
     if (!result.ok) {
-      setServerError(result.code === "covered_required" ? "Para pasar el fondo a Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y datos, tope mensual de IA por plan)." : result.message);
+      setServerError(result.code === "covered_required" ? "Para pasar el fondo a Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan)." : result.message);
       return;
     }
     await onSaved();
@@ -168,8 +199,8 @@ export function FundPlanDialog({
     <FormDialog
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={creating ? "Cargar tope y plan del fondo" : "Editar tope y plan del fondo"}
-      description={`Fondo: ${fundName}. Bajar el tope no desconecta a nadie: solo frena conexiones nuevas. El cambio queda registrado con tu motivo.`}
+      title={creating ? "Cargar tope y vigencia del fondo" : "Editar tope y vigencia del fondo"}
+      description={`Fondo: ${fundName}. Bajar el tope o el cupo no desconecta a nadie ni quita seats: solo frena lo nuevo. El cambio queda registrado con tu motivo.`}
       onSubmit={submit}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
@@ -190,14 +221,27 @@ export function FundPlanDialog({
       >
         <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} className="h-11" aria-describedby={undefined} />
       </FormField>
-      <FormField label="Plan" htmlFor="fund-plan-tier">
-        <Select value={form.plan} onValueChange={(v: PlanTier) => set({ plan: v })}>
-          <SelectTrigger id="fund-plan-tier" className="h-11"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="basic">Basic</SelectItem>
-            <SelectItem value="premium">Premium</SelectItem>
-          </SelectContent>
-        </Select>
+      <FormField
+        label="Cupo de seats Premium"
+        htmlFor="fund-seat-quota"
+        helpText={creating ? "Cuántos seats Premium puede asignar el fondo. Vacío o 0: todavía no tiene seats." : "Vacío deja el cupo como está. 0 deja al fondo sin seats nuevos."}
+        error={submitted ? errors.seatQuota : undefined}
+      >
+        <Input
+          id="fund-seat-quota"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={1000}
+          step={1}
+          value={form.seatQuota ?? ""}
+          onChange={(e) => {
+            set({ seatQuota: e.target.value });
+            setConfirmed(false);
+            setMustConfirm(false);
+          }}
+          className="h-11"
+        />
       </FormField>
       <FormField label="Vigente hasta (inclusive)" htmlFor="fund-valid-until" helpText="Vacío significa sin vencimiento." error={submitted ? errors.validUntil : undefined}>
         <Input id="fund-valid-until" type="date" min={todayIso()} value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="h-11" />
@@ -205,6 +249,15 @@ export function FundPlanDialog({
       <FormField label="Motivo" htmlFor="fund-plan-reason" helpText={`${REASON_HELP} ${form.reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="fund-plan-reason" rows={3} value={form.reason} onChange={(e) => set({ reason: e.target.value })} aria-invalid={submitted && errors.reason ? true : undefined} />
       </FormField>
+      {affectedSeatsWarning(plan, form) && (
+        <label className="flex items-start gap-2 text-sm" role="status">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" aria-invalid={mustConfirm && !confirmed ? true : undefined} />
+          <span>
+            {affectedSeatsWarning(plan, form)} Confirmo el cambio.
+            {mustConfirm && !confirmed && <span className="block text-destructive-dark">Marca la confirmación para guardar.</span>}
+          </span>
+        </label>
+      )}
       {serverError && (
         <p role="alert" className="text-sm text-destructive-dark">
           {serverError}
