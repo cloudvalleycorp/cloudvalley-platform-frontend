@@ -43,6 +43,7 @@ beforeEach(() => {
     calls.push({ url, method, body });
     if (url.includes("get-plan")) return json(fundPlan);
     if (url.includes("manage-fund-invitations")) return method === "POST" ? postResponse(body) : listResponse();
+    if (url.includes("manage-fund-seats")) return json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null });
     if (url.includes("list-connections")) return json({ connections: [] });
     return json({});
   });

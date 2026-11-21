@@ -31,6 +31,7 @@ import {
 } from "@/lib/connections";
 import { useFundConnectGate } from "@/lib/fundPlan";
 import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
+import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 import { redirectToLogin } from "@/lib/navigation";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
 import { toast } from "sonner";
@@ -598,6 +599,8 @@ export default function Connections() {
             </section>
 
             {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
+
+            {isFundSide && <FundSeatsSection isOwner={!!is_owner} />}
 
             {history.length > 0 && (
               <Collapsible asChild>

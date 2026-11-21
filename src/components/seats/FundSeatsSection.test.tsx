@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+type Call = { url: string; method: string; body: Record<string, unknown> | null };
+let calls: Call[];
+let list: () => Response;
+let post: (body: Record<string, unknown>) => Response;
+
+const startup = (over: Record<string, unknown> = {}) => ({ company_id: "c1", company_name: "Acme", connection_status: "connected", via: null, seat: null, ...over });
+const seat = (over: Record<string, unknown> = {}) => ({ status: "active", assigned_at: "2026-09-01T10:00:00+00:00", min_until: "2026-12-01T00:00:00+00:00", can_release: false, ...over });
+const body = (startups: unknown[], quota = { total: 3, used: 1, free: 2 }) => ({ quota, min_months: 3, startups, next_cursor: null });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls = [];
+  list = () => json(body([startup()]));
+  post = () => json({ seat: {} });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
+    const method = init?.method ?? "GET";
+    const parsed = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+    calls.push({ url: String(u), method, body: parsed });
+    return method === "POST" ? post(parsed as Record<string, unknown>) : list();
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+const renderIt = (isOwner: boolean) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <FundSeatsSection isOwner={isOwner} />
+    </QueryClientProvider>,
+  );
+const posts = () => calls.filter((c) => c.method === "POST");
+const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
+
+describe("FundSeatsSection: lectura", () => {
+  it("muestra el cupo, el período mínimo y la lista de startups conectadas", async () => {
+    renderIt(true);
+    expect(await screen.findByText("1 de 3 seats usados. Quedan 2.")).toBeInTheDocument();
+    expect(screen.getByText(/período mínimo de 3 meses/)).toBeInTheDocument();
+    expect(screen.getByText("Acme")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeEnabled();
+  });
+
+  it("carga: muestra el esqueleto y no la lista", () => {
+    list = () => new Response(null, { status: 200 });
+    renderIt(true);
+    expect(screen.getByLabelText("Cargando seats")).toBeInTheDocument();
+  });
+
+  it("vacío: dice que no hay startups conectadas", async () => {
+    list = () => json(body([]));
+    renderIt(true);
+    expect(await screen.findByText("Todavía no tienes startups conectadas a las que asignar un seat.")).toBeInTheDocument();
+  });
+
+  it("error 503: aviso con Reintentar, sin cupo inventado", async () => {
+    list = () => json({ error: "x", code: "temporarily_unavailable" }, 503);
+    renderIt(true);
+    expect(await screen.findByText("No pudimos cargar los seats. Prueba de nuevo.")).toBeInTheDocument();
+    expect(screen.queryByTestId("seats-summary")).toBeNull();
+    list = () => json(body([startup()]));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Acme")).toBeInTheDocument();
+  });
+
+  it("una respuesta fuera de contrato no se toma por un cupo", async () => {
+    list = () => json({ algo: 1 });
+    renderIt(true);
+    expect(await screen.findByText("No pudimos cargar los seats. Prueba de nuevo.")).toBeInTheDocument();
+  });
+
+  it("etiqueta el origen de alta de la startup", async () => {
+    list = () => json(body([startup({ via: "fund_link" }), startup({ company_id: "c2", company_name: "Beta", via: "fund_invitation" })]));
+    renderIt(true);
+    expect(await screen.findByText(/Creada por enlace/)).toBeInTheDocument();
+    expect(screen.getByText(/Creada por invitación/)).toBeInTheDocument();
+  });
+});
+
+describe("FundSeatsSection: cupo 0 y cupo lleno", () => {
+  it("cupo 0: estado explícito, Asignar deshabilitado y con su motivo", async () => {
+    list = () => json(body([startup()], { total: 0, used: 0, free: 0 }));
+    renderIt(true);
+    expect((await screen.findAllByText("Tu fondo todavía no tiene seats. Escribe a team@cloudvalley.vc.")).length).toBeGreaterThan(0);
+    const btn = screen.getByRole("button", { name: "Asignar un seat a Acme" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("aria-describedby", "seat-hint-c1");
+    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("todavía no tiene seats");
+  });
+
+  it("cupo lleno: Asignar deshabilitado con el motivo", async () => {
+    list = () => json(body([startup()], { total: 2, used: 2, free: 0 }));
+    renderIt(true);
+    expect(await screen.findByText(/2 de 2 seats usados\. Quedan 0\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeDisabled();
+    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Usaste todos los seats");
+  });
+});
+
+describe("FundSeatsSection: dueño asigna y libera", () => {
+  it("asignar pide motivo, manda solo action, company_id y reason y refresca", async () => {
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    typeReason("Acordado con el equipo de la startup");
+    list = () => json(body([startup({ seat: seat() })], { total: 3, used: 2, free: 1 }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat asignado."));
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0].body).toEqual({ action: "assign", company_id: "c1", reason: "Acordado con el equipo de la startup" });
+    await waitFor(() => expect(screen.getByTestId("seats-summary")).toHaveTextContent("2 de 3 seats usados. Queda 1."));
+  });
+
+  it("doble clic en Asignar manda un solo pedido", async () => {
+    let release: (r: Response) => void = () => undefined;
+    post = () => {
+      throw new Error("no debería llamarse");
+    };
+    (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (u: unknown, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push({ url: String(u), method, body: init?.body ? JSON.parse(String(init.body)) : null });
+      if (method === "POST") return new Promise<Response>((res) => (release = res));
+      return list();
+    });
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    typeReason("Acordado con el equipo de la startup");
+    const confirm = screen.getByRole("button", { name: "Asignar seat" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    release(json({ seat: {} }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(posts()).toHaveLength(1);
+  });
+
+  it("dentro del período mínimo: Liberar deshabilitado y con la fecha en UTC", async () => {
+    list = () => json(body([startup({ seat: seat() })]));
+    renderIt(true);
+    const btn = await screen.findByRole("button", { name: "Liberar el seat de Acme" });
+    expect(btn).toBeDisabled();
+    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Podrás liberarlo desde el 1 de diciembre de 2026 (UTC).");
+    expect(screen.getByText(/Período mínimo hasta el 1 de diciembre de 2026 \(UTC\)/)).toBeInTheDocument();
+  });
+
+  it("pasado el período mínimo libera con motivo", async () => {
+    list = () => json(body([startup({ seat: seat({ can_release: true }) })]));
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Liberar el seat de Acme" }));
+    typeReason("La startup ya no lo necesita");
+    list = () => json(body([startup()], { total: 3, used: 0, free: 3 }));
+    fireEvent.click(screen.getByRole("button", { name: "Liberar seat" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat liberado."));
+    expect(posts()[0].body).toEqual({ action: "release", company_id: "c1", reason: "La startup ya no lo necesita" });
+  });
+
+  it("el servidor manda: 409 seat_min_period aunque el cliente creyera que podía, y muestra la fecha", async () => {
+    list = () => json(body([startup({ seat: seat({ can_release: true }) })]));
+    post = () => json({ error: "x", code: "seat_min_period", can_release_at: "2026-12-01T00:00:00+00:00" }, 409);
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Liberar el seat de Acme" }));
+    typeReason("La startup ya no lo necesita");
+    fireEvent.click(screen.getByRole("button", { name: "Liberar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Podrás liberarlo desde el 1 de diciembre de 2026 (UTC).");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [404, "startup_not_connected", "Esa startup no está conectada a tu fondo. Recarga la lista."],
+    [409, "seat_quota_reached", "Tu fondo no tiene seats disponibles. Para ampliarlos, escribe a team@cloudvalley.vc."],
+    [409, "seats_not_configured", "Los seats todavía no están configurados. Escribe a team@cloudvalley.vc."],
+    [403, "owner_required", "Solo el dueño del fondo puede asignar o liberar seats."],
+    [503, "temporarily_unavailable", "No pudimos completar la operación ahora. Vuelve a intentarlo en un momento."],
+  ])("error %i %s: mensaje en el diálogo, sin éxito falso", async (status, code, message) => {
+    post = () => json({ error: "x", code }, status);
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    typeReason("Acordado con el equipo de la startup");
+    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("error de red: mensaje y el diálogo sigue abierto", async () => {
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    typeReason("Acordado con el equipo de la startup");
+    (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (_u: unknown, init?: RequestInit) => {
+      if (init?.method === "POST") throw new TypeError("network");
+      return list();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectar con el servidor");
+    expect(screen.getByRole("button", { name: "Asignar seat" })).toBeEnabled();
+  });
+});
+
+describe("FundSeatsSection: miembro", () => {
+  it("solo lee: ve el estado y la nota, sin botones de Asignar ni Liberar", async () => {
+    list = () => json(body([startup(), startup({ company_id: "c2", company_name: "Beta", seat: seat({ can_release: true }) })]));
+    renderIt(false);
+    expect(await screen.findByText("1 de 3 seats usados. Quedan 2.")).toBeInTheDocument();
+    expect(screen.getByText("Solo el dueño del fondo asigna y libera seats.")).toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "Seats por startup conectada" }));
+    expect(rows.queryByRole("button")).toBeNull();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("si el servidor responde 403 owner_required a un POST (sesión desactualizada), lo informa", async () => {
+    post = () => json({ error: "x", code: "owner_required" }, 403);
+    renderIt(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    typeReason("Acordado con el equipo de la startup");
+    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño del fondo");
+  });
+});
