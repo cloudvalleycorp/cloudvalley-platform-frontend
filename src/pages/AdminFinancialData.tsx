@@ -192,7 +192,7 @@ export default function AdminFinancialData() {
       await loadSources(true);
     } catch {
       revert();
-      toast.error("No pudimos actualizar el plan. Revisá tu conexión: el interruptor volvió a su estado anterior.");
+      toast.error("No pudimos actualizar el plan. Revisa tu conexión: el interruptor volvió a su estado anterior.");
     } finally {
       setAssigningId(null);
     }
@@ -529,7 +529,7 @@ export default function AdminFinancialData() {
                   bordered={false}
                   icon={AlertTriangle}
                   title="No se pudieron cargar los valores reportados."
-                  description="Hubo un error consultando el servidor — no significa que no haya datos. Reintentá cerrando y abriendo el historial de nuevo."
+                  description="Hubo un error consultando el servidor. No significa que no haya datos. Reintenta cerrando y abriendo el historial de nuevo."
                   className="p-6"
                 />
               ) : historyRecords.length === 0 ? (
@@ -582,7 +582,7 @@ export default function AdminFinancialData() {
                 logs={historyLogs}
                 emptyLabel={
                   historyErrors.logs
-                    ? "No se pudo cargar el historial de importaciones — hubo un error del servidor, reintentá en unos minutos."
+                    ? "No se pudo cargar el historial de importaciones: hubo un error del servidor, reintenta en unos minutos."
                     : "Todavía no reportó ningún dato."
                 }
               />

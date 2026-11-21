@@ -735,15 +735,15 @@ export default function Connections() {
               Al aprobar, vas a ver lo que{" "}
               <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> publique y te comparta:
               sus reportes compartidos, los documentos del Data Room que te comparta y el valor de las métricas que vincule
-              a los requisitos de tu fondo. Podés desconectarla cuando quieras.
+              a los requisitos de tu fondo. Puedes desconectarla cuando quieras.
             </>
           ) : (
             <>
               Al aprobar,{" "}
-              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> va a ver los reportes y
+              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> verá los reportes y
               documentos que le compartas, y el valor en vivo de las métricas que vincules a sus requisitos, de todos los
               períodos, hasta que las desvincules. Una métrica oculta por privacidad no se le muestra mientras esté oculta.
-              Podés desconectarlo cuando quieras.
+              Puedes desconectarlo cuando quieras.
             </>
           )
         }

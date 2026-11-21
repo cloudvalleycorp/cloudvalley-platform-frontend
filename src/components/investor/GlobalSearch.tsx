@@ -160,7 +160,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
             <span>
               {tasksStatus === 403
-                ? "No tenés permiso para ver las tareas."
+                ? "No tienes permiso para ver las tareas."
                 : tasksStatus === 401
                   ? "Tu sesión terminó. Iniciá sesión de nuevo para buscar tareas."
                   : "No pudimos cargar las tareas."}

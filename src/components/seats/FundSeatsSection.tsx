@@ -17,6 +17,7 @@ import {
   type SeatStartup,
   type SeatsData,
 } from "@/lib/fundSeats";
+import { LoadError } from "@/components/LoadError";
 import { HttpError } from "@/lib/loadError";
 import { formatPlanDate } from "@/lib/plans";
 
@@ -91,14 +92,13 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
           <SkeletonSection rows={3} columns={3} />
         </div>
       ) : query.isError || !quota ? (
-        <div className="rounded-lg border border-border p-4 text-sm flex items-center justify-between gap-3" role="alert">
-          <span className="text-destructive-dark">
-            {query.error instanceof HttpError && query.error.status === 403 ? "No tienes permiso para ver los seats." : "No pudimos cargar los seats. Prueba de nuevo."}
-          </span>
-          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-            Reintentar
-          </Button>
-        </div>
+        <LoadError
+          what="los seats"
+          status={query.error instanceof HttpError ? query.error.status : null}
+          onRetry={() => void query.refetch()}
+          forbiddenHint="Pide acceso al dueño del fondo."
+          className="p-4"
+        />
       ) : (
         <>
           <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm" data-testid="seats-summary">

@@ -70,7 +70,7 @@ describe("Tope mensual de IA por plan", () => {
     wrap(<AiCreditsPlansCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Editar el tope de IA del plan Premium" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByText(/Ingrese el tope mensual como un número entero/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ingresa el tope mensual como un número entero/)).toBeInTheDocument();
     expect(screen.getByText(/El motivo es obligatorio/)).toBeInTheDocument();
     expect(posts).toHaveLength(0);
   });

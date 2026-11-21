@@ -192,7 +192,7 @@ export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, or
 export function validateCreditsAndReason(credits: string, reason: string): { credits?: string; reason?: string } {
   const errors: { credits?: string; reason?: string } = {};
   const n = parseCredits(credits);
-  if (n === null) errors.credits = "Ingrese el tope mensual como un número entero (puede ser 0).";
+  if (n === null) errors.credits = "Ingresa el tope mensual como un número entero (puede ser 0).";
   else if (Number.isNaN(n)) errors.credits = CREDITS_RANGE_MESSAGE;
   if (!isValidReason(reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
   return errors;

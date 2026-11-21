@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { ReasonDialog } from "@/components/ReasonDialog";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { EmptyState } from "@/components/EmptyState";
@@ -211,53 +212,22 @@ function InvitationsList({ fundId }: { fundId: string }) {
 }
 
 function RevokeDialog({ invitation, onClose, onDone }: { invitation: FundInvitation; onClose: () => void; onDone: () => void }) {
-  const [reason, setReason] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const inflight = useRef(false);
-  const invalid = !isValidReason(reason);
-
-  const submit = async () => {
-    if (inflight.current) return;
-    setSubmitted(true);
-    setServerError(null);
-    if (invalid) return;
-    inflight.current = true;
-    setBusy(true);
-    try {
-      const res = await revokeFundInvitationAsAdmin(invitation.invitation_id, reason);
-      if (!res.ok) {
-        setServerError(res.message);
-        return;
-      }
-      toast.success("Invitación revocada.");
-      onDone();
-    } finally {
-      inflight.current = false;
-      setBusy(false);
-    }
-  };
-
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && !busy && onClose()}
+    <ReasonDialog
+      idPrefix="admin-revoke"
       title="Revocar invitación"
       description={`El enlace enviado a ${invitation.email} dejará de servir. Queda registrado con tu motivo y no se puede deshacer.`}
-      onSubmit={() => void submit()}
-      submitLabel={busy ? "Revocando…" : "Revocar"}
+      submitLabel="Revocar"
+      busyLabel="Revocando…"
       submitVariant="destructive"
-      busy={busy}
-    >
-      <FormField label="Motivo" htmlFor="admin-revoke-reason" helpText={`${REASON_HELP} ${reason.trim().length} de ${REASON_MAX}.`} error={submitted && invalid ? REASON_RANGE_MESSAGE : undefined}>
-        <Textarea id="admin-revoke-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </FormField>
-      {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
-          {serverError}
-        </p>
-      )}
-    </FormDialog>
+      onClose={onClose}
+      onSubmit={async (reason) => {
+        const res = await revokeFundInvitationAsAdmin(invitation.invitation_id, reason);
+        if (!res.ok) return res.message;
+        toast.success("Invitación revocada.");
+        onDone();
+        return null;
+      }}
+    />
   );
 }

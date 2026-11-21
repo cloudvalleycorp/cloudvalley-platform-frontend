@@ -63,7 +63,7 @@ describe("FundSeatsSection: lectura", () => {
   it("error 503: aviso con Reintentar, sin cupo inventado", async () => {
     list = () => json({ error: "x", code: "temporarily_unavailable" }, 503);
     renderIt(true);
-    expect(await screen.findByText("No pudimos cargar los seats. Prueba de nuevo.")).toBeInTheDocument();
+    expect(await screen.findByText("No pudimos cargar los seats.")).toBeInTheDocument();
     expect(screen.queryByTestId("seats-summary")).toBeNull();
     list = () => json(body([startup()]));
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -73,7 +73,7 @@ describe("FundSeatsSection: lectura", () => {
   it("una respuesta fuera de contrato no se toma por un cupo", async () => {
     list = () => json({ algo: 1 });
     renderIt(true);
-    expect(await screen.findByText("No pudimos cargar los seats. Prueba de nuevo.")).toBeInTheDocument();
+    expect(await screen.findByText("No pudimos cargar los seats.")).toBeInTheDocument();
   });
 
   it("etiqueta el origen de alta de la startup", async () => {

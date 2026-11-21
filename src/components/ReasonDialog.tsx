@@ -13,6 +13,7 @@ export function ReasonDialog({
   description,
   submitLabel,
   submitVariant = "default",
+  busyLabel = "Guardando…",
   onSubmit,
   onClose,
   idPrefix = "reason-dialog",
@@ -22,6 +23,7 @@ export function ReasonDialog({
   description?: ReactNode;
   submitLabel: string;
   submitVariant?: "default" | "destructive";
+  busyLabel?: string;
   onSubmit: (reason: string) => Promise<string | null>;
   onClose: () => void;
   idPrefix?: string;
@@ -56,7 +58,7 @@ export function ReasonDialog({
       title={title}
       description={description}
       onSubmit={() => void submit()}
-      submitLabel={busy ? "Guardando…" : submitLabel}
+      submitLabel={busy ? busyLabel : submitLabel}
       submitVariant={submitVariant}
       busy={busy}
     >

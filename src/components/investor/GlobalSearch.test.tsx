@@ -45,7 +45,7 @@ describe("GlobalSearch: error al cargar tareas", () => {
   it("un 403 se dice como falta de permiso, sin Reintentar", () => {
     portfolio.v = { ...portfolio.v, isError: true, errorStatus: 403 };
     renderSearch("investor");
-    expect(screen.getByRole("alert")).toHaveTextContent("No tenés permiso para ver las tareas");
+    expect(screen.getByRole("alert")).toHaveTextContent("No tienes permiso para ver las tareas");
     expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
   });
 

@@ -278,7 +278,7 @@ export function planAdminErrorMessage(status: number, body: unknown): string {
   if (status === 503) return ADMIN_PLAN_ERRORS.temporarily_unavailable;
   // `validation_error`: el servidor explica el motivo en `error` y es una frase en español.
   if (typeof b?.error === "string" && /\s/.test(b.error.trim())) return b.error;
-  return "No pudimos guardar el cambio. Revisá los datos y probá de nuevo.";
+  return "No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.";
 }
 
 export async function postManagePlans(payload: Record<string, unknown>): Promise<PlanWriteResult> {
@@ -293,7 +293,7 @@ export async function postManagePlans(payload: Record<string, unknown>): Promise
     if (res.ok) return { ok: true, status: res.status, body, code: null, message: "" };
     return { ok: false, status: res.status, body, code: typeof body?.code === "string" ? body.code : null, message: planAdminErrorMessage(res.status, body) };
   } catch {
-    return { ok: false, status: 0, body: {}, code: null, message: "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo." };
+    return { ok: false, status: 0, body: {}, code: null, message: "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo." };
   }
 }
 
