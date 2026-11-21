@@ -121,19 +121,48 @@ describe("CompanyPlanPanel", () => {
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
 
-  it("Premium pagado por un fondo manda payer_fund_id y una vigencia", async () => {
+  it("el pagador 'Un fondo' no se ofrece al conceder una fuente, ni en Basic ni en Premium", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    for (const plan of ["Basic", "Premium"]) {
+      choose("Plan", plan);
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Quién paga" }), { key: "Enter" });
+      expect(screen.queryByRole("option", { name: "Un fondo" })).not.toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Acceso liberado" })).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("option", { name: "Acceso liberado" }), { key: "Escape" });
+    }
+    expect(screen.queryByRole("combobox", { name: "Fondo que paga" })).not.toBeInTheDocument();
+  });
+
+  it("una fuente heredada pagada por un fondo se sigue mostrando y su edición no manda payer_type ni payer_fund_id", async () => {
+    current = {
+      ...company,
+      effective: { ...company.effective, payer_type: "fund", payer_fund_id: "f1" },
+      sources: [{ ...source, payer_type: "fund", payer_fund_id: "f1" }],
+    };
+    renderPanel();
+    expect((await screen.findAllByText(/Fondo Norte/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Actualizar la fuente/ }));
+    fireEvent.change(screen.getByLabelText(/Fecha de revisión/), { target: { value: "2026-12-30" } });
+    typeReason("Corrijo la fecha de revisión");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).not.toHaveProperty("payer_type");
+    expect(posts[0]).not.toHaveProperty("payer_fund_id");
+  });
+
+  it("si el servidor rechaza con 400 fund_payer_not_allowed lo informa sin éxito falso", async () => {
+    postResponse = () => json({ error: "no", code: "fund_payer_not_allowed" }, 400);
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
     choose("Plan", "Premium");
-    choose("Quién paga", "Un fondo");
-    await screen.findByRole("combobox", { name: "Fondo que paga" });
-    choose("Fondo que paga", "Fondo Norte");
-    choose("Vigencia", "Hasta una fecha");
-    fireEvent.change(screen.getByLabelText(/Vigente hasta/), { target: { value: "2030-05-31" } });
-    typeReason("Pago del fondo confirmado a mano");
+    choose("Quién paga", "La startup");
+    choose("Vigencia", "Sin vencimiento");
+    typeReason("Pago confirmado a mano");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ payer_type: "fund", payer_fund_id: "f1", valid_until: "2030-05-31", plan: "premium" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Un fondo ya no puede pagar el plan de una startup.");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("Premium no ofrece 'Sin pagador'", async () => {

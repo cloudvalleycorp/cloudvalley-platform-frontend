@@ -179,8 +179,6 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
           companyId={companyId}
           companyName={companyName}
           source={dialog.kind === "update" ? dialog.source : null}
-          funds={(funds.data ?? []).filter((f) => f.is_active)}
-          fundsFailed={funds.isError}
           onClose={() => setDialog(null)}
           onSaved={async (message) => {
             setDialog(null);
@@ -211,16 +209,12 @@ function SourceDialog({
   companyId,
   companyName,
   source,
-  funds,
-  fundsFailed,
   onClose,
   onSaved,
 }: {
   companyId: string;
   companyName: string;
   source: PlanSource | null;
-  funds: FundOption[];
-  fundsFailed: boolean;
   onClose: () => void;
   onSaved: (message: string) => void | Promise<void>;
 }) {
@@ -253,7 +247,7 @@ function SourceDialog({
     await onSaved(source ? "Fuente actualizada." : "Fuente concedida.");
   };
 
-  const payerText = form.payer === "fund" ? funds.find((f) => f.fund_id === form.fundId)?.name ?? "fondo sin elegir" : PAYER_LABELS[form.payer].toLowerCase();
+  const payerText = PAYER_LABELS[form.payer].toLowerCase();
   const validityText = form.validity === "date" && form.validUntil ? `hasta el ${formatPlanDate(form.validUntil)}` : form.validity === "none" ? "sin vencimiento" : "vigencia sin elegir";
 
   return (
@@ -267,7 +261,7 @@ function SourceDialog({
       busy={busy}
       contentClassName="sm:max-w-lg"
     >
-      <PlanSourceFields form={form} set={set} errors={errors} showErrors={showErrors} funds={funds} fundsFailed={fundsFailed} minDate={source ? undefined : todayIso()} />
+      <PlanSourceFields form={form} set={set} errors={errors} showErrors={showErrors} minDate={source ? undefined : todayIso()} />
 
       <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
         Vas a guardar: {companyName}, plan {PLAN_LABELS[form.plan]}, paga {payerText}, {validityText}.

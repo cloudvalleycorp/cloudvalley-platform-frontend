@@ -35,7 +35,6 @@ import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadingState } from "@/components/LoadingState";
 import { FormField } from "@/components/FormField";
 import { PlanSourceFields } from "@/components/admin/PlanSourceFields";
-import { useFundOptions } from "@/components/admin/CompanyPlanPanel";
 import { buildCompanyPlanField, emptySourceForm, validateSourceForm, type SourceFormState } from "@/lib/planForms";
 import { PLAN_LABELS, todayIso, type PlanTier } from "@/lib/plans";
 import { redirectToLogin } from "@/lib/navigation";
@@ -113,7 +112,6 @@ export default function AdminCompanies() {
   const [planForm, setPlanForm] = useState<SourceFormState>({ ...emptySourceForm(), plan: "premium" });
   const [createSubmitted, setCreateSubmitted] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const funds = useFundOptions(isAdmin && createOpen);
   const [editing, setEditing] = useState<Company | null>(null);
   const [editName, setEditName] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -449,8 +447,6 @@ export default function AdminCompanies() {
             set={(patch) => setPlanForm((f) => ({ ...f, ...patch }))}
             errors={planErrors}
             showErrors={createSubmitted}
-            funds={(funds.data ?? []).filter((f) => f.is_active)}
-            fundsFailed={funds.isError}
             minDate={todayIso()}
             hidePlanChoice
             idPrefix="new-company"

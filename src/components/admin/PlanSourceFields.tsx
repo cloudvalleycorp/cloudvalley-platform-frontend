@@ -7,6 +7,8 @@ import { REASON_HELP, type SourceFormErrors, type SourceFormState } from "@/lib/
 
 export type FundOption = { fund_id: string; name: string; is_active: boolean };
 
+// Un fondo ya no paga el plan de una startup (el servidor responde 400 `fund_payer_not_allowed`): el pagador "fondo" no se ofrece.
+
 export function ReasonField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
   return (
     <FormField label="Motivo" htmlFor="plan-reason" helpText={`${REASON_HELP} ${value.trim().length} de ${REASON_MAX}.`} error={error}>
@@ -15,14 +17,12 @@ export function ReasonField({ value, onChange, error }: { value: string; onChang
   );
 }
 
-/** Campos de una fuente de plan (plan, pagador, fondo, vigencia, revisión y motivo). Los usan "Conceder fuente" y el alta de empresa. */
+/** Campos de una fuente de plan (plan, pagador, vigencia, revisión y motivo). Los usan "Conceder fuente" y el alta de empresa. */
 export function PlanSourceFields({
   form,
   set,
   errors,
   showErrors,
-  funds,
-  fundsFailed,
   minDate,
   hidePlanChoice = false,
   idPrefix = "plan",
@@ -31,14 +31,14 @@ export function PlanSourceFields({
   set: (patch: Partial<SourceFormState>) => void;
   errors: SourceFormErrors;
   showErrors: boolean;
-  funds: FundOption[];
-  fundsFailed: boolean;
   minDate?: string;
   /** En el alta de empresa el plan ya se eligió arriba (Premium). */
   hidePlanChoice?: boolean;
   idPrefix?: string;
 }) {
-  const payerOptions: PlanPayer[] = form.plan === "premium" ? ["startup", "fund", "granted"] : ["none", "startup", "fund", "granted"];
+  const payerOptions: PlanPayer[] = form.plan === "premium" ? ["startup", "granted"] : ["none", "startup", "granted"];
+  // Una fuente heredada que ya tiene a un fondo como pagador se sigue mostrando como tal, pero no se puede elegir de nuevo.
+  if (form.payer === "fund") payerOptions.push("fund");
   const id = (n: string) => `${idPrefix}-${n}`;
   return (
     <>
@@ -55,7 +55,7 @@ export function PlanSourceFields({
           </FormField>
         )}
         <FormField label="Quién paga" htmlFor={id("payer")} error={showErrors ? errors.payer : undefined}>
-          <Select value={form.plan === "premium" && form.payer === "none" ? "" : form.payer} onValueChange={(v: PlanPayer) => set({ payer: v, fundId: v === "fund" ? form.fundId : "" })}>
+          <Select value={form.plan === "premium" && form.payer === "none" ? "" : form.payer} onValueChange={(v: PlanPayer) => set({ payer: v, fundId: "" })}>
             <SelectTrigger id={id("payer")} className="h-11"><SelectValue placeholder="Elegir…" /></SelectTrigger>
             <SelectContent>
               {payerOptions.map((p) => (
@@ -65,21 +65,6 @@ export function PlanSourceFields({
           </Select>
         </FormField>
       </div>
-
-      {form.payer === "fund" && (
-        <FormField label="Fondo que paga" htmlFor={id("fund")} error={showErrors ? errors.fundId : fundsFailed ? "No pudimos cargar los fondos. Cierra y vuelve a abrir para reintentar." : undefined}>
-          <Select value={form.fundId} onValueChange={(v) => set({ fundId: v })}>
-            <SelectTrigger id={id("fund")} className="h-11"><SelectValue placeholder="Elegir fondo…" /></SelectTrigger>
-            <SelectContent>
-              {funds.length === 0 ? (
-                <div className="px-3 py-2 text-xs text-muted-foreground">No hay fondos activos.</div>
-              ) : (
-                funds.map((f) => <SelectItem key={f.fund_id} value={f.fund_id}>{f.name}</SelectItem>)
-              )}
-            </SelectContent>
-          </Select>
-        </FormField>
-      )}
 
       <FormField label="Vigencia" htmlFor={id("validity")} error={showErrors ? errors.validUntil : undefined}>
         <Select value={form.validity} onValueChange={(v: "date" | "none") => set({ validity: v })}>

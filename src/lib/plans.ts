@@ -258,6 +258,7 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   override_not_found: "Esta startup no tiene una excepción de tope de IA cargada.",
   covered_not_lower: "El cupo de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
   covered_required: "Falta cargar el cupo de IA de las startups cubiertas por un fondo.",
+  fund_payer_not_allowed: "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 

@@ -23,9 +23,11 @@ describe("validateSourceForm", () => {
     const e = validateSourceForm({ ...emptySourceForm(), plan: "premium" }, null, today);
     expect(Object.keys(e).sort()).toEqual(["payer", "reason", "validUntil"]);
   });
-  it("un fondo pagador exige elegir el fondo y un acceso liberado exige fecha de revisión", () => {
+  it("un fondo ya no puede ser pagador de una fuente nueva y un acceso liberado exige fecha de revisión", () => {
     const e = validateSourceForm({ ...emptySourceForm(), plan: "basic", payer: "fund" }, null, today);
-    expect(e.fundId).toBeTruthy();
+    expect(e.payer).toMatch(/Un fondo ya no puede pagar/);
+    const legacy = { source_id: "s1", plan: "basic", payer_type: "fund", payer_fund_id: "f1", valid_until: null, review_at: null, status: "active", reason: null, created_by: null, created_at: null } as const;
+    expect(validateSourceForm({ ...emptySourceForm(), payer: "fund", validity: "none", reason: "motivo largo ok" }, legacy, today).payer).toBeUndefined();
     const g = validateSourceForm({ ...emptySourceForm(), payer: "granted" }, null, today);
     expect(g.reviewAt).toBeTruthy();
   });
