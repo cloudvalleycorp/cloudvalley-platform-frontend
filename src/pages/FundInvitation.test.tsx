@@ -25,7 +25,6 @@ const PREVIEW = {
   inviter_name: "Laura Pérez",
   email: EMAIL,
   expires_at: "2026-11-23T15:00:00Z",
-  plan: "premium",
 };
 
 function json(status: number, body: unknown) {
@@ -147,7 +146,6 @@ describe("FundInvitation: vista previa", () => {
     // El correo no es editable: no hay un campo con ese valor.
     expect(screen.queryByDisplayValue(EMAIL)).toBeNull();
     expect(screen.getByText(new Date(PREVIEW.expires_at).toLocaleDateString("es-AR"))).toBeInTheDocument();
-    expect(screen.getByText("El fondo cubre tu plan Premium")).toBeInTheDocument();
     expect(
       screen.getByText("Al continuar se crea tu cuenta con este correo. Fondo Austral podrá ver lo que decidas compartir.")
     ).toBeInTheDocument();
@@ -158,18 +156,12 @@ describe("FundInvitation: vista previa", () => {
     expect(text).not.toMatch(/tope|cupo/i);
   });
 
-  it("sin plan no muestra la línea del plan", async () => {
-    const { plan: _omit, ...sinPlan } = PREVIEW;
-    routes({ preview: () => json(200, sinPlan) });
+  it("aunque el servidor mande plan, la vista previa no nombra Basic ni Premium", async () => {
+    routes({ preview: () => json(200, { ...PREVIEW, plan: "premium" }) });
     renderPage();
     await screen.findByText("Fondo Austral");
     expect(screen.queryByText(/El fondo cubre tu plan/)).toBeNull();
-  });
-
-  it("con plan Basic lo nombra", async () => {
-    routes({ preview: () => json(200, { ...PREVIEW, plan: "basic" }) });
-    renderPage();
-    expect(await screen.findByText("El fondo cubre tu plan Basic")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Basic|Premium/);
   });
 
   it.each([

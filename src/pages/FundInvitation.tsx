@@ -30,7 +30,6 @@ const OTHER_SESSION =
 const SUCCESS_PATH = "/dashboard";
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{16,256}$/;
-const PLAN_LABEL: Record<string, string> = { basic: "Basic", premium: "Premium" };
 
 type Phase = "loading" | "ready" | "unavailable" | "rate" | "temporary" | "fallback" | "redirecting";
 type FormError = { kind: "name_taken" | "rate" | "temporary" | "validation" } | null;
@@ -228,7 +227,6 @@ export default function FundInvitation() {
   } else {
     const p = preview as PreviewData;
     const expires = formatDate(p.expires_at);
-    const planLabel = typeof p.plan === "string" ? PLAN_LABEL[p.plan] : undefined;
     const nameErrorId = "fund-invitation-startup-error";
     const formMessage =
       formError?.kind === "rate" ? RATE_LIMITED : formError?.kind === "temporary" ? TEMPORARY : formError?.kind === "validation" ? VALIDATION : null;
@@ -253,7 +251,6 @@ export default function FundInvitation() {
             </>
           ) : null}
         </dl>
-        {planLabel ? <p className="text-sm">{`El fondo cubre tu plan ${planLabel}`}</p> : null}
 
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">

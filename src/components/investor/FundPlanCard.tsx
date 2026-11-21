@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { AiUsageLine } from "@/components/plan/AiUsageLine";
 import { describeFundPlan } from "@/lib/fundPlan";
+import { seatsSummary, useFundSeatsQuery } from "@/lib/fundSeats";
 import { errorStatus } from "@/lib/loadError";
 import { planContactMailto, useMyPlanQuery } from "@/lib/plans";
 import { Mail } from "lucide-react";
@@ -19,6 +20,8 @@ import { Mail } from "lucide-react";
 export function FundPlanCard() {
   const { fund_name } = useAuth();
   const query = useMyPlanQuery(true);
+  // Los seats son un dato aparte: si no cargan, la fila no se muestra y el resto de la tarjeta sigue igual.
+  const seats = useFundSeatsQuery(true);
   useUnauthorizedRedirect(errorStatus(query.error));
 
   if (query.isLoading) return <LoadingCard lines={3} />;
@@ -44,12 +47,6 @@ export function FundPlanCard() {
         <table className="w-full text-sm">
           <caption className="sr-only">Vigencia y cupos de tu fondo</caption>
           <tbody>
-            {view.planLabel && (
-              <tr className="border-t border-border">
-                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Plan</th>
-                <td className="py-2 text-foreground">{view.planLabel}</td>
-              </tr>
-            )}
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
               <td className="py-2 text-foreground">{view.validity}</td>
@@ -58,6 +55,12 @@ export function FundPlanCard() {
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
               <td className="py-2 text-foreground">{view.slotsSummary ?? "Sin dato"}</td>
             </tr>
+            {seats.data && (
+              <tr className="border-t border-border">
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Seats Premium</th>
+                <td className="py-2 text-foreground">{seatsSummary(seats.data.quota)}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

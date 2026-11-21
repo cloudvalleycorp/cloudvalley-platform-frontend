@@ -36,23 +36,37 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
-  it("muestra la etiqueta Basic o Premium al dueño y a los miembros del fondo", async () => {
+  it("no muestra etiqueta Basic ni Premium del fondo, ni al dueño ni al miembro, aunque el servidor mande plan", async () => {
     for (const [plan, can_manage] of [["basic", true], ["premium", true], ["basic", false], ["premium", false]] as const) {
       response = () => json({ fund_plan: fp({ plan, can_manage }) });
       const { unmount } = renderIt();
-      const label = plan === "basic" ? "Basic" : "Premium";
       await screen.findByText("Tu plan está vigente.");
-      expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent(label);
+      expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/Basic|Premium(?! \()/);
       unmount();
     }
   });
 
-  it("no muestra precios junto a la etiqueta del plan", async () => {
-    response = () => json({ fund_plan: fp({ plan: "premium" }) });
+  it("muestra N de M conectadas y la vigencia", async () => {
+    response = () => json({ fund_plan: fp({ plan_valid_until: "2027-03-31" }) });
     renderIt();
     await screen.findByText("Tu plan está vigente.");
-    expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent("Premium");
-    expect(document.body.textContent).not.toMatch(/\$|USD|precio|mensual|al mes/i);
+    expect(screen.getByText(/3 de 10 conectadas/)).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "Vigencia" }).nextSibling).toHaveTextContent("Hasta el 31 de marzo de 2027");
+  });
+
+  it("muestra los seats usados y libres cuando manage-fund-seats responde", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
+      String(u).includes("manage-fund-seats") ? json({ quota: { total: 5, used: 2, free: 3 }, min_months: 3, startups: [], next_cursor: null }) : response());
+    renderIt();
+    expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
+  });
+
+  it("con cupo de seats 0 lo dice con todas las letras", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
+      String(u).includes("manage-fund-seats") ? json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null }) : response());
+    renderIt();
+    expect(await screen.findByText("Tu fondo todavía no tiene seats. Escribe a team@cloudvalley.vc.")).toBeInTheDocument();
   });
 
   it("tolera campos nuevos ausentes y un plan ausente o desconocido: sin fila Plan ni error", async () => {

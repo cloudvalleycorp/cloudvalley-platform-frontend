@@ -464,21 +464,21 @@ describe("Tu plan del fondo: estructura", () => {
     auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
   });
 
-  it("fila Plan con la etiqueta Basic o Premium, vigencia y cupos disponibles, y un solo botón del dueño", async () => {
+  it("sin fila Plan: vigencia y cupos disponibles, y un solo botón del dueño", async () => {
     mockFundPlan({ plan: "premium", plan_valid_until: "2027-03-31" });
     renderPlan();
     await screen.findByText("Tu plan está vigente.");
-    expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent("Premium");
+    expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Vigencia" }).nextSibling).toHaveTextContent("Hasta el 31 de marzo de 2027");
     expect(screen.getAllByRole("link", { name: /Hablar con el equipo/ })).toHaveLength(1);
     expect(screen.getByText(/Para ampliar cupos o renovar tu plan, escríbenos a/)).toBeInTheDocument();
   });
 
-  it("el miembro ve la etiqueta del plan pero no botón ni 'Para ampliar o renovar'", async () => {
+  it("el miembro no ve botón ni 'Para ampliar o renovar'", async () => {
     mockFundPlan({ can_manage: false, plan: "basic" });
     renderPlan();
     await screen.findByText("Tu plan está vigente.");
-    expect(screen.getByRole("rowheader", { name: "Plan" }).nextSibling).toHaveTextContent("Basic");
+    expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Para ampliar/)).not.toBeInTheDocument();
     expect(screen.getByText("El plan y los cupos los gestiona el dueño de tu fondo.")).toBeInTheDocument();

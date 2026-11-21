@@ -47,7 +47,7 @@ export type ListData = {
 
 export type ListParams = { status?: string; limit?: number; after?: string | null; fundId?: string };
 
-export type PreviewData = { fund_name: string; inviter_name: string; email: string; expires_at: string; plan?: "basic" | "premium" };
+export type PreviewData = { fund_name: string; inviter_name: string; email: string; expires_at: string };
 export type RedeemData = { company_id: string; company_name: string; redirect: string };
 export type RedeemInput = { token: string; startupName: string; fullName: string };
 
