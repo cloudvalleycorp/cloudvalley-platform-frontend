@@ -19,12 +19,16 @@ import {
 } from "@/lib/fundSeats";
 import { LoadError } from "@/components/LoadError";
 import { HttpError } from "@/lib/loadError";
-import { formatPlanDate } from "@/lib/plans";
+import { redirectToLogin } from "@/lib/navigation";
+import { formatPlanDate, useMyPlanQuery } from "@/lib/plans";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 
 // Seats Premium del fondo, en /conexiones (spec mvp-planes-seats-y-cobros 4.1 y 11.2). Trato de tú (D104).
 // El dueño asigna y libera con motivo; el miembro solo lee. Los botones deshabilitados explican la causa, pero quien autoriza es el servidor.
 
 const VIA_LABEL: Record<string, string> = { fund_link: "Creada por enlace", fund_invitation: "Creada por invitación" };
+// El servidor ya bloquea asignar con el plan vencido; esto solo explica por qué el botón está deshabilitado.
+const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, los seats no dan Premium y no puedes asignar nuevos. Escribe a team@cloudvalley.vc para renovarlo.";
 const MEMBER_NOTE = "Solo el dueño del fondo asigna y libera seats.";
 
 type Target = { startup: SeatStartup; kind: "assign" | "release" };
@@ -44,6 +48,13 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
     retry: false,
   });
   const [target, setTarget] = useState<Target | null>(null);
+  // El plan del fondo es otra consulta (la misma que usa "Tu plan"): si no carga, la sección sigue sin aviso de vencimiento.
+  const planQuery = useMyPlanQuery(true);
+  const fundPlan = planQuery.data?.fund_plan;
+  const planExpired = fundPlan?.state === "expired";
+  const planEnded = formatPlanDate(fundPlan?.plan_valid_until);
+  // Sesión vencida: a /login conservando el destino (`?next=`), como el resto de las pantallas.
+  useUnauthorizedRedirect(query.error instanceof HttpError ? query.error.status : planQuery.error instanceof HttpError ? planQuery.error.status : null);
 
   const pages = query.data?.pages ?? [];
   const quota = pages.length > 0 ? pages[pages.length - 1].quota : undefined;
@@ -51,7 +62,7 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
   const startups = pages.flatMap((p) => p.startups);
   const noQuota = !!quota && quota.total === 0;
   const full = !!quota && quota.total > 0 && quota.free <= 0;
-  const assignBlock = noQuota ? NO_SEATS_TEXT : full ? SEATS_FULL_TEXT : null;
+  const assignBlock = planExpired ? FUND_PLAN_EXPIRED_SEATS_TEXT : noQuota ? NO_SEATS_TEXT : full ? SEATS_FULL_TEXT : null;
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["fund-seats"] });
@@ -65,6 +76,10 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
     if (!res.ok) {
       // La lista pudo cambiar (conexión caída, cupo usado, período no cumplido): se vuelve a leer.
       if (res.status === 404 || res.status === 409) refresh();
+      if (res.status === 401) {
+        // La sesión venció con el diálogo abierto: se va a /login con el destino (nunca queda un "no pudimos" mudo).
+        redirectToLogin();
+      }
       return res.message;
     }
     toast.success(target.kind === "assign" ? "Seat asignado." : "Seat liberado.");
@@ -86,6 +101,12 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
       </div>
 
       {!isOwner && <p className="text-sm text-muted-foreground">{MEMBER_NOTE}</p>}
+
+      {planExpired && (
+        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm" data-testid="seats-plan-expired">
+          {planEnded ? `El plan de tu fondo venció el ${planEnded}.` : "El plan de tu fondo venció."} {FUND_PLAN_EXPIRED_SEATS_TEXT}
+        </p>
+      )}
 
       {query.isLoading ? (
         <div aria-label="Cargando seats">

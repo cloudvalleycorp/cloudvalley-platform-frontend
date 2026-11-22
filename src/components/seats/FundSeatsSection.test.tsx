@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
+function Where() {
+  const l = useLocation();
+  return <div data-testid="where">{l.pathname + l.search}</div>;
+}
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
 let calls: Call[];
 let list: () => Response;
 let post: (body: Record<string, unknown>) => Response;
+let plan: () => Response;
 
 const startup = (over: Record<string, unknown> = {}) => ({ company_id: "c1", company_name: "Acme", connection_status: "connected", via: null, seat: null, ...over });
 const seat = (over: Record<string, unknown> = {}) => ({ status: "active", assigned_at: "2026-09-01T10:00:00+00:00", min_until: "2026-12-01T00:00:00+00:00", can_release: false, ...over });
@@ -21,10 +27,12 @@ beforeEach(() => {
   calls = [];
   list = () => json(body([startup()]));
   post = () => json({ seat: {} });
+  plan = () => json({});
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const method = init?.method ?? "GET";
     const parsed = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
     calls.push({ url: String(u), method, body: parsed });
+    if (String(u).includes("/get-plan")) return plan();
     return method === "POST" ? post(parsed as Record<string, unknown>) : list();
   });
 });
@@ -33,9 +41,12 @@ afterEach(() => vi.restoreAllMocks());
 const renderIt = (isOwner: boolean) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FundSeatsSection isOwner={isOwner} />
+      <MemoryRouter>
+        <FundSeatsSection isOwner={isOwner} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+const expiredPlan = () => json({ fund_plan: { plan: "basic", plan_valid_until: "2026-10-31", state: "expired", can_manage: true } });
 const posts = () => calls.filter((c) => c.method === "POST");
 const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
 
@@ -222,5 +233,36 @@ describe("FundSeatsSection: miembro", () => {
     typeReason("Acordado con el equipo de la startup");
     fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño del fondo");
+  });
+});
+
+describe("FundSeatsSection: plan del fondo vencido y sesión vencida", () => {
+  it("con el plan vencido avisa, explica y deshabilita Asignar (el servidor ya bloquea)", async () => {
+    plan = expiredPlan;
+    renderIt(true);
+    expect(await screen.findByTestId("seats-plan-expired")).toHaveTextContent("El plan de tu fondo venció el 31 de octubre de 2026.");
+    expect(screen.getByTestId("seats-plan-expired")).toHaveTextContent("no dan Premium");
+    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeDisabled();
+  });
+
+  it("con el plan vigente no hay aviso", async () => {
+    plan = () => json({ fund_plan: { plan: "basic", plan_valid_until: "2027-10-31", state: "active", can_manage: true } });
+    renderIt(true);
+    await screen.findByText("Acme");
+    expect(screen.queryByTestId("seats-plan-expired")).toBeNull();
+  });
+
+  it("un 401 al cargar los seats lleva a /login conservando el destino", async () => {
+    list = () => json({ error: "No autenticado" }, 401);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/conexiones"]}>
+          <FundSeatsSection isOwner />
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^\/login\?next=/));
+    expect(screen.getByTestId("where").textContent).toContain(encodeURIComponent("/conexiones"));
   });
 });

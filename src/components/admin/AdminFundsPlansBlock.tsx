@@ -11,7 +11,9 @@ import { ReasonDialog } from "@/components/ReasonDialog";
 import { SectionCard } from "@/components/SectionCard";
 import { FundPlanDialog, capText, seatsText } from "@/components/admin/FundPlanPanel";
 import { API_BASE_URL } from "@/lib/apiConfig";
-import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { HttpError, errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { redirectToLogin } from "@/lib/navigation";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { daysUntilPlanEnd, fetchAllFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, type AdminFundPlan } from "@/lib/plans";
 
 // Bloque "Fondos y seats" de /admin/plans (spec mvp-planes-seats-y-cobros 5.2, puntos 2 y 4). Solo admin; el servidor autoriza cada escritura.
@@ -144,13 +146,15 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
     queryKey: ["admin-companies-options"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudo cargar las startups");
+      if (!res.ok) throw new HttpError(res.status);
       const data = await res.json();
       return (Array.isArray(data?.companies) ? data.companies : []) as CompanyOption[];
     },
     retry: false,
   });
   const selected = companies.data?.find((c) => c.company_id === companyId);
+  // Sesión vencida: a /login conservando el destino, como FundPlanCard.
+  useUnauthorizedRedirect(errorStatus(companies.error));
 
   return (
     <ReasonDialog
@@ -163,6 +167,7 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
       onSubmit={async (reason) => {
         if (!companyId) return "Elige la startup a la que se le revoca el seat.";
         const result = await postManagePlans({ action: "revoke_seat", fund_id: fund.fund_id, company_id: companyId, reason });
+        if (result.status === 401) redirectToLogin();
         if (!result.ok) return result.message;
         toast.success(`Seat de ${selected?.name ?? "la startup"} revocado.`);
         await onDone();

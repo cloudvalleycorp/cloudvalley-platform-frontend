@@ -6,6 +6,8 @@ import AdminPlansPage from "@/pages/AdminPlansPage";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
+vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
 const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -177,6 +179,18 @@ describe("AdminPlansPage: fondos y seats", () => {
     typeReason("Pedido del fondo por error de asignación");
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Esa startup no tiene un seat de ese fondo.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("revocar con la sesión vencida (401) lleva a /login conservando el destino y no declara éxito", async () => {
+    post = () => json({ error: "No autenticado" }, 401);
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    await screen.findByRole("option", { name: "Acme" });
+    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    typeReason("Pedido del fondo por error de asignación");
+    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalledTimes(1));
     expect(toast.success).not.toHaveBeenCalled();
   });
 

@@ -106,8 +106,12 @@ export type StartupPlanView = {
   analyticsState: string;
 };
 
+const CONNECTION_LABEL = "Tu conexión";
+const CONNECTION_COVERS = "Tu conexión con un fondo cubre";
+
 function payerLabel(plan: MyPlan): string {
-  if (plan.payer === "fund") return plan.payer_fund_name?.trim() || "Un fondo";
+  // La startup no ve el nombre del fondo que la cubre (el fondo decide qué dato suyo se muestra): siempre "Tu conexión", venga o no `payer_fund_name`.
+  if (plan.payer === "fund") return CONNECTION_LABEL;
   if (plan.payer === "startup") return "Tu startup";
   if (plan.payer === "granted") return "Acceso liberado";
   return "";
@@ -116,7 +120,6 @@ function payerLabel(plan: MyPlan): string {
 export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   const until = formatPlanDate(plan.valid_until);
   const owner = plan.can_manage;
-  const fundName = plan.payer_fund_name?.trim() || "Tu fondo";
   const coveredBy = payerLabel(plan);
   const bodyBasic = owner ? INCLUDED_IN_BASIC : INCLUDED_IN_BASIC_MEMBER;
   const premiumInc = owner ? PREMIUM_INCLUDES : PREMIUM_INCLUDES_MEMBER;
@@ -142,7 +145,7 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
     const byFund = plan.payer === "fund";
     return {
       title: "Plan Basic",
-      body: `${premiumEnded} Conservas todo lo cargado y tus Reportes. ${byFund ? `${fundName} cubre el plan Basic de tu startup.` : bodyBasic}`,
+      body: `${premiumEnded} Conservas todo lo cargado y tus Reportes. ${byFund ? `${CONNECTION_COVERS} el plan Basic de tu startup.` : bodyBasic}`,
       notice: null,
       stateLabel: "Vigente",
       coveredBy,
@@ -164,14 +167,14 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
     if (granted) {
       body = `${until ? `Tienes Premium con acceso liberado hasta el ${until}.` : "Tienes Premium con acceso liberado."} ${premiumInc}`;
     } else if (byFund) {
-      body = `${fundName} cubre tu Premium mientras tu startup siga conectada con ${fundName}. ${premiumInc}`;
+      body = `${CONNECTION_COVERS} tu Premium mientras tu startup siga conectada. ${premiumInc}`;
     } else {
       body = `Premium contratado por tu startup. ${premiumInc}`;
     }
     let notice: string | null = null;
     if (plan.state === "expiring" && until) {
       if (granted) notice = `Tu acceso liberado vence el ${until}. ${KEEPS_READING}${owner ? " Si quieres seguir con Premium, escríbenos." : ""}`;
-      else if (byFund) notice = `La cobertura de ${fundName} vence el ${until}. ${KEEPS_READING}`;
+      else if (byFund) notice = `La cobertura de tu conexión vence el ${until}. ${KEEPS_READING}`;
       else notice = `Tu Premium vence el ${until}. ${KEEPS_READING}`;
     }
     return {
@@ -192,11 +195,11 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   const byFund = plan.payer === "fund";
   return {
     title: "Plan Basic",
-    body: byFund ? `${fundName} cubre el plan Basic de tu startup. ${bodyBasic}` : bodyBasic,
+    body: byFund ? `${CONNECTION_COVERS} el plan Basic de tu startup. ${bodyBasic}` : bodyBasic,
     notice: null,
     stateLabel: "Vigente",
     coveredBy,
-    validity: byFund && plan.state === "expiring" && until ? `Cubierto por ${fundName} hasta el ${until}` : validity,
+    validity: byFund && plan.state === "expiring" && until ? `Cubierto por tu conexión hasta el ${until}` : validity,
     showPremiumBlock: true,
     showRetry: false,
     offerContact: true,

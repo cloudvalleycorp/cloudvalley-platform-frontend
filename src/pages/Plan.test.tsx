@@ -232,10 +232,11 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     expect(decodeURIComponent(link.getAttribute("href")!.split("subject=")[1])).toBe("Consulta sobre Premium: Mari tos SA");
   });
 
-  it("Basic cubierto por un fondo: nombra al fondo, nunca montos, y no sugiere pedirle Premium", async () => {
+  it("Basic cubierto por un fondo: dice 'Tu conexión' (nunca el nombre del fondo), nunca montos, y no sugiere pedirle Premium", async () => {
     mockPlan({ payer: "fund", payer_fund_name: "Fondo Norte" });
     renderPlan();
-    await screen.findByText(/Fondo Norte cubre el plan Basic de tu startup/);
+    await screen.findByText(/Tu conexión con un fondo cubre el plan Basic de tu startup/);
+    expect(document.body.textContent).not.toContain("Fondo Norte");
     expect(screen.queryByText(/pedile.*fondo|pedirle (a|al) (tu )?fondo/i)).not.toBeInTheDocument();
   });
 
@@ -255,11 +256,12 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
 });
 
 describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de venta)", () => {
-  it("Premium cubierto por el fondo: lo nombra, aclara que depende de la conexión y no ofrece contacto ni bloque", async () => {
+  it("Premium cubierto por el fondo: dice 'Tu conexión' sin nombrarlo, aclara que depende de la conexión y no ofrece contacto ni bloque", async () => {
     mockPlan({ tier: "premium", sheets_ai: true, payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2027-03-31" });
     renderPlan();
     await screen.findByText("Plan Premium");
-    expect(screen.getByText(/Fondo Norte cubre tu Premium mientras tu startup siga conectada con Fondo Norte\. Además de todo lo de Basic/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu conexión con un fondo cubre tu Premium mientras tu startup siga conectada\. Además de todo lo de Basic/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Fondo Norte");
     expect(screen.queryByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     // Con Premium la lista suma lo de Premium (UX-4).
@@ -275,7 +277,8 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
     fireEvent.click(screen.getByRole("button", { name: "Ver detalle del plan" }));
     const detail = screen.getByRole("table", { name: "Resumen del plan" });
     expect(detail).toHaveTextContent("Vigente");
-    expect(detail).toHaveTextContent("Cubierto por Fondo Norte hasta el 20 de noviembre de 2026");
+    expect(detail).toHaveTextContent("Cubierto por tu conexión hasta el 20 de noviembre de 2026");
+    expect(detail).not.toHaveTextContent("Fondo Norte");
     expect(document.body.textContent).not.toMatch(/Por vencer/);
   });
 
