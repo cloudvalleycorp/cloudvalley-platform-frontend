@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-
 import { Analytics } from "@vercel/analytics/react";
 import { RouteTitle } from "@/components/RouteTitle";
 import { analyticsBeforeSend } from "@/lib/navigation";
+import { installReadOnlyFetchGuard } from "@/lib/readOnly";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -58,6 +59,9 @@ function RedirectToCompanyWorkspace() {
 }
 
 const queryClient = new QueryClient();
+
+// 403 plan_read_only: un solo lugar para todos los fetch de la app (spec 6.7).
+installReadOnlyFetchGuard();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

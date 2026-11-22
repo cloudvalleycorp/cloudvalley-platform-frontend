@@ -14,6 +14,7 @@ import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReadOnly } from "@/hooks/useReadOnly";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormDialog } from "@/components/FormDialog";
@@ -108,6 +109,7 @@ function reportMeta(r: ReportSummary, shareCount: number | null): string {
 
 export default function Reporting() {
   const { user, loading, role, company_id, email, is_owner } = useAuth();
+  const readOnly = useReadOnly();
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
@@ -284,7 +286,7 @@ export default function Reporting() {
           subtitle="Armá un reporte con las métricas que quieras y compartilo con un fondo puntual."
           action={
             is_owner && !reportsError && (
-              <Button className="rounded-lg" onClick={() => setCreateOpen(true)}>
+              <Button className="rounded-lg" onClick={() => setCreateOpen(true)} {...readOnly.writeProps}>
                 Nuevo reporte
               </Button>
             )

@@ -14,6 +14,7 @@ import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReadOnly } from "@/hooks/useReadOnly";
 import { useStartup } from "@/hooks/useStartup";
 import { useRoadmap } from "@/hooks/useRoadmap";
 import { useDocuments } from "@/hooks/useDocuments";
@@ -33,6 +34,7 @@ export default function Roadmap() {
   // user.id NO es el id real del usuario (alias legacy a company_id, ver
   // AuthContext.tsx) — para "es mi propia tarea" hace falta user_id.
   const { role, user_id, company_id, loading: authLoading, user } = useAuth();
+  const readOnly = useReadOnly();
   const { startup } = useStartup();
   const { tasks, readinessScore, readinessApplicable, loading: loadingRoadmap, error: roadmapError, errorStatus: roadmapStatus, retry: retryRoadmap, toggleStatus, reload } = useRoadmap(company_id);
   useUnauthorizedRedirect(roadmapStatus);
@@ -169,7 +171,7 @@ export default function Roadmap() {
             </span>
           }
           action={
-            <Button variant="outline" onClick={() => setAddingTask(true)}>
+            <Button variant="outline" onClick={() => setAddingTask(true)} {...readOnly.writeProps}>
               <Plus size={14} strokeWidth={1.5} className="mr-2" /> Agregar tarea propia
             </Button>
           }

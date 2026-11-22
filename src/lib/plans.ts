@@ -24,6 +24,11 @@ export type MyPlan = {
   valid_until: string | null;
   state: PlanState;
   can_manage: boolean;
+  // Aditivos de la compuerta de solo lectura (spec 6.7). HANDOFF: `entitlements.public_view` del backend todavía no los publica;
+  // mientras falten, el frontend no los deduce: `access` ausente significa "no se sabe" y el 403 plan_read_only es la señal real.
+  access?: "active" | "read_only";
+  read_only_reason?: "plan_expired" | "no_plan" | null;
+  basic_via_connection?: boolean;
 };
 
 export type FundPlanState = PlanState | "not_configured";

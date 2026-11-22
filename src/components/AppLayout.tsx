@@ -28,6 +28,8 @@ import { toPeriodString } from "@/lib/metricPeriod";
 import { GlobalSearch, useGlobalSearchShortcut } from "@/components/investor/GlobalSearch";
 import { AssistantContextProvider } from "@/contexts/AssistantContext";
 import { useStartup } from "@/hooks/useStartup";
+import { PlanAccessBanner } from "@/components/plan/PlanAccessBanner";
+import { ReadOnlyNotice } from "@/components/plan/ReadOnlyNotice";
 
 // Superficie por ruta portfolio-wide — todas comparten UNA sola
 // conversación continua (ver key={assistantCompanyId ?? "portfolio"} más
@@ -275,7 +277,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {(role === "investor" || role === "user" || role === "admin") && (
+              {role === "user" && <ReadOnlyNotice />}
+
+      {(role === "investor" || role === "user" || role === "admin") && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -365,6 +369,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </DropdownMenu>
             </div>
           </header>
+          <PlanAccessBanner />
           <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area={location.pathname.startsWith("/admin") ? "admin" : "startup"} /> : children}</main>
         </div>
       </div>

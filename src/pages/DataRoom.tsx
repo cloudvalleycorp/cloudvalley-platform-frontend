@@ -20,6 +20,7 @@ import { DocumentRow } from "@/components/dataRoom/DocumentRow";
 import { UploadDialog } from "@/components/dataRoom/UploadDialog";
 import { AccessManagementTab } from "@/components/dataRoom/AccessManagementTab";
 import { useAuth } from "@/contexts/AuthContext";
+import { useReadOnly } from "@/hooks/useReadOnly";
 import { useDocuments } from "@/hooks/useDocuments";
 import { useDocumentFolders } from "@/hooks/useDocumentFolders";
 import { useDataRoomTasks } from "@/hooks/useDataRoomTasks";
@@ -38,6 +39,7 @@ type BrowseTarget = string | typeof UNCATEGORIZED | null; // null = raíz
 
 export default function DataRoom() {
   const { company_id, role, is_owner, loading: authLoading, user } = useAuth();
+  const readOnly = useReadOnly();
   const docsQuery = useDocuments(company_id);
   const { documents, loading, uploadFile, createAndUpload, deleteDocument, togglePrivacy, setVerified, linkTask } = docsQuery;
   const folders = useDocumentFolders(company_id);
@@ -278,11 +280,11 @@ export default function DataRoom() {
         ) : (
           <>
             <div className="flex items-center gap-2 mb-4">
-              <Button variant="outline" size="sm" onClick={() => setCreatingFolder(true)}>
+              <Button variant="outline" size="sm" onClick={() => setCreatingFolder(true)} {...readOnly.writeProps}>
                 <FolderPlus size={13} strokeWidth={1.5} className="mr-1.5" /> Nueva carpeta
               </Button>
               {current !== null && current !== UNCATEGORIZED && (
-                <Button size="sm" onClick={() => setAddingDocument(true)}>
+                <Button size="sm" onClick={() => setAddingDocument(true)} {...readOnly.writeProps}>
                   <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Agregar documento
                 </Button>
               )}
