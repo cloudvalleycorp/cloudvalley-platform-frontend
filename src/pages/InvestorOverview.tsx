@@ -3,6 +3,8 @@ import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { FundOnboardingRow } from "@/components/onboarding/FundOnboardingRow";
+import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
@@ -121,6 +123,8 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
           subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
           action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
         />
+        <FundOnboardingRow />
+        <MemberWelcomeCard kind="fund" />
 
         {companies.length === 0 ? (
           <EmptyState icon={Compass} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />

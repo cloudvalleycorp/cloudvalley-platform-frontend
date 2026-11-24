@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FundOwnerOnboarding } from "@/components/onboarding/FundOwnerOnboarding";
+
+const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
+const refreshSession = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));
+vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+type Call = { url: string; method: string; body: Record<string, unknown> | null };
+let calls: Call[];
+let profile: Record<string, unknown>;
+let requirements: unknown[];
+let fundPlan: Record<string, unknown> | null;
+let patch: (body: Record<string, unknown>) => Response;
+
+const baseProfile = { type: "fund", id: "f1", name: "Fondo Norte", is_owner: true, vertical: null, website_url: null, linkedin_url: null, description: null, logo_url: null, updated_at: "2026-11-01T10:00:00+00:00" };
+const activePlan = { plan: "basic", plan_valid_until: "2027-06-30", state: "active", connection_cap: 10, connected_count: 3, reserved_invites_count: 1, occupied: 4, available: 6, can_manage: true, invitations_enabled: true };
+
+function Where() {
+  const l = useLocation();
+  return <div data-testid="where">{l.pathname + l.search}</div>;
+}
+const renderAt = (url: string) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[url]}>
+        <Where />
+        <Routes>
+          <Route path="/onboarding" element={<FundOwnerOnboarding />} />
+          <Route path="/overview" element={<div>overview</div>} />
+          <Route path="/" element={<div>inicio</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+const patches = () => calls.filter((c) => c.method === "PATCH" && c.url.includes("manage-funds"));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  calls = [];
+  profile = { ...baseProfile };
+  requirements = [];
+  fundPlan = activePlan;
+  patch = () => json({});
+  auth.v = { user: { id: "u1" }, loading: false, role: "investor", fund_id: "f1", is_owner: true, fund_name: "Fondo Norte", full_name: "Ana", user_id: "u1", email: "a@b.c", refreshSession };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
+    const url = String(u);
+    const method = init?.method ?? "GET";
+    calls.push({ url, method, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
+    if (method === "PATCH" && url.includes("manage-funds")) return patch(calls[calls.length - 1].body as Record<string, unknown>);
+    if (method === "PATCH") return json({});
+    if (url.includes("get-my-organization")) return json(profile);
+    if (url.includes("list-metric-requirements")) return json({ requirements });
+    if (url.includes("get-plan")) return json(fundPlan ? { fund_plan: fundPlan } : {});
+    if (url.includes("manage-fund-seats")) return json({ quota: { total: 5, used: 2, free: 3 }, min_months: 3, startups: [], next_cursor: null });
+    return json({});
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
+  it("pide solo los campos que existen y no inventa tesis ni ticket", async () => {
+    renderAt("/onboarding?paso=1");
+    expect(await screen.findByRole("heading", { name: "Completa el perfil de Fondo Norte" })).toBeInTheDocument();
+    for (const l of ["Vertical", "Sitio web", "LinkedIn", "Descripción", "Tu nombre (opcional)"]) expect(screen.getByLabelText(l)).toBeInTheDocument();
+    expect(screen.getByLabelText("Subir logo")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/tesis|ticket|etapa objetivo/i);
+  });
+
+  it("guarda solo lo escrito con la versión del perfil y sigue al paso 2 si no hay requisitos", async () => {
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Invertimos en pre-seed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
+    expect(patches()).toHaveLength(1);
+    expect(patches()[0].body).toEqual({ fund_id: "f1", vertical: "Fintech", description: "Invertimos en pre-seed", expected_updated_at: "2026-11-01T10:00:00+00:00" });
+  });
+
+  it("con requisitos ya definidos, salta del paso 1 al 3", async () => {
+    requirements = [{ requirement_id: "r1" }];
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByText("Paso 3 de 3")).toBeInTheDocument();
+  });
+
+  it("un cambio ajeno (409) se explica y no avanza", async () => {
+    patch = () => json({ error: "El perfil cambió", code: "profile_changed" }, 409);
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("El perfil del fondo cambió mientras lo editabas");
+    expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
+  });
+
+  it("el error de validación del servidor se muestra tal cual", async () => {
+    patch = () => json({ error: "website_url no es una URL válida" }, 400);
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Sitio web"), { target: { value: "no es una url" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("website_url no es una URL válida");
+  });
+
+  it("sesión vencida (401) lleva a login y no declara éxito", async () => {
+    patch = () => json({ error: "No autenticado" }, 401);
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
+  });
+
+  it("'Completar después' lo recuerda por fondo y lleva al inicio del fondo", async () => {
+    renderAt("/onboarding?paso=1");
+    fireEvent.click(await screen.findByRole("button", { name: "Completar después" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+    expect(localStorage.getItem("cv_onboarding_skipped_fund:f1")).toBe("1");
+    expect(localStorage.getItem("cv_onboarding_skipped:f1")).toBeNull();
+  });
+
+  it("el nombre de la cuenta se guarda con manage-users si cambia", async () => {
+    auth.v = { ...auth.v, full_name: null };
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Tu nombre (opcional)"), { target: { value: "Ana Pérez" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    await screen.findByText("Paso 2 de 3");
+    const named = calls.find((c) => c.method === "PATCH" && c.url.includes("manage-users"));
+    expect(named?.body).toEqual({ user_id: "u1", full_name: "Ana Pérez" });
+  });
+});
+
+describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
+  it("sin ?paso= y con el perfil completo salta al paso 2", async () => {
+    profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
+    renderAt("/onboarding");
+    expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
+  });
+
+  it("sin ?paso=, con perfil y requisitos completos sale al inicio", async () => {
+    profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
+    requirements = [{ requirement_id: "r1" }];
+    renderAt("/onboarding");
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+  });
+
+  it("sin ?paso= y con el perfil incompleto empieza en el 1", async () => {
+    renderAt("/onboarding");
+    expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
+  });
+
+  it("con ?paso=1 retoma ahí aunque todo esté completo", async () => {
+    profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
+    requirements = [{ requirement_id: "r1" }];
+    renderAt("/onboarding?paso=1");
+    expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Vertical")).toHaveValue("Fintech");
+  });
+
+  it("un miembro del fondo no pasa por el alta del dueño", async () => {
+    auth.v = { ...auth.v, is_owner: false };
+    renderAt("/onboarding?paso=1");
+    expect(await screen.findByText("inicio")).toBeInTheDocument();
+    expect(calls.filter((c) => c.url.includes("get-my-organization"))).toHaveLength(0);
+  });
+
+  it("un error al leer el perfil ofrece reintentar y no muestra un formulario vacío", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ error: "x" }, 503));
+    renderAt("/onboarding?paso=1");
+    expect(await screen.findByRole("button", { name: "Reintentar" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Vertical")).toBeNull();
+  });
+});
+
+describe("FundOwnerOnboarding: paso 2 (criterios)", () => {
+  it("lleva a /requisitos con 'Definir ahora' u 'Omitir'", async () => {
+    renderAt("/onboarding?paso=2");
+    expect(await screen.findByRole("link", { name: "Definir ahora" })).toHaveAttribute("href", "/requisitos");
+    fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
+    expect(await screen.findByText("Paso 3 de 3")).toBeInTheDocument();
+  });
+});
+
+describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
+  it("con plan muestra 'N de M', los seats y las vías reales, y nombra las secciones del rol", async () => {
+    renderAt("/onboarding?paso=3");
+    const ways = await screen.findByTestId("fund-connect-ways");
+    expect(ways).toHaveTextContent("3 de 10 conectadas, 1 reservada por invitaciones");
+    expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
+    expect(ways).toHaveTextContent("Invita a una startup por correo.");
+    expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
+    for (const l of ["Overview", "Portfolio", "Tasks", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
+  });
+
+  it("sin invitaciones activas no ofrece invitar por correo", async () => {
+    fundPlan = { ...activePlan, invitations_enabled: false };
+    renderAt("/onboarding?paso=3");
+    const ways = await screen.findByTestId("fund-connect-ways");
+    expect(ways).not.toHaveTextContent("por correo");
+  });
+
+  it("sin plan: 'pendiente de plan', sin acciones de conectar y con el correo del equipo con el nombre del fondo", async () => {
+    fundPlan = { plan: null, plan_valid_until: null, state: "not_configured", connection_cap: null, connected_count: 0, can_manage: true };
+    renderAt("/onboarding?paso=3");
+    const pending = await screen.findByTestId("fund-plan-pending");
+    expect(pending).toHaveTextContent("Tu fondo está pendiente de plan");
+    expect(pending).toHaveTextContent("team@cloudvalley.vc");
+    expect(screen.queryByRole("link", { name: "Ir a Conexiones" })).toBeNull();
+    expect(screen.queryByTestId("fund-connect-ways")).toBeNull();
+    expect(screen.getByRole("link", { name: /Escribir al equipo/ })).toHaveAttribute(
+      "href",
+      `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Fondo pendiente de plan: Fondo Norte")}`,
+    );
+    expect(document.body.textContent).not.toMatch(/gratis|USD|\$/i);
+  });
+
+  it("plan vencido: explica la causa y no ofrece acciones", async () => {
+    fundPlan = { ...activePlan, state: "expired", plan_valid_until: "2026-10-31" };
+    renderAt("/onboarding?paso=3");
+    expect(await screen.findByTestId("fund-plan-expired")).toHaveTextContent("Tu plan venció el 31 de octubre de 2026");
+    expect(screen.queryByRole("link", { name: "Ir a Conexiones" })).toBeNull();
+  });
+
+  it("si el plan no carga, lo dice y deja reintentar sin afirmar nada", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => (String(u).includes("get-my-organization") ? json(profile) : json({ error: "x" }, 503)));
+    renderAt("/onboarding?paso=3");
+    expect(await screen.findByRole("button", { name: "Reintentar" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByTestId("fund-connect-ways")).toBeNull();
+    expect(screen.queryByTestId("fund-plan-pending")).toBeNull();
+  });
+
+  it("'Ir al inicio' respeta ?next= interno", async () => {
+    renderAt("/onboarding?paso=3&next=%2Foverview");
+    expect(await screen.findByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", "/overview");
+  });
+});
