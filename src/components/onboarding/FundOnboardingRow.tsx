@@ -10,10 +10,16 @@ import { isFundProfileComplete, useMyFundProfile } from "@/lib/fundProfile";
  * Si no se pudo leer el perfil, no se afirma que falte nada: la fila no aparece.
  */
 export function FundOnboardingRow() {
-  const { role, fund_id, is_owner, fund_name } = useAuth();
-  const enabled = role === "investor" && !!fund_id && !!is_owner;
-  const query = useMyFundProfile(enabled);
-  if (!enabled || query.isLoading || query.isError || !query.data) return null;
+  const { role, fund_id, is_owner } = useAuth();
+  // Solo el dueño del fondo pide el perfil: para el resto no se monta ni la consulta.
+  if (!(role === "investor" && fund_id && is_owner)) return null;
+  return <OwnerRow />;
+}
+
+function OwnerRow() {
+  const { fund_name } = useAuth();
+  const query = useMyFundProfile(true);
+  if (query.isLoading || query.isError || !query.data) return null;
   if (isFundProfileComplete(query.data)) return null;
 
   const faltan = [!query.data.vertical && "la vertical", !query.data.description && "la descripción"].filter((x): x is string => !!x).join(" y ");
