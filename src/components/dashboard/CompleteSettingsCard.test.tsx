@@ -23,14 +23,40 @@ beforeEach(() => {
   hook.settings = settings(["timezone", "number_format", "base_currency"]);
   hook.isLoading = false;
   hook.error = null;
-  startupHook.startup = { industry: "Fintech" };
+  startupHook.startup = { industry: "Fintech", stage: "seed", business_model: "saas" };
   startupHook.loading = false;
+});
+
+describe("CompleteSettingsCard: etapa y modelo (spec 6.12)", () => {
+  it("si faltan etapa o modelo, lo nombra y abre el paso 1", () => {
+    startupHook.startup = { industry: "Fintech", stage: null, business_model: null };
+    renderCard();
+    expect(screen.getByText(/Falta: etapa, modelo de negocio, huso horario/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Completar configuración" }).getAttribute("href")).toContain("/onboarding?paso=1");
+  });
+
+  it("aparece aunque la configuración regional esté completa, y desaparece con todo completo", () => {
+    startupHook.startup = { industry: "Fintech", stage: "seed", business_model: null };
+    hook.settings = settings([]);
+    const { unmount } = renderCard();
+    expect(screen.getByText(/Falta: modelo de negocio\./)).toBeInTheDocument();
+    unmount();
+    startupHook.startup = { industry: "Fintech", stage: "seed", business_model: "saas" };
+    renderCard();
+    expect(screen.queryByRole("link", { name: "Completar configuración" })).toBeNull();
+  });
+
+  it("un miembro no la ve", () => {
+    startupHook.startup = { industry: "Fintech", stage: null, business_model: null };
+    renderCard(false);
+    expect(screen.queryByRole("link", { name: "Completar configuración" })).toBeNull();
+  });
 });
 
 describe("CompleteSettingsCard", () => {
   it("el dueño con datos pendientes ve la fila y abre el paso 2 del onboarding", () => {
     renderCard();
-    expect(screen.getByText("Completá la configuración de tu startup")).toBeInTheDocument();
+    expect(screen.getByText("Completa la configuración de tu startup")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Completar configuración" }).getAttribute("href")).toContain("/onboarding?paso=2");
   });
 
@@ -41,12 +67,12 @@ describe("CompleteSettingsCard", () => {
     unmount();
     hook.settings = settings([]);
     renderCard();
-    expect(screen.queryByText("Completá la configuración de tu startup")).not.toBeInTheDocument();
+    expect(screen.queryByText("Completa la configuración de tu startup")).not.toBeInTheDocument();
   });
 
   it("un miembro no la ve", () => {
     renderCard(false);
-    expect(screen.queryByText("Completá la configuración de tu startup")).not.toBeInTheDocument();
+    expect(screen.queryByText("Completa la configuración de tu startup")).not.toBeInTheDocument();
   });
 
   it("un fallo de carga se avisa con reintento, no se toma por 'no falta nada'", () => {
@@ -59,7 +85,7 @@ describe("CompleteSettingsCard", () => {
   it("no depende de 'Ocultar guía': es una tarjeta aparte", () => {
     localStorage.setItem("cv_first_use_guide_hidden:c1", "1");
     renderCard();
-    expect(screen.getByText("Completá la configuración de tu startup")).toBeInTheDocument();
+    expect(screen.getByText("Completa la configuración de tu startup")).toBeInTheDocument();
   });
 });
 

@@ -15,15 +15,13 @@ import { LoginRedirect } from "@/components/LoginRedirect";
 import { FormField } from "@/components/FormField";
 import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
-import { API_BASE_URL } from "@/lib/apiConfig";
+import { saveOwnName } from "@/lib/ownName";
 import { redirectToLogin, safeInternalPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import type { NumberFormat } from "@/lib/companySettings";
 import { FORMAT_PREVIEW, suggestCurrency, suggestNumberFormat, suggestTimezone } from "@/lib/onboardingRegion";
 import { markOnboardingSkipped } from "@/lib/onboardingState";
-
-const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
 
 const STEPS = ["1", "2", "3"] as const;
 type Step = (typeof STEPS)[number];
@@ -68,14 +66,14 @@ function ErrorNote({ children }: { children: string }) {
 }
 
 /**
- * Camino único de alta del dueño (D74). Tres pantallas:
- * 1) quién sos y tu startup (crea la startup o completa el perfil de la que ya existe),
+ * Onboarding de todo founder dueño (D74, spec 6.12). La startup ya existe (D108): aquí solo se completa su perfil. Tres pantallas:
+ * 1) tu nombre y el perfil de la startup: industria, y etapa y modelo cuando faltan,
  * 2) huso, formato de números y moneda (se puede dejar para después),
  * 3) la acción que cuenta: cargar el primer dato. Ningún paso bloquea la carga (D63).
- * El paso vive en la URL (?paso=): recargar lo conserva y Atrás vuelve al anterior.
+ * El paso vive en la URL (?paso=): recargar lo conserva y Atrás vuelve al anterior. Sin ?paso=, al entrar se salta lo que ya está completo.
  */
 export function OwnerOnboarding() {
-  const { user, loading: authLoading, role, isOrgViewer, isAdmin, company_id, is_owner, full_name, user_id, email, refreshSession } = useAuth();
+  const { user, loading: authLoading, role, isOrgViewer, isAdmin, company_id, company_name, is_owner, full_name, user_id, email, refreshSession } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -84,7 +82,8 @@ export function OwnerOnboarding() {
   const { settings, isLoading: settingsLoading, error: settingsError, refetch, save, isSaving } = useCompanySettings();
 
   const next = safeInternalPath(searchParams.get("next"));
-  const hasPasoParam = searchParams.has("paso");
+  const asked = useRef(searchParams.has("paso"));
+  const [landed, setLanded] = useState(false);
   const exitTo = next ?? "/dashboard";
 
   // Paso 1
@@ -105,8 +104,6 @@ export function OwnerOnboarding() {
   const [format, setFormat] = useState<NumberFormat | null>(null);
   const [currency, setCurrency] = useState<string>(() => suggestCurrency(suggestedZone) ?? "");
 
-  // Recién creada acá: la sesión puede tardar un render en traer company_id, no hay que rebotar al paso 1.
-  const createdHere = useRef(false);
   const [seeded, setSeeded] = useState(false);
   useEffect(() => {
     if (seeded || !company_id || startupLoading) return;
@@ -118,6 +115,20 @@ export function OwnerOnboarding() {
       setCohortYear(startup.cohort_year ? String(startup.cohort_year) : "");
     }
   }, [seeded, company_id, startup, startupLoading]);
+
+  // Al entrar sin ?paso=: con todo completo se sale; con el perfil completo se salta al paso 2. Con ?paso= se respeta (retomar).
+  const profileDone = !!startup && !!startup.industry && !!startup.stage && !!startup.business_model;
+  useEffect(() => {
+    if (landed || !company_id || startupLoading || settingsLoading || !startup || !settings) return;
+    if (!asked.current) {
+      if (profileDone && settings.missing.length === 0) {
+        navigate(exitTo, { replace: true });
+        return;
+      }
+      if (profileDone) setStep("2", { replace: true });
+    }
+    setLanded(true);
+  }, [landed, company_id, startupLoading, settingsLoading, startup, settings, profileDone, navigate, exitTo, setStep]);
   useEffect(() => {
     if (full_name) setFounderName((prev) => prev || full_name);
   }, [full_name]);
@@ -128,11 +139,6 @@ export function OwnerOnboarding() {
     if (settings.number_format) setFormat(settings.number_format);
     if (settings.base_currency) setCurrency(settings.base_currency);
   }, [settings]);
-  // Sin startup todavía, los pasos 2 y 3 no tienen dónde guardar: se vuelve al 1.
-  useEffect(() => {
-    if (!authLoading && user && !company_id && !createdHere.current && step !== "1") setStep("1", { replace: true });
-  }, [authLoading, user, company_id, step, setStep]);
-
   const zones = useMemo(() => timezoneList([suggestedZone, timezone]), [suggestedZone, timezone]);
 
   if (authLoading) return <LoadingState variant="fullScreen" />;
@@ -144,26 +150,23 @@ export function OwnerOnboarding() {
   // Quien entró por invitación como miembro no es dueño: no pasa por el alta de dueño.
   if (company_id && !is_owner) return <Navigate to="/dashboard" replace />;
 
-  const hasCompany = !!company_id;
-  if (hasCompany) {
-    if (startupLoading || settingsLoading) return <LoadingState variant="fullScreen" />;
-    if (settingsError || !settings) {
-      return (
-        <div className="min-h-screen bg-background flex items-center justify-center px-6">
-          <BrandMark />
-          <div className="max-w-sm">
-            <LoadError
-              what="la configuración de tu startup"
-              status={(settingsError as { status?: number | null } | null)?.status ?? null}
-              onRetry={() => void refetch()}
-            />
-          </div>
+  if (startupLoading || settingsLoading) return <LoadingState variant="fullScreen" />;
+  if (settingsError || !settings) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-6">
+        <BrandMark />
+        <div className="max-w-sm">
+          <LoadError
+            what="la configuración de tu startup"
+            status={(settingsError as { status?: number | null } | null)?.status ?? null}
+            onRetry={() => void refetch()}
+          />
         </div>
-      );
-    }
-    // Perfil completo y sin paso pedido: un dueño con todo configurado no vuelve a ver el onboarding.
-    if (settings.missing.length === 0 && !hasPasoParam) return <Navigate to={exitTo} replace />;
+      </div>
+    );
   }
+  // Perfil y configuración completos sin paso pedido: un dueño con todo listo no vuelve a ver el onboarding (lo resuelve el efecto de arriba).
+  if (!asked.current && !landed) return <LoadingState variant="fullScreen" />;
 
   const skip = () => {
     if (company_id) markOnboardingSkipped(company_id);
@@ -183,24 +186,13 @@ export function OwnerOnboarding() {
       setError("Todavía no se cargó tu cuenta. Espera un segundo y prueba de nuevo.");
       return false;
     }
-    let res: Response;
-    try {
-      res = await fetch(MANAGE_USERS_URL, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id, full_name: n }),
-      });
-    } catch {
-      setError("No pudimos guardar tu nombre. Revisa tu conexión y prueba de nuevo.");
-      return false;
-    }
+    const res = await saveOwnName(user_id, n);
     if (res.status === 401) {
       redirectToLogin();
       return false;
     }
     if (!res.ok) {
-      setError("No pudimos guardar tu nombre. Prueba de nuevo.");
+      setError(res.status === null ? "No pudimos guardar tu nombre. Revisa tu conexión y prueba de nuevo." : "No pudimos guardar tu nombre. Prueba de nuevo.");
       return false;
     }
     return true;
@@ -222,7 +214,7 @@ export function OwnerOnboarding() {
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ company_id, name: name.trim(), industry: industry.trim() || null, ...cohort }),
+          body: JSON.stringify({ company_id, name: name.trim(), industry: industry.trim() || null, ...(stage ? { stage } : {}), ...(model ? { business_model: model } : {}), ...cohort }),
         });
       } catch {
         setError("No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.");
@@ -237,14 +229,9 @@ export function OwnerOnboarding() {
         setError(failure(res.status, typeof data?.error === "string" ? data.error : undefined));
         return;
       }
-      // company_id todavía no está en la cookie: sin refrescar, las pantallas siguientes ven a la persona sin startup.
-      const refreshed = await refreshSession();
+      // El nombre y el de la startup viajan en la sesión: se refrescan para que el encabezado los muestre. Si falla, no bloquea el paso.
+      await refreshSession();
       await qc.invalidateQueries({ queryKey: ["startup"] });
-      if (!refreshed) {
-        setError("Creamos tu startup, pero no pudimos actualizar tu sesión. Recarga la página para seguir.");
-        return;
-      }
-      createdHere.current = true;
       setStep("2");
     } finally {
       setBusy(false);
@@ -266,7 +253,9 @@ export function OwnerOnboarding() {
     }
   };
 
-  const step1Ready = !!name.trim() && (hasCompany || (!!industry.trim() && !!stage && !!model));
+  const step1Ready = !!name.trim();
+  const needsStage = !startup?.stage;
+  const needsModel = !startup?.business_model;
   const formatChosen = format !== null;
   const currencySuggestion = suggestCurrency(suggestedZone);
 
@@ -284,7 +273,7 @@ export function OwnerOnboarding() {
         {step === "1" && (
           <div className="animate-fade-in space-y-6">
             <div>
-              <h1 className="text-2xl font-medium tracking-tight">Contanos de tu startup</h1>
+              <h1 className="text-2xl font-medium tracking-tight">Completa el perfil de {name.trim() || company_name || "tu startup"}</h1>
               <p className="text-sm text-muted-foreground mt-2">Son pocos datos y los puedes cambiar después desde Configuración.</p>
             </div>
             <div className="space-y-4">
@@ -297,11 +286,12 @@ export function OwnerOnboarding() {
               <FormField label="Nombre de la startup" htmlFor="ob-name">
                 <Input id="ob-name" value={name} onChange={(e) => setName(e.target.value)} className="h-11" />
               </FormField>
-              <FormField label={hasCompany ? "Industria (opcional)" : "Industria"} htmlFor="ob-industry" helpText="Por ejemplo Fintech o HealthTech.">
+              <FormField label="Industria (opcional)" htmlFor="ob-industry" helpText="Por ejemplo Fintech o HealthTech.">
                 <Input id="ob-industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="h-11" />
               </FormField>
-              {!hasCompany && (
+              {(needsStage || needsModel) && (
                 <>
+                  {needsStage && (
                   <FormField label="Etapa" htmlFor="ob-stage">
                     <select id="ob-stage" value={stage} onChange={(e) => setStage(e.target.value)} className={SELECT_CLASS}>
                       <option value="">Elige una etapa</option>
@@ -312,6 +302,8 @@ export function OwnerOnboarding() {
                       ))}
                     </select>
                   </FormField>
+                  )}
+                  {needsModel && (
                   <FormField label="Modelo de negocio" htmlFor="ob-model">
                     <select id="ob-model" value={model} onChange={(e) => setModel(e.target.value)} className={SELECT_CLASS}>
                       <option value="">Elige un modelo</option>
@@ -322,6 +314,7 @@ export function OwnerOnboarding() {
                       ))}
                     </select>
                   </FormField>
+                  )}
                 </>
               )}
               <div className="grid grid-cols-2 gap-3">
@@ -335,15 +328,11 @@ export function OwnerOnboarding() {
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
             <div className="flex items-center justify-between gap-3 pt-2">
-              {hasCompany ? (
-                <Button type="button" variant="ghost" className="min-h-11" onClick={skip}>
-                  Completar después
-                </Button>
-              ) : (
-                <span />
-              )}
+              <Button type="button" variant="ghost" className="min-h-11" onClick={skip}>
+                Completar después
+              </Button>
               <Button type="button" className="min-h-11" onClick={submitStep1} disabled={!step1Ready || busy}>
-                {busy ? (hasCompany ? "Guardando…" : "Creando tu startup…") : "Siguiente"}
+                {busy ? "Guardando…" : "Siguiente"}
               </Button>
             </div>
           </div>
@@ -354,7 +343,7 @@ export function OwnerOnboarding() {
             <div>
               <h1 className="text-2xl font-medium tracking-tight">Cómo leemos tus números y fechas</h1>
               <p className="text-sm text-muted-foreground mt-2">
-                Esto evita que una cifra se lea mal. Puedes cargar datos igual si lo dejás para después.
+                Esto evita que una cifra se lea mal. Puedes cargar datos igual si lo dejas para después.
               </p>
             </div>
             <div className="space-y-6">

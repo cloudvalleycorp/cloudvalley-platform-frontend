@@ -16,6 +16,7 @@ vi.mock("@/components/settings/TimezoneCombobox", () => ({
 }));
 
 const save = vi.fn();
+const complete = { name: "Acme", industry: "Fintech", stage: "seed", business_model: "saas", cohort_number: null, cohort_year: null };
 const noSettings = { configured: false, number_format: null, timezone: null, base_currency: null, missing: ["timezone", "number_format", "base_currency"] };
 
 function Where() {
@@ -123,10 +124,63 @@ describe("OwnerOnboarding", () => {
     expect(screen.getByRole("link", { name: "Armar mi primer reporte" }).getAttribute("href")).toBe("/reporting");
   });
 
-  it("un dueño con la configuración completa no vuelve a verlo", () => {
+  it("un dueño con el perfil y la configuración completos no vuelve a verlo", async () => {
+    startupHook.v = { startup: { ...complete }, loading: false };
     settingsHook.v = { ...settingsHook.v, settings: { ...noSettings, configured: true, missing: [] } };
     renderAt("/onboarding");
-    expect(screen.getByText("dashboard")).toBeInTheDocument();
+    expect(await screen.findByText("dashboard")).toBeInTheDocument();
+  });
+
+  it("sin ?paso=, con el perfil completo salta el paso 1 y cae en el 2", async () => {
+    startupHook.v = { startup: { ...complete }, loading: false };
+    renderAt("/onboarding");
+    expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
+  });
+
+  it("sin ?paso=, con el perfil incompleto empieza en el paso 1", async () => {
+    renderAt("/onboarding");
+    expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
+  });
+
+  it("con ?paso=1 se respeta aunque el perfil esté completo (retomar)", () => {
+    startupHook.v = { startup: { ...complete }, loading: false };
+    renderAt("/onboarding?paso=1");
+    expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
+  });
+
+  it("paso 1: título con el nombre de la startup y pide etapa y modelo cuando faltan", () => {
+    renderAt("/onboarding?paso=1");
+    expect(screen.getByRole("heading", { name: "Completa el perfil de Acme" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Etapa")).toBeInTheDocument();
+    expect(screen.getByLabelText("Modelo de negocio")).toBeInTheDocument();
+  });
+
+  it("paso 1: no pide la etapa ni el modelo que ya tiene", () => {
+    startupHook.v = { startup: { ...complete, stage: "seed", business_model: null }, loading: false };
+    renderAt("/onboarding?paso=1");
+    expect(screen.queryByLabelText("Etapa")).toBeNull();
+    expect(screen.getByLabelText("Modelo de negocio")).toBeInTheDocument();
+  });
+
+  it("paso 1: guarda etapa y modelo con el PATCH del dueño y sigue al paso 2", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(screen.getByLabelText("Etapa"), { target: { value: "seed" } });
+    fireEvent.change(screen.getByLabelText("Modelo de negocio"), { target: { value: "saas" } });
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect(screen.getByText("Paso 2 de 3")).toBeInTheDocument());
+    const patch = fetchMock.mock.calls.find(([url, init]) => String(url).includes("manage-companies") && init?.method === "PATCH");
+    expect(JSON.parse(patch![1].body)).toMatchObject({ company_id: "c1", name: "Acme", stage: "seed", business_model: "saas" });
+  });
+
+  it("paso 1: sin elegir etapa ni modelo no los manda (no bloquea el uso)", async () => {
+    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
+    renderAt("/onboarding?paso=1");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect(screen.getByText("Paso 2 de 3")).toBeInTheDocument());
+    const patch = fetchMock.mock.calls.find(([url, init]) => String(url).includes("manage-companies") && init?.method === "PATCH");
+    expect(JSON.parse(patch![1].body)).not.toHaveProperty("stage");
+    expect(JSON.parse(patch![1].body)).not.toHaveProperty("business_model");
   });
 
   it("un miembro (no dueño) no pasa por el alta del dueño", () => {
