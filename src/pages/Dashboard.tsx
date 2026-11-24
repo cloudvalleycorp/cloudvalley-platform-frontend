@@ -24,6 +24,7 @@ import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection"
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
 import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
+import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
 import { OnboardingRedirect } from "@/components/dashboard/OnboardingRedirect";
 import { planContactMailto } from "@/lib/plans";
 import { EmptyState } from "@/components/EmptyState";
@@ -31,6 +32,8 @@ import { Building2 } from "lucide-react";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
+import { Button } from "@/components/ui/button";
+import { CreateOwnOrganization, RegistrationClosedNote, useCanCreateOwn } from "@/components/onboarding/CreateOwnOrganization";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
 // de KPIs mientras está abierto.
@@ -42,6 +45,7 @@ export default function Dashboard() {
   const { role, company_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const canCreateStartup = useCanCreateOwn("user") !== null;
 
   useEffect(() => {
     if (searchParams.get("message") === "email_updated") {
@@ -99,7 +103,7 @@ export default function Dashboard() {
         void financial.reload();
       }
       const message =
-        err instanceof DashboardKpiError ? err.message : "No pudimos guardar la selección. Revisá tu conexión y probá de nuevo.";
+        err instanceof DashboardKpiError ? err.message : "No pudimos guardar la selección. Revisa tu conexión y prueba de nuevo.";
       return { ok: false, message, invalidIds };
     }
   };
@@ -165,14 +169,33 @@ export default function Dashboard() {
       <AppLayout>
         <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
           <NoMembershipBanner role="user" onOpen={() => setReopenNoMembership(true)} />
-          <div>
+          <div className="border border-border rounded-lg bg-card">
             <EmptyState
+              bordered={false}
               icon={Building2}
               title="Todavía no tienes una startup en CloudValley"
-              description="Las startups se dan de alta con el equipo de CloudValley. Escríbenos o, si ya tienes un código, úsalo para unirte a una."
-              action={{ label: "Hablar con el equipo", onClick: () => { window.location.href = planContactMailto("Alta de startup en CloudValley"); } }}
-              secondaryAction={{ label: "Unirme con un código", onClick: () => setReopenNoMembership(true) }}
+              description={
+                canCreateStartup
+                  ? "Si ya tienes un código, úsalo para unirte a una startup. Si no, puedes crear la tuya desde aquí."
+                  : "Si ya tienes un código, úsalo para unirte a una startup. El registro está cerrado por ahora: escríbenos si necesitas ayuda."
+              }
+              className="pb-4"
             />
+            {/* Unirme a una startup existente va primero; crear una nueva, después (spec 6.4). */}
+            <div className="flex flex-wrap items-center justify-center gap-2 px-6 pb-8">
+              <Button className="min-h-11" onClick={() => setReopenNoMembership(true)}>
+                Unirme a una startup
+              </Button>
+              <CreateOwnOrganization role="user" />
+              <Button asChild variant="outline" className="min-h-11">
+                <a href={planContactMailto("Alta de startup en CloudValley")}>Hablar con el equipo</a>
+              </Button>
+            </div>
+            {!canCreateStartup && (
+              <div className="px-6 pb-8 text-center -mt-4">
+                <RegistrationClosedNote role="user" />
+              </div>
+            )}
           </div>
         </div>
       </AppLayout>
@@ -187,6 +210,7 @@ export default function Dashboard() {
         <PageHeader size="compact" title={greeting} subtitle={today} className="mb-0" />
 
         {company_id && <OnboardingRedirect companyId={company_id} isOwner={!!is_owner} />}
+        {company_id && <MemberWelcomeCard kind="startup" />}
         {company_id && <CompleteSettingsCard isOwner={!!is_owner} />}
         {company_id && <FirstUseGuide companyId={company_id} isOwner={!!is_owner} />}
 

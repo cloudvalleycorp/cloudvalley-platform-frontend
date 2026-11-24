@@ -12,6 +12,7 @@ export const REQUEST_MAGIC_LINK_URL = `${API_BASE_URL}/request-magic-link`;
 const GET_MY_ORGANIZATION_URL = `${API_BASE_URL}/get-my-organization`;
 
 export type Role = "admin" | "user" | "investor";
+export type CanCreate = "startup" | "fund" | null;
 
 // Minimal shape kept for backwards-compat with existing pages that read user.id / user.email.
 // `id` is set to `company_id` when available (else email) so TS keeps compiling; data queries
@@ -29,6 +30,7 @@ type SessionData = {
   company_id?: string; company_name?: string; fund_id?: string; fund_name?: string; is_owner?: boolean;
   portfolio_company_ids?: string[]; portfolio_company_names?: string[]; portfolio_companies?: PortfolioCompanyWithLogo[] | null;
   avatar_url?: string; role_title?: string; linkedin_url?: string;
+  onboarding?: { can_create?: string | null } | null;
 };
 type OrganizationSessionData = { full_name?: string; user_full_name?: string; member_full_name?: string; user_name?: string };
 
@@ -57,6 +59,8 @@ type AuthContextType = {
   avatar_url: string | null;
   role_title: string | null;
   linkedin_url: string | null;
+  // `onboarding.can_create` de get-session: lo que esta cuenta sin organización puede crear por sí misma. null = nada (registro cerrado o no aplica).
+  can_create: CanCreate;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
 };
@@ -83,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [roleTitle, setRoleTitle] = useState<string | null>(null);
   const [linkedinUrl, setLinkedinUrl] = useState<string | null>(null);
+  const [canCreate, setCanCreate] = useState<CanCreate>(null);
 
   const applySessionData = (data: SessionData) => {
     setEmail(data.email ?? null);
@@ -102,6 +107,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAvatarUrl(data.avatar_url ?? null);
     setRoleTitle(data.role_title ?? null);
     setLinkedinUrl(data.linkedin_url ?? null);
+    // Solo dos valores válidos; cualquier otra cosa (campo ausente, tipo raro) es "no puede crear": falla cerrada.
+    const cc = data.onboarding?.can_create;
+    setCanCreate(cc === "startup" || cc === "fund" ? cc : null);
     setUser({ id: data.company_id ?? data.email, email: data.email });
     // get-session ya devuelve full_name. Este fallback a get-my-organization queda
     // como red de contención para sesiones emitidas antes de ese cambio de backend
@@ -155,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setAvatarUrl(null);
           setRoleTitle(null);
           setLinkedinUrl(null);
+          setCanCreate(null);
         }
       } catch {
         if (!cancelled) setUser(null);
@@ -194,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAvatarUrl(null);
     setRoleTitle(null);
     setLinkedinUrl(null);
+    setCanCreate(null);
     window.location.assign("/login");
   };
 
@@ -233,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         avatar_url: avatarUrl,
         role_title: roleTitle,
         linkedin_url: linkedinUrl,
+        can_create: canCreate,
         isAdmin: role === "admin",
         isOrgViewer: role === "investor",
         signOut,

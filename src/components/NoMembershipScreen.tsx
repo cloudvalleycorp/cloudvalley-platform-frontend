@@ -21,6 +21,7 @@ import { MEMBERSHIP_INTENT_KEY } from "@/pages/Onboarding";
 import { useAuth } from "@/contexts/AuthContext";
 import { ContactAddress } from "@/components/plan/ContactAddress";
 import { planContactMailto } from "@/lib/plans";
+import { CreateOwnOrganization, RegistrationClosedNote, useCanCreateOwn } from "@/components/onboarding/CreateOwnOrganization";
 
 type Mode = "menu" | "join" | "later";
 
@@ -35,6 +36,8 @@ export function NoMembershipScreen({
 }) {
   const { refreshSession, company_id, fund_id } = useAuth();
   const w = entityWords(role === "investor");
+  // `onboarding.can_create` de get-session: si el servidor deja crear, se ofrece "Crear mi ..."; si no, registro cerrado y contacto.
+  const canCreate = useCanCreateOwn(role) !== null;
   // D108: no hay alta por autoservicio. "Unirme con un código" de las otras pantallas llega con ?unirme=1.
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<Mode>(searchParams.get("unirme") === "1" ? "join" : "menu");
@@ -232,7 +235,7 @@ export function NoMembershipScreen({
       rememberPendingMembership(trimmed);
       toast.success("Solicitud enviada");
     } catch {
-      setJoinNote("No se pudo enviar la solicitud. Revisá tu conexión.");
+      setJoinNote("No se pudo enviar la solicitud. Revisa tu conexión.");
     } finally {
       setSubmitting(false);
     }
@@ -292,8 +295,9 @@ export function NoMembershipScreen({
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
           {email ? <>Estás conectado como <span className="text-foreground">{email}</span>. </> : null}
-          Las startups y los fondos se dan de alta con el equipo de CloudValley. Si ya te invitaron, usa el código o el
-          link que recibiste. Si no, escríbenos y te ayudamos a empezar.
+          {canCreate
+            ? `Si ya te invitaron, usa el código o el link que recibiste. Si no, puedes crear ${w.a} ${w.noun} desde aquí o escribirnos y te ayudamos a empezar.`
+            : `Si ya te invitaron, usa el código o el link que recibiste. Si no, escríbenos y te ayudamos a empezar.`}
         </p>
       </div>
 
@@ -343,14 +347,21 @@ export function NoMembershipScreen({
       <div className="border border-border rounded-xl p-6 sm:p-8 bg-card shadow-sm">
         {mode === "menu" && (
           <>
+            {/* Unirme a una organización existente va primero; crear una nueva, después (spec 6.4). */}
             <div className="flex flex-wrap gap-2">
-              <Button asChild>
+              <Button className="min-h-11" onClick={() => setMode("join")}>
+                Unirme a {w.a} {w.noun}
+              </Button>
+              <CreateOwnOrganization role={role} />
+              <Button asChild variant="outline" className="min-h-11">
                 <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)}>Hablar con el equipo</a>
               </Button>
-              <Button variant="outline" onClick={() => setMode("join")}>
-                Unirme con un código
-              </Button>
             </div>
+            {!canCreate && (
+              <div className="mt-3">
+                <RegistrationClosedNote role={role} />
+              </div>
+            )}
             <div className="space-y-3 mt-6">
               <button
                 onClick={() => (onDismiss ? onDismiss() : setMode("later"))}
