@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   createCalls = [];
-  create = () => json({ company_id: "c1", plan_valid_until: "2026-12-04" }, 201);
+  create = () => json({ company_id: "c1" }, 201);
   auth.v = { company_id: null, fund_id: null, can_create: null, refreshSession };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     if (init?.method === "POST" && JSON.parse(String(init.body ?? "{}")).action === "create_own") {
@@ -104,7 +104,8 @@ describe("Crear mi startup / fondo: confirmación previa y llamada", () => {
     fireEvent.click(next);
     expect(createCalls).toHaveLength(0);
     expect(dialog).toHaveTextContent("Vas a crear la startup Maritos.");
-    expect(dialog).toHaveTextContent("Empiezas con el plan Basic de prueba");
+    expect(dialog).toHaveTextContent("Tu startup empieza con el plan Basic");
+    expect(dialog).not.toHaveTextContent(/prueba|7 días|fecha|vence|termina|sin costo/i);
     expect(dialog).toHaveTextContent("no podrás crear otra");
     expect(dialog).not.toHaveTextContent(/gratis|USD|\$/i);
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
@@ -207,14 +208,14 @@ describe("Crear mi startup / fondo: errores del contrato real y fecha del servid
     return dialog;
   };
 
-  it("tras crear la startup muestra la fecha de fin que devolvió el servidor, en UTC", async () => {
+  it("tras crear la startup avisa que empieza con Basic, sin fecha de fin ni prueba", async () => {
     const { toast } = await import("sonner");
     const spy = vi.spyOn(toast, "success").mockImplementation(() => "t");
     auth.v = { ...auth.v, can_create: "startup" };
     renderIt("user");
     const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledWith("Creamos tu startup. Empiezas con el plan Basic hasta el 4 de diciembre de 2026 (UTC)."));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("Creamos tu startup. Empieza con el plan Basic."));
     expect(await screen.findByText("onboarding")).toBeInTheDocument();
   });
 

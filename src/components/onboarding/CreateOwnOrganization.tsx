@@ -8,7 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { createOwnOrganization, isNameProblem, type CreateOwnKind } from "@/lib/ownSignup";
 import { redirectToLogin } from "@/lib/navigation";
-import { formatPlanDate, planContactMailto } from "@/lib/plans";
+import { planContactMailto } from "@/lib/plans";
 import { entityWords } from "@/lib/membership";
 
 // "Crear mi startup" / "Crear mi fondo" (spec 6.4 y 6.5). Trato de tú (D104); sin precios ni "gratis".
@@ -27,7 +27,7 @@ export function useCanCreateOwn(role: "user" | "investor"): CreateOwnKind | null
 export function confirmationText(kind: CreateOwnKind, name: string): string {
   const n = name.trim();
   return kind === "startup"
-    ? `Vas a crear la startup ${n}. Empiezas con el plan Basic de prueba. Al crearla te mostramos la fecha exacta en que termina (en UTC) y la ves siempre en Tu plan. Cuando termine puedes seguir viendo y descargando todo lo que cargaste. Una cuenta tiene una sola startup, así que no podrás crear otra con ella. ¿Confirmas?`
+    ? `Vas a crear la startup ${n}. Tu startup empieza con el plan Basic: puedes cargar tus datos, armar reportes, organizar tu roadmap y compartir con tu fondo. Una cuenta tiene una sola startup, así que no podrás crear otra con ella. ¿Confirmas?`
     : `Vas a crear el fondo ${n}. Quedará pendiente de plan hasta que el equipo de CloudValley lo active, y hasta entonces no podrás invitar ni conectar startups. Una cuenta tiene un solo fondo, así que no podrás crear otro con ella. ¿Confirmas?`;
 }
 
@@ -81,13 +81,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
         return;
       }
       setOpen(false);
-      // La fecha sale de lo que devolvió el servidor, nunca de un valor fijo del cliente.
-      const until = formatPlanDate(res.planValidUntil);
-      toast.success(
-        kind === "startup" && until
-          ? `Creamos tu startup. Empiezas con el plan Basic hasta el ${until} (UTC).`
-          : `Creamos tu ${w.noun}.`,
-      );
+      toast.success(kind === "startup" ? "Creamos tu startup. Empieza con el plan Basic." : `Creamos tu ${w.noun}.`);
       navigate("/onboarding", { replace: true });
     } finally {
       inflight.current = false;

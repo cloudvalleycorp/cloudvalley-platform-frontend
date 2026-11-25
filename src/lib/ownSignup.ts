@@ -5,7 +5,7 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 // Contrato real (org/manage-companies y org/manage-funds, acción `create_own`): POST `{action:"create_own", name, confirm:true}`.
 // El servidor exige `confirm: true` (400 `confirmation_required` si falta) y rechaza cualquier otra clave (400 `invalid_request`):
 // el rol, el tipo, el plan y el pagador nunca viajan desde aquí. Respuestas:
-//   201 startup: {company_id, name, join_code, plan_valid_until: "YYYY-MM-DD"}  (fin real de la prueba o del plan acordado, en UTC)
+//   201 startup: {company_id, name, join_code, plan_valid_until?}  (Basic liberado sin vencimiento: el cliente no muestra fecha de fin)
 //   201 fondo:   {fund_id, name, join_code}                                   (sin plan: queda pendiente hasta que el equipo lo active)
 //   400 validation_error (texto del servidor) | 403 self_signup_disabled | 429 rate_limited | 503 temporarily_unavailable
 //   409 pending_membership_request | company_name_taken | fund_name_taken | plan_grant_unavailable
@@ -20,8 +20,6 @@ export type CreateOwnResult = {
   status: number | null;
   code: string | null;
   message: string;
-  /** Solo startup: fecha (YYYY-MM-DD, UTC) en que termina el plan inicial, tal como la devolvió el servidor. */
-  planValidUntil: string | null;
 };
 
 export const PENDING_MEMBERSHIP_MESSAGE =
@@ -61,15 +59,12 @@ export async function createOwnOrganization(kind: CreateOwnKind, name: string): 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "create_own", name: name.trim(), confirm: true }),
     });
-    const data = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown; plan_valid_until?: unknown } | null;
-    if (res.ok) {
-      const until = typeof data?.plan_valid_until === "string" && /^\d{4}-\d{2}-\d{2}/.test(data.plan_valid_until) ? data.plan_valid_until.slice(0, 10) : null;
-      return { ok: true, status: res.status, code: null, message: "", planValidUntil: kind === "startup" ? until : null };
-    }
+    const data = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
+    if (res.ok) return { ok: true, status: res.status, code: null, message: "" };
     const code = typeof data?.code === "string" ? data.code : null;
     const serverMessage = typeof data?.error === "string" ? data.error : null;
-    return { ok: false, status: res.status, code, message: describeCreateOwnError(res.status, code, serverMessage, kind), planValidUntil: null };
+    return { ok: false, status: res.status, code, message: describeCreateOwnError(res.status, code, serverMessage, kind) };
   } catch {
-    return { ok: false, status: null, code: null, message: describeCreateOwnError(null, null, null, kind), planValidUntil: null };
+    return { ok: false, status: null, code: null, message: describeCreateOwnError(null, null, null, kind) };
   }
 }
