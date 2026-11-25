@@ -184,6 +184,16 @@ describe("FundInvitation: errores", () => {
     expect(document.body.textContent).not.toMatch(/nuevo enlace|enlace nuevo|pide uno|pídele/i);
   });
 
+  it("todo rechazo muestra el mismo texto genérico con la salida por Conexiones, sin revelar el motivo", async () => {
+    routes({ preview: () => json(404, { code: "invitation_unavailable" }) });
+    renderPage();
+    expect(
+      await screen.findByText("Si ya usas CloudValley con otra cuenta, entra a Conexiones y solicita la conexión con el fondo."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
+    expect(document.body.textContent).not.toMatch(/venci|revoc|cupo|agotad|plan/i);
+  });
+
   it.each([401, 403, 415])("un %i de la vista previa no habla de sesión ni de permisos", async (status) => {
     routes({ preview: () => json(status, {}) });
     renderPage();

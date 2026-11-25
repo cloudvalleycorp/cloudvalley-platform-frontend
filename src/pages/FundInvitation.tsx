@@ -28,6 +28,8 @@ const FALLBACK = "Tu cuenta quedó creada. Entra desde Iniciar sesión con este 
 const OTHER_SESSION =
   "Ya hay una sesión abierta con otra cuenta. Si continúas, se cerrará esa sesión y entrarás con la cuenta nueva.";
 const SUCCESS_PATH = "/dashboard";
+// Texto genérico de todo rechazo (404 `invitation_unavailable`): no dice el motivo. Orienta a quien ya usa CloudValley con otra cuenta.
+const OTHER_ACCOUNT_HINT = "Si ya usas CloudValley con otra cuenta, entra a Conexiones y solicita la conexión con el fondo.";
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{16,256}$/;
 
@@ -203,7 +205,11 @@ export default function FundInvitation() {
     body = (
       <div className="animate-fade-in text-center space-y-3" role="alert">
         <p className="text-base">{INVITATION_UNAVAILABLE_MESSAGE}</p>
+        <p className="text-sm">{OTHER_ACCOUNT_HINT}</p>
         <p className="text-sm text-muted-foreground">{INVITATION_SUPPORT_MESSAGE}</p>
+        <Button asChild variant="outline" className="min-h-11">
+          <Link to="/conexiones">Ir a Conexiones</Link>
+        </Button>
       </div>
     );
   } else if (phase === "rate" || phase === "temporary") {
