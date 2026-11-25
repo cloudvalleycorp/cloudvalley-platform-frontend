@@ -21,6 +21,14 @@ describe("vercel.json: headers de seguridad (F-10)", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("'unsafe-eval'");
   });
+  it("Cloudflare Turnstile (/r) solo en script-src, frame-src y connect-src, sin abrir otras directivas", () => {
+    const csp = get("Content-Security-Policy-Report-Only") ?? "";
+    const CF = "https://challenges.cloudflare.com";
+    const dirs = csp.split(";").map((d) => d.trim());
+    for (const name of ["script-src", "frame-src", "connect-src"]) expect(dirs.find((d) => d.startsWith(name + " "))).toContain(CF);
+    const others = dirs.filter((d) => !/^(script-src|frame-src|connect-src) /.test(d));
+    expect(others.join(";")).not.toContain("cloudflare");
+  });
   it("conserva el rewrite de la SPA", () => {
     expect(cfg.rewrites).toHaveLength(1);
   });

@@ -111,10 +111,10 @@ export function analyticsUrl(url: string): string {
 }
 
 /**
- * Rutas que no van a la analítica en absoluto (spec 8.3, T-2): `/invitacion-fondo` lleva el token de la invitación en el
- * fragmento hasta que la página lo quita, y la visita misma no debe salir hacia terceros.
+ * Rutas que no van a la analítica en absoluto (spec 8.3, T-2 y 6.1): `/invitacion-fondo` y `/r` llevan el token (de la invitación o del
+ * enlace de registro) en el fragmento hasta que la página lo quita, y la visita misma no debe salir hacia terceros.
  */
-const ANALYTICS_EXCLUDED_PATHS = ["/invitacion-fondo"] as const;
+const ANALYTICS_EXCLUDED_PATHS = ["/invitacion-fondo", "/r"] as const;
 
 function analyticsExcluded(url: string): boolean {
   let pathname: string;

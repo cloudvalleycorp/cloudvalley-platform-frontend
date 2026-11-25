@@ -66,6 +66,13 @@ describe("analyticsBeforeSend: invitación del fondo (spec 8.3, T-2)", () => {
     }
   });
 
+  it("el enlace de registro /r tampoco va a analítica (el token viaja en el fragmento)", () => {
+    for (const url of [`${ORIGIN}/r#k=${SECRET}`, `${ORIGIN}/r`, `${ORIGIN}/r/`, `/r#k=${SECRET}`]) {
+      expect(analyticsBeforeSend({ type: "pageview", url })).toBeNull();
+    }
+    expect(analyticsBeforeSend({ type: "pageview", url: `${ORIGIN}/roadmap` })).not.toBeNull();
+  });
+
   it("las demás rutas pasan normalizadas y sin fragmento", () => {
     const out = analyticsBeforeSend({ type: "pageview", url: `${ORIGIN}/funds/${ID}#token=${SECRET}` });
     expect(out).toEqual({ type: "pageview", url: `${ORIGIN}/funds/:id` });
@@ -80,5 +87,6 @@ describe("analyticsBeforeSend: invitación del fondo (spec 8.3, T-2)", () => {
     const app = readFileSync(join(__dirname, "..", "App.tsx"), "utf8");
     expect(app).toContain("beforeSend={analyticsBeforeSend}");
     expect(app).toMatch(/path="\/invitacion-fondo"/);
+    expect(app).toMatch(/path="\/r"/);
   });
 });

@@ -14,6 +14,7 @@ import Login from "./pages/Login";
 import Onboarding from "./pages/Onboarding";
 import Invitations from "./pages/Invitations";
 import FundInvitation from "./pages/FundInvitation";
+import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Settings from "./pages/Settings";
 import Account from "./pages/Account";
@@ -79,6 +80,7 @@ const App = () => (
             <Route path="/invitations" element={<Invitations />} />
             {/* Pública: el token llega en el fragmento y la página lo quita antes de cualquier POST (spec 8.3). */}
             <Route path="/invitacion-fondo" element={<FundInvitation />} />
+            <Route path="/r" element={<Register />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/roadmap" element={<Roadmap />} />
             <Route path="/metrics" element={<Metrics />} />

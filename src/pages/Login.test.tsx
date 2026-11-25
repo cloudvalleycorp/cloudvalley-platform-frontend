@@ -56,3 +56,14 @@ describe("Login: formato de email (A-12)", () => {
     expect(await screen.findByText(/Si aún no tienes cuenta o no recibes el enlace, escríbenos a/)).toBeInTheDocument();
   });
 });
+
+describe("Login: errores de los enlaces de registro", () => {
+  it.each([
+    ["signup_full", "Hoy se alcanzó el máximo de registros. Vuelve a intentarlo mañana."],
+    ["link_unavailable", "Este enlace no está disponible."],
+    ["startup_name_taken", "Ya existe una startup con ese nombre."],
+  ])("?error=%s muestra un aviso uniforme", (code, text) => {
+    render(<MemoryRouter initialEntries={[`/login?error=${code}`]}><Login /></MemoryRouter>);
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+  });
+});

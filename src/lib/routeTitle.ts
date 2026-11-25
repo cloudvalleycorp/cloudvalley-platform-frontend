@@ -5,6 +5,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/onboarding/, "Bienvenida"],
   [/^\/invitations/, "Invitación"],
   [/^\/invitacion-fondo/, "Invitación del fondo"],
+  [/^\/r$/, "Registro"],
   [/^\/dashboard/, "Dashboard"],
   [/^\/roadmap/, "Roadmap"],
   [/^\/metrics/, "Métricas"],

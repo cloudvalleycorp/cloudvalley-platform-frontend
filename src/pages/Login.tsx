@@ -16,6 +16,16 @@ export default function Login() {
   const nextParam = params.get("next");
   const invalidLink = params.get("error") === "invalid_link";
   const invalidInviteCode = params.get("error") === "invite_code_invalid";
+  // Redirecciones de verify-magic-link tras canjear un enlace de registro. Textos uniformes: no dicen el motivo de un rechazo.
+  const signupError = params.get("error");
+  const signupMessage =
+    signupError === "signup_full"
+      ? "Hoy se alcanzó el máximo de registros. Vuelve a intentarlo mañana."
+      : signupError === "link_unavailable"
+        ? "Este enlace no está disponible. Si necesitas ayuda, escribe a team@cloudvalley.vc."
+        : signupError === "startup_name_taken"
+          ? "Ya existe una startup con ese nombre. Abre de nuevo el enlace que recibiste y elige otro nombre."
+          : null;
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +87,12 @@ export default function Login() {
         {invalidInviteCode && (
           <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
             El código de invitación no es válido o ya no está disponible. Si ya tienes cuenta, entra con tu email. Si no, escríbenos y te ayudamos.
+          </div>
+        )}
+
+        {signupMessage && (
+          <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+            {signupMessage}
           </div>
         )}
 
