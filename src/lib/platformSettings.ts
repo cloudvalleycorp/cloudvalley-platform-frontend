@@ -49,12 +49,38 @@ export function buildPilotPayload(form: { total: string; linkUses: string }, rea
   return payload;
 }
 
+/**
+ * Dólares escritos por una persona ("50", "50,25", "0.015") a unidades enteras del contrato (centavos o micro-USD), sin pasar por coma flotante.
+ * null si el texto está vacío; NaN si no es un número con hasta `decimals` decimales o queda fuera de [low, high] (en unidades enteras).
+ */
+export function usdToUnits(text: string, decimals: number, [low, high]: [number, number]): number | null {
+  const t = text.trim().replace(",", ".");
+  if (t === "") return null;
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(t);
+  if (!m || (m[2]?.length ?? 0) > decimals) return Number.NaN;
+  const units = Number(m[1] + (m[2] ?? "").padEnd(decimals, "0"));
+  return units < low || units > high ? Number.NaN : units;
+}
+
+export const usdToCents = (text: string) => usdToUnits(text, 2, AI_CAP_RANGE);
+export const usdToMicro = (text: string) => usdToUnits(text, 6, AI_COST_RANGE);
+
+const nf = (min: number, max: number) => new Intl.NumberFormat("es-AR", { minimumFractionDigits: min, maximumFractionDigits: max });
+/** 5000 centavos -> "US$ 50,00". */
+export const formatUsdFromCents = (cents: number) => `US$ ${nf(2, 2).format(cents / 100)}`;
+/** 15000 micro-USD -> "US$ 0,015". */
+export const formatUsdFromMicro = (micro: number) => `US$ ${nf(2, 6).format(micro / 1_000_000)}`;
+/** Texto editable (sin formato de miles) para precargar el formulario. */
+export const centsToUsdInput = (cents: number) => String(cents / 100);
+export const microToUsdInput = (micro: number) => String(micro / 1_000_000);
+
+/** El formulario trabaja en dólares; el contrato sigue en centavos (`monthly_cap_usd_cents`) y micro-USD (`usd_per_credit_micro`). */
 export function buildAiGlobalPayload(form: { enforce: "on" | "off" | ""; cap: string; cost: string }, reason: string): Record<string, unknown> | { error: string } {
   if (form.enforce === "") return { error: "Elige si el tope global queda encendido o apagado." };
-  const cap = parseIntInRange(form.cap, AI_CAP_RANGE);
-  const cost = parseIntInRange(form.cost, AI_COST_RANGE);
-  if (Number.isNaN(cap)) return { error: `Tope mensual: ${rangeMessage(AI_CAP_RANGE)}` };
-  if (Number.isNaN(cost)) return { error: `Costo por crédito: ${rangeMessage(AI_COST_RANGE)}` };
+  const cap = usdToCents(form.cap);
+  const cost = usdToMicro(form.cost);
+  if (Number.isNaN(cap)) return { error: "Tope mensual: escribe un monto en dólares entre 0 y 1.000.000, con hasta 2 decimales." };
+  if (Number.isNaN(cost)) return { error: "Costo por crédito: escribe un monto en dólares entre 0,000001 y 100, con hasta 6 decimales." };
   const payload: Record<string, unknown> = { action: "set_ai_global", enforce: form.enforce === "on", reason };
   if (cap !== null) payload.monthly_cap_usd_cents = cap;
   if (cost !== null) payload.usd_per_credit_micro = cost;

@@ -198,7 +198,7 @@ export type AdminFundPlan = {
 
 type ListPage<T> = { items: T[]; nextCursor: string | null };
 
-async function getManagePlans(params: Record<string, string>): Promise<Record<string, unknown>> {
+export async function getManagePlans(params: Record<string, string>): Promise<Record<string, unknown>> {
   const qs = new URLSearchParams(params).toString();
   const res = await fetch(`${MANAGE_PLANS_URL}?${qs}`, { credentials: "include" });
   if (!res.ok) throw new HttpError(res.status);

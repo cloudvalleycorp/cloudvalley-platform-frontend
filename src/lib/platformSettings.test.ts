@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAiGlobalPayload, buildPilotPayload, buildSeatSettingsPayload, isPayloadError, parseIntInRange } from "@/lib/platformSettings";
+import { formatUsdFromCents, formatUsdFromMicro, usdToCents, usdToMicro, buildAiGlobalPayload, buildPilotPayload, buildSeatSettingsPayload, isPayloadError, parseIntInRange } from "@/lib/platformSettings";
 import { daysUntilPlanEnd, planExpiryAlert } from "@/lib/plans";
 
 describe("parseIntInRange", () => {
@@ -31,10 +31,31 @@ describe("payloads de ajustes globales", () => {
   it("tope global de IA: enforce obligatorio y números opcionales", () => {
     expect(isPayloadError(buildAiGlobalPayload({ enforce: "", cap: "", cost: "" }, "x"))).toBe(true);
     expect(buildAiGlobalPayload({ enforce: "off", cap: "", cost: "" }, "motivo largo ok")).toEqual({ action: "set_ai_global", enforce: false, reason: "motivo largo ok" });
-    expect(buildAiGlobalPayload({ enforce: "on", cap: "5000", cost: "20" }, "motivo largo ok")).toEqual({
+    expect(buildAiGlobalPayload({ enforce: "on", cap: "50", cost: "0,00002" }, "motivo largo ok")).toEqual({
       action: "set_ai_global", enforce: true, monthly_cap_usd_cents: 5000, usd_per_credit_micro: 20, reason: "motivo largo ok",
     });
-    expect(isPayloadError(buildAiGlobalPayload({ enforce: "on", cap: "5000", cost: "0" }, "x"))).toBe(true);
+    expect(isPayloadError(buildAiGlobalPayload({ enforce: "on", cap: "50", cost: "0" }, "x"))).toBe(true);
+  });
+});
+
+describe("tope global de IA en dólares", () => {
+  it("convierte dólares a centavos y micro-USD sin errores de coma flotante", () => {
+    expect(usdToCents("50")).toBe(5000);
+    expect(usdToCents("0,29")).toBe(29);
+    expect(usdToCents("1.000.000")).toBeNaN(); // separador de miles no admitido
+    expect(usdToCents("1000000")).toBe(100_000_000);
+    expect(usdToCents("1000000,01")).toBeNaN();
+    expect(usdToCents("1,234")).toBeNaN(); // más de 2 decimales
+    expect(usdToCents("")).toBeNull();
+    expect(usdToMicro("0,015")).toBe(15000);
+    expect(usdToMicro("0.000001")).toBe(1);
+    expect(usdToMicro("0")).toBeNaN();
+    expect(usdToMicro("100")).toBe(100_000_000);
+    expect(usdToMicro("100,000001")).toBeNaN();
+  });
+  it("muestra los valores del contrato en dólares", () => {
+    expect(formatUsdFromCents(5000)).toBe("US$ 50,00");
+    expect(formatUsdFromMicro(15000)).toBe("US$ 0,015");
   });
 });
 

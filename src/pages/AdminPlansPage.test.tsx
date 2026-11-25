@@ -222,6 +222,8 @@ describe("AdminPlansPage: ajustes globales", () => {
     wrap();
     const ai = await screen.findByTestId("ai-global-values");
     expect(ai).toHaveTextContent("encendido");
+    expect(ai).toHaveTextContent("US$ 50,00");
+    expect(ai).toHaveTextContent("US$ 0,00002");
     expect(ai).not.toHaveTextContent("Sin efecto todavía");
   });
 
@@ -266,8 +268,8 @@ describe("AdminPlansPage: ajustes globales", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
     fireEvent.click(screen.getByLabelText("Encendido"));
-    fireEvent.change(screen.getByLabelText(/Tope mensual \(centavos/), { target: { value: "5000" } });
-    fireEvent.change(screen.getByLabelText(/Costo por crédito/), { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText(/Tope mensual \(dólares/), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText(/Costo por crédito/), { target: { value: "0,00002" } });
     typeReason("Dejo cargado el tope sin encender el corte");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(2));

@@ -16,7 +16,13 @@ import {
   buildAiGlobalPayload,
   buildPilotPayload,
   buildSeatSettingsPayload,
+  centsToUsdInput,
+  formatUsdFromCents,
+  formatUsdFromMicro,
   isPayloadError,
+  microToUsdInput,
+  usdToCents,
+  usdToMicro,
   type AiGlobalSettings,
   type PilotSettings,
   type SeatSettings,
@@ -193,7 +199,8 @@ export function AiGlobalCard() {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<{ enforce: "on" | "off" | ""; cap: string; cost: string }>({ enforce: "", cap: "", cost: "" });
   const data = q.data;
-  const show = (n: number | null) => (n === null || n === undefined ? "sin cargar" : n.toLocaleString("es-AR"));
+  const capUnits = usdToCents(form.cap);
+  const costUnits = usdToMicro(form.cost);
 
   return (
     <SettingShell
@@ -208,7 +215,7 @@ export function AiGlobalCard() {
           size="sm"
           variant="outline"
           onClick={() => {
-            setForm({ enforce: data?.enforce ? "on" : "off", cap: data?.monthly_cap_usd_cents != null ? String(data.monthly_cap_usd_cents) : "", cost: data?.usd_per_credit_micro != null ? String(data.usd_per_credit_micro) : "" });
+            setForm({ enforce: data?.enforce ? "on" : "off", cap: data?.monthly_cap_usd_cents != null ? centsToUsdInput(data.monthly_cap_usd_cents) : "", cost: data?.usd_per_credit_micro != null ? microToUsdInput(data.usd_per_credit_micro) : "" });
             setEditing(true);
           }}
           disabled={!data}
@@ -227,7 +234,10 @@ export function AiGlobalCard() {
             )}
           </p>
           {!data.effective && <p className="text-xs text-muted-foreground">Puedes cargar los valores, pero la IA todavía no los lee: no corta ningún consumo.</p>}
-          <p className="text-sm text-foreground">Tope mensual: {show(data.monthly_cap_usd_cents)} centavos de USD. Costo por crédito: {show(data.usd_per_credit_micro)} micro-USD.</p>
+          <p className="text-sm text-foreground">
+            Tope mensual: {data.monthly_cap_usd_cents == null ? "sin cargar" : formatUsdFromCents(data.monthly_cap_usd_cents)}. Costo por crédito:{" "}
+            {data.usd_per_credit_micro == null ? "sin cargar" : formatUsdFromMicro(data.usd_per_credit_micro)}.
+          </p>
         </div>
       )}
       {editing && (
@@ -249,11 +259,27 @@ export function AiGlobalCard() {
               <label className="flex items-center gap-2 text-sm"><RadioGroupItem id="ai-global-off" value="off" aria-label="Apagado" /> Apagado</label>
             </RadioGroup>
           </FormField>
-          <FormField label="Tope mensual (centavos de USD)" htmlFor="ai-global-cap" helpText="Vacío conserva el valor actual.">
-            <Input id="ai-global-cap" type="number" inputMode="numeric" min={0} step={1} value={form.cap} onChange={(e) => setForm((f) => ({ ...f, cap: e.target.value }))} className="h-11" />
+          <FormField
+            label="Tope mensual (dólares)"
+            htmlFor="ai-global-cap"
+            helpText={
+              capUnits !== null && !Number.isNaN(capUnits)
+                ? `Se guarda como ${capUnits.toLocaleString("es-AR")} centavos de USD.`
+                : "En dólares, con hasta 2 decimales. Vacío conserva el valor actual."
+            }
+          >
+            <Input id="ai-global-cap" type="text" inputMode="decimal" value={form.cap} onChange={(e) => setForm((f) => ({ ...f, cap: e.target.value }))} className="h-11" />
           </FormField>
-          <FormField label="Costo por crédito (micro-USD)" htmlFor="ai-global-cost" helpText="Vacío conserva el valor actual.">
-            <Input id="ai-global-cost" type="number" inputMode="numeric" min={1} step={1} value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} className="h-11" />
+          <FormField
+            label="Costo por crédito (dólares)"
+            htmlFor="ai-global-cost"
+            helpText={
+              costUnits !== null && !Number.isNaN(costUnits)
+                ? `Se guarda como ${costUnits.toLocaleString("es-AR")} micro-USD.`
+                : "En dólares, con hasta 6 decimales (por ejemplo 0,015). Vacío conserva el valor actual."
+            }
+          >
+            <Input id="ai-global-cost" type="text" inputMode="decimal" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} className="h-11" />
           </FormField>
         </ReasonDialog>
       )}
