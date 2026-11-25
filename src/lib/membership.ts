@@ -131,11 +131,11 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
     return true;
   }
   if (res.status === 403) {
-    // D108: el alta por autoservicio está cerrada; se explica con el contacto, nunca un error técnico.
+    // `self_signup_disabled` (registro cerrado o cuenta sin permiso para crear): se explica con el contacto, nunca un error técnico.
     const data = await res.clone().json().catch(() => null);
     toast.error(
       data?.code === "self_signup_disabled"
-        ? "Las startups y los fondos se dan de alta con el equipo de CloudValley. Escríbenos a team@cloudvalley.vc."
+        ? "El registro está cerrado por ahora o tu cuenta no puede crear una organización. Escríbenos a team@cloudvalley.vc."
         : "No autorizado",
     );
     return true;

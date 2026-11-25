@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   createCalls = [];
-  create = () => json({}, 201);
+  create = () => json({ company_id: "c1", plan_valid_until: "2026-12-04" }, 201);
   auth.v = { company_id: null, fund_id: null, can_create: null, refreshSession };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     if (init?.method === "POST" && JSON.parse(String(init.body ?? "{}")).action === "create_own") {
@@ -109,7 +109,7 @@ describe("Crear mi startup / fondo: confirmación previa y llamada", () => {
     expect(dialog).not.toHaveTextContent(/gratis|USD|\$/i);
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
     await waitFor(() => expect(createCalls).toHaveLength(1));
-    expect(createCalls[0].body).toEqual({ action: "create_own", name: "Maritos" });
+    expect(createCalls[0].body).toEqual({ action: "create_own", name: "Maritos", confirm: true });
     expect(createCalls[0].url).toContain("manage-companies");
     await waitFor(() => expect(refreshSession).toHaveBeenCalled());
     expect(await screen.findByText("onboarding")).toBeInTheDocument();
@@ -151,15 +151,15 @@ describe("Crear mi startup / fondo: confirmación previa y llamada", () => {
     expect(screen.getByTestId("where").textContent).toBe("/dashboard");
   });
 
-  it("un nombre repetido (400) vuelve al paso del nombre con el mensaje del servidor", async () => {
+  it("un nombre repetido (409 company_name_taken) vuelve al paso del nombre con el mensaje del servidor", async () => {
     auth.v = { ...auth.v, can_create: "startup" };
-    create = () => json({ error: "Ya existe una startup con ese nombre" }, 400);
+    create = () => json({ error: "Ya existe una startup con ese nombre", code: "company_name_taken" }, 409);
     renderIt("user");
     const dialog = await open("Crear mi startup");
     fireEvent.change(within(dialog).getByLabelText("Nombre de la startup"), { target: { value: "Maritos" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Revisar y confirmar" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Ya existe una startup con ese nombre");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Ya existe una startup con ese nombre. Prueba con otro.");
     expect(within(dialog).getByLabelText("Nombre de la startup")).toBeInTheDocument();
   });
 
@@ -195,5 +195,67 @@ describe("Crear mi startup / fondo: confirmación previa y llamada", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("no pudimos actualizar tu sesión");
     expect(screen.getByTestId("where").textContent).toBe("/dashboard");
+  });
+});
+
+describe("Crear mi startup / fondo: errores del contrato real y fecha del servidor", () => {
+  const fill = async (label: string, field: string, name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(field), { target: { value: name } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revisar y confirmar" }));
+    return dialog;
+  };
+
+  it("tras crear la startup muestra la fecha de fin que devolvió el servidor, en UTC", async () => {
+    const { toast } = await import("sonner");
+    const spy = vi.spyOn(toast, "success").mockImplementation(() => "t");
+    auth.v = { ...auth.v, can_create: "startup" };
+    renderIt("user");
+    const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("Creamos tu startup. Empiezas con el plan Basic hasta el 4 de diciembre de 2026 (UTC)."));
+    expect(await screen.findByText("onboarding")).toBeInTheDocument();
+  });
+
+  it("409 de solicitud pendiente: texto fijo, sin 'Cancelar mi solicitud', y no navega", async () => {
+    auth.v = { ...auth.v, can_create: "startup" };
+    create = () => json({ error: "otro texto", code: "pending_membership_request" }, 409);
+    renderIt("user");
+    const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert).toHaveTextContent("Tienes una solicitud de unión pendiente. Espera su respuesta o escribe a team@cloudvalley.vc.");
+    expect(document.body.textContent).not.toMatch(/Cancelar mi solicitud/);
+    expect(refreshSession).not.toHaveBeenCalled();
+  });
+
+  it("409 plan_grant_unavailable: avisa que el enlace con el plan ya no está disponible", async () => {
+    auth.v = { ...auth.v, can_create: "startup" };
+    create = () => json({ error: "x", code: "plan_grant_unavailable" }, 409);
+    renderIt("user");
+    const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("El enlace con tu plan ya no está disponible. Escribe a team@cloudvalley.vc.");
+  });
+
+  it("fondo con nombre repetido (409 fund_name_taken) vuelve al nombre", async () => {
+    auth.v = { ...auth.v, can_create: "fund" };
+    create = () => json({ error: "x", code: "fund_name_taken" }, 409);
+    renderIt("investor");
+    const dialog = await fill("Crear mi fondo", "Nombre del fondo", "Fondo Norte");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear fondo" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Ya existe un fondo con ese nombre. Prueba con otro.");
+    expect(within(dialog).getByLabelText("Nombre del fondo")).toBeInTheDocument();
+  });
+
+  it("429 y 503 se muestran sin salir de la confirmación y permiten reintentar", async () => {
+    auth.v = { ...auth.v, can_create: "startup" };
+    create = () => json({ error: "x", code: "rate_limited" }, 429);
+    renderIt("user");
+    const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("demasiados intentos");
+    expect(within(dialog).getByRole("button", { name: "Crear startup" })).toBeEnabled();
   });
 });

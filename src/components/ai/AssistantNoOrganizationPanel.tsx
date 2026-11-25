@@ -40,8 +40,8 @@ export function AssistantNoOrganizationPanel({
       </div>
       <div className="space-y-4 px-6 py-5">
         <p className="text-sm text-foreground">
-          El Asistente trabaja con los datos de {w.a} {w.noun}. Las startups y los fondos se dan de alta con el equipo de
-          CloudValley: escríbenos o únete con un código para usarlo.
+          El Asistente trabaja con los datos de {w.a} {w.noun}. Para usarlo, únete a {w.a} {w.noun} con un código o, si tu
+          cuenta lo permite, crea {w.a} {w.noun} {w.own}. Si necesitas ayuda, escríbenos.
         </p>
         <NoOrganizationActions role={role} onNavigate={() => onOpenChange(false)} />
       </div>

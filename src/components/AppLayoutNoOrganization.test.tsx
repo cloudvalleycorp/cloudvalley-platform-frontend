@@ -41,7 +41,7 @@ describe("AppLayout sin startup ni fondo (D106)", () => {
     renderIt();
     expect(screen.queryByRole("link", { name: "Tu plan" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Asistente" }));
-    expect(screen.getByText(/El Asistente trabaja con los datos de una startup\. Las startups y los fondos se dan de alta con el equipo de CloudValley: escríbenos o únete con un código para usarlo\./)).toBeInTheDocument();
+    expect(screen.getByText(/El Asistente trabaja con los datos de una startup\. Para usarlo, únete a una startup con un código o, si tu cuenta lo permite, crea una startup propia\. Si necesitas ayuda, escríbenos\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unirme con un código" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hablar con el equipo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
     expect(screen.queryByText(/Crear mi/)).toBeNull();

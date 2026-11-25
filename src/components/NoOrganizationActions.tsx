@@ -5,7 +5,7 @@ import { planContactMailto } from "@/lib/plans";
 
 /**
  * Salidas para una persona sin startup ni fondo (D106: el plan y los créditos son de la organización).
- * D108: no hay alta por autoservicio; el equipo de CloudValley da de alta la organización. "Unirme con un código"
+ * Crear la organización propia se ofrece en NoMembershipScreen solo si `onboarding.can_create` lo permite. "Unirme con un código"
  * abre el formulario de código de NoMembershipScreen (?unirme=1) en la pantalla de inicio de cada rol.
  */
 export function NoOrganizationActions({
