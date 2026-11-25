@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InvestorOverview from "@/pages/InvestorOverview";
 
 const auth = vi.hoisted(() => ({ role: "investor" as string }));
@@ -23,12 +24,16 @@ vi.mock("@/hooks/usePortfolioTasks", () => ({ usePortfolioTasks: () => tasks.v }
 
 const renderPage = () =>
   render(
-    <MemoryRouter>
-      <InvestorOverview />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <InvestorOverview />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 beforeEach(() => {
+  // El filtro por cohorte pide cohortes y conexiones: sin cohortes el filtro no se ofrece.
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => new Response(JSON.stringify(String(u).includes("entity=cohorts") ? { cohorts: [] } : { connections: [] })));
   tasks.v = { tasks: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
 });
 

@@ -31,6 +31,13 @@ import {
 } from "@/lib/connections";
 import { useFundConnectGate } from "@/lib/fundPlan";
 import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
+import { FundLinksSection } from "@/components/connections/FundLinksSection";
+import { FundCohortsDialog } from "@/components/connections/FundCohortsDialog";
+import { ConnectionCohort } from "@/components/connections/ConnectionCohort";
+import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
+import { Badge } from "@/components/ui/badge";
+import { useCohortParam } from "@/hooks/useCohortFilter";
+import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 import { redirectToLogin } from "@/lib/navigation";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
@@ -38,7 +45,7 @@ import { toast } from "sonner";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FundProfilePanel, type FundTaskSummary } from "@/components/connections/FundProfilePanel";
 import { useRoadmap } from "@/hooks/useRoadmap";
-import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, ChevronDown, type LucideIcon } from "lucide-react";
+import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, ChevronDown, Tags, type LucideIcon } from "lucide-react";
 
 // Logo + vertical/website/LinkedIn de la contraparte — bonus que backend
 // entregó junto al paquete de logos de fondo/portfolio (2026-09-19), sin
@@ -157,15 +164,26 @@ export default function Connections() {
     return acc;
   }, {});
 
-  const received = useMemo(
+  const receivedAll = useMemo(
     () => connections.filter((c) => c.status === "pending" && c.direction === "received"),
     [connections]
   );
+  // Cola de startups que entraron por un enlace del fondo con aprobación requerida: se aprueban con la misma decisión de siempre.
+  const linkQueue = useMemo(() => receivedAll.filter((c) => isFundSide && c.created_via === "fund_link"), [receivedAll, isFundSide]);
+  const received = useMemo(() => receivedAll.filter((c) => !linkQueue.includes(c)), [receivedAll, linkQueue]);
   const sent = useMemo(
     () => connections.filter((c) => c.status === "pending" && c.direction === "sent"),
     [connections]
   );
-  const active = useMemo(() => connections.filter((c) => c.status === "connected"), [connections]);
+  const activeAll = useMemo(() => connections.filter((c) => c.status === "connected"), [connections]);
+  // Cohorte del fondo: lista propia (dueño y miembros leen), filtro en la URL (?cohorte=) y gestión de la lista.
+  const fundCohorts = useFundCohortsQuery(isFundSide && !!fund_id);
+  const { selected: cohortSelected, setSelected: setCohortSelected } = useCohortParam(fundCohorts.data ?? [], fundCohorts.isSuccess);
+  const [cohortsOpen, setCohortsOpen] = useState(false);
+  const active = useMemo(
+    () => (isFundSide && cohortSelected ? activeAll.filter((c) => matchesCohortFilter(c.fund_cohort, cohortSelected)) : activeAll),
+    [activeAll, isFundSide, cohortSelected],
+  );
   // Historial (F.5, D96): conexiones que ya no están vivas, con su estado y fecha. Aparte y colapsado.
   const history = useMemo(
     () =>
@@ -297,11 +315,11 @@ export default function Connections() {
         }),
       });
       if (await handleMembershipError(res)) return;
-      toast.success("Cohorte actualizada");
+      toast.success("Lote y año actualizados");
       setEditingBatch(null);
       loadConnections();
     } catch {
-      toast.error("No se pudo actualizar la cohorte");
+      toast.error("No se pudo actualizar el lote y el año");
     } finally {
       setSavingBatch(false);
     }
@@ -372,6 +390,44 @@ export default function Connections() {
     }
   };
 
+  // Tarjeta de una solicitud recibida (función de render, sin hooks: la usan la cola de enlaces y las solicitudes de siempre).
+  const renderReceived = (c: Connection) => (
+    <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div className="flex items-center gap-3 min-w-0">
+        <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
+        <div className="min-w-0">
+          <div className="font-medium truncate">{c.counterpart_name}</div>
+          {isFundSide && c.created_via === "fund_link" && <Badge variant="outline" className="mt-1">Creada por enlace</Badge>}
+          <CounterpartLinks connection={c} />
+          {c.message && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.message}</p>}
+          <div className="text-xs text-muted-foreground mt-1">
+            {c.requested_by_name} · {new Date(c.created_at).toLocaleDateString("es-AR")}
+          </div>
+        </div>
+      </div>
+      {is_owner && (
+        <div className="flex items-center gap-2 sm:shrink-0">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busyId === c.connection_id}
+            onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}
+          >
+            Rechazar
+          </Button>
+          <Button
+            size="sm"
+            disabled={busyId === c.connection_id || !!noSlotsCause}
+            aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
+            onClick={() => setApproveTarget(c)}
+          >
+            Aprobar
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   if (isAdmin) return <Navigate to="/admin" replace />;
@@ -433,48 +489,24 @@ export default function Connections() {
           <LoadingState />
         ) : (
           <>
+            {linkQueue.length > 0 && (
+              <section aria-labelledby="link-queue-title">
+                <h3 id="link-queue-title" className="text-xs font-medium text-foreground uppercase tracking-wide mb-1">
+                  Startups que entraron por tus enlaces ({linkQueue.length})
+                </h3>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Entraron con un enlace de tu fondo y esperan tu aprobación. Al aprobar se conectan y ocupan un cupo.
+                </p>
+                <div className="space-y-2">{linkQueue.map((c) => renderReceived(c))}</div>
+              </section>
+            )}
+
             {received.length > 0 && (
               <section>
                 <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
                   Solicitudes recibidas ({received.length})
                 </h3>
-                <div className="space-y-2">
-                  {received.map((c) => (
-                    <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">{c.counterpart_name}</div>
-                          <CounterpartLinks connection={c} />
-                          {c.message && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.message}</p>}
-                          <div className="text-xs text-muted-foreground mt-1">
-                            {c.requested_by_name} · {new Date(c.created_at).toLocaleDateString("es-AR")}
-                          </div>
-                        </div>
-                      </div>
-                      {is_owner && (
-                        <div className="flex items-center gap-2 sm:shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busyId === c.connection_id}
-                            onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}
-                          >
-                            Rechazar
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={busyId === c.connection_id || !!noSlotsCause}
-                            aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
-                            onClick={() => setApproveTarget(c)}
-                          >
-                            Aprobar
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <div className="space-y-2">{received.map((c) => renderReceived(c))}</div>
               </section>
             )}
 
@@ -515,10 +547,27 @@ export default function Connections() {
             )}
 
             <section>
-              <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
-                Conexiones activas {active.length > 0 && `(${active.length})`}
-              </h3>
-              {active.length === 0 ? (
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                <h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+                  Conexiones activas {active.length > 0 && `(${active.length})`}
+                </h3>
+                {isFundSide && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    {activeAll.length > 0 && <CohortFilterSelect cohorts={fundCohorts.data ?? []} value={cohortSelected} onChange={setCohortSelected} />}
+                    <Button size="sm" variant="outline" onClick={() => setCohortsOpen(true)}>
+                      <Tags size={14} className="mr-1" aria-hidden="true" /> {is_owner ? "Administrar cohortes" : "Ver cohortes"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {active.length === 0 && activeAll.length > 0 ? (
+                <EmptyState
+                  icon={Tags}
+                  title="Ninguna conexión activa tiene esta cohorte."
+                  action={{ label: "Ver todas las cohortes", onClick: () => setCohortSelected(undefined) }}
+                  className="p-8"
+                />
+              ) : active.length === 0 ? (
                 <EmptyState
                   icon={CounterpartIcon}
                   title={`Todavía no hay conexiones activas con ${counterpartWords.no} ${counterpartWords.noun}.`}
@@ -553,7 +602,9 @@ export default function Connections() {
                             {c.responded_at && ` · ${new Date(c.responded_at).toLocaleDateString("es-AR")}`}
                             {c.batch && ` · ${c.batch}`}
                             {c.year && ` · ${c.year}`}
+                            {isFundSide && c.created_via === "fund_link" && <Badge variant="outline" className="ml-1">Creada por enlace</Badge>}
                           </div>
+                          <ConnectionCohort connection={c} isFundSide={isFundSide} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} />
                           {!isFundSide && is_owner && (
                             <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                               <Share2 size={11} strokeWidth={1.5} />
@@ -578,7 +629,7 @@ export default function Connections() {
                         )}
                         {is_owner && isFundSide && (
                           <Button size="sm" variant="ghost" onClick={() => openBatchEdit(c)}>
-                            <Pencil size={12} className="mr-1" /> Cohorte
+                            <Pencil size={12} className="mr-1" /> Lote y año
                           </Button>
                         )}
                         {is_owner && (
@@ -599,6 +650,8 @@ export default function Connections() {
             </section>
 
             {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
+
+            {isFundSide && <FundLinksSection isOwner={!!is_owner} />}
 
             {isFundSide && <FundSeatsSection isOwner={!!is_owner} />}
 
@@ -637,6 +690,8 @@ export default function Connections() {
           onClose={() => setFundPanel(null)}
         />
       )}
+
+      {isFundSide && <FundCohortsDialog open={cohortsOpen} onOpenChange={(o) => { setCohortsOpen(o); if (!o) loadConnections(); }} isOwner={!!is_owner} />}
 
       <FormDialog
         open={browseOpen}
@@ -755,12 +810,12 @@ export default function Connections() {
       <FormDialog
         open={!!editingBatch}
         onOpenChange={(o) => !o && setEditingBatch(null)}
-        title={`Cohorte de ${editingBatch?.counterpart_name}`}
+        title={`Lote y año de ${editingBatch?.counterpart_name}`}
         onSubmit={submitBatchEdit}
         submitLabel={savingBatch ? "Guardando…" : "Guardar"}
         busy={savingBatch}
       >
-        <FormField label="Cohorte" htmlFor="connection-batch">
+        <FormField label="Lote" htmlFor="connection-batch">
           <Input
             id="connection-batch"
             value={batchInput}

@@ -42,6 +42,8 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     calls.push({ url, method, body });
     if (url.includes("get-plan")) return json(fundPlan);
+    if (url.includes("manage-fund-invitations") && url.includes("entity=links")) return json({ links: [], next_cursor: null });
+    if (url.includes("manage-fund-invitations") && url.includes("entity=cohorts")) return json({ cohorts: [] });
     if (url.includes("manage-fund-invitations")) return method === "POST" ? postResponse(body) : listResponse();
     if (url.includes("manage-fund-seats")) return json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null });
     if (url.includes("list-connections")) return json({ connections: [] });

@@ -9,6 +9,8 @@ import { FormField } from "@/components/FormField";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonSection } from "@/components/SkeletonSection";
+import { CohortPicker } from "@/components/connections/CohortPicker";
+import { useFundCohortsQuery } from "@/lib/fundCohorts";
 import { FUND_INVITE_CAUSE_TEXT, pendingExceedsFree, useFundInviteGate } from "@/lib/fundPlan";
 import { useMyPlanQuery } from "@/lib/plans";
 import {
@@ -84,6 +86,8 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
 
   const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState("");
+  const [cohortId, setCohortId] = useState(""); // cohorte por defecto de las startups invitadas ("" = sin cohorte)
+  const cohorts = useFundCohortsQuery(isOwner && open);
   const [formError, setFormError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [results, setResults] = useState<{ email: string; status: CreateItemStatus }[] | null>(null);
@@ -102,6 +106,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
 
   const openDialog = () => {
     setRaw("");
+    setCohortId("");
     setFormError(null);
     setResults(null);
     setOpen(true);
@@ -116,7 +121,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
     sendingRef.current = true;
     setSending(true);
     try {
-      const res = await createFundInvitations(emails);
+      const res = await createFundInvitations(emails, cohortId || null);
       if (!res.ok) {
         setFormError(res.message);
         return;
@@ -300,14 +305,25 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
             {slotsWarning && slotsWarning.pending > slotsWarning.free && <p className="text-sm">{SLOTS_WARNING}</p>}
           </div>
         ) : (
-          <FormField
-            label="Correos"
-            htmlFor="invite-emails"
-            helpText={`Hasta ${MAX_EMAILS}, separados por coma, espacio o salto de línea.`}
-            error={formError ?? undefined}
-          >
-            <Textarea id="invite-emails" value={raw} onChange={(e) => setRaw(e.target.value)} rows={4} placeholder="fundador@startup.com" />
-          </FormField>
+          <>
+            <FormField
+              label="Correos"
+              htmlFor="invite-emails"
+              helpText={`Hasta ${MAX_EMAILS}, separados por coma, espacio o salto de línea.`}
+              error={formError ?? undefined}
+            >
+              <Textarea id="invite-emails" value={raw} onChange={(e) => setRaw(e.target.value)} rows={4} placeholder="fundador@startup.com" />
+            </FormField>
+            <CohortPicker
+              id="invite-cohort"
+              label="Cohorte (opcional)"
+              cohorts={cohorts.data}
+              value={cohortId}
+              onChange={setCohortId}
+              allowCreate
+              helpText="Las startups que acepten quedan en esta cohorte."
+            />
+          </>
         )}
       </FormDialog>
 

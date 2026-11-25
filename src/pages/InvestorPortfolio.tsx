@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
+import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
+import { useCohortFilter } from "@/hooks/useCohortFilter";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
@@ -120,7 +122,9 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
     for (const c of coverage) map.set(c.requirement_id, c);
     return map;
   }, [coverage]);
-  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
+  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
+  const cohort = useCohortFilter(segmentCompanies, true);
+  const filteredCompanies = cohort.filtered;
 
   return (
     <AppLayout>
@@ -129,7 +133,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
           title="Portfolio"
           subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/requisitos">
                   <SlidersHorizontal size={13} strokeWidth={1.5} className="mr-1.5" /> Gestionar métricas

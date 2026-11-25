@@ -19,6 +19,8 @@ import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useReportingStatus } from "@/hooks/useReportingStatus";
 import { useActivity } from "@/hooks/useActivity";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
+import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
+import { useCohortFilter } from "@/hooks/useCohortFilter";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { formatRequirementValue } from "@/lib/metricRequirements";
 import { toPeriodString } from "@/lib/metricPeriod";
@@ -67,7 +69,9 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
   const now = new Date();
   const currentPeriod = toPeriodString(now.getMonth() + 1, now.getFullYear());
 
-  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
+  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
+  const cohort = useCohortFilter(segmentCompanies, true);
+  const filteredCompanies = cohort.filtered;
   const { requirements } = useMetricRequirements();
   const standardMandatory = useMemo(
     () => requirements.filter((r) => r.mandatory && r.metric_class === "standard"),
@@ -121,7 +125,12 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
         <PageHeader
           title="Overview"
           subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
-          action={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
+              <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
+            </div>
+          }
         />
         <FundOnboardingRow />
         <MemberWelcomeCard kind="fund" />

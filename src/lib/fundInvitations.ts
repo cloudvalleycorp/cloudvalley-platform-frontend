@@ -75,6 +75,19 @@ const ERRORS: Record<string, string> = {
   validation_error: "Revisa los datos ingresados y prueba de nuevo.",
   startup_name_taken: "Ya existe una startup con ese nombre. Prueba con otro.",
   temporarily_unavailable: "No pudimos completar la operación ahora. Vuelve a intentarlo.",
+  // Cohortes y enlaces del fondo (contrato de manage-fund-invitations y update-connection).
+  cohort_name_taken: "Ya existe una cohorte con ese nombre. Elige otro.",
+  too_many_cohorts: "Un fondo puede tener hasta 50 cohortes. Archiva o elimina alguna que no uses.",
+  cohort_in_use: "Esta cohorte está en uso. Archívala en lugar de eliminarla.",
+  invalid_cohort_name: "El nombre de la cohorte no es válido. Usa hasta 40 caracteres, sin saltos de línea ni caracteres especiales.",
+  invalid_cohort: "Esa cohorte ya no está disponible. Recarga la lista y elige otra.",
+  cohort_not_found: "No encontramos esa cohorte. Recarga la lista.",
+  connection_not_found: "No encontramos esa conexión. Recarga la pantalla.",
+  invalid_request: "No pudimos procesar la solicitud. Recarga la página y prueba de nuevo.",
+  too_many_links: "Tu fondo ya tiene 5 enlaces activos. Revoca uno para crear otro.",
+  link_not_found: "No encontramos ese enlace. Recarga la lista.",
+  confirmation_required: "Confirma que las startups entrarán conectadas y usarán cupo para crear un enlace sin aprobación.",
+  fund_inactive: "Tu fondo no está activo. Escribe a team@cloudvalley.vc.",
 };
 
 const NETWORK_MESSAGE = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
@@ -89,7 +102,7 @@ function messageFor(status: number, code: string | null): string {
   return "No pudimos completar la acción. Prueba de nuevo.";
 }
 
-async function send<T>(url: string, init: RequestInit): Promise<InvitationResult<T>> {
+export async function send<T>(url: string, init: RequestInit): Promise<InvitationResult<T>> {
   try {
     const res = await fetch(url, { ...init, credentials: "include" });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -103,12 +116,12 @@ async function send<T>(url: string, init: RequestInit): Promise<InvitationResult
   }
 }
 
-function postJson<T>(url: string, payload: Record<string, unknown>) {
+export function postJson<T>(url: string, payload: Record<string, unknown>) {
   return send<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
 }
 
-export function createFundInvitations(emails: string[]) {
-  return postJson<CreateData>(MANAGE_FUND_INVITATIONS_URL, { action: "create", emails });
+export function createFundInvitations(emails: string[], cohortId?: string | null) {
+  return postJson<CreateData>(MANAGE_FUND_INVITATIONS_URL, cohortId ? { action: "create", emails, cohort_id: cohortId } : { action: "create", emails });
 }
 
 export function listFundInvitations(params: ListParams = {}) {
