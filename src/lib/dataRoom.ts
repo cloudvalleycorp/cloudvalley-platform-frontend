@@ -89,6 +89,8 @@ export type DataRoomDocument = {
   name: string;
   status: DocumentStatus;
   file_url: string | null;
+  /** Solo si el servidor negó la URL de lectura: "inconsistent" (no coincide con lo registrado) o "unavailable" (no pudo verificarse). */
+  file_state?: "inconsistent" | "unavailable";
   task_id: string | null;
   task_title: string | null;
   is_public: boolean;

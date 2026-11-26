@@ -36,3 +36,35 @@ export function uploadCodeMessage(code: unknown, maxBytes?: number): string | nu
       return null;
   }
 }
+
+/** Segundos de espera de un 429 de subida: `retry_after` del cuerpo o encabezado Retry-After; null si el servidor no lo informa. */
+export function retryAfterSeconds(body: unknown, headerValue?: string | null): number | null {
+  const fromBody = (body as { retry_after?: unknown } | null)?.retry_after;
+  const raw = typeof fromBody === "number" ? fromBody : Number(headerValue);
+  return Number.isFinite(raw) && raw > 0 ? raw : null;
+}
+
+/** 429 `upload_rate_limited`: dice cuánto esperar si el servidor lo informó. */
+export function uploadRateLimitedMessage(seconds: number | null): string {
+  if (seconds == null) return "Hiciste muchas subidas seguidas. Prueba de nuevo en unos minutos.";
+  const n = Math.max(1, Math.ceil(seconds / 60));
+  return `Hiciste muchas subidas seguidas. Prueba de nuevo en ${n} ${n === 1 ? "minuto" : "minutos"}.`;
+}
+
+/** Notas de un archivo cuya lectura el servidor negó (`file_state` de los documentos y 409 `file_inconsistent` de las planillas). */
+export const FILE_INCONSISTENT_MESSAGE = "Este archivo no está disponible por ahora. Vuelve a subirlo o escríbenos a team@cloudvalley.vc";
+export const FILE_UNAVAILABLE_MESSAGE = "No pudimos verificar este archivo ahora. Prueba de nuevo en unos minutos.";
+export function fileStateMessage(state: unknown): string | null {
+  if (state === "inconsistent") return FILE_INCONSISTENT_MESSAGE;
+  if (state === "unavailable") return FILE_UNAVAILABLE_MESSAGE;
+  return null;
+}
+
+export type SignedUploadHeaders = Record<string, string>;
+/** Toma `upload_headers` solo si es un objeto de cadenas; se reenvían tal cual en el PUT (van firmados en la URL). */
+export function parseUploadHeaders(value: unknown): SignedUploadHeaders | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0 || entries.some(([, v]) => typeof v !== "string")) return null;
+  return Object.fromEntries(entries) as SignedUploadHeaders;
+}

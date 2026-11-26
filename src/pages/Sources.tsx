@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useSources } from "@/hooks/useSources";
 import { periodRange } from "@/lib/metricPeriod";
+import { FILE_INCONSISTENT_MESSAGE } from "@/lib/uploadValidation";
 import { GET_WORKBOOK_DOWNLOAD_URL, type GoogleAccount, type SheetConnection } from "@/lib/sheetsIntegration";
 import { allLoads, excelLoads, importRow, isLegacyConnection, manualRows, regionConnectionsFor, targetState, type ExcelLoad, type HistoryFilter, type TargetState } from "@/lib/sources";
 import type { SyncTarget } from "@/lib/workbookSync";
@@ -227,7 +228,14 @@ export default function Sources() {
   const openOriginal = async (c: SheetConnection) => {
     try {
       const res = await fetch(`${GET_WORKBOOK_DOWNLOAD_URL}?company_id=${encodeURIComponent(company_id)}&connection_id=${encodeURIComponent(c.connection_id)}`, { credentials: "include" });
-      if (!res.ok) throw new Error("download");
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { code?: unknown } | null;
+        if (res.status === 409 && err?.code === "file_inconsistent") {
+          toast.error(FILE_INCONSISTENT_MESSAGE);
+          return;
+        }
+        throw new Error("download");
+      }
       const data = await res.json();
       if (!openExternalUrl(data?.download_url)) throw new Error("download");
     } catch {

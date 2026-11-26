@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
-import { uploadCodeMessage, validateUploadFile, DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
+import { uploadCodeMessage, validateUploadFile, DEFAULT_MAX_UPLOAD_BYTES, parseUploadHeaders, retryAfterSeconds, uploadRateLimitedMessage } from "@/lib/uploadValidation";
 import { storageLimitMessage } from "@/lib/storageLimits";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
@@ -32,6 +32,13 @@ async function handleDocumentError(res: Response, maxBytes?: number, onPlanLimit
     if (limitMsg) {
       toast.error(limitMsg, { duration: 12000 });
       onPlanLimit?.();
+      return true;
+    }
+  }
+  if (res.status === 429) {
+    const body = await res.clone().json().catch(() => null);
+    if (body?.code === "upload_rate_limited") {
+      toast.error(uploadRateLimitedMessage(retryAfterSeconds(body, res.headers.get("Retry-After"))));
       return true;
     }
   }
@@ -147,21 +154,28 @@ export function useDocuments(companyId: string | null) {
       return false;
     }
     try {
-      const urlRes = await fetch(GET_DOCUMENT_UPLOAD_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_id: companyId,
-          document_id: documentId,
-          file_name: file.name,
-          content_type: file.type || "application/octet-stream",
-          size_bytes: file.size,
-        }),
-      });
-      if (await handleDocumentError(urlRes, undefined, refreshPlanUsage)) return false;
-      const { upload_url, storage_path, max_bytes } = await urlRes.json();
+      // Pide la URL firmada. Devuelve null si el error ya se mostró (límites, 429, sesión).
+      const requestTarget = async () => {
+        const urlRes = await fetch(GET_DOCUMENT_UPLOAD_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            company_id: companyId,
+            document_id: documentId,
+            file_name: file.name,
+            content_type: file.type || "application/octet-stream",
+            size_bytes: file.size,
+            supports_upload_headers: true,
+          }),
+        });
+        if (await handleDocumentError(urlRes, undefined, refreshPlanUsage)) return null;
+        return (await urlRes.json()) as { upload_url: string; storage_path: string; max_bytes?: number; upload_headers?: unknown };
+      };
+      let target = await requestTarget();
+      if (!target) return false;
       // El servidor puede tener un tope distinto al por defecto: si ya lo dijo, se respeta.
+      const max_bytes = target.max_bytes;
       if (typeof max_bytes === "number" && max_bytes > 0 && max_bytes !== DEFAULT_MAX_UPLOAD_BYTES) {
         const tooBig = validateUploadFile(file, max_bytes);
         if (tooBig) {
@@ -170,11 +184,29 @@ export function useDocuments(companyId: string | null) {
         }
       }
 
-      const putRes = await fetch(upload_url, { method: "PUT", body: file });
+      // upload_headers (si vienen) se reenvían tal cual: van firmados en la URL. Sin ellos se sube como antes.
+      const put = async (t: NonNullable<typeof target>): Promise<Response> => {
+        const headers = parseUploadHeaders(t.upload_headers);
+        try {
+          return await fetch(t.upload_url, { method: "PUT", body: file, ...(headers ? { headers } : {}) });
+        } catch (err) {
+          // Error de red: lo más probable es que el navegador bloqueara la preflight CORS contra el bucket.
+          console.warn("La subida al almacenamiento falló antes de recibir respuesta (posible bloqueo CORS del bucket)", err);
+          throw err;
+        }
+      };
+      let putRes = await put(target);
+      if (putRes.status === 412) {
+        // Objeto de un solo uso o precondición: una sola URL nueva y un solo reintento.
+        target = await requestTarget();
+        if (!target) return false;
+        putRes = await put(target);
+      }
       if (!putRes.ok) {
         toast.error("No se pudo subir el archivo");
         return false;
       }
+      const storage_path = target.storage_path;
 
       const confirmRes = await fetch(CONFIRM_DOCUMENT_UPLOAD_URL, {
         method: "POST",

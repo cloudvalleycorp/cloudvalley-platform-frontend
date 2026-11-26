@@ -14,6 +14,7 @@ import { TaskSelector } from "@/components/dataRoom/TaskSelector";
 import { ShareDialog } from "@/components/dataRoom/ShareDialog";
 import { DocumentAnalyticsSheet } from "@/components/dataRoom/DocumentAnalyticsSheet";
 import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
+import { fileStateMessage } from "@/lib/uploadValidation";
 import type { DataRoomDocument, DataRoomTask } from "@/lib/dataRoom";
 
 type Props = {
@@ -60,6 +61,9 @@ export function DocumentRow({
   const [viewingActivity, setViewingActivity] = useUrlPanel(`actividad-documento-${doc.id}`);
   const { trackOpen, trackDownload } = useDocumentViewTracking();
 
+  // El servidor niega la URL de lectura si el archivo no coincide con lo registrado o no pudo verificarlo: se dice por qué en vez de dejar la fila muda.
+  const fileStateNote = doc.file_url ? null : fileStateMessage(doc.file_state);
+
   const handleOpen = () => {
     trackOpen(doc.id);
     onOpen();
@@ -92,6 +96,11 @@ export function DocumentRow({
           <div className="text-xs text-muted-foreground mt-0.5">
             {doc.uploaded_by_name ? `Subido por ${doc.uploaded_by_name} el ` : "Subido el "}
             {new Date(doc.created_at).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" })}
+          </div>
+        )}
+        {fileStateNote && (
+          <div role="status" className="text-xs text-warning-dark mt-0.5">
+            {fileStateNote}
           </div>
         )}
         {showRoadmapBadge && doc.task_title && (

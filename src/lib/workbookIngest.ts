@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { STORAGE_CHECK_FAILED_MESSAGE, storageLimitMessage } from "@/lib/storageLimits";
-import { DEFAULT_MAX_UPLOAD_BYTES, fileTooLargeMessage, uploadCodeMessage } from "@/lib/uploadValidation";
+import { DEFAULT_MAX_UPLOAD_BYTES, fileTooLargeMessage, uploadCodeMessage, parseUploadHeaders, retryAfterSeconds, uploadRateLimitedMessage } from "@/lib/uploadValidation";
 import { REQUEST_WORKBOOK_UPLOAD_URL, DELETE_WORKBOOK_UPLOAD_URL, CSV_CONTENT_TYPE, EXCEL_CONTENT_TYPE } from "@/lib/sheetsIntegration";
 import { PREMIUM_LOCKED_MESSAGE } from "@/lib/features";
 
@@ -82,6 +82,7 @@ export type ReadWorkbookErrorCode =
   | "workbooks_limit_reached"
   | "storage_check_failed"
   | "invalid_size"
+  | "upload_rate_limited"
   | "ai_feature_locked"
   | "feature_check_failed"
   | "network"
@@ -164,15 +165,20 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
   if (!contentType) throw new ReadWorkbookError("unreadable_file", "Por ahora leemos archivos .xlsx o .csv. Guardá tu planilla en uno de esos formatos y subila de nuevo.", false);
   // El servidor valida igual (extensión, tipo y tamaño); acá se evita el viaje inútil con el tope por defecto.
   if (file.size > DEFAULT_MAX_UPLOAD_BYTES) throw new ReadWorkbookError("file_too_large", fileTooLargeMessage(), false);
-  const res = await fetch(REQUEST_WORKBOOK_UPLOAD_URL, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ company_id: companyId, file_name: file.name, content_type: contentType, size_bytes: file.size }),
-    signal,
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown; max_bytes?: unknown; limit?: unknown } | null;
+  const requestUpload = () =>
+    fetch(REQUEST_WORKBOOK_UPLOAD_URL, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company_id: companyId, file_name: file.name, content_type: contentType, size_bytes: file.size, supports_upload_headers: true }),
+      signal,
+    });
+  const failFromResponse = async (res: Response): Promise<never> => {
+    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown; max_bytes?: unknown; limit?: unknown; retry_after?: unknown } | null;
+    // Demasiadas subidas (429): dice cuánto esperar y el archivo elegido sigue en pantalla.
+    if (res.status === 429 && body?.code === "upload_rate_limited") {
+      throw new ReadWorkbookError("upload_rate_limited", uploadRateLimitedMessage(retryAfterSeconds(body, res.headers.get("Retry-After"))), false);
+    }
     // Límites del plan (409 y 413): mismo texto que el Data Room. El archivo elegido sigue en pantalla para reintentar o cambiarlo.
     const limitMsg = storageLimitMessage(body);
     if (limitMsg && (body?.code === "storage_limit_reached" || body?.code === "documents_limit_reached" || body?.code === "workbooks_limit_reached" || body?.code === "file_too_large")) {
@@ -186,11 +192,34 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
       throw new ReadWorkbookError(code, uploadCodeMessage(code, maxBytes) ?? "No pudimos subir el archivo. Probá con otro.", false);
     }
     throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null, typeof body?.code === "string" ? body.code : null);
+  };
+  type Target = { upload_id: string; upload_url: string; upload_headers?: unknown };
+  const getTarget = async (): Promise<Target> => {
+    const res = await requestUpload();
+    if (!res.ok) return failFromResponse(res);
+    return (await res.json()) as Target;
+  };
+  // upload_headers (si vienen) se reenvían tal cual: van firmados en la URL. Sin ellos se sube como antes.
+  const put = async (t: Target): Promise<Response> => {
+    const signed = parseUploadHeaders(t.upload_headers);
+    try {
+      return await fetch(t.upload_url, { method: "PUT", headers: { "Content-Type": contentType, ...(signed ?? {}) }, body: file, signal });
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") throw err;
+      // Error de red: lo más probable es que el navegador bloqueara la preflight CORS contra el bucket.
+      console.warn("La subida al almacenamiento falló antes de recibir respuesta (posible bloqueo CORS del bucket)", err);
+      throw new ReadWorkbookError("network", "No se pudo subir el archivo. Probá de nuevo.", true);
+    }
+  };
+  let target = await getTarget();
+  let putRes = await put(target);
+  if (putRes.status === 412) {
+    // Objeto de un solo uso o precondición: una sola URL nueva y un solo reintento.
+    target = await getTarget();
+    putRes = await put(target);
   }
-  const { upload_id, upload_url } = (await res.json()) as { upload_id: string; upload_url: string };
-  const put = await fetch(upload_url, { method: "PUT", headers: { "Content-Type": contentType }, body: file, signal });
-  if (!put.ok) throw new ReadWorkbookError("network", "No se pudo subir el archivo. Probá de nuevo.", true);
-  return upload_id;
+  if (!putRes.ok) throw new ReadWorkbookError("network", "No se pudo subir el archivo. Probá de nuevo.", true);
+  return target.upload_id;
 }
 
 export async function deleteWorkbookUpload(companyId: string, uploadId: string): Promise<void> {
