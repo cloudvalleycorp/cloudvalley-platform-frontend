@@ -14,6 +14,7 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 import { HttpError, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { redirectToLogin } from "@/lib/navigation";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { fetchFundSeats } from "@/lib/adminSignup";
 import { daysUntilPlanEnd, fetchAllFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, type AdminFundPlan } from "@/lib/plans";
 
 // Bloque "Fondos y seats" de /admin/plans (spec mvp-planes-seats-y-cobros 5.2, puntos 2 y 4). Solo admin; el servidor autoriza cada escritura.
@@ -137,11 +138,12 @@ export function AdminFundsPlansBlock() {
 }
 
 /**
- * Revocar un seat antes del período mínimo (solo admin, con motivo). El contrato no trae una lista de seats por fondo (`entity=seats` no existe
- * todavía): el admin elige la startup y el servidor responde 404 `seat_not_found` si ese par no tiene un seat. Revocar dos veces es inocuo (200).
+ * Revocar un seat antes del período mínimo (solo admin, con motivo). Los seats activos del fondo salen de `entity=seats`; los nombres de las
+ * startups, de la lista de startups. Revocar dos veces es inocuo (200).
  */
 function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onClose: () => void; onDone: () => Promise<void> }) {
   const [companyId, setCompanyId] = useState("");
+  const seatsQ = useQuery({ queryKey: ["admin-fund-seats", fund.fund_id], queryFn: () => fetchFundSeats(fund.fund_id), retry: retryUnlessClientError });
   const companies = useQuery({
     queryKey: ["admin-companies-options"],
     queryFn: async () => {
@@ -152,9 +154,10 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
     },
     retry: false,
   });
-  const selected = companies.data?.find((c) => c.company_id === companyId);
+  const nameOf = (id: string) => companies.data?.find((c) => c.company_id === id)?.name ?? "Startup sin nombre";
+  const selected = seatsQ.data?.find((s) => s.company_id === companyId);
   // Sesión vencida: a /login conservando el destino, como FundPlanCard.
-  useUnauthorizedRedirect(errorStatus(companies.error));
+  useUnauthorizedRedirect(errorStatus(seatsQ.error) ?? errorStatus(companies.error));
 
   return (
     <ReasonDialog
@@ -165,36 +168,45 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
       submitVariant="destructive"
       onClose={onClose}
       onSubmit={async (reason) => {
-        if (!companyId) return "Elige la startup a la que se le revoca el seat.";
+        if (!companyId) return "Elige el seat que quieres revocar.";
         const result = await postManagePlans({ action: "revoke_seat", fund_id: fund.fund_id, company_id: companyId, reason });
         if (result.status === 401) redirectToLogin();
         if (!result.ok) return result.message;
-        toast.success(`Seat de ${selected?.name ?? "la startup"} revocado.`);
+        toast.success(`Seat de ${nameOf(companyId)} revocado.`);
         await onDone();
         onClose();
         return null;
       }}
     >
-      <FormField
-        label="Startup"
-        htmlFor="revoke-seat-company"
-        error={companies.isError ? "No pudimos cargar las startups. Cierra y vuelve a abrir para reintentar." : undefined}
-      >
-        <select
-          id="revoke-seat-company"
-          value={companyId}
-          onChange={(e) => setCompanyId(e.target.value)}
-          disabled={companies.isLoading}
-          className="block w-full h-11 rounded-md border border-border bg-background px-3 text-sm"
+      {seatsQ.isLoading ? (
+        <p className="text-sm text-muted-foreground" role="status">Cargando los seats del fondo…</p>
+      ) : seatsQ.isError ? (
+        <p role="alert" className="text-sm text-destructive-dark">
+          No pudimos cargar los seats del fondo. Cierra y vuelve a abrir para reintentar.
+        </p>
+      ) : (seatsQ.data ?? []).length === 0 ? (
+        <p className="text-sm text-muted-foreground">Este fondo no tiene seats activos.</p>
+      ) : (
+        <FormField
+          label="Seat"
+          htmlFor="revoke-seat-company"
+          helpText={selected?.min_until ? `Período mínimo hasta el ${formatPlanDate(selected.min_until) ?? selected.min_until} (UTC).` : undefined}
         >
-          <option value="">{companies.isLoading ? "Cargando…" : "Elegir startup…"}</option>
-          {(companies.data ?? []).map((c) => (
-            <option key={c.company_id} value={c.company_id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </FormField>
+          <select
+            id="revoke-seat-company"
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            className="block w-full h-11 rounded-md border border-border bg-background px-3 text-sm"
+          >
+            <option value="">Elegir startup…</option>
+            {(seatsQ.data ?? []).map((s) => (
+              <option key={s.company_id} value={s.company_id}>
+                {nameOf(s.company_id)}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
     </ReasonDialog>
   );
 }

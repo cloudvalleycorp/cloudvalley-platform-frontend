@@ -39,8 +39,6 @@ export type Connection = {
   counterpart_vertical: string | null;
   counterpart_website_url: string | null;
   counterpart_linkedin_url: string | null;
-  // Origen de alta: solo el PROPIO fondo lo recibe y con dos valores; la startup recibe null.
-  created_via?: "fund_link" | "fund_invitation" | null;
   // Cohorte del fondo (lado fondo): su etiqueta para esta startup. Nunca sale a otros fondos ni al perfil de la contraparte.
   fund_cohort?: ConnectionFundCohort | null;
   // Lado startup: su cohorte en ese fondo y las cohortes activas de ESE fondo para elegir (solo si la conexión está activa).

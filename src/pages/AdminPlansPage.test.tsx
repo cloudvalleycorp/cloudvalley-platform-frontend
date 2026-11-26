@@ -16,6 +16,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
 let calls: Call[];
 let funds: () => Response;
+let signup: () => Response;
+let links: () => Record<string, unknown>[];
 let setting: (entity: string) => Response;
 let post: (body: Record<string, unknown>) => Response;
 
@@ -45,11 +47,20 @@ beforeEach(() => {
   funds = () => json({ funds: [fundRow("f1", "Fondo Norte"), fundRow("f2", "Fondo Vence", { plan_valid_until: plusDays(10) })], next_cursor: null });
   setting = (entity) => {
     if (entity === "seat_settings") return json({ seat_settings: { min_months: 3, configured: true } });
-    if (entity === "pilot") return json({ pilot: { max_fund_connection_cap_total: 20, max_link_uses: 100, configured: true, current_total: 12 } });
+    if (entity === "pilot") return json({ pilot: { max_fund_connection_cap_total: 20, configured: true, current_total: 12 } });
     if (entity === "ai_global") return json({ ai_global: { enforce: false, monthly_cap_usd_cents: null, usd_per_credit_micro: null, configured: false, effective: false } });
     return json({});
   };
   post = () => json({ ok: true });
+  signup = () =>
+    json({
+      signup: { startup: { open: false, daily_cap: 50, configured: false, registered_today: 3 }, fund: { open: true, daily_cap: 5, configured: true, registered_today: 1 } },
+      turnstile: { site_key: "0x4AAA", verified: false, verified_at: null }, plan_link_redemptions_today: 0,
+      new_funds: [{ fund_id: "f9", name: "Fondo Nuevo", signup_origin: "self", created_at: "2026-11-20T10:00:00Z", missing_plan: true }],
+      new_companies: [{ company_id: "n1", name: "Nueva SA", signup_origin: "self", created_at: "2026-11-21T10:00:00Z" }],
+      people_without_organization: [{ email: "p@x.com", kind: "startup", via: "public_link", created_at: "2026-11-22T10:00:00Z" }], links_summary: {},
+    });
+  links = () => [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
     const method = init?.method ?? "GET";
@@ -59,6 +70,9 @@ beforeEach(() => {
       if (method === "POST") return post(body as Record<string, unknown>);
       const entity = new URL(url, "http://x").searchParams.get("entity") ?? "";
       if (entity === "funds") return funds();
+      if (entity === "signup") return signup();
+      if (entity === "signup_links") return json({ links: links(), next_cursor: null });
+      if (entity === "seats") return json({ seats: [{ company_id: "c1", fund_id: "f1", status: "active", min_until: "2027-01-01T00:00:00+00:00" }, { company_id: "c2", fund_id: "f1", status: "active", min_until: null }], next_cursor: null });
       if (entity === "definitions") return json({ definitions: { basic: { display_name: "Basic", features: [], configured: true, ai_credits_monthly: 10 }, premium: { display_name: "Premium", features: [], configured: true, ai_credits_monthly: 50, ai_credits_monthly_fund_covered: 5 } } });
       return setting(entity);
     }
@@ -98,7 +112,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   it("un fondo sin plan se lista como 'Sin plan' y deja cargarlo", async () => {
     funds = () => json({ funds: [{ fund_id: "f9", name: "Fondo Nuevo", is_active: true, missing_plan: true, fund_plan: null }], next_cursor: null });
     wrap();
-    const row = (await screen.findByText("Fondo Nuevo")).closest("tr")!;
+    const row = (await screen.findByText("Sin plan")).closest("tr")!;
     expect(within(row).getByText("Sin plan")).toBeInTheDocument();
     expect(within(row).getByRole("button", { name: /Editar el plan de Fondo Nuevo/ })).toHaveTextContent("Cargar");
   });
@@ -161,9 +175,9 @@ describe("AdminPlansPage: fondos y seats", () => {
     expect(posts()).toHaveLength(0);
     typeReason("Pedido del fondo por error de asignación");
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
-    expect(await screen.findByText("Elige la startup a la que se le revoca el seat.")).toBeInTheDocument();
+    expect(await screen.findByText("Elige el seat que quieres revocar.")).toBeInTheDocument();
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toEqual({ action: "revoke_seat", fund_id: "f1", company_id: "c1", reason: "Pedido del fondo por error de asignación" });
@@ -175,7 +189,7 @@ describe("AdminPlansPage: fondos y seats", () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
     await screen.findByRole("option", { name: "Beta" });
-    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c2" } });
+    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c2" } });
     typeReason("Pedido del fondo por error de asignación");
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Esa startup no tiene un seat de ese fondo.");
@@ -187,7 +201,7 @@ describe("AdminPlansPage: fondos y seats", () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
     typeReason("Pedido del fondo por error de asignación");
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
     await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalledTimes(1));
@@ -199,7 +213,7 @@ describe("AdminPlansPage: fondos y seats", () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
     typeReason("Pedido del fondo por error de asignación");
     fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Solo un admin puede cambiar planes.");
@@ -262,7 +276,7 @@ describe("AdminPlansPage: ajustes globales", () => {
     typeReason("Se suman dos fondos al piloto");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
-    expect(posts()[0].body).toMatchObject({ action: "set_pilot_settings", max_fund_connection_cap_total: 40, max_link_uses: 100 });
+    expect(posts()[0].body).toMatchObject({ action: "set_pilot_settings", max_fund_connection_cap_total: 40 });
 
     await screen.findByTestId("ai-global-values");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

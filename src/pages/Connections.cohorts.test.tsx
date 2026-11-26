@@ -15,7 +15,6 @@ type Call = { url: string; method: string; body: Record<string, unknown> | null 
 let calls: Call[];
 let connections: Record<string, unknown>[];
 let cohorts: { id: string; name: string; archived: boolean }[];
-let links: Record<string, unknown>[];
 let post: (body: Record<string, unknown>, url: string) => Response;
 
 const conn = (over: Record<string, unknown> = {}) => ({
@@ -42,7 +41,6 @@ beforeEach(() => {
   calls = [];
   connections = [];
   cohorts = [];
-  links = [];
   post = () => json({ ok: true });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
@@ -51,7 +49,6 @@ beforeEach(() => {
     calls.push({ url, method, body });
     if (method === "POST") return post(body, url);
     if (url.includes("get-plan")) return json({ fund_plan: { plan: null, plan_valid_until: null, state: "active", connection_cap: 5, connected_count: 1, reserved_invites_count: 0, occupied: 1, available: 4, can_manage: true, invitations_enabled: true } });
-    if (url.includes("entity=links")) return json({ links, next_cursor: null });
     if (url.includes("entity=cohorts")) return json({ cohorts });
     if (url.includes("manage-fund-invitations")) return json({ invitations: [], next_cursor: null, summary: {}, quota: {} });
     if (url.includes("manage-fund-seats")) return json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null });
@@ -110,19 +107,6 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     fireEvent.change(filter, { target: { value: "none" } });
     expect(screen.getByRole("link", { name: "Beta" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
-  });
-
-  it("cola de enlaces: las startups pendientes por enlace salen aparte con 'Creada por enlace' y se aprueban con decide-connection", async () => {
-    connections = [conn({ status: "pending", direction: "received", created_via: "fund_link", responded_at: null })];
-    asFund(true);
-    renderIt();
-    expect(await screen.findByText(/Startups que entraron por tus enlaces \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText("Creada por enlace")).toBeInTheDocument();
-    expect(screen.queryByText(/Solicitudes recibidas/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-    await screen.findByText("Aprobar conexión");
-    fireEvent.click(screen.getAllByRole("button", { name: "Aprobar" }).at(-1)!);
-    await waitFor(() => expect(posts().find((c) => c.body?.decision === "approve")?.body).toEqual({ connection_id: "c1_f1", decision: "approve" }));
   });
 });
 
@@ -196,88 +180,14 @@ describe("Conexiones: invitar con cohorte", () => {
   });
 });
 
-describe("Conexiones: enlaces para startups", () => {
-  const link = (over: Record<string, unknown> = {}) => ({
-    link_id: "h".repeat(64), label: "Demo day", status: "active", uses: 2, max_uses: 10, expires_at: "2026-12-20T10:00:00Z", require_approval: true,
-    attention: null, created_by_name: "Ana", ...over,
-  });
-
-  it("lista sin URL con estado y usos; 'Cupo lleno' visible", async () => {
-    links = [link({ attention: "cap_reached" }), link({ link_id: "g".repeat(64), label: "Viejo", status: "revoked" })];
-    asFund(true);
-    const { container } = renderIt();
-    const item = (await screen.findByText("Demo day")).closest("li")!;
-    expect(item).toHaveTextContent("Activo");
-    expect(item).toHaveTextContent("2 de 10 usos");
-    expect(item).toHaveTextContent("Cupo lleno");
-    expect(container.innerHTML).not.toMatch(/\/r#k=/);
-    expect(within(screen.getByText("Viejo").closest("li")!).queryByRole("button", { name: /Revocar/ })).toBeNull();
-  });
-
-  it("crea con aprobación por defecto, muestra la URL una sola vez y permite copiar", async () => {
+describe("Conexiones: sin enlace reutilizable del fondo", () => {
+  it("no ofrece crear enlaces ni pide la lista de enlaces; la invitación por correo sigue", async () => {
     asFund(true);
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear enlace" }));
-    expect(screen.getByRole("switch")).toBeChecked();
-    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Demo day de noviembre" } });
-    post = () => json({ link_id: "x", url: "https://platform.cloudvalley.vc/r#k=SECRETO", expires_at: "2026-12-24T00:00:00Z", max_uses: 10, require_approval: true }, 201);
-    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace" }).at(-1)!);
-    const url = (await screen.findByLabelText("Enlace")) as HTMLInputElement;
-    expect(url.value).toContain("#k=SECRETO");
-    expect(posts().find((c) => c.body?.action === "create_link")?.body).toEqual({ action: "create_link", ttl_days: 30, max_uses: 10, require_approval: true, reason: "Demo day de noviembre" });
-    fireEvent.click(screen.getByRole("button", { name: "Copiar enlace" }));
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("https://platform.cloudvalley.vc/r#k=SECRETO"));
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
-    await waitFor(() => expect(screen.queryByDisplayValue(/SECRETO/)).toBeNull());
-  });
-
-  it("apagar la aprobación pide confirmación y manda confirm_no_approval", async () => {
-    asFund(true);
-    renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear enlace" }));
-    fireEvent.click(screen.getByRole("switch"));
-    fireEvent.click(await screen.findByRole("button", { name: "Apagar la aprobación" }));
-    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
-    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Cohorte confiable" } });
-    post = () => json({ link_id: "x", url: "https://p/r#k=T", expires_at: null, max_uses: 10, require_approval: false }, 201);
-    fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace" }).at(-1)!);
-    await screen.findByLabelText("Enlace");
-    expect(posts().find((c) => c.body?.action === "create_link")?.body).toMatchObject({ require_approval: false, confirm_no_approval: true });
-  });
-
-  it("valida motivo y vigencia antes de enviar", async () => {
-    asFund(true);
-    renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear enlace" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace" }).at(-1)!);
-    expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
-    expect(posts()).toHaveLength(0);
-  });
-
-  it("revoca con motivo opcional", async () => {
-    links = [link()];
-    asFund(true);
-    renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Revocar el enlace Demo day" }));
-    fireEvent.change(screen.getByLabelText("Motivo (opcional)"), { target: { value: "Ya no lo usamos" } });
-    fireEvent.click(screen.getByRole("button", { name: "Revocar enlace" }));
-    await waitFor(() => expect(posts().find((c) => c.body?.action === "revoke_link")?.body).toEqual({ action: "revoke_link", link_id: "h".repeat(64), note: "Ya no lo usamos" }));
-  });
-
-  it("el miembro solo lista: sin crear ni revocar", async () => {
-    links = [link()];
-    asFund(false);
-    renderIt();
-    await screen.findByText("Demo day");
+    expect((await screen.findAllByRole("button", { name: "Invitar startups nuevas" })).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Enlaces para startups")).toBeNull();
     expect(screen.queryByRole("button", { name: "Crear enlace" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Revocar el enlace/ })).toBeNull();
-  });
-
-  it("vacío y error con reintento", async () => {
-    asFund(true);
-    renderIt();
-    expect(await screen.findByText("Todavía no creaste enlaces para startups.")).toBeInTheDocument();
+    expect(calls.some((c) => c.url.includes("entity=links"))).toBe(false);
   });
 });
 

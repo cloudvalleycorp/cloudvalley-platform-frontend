@@ -20,12 +20,11 @@ describe("payloads de ajustes globales", () => {
     expect(isPayloadError(buildSeatSettingsPayload("", "x"))).toBe(true);
   });
 
-  it("válvula: manda solo lo escrito; pide al menos un valor", () => {
-    expect(buildPilotPayload({ total: "30", linkUses: "" }, "motivo largo ok")).toEqual({ action: "set_pilot_settings", max_fund_connection_cap_total: 30, reason: "motivo largo ok" });
-    expect(buildPilotPayload({ total: "0", linkUses: "50" }, "motivo largo ok")).toMatchObject({ max_fund_connection_cap_total: 0, max_link_uses: 50 });
-    expect(isPayloadError(buildPilotPayload({ total: "", linkUses: "" }, "x"))).toBe(true);
-    expect(isPayloadError(buildPilotPayload({ total: "1000001", linkUses: "" }, "x"))).toBe(true);
-    expect(isPayloadError(buildPilotPayload({ total: "", linkUses: "0" }, "x"))).toBe(true);
+  it("válvula: manda solo el tope total y el motivo", () => {
+    expect(buildPilotPayload({ total: "30" }, "motivo largo ok")).toEqual({ action: "set_pilot_settings", max_fund_connection_cap_total: 30, reason: "motivo largo ok" });
+    expect(buildPilotPayload({ total: "0" }, "motivo largo ok")).toMatchObject({ max_fund_connection_cap_total: 0 });
+    expect(isPayloadError(buildPilotPayload({ total: "" }, "x"))).toBe(true);
+    expect(isPayloadError(buildPilotPayload({ total: "1000001" }, "x"))).toBe(true);
   });
 
   it("tope global de IA: enforce obligatorio y números opcionales", () => {

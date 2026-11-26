@@ -125,7 +125,7 @@ export function PilotSettingsCard() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["admin-pilot"], queryFn: () => fetchAdminSetting<PilotSettings>("pilot"), retry: retryUnlessClientError });
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ total: "", linkUses: "" });
+  const [form, setForm] = useState({ total: "" });
   const data = q.data;
 
   return (
@@ -141,7 +141,7 @@ export function PilotSettingsCard() {
           size="sm"
           variant="outline"
           onClick={() => {
-            setForm({ total: String(data?.max_fund_connection_cap_total ?? ""), linkUses: String(data?.max_link_uses ?? "") });
+            setForm({ total: String(data?.max_fund_connection_cap_total ?? "") });
             setEditing(true);
           }}
           disabled={!data}
@@ -157,10 +157,6 @@ export function PilotSettingsCard() {
             <dt className="text-muted-foreground">Suma de topes de los fondos activos:</dt>
             <dd className="text-foreground">{data.current_total === null || data.current_total === undefined ? "sin dato" : data.current_total} de {data.max_fund_connection_cap_total}</dd>
           </div>
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">Techo de usos de un enlace:</dt>
-            <dd className="text-foreground">{data.max_link_uses}</dd>
-          </div>
           {!data.configured && <p className="text-xs text-muted-foreground">Valores por defecto: todavía no se cargaron.</p>}
         </dl>
       )}
@@ -168,7 +164,7 @@ export function PilotSettingsCard() {
         <ReasonDialog
           idPrefix="pilot"
           title="Válvula de startups"
-          description="El cambio queda registrado con tu motivo. Un campo vacío conserva su valor actual."
+          description="El cambio queda registrado con tu motivo. "
           submitLabel="Guardar"
           onClose={() => setEditing(false)}
           onSubmit={async (reason) => {
@@ -179,9 +175,6 @@ export function PilotSettingsCard() {
         >
           <FormField label="Tope de la suma de topes de los fondos" htmlFor="pilot-total" helpText="Entre 0 y 1.000.000.">
             <Input id="pilot-total" type="number" inputMode="numeric" min={0} step={1} value={form.total} onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))} className="h-11" />
-          </FormField>
-          <FormField label="Techo de usos de un enlace" htmlFor="pilot-uses" helpText="Entre 1 y 10.000.">
-            <Input id="pilot-uses" type="number" inputMode="numeric" min={1} step={1} value={form.linkUses} onChange={(e) => setForm((f) => ({ ...f, linkUses: e.target.value }))} className="h-11" />
           </FormField>
         </ReasonDialog>
       )}

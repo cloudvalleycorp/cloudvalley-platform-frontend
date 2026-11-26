@@ -2,7 +2,7 @@
 // Rangos tomados de `shared/seats.py` (MIN_MONTHS_RANGE) y `shared/plan_admin.py` (PILOT_RANGES, AI_GLOBAL_RANGES). El servidor igual valida.
 
 export type SeatSettings = { min_months: number | null; configured: boolean; valid?: boolean };
-export type PilotSettings = { max_fund_connection_cap_total: number; max_link_uses: number; configured: boolean; current_total: number | null };
+export type PilotSettings = { max_fund_connection_cap_total: number; configured: boolean; current_total: number | null };
 export type AiGlobalSettings = {
   enforce: boolean;
   monthly_cap_usd_cents: number | null;
@@ -14,7 +14,6 @@ export type AiGlobalSettings = {
 
 export const MIN_MONTHS_RANGE: [number, number] = [1, 12];
 export const PILOT_TOTAL_RANGE: [number, number] = [0, 1_000_000];
-export const LINK_USES_RANGE: [number, number] = [1, 10_000];
 export const AI_CAP_RANGE: [number, number] = [0, 100_000_000];
 export const AI_COST_RANGE: [number, number] = [1, 100_000_000];
 
@@ -37,16 +36,10 @@ export function buildSeatSettingsPayload(minMonths: string, reason: string): Rec
   return { action: "set_seat_settings", min_months: n, reason };
 }
 
-export function buildPilotPayload(form: { total: string; linkUses: string }, reason: string): Record<string, unknown> | { error: string } {
+export function buildPilotPayload(form: { total: string }, reason: string): Record<string, unknown> | { error: string } {
   const total = parseIntInRange(form.total, PILOT_TOTAL_RANGE);
-  const uses = parseIntInRange(form.linkUses, LINK_USES_RANGE);
-  if (Number.isNaN(total)) return { error: `Tope total de startups: ${rangeMessage(PILOT_TOTAL_RANGE)}` };
-  if (Number.isNaN(uses)) return { error: `Techo de usos por enlace: ${rangeMessage(LINK_USES_RANGE)}` };
-  if (total === null && uses === null) return { error: "Escribe al menos uno de los dos valores." };
-  const payload: Record<string, unknown> = { action: "set_pilot_settings", reason };
-  if (total !== null) payload.max_fund_connection_cap_total = total;
-  if (uses !== null) payload.max_link_uses = uses;
-  return payload;
+  if (total === null || Number.isNaN(total)) return { error: `Tope total de startups: ${rangeMessage(PILOT_TOTAL_RANGE)}` };
+  return { action: "set_pilot_settings", max_fund_connection_cap_total: total, reason };
 }
 
 /**

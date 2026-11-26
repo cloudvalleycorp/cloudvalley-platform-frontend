@@ -31,11 +31,9 @@ import {
 } from "@/lib/connections";
 import { useFundConnectGate } from "@/lib/fundPlan";
 import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
-import { FundLinksSection } from "@/components/connections/FundLinksSection";
 import { FundCohortsDialog } from "@/components/connections/FundCohortsDialog";
 import { ConnectionCohort } from "@/components/connections/ConnectionCohort";
 import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
-import { Badge } from "@/components/ui/badge";
 import { useCohortParam } from "@/hooks/useCohortFilter";
 import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
@@ -164,13 +162,7 @@ export default function Connections() {
     return acc;
   }, {});
 
-  const receivedAll = useMemo(
-    () => connections.filter((c) => c.status === "pending" && c.direction === "received"),
-    [connections]
-  );
-  // Cola de startups que entraron por un enlace del fondo con aprobación requerida: se aprueban con la misma decisión de siempre.
-  const linkQueue = useMemo(() => receivedAll.filter((c) => isFundSide && c.created_via === "fund_link"), [receivedAll, isFundSide]);
-  const received = useMemo(() => receivedAll.filter((c) => !linkQueue.includes(c)), [receivedAll, linkQueue]);
+  const received = useMemo(() => connections.filter((c) => c.status === "pending" && c.direction === "received"), [connections]);
   const sent = useMemo(
     () => connections.filter((c) => c.status === "pending" && c.direction === "sent"),
     [connections]
@@ -397,7 +389,6 @@ export default function Connections() {
         <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
         <div className="min-w-0">
           <div className="font-medium truncate">{c.counterpart_name}</div>
-          {isFundSide && c.created_via === "fund_link" && <Badge variant="outline" className="mt-1">Creada por enlace</Badge>}
           <CounterpartLinks connection={c} />
           {c.message && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.message}</p>}
           <div className="text-xs text-muted-foreground mt-1">
@@ -489,18 +480,6 @@ export default function Connections() {
           <LoadingState />
         ) : (
           <>
-            {linkQueue.length > 0 && (
-              <section aria-labelledby="link-queue-title">
-                <h3 id="link-queue-title" className="text-xs font-medium text-foreground uppercase tracking-wide mb-1">
-                  Startups que entraron por tus enlaces ({linkQueue.length})
-                </h3>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Entraron con un enlace de tu fondo y esperan tu aprobación. Al aprobar se conectan y ocupan un cupo.
-                </p>
-                <div className="space-y-2">{linkQueue.map((c) => renderReceived(c))}</div>
-              </section>
-            )}
-
             {received.length > 0 && (
               <section>
                 <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
@@ -602,7 +581,6 @@ export default function Connections() {
                             {c.responded_at && ` · ${new Date(c.responded_at).toLocaleDateString("es-AR")}`}
                             {c.batch && ` · ${c.batch}`}
                             {c.year && ` · ${c.year}`}
-                            {isFundSide && c.created_via === "fund_link" && <Badge variant="outline" className="ml-1">Creada por enlace</Badge>}
                           </div>
                           <ConnectionCohort connection={c} isFundSide={isFundSide} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} />
                           {!isFundSide && is_owner && (
@@ -650,8 +628,6 @@ export default function Connections() {
             </section>
 
             {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
-
-            {isFundSide && <FundLinksSection isOwner={!!is_owner} />}
 
             {isFundSide && <FundSeatsSection isOwner={!!is_owner} />}
 
