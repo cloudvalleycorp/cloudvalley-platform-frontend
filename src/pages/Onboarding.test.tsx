@@ -112,35 +112,64 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
 
 describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo exige (D117)", () => {
   const acceptBodies = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("accept-invite")).map(([, i]) => JSON.parse(i.body));
-  const sessionOr = (accept: () => Response) => async (url: string) => (String(url).includes("get-session") ? new Response("{}", { status: 401 }) : accept());
   const btn = () => screen.getByRole("button", { name: "Recibir enlace" });
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  const CONFIG_ON = { login_required: false, accept_invite_required: true, site_key: "0x4site" };
+  /** get-session 401, GET público de configuración y POST de accept-invite. */
+  const server = (config: unknown, accept: () => Response) =>
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("get-session")) return json(401, {});
+      if (String(url).includes("request-magic-link")) return json(200, config);
+      if (String(url).includes("accept-invite") && init?.method === "POST") return accept();
+      return json(200, {});
+    });
 
-  it("captcha_required: widget con acción accept_invite, sin 'Revisa tu correo' hasta tener el token", async () => {
-    let n = 0;
-    fetchMock.mockImplementation(
-      sessionOr(() => (n++ === 0 ? new Response(JSON.stringify({ code: "captcha_required", turnstile_site_key: "0x4site" }), { status: 400 }) : new Response("{}", { status: 200 }))),
-    );
+  it("accept_invite_required: widget de entrada con acción accept_invite; el token viaja como turnstile_token", async () => {
+    server(CONFIG_ON, () => json(200, {}));
     renderAt("/onboarding?code=abc123");
     fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
-    fireEvent.click(btn());
     const w = await lastWidget();
+    expect(w.sitekey).toBe("0x4site");
     expect(w.action).toBe("accept_invite");
-    expect(screen.queryByText("Revisa tu correo")).toBeNull();
     expect(btn()).toBeDisabled();
     act(() => w.callback("tok-9"));
     await waitFor(() => expect(btn()).toBeEnabled());
     fireEvent.click(btn());
     expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
-    expect(acceptBodies()).toEqual([
-      { email: "a@b.co", join_code: "ABC123" },
-      { email: "a@b.co", join_code: "ABC123", turnstile_token: "tok-9" },
-    ]);
+    expect(acceptBodies()).toEqual([{ email: "a@b.co", join_code: "ABC123", turnstile_token: "tok-9" }]);
+  });
+
+  it("con el interruptor apagado (solo login_required) no hay widget y el envío no lleva token", async () => {
+    server({ login_required: true, accept_invite_required: false, site_key: "0x4site" }, () => json(200, {}));
+    renderAt("/onboarding?code=abc123");
+    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.click(btn());
+    expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
+    expect(ts.opts).toHaveLength(0);
+    expect(acceptBodies()).toEqual([{ email: "a@b.co", join_code: "ABC123" }]);
+  });
+
+  it("captcha_failed: no dice 'Revisa tu correo', avisa y pide un widget nuevo", async () => {
+    server(CONFIG_ON, () => json(400, { code: "captcha_failed" }));
+    renderAt("/onboarding?code=abc123");
+    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    const w = await lastWidget();
+    act(() => w.callback("tok-malo"));
+    await waitFor(() => expect(btn()).toBeEnabled());
+    fireEvent.click(btn());
+    expect(await screen.findByText("No pudimos verificar que eres una persona. Vuelve a intentarlo.")).toBeInTheDocument();
+    await lastWidget(2);
+    expect(screen.queryByText("Revisa tu correo")).toBeNull();
+    expect(btn()).toBeDisabled();
   });
 
   it("503 verification_unavailable: mensaje claro y el formulario sigue disponible", async () => {
-    fetchMock.mockImplementation(sessionOr(() => new Response(JSON.stringify({ code: "verification_unavailable" }), { status: 503 })));
+    server(CONFIG_ON, () => json(503, { code: "verification_unavailable" }));
     renderAt("/onboarding?code=abc123");
     fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    const w = await lastWidget();
+    act(() => w.callback("tok"));
+    await waitFor(() => expect(btn()).toBeEnabled());
     fireEvent.click(btn());
     expect(await screen.findByText("No pudimos verificar que eres una persona. Prueba de nuevo en unos minutos")).toBeInTheDocument();
     expect(screen.queryByText("Revisa tu correo")).toBeNull();

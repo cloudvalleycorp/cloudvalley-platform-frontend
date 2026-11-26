@@ -5,10 +5,6 @@ import { LoadingState } from "@/components/LoadingState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CaptchaChallenge } from "@/components/CaptchaChallenge";
-import { useCaptchaChallenge } from "@/hooks/useCaptchaChallenge";
-import { readCaptchaOutcome } from "@/lib/captchaChallenge";
-import { TURNSTILE_ACTION_ACCEPT_INVITE } from "@/lib/turnstile";
 import { GET_SESSION_URL, useOptionalAuth } from "@/contexts/AuthContext";
 import {
   INVITATION_SUPPORT_MESSAGE,
@@ -92,9 +88,6 @@ export default function FundInvitation() {
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<FormError>(null);
-  // Turnstile solo si el servidor lo exige (clave en la vista previa o `captcha_required` al canjear); apagado, el canje no cambia.
-  const captcha = useCaptchaChallenge();
-  const offerCaptcha = captcha.offer;
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -107,7 +100,6 @@ export default function FundInvitation() {
     if (isCancelled()) return;
     if (res.ok && validPreview(res.data)) {
       setPreview(res.data);
-      offerCaptcha(res.data.turnstile_site_key);
       setPhase("ready");
     } else if (res.status === 429) {
       setPhase("rate");
@@ -117,7 +109,7 @@ export default function FundInvitation() {
       // 404 uniforme y también 400, 401, 403 (Origin) o 415: nunca "sesión venció" ni "sin permiso".
       setPhase("unavailable");
     }
-  }, [offerCaptcha]);
+  }, []);
 
   useEffect(() => {
     // Una sola lectura del fragmento aunque el efecto corra dos veces (StrictMode).
@@ -156,13 +148,7 @@ export default function FundInvitation() {
     setSubmitting(true);
     setFormError(null);
     setConfirming(false);
-    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim(), turnstileToken: captcha.token });
-    if (!res.ok && captcha.absorb(readCaptchaOutcome(res.status, { code: res.code, turnstile_site_key: res.turnstileSiteKey }))) {
-      // Verificación pedida o rechazada: la invitación no se consumió. Se pide un widget nuevo y se puede reintentar.
-      submittingRef.current = false;
-      setSubmitting(false);
-      return;
-    }
+    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim() });
     if (res.ok) {
       // Nunca un segundo canje desde esta página, pase lo que pase con la sesión.
       doneRef.current = true;
@@ -203,7 +189,6 @@ export default function FundInvitation() {
       setFormError({ kind: "validation" });
       return;
     }
-    if (captcha.waiting) return;
     if (otherSession && !confirming) {
       setConfirming(true);
       return;
@@ -309,8 +294,6 @@ export default function FundInvitation() {
             {`Al continuar se crea tu cuenta con este correo. ${p.fund_name} podrá ver lo que decidas compartir.`}
           </p>
 
-          <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_ACCEPT_INVITE} disabled={submitting} />
-
           {formMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {formMessage}
@@ -330,7 +313,7 @@ export default function FundInvitation() {
               </div>
             </div>
           ) : (
-            <Button type="submit" disabled={submitting || authLoading || captcha.waiting} className="w-full">
+            <Button type="submit" disabled={submitting || authLoading} className="w-full">
               Crear mi startup y conectarla
             </Button>
           )}

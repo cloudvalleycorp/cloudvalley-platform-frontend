@@ -1,22 +1,45 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CAPTCHA_FAILED_MESSAGE,
   CAPTCHA_REQUIRED_MESSAGE,
   CAPTCHA_UNAVAILABLE_MESSAGE,
+  loadCaptchaConfig,
+  siteKeyFor,
+  type CaptchaFlow,
   type CaptchaOutcome,
 } from "@/lib/captchaChallenge";
 
 /**
- * Estado del desafío de Turnstile. Sin `siteKey` no hay widget (interruptor apagado o aún no exigido): el flujo no cambia.
+ * Estado del desafío de Turnstile para un flujo. Al montar consulta el GET público; sin `siteKey` no hay widget (interruptor apagado o
+ * consulta fallida): el flujo no cambia y el script de Cloudflare no se carga.
  * `absorb(outcome)` devuelve true si la respuesta era del desafío (el llamador no debe tratarla como éxito ni como otro error).
+ * Si el servidor responde `captcha_failed` sin que se conociera la clave (consulta fallida o caché vencido), se vuelve a consultar.
  * `renew()` descarta el token (es de un solo uso) y pide un widget nuevo.
  */
-export function useCaptchaChallenge(initialSiteKey?: string | null) {
-  const [siteKey, setSiteKey] = useState<string | null>(initialSiteKey?.trim() || null);
+export function useCaptchaChallenge(flow: CaptchaFlow) {
+  const [siteKey, setSiteKey] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [widgetKey, setWidgetKey] = useState(0);
   const [widgetFailed, setWidgetFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const siteKeyRef = useRef<string | null>(null);
+  const alive = useRef(true);
+
+  const refreshConfig = useCallback(async () => {
+    const key = siteKeyFor(await loadCaptchaConfig(), flow);
+    if (alive.current && key) {
+      siteKeyRef.current = key;
+      setSiteKey(key);
+    }
+  }, [flow]);
+
+  useEffect(() => {
+    alive.current = true;
+    void refreshConfig();
+    return () => {
+      alive.current = false;
+    };
+  }, [refreshConfig]);
 
   const renew = useCallback(() => {
     setToken(null);
@@ -27,16 +50,20 @@ export function useCaptchaChallenge(initialSiteKey?: string | null) {
   const absorb = useCallback(
     (outcome: CaptchaOutcome): boolean => {
       if (outcome.kind === "none") return false;
-      if (outcome.kind === "required") {
-        setSiteKey(outcome.siteKey);
-        setNotice(CAPTCHA_REQUIRED_MESSAGE);
+      if (outcome.kind === "failed") {
+        if (siteKeyRef.current) {
+          setNotice(CAPTCHA_FAILED_MESSAGE);
+        } else {
+          setNotice(CAPTCHA_REQUIRED_MESSAGE); // el servidor lo exige y aún no teníamos la clave
+          void refreshConfig();
+        }
       } else {
-        setNotice(outcome.kind === "failed" ? CAPTCHA_FAILED_MESSAGE : CAPTCHA_UNAVAILABLE_MESSAGE);
+        setNotice(CAPTCHA_UNAVAILABLE_MESSAGE);
       }
       renew();
       return true;
     },
-    [renew],
+    [renew, refreshConfig],
   );
 
   return {
@@ -59,12 +86,6 @@ export function useCaptchaChallenge(initialSiteKey?: string | null) {
     }, []),
     renew,
     absorb,
-    /** El servidor ya indicó la clave (p. ej. en la vista previa): muestra el widget de entrada, sin aviso. */
-    offer: useCallback((key: string | null | undefined) => {
-      const k = key?.trim();
-      if (k) setSiteKey(k);
-    }, []),
-    clearNotice: useCallback(() => setNotice(null), []),
   };
 }
 

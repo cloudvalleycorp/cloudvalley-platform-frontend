@@ -36,7 +36,7 @@ export default function Login() {
   const [cooldown, setCooldown] = useState(0);
   const [emailError, setEmailError] = useState<string | null>(null);
   // Turnstile solo si el servidor lo exige (interruptor en el servidor): sin `siteKey` el login funciona igual que siempre.
-  const captcha = useCaptchaChallenge();
+  const captcha = useCaptchaChallenge("login");
 
   // El destino viaja en ?next=; se recuerda hasta que el enlace mágico vuelva a la app (Index lo consume).
   useEffect(() => {

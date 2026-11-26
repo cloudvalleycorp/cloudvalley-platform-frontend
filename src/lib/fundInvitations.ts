@@ -47,10 +47,9 @@ export type ListData = {
 
 export type ListParams = { status?: string; limit?: number; after?: string | null; fundId?: string };
 
-// `turnstile_site_key` es opcional: solo viene si el servidor tiene la verificación de personas encendida para el canje (D117).
-export type PreviewData = { fund_name: string; inviter_name: string; email: string; expires_at: string; turnstile_site_key?: string };
+export type PreviewData = { fund_name: string; inviter_name: string; email: string; expires_at: string };
 export type RedeemData = { company_id: string; company_name: string; redirect: string };
-export type RedeemInput = { token: string; startupName: string; fullName: string; turnstileToken?: string | null };
+export type RedeemInput = { token: string; startupName: string; fullName: string };
 
 // Un solo tipo (sin unión discriminada): el proyecto compila sin strictNullChecks y ahí la unión no se acota.
 export type InvitationResult<T> = {
@@ -60,8 +59,6 @@ export type InvitationResult<T> = {
   code: string | null;
   message: string;
   retryAfterSeconds: number | null;
-  /** Clave del sitio de Turnstile que el servidor manda con `captcha_required`; ausente en cualquier otra respuesta. */
-  turnstileSiteKey?: string | null;
 };
 
 const ERRORS: Record<string, string> = {
@@ -112,8 +109,7 @@ export async function send<T>(url: string, init: RequestInit): Promise<Invitatio
     if (res.ok) return { ok: true, status: res.status, data: body as T, code: null, message: "", retryAfterSeconds: null };
     const code = typeof body?.code === "string" ? body.code : null;
     const retry = typeof body?.retry_after_seconds === "number" ? body.retry_after_seconds : null;
-    const turnstileSiteKey = typeof body?.turnstile_site_key === "string" ? body.turnstile_site_key : null;
-    return { ok: false, status: res.status, data: null, code, message: messageFor(res.status, code), retryAfterSeconds: retry, turnstileSiteKey };
+    return { ok: false, status: res.status, data: null, code, message: messageFor(res.status, code), retryAfterSeconds: retry };
   } catch {
     // No se propaga el error original: no debe arrastrar datos del pedido (token) a logs ni a la interfaz.
     return { ok: false, status: 0, data: null, code: null, message: NETWORK_MESSAGE, retryAfterSeconds: null };
@@ -159,12 +155,10 @@ export function previewFundInvitation(token: string) {
 }
 
 export function redeemFundInvitation(input: RedeemInput) {
-  const payload: Record<string, unknown> = {
+  return postJson<RedeemData>(FUND_INVITATION_URL, {
     action: "redeem",
     token: input.token,
     startup_name: input.startupName,
     full_name: input.fullName,
-  };
-  if (input.turnstileToken) payload.turnstile_token = input.turnstileToken;
-  return postJson<RedeemData>(FUND_INVITATION_URL, payload);
+  });
 }

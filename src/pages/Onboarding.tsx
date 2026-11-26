@@ -73,7 +73,7 @@ function CodeInvite({ code }: { code: string }) {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   // Turnstile solo si el servidor lo exige al canjear el código (interruptor en el servidor); apagado, nada cambia.
-  const captcha = useCaptchaChallenge();
+  const captcha = useCaptchaChallenge("accept_invite");
   const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
