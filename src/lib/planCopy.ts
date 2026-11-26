@@ -72,16 +72,22 @@ export const ASSISTANT_EXAMPLE_MEMBER = 'Prueba preguntarle al Asistente: "¿Qu�
 export type PlanFeatureRow = { name: string; basic: string; premium: string };
 
 /** Tabla "Comparar planes". */
+export const STORAGE_ROW_NAME = "Espacio para tus documentos";
+
 export const COMPARE_ROWS: PlanFeatureRow[] = [
   { name: "Data Room, Reporting y Roadmap", basic: "Incluido", premium: "Incluido" },
   { name: "Carga manual", basic: "Incluido", premium: "Incluido" },
   { name: "Asistente: responde, explica y genera fórmulas", basic: "Incluido", premium: "Incluido" },
-  { name: "Asistente: crea métricas y Reportes cuando lo confirmas", basic: "Incluido", premium: "Incluido" },
-  { name: "Consultas de IA al mes", basic: "Cupo mensual", premium: "Cupo mensual mayor" },
-  { name: "Subir planillas .xlsx, .xls y .csv", basic: "No incluido", premium: "Incluido" },
-  { name: "Propuesta de a qué métrica va cada dato", basic: "No incluido", premium: "Incluido" },
-  { name: "Conectar Google Sheets", basic: "No incluido", premium: "Incluido" },
+  { name: "Asistente que escribe: crea métricas y Reportes cuando lo confirmas", basic: "Incluido, con consultas mensuales", premium: "Incluido, con más consultas mensuales" },
+  // El valor de esta fila lo completa la pantalla con lo que entrega el servidor; sin dato, "Según tu plan".
+  { name: STORAGE_ROW_NAME, basic: "Según tu plan", premium: "Según tu plan" },
+  { name: "Lectura de planillas y archivos con IA (.xlsx, .xls, .csv y Google Sheets)", basic: "No incluido", premium: "Incluido" },
 ];
+
+export const COMPARE_FOOTER = {
+  yours: "Lo que ya cargaste siempre sigue siendo tuyo.",
+  contact: "Si necesitas más espacio o la lectura con IA, escríbenos a",
+} as const;
 
 export const PREMIUM_CONTACT_CLOSING = {
   owner: "Escríbenos para conocer Premium y cómo activarlo para tu startup.",

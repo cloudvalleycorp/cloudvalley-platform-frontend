@@ -9,22 +9,23 @@ afterEach(() => vi.restoreAllMocks());
 describe("Asistente: errores de créditos de IA (D99)", () => {
   it("credits_exhausted (403) no es 'sin permiso': explica la renovación y la salida del rol", async () => {
     const f = await agentFailureFromResponse(res(403, { error: "x", code: "credits_exhausted" }), { confirming: false, audience: "owner" });
-    expect(f.message).toMatch(/Se agotaron los créditos de IA del mes\. Se renuevan el día 1\./);
-    expect(f.message).not.toMatch(/permiso/);
+    expect(f.message).toMatch(/Ya usaste tus consultas de IA de este mes\. Se renuevan el día 1\./);
+    expect(f.message).not.toMatch(/permiso|créditos|cupo/);
     expect(f.kind).toBe("forbidden");
   });
 
   it("el miembro y el fondo reciben su propia salida, sin cifras", async () => {
     const m = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("user", false) });
-    expect(m.message).toMatch(/lo gestiona el dueño de la startup/);
+    expect(m.message).toMatch(/Lo gestiona el dueño de la startup/);
     const f = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("investor", true) });
-    expect(f.message).toMatch(/cupo del fondo/);
+    expect(f.message).toMatch(/Para ampliar, escríbenos a team@cloudvalley\.vc/);
     expect(m.message + f.message).not.toMatch(/\d{2,}/);
   });
 
   it("ai_credits_not_configured dice solo que el Asistente no está disponible", async () => {
     const f = await agentFailureFromResponse(res(403, { code: "ai_credits_not_configured" }), { confirming: false, audience: "owner" });
-    expect(f.message).toBe("El Asistente no está disponible por ahora.");
+    expect(f.message).toBe("La IA no está disponible en tu cuenta por ahora. Escríbenos a team@cloudvalley.vc.");
+    expect(f.message).not.toMatch(/configurad|créditos|cupo/);
   });
 
   it("ai_credits_check_failed (503) es reintentable", async () => {
@@ -56,7 +57,7 @@ describe("Planillas: créditos de IA", () => {
   it("S-D5: la salida del aviso depende del rol de quien analiza, no se fija la del dueño", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => res(403, { code: "credits_exhausted" }));
     const member = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "member").catch((e) => e)) as WorkbookApiError;
-    expect(member.message).toContain("El cupo lo gestiona el dueño de la startup.");
+    expect(member.message).toContain("Lo gestiona el dueño de la startup.");
     expect(member.message).not.toContain("team@cloudvalley.vc");
     const admin = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "admin").catch((e) => e)) as WorkbookApiError;
     expect(admin.message).toContain("Planes y datos");

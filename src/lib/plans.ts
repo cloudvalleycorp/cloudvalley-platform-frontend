@@ -59,7 +59,25 @@ export type MyAiCredits = {
   renews_at?: string | null;
 };
 
-export type GetPlanResponse = { plan?: MyPlan; fund_plan?: MyFundPlan; ai_credits?: MyAiCredits };
+// Almacenamiento de la propia startup (aditivo en `get-plan` para role=user; contrato: `shared/storage_limits.py` `company_view`).
+// Un límite null significa "sin límite". El fondo no recibe el uso de la startup.
+export type StorageLimits = {
+  storage_bytes_max: number | null;
+  documents_max?: number | null;
+  file_size_max_bytes?: number | null;
+  workbooks_max?: number | null;
+};
+export type StorageUsage = { bytes: number; documents?: number; workbooks?: number };
+
+export type GetPlanResponse = {
+  plan?: MyPlan;
+  fund_plan?: MyFundPlan;
+  ai_credits?: MyAiCredits;
+  limits?: StorageLimits | null;
+  usage?: StorageUsage | null;
+  near_limit?: boolean;
+  storage_state?: "ok" | "check_failed";
+};
 
 export async function fetchMyPlan(): Promise<GetPlanResponse> {
   const res = await fetch(GET_PLAN_URL, { credentials: "include" });

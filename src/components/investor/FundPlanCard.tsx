@@ -5,7 +5,7 @@ import { ContactAddress } from "@/components/plan/ContactAddress";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { AiUsageLine } from "@/components/plan/AiUsageLine";
+import { AiUsageMeter } from "@/components/plan/AiUsageMeter";
 import { describeFundPlan } from "@/lib/fundPlan";
 import { seatsSummary, useFundSeatsQuery } from "@/lib/fundSeats";
 import { errorStatus } from "@/lib/loadError";
@@ -65,7 +65,7 @@ export function FundPlanCard() {
         </table>
       </div>
       {query.data?.ai_credits && (
-        <AiUsageLine credits={query.data.ai_credits} showNumbers={fp.can_manage} className="mt-3 text-sm text-foreground" data-testid="ai-usage" />
+        <AiUsageMeter credits={query.data.ai_credits} audience="fund" className="mt-3" data-testid="ai-usage" />
       )}
       {view.cause && (
         <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">

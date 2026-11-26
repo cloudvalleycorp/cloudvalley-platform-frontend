@@ -207,11 +207,11 @@ describe("crédito agotado en Qué podemos mejorar: audiencia real (D109)", () =
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ code: "credits_exhausted" }), { status: 403 }));
     renderOverview();
     fireEvent.click(screen.getByRole("button", { name: /Buscar mejoras/ }));
-    return waitFor(() => expect(screen.getByText(/Se agotaron los créditos de IA del mes/)).toBeInTheDocument()).then(() => document.body.textContent ?? "");
+    return waitFor(() => expect(screen.getByText(/Ya usaste tus consultas de IA de este mes/)).toBeInTheDocument()).then(() => document.body.textContent ?? "");
   };
   it("el miembro no ve 'escríbenos'; ve quién gestiona el cupo", async () => {
     const text = await run({ role: "user", is_owner: false });
-    expect(text).toMatch(/lo gestiona el dueño de la startup/);
+    expect(text).toMatch(/lo gestiona el dueño de la startup/i);
     expect(text).not.toMatch(/escríbenos/);
   });
   it("el dueño sí ve cómo ampliar el cupo", async () => {

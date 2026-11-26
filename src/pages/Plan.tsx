@@ -19,13 +19,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus } from "@/lib/loadError";
-import { AiUsageLine } from "@/components/plan/AiUsageLine";
+import { AiUsageMeter } from "@/components/plan/AiUsageMeter";
+import { StorageMeter } from "@/components/plan/StorageMeter";
 import {
   PREMIUM_CONTACT_CLOSING,
   PREMIUM_CONTACT_CTA,
   MEMBER_MANAGED_BY_OWNER,
   describeStartupPlan,
 } from "@/lib/planCopy";
+import { storagePlanValues } from "@/lib/storageLimits";
 import { premiumInterestSubject, planContactMailto, startupPlanSubject, useMyPlanQuery } from "@/lib/plans";
 import { originFromNavState, trackPlanInterest } from "@/lib/planAnalytics";
 
@@ -61,6 +63,12 @@ export default function Plan() {
   }
   // El admin (o un rol desconocido) no tiene "Tu plan": se explica en vez de redirigir en silencio.
   return <WrongRoleScreen area="account" />;
+}
+
+/** Plan que rige hoy: un Premium vencido vuelve a Basic. Sin plan o con la verificación caída no se supone ninguno. */
+function effectiveTier(plan: { tier: "basic" | "premium" | null; state: string }): "basic" | "premium" | null {
+  if (plan.state === "check_failed" || plan.tier === null) return null;
+  return plan.tier === "premium" && plan.state !== "expired" ? "premium" : "basic";
 }
 
 function PageShell({ subtitle, children }: { subtitle: string; children: ReactNode }) {
@@ -128,9 +136,12 @@ function StartupPlanContent() {
               {view.notice}
             </p>
           )}
-          {!view.showRetry && query.data.ai_credits && (
-            // D99: uso de IA del mes. El dueño ve las cifras; quien no es dueño, solo el estado y la renovación.
-            <AiUsageLine credits={query.data.ai_credits} showNumbers={isOwner} className="mt-3 text-sm text-muted-foreground" data-testid="ai-usage" />
+          {!view.showRetry && (query.data.ai_credits || query.data.storage_state || query.data.limits) && (
+            // Consumo del mes y espacio de la propia cuenta, con cifras para el dueño y para el miembro (decisión del dueño).
+            <div className="mt-4 space-y-4">
+              {query.data.ai_credits && <AiUsageMeter credits={query.data.ai_credits} audience={isOwner ? "owner" : "member"} data-testid="ai-usage" />}
+              <StorageMeter plan={query.data} />
+            </div>
           )}
           {!view.showRetry && (
             // Con el bloque de Premium, el detalle va plegado para no competir con él; sin bloque, abierto.
@@ -197,7 +208,7 @@ function StartupPlanContent() {
           </PremiumValueHero>
         )}
 
-        {!view.showRetry && <IncludedFeatures premium={plan.tier === "premium" && plan.state !== "expired"} owner={isOwner} />}
+        {!view.showRetry && <IncludedFeatures premium={plan.tier === "premium" && plan.state !== "expired"} owner={isOwner} storage={storagePlanValues(query.data, effectiveTier(plan))} />}
 
         <div className="space-y-3">
           {!showHero &&

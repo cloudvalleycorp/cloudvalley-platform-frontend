@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
+import { TextWithContactLink } from "@/components/plan/AiUsageLine";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   ASSISTANT_EXAMPLE_MEMBER,
   ASSISTANT_EXAMPLE_OWNER,
   BASIC_FEATURES,
   BASIC_FEATURES_OWNER_EXTRA,
+  COMPARE_FOOTER,
   COMPARE_ROWS,
+  STORAGE_ROW_NAME,
   PREMIUM_FEATURES,
   STAYS_YOURS,
   VALUE_HERO,
+  type PlanFeatureRow,
 } from "@/lib/planCopy";
+import { PLAN_CONTACT_EMAIL } from "@/lib/plans";
 
 // Piezas de la página "Tu plan" de la startup .
 // Colores solo por tokens (con modo oscuro). Movimiento: fade con transform/opacity, apagado con prefers-reduced-motion.
@@ -135,11 +140,16 @@ export function StaysYours() {
   );
 }
 
+/** La fila de espacio toma el valor del plan vigente que entrega el servidor; las demás filas son texto fijo. */
+function withStorage(row: PlanFeatureRow, storage?: { basic: string; premium: string }): PlanFeatureRow {
+  return row.name === STORAGE_ROW_NAME && storage ? { ...row, basic: storage.basic, premium: storage.premium } : row;
+}
+
 /**
  * Lo que incluye el plan, con la comparación completa plegada. Con Premium la lista suma lo de Premium (UX-4) y cambia el título.
  * `owner` agrega el Asistente que crea métricas y Reportes (solo en la vista de quien gestiona el plan).
  */
-export function IncludedFeatures({ premium = false, owner = false }: { premium?: boolean; owner?: boolean }) {
+export function IncludedFeatures({ premium = false, owner = false, storage }: { premium?: boolean; owner?: boolean; storage?: { basic: string; premium: string } }) {
   const features = [...BASIC_FEATURES, ...(owner ? BASIC_FEATURES_OWNER_EXTRA : []), ...(premium ? PREMIUM_FEATURES : [])];
   return (
     <SectionCard title={premium ? "Qué incluye tu plan" : "Lo que ya tienes en Basic"}>
@@ -167,16 +177,23 @@ export function IncludedFeatures({ premium = false, owner = false }: { premium?:
                   </tr>
                 </thead>
                 <tbody>
-                  {COMPARE_ROWS.map((f) => (
-                    <tr key={f.name} className="border-t border-border">
-                      <th scope="row" className="py-2.5 pr-4 text-left font-normal text-foreground">{f.name}</th>
-                      <td className="py-2.5 pr-4 text-foreground">{f.basic}</td>
-                      <td className="py-2.5 text-foreground">{f.premium}</td>
-                    </tr>
-                  ))}
+                  {COMPARE_ROWS.map((row) => {
+                    const f = withStorage(row, storage);
+                    return (
+                      <tr key={f.name} className="border-t border-border">
+                        <th scope="row" className="py-2.5 pr-4 text-left font-normal text-foreground">{f.name}</th>
+                        <td className="py-2.5 pr-4 text-foreground">{f.basic}</td>
+                        <td className="py-2.5 text-foreground">{f.premium}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+            <p className="mt-4 text-sm font-medium text-foreground">{COMPARE_FOOTER.yours}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <TextWithContactLink text={`${COMPARE_FOOTER.contact} ${PLAN_CONTACT_EMAIL}.`} subject="Más espacio o lectura con IA" />
+            </p>
           </AccordionContent>
         </AccordionItem>
       </Accordion>

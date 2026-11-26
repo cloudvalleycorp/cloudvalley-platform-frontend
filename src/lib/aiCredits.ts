@@ -19,30 +19,30 @@ export function creditAudience(role: string | null | undefined, isOwner: boolean
   return isOwner ? "owner" : "member";
 }
 
+/** Sin cuota o sin dato del servidor: no se habla de configuración ni de créditos. */
+export const AI_UNAVAILABLE_MESSAGE = `La IA no está disponible en tu cuenta por ahora. Escríbenos a ${PLAN_CONTACT_EMAIL}.`;
+
 export type AiCreditFailure = { code: AiCreditCode; message: string; retryable: boolean };
 
 export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): AiCreditFailure {
   switch (code) {
     case "credits_exhausted": {
-      const base = "Se agotaron los créditos de IA del mes. Se renuevan el día 1.";
+      if (audience === "admin") return { code, message: "Se agotaron los créditos de IA del mes. Se renuevan el día 1. El tope se ajusta en Planes y datos.", retryable: false };
+      const base = "Ya usaste tus consultas de IA de este mes. Se renuevan el día 1.";
       const exit =
-        audience === "owner"
-          ? ` Mientras tanto puedes seguir cargando y consultando datos sin IA. Para ampliar el cupo, escríbenos a ${PLAN_CONTACT_EMAIL}.`
-          : audience === "member"
-            ? " Mientras tanto puedes seguir cargando y consultando datos sin IA. El cupo lo gestiona el dueño de la startup."
-            : audience === "fund"
-              ? ` Para ampliar el cupo del fondo, escríbenos a ${PLAN_CONTACT_EMAIL}.`
-              : " El tope se ajusta en Planes y datos.";
+        audience === "member"
+          ? " Mientras tanto puedes seguir cargando y consultando datos sin IA. Lo gestiona el dueño de la startup."
+          : ` Mientras tanto puedes seguir cargando y consultando datos sin IA. Para ampliar, escríbenos a ${PLAN_CONTACT_EMAIL}.`;
       return { code, message: base + exit, retryable: false };
     }
     case "ai_credits_not_configured":
       return {
         code,
-        message: audience === "admin" ? "El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en Planes y datos." : "El Asistente no está disponible por ahora.",
+        message: audience === "admin" ? "El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en Planes y datos." : AI_UNAVAILABLE_MESSAGE,
         retryable: false,
       };
     case "ai_credits_check_failed":
-      return { code, message: "No pudimos verificar los créditos de IA en este momento. Inténtalo de nuevo en unos segundos.", retryable: true };
+      return { code, message: "No pudimos verificar tus consultas de IA en este momento. Inténtalo de nuevo en unos segundos.", retryable: true };
     case "ai_credits_account_unresolved":
       return {
         code,
@@ -82,30 +82,81 @@ export type AiCreditsView = {
 /** Umbral desde el cual el dueño recibe el aviso de cupo por agotarse. */
 export const AI_USAGE_WARN_RATIO = 0.8;
 
-/** Línea de uso del mes. El dueño ve las cifras y la salida; quien no es dueño, solo el estado y la renovación (D99). */
+/** Línea de uso del mes (texto plano, mismo copy que el medidor). */
 export function describeAiUsage(c: AiCreditsView, showNumbers: boolean): string {
-  const renews = formatPlanDate(c.renews_at ?? null);
+  if (c.state === "exempt") return "Tu cuenta no tiene tope mensual de IA.";
+  const m = aiMeterModel(c, showNumbers ? "owner" : "member");
+  return [m.summary, m.note].filter(Boolean).join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// Medidor de consumo de IA (UsageMeter)
+// ---------------------------------------------------------------------------
+
+const UTC_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-12-01T00:00:00+00:00" -> "1 de diciembre de 2026 a las 00:00 UTC". Se arma en UTC, no depende del huso del navegador. */
+export function formatUtcDateTime(iso: string | null | undefined): string | null {
+  if (typeof iso !== "string") return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${d.getUTCDate()} de ${UTC_MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()} a las ${hh}:${mm} UTC`;
+}
+
+/** Salida cuando el cupo se acaba: el dueño y el fondo escriben al equipo; el miembro de una startup lo gestiona con el dueño. */
+export function aiContactSentence(audience: CreditAudience): string {
+  return audience === "member" ? "Lo gestiona el dueño de la startup." : `Si necesitas más, escríbenos a ${PLAN_CONTACT_EMAIL}.`;
+}
+
+export type AiMeterModel = {
+  /** Con false no hay nada que mostrar (cuenta exenta de tope). */
+  visible: boolean;
+  used: number | null;
+  limit: number | null;
+  notConfigured: boolean;
+  summary: string;
+  /** Nombre de la barra: "Usaste X de Y consultas de IA este mes" cuando hay cifras. */
+  label: string;
+  /** Qué hacer cuando el cupo está cerca o agotado. Puede nombrar PLAN_CONTACT_EMAIL (se muestra como enlace). */
+  note: string | null;
+};
+
+/**
+ * Texto del medidor de IA. `audience` decide la salida: el dueño y el fondo escriben al equipo; un miembro de startup
+ * sabe que el cupo lo gestiona el dueño. Las cifras son las del servidor: sin ellas no se infiere nada.
+ */
+export function aiMeterModel(c: AiCreditsView, audience: CreditAudience): AiMeterModel {
+  const renews = formatUtcDateTime(c.renews_at);
+  const renewOn = renews ? `el ${renews}` : "el día 1";
+  const hasNumbers = typeof c.used === "number" && typeof c.limit === "number";
+  const base = { visible: true, used: null, limit: null, notConfigured: false, note: null as string | null, label: "Consultas de IA de este mes" };
+  const num = (n: number) => n.toLocaleString("es-AR");
   switch (c.state) {
-    case "ok": {
-      if (!(showNumbers && typeof c.used === "number" && typeof c.limit === "number")) return "Quedan consultas de IA este mes. Se renuevan el día 1.";
-      const base = `Has usado ${c.used.toLocaleString("es-AR")} de ${c.limit.toLocaleString("es-AR")} consultas de IA este mes. Se renuevan el día 1.`;
-      if (c.limit > 0 && c.used / c.limit >= AI_USAGE_WARN_RATIO) {
-        const left = Math.max(0, typeof c.remaining === "number" ? c.remaining : c.limit - c.used);
-        return `${base} Te quedan ${left.toLocaleString("es-AR")} consultas este mes. Si necesitas más, escríbenos a ${PLAN_CONTACT_EMAIL}.`;
-      }
-      return base;
-    }
-    case "exhausted":
-      return `Se agotaron las consultas de IA de este mes. Se renuevan el ${renews ?? "día 1"}.${showNumbers ? ` Si necesitas más, escríbenos a ${PLAN_CONTACT_EMAIL}.` : ""}`;
-    case "not_configured":
-      return showNumbers
-        ? "Tu cupo mensual de IA todavía no está configurado. Escríbenos y lo activamos."
-        : "Tu cupo mensual de IA todavía no está configurado.";
     case "exempt":
-      return "Tu cuenta no tiene tope mensual de IA.";
-    case "unavailable":
-      return "El Asistente no está disponible por ahora.";
+      return { ...base, visible: false, summary: "" };
+    case "ok": {
+      if (!hasNumbers) return { ...base, summary: `Quedan consultas de IA este mes. Se renuevan ${renewOn}.` };
+      const used = c.used as number;
+      const limit = c.limit as number;
+      const left = Math.max(0, typeof c.remaining === "number" ? c.remaining : limit - used);
+      const label = `Usaste ${num(used)} de ${num(limit)} consultas de IA este mes`;
+      if (limit > 0 && used / limit >= AI_USAGE_WARN_RATIO) {
+        return { ...base, used, limit, label, summary: `Te quedan pocas consultas de IA este mes (${num(left)}). Se renuevan ${renewOn}.`, note: aiContactSentence(audience) };
+      }
+      const summary = left === 1 ? `Te queda 1 consulta de IA este mes. Se renueva ${renewOn}.` : `Te quedan ${num(left)} consultas de IA este mes. Se renuevan ${renewOn}.`;
+      return { ...base, used, limit, label, summary };
+    }
+    case "exhausted": {
+      const numbers = hasNumbers ? { used: c.used as number, limit: c.limit as number } : { used: null, limit: null };
+      const label = hasNumbers ? `Usaste ${num(numbers.used as number)} de ${num(numbers.limit as number)} consultas de IA este mes` : base.label;
+      return audience === "member"
+        ? { ...base, ...numbers, label, summary: `Ya usaste tus consultas de IA de este mes. Se renuevan ${renewOn}.`, note: aiContactSentence(audience) }
+        : { ...base, ...numbers, label, summary: `Ya usaste tus consultas de IA de este mes. Se renuevan ${renewOn}, o escríbenos a ${PLAN_CONTACT_EMAIL} para ampliar.` };
+    }
     default:
-      return "No pudimos verificar tu uso de IA en este momento.";
+      // not_configured, unavailable y check_failed: sin barra ni cifras, y sin hablar de configuración.
+      return { ...base, notConfigured: true, summary: AI_UNAVAILABLE_MESSAGE };
   }
 }

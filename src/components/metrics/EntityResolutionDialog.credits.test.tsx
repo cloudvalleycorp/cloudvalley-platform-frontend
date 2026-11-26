@@ -52,11 +52,11 @@ const propose = async () => {
 };
 
 describe("Resolver entidades: créditos de IA agotados según el rol (S-D5)", () => {
-  it("a un miembro que no es dueño le dice que el cupo lo gestiona el dueño", async () => {
+  it("a un miembro que no es dueño le dice que lo gestiona el dueño", async () => {
     auth.v = { role: "user", is_owner: false };
     const msg = await propose();
-    expect(msg).toContain("Se agotaron los créditos de IA del mes.");
-    expect(msg).toContain("El cupo lo gestiona el dueño de la startup.");
+    expect(msg).toContain("Ya usaste tus consultas de IA de este mes.");
+    expect(msg).toContain("Lo gestiona el dueño de la startup.");
     expect(msg).not.toContain("team@cloudvalley.vc");
   });
 

@@ -69,7 +69,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["guion largo", /—/],
   ["emoji", /\p{Extended_Pictographic}/u],
   ["exclamación", /[!¡]/],
-  ["voseo", /\b(tenés|podés|querés|seguís|hablá|reintentá|probá|cargá|cargaste|usaste|escribí|escribinos|escribinós|pedile|pedí|mirá|revisá|subí|andá|sos|vos|contactanos|selecciónala)\b/i],
+  ["voseo", /\b(tenés|podés|querés|seguís|hablá|reintentá|probá|cargá|escribí|escribinos|escribinós|pedile|pedí|mirá|revisá|subí|andá|sos|vos|contactanos|selecciónala)\b/i],
   ["promesas no verificadas", /gratis|sin cobro|ilimitad|sincroniz|entrena|disponible hoy|ya lee|cuenta regresiva|últim[oa]s? (lugares|cupos)/i],
 ];
 
@@ -205,12 +205,15 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     fireEvent.click(screen.getByRole("button", { name: "Comparar planes" }));
     const table = screen.getByRole("table", { name: "Funciones de cada plan" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.getAttribute("scope"))).toEqual(["col", "col", "col"]);
-    const ai = within(table).getByRole("row", { name: /Consultas de IA al mes/ });
-    expect(ai).toHaveTextContent("Cupo mensual");
-    expect(ai).toHaveTextContent("Cupo mensual mayor");
-    const upload = within(table).getByRole("row", { name: /Subir planillas \.xlsx, \.xls y \.csv/ });
+    const writes = within(table).getByRole("row", { name: /Asistente que escribe/ });
+    expect(writes).toHaveTextContent("Incluido, con consultas mensuales");
+    expect(writes).toHaveTextContent("Incluido, con más consultas mensuales");
+    const upload = within(table).getByRole("row", { name: /Lectura de planillas y archivos con IA/ });
     expect(upload).toHaveTextContent("No incluido");
     expect(upload).toHaveTextContent("Incluido");
+    expect(within(table).getByRole("row", { name: /Espacio para tus documentos/ })).toHaveTextContent("Según tu plan");
+    expect(screen.getByText("Lo que ya cargaste siempre sigue siendo tuyo.")).toBeInTheDocument();
+    expect(screen.getByText(/Si necesitas más espacio o la lectura con IA, escríbenos a/)).toBeInTheDocument();
   });
 
   it("el dueño tiene un solo botón principal: 'Hablar con el equipo sobre Premium' con asunto prefijado", async () => {
