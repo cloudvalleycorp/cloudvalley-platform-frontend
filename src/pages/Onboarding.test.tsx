@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import Onboarding from "@/pages/Onboarding";
 import { INVITE_STORAGE_KEY } from "@/hooks/useInviteParams";
+import { lastWidget, resetTs, ts } from "@/test/turnstileMock";
 
 const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/components/onboarding/OwnerOnboarding", () => ({ OwnerOnboarding: () => <div>alta del dueño</div> }));
@@ -21,8 +22,11 @@ const renderAt = (url: string) =>
     </MemoryRouter>
   );
 
+vi.mock("@/lib/turnstile", async () => (await import("@/test/turnstileMock")).turnstileModule);
+
 const fetchMock = vi.fn();
 beforeEach(() => {
+  resetTs();
   sessionStorage.clear();
   auth.v = {};
   fetchMock.mockReset();
@@ -103,5 +107,42 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
     expect(await screen.findByText("No pudimos enviar tu solicitud")).toBeInTheDocument();
     expect(screen.getByText("Prueba de nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+});
+
+describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo exige (D117)", () => {
+  const acceptBodies = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("accept-invite")).map(([, i]) => JSON.parse(i.body));
+  const sessionOr = (accept: () => Response) => async (url: string) => (String(url).includes("get-session") ? new Response("{}", { status: 401 }) : accept());
+  const btn = () => screen.getByRole("button", { name: "Recibir enlace" });
+
+  it("captcha_required: widget con acción accept_invite, sin 'Revisa tu correo' hasta tener el token", async () => {
+    let n = 0;
+    fetchMock.mockImplementation(
+      sessionOr(() => (n++ === 0 ? new Response(JSON.stringify({ code: "captcha_required", turnstile_site_key: "0x4site" }), { status: 400 }) : new Response("{}", { status: 200 }))),
+    );
+    renderAt("/onboarding?code=abc123");
+    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.click(btn());
+    const w = await lastWidget();
+    expect(w.action).toBe("accept_invite");
+    expect(screen.queryByText("Revisa tu correo")).toBeNull();
+    expect(btn()).toBeDisabled();
+    act(() => w.callback("tok-9"));
+    await waitFor(() => expect(btn()).toBeEnabled());
+    fireEvent.click(btn());
+    expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
+    expect(acceptBodies()).toEqual([
+      { email: "a@b.co", join_code: "ABC123" },
+      { email: "a@b.co", join_code: "ABC123", turnstile_token: "tok-9" },
+    ]);
+  });
+
+  it("503 verification_unavailable: mensaje claro y el formulario sigue disponible", async () => {
+    fetchMock.mockImplementation(sessionOr(() => new Response(JSON.stringify({ code: "verification_unavailable" }), { status: 503 })));
+    renderAt("/onboarding?code=abc123");
+    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.click(btn());
+    expect(await screen.findByText("No pudimos verificar que eres una persona. Prueba de nuevo en unos minutos")).toBeInTheDocument();
+    expect(screen.queryByText("Revisa tu correo")).toBeNull();
   });
 });

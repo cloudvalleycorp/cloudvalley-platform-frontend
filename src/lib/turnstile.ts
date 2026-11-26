@@ -4,6 +4,8 @@
 
 export const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 export const TURNSTILE_ACTION_REGISTER = "register";
+export const TURNSTILE_ACTION_LOGIN = "login";
+export const TURNSTILE_ACTION_ACCEPT_INVITE = "accept_invite";
 
 export type TurnstileRenderOptions = {
   sitekey: string;

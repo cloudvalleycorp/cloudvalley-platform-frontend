@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Login from "@/pages/Login";
+import { lastWidget, resetTs, ts } from "@/test/turnstileMock";
 
 vi.mock("@/contexts/AuthContext", () => ({
   REQUEST_MAGIC_LINK_URL: "https://api.test/request-magic-link",
   useAuth: () => ({ user: null, loading: false }),
 }));
 
+vi.mock("@/lib/turnstile", async () => (await import("@/test/turnstileMock")).turnstileModule);
+
 beforeEach(() => {
+  resetTs();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 });
 afterEach(() => vi.restoreAllMocks());
@@ -65,5 +69,93 @@ describe("Login: errores de los enlaces de registro", () => {
   ])("?error=%s muestra un aviso uniforme", (code, text) => {
     render(<MemoryRouter initialEntries={[`/login?error=${code}`]}><Login /></MemoryRouter>);
     expect(screen.getByRole("alert")).toHaveTextContent(text);
+  });
+});
+
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const sentBodies = () => vi.mocked(fetch).mock.calls.map(([, i]) => JSON.parse(String((i as RequestInit).body)));
+const sendButton = () => screen.getByRole("button", { name: "Enviar enlace de acceso" });
+
+describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
+  it("con el interruptor apagado no hay widget, no se carga el script y el envío no lleva token", async () => {
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(ts.opts).toHaveLength(0);
+    expect(screen.queryByTestId("turnstile-widget")).toBeNull();
+    expect(sentBodies()).toEqual([{ email: "ana@empresa.com" }]);
+  });
+
+  it("captcha_required: muestra el widget con la acción login, no dice enviado y reenvía con el token", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(reply(400, { code: "captcha_required", turnstile_site_key: "0x4site" }));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    const w = await lastWidget();
+    expect(w.sitekey).toBe("0x4site");
+    expect(w.action).toBe("login");
+    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Confirma que eres una persona para continuar.");
+    expect(sendButton()).toBeDisabled();
+    act(() => w.callback("tok-1"));
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    submit();
+    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(sentBodies()).toEqual([{ email: "ana@empresa.com" }, { email: "ana@empresa.com", turnstile_token: "tok-1" }]);
+  });
+
+  it("captcha_failed: avisa, descarta el token y pide un widget nuevo", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(reply(400, { code: "captcha_required", turnstile_site_key: "0x4site" }))
+      .mockResolvedValueOnce(reply(400, { code: "captcha_failed" }));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    const w = await lastWidget();
+    act(() => w.callback("tok-malo"));
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    submit();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar que eres una persona. Vuelve a intentarlo."));
+    await lastWidget(2);
+    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it("caída de Cloudflare (503 verification_unavailable): mensaje claro y sin enlace enviado", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(reply(400, { code: "captcha_required", turnstile_site_key: "0x4site" }))
+      .mockResolvedValueOnce(reply(503, { code: "verification_unavailable" }));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    const w = await lastWidget();
+    act(() => w.callback("tok"));
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    submit();
+    expect(await screen.findByText("No pudimos verificar que eres una persona. Prueba de nuevo en unos minutos")).toBeInTheDocument();
+    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+  });
+
+  it("si el widget no carga muestra el fallo y permite reintentar", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(reply(400, { code: "captcha_required", turnstile_site_key: "0x4site" }));
+    ts.fail = true;
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    expect(await screen.findByText(/No pudimos cargar la verificación/)).toBeInTheDocument();
+    ts.fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar verificación" }));
+    expect((await lastWidget()).action).toBe("login");
+    await waitFor(() => expect(screen.queryByText(/No pudimos cargar la verificación/)).toBeNull());
+  });
+
+  it("un 400 que no es del desafío (email inválido en el servidor) sigue el flujo de siempre", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(reply(400, { error: "Email inválido" }));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(ts.opts).toHaveLength(0);
   });
 });

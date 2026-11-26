@@ -8,11 +8,14 @@ import { loadTurnstile, TURNSTILE_ACTION_REGISTER, type TurnstileApi } from "@/l
  */
 export function TurnstileWidget({
   siteKey,
+  action = TURNSTILE_ACTION_REGISTER,
   onToken,
   onExpire,
   onError,
 }: {
   siteKey: string;
+  /** Acción que el servidor exige al verificar el token: `register` (/r), `login` o `accept_invite`. */
+  action?: string;
   onToken: (token: string) => void;
   onExpire: () => void;
   onError: () => void;
@@ -32,7 +35,7 @@ export function TurnstileWidget({
         api = t;
         widgetId = t.render(container.current, {
           sitekey: siteKey,
-          action: TURNSTILE_ACTION_REGISTER,
+          action,
           theme: "auto",
           callback: (token) => handlers.current.onToken(token),
           "expired-callback": () => handlers.current.onExpire(),
@@ -56,7 +59,7 @@ export function TurnstileWidget({
         }
       }
     };
-  }, [siteKey]);
+  }, [siteKey, action]);
 
   return <div ref={container} data-testid="turnstile-widget" className="min-h-[65px]" />;
 }

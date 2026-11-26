@@ -9,6 +9,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { Link2Off } from "lucide-react";
 import { OwnerOnboarding } from "@/components/onboarding/OwnerOnboarding";
 import { FundOwnerOnboarding } from "@/components/onboarding/FundOwnerOnboarding";
+import { CaptchaChallenge } from "@/components/CaptchaChallenge";
+import { useCaptchaChallenge } from "@/hooks/useCaptchaChallenge";
+import { readCaptchaOutcome } from "@/lib/captchaChallenge";
+import { TURNSTILE_ACTION_ACCEPT_INVITE } from "@/lib/turnstile";
 import { clearInviteParams, useInviteParams } from "@/hooks/useInviteParams";
 
 /**
@@ -68,6 +72,8 @@ function CodeInvite({ code }: { code: string }) {
   const [doneTitle, setDoneTitle] = useState("Listo");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Turnstile solo si el servidor lo exige al canjear el código (interruptor en el servidor); apagado, nada cambia.
+  const captcha = useCaptchaChallenge();
   const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
@@ -148,6 +154,7 @@ function CodeInvite({ code }: { code: string }) {
   const canSubmit = /\S+@\S+\.\S+/.test(email);
 
   const handleSubmit = async () => {
+    if (submitting || captcha.waiting) return;
     setSubmitting(true);
     // CodeInvite doesn't know the role the code resolves to (that's decided
     // server-side), so this intent isn't role-tagged — NoMembershipScreen picks
@@ -171,15 +178,24 @@ function CodeInvite({ code }: { code: string }) {
       // existing emails — which turns this into an oracle for "is this email
       // registered". A brand-new account gets created with no name; the person
       // fills it in later from "Mi cuenta" once logged in.
-      await fetch(ACCEPT_INVITE_URL, {
+      const payload: Record<string, string> = { email, join_code: code.trim().toUpperCase() };
+      if (captcha.token) payload.turnstile_token = captcha.token;
+      const res = await fetch(ACCEPT_INVITE_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          join_code: code.trim().toUpperCase(),
-        }),
+        body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
+          // Verificación pedida o rechazada: no es un envío, no hay "Revisa tu correo".
+          setSubmitting(false);
+          return;
+        }
+      } else if (captcha.siteKey) {
+        captcha.renew();
+      }
     } catch {
       // do not leak backend errors
     }
@@ -238,8 +254,9 @@ function CodeInvite({ code }: { code: string }) {
                 autoFocus
               />
             </div>
+            <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_ACCEPT_INVITE} disabled={submitting} />
             <div className="flex justify-end">
-              <Button onClick={handleSubmit} disabled={!canSubmit || submitting}>
+              <Button onClick={handleSubmit} disabled={!canSubmit || submitting || captcha.waiting}>
                 {submitting ? "Enviando…" : "Recibir enlace"}
               </Button>
             </div>

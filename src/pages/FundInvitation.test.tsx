@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import FundInvitation from "@/pages/FundInvitation";
 import { FUND_INVITATION_URL } from "@/lib/fundInvitations";
 import { GET_SESSION_URL } from "@/contexts/AuthContext";
+import { lastWidget, resetTs, ts } from "@/test/turnstileMock";
 
 // Página pública /invitacion-fondo (spec 3.5, 8.1, 8.2 y 8.3).
 
@@ -19,6 +20,8 @@ vi.mock("@/contexts/AuthContext", async (orig) => ({
   ...(await orig<typeof import("@/contexts/AuthContext")>()),
   useOptionalAuth: () => auth,
 }));
+
+vi.mock("@/lib/turnstile", async () => (await import("@/test/turnstileMock")).turnstileModule);
 
 const PREVIEW = {
   fund_name: "Fondo Austral",
@@ -78,6 +81,7 @@ async function fillForm(startup = "Acme", name = "Ana Gómez") {
 const submitButton = () => screen.getByRole("button", { name: "Crear mi startup y conectarla" });
 
 beforeEach(() => {
+  resetTs();
   auth = { loading: false, user: null, email: null };
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
@@ -482,5 +486,69 @@ describe("FundInvitation: textos", () => {
       expect(l).not.toMatch(VOSEO);
       expect(l).not.toMatch(/[—¡]|\p{Extended_Pictographic}/u);
     }
+  });
+});
+
+describe("FundInvitation: Turnstile solo cuando el servidor lo exige (D117)", () => {
+  const redeemBodies = () => calls("redeem").map(([, i]) => JSON.parse(i.body));
+
+  it("sin clave en la vista previa y sin exigencia, no hay widget y el canje no lleva token", async () => {
+    routes({});
+    renderPage();
+    await fillForm();
+    expect(ts.opts).toHaveLength(0);
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(redeemBodies()[0]).not.toHaveProperty("turnstile_token");
+  });
+
+  it("con clave en la vista previa muestra el widget (acción accept_invite) y espera el token", async () => {
+    routes({ preview: () => json(200, { ...PREVIEW, turnstile_site_key: "0x4site" }) });
+    renderPage();
+    await fillForm();
+    const w = await lastWidget();
+    expect(w.sitekey).toBe("0x4site");
+    expect(w.action).toBe("accept_invite");
+    expect(submitButton()).toBeDisabled();
+    act(() => w.callback("tok-7"));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(redeemBodies()[0]).toMatchObject({ action: "redeem", turnstile_token: "tok-7" });
+  });
+
+  it("captcha_required al canjear: no consume nada, muestra el widget y se puede reintentar", async () => {
+    let n = 0;
+    routes({
+      redeem: () =>
+        n++ === 0
+          ? json(400, { code: "captcha_required", turnstile_site_key: "0x4site" })
+          : json(200, { company_id: "c1", company_name: "Acme", redirect: "/dashboard" }),
+    });
+    renderPage();
+    await fillForm();
+    fireEvent.click(submitButton());
+    const w = await lastWidget();
+    expect(screen.getByRole("alert")).toHaveTextContent("Confirma que eres una persona para continuar.");
+    expect(assign).not.toHaveBeenCalled();
+    expect(submitButton()).toBeDisabled();
+    act(() => w.callback("tok-8"));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(redeemBodies()[1]).toMatchObject({ turnstile_token: "tok-8" });
+  });
+
+  it("503 verification_unavailable: mensaje claro, sin redirección y con widget nuevo", async () => {
+    routes({ preview: () => json(200, { ...PREVIEW, turnstile_site_key: "0x4site" }), redeem: () => json(503, { code: "verification_unavailable" }) });
+    renderPage();
+    await fillForm();
+    const w = await lastWidget();
+    act(() => w.callback("tok"));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    fireEvent.click(submitButton());
+    expect(await screen.findByText("No pudimos verificar que eres una persona. Prueba de nuevo en unos minutos")).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
+    await lastWidget(2);
   });
 });

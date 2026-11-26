@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { planContactMailto } from "@/lib/plans";
+import { CaptchaChallenge } from "@/components/CaptchaChallenge";
+import { useCaptchaChallenge } from "@/hooks/useCaptchaChallenge";
+import { readCaptchaOutcome } from "@/lib/captchaChallenge";
+import { TURNSTILE_ACTION_LOGIN } from "@/lib/turnstile";
 import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
 
 const COOLDOWN_SECONDS = 60;
@@ -31,6 +35,8 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [emailError, setEmailError] = useState<string | null>(null);
+  // Turnstile solo si el servidor lo exige (interruptor en el servidor): sin `siteKey` el login funciona igual que siempre.
+  const captcha = useCaptchaChallenge();
 
   // El destino viaja en ?next=; se recuerda hasta que el enlace mágico vuelva a la app (Index lo consume).
   useEffect(() => {
@@ -48,19 +54,31 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cooldown > 0) return;
+    if (cooldown > 0 || submitting) return;
     if (!isValidEmailFormat(email)) {
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
     setSubmitting(true);
     try {
-      await fetch(REQUEST_MAGIC_LINK_URL, {
+      const payload: Record<string, string> = { email: email.trim() };
+      if (captcha.token) payload.turnstile_token = captcha.token;
+      const res = await fetch(REQUEST_MAGIC_LINK_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
+          // El servidor pidió (o rechazó) la verificación: no es un envío, no hay aviso de "enlace enviado" ni espera.
+          setSubmitting(false);
+          return;
+        }
+      } else if (captcha.siteKey) {
+        captcha.renew(); // el token ya se usó: el siguiente envío pide uno nuevo
+      }
     } catch {
       // Intencional: no diferenciar errores del backend al usuario.
     }
@@ -80,7 +98,7 @@ export default function Login() {
 
         {invalidLink && (
           <div className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
-            El enlace expiró o ya fue utilizado. Pedí uno nuevo.
+            El enlace expiró o ya fue utilizado. Pide uno nuevo.
           </div>
         )}
 
@@ -140,11 +158,12 @@ export default function Login() {
                 {emailError}
               </p>
             )}
-            <Button type="submit" disabled={submitting || cooldown > 0} className="w-full h-11">
+            <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />
+            <Button type="submit" disabled={submitting || cooldown > 0 || captcha.waiting} className="w-full h-11">
               {submitting
                 ? "Enviando…"
                 : cooldown > 0
-                ? `Esperá ${cooldown}s`
+                ? `Espera ${cooldown}s`
                 : "Enviar enlace de acceso"}
             </Button>
             <p className="text-xs text-muted-foreground text-center pt-2">
