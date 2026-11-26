@@ -213,7 +213,7 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     expect(upload).toHaveTextContent("Incluido");
     expect(within(table).getByRole("row", { name: /Espacio para tus documentos/ })).toHaveTextContent("Según tu plan");
     expect(screen.getByText("Lo que ya cargaste siempre sigue siendo tuyo.")).toBeInTheDocument();
-    expect(screen.getByText(/Si necesitas más espacio o la lectura con IA, escríbenos a/)).toBeInTheDocument();
+    expect(screen.getByText(/Si necesitas más espacio o la lectura de archivos con IA, escríbenos a/)).toBeInTheDocument();
   });
 
   it("el dueño tiene un solo botón principal: 'Hablar con el equipo sobre Premium' con asunto prefijado", async () => {

@@ -86,7 +86,7 @@ export const COMPARE_ROWS: PlanFeatureRow[] = [
 
 export const COMPARE_FOOTER = {
   yours: "Lo que ya cargaste siempre sigue siendo tuyo.",
-  contact: "Si necesitas más espacio o la lectura con IA, escríbenos a",
+  contact: "Si necesitas más espacio o la lectura de archivos con IA, escríbenos a",
 } as const;
 
 export const PREMIUM_CONTACT_CLOSING = {

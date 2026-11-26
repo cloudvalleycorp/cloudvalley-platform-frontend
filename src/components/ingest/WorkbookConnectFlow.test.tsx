@@ -22,6 +22,9 @@ const flow = {
 vi.mock("@/hooks/useWorkbookConnect", () => ({ useWorkbookConnect: () => flow }));
 
 import { WorkbookConnectFlow } from "@/components/ingest/WorkbookConnectFlow";
+// El uso de IA y espacio se prueba aparte (AiCreditsIndicator, StorageNotice); acá no hay QueryClient.
+vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined, role: "user", isOwner: true, refetch: () => {} }) }));
+
 
 const baseState = (over: Partial<ConnectState> = {}): ConnectState => ({
   stage: "sheets",

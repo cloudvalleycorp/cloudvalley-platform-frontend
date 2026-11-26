@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
 import { uploadCodeMessage, validateUploadFile, DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
+import { storageLimitMessage } from "@/lib/storageLimits";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_DOCUMENTS_URL,
@@ -21,8 +22,19 @@ import {
  * upload_not_found, owner_required): se muestra su mensaje claro. Cualquier otro error sigue el camino común.
  * Devuelve true si ya lo mostró (el llamador corta).
  */
-async function handleDocumentError(res: Response, maxBytes?: number): Promise<boolean> {
+async function handleDocumentError(res: Response, maxBytes?: number, onPlanLimit?: () => void): Promise<boolean> {
   if (res.ok) return false;
+  if (res.status === 409 || res.status === 413 || res.status === 503) {
+    // Límites del plan (storage_limit_reached, documents_limit_reached, workbooks_limit_reached, file_too_large, storage_check_failed).
+    // El archivo elegido no se pierde: el diálogo sigue abierto. Se refresca el uso para que el aviso refleje el estado real.
+    const body = await res.clone().json().catch(() => null);
+    const limitMsg = storageLimitMessage(body);
+    if (limitMsg) {
+      toast.error(limitMsg, { duration: 12000 });
+      onPlanLimit?.();
+      return true;
+    }
+  }
   if (res.status === 400 || res.status === 403 || res.status === 404) {
     const body = await res.clone().json().catch(() => null);
     const msg = uploadCodeMessage(body?.code, typeof body?.max_bytes === "number" ? body.max_bytes : maxBytes);
@@ -62,7 +74,12 @@ export function useDocuments(companyId: string | null) {
     ...SIGNED_URL_QUERY_OPTIONS,
   });
 
-  const reload = () => queryClient.invalidateQueries({ queryKey });
+  const reload = () => {
+    // El uso de espacio cambia al subir o borrar: se refresca el dato de "Tu plan" que alimenta el aviso.
+    void queryClient.invalidateQueries({ queryKey: ["my-plan"] });
+    return queryClient.invalidateQueries({ queryKey });
+  };
+  const refreshPlanUsage = () => void queryClient.invalidateQueries({ queryKey: ["my-plan"] });
 
   const setLocalDocs = (updater: (prev: DataRoomDocument[]) => DataRoomDocument[]) => {
     queryClient.setQueryData<DataRoomDocument[]>(queryKey, (prev) => updater(prev ?? []));
@@ -105,7 +122,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, folder_id: folderId, name, task_id: taskId, is_public: isPublic }),
       });
-      if (await handleDocumentError(createRes)) return false;
+      if (await handleDocumentError(createRes, undefined, refreshPlanUsage)) return false;
       const { document_id } = await createRes.json();
       const ok = await uploadFile(document_id, file);
       if (!ok) {
@@ -142,7 +159,7 @@ export function useDocuments(companyId: string | null) {
           size_bytes: file.size,
         }),
       });
-      if (await handleDocumentError(urlRes)) return false;
+      if (await handleDocumentError(urlRes, undefined, refreshPlanUsage)) return false;
       const { upload_url, storage_path, max_bytes } = await urlRes.json();
       // El servidor puede tener un tope distinto al por defecto: si ya lo dijo, se respeta.
       if (typeof max_bytes === "number" && max_bytes > 0 && max_bytes !== DEFAULT_MAX_UPLOAD_BYTES) {
@@ -165,7 +182,7 @@ export function useDocuments(companyId: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_id: companyId, document_id: documentId, storage_path }),
       });
-      if (await handleDocumentError(confirmRes)) return false;
+      if (await handleDocumentError(confirmRes, undefined, refreshPlanUsage)) return false;
       toast.success("Documento cargado");
       reload();
       return true;

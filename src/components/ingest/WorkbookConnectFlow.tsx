@@ -1,4 +1,6 @@
 import { validateUploadFile } from "@/lib/uploadValidation";
+import { AiCreditsIndicator } from "@/components/plan/AiCreditsIndicator";
+import { StorageNotice } from "@/components/plan/StorageNotice";
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, UploadCloud } from "lucide-react";
@@ -412,6 +414,8 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
 
       {!busy && state.stage === "pick" && (
         <div className="space-y-4">
+          <AiCreditsIndicator />
+          <StorageNotice />
           <div
             onClick={(e) => {
               // Toda la zona abre el selector; el botón ya lo hace solo.

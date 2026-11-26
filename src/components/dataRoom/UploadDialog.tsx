@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
@@ -16,11 +16,13 @@ type Props = {
   busy?: boolean;
   /** Un miembro sube documentos privados: decidir qué ve el fondo es de quien administra la startup (D57). */
   isOwner?: boolean;
+  /** Aviso de espacio del plan (aparece desde el 80%). */
+  notice?: ReactNode;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
 };
 
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
-export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, onSubmit }: Props) {
+export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, notice, onSubmit }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -67,6 +69,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       submitLabel="Guardar"
       busy={busy}
     >
+      {notice}
       <FormField label="Tarea del Roadmap (opcional)">
         <TaskSelector
           tasks={tasks}

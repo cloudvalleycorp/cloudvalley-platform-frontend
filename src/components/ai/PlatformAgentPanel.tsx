@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AiCreditsIndicator } from "@/components/plan/AiCreditsIndicator";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { InfoRow } from "@/components/InfoRow";
 import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
@@ -1163,6 +1164,7 @@ export function PlatformAgentPanel({
           )}
         </div>
 
+        <AiCreditsIndicator refreshKey={exchanges.length} className="px-6 pt-3 border-t border-border shrink-0" />
         <div className="px-6 py-4 border-t border-border shrink-0 flex items-end gap-2">
           <Textarea
             value={question}

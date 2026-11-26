@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { aiContactSentence, aiMeterModel, creditAudience } from "@/lib/aiCredits";
 import { usePlanUsage } from "@/hooks/usePlanUsage";
 import { TextWithContactLink } from "@/components/plan/AiUsageLine";
@@ -8,8 +9,17 @@ import { UsageMeter } from "@/components/plan/UsageMeter";
  * Muestra lo que queda y avisa al acercarse al tope. Si el servidor no entrega cifras (cargando, error, sin tope
  * configurado, cuenta exenta) no muestra nada: no infiere ni inventa un restante.
  */
-export function AiCreditsIndicator({ className }: { className?: string }) {
-  const { data, role, isOwner } = usePlanUsage();
+export function AiCreditsIndicator({ className, refreshKey }: { className?: string; /** Al cambiar, vuelve a pedir el dato (p. ej. después de cada respuesta del Asistente). */ refreshKey?: number }) {
+  const { data, role, isOwner, refetch } = usePlanUsage();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
   const credits = data?.ai_credits;
   if (!credits || (credits.state !== "ok" && credits.state !== "exhausted")) return null;
   const audience = creditAudience(role, isOwner);
@@ -23,7 +33,7 @@ export function AiCreditsIndicator({ className }: { className?: string }) {
       label="Consultas de IA"
       used={model.used}
       limit={model.limit}
-      summary={summary}
+      summary={<TextWithContactLink text={summary} />}
       note={model.note ? <TextWithContactLink text={credits.state === "ok" ? aiContactSentence(audience) : model.note} /> : undefined}
       className={className}
       data-testid="ai-credits-indicator"

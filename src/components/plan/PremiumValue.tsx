@@ -192,7 +192,7 @@ export function IncludedFeatures({ premium = false, owner = false, storage }: { 
             </div>
             <p className="mt-4 text-sm font-medium text-foreground">{COMPARE_FOOTER.yours}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              <TextWithContactLink text={`${COMPARE_FOOTER.contact} ${PLAN_CONTACT_EMAIL}.`} subject="Más espacio o lectura con IA" />
+              <TextWithContactLink text={`${COMPARE_FOOTER.contact} ${PLAN_CONTACT_EMAIL}.`} subject="Más espacio o lectura de archivos con IA" />
             </p>
           </AccordionContent>
         </AccordionItem>

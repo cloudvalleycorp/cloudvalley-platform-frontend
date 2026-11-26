@@ -17,6 +17,7 @@ import { FolderRow } from "@/components/dataRoom/FolderRow";
 import { FolderNameDialog } from "@/components/dataRoom/FolderNameDialog";
 import { FolderPickerDialog } from "@/components/dataRoom/FolderPickerDialog";
 import { DocumentRow } from "@/components/dataRoom/DocumentRow";
+import { StorageNotice } from "@/components/plan/StorageNotice";
 import { UploadDialog } from "@/components/dataRoom/UploadDialog";
 import { AccessManagementTab } from "@/components/dataRoom/AccessManagementTab";
 import { useAuth } from "@/contexts/AuthContext";
@@ -279,6 +280,7 @@ export default function DataRoom() {
           loadStatus === 401 ? null : <LoadError what="el Data Room" status={loadStatus} onRetry={retryAll} />
         ) : (
           <>
+            <StorageNotice className="mb-4" />
             <div className="flex items-center gap-2 mb-4">
               <Button variant="outline" size="sm" onClick={() => setCreatingFolder(true)} {...readOnly.writeProps}>
                 <FolderPlus size={13} strokeWidth={1.5} className="mr-1.5" /> Nueva carpeta
@@ -428,6 +430,7 @@ export default function DataRoom() {
         tasks={tasks}
         busy={savingUpload}
         isOwner={is_owner}
+        notice={<StorageNotice />}
         onSubmit={async ({ name, file, taskId, isPublic }) => {
           if (currentFolderId === null) return;
           setSavingUpload(true);

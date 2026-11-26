@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { STORAGE_CHECK_FAILED_MESSAGE, storageLimitMessage } from "@/lib/storageLimits";
 import { DEFAULT_MAX_UPLOAD_BYTES, fileTooLargeMessage, uploadCodeMessage } from "@/lib/uploadValidation";
 import { REQUEST_WORKBOOK_UPLOAD_URL, DELETE_WORKBOOK_UPLOAD_URL, CSV_CONTENT_TYPE, EXCEL_CONTENT_TYPE } from "@/lib/sheetsIntegration";
 import { PREMIUM_LOCKED_MESSAGE } from "@/lib/features";
@@ -76,6 +77,10 @@ export type ReadWorkbookErrorCode =
   | "unreadable_file"
   | "file_type_not_allowed"
   | "file_too_large"
+  | "storage_limit_reached"
+  | "documents_limit_reached"
+  | "workbooks_limit_reached"
+  | "storage_check_failed"
   | "invalid_size"
   | "ai_feature_locked"
   | "feature_check_failed"
@@ -167,7 +172,13 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
     signal,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown; max_bytes?: unknown } | null;
+    const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown; max_bytes?: unknown; limit?: unknown } | null;
+    // Límites del plan (409 y 413): mismo texto que el Data Room. El archivo elegido sigue en pantalla para reintentar o cambiarlo.
+    const limitMsg = storageLimitMessage(body);
+    if (limitMsg && (body?.code === "storage_limit_reached" || body?.code === "documents_limit_reached" || body?.code === "workbooks_limit_reached" || body?.code === "file_too_large")) {
+      throw new ReadWorkbookError(body.code, limitMsg, false);
+    }
+    if (body?.code === "storage_check_failed") throw new ReadWorkbookError("storage_check_failed", STORAGE_CHECK_FAILED_MESSAGE, true);
     // Códigos de subida (F-13): tipo no permitido, archivo demasiado grande (con el tope que informa el servidor) y tamaño inválido.
     const code = body?.code;
     if (code === "file_type_not_allowed" || code === "file_too_large" || code === "invalid_size") {

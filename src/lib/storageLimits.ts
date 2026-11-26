@@ -60,3 +60,17 @@ export function storagePlanValues(resp: GetPlanResponse | undefined, effectiveTi
     premium: effectiveTier === "premium" ? value : STORAGE_PLAN_DEPENDENT,
   };
 }
+
+/**
+ * Mensaje de un error de subida por límite del plan, a partir del cuerpo de la respuesta (409 o 413) o null si no es de límites.
+ * `file_too_large` con `limit` es el tope por archivo del plan; sin `limit` lo resuelve `uploadCodeMessage` (tope global).
+ */
+export function storageLimitMessage(body: unknown): string | null {
+  const b = (body ?? {}) as { code?: unknown; limit?: unknown };
+  const byCode = storageCodeMessage(b.code);
+  if (byCode) return byCode;
+  if (b.code === "file_too_large" && typeof b.limit === "number" && b.limit > 0) {
+    return `Este archivo supera el tamaño máximo de tu plan (${formatBytes(b.limit)}). Todo lo que ya cargaste sigue disponible. Puedes elegir un archivo más liviano o escribir a ${PLAN_CONTACT_EMAIL}.`;
+  }
+  return null;
+}
