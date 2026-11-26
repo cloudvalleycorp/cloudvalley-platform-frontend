@@ -1,4 +1,5 @@
 import { HttpError } from "@/lib/loadError";
+import { redirectToLogin } from "@/lib/navigation";
 import { REASON_MAX, REASON_MIN, getManagePlans, postManagePlans, todayIso, type PlanWriteResult } from "@/lib/plans";
 
 // Registro, Turnstile y enlaces del admin en `manage-plans` (solo admin). Contrato real del backend (org/manage-plans/main.py):
@@ -114,6 +115,7 @@ export const SIGNUP_ERRORS: Record<string, string> = {
   link_not_found: "No encontramos ese enlace. Recarga la lista.",
   hmac_unavailable: "No se pudo atar el enlace al correo en este momento. Crea el enlace sin atarlo o prueba más tarde.",
   invalid_request: "Revisa los datos del enlace: vigencia, usos, plan y correo.",
+  public_link_exists: "Ya hay un enlace público activo de este tipo. Revócalo o rótalo para crear otro.",
 };
 
 // ---------------------------------------------------------------------------
@@ -212,6 +214,8 @@ export function buildCreateLinkPayload(f: LinkForm, reason: string, now = new Da
   }
 
   const email = f.email.trim();
+  // Sin plan y sin correo el servidor lo interpreta como el enlace público: ese tiene su propio bloque.
+  if (!f.withPlan && !email) return { error: "Un enlace sin plan y sin correo es el enlace público. Créalo en el bloque Enlace público, o agrega un plan o un correo." };
   if (f.sendEmail && !email) return { error: "Para enviar por correo escribe el correo de la persona." };
   if (email) {
     if (!EMAIL_RE.test(email)) return { error: "El correo no es válido." };
@@ -252,22 +256,27 @@ export const ORIGIN_LABEL: Record<string, string> = {
 /** POST a manage-plans con los mensajes propios del registro (el servidor explica la causa de un rechazo con su código). */
 export async function postSignup(payload: Record<string, unknown>): Promise<PlanWriteResult> {
   const result = await postManagePlans(payload);
+  if (result.status === 401) redirectToLogin(); // sesión vencida: a /login conservando el destino, como en las demás pantallas
   if (!result.ok && result.code && SIGNUP_ERRORS[result.code]) return { ...result, message: SIGNUP_ERRORS[result.code] };
   return result;
 }
 
 // ---------------------------------------------------------------------------
 // Enlace público de registro (uno solo y permanente por tipo, publicado en la landing)
-// HANDOFF de contrato: manage-plans todavía no tiene el modo público de create_signup_link. El cliente manda `public: true` (sin plan, sin correo,
-// sin `max_uses`) y espera `link.public === true` en la lista. Mientras el servidor no lo acepte, rechaza con `invalid_request` y la pantalla lo dice.
+// Contrato real (manage-plans, commit 08d8b4a del backend): `create_signup_link` SIN `plan_grant` y SIN `email` es el enlace público. Sin `max_uses` no
+// tiene tope de usos; `ttl_days` de 1 a 365 (365 por defecto). Si ya hay uno activo del tipo responde 409 `public_link_exists`, salvo `rotate: true`,
+// que en UNA sola transacción crea el nuevo y revoca el anterior. La lista marca `public: true`.
 // ---------------------------------------------------------------------------
 export const PUBLIC_LINK_TTL_DEFAULT = 365;
-export const PUBLIC_LINK_BASE = "https://platform.cloudvalley.vc/r#k=";
+export const PUBLIC_LINK_TTL_MAX = 365;
 export const isPublicLink = (l: AdminLink) => l.public === true;
 export const activePublicLink = (links: AdminLink[], kind: SignupKind) => links.find((l) => isPublicLink(l) && l.kind === kind && l.status === "active") ?? null;
 
-export function buildPublicLinkPayload(kind: SignupKind, ttlDays: string, reason: string): Record<string, unknown> | { error: string } {
-  const ttl = parseIntIn(ttlDays, 1, 3650);
-  if (ttl === null) return { error: "La vigencia es un número entero de días, de 1 a 3.650." };
-  return { action: "create_signup_link", kind, public: true, ttl_days: ttl, reason };
+/** `rotate = true`: una sola llamada atómica (crea el nuevo y revoca el anterior). Nunca se arma con dos llamadas sueltas. */
+export function buildPublicLinkPayload(kind: SignupKind, ttlDays: string, reason: string, rotate = false): Record<string, unknown> | { error: string } {
+  const ttl = parseIntIn(ttlDays, 1, PUBLIC_LINK_TTL_MAX);
+  if (ttl === null) return { error: `La vigencia es un número entero de días, de 1 a ${PUBLIC_LINK_TTL_MAX}.` };
+  const payload: Record<string, unknown> = { action: "create_signup_link", kind, ttl_days: ttl, reason };
+  if (rotate) payload.rotate = true;
+  return payload;
 }

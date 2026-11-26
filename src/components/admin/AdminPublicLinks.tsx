@@ -23,11 +23,12 @@ import {
   type AdminLink,
   type SignupKind,
 } from "@/lib/adminSignup";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { isPayloadError } from "@/lib/platformSettings";
 
 // Enlace público de registro: UNO por tipo, permanente, publicado en el botón de la landing. Se muestra la URL completa una sola vez
-// (al crear o rotar). Los frenos son el interruptor de apertura, el tope diario y Turnstile, no el enlace. HANDOFF de contrato: ver `adminSignup.ts`.
+// (al crear o rotar). Los frenos son el interruptor de apertura, el tope diario y Turnstile, no el enlace. Contrato: ver `adminSignup.ts`.
 
 const ROTATE_NOTICE = "Actualiza el botón de la landing con el enlace nuevo. El anterior ya no sirve.";
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "—");
@@ -79,6 +80,7 @@ export function AdminPublicLinksCard() {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [shown, setShown] = useState<{ url: string; rotated: boolean } | null>(null);
   const [ttl, setTtl] = useState(String(PUBLIC_LINK_TTL_DEFAULT));
+  useUnauthorizedRedirect(errorStatus(q.error));
   const links = q.data?.links ?? [];
   const refresh = () => qc.invalidateQueries({ queryKey: LINKS_KEY });
   const open = (f: Flow) => {
@@ -86,15 +88,12 @@ export function AdminPublicLinksCard() {
     setFlow(f);
   };
 
-  const create = async (kind: SignupKind, reason: string): Promise<{ url: string } | string> => {
-    const payload = buildPublicLinkPayload(kind, ttl, reason);
+  // Crear y rotar son UNA sola llamada: al rotar, el servidor crea el nuevo y revoca el anterior en la misma transacción.
+  const create = async (kind: SignupKind, reason: string, rotate: boolean): Promise<{ url: string } | string> => {
+    const payload = buildPublicLinkPayload(kind, ttl, reason, rotate);
     if (isPayloadError(payload)) return payload.error;
     const r = await postSignup(payload);
-    if (!r.ok) {
-      return r.code === "invalid_request" || r.code === "unknown_fields"
-        ? "El servidor todavía no acepta crear el enlace público. Avisa al equipo de backend."
-        : r.message;
-    }
+    if (!r.ok) return r.message;
     const url = (r.body.link as { url?: unknown } | undefined)?.url;
     return typeof url === "string" ? { url } : "El servidor creó el enlace pero no devolvió la URL. Revócalo y crea otro.";
   };
@@ -130,12 +129,8 @@ export function AdminPublicLinksCard() {
           busyLabel="Guardando…"
           onClose={() => setFlow(null)}
           onSubmit={async (reason) => {
-            const made = await create(flow.kind, reason);
+            const made = await create(flow.kind, reason, flow.mode === "rotate");
             if (typeof made === "string") return made;
-            if (flow.mode === "rotate" && flow.link) {
-              // El nuevo ya existe: se revoca el anterior. Si fallara, quedan dos activos y se avisa (nunca se deja a la landing sin enlace).
-              await postSignup({ action: "revoke_signup_link", link_id: flow.link.link_id, reason });
-            }
             setShown({ url: made.url, rotated: flow.mode === "rotate" });
             setFlow(null);
             await refresh();

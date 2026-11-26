@@ -7,7 +7,8 @@ import { buildCreateLinkPayload, buildPublicLinkPayload, buildSignupSettingsPayl
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: vi.fn() }));
+const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
+vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "a" }, loading: false, isAdmin: true, role: "admin" }) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 
@@ -247,13 +248,13 @@ describe("/admin/plans: enlace público de registro", () => {
     typeReason();
     fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace público" }).at(-1)!);
     expect(((await screen.findByLabelText("Enlace")) as HTMLInputElement).value).toBe("https://platform.cloudvalley.vc/r#k=PUB");
-    expect(posts()[0].body).toEqual({ action: "create_signup_link", kind: "fund", public: true, ttl_days: 365, reason: "Motivo de prueba suficiente" });
+    expect(posts()[0].body).toEqual({ action: "create_signup_link", kind: "fund", ttl_days: 365, reason: "Motivo de prueba suficiente" });
     expect(screen.getByText("Publica este enlace en el botón de la landing.")).toBeInTheDocument();
   });
 
-  it("rota: crea el nuevo, revoca el anterior y avisa que se actualice la landing", async () => {
+  it("rota con UNA sola llamada atómica (rotate: true), muestra la URL una vez y avisa que se actualice la landing", async () => {
     links = [link({ public: true, label: "Landing", uses: 42, link_id: "b".repeat(64) })];
-    post = (b) => (b.action === "create_signup_link" ? json({ link: { url: "https://platform.cloudvalley.vc/r#k=NUEVO" } }, 201) : json({ status: "revoked" }));
+    post = () => json({ link: { url: "https://platform.cloudvalley.vc/r#k=NUEVO" } }, 201);
     wrap();
     const panel = await screen.findByTestId("public-link-startup");
     expect(await within(panel).findByText(/42 usos acumulados/)).toBeInTheDocument();
@@ -261,19 +262,47 @@ describe("/admin/plans: enlace público de registro", () => {
     typeReason();
     fireEvent.click(screen.getByRole("button", { name: "Rotar enlace" }));
     expect(((await screen.findByLabelText("Enlace")) as HTMLInputElement).value).toContain("#k=NUEVO");
-    expect(posts().map((c) => c.body?.action)).toEqual(["create_signup_link", "revoke_signup_link"]);
-    expect(posts()[1].body).toMatchObject({ link_id: "b".repeat(64) });
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0].body).toEqual({ action: "create_signup_link", kind: "startup", ttl_days: 365, reason: "Motivo de prueba suficiente", rotate: true });
     expect(screen.getByText(/Actualiza el botón de la landing con el enlace nuevo/, { selector: "[role=status]" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByDisplayValue(/NUEVO/)).toBeNull());
   });
 
-  it("si el servidor todavía no acepta el modo público lo dice, sin éxito falso", async () => {
-    post = () => json({ error: "x", code: "invalid_request" }, 400);
+  it("si la rotación falla no muestra URL ni el aviso de éxito, y no hace ninguna otra llamada", async () => {
+    links = [link({ public: true, link_id: "b".repeat(64) })];
+    post = () => json({ error: "x", code: "temporarily_unavailable" }, 503);
+    wrap();
+    const panel = await screen.findByTestId("public-link-startup");
+    fireEvent.click(await within(panel).findByRole("button", { name: "Rotar el enlace público de startups" }));
+    typeReason();
+    fireEvent.click(screen.getByRole("button", { name: "Rotar enlace" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Enlace")).toBeNull();
+    expect(screen.queryByText(/El anterior ya no sirve/, { selector: "[role=status]" })).toBeNull();
+    expect(posts()).toHaveLength(1);
+    // el enlace actual sigue en la lista, y se puede reintentar
+    expect(within(panel).getByText(/usos? acumulados?/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rotar enlace" })).toBeEnabled();
+  });
+
+  it("crear cuando ya hay uno activo explica la causa; una sesión vencida lleva a /login", async () => {
+    post = () => json({ error: "x", code: "public_link_exists" }, 409);
     wrap();
     const panel = await screen.findByTestId("public-link-startup");
     fireEvent.click(await within(panel).findByRole("button", { name: "Crear enlace público" }));
     typeReason();
     fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace público" }).at(-1)!);
-    expect(await screen.findByRole("alert")).toHaveTextContent("todavía no acepta");
-    expect(buildPublicLinkPayload("startup", "0", "x")).toHaveProperty("error");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya hay un enlace público activo");
+    post = () => json({ error: "No autenticado" }, 401);
+    fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace público" }).at(-1)!);
+    await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalled());
+  });
+
+  it("el formulario genérico no crea un enlace público por accidente (sin plan ni correo)", () => {
+    expect(buildCreateLinkPayload({ ...emptyLinkForm(), withPlan: false, email: "" }, "motivo largo ok")).toHaveProperty("error");
+    expect(buildCreateLinkPayload({ ...emptyLinkForm(), withPlan: false, email: "a@b.co" }, "motivo largo ok")).toMatchObject({ email: "a@b.co" });
+    expect(buildPublicLinkPayload("fund", "30", "x", true)).toEqual({ action: "create_signup_link", kind: "fund", ttl_days: 30, reason: "x", rotate: true });
+    expect(buildPublicLinkPayload("fund", "366", "x")).toHaveProperty("error");
   });
 });

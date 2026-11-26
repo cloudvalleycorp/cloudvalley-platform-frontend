@@ -26,6 +26,7 @@ import {
   type LinkForm,
   type SignupKind,
 } from "@/lib/adminSignup";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { isPayloadError } from "@/lib/platformSettings";
 import { formatPlanDate } from "@/lib/plans";
@@ -47,6 +48,7 @@ export function AdminSignupLinksCard() {
   const [created, setCreated] = useState<{ url: string | null; sent: boolean | null; link: AdminLink } | null>(null);
   const [revoking, setRevoking] = useState<AdminLink | null>(null);
   const [resending, setResending] = useState<AdminLink | null>(null);
+  useUnauthorizedRedirect(errorStatus(q.error));
   // Los enlaces públicos permanentes tienen su propio bloque.
   const links = (q.data?.links ?? []).filter((l) => !l.public);
   const refresh = () => qc.invalidateQueries({ queryKey: LINKS_KEY });
