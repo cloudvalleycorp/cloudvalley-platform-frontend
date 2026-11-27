@@ -77,7 +77,7 @@ export type AdminLink = {
   attention: string | null;
   /** HANDOFF backend: el enlace público permanente (uno por tipo) todavía no existe en manage-plans. Cuando exista, se espera `public: true`. */
   public?: boolean;
-  redeemed_by?: { email: string | null; company_id: string | null; fund_id: string | null; consumed: boolean }[];
+  redeemed_by?: { email: string | null; company_id: string | null; fund_id: string | null; consumed: boolean; discarded?: boolean }[];
 };
 
 export async function fetchAdminLinks(): Promise<{ links: AdminLink[]; hasMore: boolean }> {

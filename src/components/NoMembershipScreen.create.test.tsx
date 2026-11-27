@@ -232,13 +232,14 @@ describe("Crear mi startup / fondo: errores del contrato real y fecha del servid
     expect(refreshSession).not.toHaveBeenCalled();
   });
 
-  it("409 plan_grant_unavailable: avisa que el enlace con el plan ya no está disponible", async () => {
+  it("409 plan_grant_unavailable: ofrece crear con Basic tras confirmar", async () => {
     auth.v = { ...auth.v, can_create: "startup" };
     create = () => json({ error: "x", code: "plan_grant_unavailable" }, 409);
     renderIt("user");
     const dialog = await fill("Crear mi startup", "Nombre de la startup", "Maritos");
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("El enlace con tu plan ya no está disponible. Escribe a team@cloudvalley.vc.");
+    expect(await within(dialog).findByRole("button", { name: "Crear con Basic" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("se descarta el plan acordado");
   });
 
   it("fondo con nombre repetido (409 fund_name_taken) vuelve al nombre", async () => {

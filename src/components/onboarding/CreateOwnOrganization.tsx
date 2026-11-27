@@ -31,6 +31,11 @@ export function confirmationText(kind: CreateOwnKind, name: string): string {
     : `Vas a crear el fondo ${n}. Quedará pendiente de plan hasta que el equipo de CloudValley lo active, y hasta entonces no podrás invitar ni conectar startups. Una cuenta tiene un solo fondo, así que no podrás crear otro con ella. ¿Confirmas?`;
 }
 
+/** Confirmación de la salida con Basic: dice qué se descarta antes de hacerlo. */
+export function fallbackBasicText(name: string): string {
+  return `El plan acordado ya no está disponible. Si continúas, creamos la startup ${name.trim()} con el plan Basic y se descarta el plan acordado; no podrás recuperarlo desde aquí. Si quieres conservarlo, escribe a team@cloudvalley.vc antes de continuar.`;
+}
+
 export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
   const kind = useCanCreateOwn(role);
   const { refreshSession, company_id, fund_id } = useAuth();
@@ -42,6 +47,8 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
   const [error, setError] = useState<string | null>(null);
   // H-17: un reintento tras un alta que ya tuvo éxito responde 403 self_signup_disabled. Se refresca la sesión y, si ya trae la organización, se sigue.
   const [recovering, setRecovering] = useState(false);
+  // 409 plan_grant_unavailable recibido: la confirmación pasa a ofrecer Basic. Solo entonces viaja `fallback_basic`.
+  const [grantUnavailable, setGrantUnavailable] = useState(false);
   const inflight = useRef(false); // guarda síncrona contra el doble clic
   const hasOrg = !!(role === "investor" ? fund_id : company_id);
 
@@ -70,6 +77,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
     if (!o) {
       setPhase("name");
       setError(null);
+      setGrantUnavailable(false);
     }
   };
 
@@ -79,7 +87,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await createOwnOrganization(kind, trimmed);
+      const res = await createOwnOrganization(kind, trimmed, { fallbackBasic: grantUnavailable });
       if (res.status === 401) {
         redirectToLogin();
         return;
@@ -91,6 +99,10 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
           setRecovering(true);
           return;
         }
+      }
+      if (kind === "startup" && res.code === "plan_grant_unavailable" && !grantUnavailable) {
+        setGrantUnavailable(true);
+        return;
       }
       if (!res.ok) {
         setError(res.message);
@@ -105,7 +117,13 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
         return;
       }
       setOpen(false);
-      toast.success(kind === "startup" ? "Creamos tu startup. Empieza con el plan Basic." : `Creamos tu ${w.noun}.`);
+      toast.success(
+        res.planGrantDiscarded
+          ? "Creamos tu startup con el plan Basic. El plan acordado se descartó."
+          : kind === "startup"
+            ? "Creamos tu startup. Empieza con el plan Basic."
+            : `Creamos tu ${w.noun}.`,
+      );
       navigate("/onboarding", { replace: true });
     } finally {
       inflight.current = false;
@@ -122,7 +140,13 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
         open={open}
         onOpenChange={close}
         title={phase === "name" ? label : "Confirma antes de crear"}
-        description={phase === "name" ? `Solo te pedimos el nombre ${w.ofThe} ${w.noun}. El resto lo completas después.` : confirmationText(kind, trimmed)}
+        description={
+          phase === "name"
+            ? `Solo te pedimos el nombre ${w.ofThe} ${w.noun}. El resto lo completas después.`
+            : grantUnavailable
+              ? fallbackBasicText(trimmed)
+              : confirmationText(kind, trimmed)
+        }
         busy={busy}
         footer={
           <>
@@ -139,7 +163,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
               disabled={busy || (phase === "name" && !!nameError)}
               onClick={() => (phase === "name" ? (setError(null), setPhase("confirm")) : void create())}
             >
-              {phase === "name" ? "Revisar y confirmar" : busy ? "Creando…" : `Crear ${w.noun}`}
+              {phase === "name" ? "Revisar y confirmar" : busy ? "Creando…" : grantUnavailable ? "Crear con Basic" : `Crear ${w.noun}`}
             </Button>
           </>
         }
