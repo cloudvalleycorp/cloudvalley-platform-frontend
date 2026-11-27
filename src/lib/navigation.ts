@@ -65,6 +65,26 @@ const ADMIN_PREFIXES = ["/admin"];
 const INVESTOR_PREFIXES = ["/overview", "/portfolio", "/companies", "/tasks", "/requisitos", "/analiticas"];
 const FOUNDER_PREFIXES = ["/dashboard", "/roadmap", "/metrics", "/growth-tracker", "/reporting", "/data-room", "/plan"];
 
+/**
+ * Forma comparable de una ruta: React Router coincide sin distinguir mayúsculas, decodifica el path y el navegador resuelve
+ * los segmentos "." y "..", así que se compara en minúsculas, decodificada y sin esos segmentos ni barras repetidas.
+ */
+function normalizePathname(pathname: string): string {
+  let p = pathname;
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    // Un escape inválido no se puede normalizar: se compara tal cual (en minúsculas).
+  }
+  const out: string[] = [];
+  for (const seg of p.toLowerCase().split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") out.pop();
+    else out.push(seg);
+  }
+  return `/${out.join("/")}`;
+}
+
 function underPrefix(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
@@ -74,7 +94,7 @@ function underPrefix(pathname: string, prefixes: readonly string[]): boolean {
  * sirven para todos. La autorización real sigue en el servidor: esto solo evita aterrizar en "rol equivocado".
  */
 export function pathAllowedForRole(path: string, role: AppRole): boolean {
-  const pathname = path.split(/[?#]/, 1)[0];
+  const pathname = normalizePathname(path.split(/[?#]/, 1)[0]);
   if (underPrefix(pathname, ADMIN_PREFIXES)) return role === "admin";
   if (underPrefix(pathname, INVESTOR_PREFIXES)) return role === "investor";
   if (underPrefix(pathname, FOUNDER_PREFIXES)) return role === "user";

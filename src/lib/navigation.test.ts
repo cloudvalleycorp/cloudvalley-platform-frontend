@@ -58,3 +58,16 @@ describe("destino por rol", () => {
     expect(pathAllowedForRole("/conexiones", "investor")).toBe(true);
   });
 });
+
+describe("destino por rol: normalización (H-09)", () => {
+  it("mayúsculas, segmentos '.', '..', barras repetidas y escapes no esquivan el filtro", () => {
+    for (const p of ["/ADMIN/users", "/Admin", "/./admin/users", "/data-room/../admin", "/admin/", "/%61dmin/users", "/x/../ADMIN"]) {
+      expect(pathAllowedForRole(p, "user")).toBe(false);
+      expect(pathAllowedForRole(p, "investor")).toBe(false);
+    }
+    expect(pathAllowedForRole("/ADMIN/users", "admin")).toBe(true);
+    expect(pathAllowedForRole("/OVERVIEW", "user")).toBe(false);
+    expect(pathAllowedForRole("/Data-Room?doc=1", "investor")).toBe(false);
+    expect(pathAllowedForRole("/Data-Room", "user")).toBe(true);
+  });
+});
