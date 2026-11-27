@@ -13,8 +13,13 @@ import { setPlanAccess } from "@/lib/readOnly";
 /** Días de aviso previo al fin de la prueba. */
 export const TRIAL_NOTICE_DAYS = 3;
 
-export const READ_ONLY_OWNER_TEXT =
-  "Tu prueba terminó. Puedes seguir viendo y descargando todo lo que cargaste. Para volver a cargar datos, pide un plan al equipo de CloudValley o conéctate con un fondo.";
+const READ_ONLY_OWNER_EXIT =
+  "Puedes seguir viendo y descargando todo lo que cargaste. Para volver a cargar datos, pide un plan al equipo de CloudValley o conéctate con un fondo.";
+export const READ_ONLY_OWNER_TEXT = `Tu startup está en modo de solo lectura. ${READ_ONLY_OWNER_EXIT}`;
+export const READ_ONLY_EXPIRED_OWNER_TEXT = `Tu plan venció. ${READ_ONLY_OWNER_EXIT}`;
+
+/** El motivo lo dice el servidor (`read_only_reason`): solo `plan_expired` habla de vencimiento. */
+export const readOnlyOwnerText = (reason: string | null) => (reason === "plan_expired" ? READ_ONLY_EXPIRED_OWNER_TEXT : READ_ONLY_OWNER_TEXT);
 export const READ_ONLY_MEMBER_TEXT = "Pídele al dueño de tu startup que hable con el equipo de CloudValley o que la conecte con un fondo.";
 
 /** "Tu prueba termina el {fecha} (UTC)." cuando la prueba (Basic sin pagador) vence en 3 días o menos y no hay Basic por conexión. */
@@ -51,7 +56,7 @@ export function PlanAccessBanner() {
   if (ro.readOnly) {
     return (
       <div role="status" className="shrink-0 mx-4 sm:mx-8 mt-4 rounded-lg border border-border bg-muted/40 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="read-only-banner">
-        <p className="text-sm text-foreground max-w-prose">{is_owner ? READ_ONLY_OWNER_TEXT : READ_ONLY_MEMBER_TEXT}</p>
+        <p className="text-sm text-foreground max-w-prose">{is_owner ? readOnlyOwnerText(ro.reason) : READ_ONLY_MEMBER_TEXT}</p>
         {is_owner && (
           <div className="flex flex-wrap gap-2 shrink-0">
             <Button asChild size="sm" className="min-h-11">

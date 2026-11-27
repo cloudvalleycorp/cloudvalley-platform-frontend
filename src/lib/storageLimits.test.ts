@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STORAGE_FULL_MESSAGE, STORAGE_PLAN_DEPENDENT, storageCodeMessage, storageLimitMessage, storageModel, storagePlanValues } from "@/lib/storageLimits";
+import { STORAGE_EXHAUSTED_NOTE, STORAGE_FULL_MESSAGE, STORAGE_PLAN_DEPENDENT, storageCodeMessage, storageLimitMessage, storageModel, storagePlanValues } from "@/lib/storageLimits";
 import { ReadWorkbookError, uploadWorkbookFile } from "@/lib/workbookIngest";
 
 const GB = 1024 ** 3;
@@ -16,7 +16,8 @@ describe("Espacio para documentos: modelo", () => {
     const base = (bytes: number) => storageModel({ limits: { storage_bytes_max: GB }, usage: { bytes } })!;
     expect(base(0.25 * GB)).toMatchObject({ level: "normal", summary: "Estás usando 256,0 MB de 1,0 GB de espacio para tus documentos.", note: null });
     expect(base(0.85 * GB)).toMatchObject({ level: "near", note: "Puedes seguir subiendo." });
-    expect(base(GB)).toMatchObject({ level: "exhausted", note: STORAGE_FULL_MESSAGE });
+    expect(base(GB)).toMatchObject({ level: "exhausted", note: STORAGE_EXHAUSTED_NOTE });
+    expect(STORAGE_EXHAUSTED_NOTE).toBe("Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.");
   });
   it("falla de verificación: desconocido, sin cifras", () => {
     expect(storageModel({ storage_state: "check_failed", limits: null, usage: null })).toMatchObject({ level: "unknown", used: null });

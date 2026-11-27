@@ -22,6 +22,7 @@ import {
   setFundCohortArchived,
   useFundCohortsQuery,
   type FundCohort,
+  COHORT_NAME_MAX,
 } from "@/lib/fundCohorts";
 
 // Administración de la lista de cohortes del fondo (crear, renombrar, archivar, eliminar solo sin uso; hasta 50, nombres únicos).
@@ -107,7 +108,7 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
                 <Input
                   id="cohort-new"
                   value={newName}
-                  maxLength={80}
+                  maxLength={COHORT_NAME_MAX}
                   disabled={atLimit}
                   onChange={(e) => setNewName(e.target.value)}
                   onKeyDown={(e) => {
@@ -147,7 +148,7 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
                       <Input
                         id={`cohort-edit-${c.id}`}
                         value={editing.name}
-                        maxLength={80}
+                        maxLength={COHORT_NAME_MAX}
                         onChange={(e) => setEditing({ id: c.id, name: e.target.value })}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {

@@ -25,6 +25,8 @@ import { ComplianceStatusPill } from "@/components/investor/ComplianceStatusPill
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { useMetricRequirementCoverage } from "@/hooks/useMetricRequirementCoverage";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
+import { LoadError } from "@/components/LoadError";
+import { useUrlPatch } from "@/hooks/useUrlState";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import {
   formatRequirementValue,
@@ -98,7 +100,7 @@ export default function InvestorPortfolio() {
   const companies: PortfolioCompany[] =
     portfolio_companies.length > 0
       ? portfolio_companies.map((c) => ({ id: c.company_id, name: c.name, logo_url: c.logo_url }))
-      : portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "—", logo_url: null }));
+      : portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato", logo_url: null }));
 
   return <InvestorPortfolioContent companies={companies} />;
 }
@@ -125,6 +127,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
   const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
+  const patchUrl = useUrlPatch();
 
   return (
     <AppLayout>
@@ -149,20 +152,23 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
           }
         />
 
+        {cohort.loadError && (
+          <LoadError what="el filtro de cohortes" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
+        )}
         {companies.length === 0 ? (
           <EmptyState
             icon={Building2}
             title="Tu fondo todavía no tiene startups conectadas."
             description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer acá."
           />
-        ) : mandatory.length === 0 ? (
-          <PortfolioWithoutRequirements companies={filteredCompanies} />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="Ninguna startup de este segmento."
-            description="Elegí otro segmento o volvé a Todos los segmentos."
+            title="Ninguna startup coincide con estos filtros."
+            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
           />
+        ) : mandatory.length === 0 ? (
+          <PortfolioWithoutRequirements companies={filteredCompanies} />
         ) : mode === "list" ? (
           <PortfolioCatalogView
             companies={filteredCompanies}
@@ -530,7 +536,7 @@ function PortfolioCompareView({
                 title={metric.name}
                 action={
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {cov ? `${cov.ok_count}/${cov.target_count} al día` : "—"}
+                    {cov ? `${cov.ok_count}/${cov.target_count} al día` : "Sin dato"}
                     {" · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
                     {compareMode === "average" && average !== undefined && ` · promedio ${formatRequirementValue(average, metric)}`}

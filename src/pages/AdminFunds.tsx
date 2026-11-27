@@ -423,7 +423,7 @@ export default function AdminFunds() {
                     return (
                       <div className="text-xs">
                         <span className="block text-foreground font-medium">
-                          {plan.plan ? PLAN_LABELS[plan.plan] : "—"} · {capText(plan)}
+                          {plan.plan ? PLAN_LABELS[plan.plan] : "Sin dato"} · {capText(plan)}
                         </span>
                         <span className="block text-muted-foreground">
                           {reservedText(plan)}
@@ -459,7 +459,7 @@ export default function AdminFunds() {
                   header: "Creado",
                   cell: (f) => (
                     <span className="text-xs text-muted-foreground">
-                      {f.created_at ? new Date(f.created_at).toLocaleDateString("es-AR") : "—"}
+                      {f.created_at ? new Date(f.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                     </span>
                   ),
                 },

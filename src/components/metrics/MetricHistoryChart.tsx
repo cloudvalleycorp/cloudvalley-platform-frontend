@@ -140,7 +140,7 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
                 }}
                 formatter={(v: unknown) =>
                   v === null || v === undefined
-                    ? ["—", metric.name]
+                    ? ["Sin dato", metric.name]
                     : [formatValue(Number(v)), mode === "change" ? "% cambio" : metric.name]
                 }
               />

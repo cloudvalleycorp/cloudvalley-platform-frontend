@@ -41,7 +41,7 @@ export default function Settings() {
         {/* Perfil (antes era la pantalla /account aparte — mockup aprobado
             la fusiona acá, un solo shell de Configuración) */}
         <AnchorBlock id="perfil" label="Perfil">
-          <ProfileSection />
+          {(copyLink) => <ProfileSection headerAction={copyLink} />}
         </AnchorBlock>
 
         {/* Mi organización + Miembros */}
@@ -59,7 +59,7 @@ export default function Settings() {
             startup se gestiona en /conexiones, no acá. */}
         {role === "user" && is_owner && (
           <AnchorBlock id="integraciones" label="Integraciones">
-            <IntegrationsSection />
+            {(copyLink) => <IntegrationsSection headerAction={copyLink} />}
           </AnchorBlock>
         )}
       </div>

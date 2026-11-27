@@ -68,11 +68,11 @@ describe("Espacio para documentos: medidor y aviso del Data Room", () => {
     render(<StorageNotice />);
     expect(screen.getByTestId("storage-meter")).toHaveTextContent("Puedes seguir subiendo.");
   });
-  it("al 100% da el mensaje con salida", () => {
+  it("al 100% dice que llegó al espacio del plan, sin hablar de una subida", () => {
     usage.data = plan(1024 ** 3);
     render(<StorageNotice />);
     const el = screen.getByTestId("storage-meter");
-    expect(el).toHaveTextContent("Esta subida supera el espacio de tu plan. Todo lo que ya cargaste sigue disponible. Puedes borrar archivos propios o escribir a team@cloudvalley.vc.");
-    expect(within(el).getByRole("link", { name: "team@cloudvalley.vc" })).toBeInTheDocument();
+    expect(el).toHaveTextContent("Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.");
+    expect(el).not.toHaveTextContent("Esta subida supera");
   });
 });

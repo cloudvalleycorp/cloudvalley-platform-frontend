@@ -58,7 +58,7 @@ export default function InvestorDataRoom() {
     );
   }
 
-  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "—" }));
+  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
   return <InvestorDataRoomContent companies={companies} />;
 }
 

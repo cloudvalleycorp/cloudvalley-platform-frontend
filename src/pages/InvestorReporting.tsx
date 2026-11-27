@@ -48,7 +48,7 @@ export default function InvestorReporting() {
     );
   }
 
-  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "—" }));
+  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
   return <InvestorReportingContent companies={companies} />;
 }
 
@@ -106,7 +106,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
                   <div className="flex items-center gap-3 shrink-0">
                     <ReportingStatusPill status={row?.status ?? "missing_data"} />
                     <span className="text-xs text-muted-foreground w-16 text-right tabular-nums">
-                      {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "—"}
+                      {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "Sin dato"}
                     </span>
                   </div>
                 </div>

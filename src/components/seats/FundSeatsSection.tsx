@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ const MEMBER_NOTE = "Solo el dueño del fondo asigna y libera seats.";
 
 type Target = { startup: SeatStartup; kind: "assign" | "release" };
 
-export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
+export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; headerAction?: ReactNode }) {
   const qc = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: ["fund-seats", "list"],
@@ -91,9 +92,12 @@ export function FundSeatsSection({ isOwner }: { isOwner: boolean }) {
   return (
     <section aria-labelledby="fund-seats-title" className="space-y-3">
       <div>
-        <h3 id="fund-seats-title" className="text-xs font-medium text-foreground uppercase tracking-wide">
-          Seats Premium
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="fund-seats-title" className="text-xs font-medium text-foreground uppercase tracking-wide">
+            Seats Premium
+          </h3>
+          {headerAction}
+        </div>
         <p className="text-sm text-muted-foreground mt-1">
           Un seat da el plan Premium a una startup conectada a tu fondo, dentro del cupo que carga el equipo de CloudValley.
           {minMonths ? ` Una vez asignado, solo puedes liberarlo cuando termina el período mínimo de ${minMonths} ${minMonths === 1 ? "mes" : "meses"}.` : ""}

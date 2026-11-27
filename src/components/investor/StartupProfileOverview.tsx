@@ -36,7 +36,7 @@ function ExternalLinkText({ href, label }: { href: string; label: string }) {
 
 /**
  * Pestaña Overview de la ficha de una startup para el fondo (F.1, D96): quién es y qué compartió, con lo que
- * `get-company-profile` ya devuelve. Los campos vacíos se omiten (no se muestran como "—"); sin plan, pagador ni notas internas.
+ * `get-company-profile` ya devuelve. Los campos vacíos se omiten (no se muestran como "Sin dato"); sin plan, pagador ni notas internas.
  * Nunca se rotula como "demo".
  */
 export function StartupProfileOverview({

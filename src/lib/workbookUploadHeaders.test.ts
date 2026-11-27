@@ -47,7 +47,7 @@ describe("subida de planillas: upload_headers, 412, CORS y 429", () => {
       .mockResolvedValueOnce(json({ upload_id: "u2", upload_url: "https://b" }, 200))
       .mockResolvedValueOnce(new Response("", { status: 412 }));
     const err = (await uploadWorkbookFile("c1", xlsx()).catch((e) => e)) as ReadWorkbookError;
-    expect(err.message).toBe("No se pudo subir el archivo. Probá de nuevo.");
+    expect(err.message).toBe("No se pudo subir el archivo. Prueba de nuevo.");
     expect(spy).toHaveBeenCalledTimes(4);
   });
 

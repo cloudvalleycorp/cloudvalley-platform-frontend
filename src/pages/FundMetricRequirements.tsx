@@ -122,7 +122,7 @@ export default function FundMetricRequirements() {
     );
   }
 
-  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "—" }));
+  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
   return <FundMetricRequirementsContent companies={companies} />;
 }
 

@@ -117,7 +117,7 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
       },
     },
     { header: "Categoría", cell: (m) => <span className="text-muted-foreground">{categoryLabel(m.category)}</span> },
-    { header: "Unidad", cell: (m) => <span className="text-muted-foreground">{m.unit || "—"}</span> },
+    { header: "Unidad", cell: (m) => <span className="text-muted-foreground">{m.unit || "Sin dato"}</span> },
   ];
 
   // Tarjetas para pantallas chicas: nombre y estado, objetivo de 44 px.

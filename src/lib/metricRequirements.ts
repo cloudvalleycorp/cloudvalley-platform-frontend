@@ -231,7 +231,7 @@ export function formatRequirementValue(
   value: number | null,
   requirement: Pick<MetricRequirement, "value_type" | "unit">
 ): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "Sin dato";
   if (requirement.value_type === "money") return `$${value.toLocaleString()}`;
   if (requirement.value_type === "percentage") return `${value.toFixed(1)}%`;
   if (requirement.value_type === "count") return value.toLocaleString();

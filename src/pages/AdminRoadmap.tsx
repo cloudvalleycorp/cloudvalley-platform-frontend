@@ -322,14 +322,14 @@ export default function AdminRoadmap() {
                   { header: "Título", cell: (t: CatalogTask) => <span className="font-medium">{t.title}</span> },
                   {
                     header: "Pilar",
-                    cell: (t: CatalogTask) => pillars.find((p) => p.id === t.pillar_id)?.name ?? "—",
+                    cell: (t: CatalogTask) => pillars.find((p) => p.id === t.pillar_id)?.name ?? "Sin dato",
                   },
                   { header: "Criticidad", cell: (t: CatalogTask) => CRITICALITY_LABELS[t.criticality] },
                   {
                     header: "Evidencia",
                     cell: (t: CatalogTask) => (
                       <span className="text-xs text-muted-foreground">
-                        {[t.requires_doc && "Documento", t.requires_report && "Reporte"].filter(Boolean).join(" o ") || "—"}
+                        {[t.requires_doc && "Documento", t.requires_report && "Reporte"].filter(Boolean).join(" o ") || "Sin dato"}
                       </span>
                     ),
                   },

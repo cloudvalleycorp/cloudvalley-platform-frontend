@@ -34,7 +34,7 @@ export function PortfolioMetricBarChart({ requirement, rows }: { requirement: Me
               fontSize: 12,
             }}
             formatter={(_: unknown, __: string, item: { payload?: Row & { label: string } }) => [
-              item?.payload?.label ?? "—",
+              item?.payload?.label ?? "Sin dato",
               requirement.name,
             ]}
           />

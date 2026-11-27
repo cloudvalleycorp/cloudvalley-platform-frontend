@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/FormField";
-import { FUND_COHORTS_KEY, activeCohorts, cohortNameError, createFundCohort, type FundCohort } from "@/lib/fundCohorts";
+import { COHORT_NAME_MAX, FUND_COHORTS_KEY, activeCohorts, cohortNameError, createFundCohort, type FundCohort } from "@/lib/fundCohorts";
 
 // Desplegable de cohortes ACTIVAS del fondo con "Sin cohorte" y, si `allowCreate`, "Crear cohorte" en línea.
 // Los nombres son texto de un tercero: se pintan siempre como texto de React.
@@ -92,7 +92,7 @@ export function CohortPicker({
             <Input
               id={`${id}-new`}
               value={name}
-              maxLength={80}
+              maxLength={COHORT_NAME_MAX}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {

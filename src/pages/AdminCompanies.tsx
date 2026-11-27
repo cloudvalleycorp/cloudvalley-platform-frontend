@@ -373,7 +373,7 @@ export default function AdminCompanies() {
                   header: "Creada",
                   cell: (c) => (
                     <span className="text-xs text-muted-foreground">
-                      {c.created_at ? new Date(c.created_at).toLocaleDateString("es-AR") : "—"}
+                      {c.created_at ? new Date(c.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                     </span>
                   ),
                 },

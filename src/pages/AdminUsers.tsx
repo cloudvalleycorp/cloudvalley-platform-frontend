@@ -446,7 +446,7 @@ export default function AdminUsers() {
                 header: "Nombre",
                 cell: (u) => (
                   <span className="font-medium inline-flex items-center gap-1.5">
-                    {u.full_name ?? "—"}
+                    {u.full_name ?? "Sin dato"}
                     {isDemoUser(u) && (
                       <span className="text-[0.6875rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-teal-subtle text-teal-dark">
                         Demo
@@ -461,7 +461,7 @@ export default function AdminUsers() {
                 header: "Startup / Fondo",
                 cell: (u) => (
                   <span className="text-muted-foreground">
-                    {u.role === "investor" ? (u.fund_name ?? "—") : (u.company_name ?? "—")}
+                    {u.role === "investor" ? (u.fund_name ?? "Sin dato") : (u.company_name ?? "Sin dato")}
                   </span>
                 ),
               },
@@ -470,7 +470,7 @@ export default function AdminUsers() {
                 header: "Se unió",
                 cell: (u) => (
                   <span className="text-xs text-muted-foreground">
-                    {u.created_at ? new Date(u.created_at).toLocaleDateString("es-AR") : "—"}
+                    {u.created_at ? new Date(u.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                   </span>
                 ),
               },

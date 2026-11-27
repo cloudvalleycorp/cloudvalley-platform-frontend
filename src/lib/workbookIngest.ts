@@ -208,7 +208,7 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
       if ((err as { name?: string })?.name === "AbortError") throw err;
       // Error de red: lo más probable es que el navegador bloqueara la preflight CORS contra el bucket.
       console.warn("La subida al almacenamiento falló antes de recibir respuesta (posible bloqueo CORS del bucket)", err);
-      throw new ReadWorkbookError("network", "No se pudo subir el archivo. Probá de nuevo.", true);
+      throw new ReadWorkbookError("network", "No se pudo subir el archivo. Prueba de nuevo.", true);
     }
   };
   let target = await getTarget();
@@ -218,7 +218,7 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
     target = await getTarget();
     putRes = await put(target);
   }
-  if (!putRes.ok) throw new ReadWorkbookError("network", "No se pudo subir el archivo. Probá de nuevo.", true);
+  if (!putRes.ok) throw new ReadWorkbookError("network", "No se pudo subir el archivo. Prueba de nuevo.", true);
   return target.upload_id;
 }
 

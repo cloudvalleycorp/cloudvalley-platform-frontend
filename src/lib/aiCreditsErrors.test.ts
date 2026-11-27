@@ -60,7 +60,7 @@ describe("Planillas: créditos de IA", () => {
     expect(member.message).toContain("Lo gestiona el dueño de la startup.");
     expect(member.message).not.toContain("team@cloudvalley.vc");
     const admin = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "admin").catch((e) => e)) as WorkbookApiError;
-    expect(admin.message).toContain("Planes y datos");
+    expect(admin.message).toContain("Planes y cobros");
     const owner = (await analyzeWorkbook({ company_id: "c1" } as never, undefined, "owner").catch((e) => e)) as WorkbookApiError;
     expect(owner.message).toContain("team@cloudvalley.vc");
     // Sin rol conocido no se promete la salida del dueño.

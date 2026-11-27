@@ -170,7 +170,7 @@ export default function AdminStartup() {
                         {financialStatus === "reportado" && <span className="text-success-dark">Reportado</span>}
                         {financialStatus === "con_errores" && <span className="text-destructive-dark">Con errores</span>}
                         {financialStatus === "pendiente" && <span className="text-muted-foreground">Pendiente</span>}
-                        {!financialStatus && <span className="text-muted-foreground">—</span>}
+                        {!financialStatus && <span className="text-muted-foreground">Sin dato</span>}
                       </p>
                     </div>
                   </div>

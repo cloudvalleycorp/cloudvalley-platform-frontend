@@ -194,7 +194,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   useGlobalSearchShortcut(role === "investor" || role === "user" || role === "admin" ? setSearchOpen : () => {});
   const searchCompanies = (portfolio_company_ids ?? []).map((id, i) => ({
     id,
-    name: portfolio_company_names?.[i] ?? "—",
+    name: portfolio_company_names?.[i] ?? "Sin dato",
   }));
 
   useEffect(() => {

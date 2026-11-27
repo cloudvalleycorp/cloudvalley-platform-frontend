@@ -1,3 +1,4 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COHORT_NONE, type FundCohort } from "@/lib/fundCohorts";
 
 // Filtro por "Cohorte del fondo". Oculto mientras el fondo no tenga cohortes (mismo criterio que SegmentFilterSelect).
@@ -15,19 +16,19 @@ export function CohortFilterSelect({
 }) {
   if (cohorts.length === 0) return null;
   return (
-    <select
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
-      aria-label="Filtrar por cohorte del fondo"
-      className={className ?? "h-11 w-full sm:w-56 rounded-md border border-border bg-background px-3 text-sm"}
-    >
-      <option value="">Todas las cohortes</option>
-      <option value={COHORT_NONE}>Sin cohorte</option>
-      {cohorts.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.archived ? `${c.name} (archivada)` : c.name}
-        </option>
-      ))}
-    </select>
+    <Select value={value ?? "all"} onValueChange={(v) => onChange(v === "all" ? undefined : v)}>
+      <SelectTrigger className={className ?? "h-11 w-full sm:w-56"} aria-label="Filtrar por cohorte del fondo">
+        <SelectValue placeholder="Todas las cohortes" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">Todas las cohortes</SelectItem>
+        <SelectItem value={COHORT_NONE}>Sin cohorte</SelectItem>
+        {cohorts.map((c) => (
+          <SelectItem key={c.id} value={c.id}>
+            {c.archived ? `${c.name} (archivada)` : c.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

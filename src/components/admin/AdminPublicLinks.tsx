@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/EmptyState";
@@ -31,7 +32,7 @@ import { isPayloadError } from "@/lib/platformSettings";
 // (al crear o rotar). Los frenos son el interruptor de apertura, el tope diario y Turnstile, no el enlace. Contrato: ver `adminSignup.ts`.
 
 const ROTATE_NOTICE = "Actualiza el botón de la landing con el enlace nuevo. El anterior ya no sirve.";
-const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "—");
+const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "Sin dato");
 const KINDS: SignupKind[] = ["startup", "fund"];
 
 type Flow = { mode: "create" | "rotate" | "revoke"; kind: SignupKind; link: AdminLink | null };
@@ -154,6 +155,7 @@ export function AdminPublicLinksCard() {
           onSubmit={async (reason) => {
             const r = await postSignup({ action: "revoke_signup_link", link_id: flow.link!.link_id, reason });
             if (!r.ok) return r.message;
+            toast.success("Enlace revocado.");
             await refresh();
             setFlow(null);
             return null;

@@ -25,7 +25,7 @@ const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 type CompanyOption = { company_id: string; name: string };
 
 function expiryText(plan: AdminFundPlan["fund_plan"]): { text: string; flag: "soon" | "expired" | null } {
-  if (!plan) return { text: "—", flag: null };
+  if (!plan) return { text: "Sin dato", flag: null };
   const date = formatPlanDate(plan.plan_valid_until);
   if (!date) return { text: "Sin vencimiento", flag: null };
   const flag = planExpiryAlert(plan.plan_valid_until);

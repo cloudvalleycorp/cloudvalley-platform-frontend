@@ -62,7 +62,7 @@ export function DocumentRow({
   const { trackOpen, trackDownload } = useDocumentViewTracking();
 
   // El servidor niega la URL de lectura si el archivo no coincide con lo registrado o no pudo verificarlo: se dice por qué en vez de dejar la fila muda.
-  const fileStateNote = doc.file_url ? null : fileStateMessage(doc.file_state);
+  const fileStateNote = doc.file_url ? null : fileStateMessage(doc.file_state, isOwner);
 
   const handleOpen = () => {
     trackOpen(doc.id);

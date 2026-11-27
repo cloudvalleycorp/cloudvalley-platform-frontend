@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ import { REASON_HELP, REASON_RANGE_MESSAGE, buildInviteSwitchPayload, validateIn
 
 const DEFAULT_DAILY_MAX_HINT = "Es la cantidad máxima de invitaciones que el fondo puede enviar por día.";
 const COVERED_REQUIRED_FOR_SWITCH =
-  "Para activar las invitaciones de un fondo Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y datos, tope mensual de IA por plan).";
+  "Para activar las invitaciones de un fondo Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan).";
 
 const STATUS_LABEL: Record<string, string> = { pending: "Pendiente", expired: "Vencida", redeemed: "Aceptada", revoked: "Revocada" };
 /** Razones de bloqueo del canje que el spec nombra (4.2, punto 3). Un código desconocido se muestra tal cual como respaldo. */
@@ -132,6 +133,14 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
       {serverError && (
         <p role="alert" className="text-sm text-destructive-dark">
           {serverError}
+          {serverError.includes("Planes y cobros") && (
+            <>
+              {" "}
+              <Link to="/admin/plans?bloque=ajustes" className="underline underline-offset-2 hover:no-underline">
+                Ir a Planes y cobros
+              </Link>
+            </>
+          )}
         </p>
       )}
     </FormDialog>

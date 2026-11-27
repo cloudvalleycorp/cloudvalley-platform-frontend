@@ -11,7 +11,7 @@ type Props = {
 };
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return "—";
+  if (v === null || v === undefined) return "Sin dato";
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 }

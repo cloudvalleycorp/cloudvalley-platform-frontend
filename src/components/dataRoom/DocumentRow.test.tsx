@@ -1,3 +1,4 @@
+import { fileStateMessage } from "@/lib/uploadValidation";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -43,8 +44,12 @@ const renderRow = (doc: DataRoomDocument, canEdit = true) =>
 describe("DocumentRow: file_state", () => {
   it("inconsistent muestra la nota y conserva la acción de reemplazar", () => {
     renderRow({ ...base, file_state: "inconsistent" });
-    expect(screen.getByRole("status").textContent).toBe("Este archivo no está disponible por ahora. Vuelve a subirlo o escríbenos a team@cloudvalley.vc");
+    expect(screen.getByRole("status").textContent).toBe("Este archivo no está disponible por ahora. Avisa a la startup.");
     expect(screen.getByLabelText("Reemplazar documento")).toBeTruthy();
+  });
+
+  it("al dueño le dice que vuelva a subirlo", () => {
+    expect(fileStateMessage("inconsistent", true)).toBe("Este archivo no está disponible por ahora. Vuelve a subirlo o escríbenos a team@cloudvalley.vc.");
   });
 
   it("unavailable muestra la nota de verificación (también del lado fondo)", () => {

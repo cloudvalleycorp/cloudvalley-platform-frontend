@@ -6,6 +6,7 @@ import { usageLevel, type UsageLevel } from "@/lib/usage";
 // Un límite ausente o null no se muestra ni se inventa un valor en el cliente.
 
 export const STORAGE_FULL_MESSAGE = `Esta subida supera el espacio de tu plan. Todo lo que ya cargaste sigue disponible. Puedes borrar archivos propios o escribir a ${PLAN_CONTACT_EMAIL}.`;
+export const STORAGE_EXHAUSTED_NOTE = "Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.";
 export const STORAGE_NEAR_MESSAGE = "Puedes seguir subiendo.";
 export const STORAGE_CHECK_FAILED_MESSAGE = "No pudimos comprobar el espacio disponible. Intenta de nuevo en unos minutos.";
 export const STORAGE_PLAN_DEPENDENT = "Según tu plan";
@@ -47,7 +48,7 @@ export function storageModel(resp: GetPlanResponse | undefined): StorageModel | 
     used,
     limit,
     summary: `Estás usando ${formatBytes(used)} de ${formatBytes(limit)} de espacio para tus documentos.`,
-    note: level === "near" ? STORAGE_NEAR_MESSAGE : level === "exhausted" ? STORAGE_FULL_MESSAGE : null,
+    note: level === "near" ? STORAGE_NEAR_MESSAGE : level === "exhausted" ? STORAGE_EXHAUSTED_NOTE : null,
   };
 }
 

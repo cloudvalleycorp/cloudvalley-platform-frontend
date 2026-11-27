@@ -99,12 +99,16 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     ];
     asFund(true);
     renderIt();
-    const filter = await screen.findByLabelText("Filtrar por cohorte del fondo");
-    await waitFor(() => expect(within(filter).getByRole("option", { name: "Q1" })).toBeInTheDocument());
-    fireEvent.change(filter, { target: { value: "a1" } });
+    const filter = await screen.findByRole("combobox", { name: "Filtrar por cohorte del fondo" });
+    expect(filter).toHaveClass("h-11");
+    const choose = (name: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Filtrar por cohorte del fondo" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("option", { name }));
+    };
+    choose("Q1");
     expect(screen.getByRole("link", { name: "Acme" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Beta" })).toBeNull();
-    fireEvent.change(filter, { target: { value: "none" } });
+    choose("Sin cohorte");
     expect(screen.getByRole("link", { name: "Beta" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
   });

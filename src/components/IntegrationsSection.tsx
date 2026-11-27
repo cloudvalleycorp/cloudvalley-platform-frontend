@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { safeGoogleAuthUrl } from "@/lib/safeUrl";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -25,7 +26,7 @@ const SHEETS = {
   href: "/metrics?tab=sources&section=planillas",
 };
 
-export function IntegrationsSection() {
+export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode } = {}) {
   const navigate = useNavigate();
   const { company_id } = useAuth();
   const [sheetsAccounts, setSheetsAccounts] = useState<GoogleAccount[]>([]);
@@ -125,7 +126,10 @@ export function IntegrationsSection() {
   return (
     <section className="mt-12 pt-8 border-t border-border space-y-4">
       <div>
-        <h2 className="text-sm font-medium">Integraciones</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-medium">Integraciones</h2>
+          {headerAction}
+        </div>
         <p className="text-xs text-muted-foreground mt-1">
           Conectá tu planilla para que las métricas se actualicen solas.
         </p>

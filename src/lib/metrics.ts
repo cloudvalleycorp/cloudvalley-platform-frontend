@@ -123,7 +123,7 @@ export type PeriodInputs = { month: number; year: number; values: InputsMap };
 // percentage) — used everywhere a "campo" is entered or listed as a formula
 // suggestion, so $ / % / plain-number formatting stays consistent.
 export function formatValueByType(value: number | undefined | null, valueType: ValueType | null | undefined): string {
-  if (value === undefined || value === null) return "—";
+  if (value === undefined || value === null) return "Sin dato";
   if (valueType === "money") return `$${value.toLocaleString()}`;
   if (valueType === "percentage") return `${value.toLocaleString()}%`;
   return value.toLocaleString();
@@ -221,7 +221,7 @@ function abbreviateScale(value: number): string {
 }
 
 export function formatMetricValue(value: number | null, unit: string | null, withoutCurrency = false): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined) return "Sin dato";
   const abs = Math.abs(value);
   if (unit === "USD" && withoutCurrency) {
     return `${abs >= 1_000 ? abbreviateScale(value) : value.toFixed(0)} (sin moneda)`;

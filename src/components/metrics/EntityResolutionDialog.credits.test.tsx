@@ -69,6 +69,6 @@ describe("Resolver entidades: créditos de IA agotados según el rol (S-D5)", ()
   it("al admin le indica dónde se ajusta el tope", async () => {
     auth.v = { role: "admin", is_owner: false };
     const msg = await propose();
-    expect(msg).toContain("Planes y datos");
+    expect(msg).toContain("Planes y cobros");
   });
 });

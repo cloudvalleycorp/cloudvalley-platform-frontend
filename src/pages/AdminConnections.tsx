@@ -228,7 +228,7 @@ export default function AdminConnections() {
                       Desconectar
                     </Button>
                   ) : (
-                    <span className="text-xs text-muted-foreground">—</span>
+                    <span className="text-xs text-muted-foreground">Sin dato</span>
                   ),
               },
             ]}

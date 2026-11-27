@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PlanAccessBanner, READ_ONLY_MEMBER_TEXT, READ_ONLY_OWNER_TEXT, trialEndingNotice } from "./PlanAccessBanner";
+import { PlanAccessBanner, READ_ONLY_MEMBER_TEXT, READ_ONLY_OWNER_TEXT, READ_ONLY_EXPIRED_OWNER_TEXT, readOnlyOwnerText, trialEndingNotice } from "./PlanAccessBanner";
 import { ReadOnlyNotice } from "./ReadOnlyNotice";
 import { useReadOnly } from "@/hooks/useReadOnly";
 import { reportServerReadOnly, resetReadOnly } from "@/lib/readOnly";
@@ -62,12 +62,19 @@ describe("PlanAccessBanner", () => {
   it("access=read_only: banner del dueño con acciones, y los botones de escritura quedan deshabilitados con explicación", async () => {
     mockPlan({ access: "read_only", read_only_reason: "plan_expired" });
     renderIt();
-    expect(await screen.findByTestId("read-only-banner")).toHaveTextContent(READ_ONLY_OWNER_TEXT);
+    expect(await screen.findByTestId("read-only-banner")).toHaveTextContent(READ_ONLY_EXPIRED_OWNER_TEXT);
     expect(screen.getByRole("link", { name: "Conectarme con un fondo" })).toHaveAttribute("href", "/conexiones");
     expect(screen.getByRole("link", { name: /Hablar con el equipo/ })).toHaveAttribute("href", expect.stringContaining("mailto:team@cloudvalley.vc"));
     const btn = screen.getByRole("button", { name: "Subir" });
     expect(btn).toBeDisabled();
     expect(btn).toHaveAttribute("title", expect.stringContaining("solo lectura"));
+  });
+
+  it("el texto sigue al motivo del servidor y nunca habla de una prueba", async () => {
+    expect(readOnlyOwnerText("plan_expired")).toBe(READ_ONLY_EXPIRED_OWNER_TEXT);
+    expect(readOnlyOwnerText("no_plan")).toBe(READ_ONLY_OWNER_TEXT);
+    expect(readOnlyOwnerText(null)).toBe(READ_ONLY_OWNER_TEXT);
+    expect(`${READ_ONLY_OWNER_TEXT} ${READ_ONLY_EXPIRED_OWNER_TEXT}`).not.toMatch(/prueba/i);
   });
 
   it("el miembro ve el texto para pedirle al dueño y ninguna acción", async () => {

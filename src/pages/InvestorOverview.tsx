@@ -18,6 +18,7 @@ import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboa
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useReportingStatus } from "@/hooks/useReportingStatus";
 import { useActivity } from "@/hooks/useActivity";
+import { useUrlPatch } from "@/hooks/useUrlState";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
 import { useCohortFilter } from "@/hooks/useCohortFilter";
@@ -60,7 +61,7 @@ export default function InvestorOverview() {
     );
   }
 
-  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "—" }));
+  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
   return <InvestorOverviewContent companies={companies} />;
 }
 
@@ -72,6 +73,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
   const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
+  const patchUrl = useUrlPatch();
   const { requirements } = useMetricRequirements();
   const standardMandatory = useMemo(
     () => requirements.filter((r) => r.mandatory && r.metric_class === "standard"),
@@ -102,7 +104,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
       if (t.is_overdue && t.status !== "done") overdueByCompany.set(t.company_id, (overdueByCompany.get(t.company_id) ?? 0) + 1);
     }
     for (const [company_id, count] of overdueByCompany) {
-      const name = filteredCompanies.find((c) => c.id === company_id)?.name ?? "—";
+      const name = filteredCompanies.find((c) => c.id === company_id)?.name ?? "Sin dato";
       items.push({ company_id, company_name: name, reason: `${count} tarea${count === 1 ? "" : "s"} vencida${count === 1 ? "" : "s"}` });
     }
     return items;
@@ -135,10 +137,17 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
         <FundOnboardingRow />
         <MemberWelcomeCard kind="fund" />
 
+        {cohort.loadError && (
+          <LoadError what="el filtro de cohortes" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
+        )}
         {companies.length === 0 ? (
           <EmptyState icon={Compass} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
         ) : filteredCompanies.length === 0 ? (
-          <EmptyState icon={Compass} title="Ninguna startup de este segmento." description="Elegí otro segmento o volvé a Todos los segmentos." />
+          <EmptyState
+            icon={Compass}
+            title="Ninguna startup coincide con estos filtros."
+            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
+          />
         ) : loading ? (
           <LoadingState variant="centered" className="py-16" />
         ) : (

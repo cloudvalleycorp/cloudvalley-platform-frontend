@@ -44,8 +44,8 @@ export function PropertyField({
     }
     const display =
       field.type === "select"
-        ? (field.options?.find((o) => o.value === value)?.label ?? String(value || "—"))
-        : String(value || "—");
+        ? (field.options?.find((o) => o.value === value)?.label ?? String(value || "Sin dato"))
+        : String(value || "Sin dato");
     return (
       <FormField label={field.label}>
         <p className="text-sm">{display}</p>

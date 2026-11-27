@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
 import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
 import { InvitationSettingsCard } from "@/components/admin/InvitationSettingsCard";
@@ -55,7 +56,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
+    </MemoryRouter>,
+  );
 const posts = (path: string) => calls.filter((c) => c.method === "POST" && c.url.includes(path));
 const reason = (v: string) => fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: v } });
 

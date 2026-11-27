@@ -41,7 +41,7 @@ type Props = {
   // Valores pre-resueltos de FIELDSUM/FIELDCOUNT/FIELDCOUNTD/FIELDAVG por
   // período ("YYYY-MM", ver toPeriodString) — necesarios para que una
   // fórmula que lee datos crudos de una integración calcule algo en cada
-  // columna del año. Sin esto, esas fórmulas dan "—" en todo el grid (no
+  // columna del año. Sin esto, esas fórmulas dan "Sin dato" en todo el grid (no
   // rompen, simplemente no tienen con qué calcular).
   rawFieldValuesByPeriod?: Record<string, Record<string, number | null>>;
   // Necesario para pedir los valores de las métricas query-based vía
@@ -204,7 +204,7 @@ export function AnnualGrid({
     const pendVal = pending[pendKey];
     if (pendVal !== undefined) {
       const n = Number(pendVal);
-      return { display: pendVal === "" || isNaN(n) ? "—" : formatInput(metricId, n), pending: true, multi: false, annotated: false };
+      return { display: pendVal === "" || isNaN(n) ? "Sin dato" : formatInput(metricId, n), pending: true, multi: false, annotated: false };
     }
     const def = inputDefById[metricId];
     const key = def?.input_key ?? "";
@@ -227,7 +227,7 @@ export function AnnualGrid({
       }
     }
     return {
-      display: v === undefined ? "—" : formatInput(metricId, v),
+      display: v === undefined ? "Sin dato" : formatInput(metricId, v),
       pending: false,
       multi: false,
       annotated: false,
@@ -275,7 +275,7 @@ export function AnnualGrid({
         if (!def.formula_expression) {
           // Query-based (cambio de contrato 2026-08-10) — leído de
           // evaluate-metrics en vez de evaluado acá. Sin dato para ese mes
-          // (o metric_id todavía sin pedir) renderiza "—", igual que un mes
+          // (o metric_id todavía sin pedir) renderiza "Sin dato", igual que un mes
           // sin cargar.
           const qv = evaluatedValues[def.id]?.[toPeriodString(month, year)] ?? null;
           row.push(qv);
@@ -437,7 +437,7 @@ export function AnnualGrid({
                           )}
                         >
                           {syncedFrom ? (
-                            <span className={cn("block px-1.5 py-1 text-muted-foreground", display === "—" && "text-tertiary")}>
+                            <span className={cn("block px-1.5 py-1 text-muted-foreground", display === "Sin dato" && "text-tertiary")}>
                               {display}
                             </span>
                           ) : multi ? (
@@ -465,7 +465,7 @@ export function AnnualGrid({
                               onClick={() => startEdit(def.id, month, entries[def.id]?.[k(year, month)])}
                               className={cn(
                                 "w-full text-right px-1.5 py-1 rounded-sm hover:bg-surface transition-all inline-flex items-center justify-end gap-1",
-                                display === "—" && "text-tertiary"
+                                display === "Sin dato" && "text-tertiary"
                               )}
                               aria-label={isPending ? `${display}, cambio sin guardar` : annotated ? `${def.name}, ${display}` : undefined}
                             >
@@ -517,7 +517,7 @@ export function AnnualGrid({
                     {months.map((_, i) => {
                       const month = i + 1;
                       const v = calcGrid.table[def.id][i];
-                      const text = v === null ? "—" : calcCell(v, def.unit);
+                      const text = v === null ? "Sin dato" : calcCell(v, def.unit);
                       const pendingEval = v === null && evaluating && !!def.query && !def.formula_expression;
                       const isCarried = calcGrid.carried[def.id]?.[i] === true;
                       return (

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ export function capText(plan: AdminFundPlanData | null): string {
 
 /** "2 usados de 5" cuando hay cupo de seats cargado; "Sin cupo de seats" con 0 (el servidor trata un cupo ausente como 0). */
 export function seatsText(plan: AdminFundPlanData | null): string {
-  if (!plan) return "—";
+  if (!plan) return "Sin dato";
   const quota = plan.seat_quota ?? 0;
   if (quota === 0) return "Sin cupo de seats";
   return `${plan.seats_assigned_count ?? 0} de ${quota} usados`;
@@ -41,7 +42,7 @@ export function affectedSeatsWarning(plan: AdminFundPlanData | null, form: FundP
 }
 
 export function reservedText(plan: AdminFundPlanData | null): string {
-  if (!plan) return "—";
+  if (!plan) return "Sin dato";
   const n = plan.reserved_invites_count ?? 0;
   return `${n} reservada${n === 1 ? "" : "s"} por invitaciones`;
 }
@@ -112,7 +113,7 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
               </tr>
               <tr className="border-t border-border">
                 <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Cupos libres</th>
-                <td className="py-2.5 text-foreground">{plan.connection_cap === null ? "—" : plan.available}</td>
+                <td className="py-2.5 text-foreground">{plan.connection_cap === null ? "Sin dato" : plan.available}</td>
               </tr>
             </tbody>
           </table>
@@ -261,6 +262,14 @@ export function FundPlanDialog({
       {serverError && (
         <p role="alert" className="text-sm text-destructive-dark">
           {serverError}
+          {serverError.includes("Planes y cobros") && (
+            <>
+              {" "}
+              <Link to="/admin/plans?bloque=ajustes" className="underline underline-offset-2 hover:no-underline">
+                Ir a Planes y cobros
+              </Link>
+            </>
+          )}
         </p>
       )}
     </FormDialog>

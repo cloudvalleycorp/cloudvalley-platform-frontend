@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // del shell único de Configuración (mockup aprobado: Perfil/Startup/
 // Miembros/Integraciones/Privacidad, sin pantalla "Mi cuenta" aparte).
 // Antes vivía sola en /account; esa ruta ahora redirige acá.
-export function ProfileSection() {
+export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = {}) {
   const { user, email, user_id, role, full_name, avatar_url, role_title, linkedin_url, refreshSession } = useAuth();
 
   const [fullName, setFullName] = useState("");
@@ -150,6 +151,7 @@ export function ProfileSection() {
   return (
     <>
       <SectionCard
+        action={headerAction}
         title={
           <span className="flex items-center gap-2">
             <UserIcon size={14} strokeWidth={1.5} className="text-muted-foreground" />
@@ -207,7 +209,7 @@ export function ProfileSection() {
             <Label className="text-xs pt-4 block">Email</Label>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex-1 min-w-[200px] h-9 px-3 flex items-center rounded-md border border-border bg-muted text-sm text-foreground">
-                {email ?? "—"}
+                {email ?? "Sin dato"}
               </div>
               <Button
                 size="sm"

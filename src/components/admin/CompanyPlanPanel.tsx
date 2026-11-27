@@ -144,11 +144,11 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
                   <th scope="row" className="px-4 py-3 text-left font-medium text-foreground whitespace-nowrap">{PLAN_LABELS[s.plan]}</th>
                   <td className="px-4 py-3 text-foreground">{s.payer_type === "fund" ? fundName(s.payer_fund_id) ?? "Un fondo" : PAYER_LABELS[s.payer_type]}</td>
                   <td className="px-4 py-3 text-foreground whitespace-nowrap">{sourceValidityText(s.valid_until)}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">{formatPlanDate(s.review_at) ?? "—"}</td>
+                  <td className="px-4 py-3 text-foreground whitespace-nowrap">{formatPlanDate(s.review_at) ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
                     <Badge variant={s.status === "active" ? "success" : "secondary"}>{s.status === "active" ? "Activa" : "Suspendida"}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground max-w-xs break-words">{s.reason ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground max-w-xs break-words">{s.reason ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "update", source: s })} aria-label={`Actualizar la fuente ${PLAN_LABELS[s.plan]} de ${companyName}`}>

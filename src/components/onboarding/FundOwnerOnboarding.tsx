@@ -192,7 +192,7 @@ export function FundOwnerOnboarding() {
                 <Input id="fob-name" value={founderName} onChange={(e) => setFounderName(e.target.value)} className="h-11" autoComplete="name" />
               </FormField>
               <div className="text-xs text-muted-foreground">
-                Email de la cuenta: <span className="text-foreground">{email ?? "—"}</span>
+                Email de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
               </div>
               <ImageUploadField
                 imageUrl={profile.logo_url}

@@ -24,6 +24,7 @@ export function FormDialog({
   busy = false,
   contentClassName,
   footerClassName,
+  preventDismiss = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,10 +40,16 @@ export function FormDialog({
   busy?: boolean;
   contentClassName?: string;
   footerClassName?: string;
+  /** Escape y clic fuera no cierran el diálogo (contenido que no se vuelve a mostrar). Los botones de cerrar siguen funcionando. */
+  preventDismiss?: boolean;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("sm:max-w-md", contentClassName)}>
+      <DialogContent
+        className={cn("sm:max-w-md", contentClassName)}
+        onEscapeKeyDown={preventDismiss ? (e) => e.preventDefault() : undefined}
+        onInteractOutside={preventDismiss ? (e) => e.preventDefault() : undefined}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

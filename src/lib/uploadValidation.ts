@@ -52,10 +52,12 @@ export function uploadRateLimitedMessage(seconds: number | null): string {
 }
 
 /** Notas de un archivo cuya lectura el servidor negó (`file_state` de los documentos y 409 `file_inconsistent` de las planillas). */
-export const FILE_INCONSISTENT_MESSAGE = "Este archivo no está disponible por ahora. Vuelve a subirlo o escríbenos a team@cloudvalley.vc";
+export const FILE_INCONSISTENT_MESSAGE = "Este archivo no está disponible por ahora. Vuelve a subirlo o escríbenos a team@cloudvalley.vc.";
+export const FILE_INCONSISTENT_VIEWER_MESSAGE = "Este archivo no está disponible por ahora. Avisa a la startup.";
 export const FILE_UNAVAILABLE_MESSAGE = "No pudimos verificar este archivo ahora. Prueba de nuevo en unos minutos.";
-export function fileStateMessage(state: unknown): string | null {
-  if (state === "inconsistent") return FILE_INCONSISTENT_MESSAGE;
+/** `isOwner = false`: quien no es dueño recibe a quién avisar en vez de la instrucción de volver a subir. */
+export function fileStateMessage(state: unknown, isOwner = true): string | null {
+  if (state === "inconsistent") return isOwner ? FILE_INCONSISTENT_MESSAGE : FILE_INCONSISTENT_VIEWER_MESSAGE;
   if (state === "unavailable") return FILE_UNAVAILABLE_MESSAGE;
   return null;
 }

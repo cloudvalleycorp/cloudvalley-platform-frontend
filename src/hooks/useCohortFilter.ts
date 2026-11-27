@@ -4,11 +4,11 @@ import { toast } from "sonner";
 import { useUrlState } from "@/hooks/useUrlState";
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
 import { COHORT_NONE, matchesCohortFilter, useFundCohortsQuery, type ConnectionFundCohort, type FundCohort } from "@/lib/fundCohorts";
-import { HttpError, retryUnlessClientError } from "@/lib/loadError";
+import { errorStatus, HttpError, retryUnlessClientError } from "@/lib/loadError";
 
 // Filtro por "Cohorte del fondo". En el Portfolio y el Overview del investor la cohorte vive en `list-connections` (fund_cohort), no en el
 // portfolio: se cruza por company_id con las conexiones activas del propio fondo. Si algo falla no se inventa nada: el filtro no se ofrece y
-// no se aplica (la lista completa sigue visible). El valor vive en la URL (?cohorte=<id>|none).
+// no se aplica (la lista completa sigue visible) y se avisa el error con reintento. El valor vive en la URL (?cohorte=<id>|none).
 
 export const COHORT_CONNECTIONS_KEY = ["portfolio-connection-cohorts"] as const;
 
@@ -57,5 +57,16 @@ export function useCohortFilter<T extends { id: string }>(companies: T[], enable
     [companies, cohortByCompany, ready, selected],
   );
 
-  return { cohorts, cohortByCompany, selected, setSelected, filtered, available: ready && cohorts.length > 0 };
+  const failed = enabled ? [cohortsQ, connectionsQ].find((q) => q.isError) : undefined;
+  const loadError = failed
+    ? {
+        status: errorStatus(failed.error),
+        retry: () => {
+          if (cohortsQ.isError) void cohortsQ.refetch();
+          if (connectionsQ.isError) void connectionsQ.refetch();
+        },
+      }
+    : null;
+
+  return { cohorts, cohortByCompany, selected, setSelected, filtered, available: ready && cohorts.length > 0, loadError };
 }

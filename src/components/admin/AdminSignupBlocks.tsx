@@ -39,7 +39,7 @@ export function useSignupOverview() {
   return useQuery({ queryKey: SIGNUP_KEY, queryFn: fetchSignupOverview, staleTime: 30_000, retry: retryUnlessClientError });
 }
 
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "—");
+const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "Sin dato");
 
 function Stat({ label, value, hint, testId }: { label: string; value: string; hint?: string; testId?: string }) {
   return (
@@ -313,6 +313,9 @@ export function NewFundsWithoutPlanCard() {
         <EmptyState icon={Building2} title="No hay fondos nuevos esperando plan." bordered={false} className="p-6" />
       ) : (
         <div className="overflow-x-auto">
+          {funds.isError && (
+            <LoadError what="el plan de los fondos nuevos" status={errorStatus(funds.error)} onRetry={() => void funds.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
+          )}
           <table className="w-full text-sm">
             <caption className="sr-only">Fondos nuevos sin plan</caption>
             <thead>
@@ -327,7 +330,7 @@ export function NewFundsWithoutPlanCard() {
               {pending.map((f) => (
                 <tr key={f.fund_id} className="border-t border-border align-top">
                   <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground">{f.name ?? "Sin nombre"}</th>
-                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[f.signup_origin ?? ""] ?? f.signup_origin ?? "—"}</td>
+                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[f.signup_origin ?? ""] ?? f.signup_origin ?? "Sin dato"}</td>
                   <td className="py-2.5 pr-4 text-foreground">{fmtDate(f.created_at)}</td>
                   <td className="py-2.5 text-right">
                     <Button
@@ -384,7 +387,7 @@ export function NewStartupsCard() {
           {items.map((c) => (
             <li key={c.company_id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm">
               <span className="font-medium text-foreground truncate">{c.name ?? "Sin nombre"}</span>
-              <span className="text-xs text-muted-foreground">{ORIGIN_LABEL[c.signup_origin ?? ""] ?? c.signup_origin ?? "—"} · {fmtDate(c.created_at)}</span>
+              <span className="text-xs text-muted-foreground">{ORIGIN_LABEL[c.signup_origin ?? ""] ?? c.signup_origin ?? "Sin dato"} · {fmtDate(c.created_at)}</span>
             </li>
           ))}
         </ul>
@@ -419,9 +422,9 @@ export function PeopleWithoutOrganizationCard() {
             <tbody>
               {items.map((p, i) => (
                 <tr key={`${p.email}-${i}`} className="border-t border-border">
-                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground break-all">{p.email ?? "—"}</th>
-                  <td className="py-2.5 pr-4 text-foreground">{p.kind === "fund" ? "Fondo" : p.kind === "startup" ? "Startup" : "—"}</td>
-                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[p.via ?? ""] ?? p.via ?? "—"}</td>
+                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground break-all">{p.email ?? "Sin dato"}</th>
+                  <td className="py-2.5 pr-4 text-foreground">{p.kind === "fund" ? "Fondo" : p.kind === "startup" ? "Startup" : "Sin dato"}</td>
+                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[p.via ?? ""] ?? p.via ?? "Sin dato"}</td>
                   <td className="py-2.5 text-foreground">{fmtDate(p.created_at)}</td>
                 </tr>
               ))}

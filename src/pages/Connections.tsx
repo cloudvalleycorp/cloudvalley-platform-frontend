@@ -38,6 +38,8 @@ import { useCohortParam } from "@/hooks/useCohortFilter";
 import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 import { redirectToLogin } from "@/lib/navigation";
+import { errorStatus } from "@/lib/loadError";
+import { LoadError } from "@/components/LoadError";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
@@ -487,21 +489,30 @@ export default function Connections() {
           <>
             {received.length > 0 && (
               <AnchorBlock id="solicitudes" label="Solicitudes recibidas">
+{(copyLink) => (
               <section>
-                <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
+<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
                   Solicitudes recibidas ({received.length})
-                </h3>
+</h3>
+{copyLink}
+</div>
                 <div className="space-y-2">{received.map((c) => renderReceived(c))}</div>
               </section>
+)}
               </AnchorBlock>
             )}
 
             {sent.length > 0 && (
               <AnchorBlock id="enviadas" label="Solicitudes enviadas">
+{(copyLink) => (
               <section>
-                <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
+                <div className="flex items-center justify-between gap-2 mb-3">
+<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
                   Solicitudes enviadas ({sent.length})
-                </h3>
+</h3>
+{copyLink}
+</div>
                 <div className="space-y-2">
                   {sent.map((c) => (
                     <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -531,15 +542,20 @@ export default function Connections() {
                   ))}
                 </div>
               </section>
+)}
               </AnchorBlock>
             )}
 
             <AnchorBlock id="activas" label="Conexiones activas">
+{(copyLink) => (
             <section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-                <h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+                <div className="flex items-center gap-2">
+<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
                   Conexiones activas {active.length > 0 && `(${active.length})`}
                 </h3>
+{copyLink}
+</div>
                 {isFundSide && (
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     {activeAll.length > 0 && <CohortFilterSelect cohorts={fundCohorts.data ?? []} value={cohortSelected} onChange={setCohortSelected} />}
@@ -549,6 +565,9 @@ export default function Connections() {
                   </div>
                 )}
               </div>
+              {isFundSide && fundCohorts.isError && (
+                <LoadError what="el filtro de cohortes" status={errorStatus(fundCohorts.error)} onRetry={() => void fundCohorts.refetch()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="mb-3 p-4" />
+              )}
               {active.length === 0 && activeAll.length > 0 ? (
                 <EmptyState
                   icon={Tags}
@@ -636,24 +655,29 @@ export default function Connections() {
                 </div>
               )}
             </section>
-            </AnchorBlock>
+)}
+              </AnchorBlock>
 
             {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
 
             {isFundSide && (
               <AnchorBlock id="seats" label="Seats Premium">
-                <FundSeatsSection isOwner={!!is_owner} />
+                {(copyLink) => <FundSeatsSection isOwner={!!is_owner} headerAction={copyLink} />}
               </AnchorBlock>
             )}
 
             {history.length > 0 && (
               <AnchorBlock id="historial" label="Historial de conexiones">
+{(copyLink) => (
               <Collapsible asChild>
                 <section>
-                  <CollapsibleTrigger className="group flex min-h-11 items-center gap-1.5 text-xs font-medium text-foreground uppercase tracking-wide">
+                  <div className="flex items-center justify-between gap-2">
+<CollapsibleTrigger className="group flex min-h-11 items-center gap-1.5 text-xs font-medium text-foreground uppercase tracking-wide">
                     <ChevronDown size={14} className="transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
                     Historial de conexiones ({history.length})
                   </CollapsibleTrigger>
+{copyLink}
+</div>
                   <CollapsibleContent>
                     <ul className="space-y-2 mt-2" aria-label="Historial de conexiones">
                       {history.map((c) => (
@@ -668,6 +692,7 @@ export default function Connections() {
                   </CollapsibleContent>
                 </section>
               </Collapsible>
+)}
               </AnchorBlock>
             )}
           </>

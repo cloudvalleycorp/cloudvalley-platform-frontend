@@ -111,7 +111,7 @@ export default function AdminFund() {
                     <div>
                       <p className="text-xs text-muted-foreground">Se unió</p>
                       <p className="text-sm font-medium mt-1.5">
-                        {fund.created_at ? new Date(fund.created_at).toLocaleDateString("es-AR") : "—"}
+                        {fund.created_at ? new Date(fund.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                       </p>
                     </div>
                   </div>

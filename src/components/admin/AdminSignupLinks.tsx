@@ -39,7 +39,7 @@ export const LINKS_KEY = ["admin-signup-links"] as const;
 const SELECT = "block w-full h-11 rounded-md border border-border bg-background px-3 text-sm";
 const NOTE_STARTUP = "Este enlace es para una persona que aún no se registró. Si ya se registró, asígnale el plan desde la ficha de la startup.";
 const NOTE_FUND = "Este enlace es para una persona que aún no se registró. Si ya se registró, asígnale el plan desde la ficha del fondo.";
-const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "—");
+const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "Sin dato");
 
 export function AdminSignupLinksCard() {
   const qc = useQueryClient();
@@ -108,7 +108,7 @@ export function AdminSignupLinksCard() {
                       <td className="py-2.5 pr-4 text-foreground">{l.uses} de {l.max_uses ?? "sin tope"}</td>
                       <td className="py-2.5 pr-4 text-foreground">
                         {(l.redeemed_by ?? []).length === 0 ? (
-                          "—"
+                          "Sin dato"
                         ) : (
                           <ul>
                             {(l.redeemed_by ?? []).map((r, i) => (
@@ -345,6 +345,7 @@ export function LinkCreatedDialog({ url, sent, onClose, notice }: { url: string 
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
+      preventDismiss={!!url}
       title={url ? "Tu enlace está listo" : sent ? "Enlace enviado por correo" : "Enlace creado, pero el correo no salió"}
       description={
         url

@@ -82,7 +82,7 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
               autoFocus
             />
             <div className="text-xs text-muted-foreground">
-              Email de la cuenta: <span className="text-foreground">{email ?? "—"}</span>
+              Email de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
             </div>
           </div>
           <div className="flex items-center justify-between pt-2">

@@ -543,7 +543,7 @@ export default function AdminFinancialData() {
                       align: "right" as const,
                       cell: (r: FinancialRecordRow) => {
                         const value = r[col.key];
-                        if (value == null) return <span className="text-muted-foreground">—</span>;
+                        if (value == null) return <span className="text-muted-foreground">Sin dato</span>;
                         return (
                           <div className="flex items-center justify-end gap-0.5">
                             <span className="tabular-nums">{value.toLocaleString()}</span>
