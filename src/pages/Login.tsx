@@ -13,6 +13,8 @@ import { TURNSTILE_ACTION_LOGIN } from "@/lib/turnstile";
 import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
 
 const COOLDOWN_SECONDS = 60;
+// 429 `rate_limited` de request-magic-link (límite por hora y por conexión): no culpa a la persona ni dice si la cuenta existe.
+const RATE_LIMITED_MESSAGE = "Recibimos muchas solicitudes de acceso desde esta conexión. Espera un rato, hasta una hora, y vuelve a intentarlo.";
 
 export default function Login() {
   const { user, loading } = useAuth();
@@ -35,6 +37,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   // Turnstile solo si el servidor lo exige (interruptor en el servidor): sin `siteKey` el login funciona igual que siempre.
   const captcha = useCaptchaChallenge("login");
 
@@ -64,6 +67,7 @@ export default function Login() {
       return;
     }
     setSubmitting(true);
+    setRateLimited(false);
     try {
       const payload: Record<string, string> = { email: email.trim() };
       if (captcha.token) payload.turnstile_token = captcha.token;
@@ -78,6 +82,13 @@ export default function Login() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
+        if (res.status === 429 && body?.code === "rate_limited") {
+          // No se envió ningún correo: no se muestra el aviso de envío.
+          if (captcha.siteKey) captcha.renew();
+          setRateLimited(true);
+          setSubmitting(false);
+          return;
+        }
         if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
           // El servidor pidió (o rechazó) la verificación: no es un envío, no hay aviso de "enlace enviado" ni espera.
           setSubmitting(false);
@@ -163,6 +174,11 @@ export default function Login() {
             {emailError && (
               <p id="login-email-error" role="alert" className="text-xs text-destructive-dark">
                 {emailError}
+              </p>
+            )}
+            {rateLimited && (
+              <p role="alert" className="text-xs text-destructive-dark">
+                {RATE_LIMITED_MESSAGE}
               </p>
             )}
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />
