@@ -148,7 +148,8 @@ describe("Crear mi startup / fondo: confirmación previa y llamada", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Revisar y confirmar" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Crear startup" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("El registro está cerrado por ahora");
-    expect(refreshSession).not.toHaveBeenCalled();
+    // H-17: un 403 puede ser un alta anterior cuya sesión no se refrescó, así que se confirma contra la sesión; sin empresa, sigue cerrado.
+    expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("where").textContent).toBe("/dashboard");
   });
 

@@ -153,6 +153,19 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
   return true;
 }
 
+/** 403 `rename_by_admin_only`: el nombre de la organización lo cambia el equipo de CloudValley. No es un error de guardado. */
+export async function isRenameByAdminOnly(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  try {
+    const data = await res.clone().json();
+    return data?.code === "rename_by_admin_only";
+  } catch {
+    return false;
+  }
+}
+
+export const RENAME_BY_ADMIN_MESSAGE = "El nombre lo cambia el equipo de CloudValley. Escribe a team@cloudvalley.vc.";
+
 /**
  * S-D1 (D98): manage-companies y manage-funds responden 409 `code: "profile_changed"` cuando el `expected_updated_at` enviado ya no
  * coincide con el perfil guardado (otra persona lo editó). Lee una copia del cuerpo para que, si no es ese caso, handleMembershipError

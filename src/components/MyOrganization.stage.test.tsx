@@ -52,3 +52,23 @@ describe("Mi startup: etapa y modelo de negocio (D76, D96)", () => {
     expect(JSON.parse(String((patch[1] as RequestInit).body))).not.toHaveProperty("business_model");
   });
 });
+
+describe("Mi startup: 403 rename_by_admin_only", () => {
+  it("bloquea el nombre con su explicación y no muestra un error de guardado", async () => {
+    const { toast } = await import("sonner");
+    render(<MyOrganization />);
+    await screen.findByText("Maritos");
+    fireEvent.click(screen.getByRole("button", { name: "Editar nombre" }));
+    fireEvent.change(screen.getByLabelText("Nombre de la startup"), { target: { value: "Otro nombre" } });
+    fetchMock.mockImplementation(async (_u: unknown, init?: RequestInit) =>
+      init?.method === "PATCH"
+        ? new Response(JSON.stringify({ error: "x", code: "rename_by_admin_only" }), { status: 403 })
+        : { ok: true, status: 200, json: async () => org },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByTestId("name-locked")).toHaveTextContent("El nombre lo cambia el equipo de CloudValley");
+    expect(screen.queryByRole("button", { name: "Editar nombre" })).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByText("Maritos")).toBeInTheDocument();
+  });
+});

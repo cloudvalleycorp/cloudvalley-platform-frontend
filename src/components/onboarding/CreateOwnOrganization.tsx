@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,7 @@ import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { createOwnOrganization, isNameProblem, type CreateOwnKind } from "@/lib/ownSignup";
+import { createOwnOrganization, describeCreateOwnError, isNameProblem, type CreateOwnKind } from "@/lib/ownSignup";
 import { redirectToLogin } from "@/lib/navigation";
 import { planContactMailto } from "@/lib/plans";
 import { entityWords } from "@/lib/membership";
@@ -33,14 +33,30 @@ export function confirmationText(kind: CreateOwnKind, name: string): string {
 
 export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
   const kind = useCanCreateOwn(role);
-  const { refreshSession } = useAuth();
+  const { refreshSession, company_id, fund_id } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<"name" | "confirm">("name");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // H-17: un reintento tras un alta que ya tuvo éxito responde 403 self_signup_disabled. Se refresca la sesión y, si ya trae la organización, se sigue.
+  const [recovering, setRecovering] = useState(false);
   const inflight = useRef(false); // guarda síncrona contra el doble clic
+  const hasOrg = !!(role === "investor" ? fund_id : company_id);
+
+  useEffect(() => {
+    if (!recovering) return;
+    setRecovering(false);
+    if (hasOrg) {
+      setOpen(false);
+      navigate("/onboarding", { replace: true });
+    } else {
+      // La sesión sigue sin organización: el registro está realmente cerrado para esta cuenta.
+      setError(describeCreateOwnError(403, "self_signup_disabled", null, kind ?? "startup"));
+    }
+  }, [recovering, hasOrg, kind, navigate]);
+
   if (!kind) return null;
 
   const w = entityWords(kind === "fund");
@@ -67,6 +83,14 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
       if (res.status === 401) {
         redirectToLogin();
         return;
+      }
+      if (res.status === 403 && res.code === "self_signup_disabled") {
+        // Puede ser un alta anterior que sí se hizo y cuya sesión no se refrescó: se confirma contra la sesión, sin mostrar error si ya hay organización.
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          setRecovering(true);
+          return;
+        }
       }
       if (!res.ok) {
         setError(res.message);

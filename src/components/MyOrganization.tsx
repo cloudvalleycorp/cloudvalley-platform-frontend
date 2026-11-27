@@ -19,6 +19,8 @@ import {
   MANAGE_COMPANIES_URL,
   MANAGE_FUNDS_URL,
   handleMembershipError,
+  isRenameByAdminOnly,
+  RENAME_BY_ADMIN_MESSAGE,
   isProfileChangedConflict,
   entityWords,
 } from "@/lib/membership";
@@ -186,6 +188,8 @@ export function MyOrganization() {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [savingName, setSavingName] = useState(false);
+  // 403 rename_by_admin_only: el nombre queda bloqueado con su explicación (no es un error de guardado).
+  const [nameLockedByAdmin, setNameLockedByAdmin] = useState(false);
 
   const [regenerating, setRegenerating] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
@@ -387,6 +391,12 @@ export function MyOrganization() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [idKey]: org.id, name: next }),
       });
+      if (await isRenameByAdminOnly(res)) {
+        setNameLockedByAdmin(true);
+        setEditingName(false);
+        setNameDraft(org.name);
+        return;
+      }
       if (await handleMembershipError(res)) return;
       toast.success(`Nombre ${w.ofThe} ${w.noun} actualizado`);
       setEditingName(false);
@@ -507,7 +517,12 @@ export function MyOrganization() {
             <div className="text-lg font-medium tracking-tight flex-1 min-w-0 truncate">
               {org.name}
             </div>
-            {org.is_owner && (
+            {org.is_owner && nameLockedByAdmin && (
+              <p className="basis-full text-xs text-muted-foreground" data-testid="name-locked">
+                {RENAME_BY_ADMIN_MESSAGE}
+              </p>
+            )}
+            {org.is_owner && !nameLockedByAdmin && (
               <button
                 type="button"
                 onClick={() => setEditingName(true)}
