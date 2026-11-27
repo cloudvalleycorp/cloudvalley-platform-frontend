@@ -11,11 +11,16 @@ import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
 import { InvitationSettingsCard } from "@/components/admin/InvitationSettingsCard";
 import { AiGlobalCard, PilotSettingsCard, SeatSettingsCard } from "@/components/admin/PlatformSettingsCards";
 import { useAuth } from "@/contexts/AuthContext";
+import { AnchorBlock } from "@/components/AnchorBlock";
+import { useSectionAnchor } from "@/hooks/useSectionAnchor";
+
+const PLAN_BLOCKS = ["registro", "fondos", "enlaces", "startups", "seats", "ajustes", "invitaciones"] as const;
 
 // Planes y cobros (spec mvp-planes-seats-y-cobros 5): versión mínima. Solo admin; el servidor responde 403 a cualquier otro rol.
 // Basic está liberado y sin vencimiento: no hay prueba, solo lectura ni lista de startups sin fuente de plan.
 export default function AdminPlansPage() {
   const { isAdmin, loading } = useAuth();
+  useSectionAnchor(PLAN_BLOCKS, !loading && isAdmin);
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
@@ -25,25 +30,38 @@ export default function AdminPlansPage() {
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" />
         <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, seats Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
 
-        <SignupSummaryCard />
-        <AdminFundsPlansBlock />
-        <NewFundsWithoutPlanCard />
-        <SignupSettingsCard />
-        <TurnstileCard />
-        <AdminPublicLinksCard />
-        <AdminSignupLinksCard />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <NewStartupsCard />
-          <PeopleWithoutOrganizationCard />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <SeatSettingsCard />
-          <PilotSettingsCard />
-        </div>
-        <AiGlobalCard />
-        <AiCreditsPlansCard />
-        <InvitationSettingsCard />
+        <AnchorBlock id="registro" label="Registro" className="space-y-6">
+          <SignupSummaryCard />
+          <SignupSettingsCard />
+          <TurnstileCard />
+        </AnchorBlock>
+        <AnchorBlock id="fondos" label="Fondos y planes" className="space-y-6">
+          <AdminFundsPlansBlock />
+          <NewFundsWithoutPlanCard />
+        </AnchorBlock>
+        <AnchorBlock id="enlaces" label="Enlaces" className="space-y-6">
+          <AdminPublicLinksCard />
+          <AdminSignupLinksCard />
+        </AnchorBlock>
+        <AnchorBlock id="startups" label="Startups nuevas y personas sin organización">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <NewStartupsCard />
+            <PeopleWithoutOrganizationCard />
+          </div>
+        </AnchorBlock>
+        <AnchorBlock id="seats" label="Seats y piloto">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <SeatSettingsCard />
+            <PilotSettingsCard />
+          </div>
+        </AnchorBlock>
+        <AnchorBlock id="ajustes" label="Ajustes globales de IA" className="space-y-6">
+          <AiGlobalCard />
+          <AiCreditsPlansCard />
+        </AnchorBlock>
+        <AnchorBlock id="invitaciones" label="Invitaciones">
+          <InvitationSettingsCard />
+        </AnchorBlock>
       </div>
     </AppLayout>
   );

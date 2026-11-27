@@ -43,3 +43,18 @@ describe("navigation", () => {
     expect(loginUrlWithNext("/invitations?invitation_id=7")).toBe("/login?next=" + encodeURIComponent("/invitations?invitation_id=7"));
   });
 });
+
+import { pathAllowedForRole, roleHome } from "@/lib/navigation";
+describe("destino por rol", () => {
+  it("inicio de cada rol", () => {
+    expect([roleHome("user"), roleHome("investor"), roleHome("admin")]).toEqual(["/dashboard", "/overview", "/admin"]);
+  });
+  it("descarta rutas exclusivas de otro rol y deja pasar las compartidas", () => {
+    expect(pathAllowedForRole("/overview", "user")).toBe(false);
+    expect(pathAllowedForRole("/data-room?doc=1", "investor")).toBe(false);
+    expect(pathAllowedForRole("/admin/plans", "user")).toBe(false);
+    expect(pathAllowedForRole("/data-room", "user")).toBe(true);
+    expect(pathAllowedForRole("/companies/c1", "investor")).toBe(true);
+    expect(pathAllowedForRole("/conexiones", "investor")).toBe(true);
+  });
+});

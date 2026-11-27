@@ -2,6 +2,7 @@ import { openExternalUrl, safeHttpUrl } from "@/lib/safeUrl";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useUrlState } from "@/hooks/useUrlState";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -157,7 +158,9 @@ export default function ReportEditor() {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlPeriod = searchParams.get("periodo");
   const urlPeriodValid = urlPeriod && /^\d{4}-(0[1-9]|1[0-2])$/.test(urlPeriod) ? urlPeriod : null;
-  const [mode, setMode] = useState<"edit" | "preview">(searchParams.get("modo") === "vista-previa" ? "preview" : "edit");
+  // Modo en la URL (useUrlState): recargar o compartir el enlace conserva el modo; Atrás vuelve al modo anterior.
+  const [modoUrl, setModoUrl] = useUrlState<"editar" | "vista-previa">("modo", "editar", { allowed: ["editar", "vista-previa"] });
+  const mode: "edit" | "preview" = modoUrl === "vista-previa" ? "preview" : "edit";
   // Quien no es owner nunca ve el toggle Editar/Vista previa (gateado abajo),
   // así que sin esto "mode" se quedaba en "edit" para siempre y esa persona
   // jamás veía los valores reales de las métricas, solo sus nombres.
@@ -221,11 +224,7 @@ export default function ReportEditor() {
   });
   // Atrás/adelante cambia la URL sin remontar el componente: la vista tiene que
   // seguir a la URL, no al revés.
-  const modoParam = searchParams.get("modo");
   const analiticaParam = searchParams.get("analitica");
-  useEffect(() => {
-    setMode(modoParam === "vista-previa" ? "preview" : "edit");
-  }, [modoParam]);
   useEffect(() => {
     setAnalyticsOpen(analiticaParam === "1");
   }, [analiticaParam]);
@@ -237,10 +236,7 @@ export default function ReportEditor() {
   // Cambiar de modo agrega entrada al historial (Atrás vuelve al modo anterior);
   // período y panel reemplazan la entrada, como pide la regla de deep links.
   const changeMode = (next: "edit" | "preview") => {
-    setMode(next);
-    const params = new URLSearchParams(searchParams);
-    params.set("modo", next === "preview" ? "vista-previa" : "editar");
-    setSearchParams(params);
+    setModoUrl(next === "preview" ? "vista-previa" : "editar");
   };
   const changeAnalytics = (open: boolean) => {
     setAnalyticsOpen(open);

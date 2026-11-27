@@ -50,7 +50,11 @@ export default function Login() {
   }, [cooldown]);
 
   if (loading) return <LoadingState variant="fullScreen" />;
-  if (user) return <Navigate to={safeInternalPath(nextParam) ?? consumeNext() ?? "/"} replace />;
+  // Con sesión, la raíz decide por rol (y descarta un destino de otro rol).
+  if (user) {
+    const dest = safeInternalPath(nextParam) ?? consumeNext();
+    return <Navigate to={dest ? `/?next=${encodeURIComponent(dest)}` : "/"} replace />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +67,9 @@ export default function Login() {
     try {
       const payload: Record<string, string> = { email: email.trim() };
       if (captcha.token) payload.turnstile_token = captcha.token;
+      // El destino viaja en el token para volver a él tras el enlace de acceso.
+      const next = safeInternalPath(nextParam);
+      if (next) payload.next = next;
       const res = await fetch(REQUEST_MAGIC_LINK_URL, {
         method: "POST",
         credentials: "include",

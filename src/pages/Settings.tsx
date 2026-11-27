@@ -6,10 +6,15 @@ import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
+import { AnchorBlock } from "@/components/AnchorBlock";
+import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
+
+const SETTINGS_BLOCKS = ["perfil", "organizacion", "integraciones"] as const;
 
 export default function Settings() {
   const { role, company_id, fund_id, is_owner } = useAuth();
+  useSectionAnchor(SETTINGS_BLOCKS);
 
   return (
     <AppLayout>
@@ -35,15 +40,17 @@ export default function Settings() {
 
         {/* Perfil (antes era la pantalla /account aparte — mockup aprobado
             la fusiona acá, un solo shell de Configuración) */}
-        <ProfileSection />
+        <AnchorBlock id="perfil" label="Perfil">
+          <ProfileSection />
+        </AnchorBlock>
 
         {/* Mi organización + Miembros */}
         {((role === "user" && !!company_id) || (role === "investor" && !!fund_id)) && (
-          <>
+          <AnchorBlock id="organizacion" label="Mi organización y miembros" className="space-y-8">
             <MyOrganization />
             {role === "user" && <RegionalSettingsSection />}
             <OrganizationSection />
-          </>
+          </AnchorBlock>
         )}
 
         {/* Privacidad e Integraciones son conceptos del lado startup (qué
@@ -51,9 +58,9 @@ export default function Settings() {
             a un fondo/inversor. Qué organizaciones están conectadas a la
             startup se gestiona en /conexiones, no acá. */}
         {role === "user" && is_owner && (
-          <>
+          <AnchorBlock id="integraciones" label="Integraciones">
             <IntegrationsSection />
-          </>
+          </AnchorBlock>
         )}
       </div>
     </AppLayout>

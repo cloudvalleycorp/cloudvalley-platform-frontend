@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { RouteTitle } from "@/components/RouteTitle";
 import { analyticsBeforeSend } from "@/lib/navigation";
@@ -56,7 +56,8 @@ const InvestorTasks = lazy(() => import("./pages/InvestorTasks"));
 // redirige al Company Workspace nuevo en vez de 404.
 function RedirectToCompanyWorkspace() {
   const { company_id } = useParams<{ company_id: string }>();
-  return <Navigate to={`/companies/${company_id}`} replace />;
+  const { search, hash } = useLocation();
+  return <Navigate to={`/companies/${company_id}${search}${hash}`} replace />;
 }
 
 const queryClient = new QueryClient();

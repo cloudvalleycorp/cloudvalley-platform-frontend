@@ -54,6 +54,33 @@ export function rememberNext(path: string | null | undefined): void {
   }
 }
 
+export type AppRole = "admin" | "investor" | "user";
+
+/** Inicio de cada rol. */
+export function roleHome(role: AppRole): string {
+  return role === "admin" ? "/admin" : role === "investor" ? "/overview" : "/dashboard";
+}
+
+const ADMIN_PREFIXES = ["/admin"];
+const INVESTOR_PREFIXES = ["/overview", "/portfolio", "/companies", "/tasks", "/requisitos", "/analiticas"];
+const FOUNDER_PREFIXES = ["/dashboard", "/roadmap", "/metrics", "/growth-tracker", "/reporting", "/data-room", "/plan"];
+
+function underPrefix(pathname: string, prefixes: readonly string[]): boolean {
+  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/**
+ * Un destino exclusivo de otro rol no sirve para este rol. Rutas compartidas (/settings, /account, /conexiones, etc.)
+ * sirven para todos. La autorización real sigue en el servidor: esto solo evita aterrizar en "rol equivocado".
+ */
+export function pathAllowedForRole(path: string, role: AppRole): boolean {
+  const pathname = path.split(/[?#]/, 1)[0];
+  if (underPrefix(pathname, ADMIN_PREFIXES)) return role === "admin";
+  if (underPrefix(pathname, INVESTOR_PREFIXES)) return role === "investor";
+  if (underPrefix(pathname, FOUNDER_PREFIXES)) return role === "user";
+  return true;
+}
+
 /** Lee y borra el destino guardado. */
 export function consumeNext(): string | null {
   try {

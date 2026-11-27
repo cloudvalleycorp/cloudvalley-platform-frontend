@@ -194,3 +194,21 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     expect(ts.opts).toHaveLength(0);
   });
 });
+
+describe("Login: destino (?next=)", () => {
+  it("envía next validado en el cuerpo del POST", async () => {
+    render(<MemoryRouter initialEntries={["/login?next=%2Fdata-room%3Fdoc%3Dd1"]}><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({ email: "ana@empresa.com", next: "/data-room?doc=d1" });
+  });
+
+  it("no envía un next externo", async () => {
+    render(<MemoryRouter initialEntries={["/login?next=%2F%2Fevil.com"]}><Login /></MemoryRouter>);
+    type("ana@empresa.com");
+    submit();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({ email: "ana@empresa.com" });
+  });
+});

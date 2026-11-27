@@ -38,6 +38,8 @@ import { useCohortParam } from "@/hooks/useCohortFilter";
 import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 import { redirectToLogin } from "@/lib/navigation";
+import { AnchorBlock } from "@/components/AnchorBlock";
+import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
 import { toast } from "sonner";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -103,6 +105,8 @@ const HISTORY_STATUS_LABEL: Partial<Record<Connection["status"], string>> = {
   cancelled: "Cancelada",
   expired: "Invitación vencida",
 };
+
+const CONNECTION_BLOCKS = ["solicitudes", "enviadas", "activas", "seats", "historial"] as const;
 
 export default function Connections() {
   const { user, loading, role, isAdmin, company_id, fund_id, email, is_owner } = useAuth();
@@ -214,6 +218,7 @@ export default function Connections() {
 
   // Perfil del fondo (F.2): enlace profundo `?panel=fondo-<id del fondo>`.
   const [searchParams, setSearchParams] = useSearchParams();
+  useSectionAnchor(CONNECTION_BLOCKS, !loadingConnections);
   const panelParam = searchParams.get("panel");
   const openFundId = !isFundSide && panelParam?.startsWith("fondo-") ? panelParam.slice("fondo-".length) : null;
   const openFundConnection = openFundId ? active.find((c) => c.counterpart_id === openFundId) ?? null : null;
@@ -481,15 +486,18 @@ export default function Connections() {
         ) : (
           <>
             {received.length > 0 && (
+              <AnchorBlock id="solicitudes" label="Solicitudes recibidas">
               <section>
                 <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
                   Solicitudes recibidas ({received.length})
                 </h3>
                 <div className="space-y-2">{received.map((c) => renderReceived(c))}</div>
               </section>
+              </AnchorBlock>
             )}
 
             {sent.length > 0 && (
+              <AnchorBlock id="enviadas" label="Solicitudes enviadas">
               <section>
                 <h3 className="text-xs font-medium text-foreground uppercase tracking-wide mb-3">
                   Solicitudes enviadas ({sent.length})
@@ -523,8 +531,10 @@ export default function Connections() {
                   ))}
                 </div>
               </section>
+              </AnchorBlock>
             )}
 
+            <AnchorBlock id="activas" label="Conexiones activas">
             <section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                 <h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
@@ -626,12 +636,18 @@ export default function Connections() {
                 </div>
               )}
             </section>
+            </AnchorBlock>
 
             {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
 
-            {isFundSide && <FundSeatsSection isOwner={!!is_owner} />}
+            {isFundSide && (
+              <AnchorBlock id="seats" label="Seats Premium">
+                <FundSeatsSection isOwner={!!is_owner} />
+              </AnchorBlock>
+            )}
 
             {history.length > 0 && (
+              <AnchorBlock id="historial" label="Historial de conexiones">
               <Collapsible asChild>
                 <section>
                   <CollapsibleTrigger className="group flex min-h-11 items-center gap-1.5 text-xs font-medium text-foreground uppercase tracking-wide">
@@ -652,6 +668,7 @@ export default function Connections() {
                   </CollapsibleContent>
                 </section>
               </Collapsible>
+              </AnchorBlock>
             )}
           </>
         )}
