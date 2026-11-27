@@ -31,6 +31,8 @@ type SessionData = {
   portfolio_company_ids?: string[]; portfolio_company_names?: string[]; portfolio_companies?: PortfolioCompanyWithLogo[] | null;
   avatar_url?: string; role_title?: string; linkedin_url?: string;
   onboarding?: { can_create?: string | null } | null;
+  // Aditivo de get-session: bool para investor, null para otros roles; ausente en backends viejos.
+  fund_links_enabled?: boolean | null;
 };
 type OrganizationSessionData = { full_name?: string; user_full_name?: string; member_full_name?: string; user_name?: string };
 
@@ -61,6 +63,8 @@ type AuthContextType = {
   linkedin_url: string | null;
   // `onboarding.can_create` de get-session: lo que esta cuenta sin organización puede crear por sí misma. null = nada (registro cerrado o no aplica).
   can_create: CanCreate;
+  // `fund_links_enabled` de get-session: true/false para un investor, null para otros roles, undefined si el backend no lo envía. Úsalo con `fundLinksVisible`.
+  fund_links_enabled: boolean | null | undefined;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
 };
@@ -88,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roleTitle, setRoleTitle] = useState<string | null>(null);
   const [linkedinUrl, setLinkedinUrl] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState<CanCreate>(null);
+  const [fundLinksEnabled, setFundLinksEnabled] = useState<boolean | null | undefined>(undefined);
 
   const applySessionData = (data: SessionData) => {
     setEmail(data.email ?? null);
@@ -110,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Solo dos valores válidos; cualquier otra cosa (campo ausente, tipo raro) es "no puede crear": falla cerrada.
     const cc = data.onboarding?.can_create;
     setCanCreate(cc === "startup" || cc === "fund" ? cc : null);
+    setFundLinksEnabled(typeof data.fund_links_enabled === "boolean" ? data.fund_links_enabled : data.fund_links_enabled === null ? null : undefined);
     setUser({ id: data.company_id ?? data.email, email: data.email });
     // get-session ya devuelve full_name. Este fallback a get-my-organization queda
     // como red de contención para sesiones emitidas antes de ese cambio de backend
@@ -164,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setRoleTitle(null);
           setLinkedinUrl(null);
           setCanCreate(null);
+          setFundLinksEnabled(undefined);
         }
       } catch {
         if (!cancelled) setUser(null);
@@ -204,6 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRoleTitle(null);
     setLinkedinUrl(null);
     setCanCreate(null);
+    setFundLinksEnabled(undefined);
     window.location.assign("/login");
   };
 
@@ -244,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         role_title: roleTitle,
         linkedin_url: linkedinUrl,
         can_create: canCreate,
+        fund_links_enabled: fundLinksEnabled,
         isAdmin: role === "admin",
         isOrgViewer: role === "investor",
         signOut,
@@ -264,4 +273,12 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be inside AuthProvider");
   return ctx;
+}
+
+/**
+ * D116: la sección "Enlaces para startups" y cualquier paso del onboarding que ofrezca un enlace para startups solo se muestran con
+ * `fund_links_enabled === true`. `false` y `null` las ocultan; un backend viejo que no envía el campo (`undefined`) no rompe nada: se tolera y no se oculta.
+ */
+export function fundLinksVisible(value: boolean | null | undefined): boolean {
+  return value === undefined || value === true;
 }

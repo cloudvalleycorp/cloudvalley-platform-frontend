@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AuthProvider, fundLinksVisible, useAuth } from "@/contexts/AuthContext";
 import { getReadOnlyState, reportServerReadOnly } from "@/lib/readOnly";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -47,5 +47,31 @@ describe("AuthContext: cerrar sesión limpia el solo lectura", () => {
     expect(getReadOnlyState().blockedByServer).toBe(true);
     await result.current.signOut();
     expect(getReadOnlyState().blockedByServer).toBe(false);
+  });
+});
+
+describe("AuthContext: fund_links_enabled de get-session (H-12, D116)", () => {
+  it("true: se muestran los enlaces para startups", async () => {
+    const v = (await load(session({ role: "investor", fund_links_enabled: true }))).current.fund_links_enabled;
+    expect(v).toBe(true);
+    expect(fundLinksVisible(v)).toBe(true);
+  });
+
+  it("false: se ocultan", async () => {
+    const v = (await load(session({ role: "investor", fund_links_enabled: false }))).current.fund_links_enabled;
+    expect(v).toBe(false);
+    expect(fundLinksVisible(v)).toBe(false);
+  });
+
+  it("null (otros roles): se ocultan", async () => {
+    const v = (await load(session({ fund_links_enabled: null }))).current.fund_links_enabled;
+    expect(v).toBeNull();
+    expect(fundLinksVisible(v)).toBe(false);
+  });
+
+  it("campo ausente (backend viejo): se tolera y no se oculta", async () => {
+    const v = (await load(session({ role: "investor" }))).current.fund_links_enabled;
+    expect(v).toBeUndefined();
+    expect(fundLinksVisible(v)).toBe(true);
   });
 });
