@@ -86,7 +86,7 @@ export async function fetchPublicLegal(): Promise<PublicLegal> {
 }
 
 /** Configuración pública para pantallas sin sesión. Mientras carga no se muestra nada; `enabled` evita pedirla si el formulario no se va a mostrar. */
-export function usePublicLegal(enabled = true): PublicLegal {
+export function usePublicLegal(enabled = true, reloadKey = 0): PublicLegal {
   const [state, setState] = useState<PublicLegal>({ kind: "hidden" });
   useEffect(() => {
     if (!enabled) return;
@@ -97,7 +97,7 @@ export function usePublicLegal(enabled = true): PublicLegal {
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [enabled, reloadKey]);
   return state;
 }
 
@@ -113,10 +113,10 @@ export function formLegalMissing(legal: PublicLegal, checks: LegalChecks, withDp
 
 /**
  * Campo aditivo `legal` de register-person, fund-invitation y accept-invite. Solo con lo que se marcó en modo `required`.
- * `withDpa` es la invitación del fondo: único formulario que además ofrece el Acuerdo de tratamiento y marketing, porque su token se envió a ese
- * correo. En registro y código de ingreso el correo aún no está verificado y no se pide marketing.
+ * `withDpa`: la persona queda como dueña (invitación del fondo y enlace de registro de un fondo). `withMarketing`: solo la invitación del fondo,
+ * cuyo token se envió a ese correo; en registro y código de ingreso el correo aún no está verificado y no se pide marketing.
  */
-export function formLegalPayload(legal: PublicLegal, checks: LegalChecks, withDpa: boolean): FormLegalPayload | undefined {
+export function formLegalPayload(legal: PublicLegal, checks: LegalChecks, withDpa: boolean, withMarketing = false): FormLegalPayload | undefined {
   if (legal.kind !== "active" || legal.mode !== "required" || !checks.terms || !legal.terms.version) return undefined;
   const accepted: LegalKey[] = ["terms"];
   const versions: Record<string, string> = { terms: legal.terms.version };
@@ -125,8 +125,41 @@ export function formLegalPayload(legal: PublicLegal, checks: LegalChecks, withDp
     versions.dpa = legal.dpa.version;
   }
   if (legal.privacy.version) versions.privacy = legal.privacy.version;
-  return { accepted, versions, ...(withDpa && legal.marketingLabel ? { marketing: checks.marketing } : {}), locale: "es" };
+  return { accepted, versions, ...(withMarketing && legal.marketingLabel ? { marketing: checks.marketing } : {}), locale: "es" };
 }
+
+/**
+ * Estado legal de un formulario de alta (D122): casillas, bloqueo del envío y respuesta a 400 `missing_required` (relee los textos, desmarca y
+ * señala las casillas que faltan; el servidor no creó nada).
+ */
+export function useFormLegal({ enabled = true, dpa = false, marketing = false }: { enabled?: boolean; dpa?: boolean; marketing?: boolean } = {}) {
+  const [reloadKey, setReloadKey] = useState(0);
+  const legal = usePublicLegal(enabled, reloadKey);
+  const [checks, setChecks] = useState<LegalChecks>(EMPTY_CHECKS);
+  const [rejected, setRejected] = useState(false);
+  return {
+    legal,
+    checks,
+    setChecks,
+    dpa,
+    marketing,
+    rejected,
+    missing: formLegalMissing(legal, checks, dpa),
+    payload: () => formLegalPayload(legal, checks, dpa, marketing),
+    reload: () => setReloadKey((k) => k + 1),
+    reject: () => {
+      setRejected(true);
+      setChecks(EMPTY_CHECKS);
+      setReloadKey((k) => k + 1);
+    },
+  };
+}
+export type FormLegalState = ReturnType<typeof useFormLegal>;
+
+export const MISSING_REQUIRED_CODE = "missing_required";
+export const TERMS_REQUIRED_CODE = "terms_acceptance_required";
+/** Evento de ventana: el servidor rechazó una escritura porque falta aceptar (403 `terms_acceptance_required`). */
+export const TERMS_REQUIRED_EVENT = "cv:terms-required";
 
 export type AcceptResult =
   | { ok: true; pending: LegalPending[]; marketingOptIn: boolean | null }

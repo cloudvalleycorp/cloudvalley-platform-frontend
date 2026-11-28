@@ -1,19 +1,37 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
 import { RejectInvitation } from "@/components/legal/RejectInvitation";
 import { AaipLegend, ExternalLegalLink, LegalCheck } from "@/components/legal/LegalParts";
 import { useAuth } from "@/contexts/AuthContext";
 import { redirectToLogin } from "@/lib/navigation";
-import { LEGAL_CHANGED_MESSAGE, LEGAL_SAVE_ERROR, PRIVACY_NOTICE, acceptLegal, legalLinks, needsLegalGate, type LegalKey, type SessionLegal } from "@/lib/legal";
+import { LEGAL_CHANGED_MESSAGE, LEGAL_SAVE_ERROR, PRIVACY_NOTICE, acceptLegal, legalLinks, needsLegalGate, TERMS_REQUIRED_EVENT, type LegalKey, type SessionLegal } from "@/lib/legal";
 
 /**
  * Compuerta única de aceptación: solo con sesión, modo `required` y documentos pendientes. Al cargar con pendientes no se montan las rutas;
  * si aparecen a mitad de sesión se ocultan sin desmontarlas, para no perder lo escrito.
  */
 export function LegalGate({ children }: { children: ReactNode }) {
-  const { user, loading, legal } = useAuth();
-  const blocked = !loading && !!user && needsLegalGate(legal);
+  const { user, loading, legal, reloadLegal } = useAuth();
+  const [stateFailed, setStateFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const pendingGate = !loading && !!user && needsLegalGate(legal);
+  // D122: el servidor rechazó una escritura por falta de aceptación. Se relee el estado; si no llega, se ofrece reintentar o salir.
+  const reload = useRef(reloadLegal);
+  reload.current = reloadLegal;
+  const refresh = useCallback(async () => {
+    setRetrying(true);
+    const ok = await reload.current();
+    setRetrying(false);
+    setStateFailed(!ok);
+  }, []);
+  useEffect(() => {
+    const onRequired = () => void refresh();
+    window.addEventListener(TERMS_REQUIRED_EVENT, onRequired);
+    return () => window.removeEventListener(TERMS_REQUIRED_EVENT, onRequired);
+  }, [refresh]);
+  const unavailable = !loading && !!user && stateFailed && !pendingGate;
+  const blocked = pendingGate || unavailable;
   const mounted = useRef(false);
   useEffect(() => {
     if (!loading && user && !blocked) mounted.current = true;
@@ -31,8 +49,29 @@ export function LegalGate({ children }: { children: ReactNode }) {
           {children}
         </div>
       )}
-      {blocked && legal && <LegalScreen legal={legal} />}
+      {pendingGate && legal && <LegalScreen legal={legal} />}
+      {unavailable && <LegalUnavailable onRetry={() => void refresh()} busy={retrying} />}
     </>
+  );
+}
+
+function LegalUnavailable({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
+  const { signOut } = useAuth();
+  return (
+    <main className="min-h-screen bg-background px-6 py-10 flex items-center justify-center">
+      <div role="alert" className="w-full max-w-md space-y-4 text-center">
+        <h1 className="text-2xl font-medium tracking-tight text-foreground">No pudimos cargar las condiciones</h1>
+        <p className="text-sm text-muted-foreground">Para seguir usando CloudValley tienes que aceptar los términos y no pudimos traerlos. Vuelve a intentarlo.</p>
+        <div className="flex flex-col sm:flex-row justify-center gap-2">
+          <Button type="button" className="min-h-11" onClick={onRetry} disabled={busy}>
+            {busy ? "Cargando…" : "Reintentar"}
+          </Button>
+          <Button type="button" variant="outline" className="min-h-11" onClick={() => void signOut()}>
+            Cerrar sesión
+          </Button>
+        </div>
+      </div>
+    </main>
   );
 }
 

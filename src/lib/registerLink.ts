@@ -11,7 +11,7 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 export const REGISTER_PERSON_URL = `${API_BASE_URL}/register-person`;
 
 export type RegisterUi = "startup" | "fund";
-export type RegisterPreview = { ui: RegisterUi; offer: string; turnstile_site_key: string };
+export type RegisterPreview = { ui: RegisterUi; offer: string; turnstile_site_key: string; /** D122: casillas que el alta exige (solo en modo required). */ legal_required?: string[] };
 
 export type RegisterResult<T> = { ok: boolean; status: number; code: string | null; data: T | null };
 

@@ -1,5 +1,5 @@
 import { FormLegalBlock } from "@/components/legal/LegalParts";
-import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
+import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/BrandMark";
@@ -65,8 +65,8 @@ export default function Register() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  const legal = usePublicLegal(phase === "ready");
-  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
+  // El enlace de un fondo deja a la persona como dueña: el servidor lo anuncia en `legal_required`.
+  const legalForm = useFormLegal({ enabled: phase === "ready", dpa: !!preview?.legal_required?.includes("dpa") });
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -125,7 +125,7 @@ export default function Register() {
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
-    if (formLegalMissing(legal, legalChecks, false)) return;
+    if (legalForm.missing) return;
     if (!captcha) {
       setFormError("Completa la verificación para continuar.");
       return;
@@ -138,13 +138,18 @@ export default function Register() {
     setSubmitting(true);
     setEmailError(null);
     setNameError(null);
-    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined, legal: formLegalPayload(legal, legalChecks, false) });
+    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined, legal: legalForm.payload() });
     submittingRef.current = false;
     setSubmitting(false);
     if (res.ok) {
       resetWidget();
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setPhase("sent");
+      return;
+    }
+    if (res.code === MISSING_REQUIRED_CODE) {
+      // El servidor lo rechaza antes de verificar Turnstile y no envía nada: se piden las casillas.
+      legalForm.reject();
       return;
     }
     if (res.code === "invalid_email") {
@@ -286,8 +291,8 @@ export default function Register() {
               {formError}
             </p>
           ) : null}
-          <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} />
-          <Button type="submit" className="w-full min-h-11" disabled={submitting || !captcha || formLegalMissing(legal, legalChecks, false)}>
+          <FormLegalBlock form={legalForm} orgName={askName ? startupName : undefined} />
+          <Button type="submit" className="w-full min-h-11" disabled={submitting || !captcha || legalForm.missing}>
             {submitting ? "Enviando…" : "Enviar enlace de acceso"}
           </Button>
           <p className="text-xs text-muted-foreground text-center">

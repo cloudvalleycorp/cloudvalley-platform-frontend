@@ -1,3 +1,4 @@
+import { TERMS_REQUIRED_CODE, TERMS_REQUIRED_EVENT } from "@/lib/legal";
 import { useSyncExternalStore } from "react";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
@@ -116,7 +117,10 @@ export function installReadOnlyFetchGuard(target: { fetch: typeof fetch } = wind
           .clone()
           .json()
           .then((body: unknown) => {
-            if ((body as { code?: unknown } | null)?.code === PLAN_READ_ONLY_CODE) reportServerReadOnly();
+            const code = (body as { code?: unknown } | null)?.code;
+            if (code === PLAN_READ_ONLY_CODE) reportServerReadOnly();
+            // D122: la compuerta legal relee el estado y se muestra.
+            if (code === TERMS_REQUIRED_CODE) window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT));
           })
           .catch(() => {});
       } catch {

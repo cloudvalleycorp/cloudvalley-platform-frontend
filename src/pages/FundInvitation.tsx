@@ -1,5 +1,5 @@
 import { FormLegalBlock } from "@/components/legal/LegalParts";
-import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
+import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/BrandMark";
@@ -90,8 +90,7 @@ export default function FundInvitation() {
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<FormError>(null);
-  const legal = usePublicLegal(phase === "ready");
-  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
+  const legalForm = useFormLegal({ enabled: phase === "ready", dpa: true, marketing: true });
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -152,7 +151,7 @@ export default function FundInvitation() {
     setSubmitting(true);
     setFormError(null);
     setConfirming(false);
-    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim(), legal: formLegalPayload(legal, legalChecks, true) });
+    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim(), legal: legalForm.payload() });
     if (res.ok) {
       // Nunca un segundo canje desde esta página, pase lo que pase con la sesión.
       doneRef.current = true;
@@ -168,6 +167,9 @@ export default function FundInvitation() {
     setSubmitting(false);
     if (res.status === 409 && res.code === "startup_name_taken") {
       setFormError({ kind: "name_taken" });
+    } else if (res.status === 400 && res.code === MISSING_REQUIRED_CODE) {
+      // No se creó nada ni se usó la invitación: se piden las casillas.
+      legalForm.reject();
     } else if (res.status === 400) {
       setFormError({ kind: "validation" });
     } else if (res.status === 429) {
@@ -193,7 +195,7 @@ export default function FundInvitation() {
       setFormError({ kind: "validation" });
       return;
     }
-    if (formLegalMissing(legal, legalChecks, true)) return;
+    if (legalForm.missing) return;
     if (otherSession && !confirming) {
       setConfirming(true);
       return;
@@ -299,7 +301,7 @@ export default function FundInvitation() {
             {`Al continuar se crea tu cuenta con este correo. ${p.fund_name} podrá ver lo que decidas compartir.`}
           </p>
 
-          <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} orgName={startupName} />
+          <FormLegalBlock form={legalForm} orgName={startupName} />
 
           {formMessage ? (
             <p className="text-sm text-destructive" role="alert">
@@ -311,7 +313,7 @@ export default function FundInvitation() {
             <div className="space-y-3 rounded-md border p-4" role="alert">
               <p className="text-sm">{OTHER_SESSION}</p>
               <div className="flex gap-2">
-                <Button type="button" onClick={() => void redeem()} disabled={submitting || formLegalMissing(legal, legalChecks, true)}>
+                <Button type="button" onClick={() => void redeem()} disabled={submitting || legalForm.missing}>
                   Continuar
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setConfirming(false)} disabled={submitting}>
@@ -320,7 +322,7 @@ export default function FundInvitation() {
               </div>
             </div>
           ) : (
-            <Button type="submit" disabled={submitting || authLoading || formLegalMissing(legal, legalChecks, true)} className="w-full">
+            <Button type="submit" disabled={submitting || authLoading || legalForm.missing} className="w-full">
               Crear mi startup y conectarla
             </Button>
           )}

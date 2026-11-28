@@ -175,3 +175,40 @@ describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo
     expect(screen.queryByText("Revisa tu correo")).toBeNull();
   });
 });
+
+const LEGAL_ON = {
+  mode: "required",
+  terms: { version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos." },
+  privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p", label: "Lee la Política de privacidad." },
+  dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro actuar por {org}." },
+  marketing_label: "Quiero recibir novedades.",
+};
+const stubObserver = () =>
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+
+describe("Onboarding con código: aceptación obligatoria (D122)", () => {
+  it("exige los términos y ante missing_required no dice 'Revisa tu correo'", async () => {
+    stubObserver();
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("get-session")) return new Response("{}", { status: 401 });
+      if (u.endsWith("/legal")) return new Response(JSON.stringify(LEGAL_ON));
+      if (u.includes("accept-invite") && init?.method === "POST") return new Response(JSON.stringify({ code: "missing_required", missing: ["terms"] }), { status: 400 });
+      return new Response("{}");
+    });
+    renderAt("/onboarding?code=abc123");
+    fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
+    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
+    expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
+    const btn = screen.getByRole("button", { name: "Recibir enlace" });
+    expect(btn).toBeDisabled();
+    fireEvent.click(terms);
+    fireEvent.click(btn);
+    expect(await screen.findByText("Marca esta casilla para continuar.")).toBeInTheDocument();
+    expect(screen.queryByText("Revisa tu correo")).toBeNull();
+  });
+});

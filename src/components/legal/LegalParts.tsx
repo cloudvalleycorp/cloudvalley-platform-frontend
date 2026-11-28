@@ -1,8 +1,9 @@
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-import { AAIP_LEGEND, PRIVACY_NOTICE, legalLinks, usePublicLegal, type LegalChecks, type LegalLink, type PublicLegal } from "@/lib/legal";
+import { AAIP_LEGEND, PRIVACY_NOTICE, legalLinks, usePublicLegal, type FormLegalState, type LegalLink } from "@/lib/legal";
 
 // Piezas legales compartidas (D119 y D120): enlaces, casillas sin marcar, línea informativa y leyenda AAIP.
 
@@ -40,15 +41,20 @@ export function SessionLegalLinks({ className }: { className?: string }) {
   return <LinkList links={legalLinks(legal)} className={className} />;
 }
 
-export function LegalCheck({ id, label, checked, onChange, link, disabled }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void; link?: LegalLink; disabled?: boolean }) {
+export function LegalCheck({ id, label, checked, onChange, link, disabled, error }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void; link?: LegalLink; disabled?: boolean; error?: string }) {
   return (
     <div className="flex items-start gap-3">
-      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} disabled={disabled} className="mt-0.5" />
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} disabled={disabled} className="mt-0.5" aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
       <div className="min-w-0 space-y-1">
         <Label htmlFor={id} className="block text-sm font-normal leading-snug text-foreground">
           {label}
         </Label>
         {link && <ExternalLegalLink link={{ ...link, label: `Leer: ${link.label}` }} className="text-xs" />}
+        {error && (
+          <p id={`${id}-error`} role="alert" className="text-xs text-destructive-dark">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -62,15 +68,26 @@ export function AaipLegend() {
   );
 }
 
+const MISSING_CHECK = "Marca esta casilla para continuar.";
+export const LEGAL_LOAD_FAILED = "No pudimos cargar las condiciones que tienes que aceptar. Vuelve a intentarlo.";
+
 /**
  * Bloque legal de un formulario sin sesión, antes del botón: línea informativa de privacidad, casillas (solo en modo `required`) y leyenda AAIP.
- * `orgName` marca la invitación del fondo: casilla de representación y Acuerdo de tratamiento (la persona queda como dueña) y marketing.
+ * El Acuerdo de tratamiento y marketing salen según `useFormLegal`. Tras un 400 `missing_required` señala cada casilla obligatoria sin marcar.
  */
-export function FormLegalBlock({ legal, checks, onChange, orgName }: { legal: PublicLegal; checks: LegalChecks; onChange: (c: LegalChecks) => void; orgName?: string }) {
-  if (legal.kind === "hidden") return null;
-  const links = legalLinks(legal.kind === "active" ? legal : {});
-  const [terms, privacy, dpa] = links;
+export function FormLegalBlock({ form, orgName }: { form: FormLegalState; orgName?: string }) {
+  const { legal, checks, setChecks, rejected } = form;
   const required = legal.kind === "active" && legal.mode === "required";
+  const loadFailed = rejected && !required && (
+    <div role="alert" className="space-y-2">
+      <p className="text-sm text-destructive-dark">{LEGAL_LOAD_FAILED}</p>
+      <Button type="button" variant="outline" className="min-h-11" onClick={form.reload}>
+        Reintentar
+      </Button>
+    </div>
+  );
+  if (legal.kind === "hidden") return loadFailed || null;
+  const [terms, privacy, dpa] = legalLinks(legal.kind === "active" ? legal : {});
   const dpaLabel = legal.kind === "active" ? legal.dpa?.label : null;
   return (
     <div className="space-y-3" data-testid="form-legal">
@@ -83,27 +100,30 @@ export function FormLegalBlock({ legal, checks, onChange, orgName }: { legal: Pu
             id="form-legal-terms"
             label={legal.terms.label || "Acepto los Términos y condiciones."}
             checked={checks.terms}
-            onChange={(v) => onChange({ ...checks, terms: v })}
+            onChange={(v) => setChecks({ ...checks, terms: v })}
             link={terms}
+            error={rejected && !checks.terms ? MISSING_CHECK : undefined}
           />
-          {orgName !== undefined && dpaLabel && (
+          {form.dpa && dpaLabel && (
             <LegalCheck
               id="form-legal-dpa"
-              label={dpaLabel.replace("{org}", orgName.trim() || "tu startup")}
+              label={dpaLabel.replace("{org}", orgName?.trim() || "tu startup")}
               checked={checks.dpa}
-              onChange={(v) => onChange({ ...checks, dpa: v })}
+              onChange={(v) => setChecks({ ...checks, dpa: v })}
               link={dpa}
+              error={rejected && !checks.dpa ? MISSING_CHECK : undefined}
             />
           )}
-          {/* Marketing solo en la invitación del fondo (correo verificado por el token); en los demás se pide tras iniciar sesión. */}
-          {orgName !== undefined && legal.marketingLabel && (
+          {/* Marketing solo con el correo verificado (invitación del fondo); en los demás se pide tras iniciar sesión. */}
+          {form.marketing && legal.marketingLabel && (
             <div className="border-t border-border pt-3">
-              <LegalCheck id="form-legal-marketing" label={legal.marketingLabel} checked={checks.marketing} onChange={(v) => onChange({ ...checks, marketing: v })} />
+              <LegalCheck id="form-legal-marketing" label={legal.marketingLabel} checked={checks.marketing} onChange={(v) => setChecks({ ...checks, marketing: v })} />
             </div>
           )}
         </>
       )}
       {!required && <ExternalLegalLink link={terms} className="block text-xs" />}
+      {loadFailed}
       <AaipLegend />
     </div>
   );

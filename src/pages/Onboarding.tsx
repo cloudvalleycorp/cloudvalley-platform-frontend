@@ -1,5 +1,5 @@
 import { FormLegalBlock, SessionLegalLinks } from "@/components/legal/LegalParts";
-import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
+import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -157,9 +157,8 @@ function CodeInvite({ code }: { code: string }) {
     };
   }, [code]);
 
-  const legal = usePublicLegal();
-  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
-  const legalMissing = formLegalMissing(legal, legalChecks, false);
+  const legalForm = useFormLegal();
+  const legalMissing = legalForm.missing;
   const canSubmit = /\S+@\S+\.\S+/.test(email) && !legalMissing;
 
   const handleSubmit = async () => {
@@ -189,7 +188,7 @@ function CodeInvite({ code }: { code: string }) {
       // fills it in later from "Mi cuenta" once logged in.
       const payload: Record<string, unknown> = { email, join_code: code.trim().toUpperCase() };
       if (captcha.token) payload.turnstile_token = captcha.token;
-      const legalPayload = formLegalPayload(legal, legalChecks, false);
+      const legalPayload = legalForm.payload();
       if (legalPayload) payload.legal = legalPayload;
       const res = await fetch(ACCEPT_INVITE_URL, {
         method: "POST",
@@ -199,6 +198,13 @@ function CodeInvite({ code }: { code: string }) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
+        if (res.status === 400 && body?.code === MISSING_REQUIRED_CODE) {
+          // No se creó la cuenta ni se envió nada.
+          if (captcha.siteKey) captcha.renew();
+          legalForm.reject();
+          setSubmitting(false);
+          return;
+        }
         if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
           // Verificación pedida o rechazada: no es un envío, no hay "Revisa tu correo".
           setSubmitting(false);
@@ -265,7 +271,7 @@ function CodeInvite({ code }: { code: string }) {
                 autoFocus
               />
             </div>
-            <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} />
+            <FormLegalBlock form={legalForm} />
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_ACCEPT_INVITE} disabled={submitting} />
             <div className="flex justify-end">
               <Button onClick={handleSubmit} disabled={!canSubmit || submitting || captcha.waiting}>

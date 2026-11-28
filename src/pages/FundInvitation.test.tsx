@@ -484,3 +484,38 @@ describe("FundInvitation: textos", () => {
     }
   });
 });
+
+const LEGAL_ON = {
+  mode: "required",
+  terms: { version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos." },
+  privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p", label: "Lee la Política de privacidad." },
+  dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro actuar por {org}." },
+  marketing_label: "Quiero recibir novedades.",
+};
+const stubObserver = () =>
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+
+describe("FundInvitation: aceptación obligatoria (D122)", () => {
+  it("no deja enviar sin las obligatorias; ante missing_required señala las casillas y no declara éxito", async () => {
+    stubObserver();
+    routes({ redeem: () => json(400, { code: "missing_required", missing: ["dpa"] }) });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => (String(url).endsWith("/legal") ? json(200, LEGAL_ON) : base(url, init)));
+    renderPage();
+    await fillForm();
+    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
+    expect(submitButton()).toBeDisabled();
+    fireEvent.click(terms);
+    expect(submitButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Declaro actuar por Acme." }));
+    expect(submitButton()).toBeEnabled(); // marketing es opcional
+    fireEvent.click(submitButton());
+    expect(await screen.findAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
+    expect(assign).not.toHaveBeenCalled();
+    expect(calls("redeem")).toHaveLength(1);
+  });
+});

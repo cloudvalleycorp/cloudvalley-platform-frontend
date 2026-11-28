@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LegalGate } from "@/components/legal/LegalGate";
 import { FormLegalBlock, PublicLegalLinks } from "@/components/legal/LegalParts";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { AAIP_LEGEND, EMPTY_CHECKS, formLegalMissing, formLegalPayload, type PublicLegal } from "@/lib/legal";
+import { API_BASE_URL } from "@/lib/apiConfig";
+import { installReadOnlyFetchGuard } from "@/lib/readOnly";
+import { AAIP_LEGEND, EMPTY_CHECKS, TERMS_REQUIRED_EVENT, formLegalMissing, formLegalPayload, type FormLegalState, type PublicLegal } from "@/lib/legal";
 
 const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
 vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
@@ -207,28 +209,88 @@ describe("LegalGate", () => {
   });
 });
 
+const formOf = (legal: PublicLegal, over: Partial<FormLegalState> = {}): FormLegalState => ({
+  legal, checks: EMPTY_CHECKS, setChecks: () => {}, dpa: false, marketing: false, rejected: false, missing: false, payload: () => undefined, reload: () => {}, reject: () => {}, ...over,
+});
+
+describe("D122: 403 terms_acceptance_required", () => {
+  it("relee el estado y muestra la compuerta", async () => {
+    sessionLegal = legalOf({ pending: [] });
+    renderGate();
+    await screen.findByText("contenido de la ruta");
+    sessionLegal = legalOf();
+    act(() => void window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT)));
+    expect(await screen.findByRole("heading", { name: "Antes de continuar" })).toBeInTheDocument();
+  });
+
+  it("si el estado no llega, error con reintento y salida; el reintento abre la compuerta", async () => {
+    sessionLegal = null;
+    renderGate();
+    await screen.findByText("contenido de la ruta");
+    act(() => void window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT)));
+    expect(await screen.findByRole("heading", { name: "No pudimos cargar las condiciones" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
+    sessionLegal = legalOf();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("heading", { name: "Antes de continuar" })).toBeInTheDocument();
+  });
+
+  it("el guardia de fetch emite el evento ante ese 403 y no ante otro", async () => {
+    const heard = vi.fn();
+    window.addEventListener(TERMS_REQUIRED_EVENT, heard);
+    let code = "otro";
+    const target = { fetch: (async () => json({ code }, 403)) as typeof fetch };
+    installReadOnlyFetchGuard(target);
+    await target.fetch(`${API_BASE_URL}/x`, { method: "POST" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(heard).not.toHaveBeenCalled();
+    code = "terms_acceptance_required";
+    await target.fetch(`${API_BASE_URL}/x`, { method: "POST" });
+    await waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    window.removeEventListener(TERMS_REQUIRED_EVENT, heard);
+  });
+});
+
+describe("D122: 400 missing_required en un formulario", () => {
+  it("señala cada casilla obligatoria sin marcar", () => {
+    const l: PublicLegal = { kind: "active", mode: "required", terms: { version: "1.0", label: T.label }, privacy: {}, dpa: { version: "1.0", label: "Declaro actuar por {org}." }, marketingLabel: null };
+    render(<FormLegalBlock form={formOf(l, { dpa: true, rejected: true })} orgName="Acme" />);
+    expect(screen.getAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
+    expect(screen.getByRole("checkbox", { name: T.label })).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("si no se pudieron cargar las condiciones, error con reintento", () => {
+    const reload = vi.fn();
+    render(<FormLegalBlock form={formOf({ kind: "hidden" }, { rejected: true, reload })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(reload).toHaveBeenCalled();
+  });
+});
+
 describe("Formularios y enlaces legales", () => {
   const active: PublicLegal = { kind: "active", mode: "required", terms: { version: "1.0", label: T.label }, privacy: { version: "2.0" }, dpa: { version: "1.0", label: "Declaro actuar por {org}." }, marketingLabel: "Quiero recibir novedades." };
 
   it("exige las obligatorias y solo manda lo marcado; {org} se reemplaza", () => {
     expect(formLegalMissing(active, EMPTY_CHECKS, true)).toBe(true);
     expect(formLegalMissing(active, { terms: true, dpa: false, marketing: false }, false)).toBe(false);
-    expect(formLegalPayload(active, { terms: true, dpa: true, marketing: false }, true)).toEqual({
+    expect(formLegalPayload(active, { terms: true, dpa: true, marketing: false }, true, true)).toEqual({
       accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "2.0" }, marketing: false, locale: "es",
     });
-    render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} orgName="Acme" />);
+    render(<FormLegalBlock form={formOf(active, { dpa: true })} orgName="Acme" />);
     expect(screen.getByRole("checkbox", { name: "Declaro actuar por Acme." })).not.toBeChecked();
   });
 
   it("sin correo verificado (registro y código de ingreso) no se ofrece ni se envía marketing; en la invitación del fondo sí", () => {
     const checks = { terms: true, dpa: true, marketing: true };
     expect(formLegalPayload(active, checks, false)).toEqual({ accepted: ["terms"], versions: { terms: "1.0", privacy: "2.0" }, locale: "es" });
-    expect(formLegalPayload(active, checks, true)).toMatchObject({ marketing: true });
-    const a = render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} />);
+    expect(formLegalPayload(active, checks, true, true)).toMatchObject({ marketing: true, accepted: ["terms", "dpa"] });
+    // Enlace de registro de un fondo: acuerdo de tratamiento sí, marketing no.
+    expect(formLegalPayload(active, checks, true)).not.toHaveProperty("marketing");
+    const a = render(<FormLegalBlock form={formOf(active)} />);
     expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
     a.unmount();
-    render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} orgName="" />);
+    render(<FormLegalBlock form={formOf(active, { dpa: true, marketing: true })} orgName="" />);
     expect(screen.getByRole("checkbox", { name: "Quiero recibir novedades." })).not.toBeChecked();
   });
 

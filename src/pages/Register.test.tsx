@@ -244,3 +244,40 @@ describe("Register /r: envío", () => {
     expect(document.body.textContent).not.toMatch(/gratis|sin costo|USD|\$|!|—|–/i);
   });
 });
+
+const LEGAL_ON = {
+  mode: "required",
+  terms: { version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos." },
+  privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p", label: "Lee la Política de privacidad." },
+  dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro actuar por {org}." },
+  marketing_label: "Quiero recibir novedades.",
+};
+const stubObserver = () =>
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+
+describe("Register /r: aceptación obligatoria (D122)", () => {
+  it("enlace de un fondo: exige términos y acuerdo, sin marketing, y señala las casillas ante missing_required", async () => {
+    stubObserver();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => (String(url).endsWith("/legal") ? json(200, LEGAL_ON) : base(url, init)));
+    handlers.preview = () => json(200, { ui: "startup", offer: "x", turnstile_site_key: SITE_KEY, legal_required: ["terms", "dpa"] });
+    handlers.register = () => json(400, { code: "missing_required", missing: ["terms"] });
+    renderAt(`/r#k=${TOKEN}`);
+    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
+    expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
+    typeEmail();
+    await waitFor(() => expect(turnstile.opts.length).toBeGreaterThan(0));
+    solve();
+    expect(sendBtn()).toBeDisabled();
+    fireEvent.click(terms);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Declaro actuar por tu startup." }));
+    fireEvent.click(sendBtn());
+    expect(await screen.findAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
+    expect(screen.queryByText(/Revisa tu correo/)).toBeNull();
+    expect(bodies("register")[0].legal).toEqual({ accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "1.0" }, locale: "es" });
+  });
+});
