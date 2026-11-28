@@ -23,7 +23,10 @@ import type { LegalMode } from "@/lib/legal";
 
 type DocKey = "terms" | "privacy" | "dpa";
 type AdminDoc = { version?: string | null; url?: string | null } | null;
-export type AdminLegal = { mode: LegalMode; terms?: AdminDoc; privacy?: AdminDoc; dpa?: AdminDoc; configured?: boolean; updated_at?: string | null };
+export type AdminLegal = { mode: LegalMode; terms?: AdminDoc; privacy?: AdminDoc; dpa?: AdminDoc; configured?: boolean; updated_at?: string | null; counts?: LegalCounts | null };
+type DocCount = { version: string; accepted: number; pending: number; by_version: Record<string, number> } | null;
+/** Conteos de cuentas activas (sin personas). `dpa` cuenta solo dueños con startup o fondo. Ausente en un backend anterior. */
+export type LegalCounts = { accounts: number; truncated: boolean; terms?: DocCount; dpa?: DocCount };
 type DocForm = Record<DocKey, { version: string; url: string }>;
 
 const DOC_LABEL: Record<DocKey, string> = { terms: "Términos y condiciones", privacy: "Política de privacidad", dpa: "Acuerdo de tratamiento de datos" };
@@ -94,8 +97,34 @@ export function AdminLegalCard() {
           ))}
         </dl>
       )}
+      {data?.counts && <Counts counts={data.counts} mode={data.mode} />}
       {editing && data && <LegalDialog current={data} onClose={() => setEditing(false)} />}
     </SectionCard>
+  );
+}
+
+function Counts({ counts, mode }: { counts: LegalCounts; mode: LegalMode }) {
+  return (
+    <div className="mt-4 border-t border-border pt-3 text-sm" data-testid="legal-counts">
+      <p className="text-foreground">
+        Cuentas activas: {counts.accounts}
+        {counts.truncated ? " o más (el conteo está recortado)" : ""}
+      </p>
+      <ul className="mt-1 space-y-1">
+        {(["terms", "dpa"] as const).map((k) => {
+          const c = counts[k];
+          return (
+            <li key={k} className="text-muted-foreground">
+              {DOC_LABEL[k]}:{" "}
+              <span className="text-foreground">
+                {c ? `${c.accepted} aceptaron la versión ${c.version}, ${c.pending} pendientes` : "sin versión cargada"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {mode === "off" && <p className="mt-1 text-xs text-muted-foreground">Con el modo apagado, los pendientes indican a quién se le pediría al activarlo.</p>}
+    </div>
   );
 }
 

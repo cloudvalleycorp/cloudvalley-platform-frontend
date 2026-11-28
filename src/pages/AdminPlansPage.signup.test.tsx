@@ -370,6 +370,20 @@ describe("/admin/plans: textos legales", () => {
     expect(posts()[0].body).toMatchObject({ action: "set_legal_settings", mode: "required", confirm_published_text: true, terms: { version: "1.1", url: "https://www.cloudvalley.vc/t" }, reason: "Motivo de prueba suficiente" });
   });
 
+  it("muestra los conteos de aceptación cuando el servidor los envía", async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (u, init) =>
+      String(u).includes("entity=legal")
+        ? json({ legal: { mode: "required", terms: { version: "1.0" }, privacy: { version: "1.0" }, dpa: null, counts: { accounts: 12, truncated: false, terms: { version: "1.0", accepted: 9, pending: 3, by_version: { "1.0": 9 } }, dpa: null } } })
+        : base(u, init),
+    );
+    wrap();
+    const counts = await screen.findByTestId("legal-counts");
+    expect(counts).toHaveTextContent("Cuentas activas: 12");
+    expect(counts).toHaveTextContent("9 aceptaron la versión 1.0, 3 pendientes");
+    expect(counts).toHaveTextContent("sin versión cargada");
+  });
+
   it("un backend sin textos legales no rompe la pantalla", async () => {
     wrap();
     expect(await screen.findByText("El servidor todavía no ofrece los textos legales.")).toBeInTheDocument();
