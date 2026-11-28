@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
+import { DataRequestList } from "@/components/legal/DataRequests";
 import { RejectInvitation } from "@/components/legal/RejectInvitation";
 import { AaipLegend, ExternalLegalLink, LegalCheck } from "@/components/legal/LegalParts";
 import { useAuth } from "@/contexts/AuthContext";
@@ -81,6 +82,7 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
   const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showData, setShowData] = useState(false);
   const inflight = useRef(false);
   const links = legalLinks(legal);
   const privacy = links[1];
@@ -123,7 +125,8 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
 
   return (
     <main className="min-h-screen bg-background px-6 py-10 flex items-start sm:items-center justify-center">
-      <form onSubmit={submit} className="w-full max-w-md space-y-5" aria-labelledby="legal-gate-title" noValidate>
+      <div className="w-full max-w-md">
+      <form onSubmit={submit} className="space-y-5" aria-labelledby="legal-gate-title" noValidate>
         <div className="space-y-2">
           <h1 id="legal-gate-title" className="text-2xl font-medium tracking-tight text-foreground">
             Antes de continuar
@@ -166,13 +169,16 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
         </div>
         {legal.pending.some((x) => x.key === "terms") && <RejectInvitation />}
         <p className="text-xs text-muted-foreground" data-testid="legal-decline">
-          Si no aceptas, cierra sesión: no podrás usar la plataforma hasta aceptar. Para pedir la baja de tu cuenta o una copia de tus datos, escribe a{" "}
-          <a href="mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta" className="text-foreground underline underline-offset-2 hover:no-underline">
-            team@cloudvalley.vc
-          </a>
-          .
+          Si no aceptas, cierra sesión: no podrás usar la plataforma hasta aceptar.
         </p>
       </form>
+      <div className="mt-2">
+        <Button type="button" variant="link" className="min-h-11 px-0" aria-expanded={showData} onClick={() => setShowData((v) => !v)}>
+          Tus datos: eliminar tu cuenta o pedir una copia
+        </Button>
+        {showData && <DataRequestList />}
+      </div>
+      </div>
     </main>
   );
 }

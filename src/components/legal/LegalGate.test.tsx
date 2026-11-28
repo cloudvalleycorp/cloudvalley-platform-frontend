@@ -158,12 +158,15 @@ describe("LegalGate", () => {
     expect(mounts).toHaveBeenCalledTimes(1);
   });
 
-  it("quien no acepta puede cerrar sesión y sabe cómo pedir la baja", async () => {
+  it("quien no acepta puede cerrar sesión y pedir la baja o una copia desde la compuerta", async () => {
     renderGate();
     await screen.findByRole("heading", { name: "Antes de continuar" });
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
     expect(screen.getByTestId("legal-decline")).toHaveTextContent("Si no aceptas, cierra sesión");
-    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta");
+    fireEvent.click(screen.getByRole("button", { name: "Tus datos: eliminar tu cuenta o pedir una copia" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+    expect(screen.getByRole("link", { name: "Abrir correo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc\?subject=/);
+    expect(bodies).toHaveLength(0);
   });
 
   it("una cuenta sin organización puede no aceptar la invitación, suprimir su correo y salir", async () => {

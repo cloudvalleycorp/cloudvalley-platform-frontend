@@ -7,12 +7,14 @@ import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
 import { MarketingConsentSection } from "@/components/legal/MarketingConsentSection";
+import { DataRequestList } from "@/components/legal/DataRequests";
+import { SectionCard } from "@/components/SectionCard";
 import { SessionLegalLinks } from "@/components/legal/LegalParts";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
-const SETTINGS_BLOCKS = ["perfil", "organizacion", "integraciones", "novedades"] as const;
+const SETTINGS_BLOCKS = ["perfil", "organizacion", "integraciones", "novedades", "tus-datos"] as const;
 
 export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
@@ -69,6 +71,14 @@ export default function Settings() {
             {(copyLink) => <MarketingConsentSection headerAction={copyLink} />}
           </AnchorBlock>
         )}
+
+        <AnchorBlock id="tus-datos" label="Tus datos">
+          {(copyLink) => (
+            <SectionCard title="Tus datos" description="Cada pedido se hace por correo desde la dirección de tu cuenta." action={copyLink}>
+              <DataRequestList />
+            </SectionCard>
+          )}
+        </AnchorBlock>
 
         <SessionLegalLinks className="justify-start" />
       </div>
