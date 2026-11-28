@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/LoadingState";
+import { RejectInvitation } from "@/components/legal/RejectInvitation";
 import { AaipLegend, ExternalLegalLink, LegalCheck } from "@/components/legal/LegalParts";
 import { useAuth } from "@/contexts/AuthContext";
 import { redirectToLogin } from "@/lib/navigation";
@@ -124,6 +125,7 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
             Cerrar sesión
           </Button>
         </div>
+        {legal.pending.some((x) => x.key === "terms") && <RejectInvitation />}
         <p className="text-xs text-muted-foreground" data-testid="legal-decline">
           Si no aceptas, cierra sesión: no podrás usar la plataforma hasta aceptar. Para pedir la baja de tu cuenta o una copia de tus datos, escribe a{" "}
           <a href="mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta" className="text-foreground underline underline-offset-2 hover:no-underline">

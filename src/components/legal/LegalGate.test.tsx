@@ -164,6 +164,26 @@ describe("LegalGate", () => {
     expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta");
   });
 
+  it("una cuenta sin organización puede no aceptar la invitación, suprimir su correo y salir", async () => {
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    post = () => json({ ok: true, rejected_invitations: 1, suppressed: true });
+    renderGate();
+    fireEvent.click(await screen.findByRole("button", { name: "No acepto la invitación" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "No volver a escribirme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rechazar y salir" }));
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/login"));
+    expect(bodies[0]).toEqual({ action: "reject", suppress: true, screen: "legal_gate" });
+  });
+
+  it("ante 409 reject_not_allowed oculta el botón y lo explica", async () => {
+    post = () => json({ code: "reject_not_allowed" }, 409);
+    renderGate();
+    fireEvent.click(await screen.findByRole("button", { name: "No acepto la invitación" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rechazar y salir" }));
+    expect(await screen.findByText(/no se puede rechazar desde aquí/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "No acepto la invitación" })).toBeNull();
+  });
+
   it("401 lleva a /login", async () => {
     post = () => json({}, 401);
     renderGate();
