@@ -152,3 +152,35 @@ export async function acceptLegal(body: { accepted: LegalKey[]; versions: Record
     return { ok: false, reason: "error" };
   }
 }
+
+/** POST /legal con sesión (sección 8 del contrato). */
+async function postLegal(body: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> | null }> {
+  try {
+    const res = await fetch(LEGAL_URL, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, data: (await res.json().catch(() => null)) as Record<string, unknown> | null };
+  } catch {
+    return { status: 0, data: null };
+  }
+}
+
+export type MarketingResult = { ok: true; marketingOptIn: boolean | null } | { ok: false; reason: "session" | "inactive" | "error" };
+
+/** Dar o retirar el consentimiento de marketing desde la cuenta. */
+export async function setMarketing(marketing: boolean): Promise<MarketingResult> {
+  const { status, data } = await postLegal({ action: "set_marketing", marketing, screen: "account" });
+  if (status === 200 && data?.ok === true) return { ok: true, marketingOptIn: typeof data.marketing_opt_in === "boolean" ? data.marketing_opt_in : null };
+  if (status === 401) return { ok: false, reason: "session" };
+  if (data?.code === "legal_not_active") return { ok: false, reason: "inactive" };
+  return { ok: false, reason: "error" };
+}
+
+export type RejectResult = { ok: true } | { ok: false; reason: "session" | "not_allowed" | "error" };
+
+/** "No acepto la invitación": solo cuentas sin startup ni fondo; `suppress` agrega el correo a la lista de no volver a escribir. */
+export async function rejectInvitation(suppress: boolean): Promise<RejectResult> {
+  const { status, data } = await postLegal({ action: "reject", suppress, screen: "legal_gate" });
+  if (status === 200 && data?.ok === true) return { ok: true };
+  if (status === 401) return { ok: false, reason: "session" };
+  if (data?.code === "reject_not_allowed") return { ok: false, reason: "not_allowed" };
+  return { ok: false, reason: "error" };
+}

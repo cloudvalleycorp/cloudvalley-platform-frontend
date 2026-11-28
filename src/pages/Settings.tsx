@@ -6,15 +6,16 @@ import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
+import { MarketingConsentSection } from "@/components/legal/MarketingConsentSection";
 import { SessionLegalLinks } from "@/components/legal/LegalParts";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
-const SETTINGS_BLOCKS = ["perfil", "organizacion", "integraciones"] as const;
+const SETTINGS_BLOCKS = ["perfil", "organizacion", "integraciones", "novedades"] as const;
 
 export default function Settings() {
-  const { role, company_id, fund_id, is_owner } = useAuth();
+  const { role, company_id, fund_id, is_owner, legal } = useAuth();
   useSectionAnchor(SETTINGS_BLOCKS);
 
   return (
@@ -63,6 +64,12 @@ export default function Settings() {
             {(copyLink) => <IntegrationsSection headerAction={copyLink} />}
           </AnchorBlock>
         )}
+        {legal?.marketing_label && (
+          <AnchorBlock id="novedades" label="Novedades por correo">
+            {(copyLink) => <MarketingConsentSection headerAction={copyLink} />}
+          </AnchorBlock>
+        )}
+
         <SessionLegalLinks className="justify-start" />
       </div>
     </AppLayout>
