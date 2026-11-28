@@ -306,3 +306,45 @@ describe("/admin/plans: enlace público de registro", () => {
     expect(buildPublicLinkPayload("fund", "366", "x")).toHaveProperty("error");
   });
 });
+
+describe("/admin/plans: interruptores de Turnstile", () => {
+  const flagSwitch = (name: string) => screen.findByRole("switch", { name });
+
+  it("sin verificación vigente no se puede encender y lo explica; apagar siempre se puede", async () => {
+    signup = { ...signup, turnstile: { site_key: "0x4AAA", verified: false, verified_at: null, login_enabled: true, accept_invite_enabled: false } };
+    wrap();
+    expect(await flagSwitch("Verificación al aceptar invitaciones")).toBeDisabled();
+    expect(screen.getByTestId("turnstile-flags")).toHaveTextContent("primero verifica Turnstile con la clave vigente");
+    expect(await flagSwitch("Verificación en el login")).toBeEnabled();
+  });
+
+  it("encender el login advierte, pide motivo y manda set_turnstile_flags", async () => {
+    signup = { ...signup, turnstile: { site_key: "0x4AAA", verified: true, verified_at: "2026-11-20T10:00:00Z", login_enabled: false, accept_invite_enabled: false } };
+    wrap();
+    fireEvent.click(await flagSwitch("Verificación en el login"));
+    expect(await screen.findByText(/frontend con el widget ya está desplegado/)).toBeInTheDocument();
+    typeReason();
+    fireEvent.click(screen.getByRole("button", { name: "Encender" }));
+    await waitFor(() => expect(posts()[0].body).toEqual({ action: "set_turnstile_flags", login_enabled: true, reason: "Motivo de prueba suficiente" }));
+  });
+
+  it("un 409 turnstile_not_verified se explica y no declara éxito", async () => {
+    signup = { ...signup, turnstile: { site_key: "0x4AAA", verified: true, verified_at: "2026-11-20T10:00:00Z", login_enabled: false, accept_invite_enabled: false } };
+    post = () => json({ error: "x", code: "turnstile_not_verified" }, 409);
+    wrap();
+    fireEvent.click(await flagSwitch("Verificación al aceptar invitaciones"));
+    typeReason();
+    fireEvent.click(screen.getByRole("button", { name: "Encender" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Para activar Turnstile hay que verificarlo antes con la clave vigente.");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("apagar manda solo ese campo", async () => {
+    signup = { ...signup, turnstile: { site_key: "0x4AAA", verified: true, verified_at: "2026-11-20T10:00:00Z", login_enabled: true, accept_invite_enabled: true } };
+    wrap();
+    fireEvent.click(await flagSwitch("Verificación al aceptar invitaciones"));
+    typeReason();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    await waitFor(() => expect(posts()[0].body).toEqual({ action: "set_turnstile_flags", accept_invite_enabled: false, reason: "Motivo de prueba suficiente" }));
+  });
+});

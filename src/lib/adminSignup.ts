@@ -20,7 +20,27 @@ export const DAILY_CAP_HELP: Record<SignupKind, string> = {
 };
 
 export type SignupKindSettings = { open: boolean; daily_cap: number; configured: boolean; registered_today: number };
-export type TurnstileState = { site_key: string | null; verified: boolean; verified_at: string | null };
+export type TurnstileState = {
+  site_key: string | null;
+  verified: boolean;
+  verified_at: string | null;
+  /** Interruptores de la verificación (set_turnstile_flags). Ausentes en un backend anterior: se leen como apagados. */
+  login_enabled?: boolean;
+  accept_invite_enabled?: boolean;
+};
+
+export type TurnstileFlag = "login_enabled" | "accept_invite_enabled";
+export const TURNSTILE_FLAG_LABEL: Record<TurnstileFlag, string> = {
+  login_enabled: "Verificación en el login",
+  accept_invite_enabled: "Verificación al aceptar invitaciones",
+};
+export const TURNSTILE_FLAG_ON_WARNING: Record<TurnstileFlag, string> = {
+  login_enabled:
+    "Antes de encenderla, confirma que el frontend con el widget ya está desplegado y que la clave del sitio está verificada. Si no, nadie podrá pedir su enlace de acceso.",
+  accept_invite_enabled: "Antes de encenderla, confirma que el frontend con el widget ya está desplegado. Si no, nadie podrá canjear un código de invitación.",
+};
+export const TURNSTILE_FLAG_NEEDS_VERIFICATION = "Para encenderla, primero verifica Turnstile con la clave vigente. Apagarla siempre se puede.";
+export const TURNSTILE_FLAG_NOT_VERIFIED_ERROR = "Para activar Turnstile hay que verificarlo antes con la clave vigente.";
 export type NewFund = { fund_id: string; name: string | null; signup_origin: string | null; created_at: string | null; missing_plan: boolean };
 export type NewCompany = { company_id: string; name: string | null; signup_origin: string | null; created_at: string | null };
 export type PersonWithoutOrg = { email: string | null; kind: string | null; via: string | null; created_at: string | null };
@@ -100,7 +120,7 @@ export async function fetchFundSeats(fundId: string): Promise<AdminSeat[]> {
 export const SIGNUP_ERRORS: Record<string, string> = {
   turnstile_not_verified: "Para abrir el registro hay que verificar Turnstile con la clave vigente.",
   daily_cap_required: "Para abrir el registro, el tope diario tiene que ser mayor que 0.",
-  basic_credits_missing: "El servidor todavía pide cargar el cupo de créditos de Basic para abrir el registro de startups. Cárgalo en la tarjeta de créditos de IA.",
+  basic_credits_missing: "El servidor todavía pide cargar las consultas de IA de Basic para abrir el registro de startups. Cárgalas en la tarjeta del tope de IA.",
   read_only_not_enforced: "El servidor todavía exige una condición de solo lectura para abrir el registro. Avisa al equipo de backend.",
   turnstile_test_key: "Esa es una clave de prueba de Cloudflare. Usa la clave real del sitio.",
   turnstile_site_key_missing: "Primero carga la clave del sitio de Turnstile.",
@@ -199,14 +219,14 @@ export function buildCreateLinkPayload(f: LinkForm, reason: string, now = new Da
       grant.plan = f.plan;
       if (f.aiCredits.trim() !== "") {
         const c = parseIntIn(f.aiCredits, 0, 1_000_000);
-        if (c === null) return { error: "Los créditos de IA son un número entero de 0 en adelante." };
+        if (c === null) return { error: "Las consultas de IA son un número entero de 0 en adelante." };
         grant.ai_credits = c;
       }
     } else {
       const cap = parseIntIn(f.connectionCap, 1, MAX_FUND_CAP_IN_LINK);
       if (cap === null) return { error: `El tope de startups conectadas es de 1 a ${MAX_FUND_CAP_IN_LINK}.` };
       const quota = parseIntIn(f.seatQuota, 0, cap);
-      if (quota === null) return { error: "El cupo de seats es un entero de 0 hasta el tope de startups conectadas." };
+      if (quota === null) return { error: "Los seats disponibles van de 0 hasta el tope de startups conectadas." };
       grant.connection_cap = cap;
       grant.seat_quota = quota;
     }
@@ -242,7 +262,7 @@ export function grantSummary(g: PlanGrantView | null, kind: SignupKind): string 
   const until = g.valid_until ? `hasta el ${g.valid_until}` : g.duration_months ? `${g.duration_months} ${g.duration_months === 1 ? "mes" : "meses"}` : "";
   if (kind === "fund") return `${g.connection_cap ?? "?"} startups conectadas, ${g.seat_quota ?? 0} seats, ${until}`;
   const plan = g.plan === "premium" ? "Premium" : "Basic";
-  return `${plan}, ${until}${g.ai_credits != null ? `, ${g.ai_credits} créditos de IA` : ""}`;
+  return `${plan}, ${until}${g.ai_credits != null ? `, ${g.ai_credits} consultas de IA` : ""}`;
 }
 
 export const ORIGIN_LABEL: Record<string, string> = {

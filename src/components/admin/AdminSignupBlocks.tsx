@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Building2, Pencil, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
@@ -18,12 +20,17 @@ import {
   KIND_LABEL,
   ORIGIN_LABEL,
   SUGGESTED_DAILY_CAP,
+  TURNSTILE_FLAG_LABEL,
+  TURNSTILE_FLAG_NEEDS_VERIFICATION,
+  TURNSTILE_FLAG_NOT_VERIFIED_ERROR,
+  TURNSTILE_FLAG_ON_WARNING,
   TURNSTILE_SECRET_NAME,
   buildSignupSettingsPayload,
   fetchSignupOverview,
   postSignup,
   type SignupKind,
   type SignupOverview,
+  type TurnstileFlag,
 } from "@/lib/adminSignup";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { isPayloadError } from "@/lib/platformSettings";
@@ -199,6 +206,7 @@ export function TurnstileCard() {
   const [verifying, setVerifying] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState(0);
+  const [flagChange, setFlagChange] = useState<{ flag: TurnstileFlag; next: boolean } | null>(null);
   const ts = q.data?.turnstile;
 
   return (
@@ -240,6 +248,51 @@ export function TurnstileCard() {
             </dd>
           </div>
         </dl>
+      )}
+
+      {ts && (
+        <div className="mt-4 space-y-3 border-t border-border pt-4" data-testid="turnstile-flags">
+          {(Object.keys(TURNSTILE_FLAG_LABEL) as TurnstileFlag[]).map((flag) => {
+            const on = ts[flag] === true;
+            // Encender exige verificación vigente; apagar siempre se permite (salida de emergencia si Cloudflare falla).
+            const blocked = !on && !ts.verified;
+            return (
+              <div key={flag} className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <Label htmlFor={`ts-flag-${flag}`} className="text-sm font-medium text-foreground">
+                    {TURNSTILE_FLAG_LABEL[flag]}
+                  </Label>
+                  <p id={`ts-flag-${flag}-help`} className="text-xs text-muted-foreground mt-1">
+                    {on ? "Encendida." : "Apagada."} {blocked ? TURNSTILE_FLAG_NEEDS_VERIFICATION : ""}
+                  </p>
+                </div>
+                <Switch id={`ts-flag-${flag}`} checked={on} disabled={blocked} aria-describedby={`ts-flag-${flag}-help`} onCheckedChange={() => setFlagChange({ flag, next: !on })} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {flagChange && (
+        <ReasonDialog
+          idPrefix="turnstile-flag"
+          title={`${flagChange.next ? "Encender" : "Apagar"}: ${TURNSTILE_FLAG_LABEL[flagChange.flag].toLowerCase()}`}
+          description={
+            flagChange.next
+              ? TURNSTILE_FLAG_ON_WARNING[flagChange.flag]
+              : "Apagarla deja de pedir la verificación en ese paso. Queda registrado con tu motivo."
+          }
+          submitLabel={flagChange.next ? "Encender" : "Apagar"}
+          onClose={() => setFlagChange(null)}
+          onSubmit={async (reason) => {
+            const result = await postSignup({ action: "set_turnstile_flags", [flagChange.flag]: flagChange.next, reason });
+            if (!result.ok) return result.code === "turnstile_not_verified" ? TURNSTILE_FLAG_NOT_VERIFIED_ERROR : result.message;
+            await qc.invalidateQueries({ queryKey: SIGNUP_KEY });
+            toast.success(flagChange.next ? "Verificación encendida." : "Verificación apagada.");
+            setFlagChange(null);
+            return null;
+          }}
+        />
       )}
 
       {editingKey && (
@@ -304,7 +357,7 @@ export function NewFundsWithoutPlanCard() {
   const pending = (q.data?.new_funds ?? []).filter((f) => f.missing_plan);
 
   return (
-    <SectionCard padding="sm" title="Fondos nuevos sin plan" description="Fondos que se crearon por su cuenta y todavía no tienen plan. Carga el tope de startups, el cupo de seats y la vigencia con motivo.">
+    <SectionCard padding="sm" title="Fondos nuevos sin plan" description="Fondos que se crearon por su cuenta y todavía no tienen plan. Carga el tope de startups, los seats disponibles y la vigencia con motivo.">
       {q.isLoading ? (
         <LoadingCard lines={2} />
       ) : q.isError || !q.data ? (
