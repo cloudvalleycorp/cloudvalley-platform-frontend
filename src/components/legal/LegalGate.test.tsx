@@ -156,6 +156,14 @@ describe("LegalGate", () => {
     expect(mounts).toHaveBeenCalledTimes(1);
   });
 
+  it("quien no acepta puede cerrar sesión y sabe cómo pedir la baja", async () => {
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.getByTestId("legal-decline")).toHaveTextContent("Si no aceptas, cierra sesión");
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta");
+  });
+
   it("401 lleva a /login", async () => {
     post = () => json({}, 401);
     renderGate();

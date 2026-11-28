@@ -124,9 +124,9 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
             Cerrar sesión
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Para pedir una copia de tus datos o que los borremos, escribe a{" "}
-          <a href="mailto:team@cloudvalley.vc?subject=Mis%20datos" className="text-foreground underline underline-offset-2 hover:no-underline">
+        <p className="text-xs text-muted-foreground" data-testid="legal-decline">
+          Si no aceptas, cierra sesión: no podrás usar la plataforma hasta aceptar. Para pedir la baja de tu cuenta o una copia de tus datos, escribe a{" "}
+          <a href="mailto:team@cloudvalley.vc?subject=Baja%20de%20mi%20cuenta" className="text-foreground underline underline-offset-2 hover:no-underline">
             team@cloudvalley.vc
           </a>
           .
