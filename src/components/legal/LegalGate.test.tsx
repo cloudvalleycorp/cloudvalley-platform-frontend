@@ -220,6 +220,18 @@ describe("Formularios y enlaces legales", () => {
     expect(screen.getByRole("checkbox", { name: "Declaro actuar por Acme." })).not.toBeChecked();
   });
 
+  it("sin correo verificado (registro y código de ingreso) no se ofrece ni se envía marketing; en la invitación del fondo sí", () => {
+    const checks = { terms: true, dpa: true, marketing: true };
+    expect(formLegalPayload(active, checks, false)).toEqual({ accepted: ["terms"], versions: { terms: "1.0", privacy: "2.0" }, locale: "es" });
+    expect(formLegalPayload(active, checks, true)).toMatchObject({ marketing: true });
+    const a = render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} />);
+    expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    a.unmount();
+    render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} orgName="" />);
+    expect(screen.getByRole("checkbox", { name: "Quiero recibir novedades." })).not.toBeChecked();
+  });
+
   it.each([{ kind: "hidden" }, { kind: "fallback" }] as PublicLegal[])("$kind no exige ni manda legal", (l) => {
     expect(formLegalMissing(l, EMPTY_CHECKS, true)).toBe(false);
     expect(formLegalPayload(l, EMPTY_CHECKS, true)).toBeUndefined();

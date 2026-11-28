@@ -111,7 +111,11 @@ export function formLegalMissing(legal: PublicLegal, checks: LegalChecks, withDp
   return !checks.terms || (withDpa && !!legal.dpa?.version && !checks.dpa);
 }
 
-/** Campo aditivo `legal` de register-person, fund-invitation y accept-invite. Solo con lo que se marcó en modo `required`. */
+/**
+ * Campo aditivo `legal` de register-person, fund-invitation y accept-invite. Solo con lo que se marcó en modo `required`.
+ * `withDpa` es la invitación del fondo: único formulario que además ofrece el Acuerdo de tratamiento y marketing, porque su token se envió a ese
+ * correo. En registro y código de ingreso el correo aún no está verificado y no se pide marketing.
+ */
 export function formLegalPayload(legal: PublicLegal, checks: LegalChecks, withDpa: boolean): FormLegalPayload | undefined {
   if (legal.kind !== "active" || legal.mode !== "required" || !checks.terms || !legal.terms.version) return undefined;
   const accepted: LegalKey[] = ["terms"];
@@ -121,7 +125,7 @@ export function formLegalPayload(legal: PublicLegal, checks: LegalChecks, withDp
     versions.dpa = legal.dpa.version;
   }
   if (legal.privacy.version) versions.privacy = legal.privacy.version;
-  return { accepted, versions, ...(legal.marketingLabel ? { marketing: checks.marketing } : {}), locale: "es" };
+  return { accepted, versions, ...(withDpa && legal.marketingLabel ? { marketing: checks.marketing } : {}), locale: "es" };
 }
 
 export type AcceptResult =

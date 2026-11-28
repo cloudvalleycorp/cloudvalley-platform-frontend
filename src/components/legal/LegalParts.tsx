@@ -64,7 +64,7 @@ export function AaipLegend() {
 
 /**
  * Bloque legal de un formulario sin sesión, antes del botón: línea informativa de privacidad, casillas (solo en modo `required`) y leyenda AAIP.
- * `orgName` activa la casilla de representación y Acuerdo de tratamiento (solo donde la persona queda como dueña).
+ * `orgName` marca la invitación del fondo: casilla de representación y Acuerdo de tratamiento (la persona queda como dueña) y marketing.
  */
 export function FormLegalBlock({ legal, checks, onChange, orgName }: { legal: PublicLegal; checks: LegalChecks; onChange: (c: LegalChecks) => void; orgName?: string }) {
   if (legal.kind === "hidden") return null;
@@ -95,7 +95,8 @@ export function FormLegalBlock({ legal, checks, onChange, orgName }: { legal: Pu
               link={dpa}
             />
           )}
-          {legal.marketingLabel && (
+          {/* Marketing solo en la invitación del fondo (correo verificado por el token); en los demás se pide tras iniciar sesión. */}
+          {orgName !== undefined && legal.marketingLabel && (
             <div className="border-t border-border pt-3">
               <LegalCheck id="form-legal-marketing" label={legal.marketingLabel} checked={checks.marketing} onChange={(v) => onChange({ ...checks, marketing: v })} />
             </div>
