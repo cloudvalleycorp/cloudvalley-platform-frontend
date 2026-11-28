@@ -1,3 +1,4 @@
+import { AnalyticsSession } from "@/components/AnalyticsSession";
 import { LegalGate } from "@/components/legal/LegalGate";
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -74,6 +75,7 @@ const App = () => (
       <BrowserRouter>
         <RouteTitle />
         <AuthProvider>
+          <AnalyticsSession />
           <LegalGate>
           <Suspense fallback={<LoadingState variant="fullScreen" />}>
           <Routes>

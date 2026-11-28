@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { openExternalUrl, safeHttpUrl } from "@/lib/safeUrl";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
@@ -817,6 +818,7 @@ export default function ReportEditor() {
         return [...without, { report_id: reportId, report_name: name, connection_id: connectionId, counterpart_name: fund, ...confirmed }];
       });
       const shown = confirmed.mode ? ` (${SHARE_MODE_LABEL[confirmed.mode]})` : "";
+      track("report_shared");
       toast.success(`Compartido con ${fund}${shown}`);
       return true;
     } catch {

@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
@@ -272,6 +273,7 @@ export default function Connections() {
         await failWith(res, () => void decide(connection_id, decision, successMsg));
         return;
       }
+      if (decision === "approve") track("connection_established");
       toast.success(successMsg);
       setDisconnectTarget(null);
       setApproveTarget(null);

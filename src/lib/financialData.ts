@@ -2,6 +2,7 @@
 // backend (list-metrics/upsert-metric-definition). lib/metrics.ts mapea esto
 // al modelo de dominio del frontend (toMetricDef); esta capa no lo hace, solo
 // tipa lo que viaja por la red.
+import { track } from "@/lib/analytics";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import type { QuerySpec } from "@/lib/querySpec";
 
@@ -190,6 +191,7 @@ export async function submitRecordText(args: {
   if (!(body.rows_processed > 0)) {
     return { status: "error", message: "El servidor no guardó ningún valor. Prueba de nuevo." };
   }
+  track("data_loaded", { kind: "manual" });
   return { status: "saved", currencyMissing: (body.warnings ?? []).some((w) => w.reason === "currency_missing") };
 }
 

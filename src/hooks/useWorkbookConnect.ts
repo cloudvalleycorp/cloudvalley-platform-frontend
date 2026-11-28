@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
   deleteWorkbookUpload,
@@ -366,6 +367,7 @@ export function useWorkbookConnect(companyId: string | null) {
       dispatch({ type: "busy", runId, busy: "saving" });
       try {
         const res = await confirmWorkbook({ ...body, dry_run: false }, undefined, audienceRef.current);
+        track("data_loaded", { kind: "workbook" });
         dispatch({ type: "applied", runId, applied: res });
       } catch (err) {
         // Un mes parcial que pisaría un valor cargado no se escribe: se muestra cuáles son

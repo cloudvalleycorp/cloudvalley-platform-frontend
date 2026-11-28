@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 import {
   PLATFORM_AGENT_URL,
@@ -128,7 +129,10 @@ export function usePlatformAgent(companyId: string | null, surface: PlatformAgen
       if (!res.ok) {
         return { ok: false, failure: await agentFailureFromResponse(res, { confirming: !!opts.proposalId || !!opts.confirmWrite, audience: creditAudience(auth?.role, auth?.is_owner) }) };
       }
-      return { ok: true, response: (await res.json()) as PlatformAgentResponse };
+      const response = (await res.json()) as PlatformAgentResponse;
+      // Solo un mensaje de la persona (no una confirmación); nunca viaja el texto.
+      if (question.trim() && !opts.confirmWrite && !opts.proposalId) track("assistant_message_sent");
+      return { ok: true, response };
     } catch {
       return { ok: false, failure: networkFailure() };
     } finally {

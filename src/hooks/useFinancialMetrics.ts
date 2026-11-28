@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -302,6 +303,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
         for (const e of resBody.row_errors) toast.error(`${e.field}: ${e.reason}`);
       }
       reloadLogs();
+      if (Number(resBody?.rows_processed) > 0) track("data_loaded", { kind: "manual" });
       return true;
     } catch {
       toast.error("No pudimos guardar los datos. Revisa tu conexión y prueba de nuevo.");

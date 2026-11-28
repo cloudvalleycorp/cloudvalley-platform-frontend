@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -117,6 +118,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
         return;
       }
       setOpen(false);
+      if (kind === "startup") track("startup_created");
       toast.success(
         res.planGrantDiscarded
           ? "Creamos tu startup con el plan Basic. El plan acordado se descartó."

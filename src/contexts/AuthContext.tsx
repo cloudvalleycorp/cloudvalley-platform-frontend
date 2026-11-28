@@ -1,3 +1,4 @@
+import { resetAnalytics } from "@/lib/analytics";
 import { parseSessionLegal, type LegalPending, type SessionLegal } from "@/lib/legal";
 import { clearInviteParams } from "@/hooks/useInviteParams";
 import { forgetPendingMembership } from "@/lib/membership";
@@ -228,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCanCreate(null);
     setFundLinksEnabled(undefined);
     setLegal(undefined);
+    resetAnalytics();
     window.location.assign("/login");
   };
 

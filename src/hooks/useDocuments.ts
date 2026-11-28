@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
@@ -215,6 +216,7 @@ export function useDocuments(companyId: string | null) {
         body: JSON.stringify({ company_id: companyId, document_id: documentId, storage_path }),
       });
       if (await handleDocumentError(confirmRes, undefined, refreshPlanUsage)) return false;
+      track("data_loaded", { kind: "document" });
       toast.success("Documento cargado");
       reload();
       return true;

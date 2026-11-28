@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
@@ -205,6 +206,7 @@ export default function Reporting() {
       });
       if (await handleMembershipError(res)) return;
       const data = await res.json();
+      track("report_created");
       toast.success("Reporte creado");
       setCreateOpen(false);
       setNewName("");

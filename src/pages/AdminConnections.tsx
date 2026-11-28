@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
@@ -113,6 +114,7 @@ export default function AdminConnections() {
         else toast.error(message);
         return;
       }
+      if (decision === "approve") track("connection_established");
       toast.success(successMsg);
       setOverride(null);
       invalidate();
