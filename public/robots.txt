@@ -1,14 +1,10 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Aplicación privada: no se indexa.
 User-agent: *
+Disallow: /
+
+# Solo para las vistas previas al compartir un enlace (leen las etiquetas og y twitter; la página lleva noindex).
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+User-agent: Slackbot-LinkExpanding
 Allow: /
