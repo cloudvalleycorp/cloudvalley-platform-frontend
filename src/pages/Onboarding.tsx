@@ -1,3 +1,5 @@
+import { FormLegalBlock, SessionLegalLinks } from "@/components/legal/LegalParts";
+import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -58,8 +60,12 @@ function InvalidInviteLink() {
 /** El dueño de un fondo pasa por su propio onboarding; el resto (dueño de startup y quien no corresponde) por el de la startup, que ya redirige. */
 function OwnerOnboardingByRole() {
   const { role, fund_id, is_owner } = useAuth();
-  if (role === "investor" && fund_id && is_owner) return <FundOwnerOnboarding />;
-  return <OwnerOnboarding />;
+  return (
+    <>
+      {role === "investor" && fund_id && is_owner ? <FundOwnerOnboarding /> : <OwnerOnboarding />}
+      <SessionLegalLinks className="pb-6" />
+    </>
+  );
 }
 
 export const MEMBERSHIP_INTENT_KEY = "cv:membership_intent";
@@ -151,10 +157,13 @@ function CodeInvite({ code }: { code: string }) {
     };
   }, [code]);
 
-  const canSubmit = /\S+@\S+\.\S+/.test(email);
+  const legal = usePublicLegal();
+  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
+  const legalMissing = formLegalMissing(legal, legalChecks, false);
+  const canSubmit = /\S+@\S+\.\S+/.test(email) && !legalMissing;
 
   const handleSubmit = async () => {
-    if (submitting || captcha.waiting) return;
+    if (submitting || captcha.waiting || legalMissing) return;
     setSubmitting(true);
     // CodeInvite doesn't know the role the code resolves to (that's decided
     // server-side), so this intent isn't role-tagged — NoMembershipScreen picks
@@ -178,8 +187,10 @@ function CodeInvite({ code }: { code: string }) {
       // existing emails — which turns this into an oracle for "is this email
       // registered". A brand-new account gets created with no name; the person
       // fills it in later from "Mi cuenta" once logged in.
-      const payload: Record<string, string> = { email, join_code: code.trim().toUpperCase() };
+      const payload: Record<string, unknown> = { email, join_code: code.trim().toUpperCase() };
       if (captcha.token) payload.turnstile_token = captcha.token;
+      const legalPayload = formLegalPayload(legal, legalChecks, false);
+      if (legalPayload) payload.legal = legalPayload;
       const res = await fetch(ACCEPT_INVITE_URL, {
         method: "POST",
         credentials: "include",
@@ -254,6 +265,7 @@ function CodeInvite({ code }: { code: string }) {
                 autoFocus
               />
             </div>
+            <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} />
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_ACCEPT_INVITE} disabled={submitting} />
             <div className="flex justify-end">
               <Button onClick={handleSubmit} disabled={!canSubmit || submitting || captcha.waiting}>

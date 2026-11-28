@@ -1,3 +1,4 @@
+import { AI_NOTICE } from "@/lib/legal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -913,6 +914,8 @@ export function PlatformAgentPanel({
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-1.5">{surfaceDescription(surface)}</p>
+          {/* D120: aviso fijo, siempre visible antes del primer mensaje y sin interruptor. */}
+          <p className="text-xs text-muted-foreground mt-1" data-testid="ai-notice">{AI_NOTICE}</p>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">

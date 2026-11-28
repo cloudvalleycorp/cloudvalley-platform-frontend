@@ -348,3 +348,30 @@ describe("/admin/plans: interruptores de Turnstile", () => {
     await waitFor(() => expect(posts()[0].body).toEqual({ action: "set_turnstile_flags", accept_invite_enabled: false, reason: "Motivo de prueba suficiente" }));
   });
 });
+
+describe("/admin/plans: textos legales", () => {
+  it("guarda modo y versiones con motivo y exige confirmar el texto en obligatorio", async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (u, init) =>
+      String(u).includes("entity=legal")
+        ? json({ legal: { mode: "required", terms: { version: "1.0", url: "https://www.cloudvalley.vc/t" }, privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p" }, dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d" }, configured: true } })
+        : base(u, init),
+    );
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar los textos legales" }));
+    fireEvent.change(screen.getByLabelText("Versión de Términos y condiciones"), { target: { value: "1.1" } });
+    typeReason();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Confirma que el texto publicado es el de CloudValley.");
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Confirmo que el texto publicado es el de CloudValley." }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0].body).toMatchObject({ action: "set_legal_settings", mode: "required", confirm_published_text: true, terms: { version: "1.1", url: "https://www.cloudvalley.vc/t" }, reason: "Motivo de prueba suficiente" });
+  });
+
+  it("un backend sin textos legales no rompe la pantalla", async () => {
+    wrap();
+    expect(await screen.findByText("El servidor todavía no ofrece los textos legales.")).toBeInTheDocument();
+  });
+});

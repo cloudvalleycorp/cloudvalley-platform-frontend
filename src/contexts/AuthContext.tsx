@@ -1,6 +1,7 @@
+import { parseSessionLegal, type LegalPending, type SessionLegal } from "@/lib/legal";
 import { clearInviteParams } from "@/hooks/useInviteParams";
 import { forgetPendingMembership } from "@/lib/membership";
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useRef, useEffect, useState, ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { resetReadOnly } from "@/lib/readOnly";
@@ -33,6 +34,8 @@ type SessionData = {
   onboarding?: { can_create?: string | null } | null;
   // Aditivo de get-session: bool para investor, null para otros roles; ausente en backends viejos.
   fund_links_enabled?: boolean | null;
+  // Aditivo de get-session (D119). refresh-session no lo trae: ausente conserva el valor anterior.
+  legal?: unknown;
 };
 type OrganizationSessionData = { full_name?: string; user_full_name?: string; member_full_name?: string; user_name?: string };
 
@@ -65,6 +68,12 @@ type AuthContextType = {
   can_create: CanCreate;
   // `fund_links_enabled` de get-session: true/false para un investor, null para otros roles, undefined si el backend no lo envía. Úsalo con `fundLinksVisible`.
   fund_links_enabled: boolean | null | undefined;
+  /** Estado legal de get-session: undefined si el backend no lo envía, null si no pudo leerlo. */
+  legal?: SessionLegal | null;
+  /** Aplica la respuesta de POST /legal (pendientes que quedan). */
+  applyLegalAcceptance: (pending: LegalPending[], marketingOptIn: boolean | null) => void;
+  /** Vuelve a leer `legal` de get-session; false si no se pudo. */
+  reloadLegal: () => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<boolean>;
 };
@@ -93,6 +102,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [linkedinUrl, setLinkedinUrl] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState<CanCreate>(null);
   const [fundLinksEnabled, setFundLinksEnabled] = useState<boolean | null | undefined>(undefined);
+  const [legal, setLegal] = useState<SessionLegal | null | undefined>(undefined);
+  const legalRef = useRef<SessionLegal | null | undefined>(undefined);
+  legalRef.current = legal;
 
   const applySessionData = (data: SessionData) => {
     setEmail(data.email ?? null);
@@ -117,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCanCreate(cc === "startup" || cc === "fund" ? cc : null);
     setFundLinksEnabled(typeof data.fund_links_enabled === "boolean" ? data.fund_links_enabled : data.fund_links_enabled === null ? null : undefined);
     setUser({ id: data.company_id ?? data.email, email: data.email });
+    const nextLegal = parseSessionLegal(data.legal);
+    if (nextLegal !== undefined) setLegal(nextLegal);
     // get-session ya devuelve full_name. Este fallback a get-my-organization queda
     // como red de contención para sesiones emitidas antes de ese cambio de backend
     // (dura hasta que esa sesión se refresque o el usuario vuelva a loguearse).
@@ -171,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLinkedinUrl(null);
           setCanCreate(null);
           setFundLinksEnabled(undefined);
+          setLegal(undefined);
         }
       } catch {
         if (!cancelled) setUser(null);
@@ -212,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLinkedinUrl(null);
     setCanCreate(null);
     setFundLinksEnabled(undefined);
+    setLegal(undefined);
     window.location.assign("/login");
   };
 
@@ -224,11 +240,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.status !== 200) return false;
       const data = await res.json();
       applySessionData(data);
+      // Crear una organización o recibir su titularidad puede dejar un documento pendiente, y refresh-session no trae `legal`.
+      if (legalRef.current && legalRef.current.mode !== "off") await reloadLegal();
       return true;
     } catch {
       return false;
     }
   };
+
+  const reloadLegal = async (): Promise<boolean> => {
+    try {
+      const res = await fetch(GET_SESSION_URL, { credentials: "include" });
+      if (res.status !== 200) return false;
+      const next = parseSessionLegal(((await res.json()) as SessionData).legal);
+      if (next === undefined || next === null) return false;
+      setLegal(next);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const applyLegalAcceptance = (pending: LegalPending[], marketingOptIn: boolean | null) =>
+    setLegal((l) => (l ? { ...l, pending, marketing_opt_in: marketingOptIn } : l));
 
   return (
     <AuthContext.Provider
@@ -253,6 +287,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         linkedin_url: linkedinUrl,
         can_create: canCreate,
         fund_links_enabled: fundLinksEnabled,
+        legal,
+        applyLegalAcceptance,
+        reloadLegal,
         isAdmin: role === "admin",
         isOrgViewer: role === "investor",
         signOut,

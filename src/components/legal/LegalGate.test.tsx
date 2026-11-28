@@ -1,0 +1,210 @@
+import { useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { LegalGate } from "@/components/legal/LegalGate";
+import { FormLegalBlock, PublicLegalLinks } from "@/components/legal/LegalParts";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AAIP_LEGEND, EMPTY_CHECKS, formLegalMissing, formLegalPayload, type PublicLegal } from "@/lib/legal";
+
+const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
+vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const T = { key: "terms", version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos y condiciones (versión 1.0)." };
+const D = { key: "dpa", version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro que puedo actuar en nombre de Acme (versión 1.0)." };
+const legalOf = (over: Record<string, unknown> = {}) => ({
+  mode: "required",
+  pending: [T, D],
+  terms: { version: "1.0", url: T.url },
+  privacy: { version: "2.0", url: "https://www.cloudvalley.vc/p", label: "Lee en la Política de privacidad." },
+  dpa: { version: "1.0", url: D.url },
+  marketing_label: "Quiero recibir novedades.",
+  marketing_opt_in: null,
+  ...over,
+});
+
+let sessionLegal: unknown;
+let post: () => Response;
+let bodies: Record<string, unknown>[];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  // El Checkbox de Radix dentro de un formulario usa ResizeObserver, que jsdom no trae.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  bodies = [];
+  sessionLegal = legalOf();
+  post = () => json({ ok: true, pending: [], marketing_opt_in: false });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_u, init) => {
+    if (init?.method === "POST") {
+      bodies.push(JSON.parse(String(init.body)));
+      return post();
+    }
+    return json({ email: "a@b.co", role: "user", user_id: "u1", full_name: "Ana", ...(sessionLegal === undefined ? {} : { legal: sessionLegal }) });
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const renderGate = () =>
+  render(
+    <MemoryRouter>
+      <AuthProvider>
+        <LegalGate>
+          <p>contenido de la ruta</p>
+        </LegalGate>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+const accept = () => screen.getByRole("button", { name: "Aceptar y continuar" });
+const checkAll = () => {
+  fireEvent.click(screen.getByRole("checkbox", { name: T.label }));
+  fireEvent.click(screen.getByRole("checkbox", { name: D.label }));
+};
+
+describe("LegalGate", () => {
+  it("con pendientes no muestra la ruta; casillas sin marcar, leyenda AAIP y sin casilla de edad", async () => {
+    renderGate();
+    expect(await screen.findByRole("heading", { name: "Antes de continuar" })).toBeInTheDocument();
+    expect(screen.queryByText("contenido de la ruta")).toBeNull();
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(3);
+    boxes.forEach((b) => expect(b).not.toBeChecked());
+    expect(accept()).toBeDisabled();
+    expect(screen.getByTestId("aaip-legend")).toHaveTextContent(AAIP_LEGEND);
+    expect(document.body.textContent).not.toMatch(/18 años|mayor de edad/i);
+  });
+
+  it("acepta con las obligatorias (marketing aparte y opcional) y deja pasar", async () => {
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    checkAll();
+    fireEvent.click(accept());
+    expect(await screen.findByText("contenido de la ruta")).toBeVisible();
+    expect(bodies[0]).toEqual({ action: "accept", accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "2.0" }, marketing: false, screen: "legal_gate", locale: "es" });
+  });
+
+  it("503: error con reintento sin perder las marcas", async () => {
+    post = () => json({ code: "temporarily_unavailable" }, 503);
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    checkAll();
+    fireEvent.click(accept());
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar tu aceptación");
+    expect(screen.getByRole("checkbox", { name: T.label })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
+  });
+
+  it("409 de versión: avisa, relee la sesión y desmarca", async () => {
+    post = () => {
+      sessionLegal = legalOf({ pending: [{ ...T, version: "1.1", label: "Acepto la versión 1.1." }] });
+      return json({ code: "terms_version_changed" }, 409);
+    };
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    checkAll();
+    fireEvent.click(accept());
+    expect(await screen.findByRole("alert")).toHaveTextContent("El texto cambió. Revisa la nueva versión.");
+    expect(screen.getByRole("checkbox", { name: "Acepto la versión 1.1." })).not.toBeChecked();
+  });
+
+  it("al cargar con pendientes la ruta nunca llega a montarse; si aparecen a mitad de sesión se oculta sin desmontarla", async () => {
+    const mounts = vi.fn();
+    function Route() {
+      useEffect(() => {
+        mounts();
+      }, []);
+      const { refreshSession, reloadLegal } = useAuth();
+      return (
+        <>
+          <input aria-label="borrador" />
+          <button onClick={() => void reloadLegal()}>releer</button>
+          <span data-testid="x">{String(!!refreshSession)}</span>
+        </>
+      );
+    }
+    const ui = () => (
+      <MemoryRouter>
+        <AuthProvider>
+          <LegalGate>
+            <Route />
+          </LegalGate>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+    const first = render(ui());
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    expect(mounts).not.toHaveBeenCalled();
+    first.unmount();
+    sessionLegal = legalOf({ pending: [] });
+    render(ui());
+    fireEvent.change(await screen.findByLabelText("borrador"), { target: { value: "texto" } });
+    sessionLegal = legalOf({ pending: [D] });
+    fireEvent.click(screen.getByRole("button", { name: "releer" }));
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    expect(screen.getByLabelText("borrador")).toHaveValue("texto");
+    expect(screen.getByLabelText("borrador").closest("[inert]")).not.toBeNull();
+    expect(mounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("401 lleva a /login", async () => {
+    post = () => json({}, 401);
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    checkAll();
+    fireEvent.click(accept());
+    await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalled());
+  });
+
+  it.each([
+    ["campo ausente (backend anterior)", undefined],
+    ["null", null],
+    ["modo off", { mode: "off", pending: [] }],
+    ["published", legalOf({ mode: "published", pending: [] })],
+  ])("sin pantalla: %s", async (_n, value) => {
+    sessionLegal = value;
+    renderGate();
+    expect(await screen.findByText("contenido de la ruta")).toBeInTheDocument();
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { name: "Antes de continuar" })).toBeNull();
+  });
+});
+
+describe("Formularios y enlaces legales", () => {
+  const active: PublicLegal = { kind: "active", mode: "required", terms: { version: "1.0", label: T.label }, privacy: { version: "2.0" }, dpa: { version: "1.0", label: "Declaro actuar por {org}." }, marketingLabel: "Quiero recibir novedades." };
+
+  it("exige las obligatorias y solo manda lo marcado; {org} se reemplaza", () => {
+    expect(formLegalMissing(active, EMPTY_CHECKS, true)).toBe(true);
+    expect(formLegalMissing(active, { terms: true, dpa: false, marketing: false }, false)).toBe(false);
+    expect(formLegalPayload(active, { terms: true, dpa: true, marketing: false }, true)).toEqual({
+      accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "2.0" }, marketing: false, locale: "es",
+    });
+    render(<FormLegalBlock legal={active} checks={EMPTY_CHECKS} onChange={() => {}} orgName="Acme" />);
+    expect(screen.getByRole("checkbox", { name: "Declaro actuar por Acme." })).not.toBeChecked();
+  });
+
+  it.each([{ kind: "hidden" }, { kind: "fallback" }] as PublicLegal[])("$kind no exige ni manda legal", (l) => {
+    expect(formLegalMissing(l, EMPTY_CHECKS, true)).toBe(false);
+    expect(formLegalPayload(l, EMPTY_CHECKS, true)).toBeUndefined();
+  });
+
+  it("enlaces: off no muestra nada; 503 usa las URL iniciales", async () => {
+    vi.mocked(fetch).mockImplementation(async () => json({ mode: "off" }));
+    const a = render(<PublicLegalLinks />);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByRole("link")).toBeNull();
+    a.unmount();
+    vi.mocked(fetch).mockImplementation(async () => json({ code: "temporarily_unavailable" }, 503));
+    render(<PublicLegalLinks />);
+    expect(await screen.findByRole("link", { name: "Términos y condiciones" })).toHaveAttribute("href", "https://www.cloudvalley.vc/legal-detail/terms-conditions");
+  });
+});

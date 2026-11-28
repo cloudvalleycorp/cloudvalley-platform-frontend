@@ -1,3 +1,4 @@
+import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
@@ -202,6 +203,7 @@ export default function Login() {
             </p>
           </form>
         )}
+        <PublicLegalLinks className="mt-8" />
       </div>
     </div>
   );

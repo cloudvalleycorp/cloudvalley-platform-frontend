@@ -1,3 +1,4 @@
+import { SessionLegalLinks } from "@/components/legal/LegalParts";
 import {
   LayoutDashboard,
   Map,
@@ -61,6 +62,7 @@ function SidebarUserFooter() {
     (role === "investor" ? fund_name ?? "Inversor" : role === "admin" ? "Admin" : "Founder");
   return (
     <SidebarFooter className="border-t border-sidebar-border p-2">
+      <SessionLegalLinks className="justify-start px-1.5" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="flex items-center gap-2.5 w-full rounded-md p-1.5 text-left hover:bg-sidebar-accent transition-colors">

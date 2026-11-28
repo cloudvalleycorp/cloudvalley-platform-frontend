@@ -1,3 +1,5 @@
+import { FormLegalBlock } from "@/components/legal/LegalParts";
+import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/BrandMark";
@@ -88,6 +90,8 @@ export default function FundInvitation() {
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<FormError>(null);
+  const legal = usePublicLegal(phase === "ready");
+  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -148,7 +152,7 @@ export default function FundInvitation() {
     setSubmitting(true);
     setFormError(null);
     setConfirming(false);
-    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim() });
+    const res = await redeemFundInvitation({ token, startupName: startupName.trim(), fullName: fullName.trim(), legal: formLegalPayload(legal, legalChecks, true) });
     if (res.ok) {
       // Nunca un segundo canje desde esta página, pase lo que pase con la sesión.
       doneRef.current = true;
@@ -189,6 +193,7 @@ export default function FundInvitation() {
       setFormError({ kind: "validation" });
       return;
     }
+    if (formLegalMissing(legal, legalChecks, true)) return;
     if (otherSession && !confirming) {
       setConfirming(true);
       return;
@@ -294,6 +299,8 @@ export default function FundInvitation() {
             {`Al continuar se crea tu cuenta con este correo. ${p.fund_name} podrá ver lo que decidas compartir.`}
           </p>
 
+          <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} orgName={startupName} />
+
           {formMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {formMessage}
@@ -304,7 +311,7 @@ export default function FundInvitation() {
             <div className="space-y-3 rounded-md border p-4" role="alert">
               <p className="text-sm">{OTHER_SESSION}</p>
               <div className="flex gap-2">
-                <Button type="button" onClick={() => void redeem()} disabled={submitting}>
+                <Button type="button" onClick={() => void redeem()} disabled={submitting || formLegalMissing(legal, legalChecks, true)}>
                   Continuar
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setConfirming(false)} disabled={submitting}>
@@ -313,7 +320,7 @@ export default function FundInvitation() {
               </div>
             </div>
           ) : (
-            <Button type="submit" disabled={submitting || authLoading} className="w-full">
+            <Button type="submit" disabled={submitting || authLoading || formLegalMissing(legal, legalChecks, true)} className="w-full">
               Crear mi startup y conectarla
             </Button>
           )}

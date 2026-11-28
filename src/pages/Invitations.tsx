@@ -1,3 +1,4 @@
+import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -201,6 +202,7 @@ export default function Invitations() {
             </div>
           )
         )}
+        <PublicLegalLinks className="mt-8" />
       </div>
     </div>
   );

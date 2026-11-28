@@ -4,6 +4,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { PageHeader } from "@/components/PageHeader";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { AdminFundsPlansBlock } from "@/components/admin/AdminFundsPlansBlock";
+import { AdminLegalCard } from "@/components/admin/AdminLegalCard";
 import { AdminPublicLinksCard } from "@/components/admin/AdminPublicLinks";
 import { AdminSignupLinksCard } from "@/components/admin/AdminSignupLinks";
 import { NewFundsWithoutPlanCard, NewStartupsCard, PeopleWithoutOrganizationCard, SignupSettingsCard, SignupSummaryCard, TurnstileCard } from "@/components/admin/AdminSignupBlocks";
@@ -14,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 
-const PLAN_BLOCKS = ["registro", "fondos", "enlaces", "startups", "seats", "ajustes", "invitaciones"] as const;
+const PLAN_BLOCKS = ["registro", "fondos", "enlaces", "startups", "seats", "ajustes", "invitaciones", "legales"] as const;
 
 // Planes y cobros (spec mvp-planes-seats-y-cobros 5): versión mínima. Solo admin; el servidor responde 403 a cualquier otro rol.
 // Basic está liberado y sin vencimiento: no hay prueba, solo lectura ni lista de startups sin fuente de plan.
@@ -61,6 +62,9 @@ export default function AdminPlansPage() {
         </AnchorBlock>
         <AnchorBlock id="invitaciones" label="Invitaciones">
           <InvitationSettingsCard />
+        </AnchorBlock>
+        <AnchorBlock id="legales" label="Textos legales">
+          <AdminLegalCard />
         </AnchorBlock>
       </div>
     </AppLayout>

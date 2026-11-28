@@ -150,6 +150,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     let gets = 0;
     vi.mocked(fetch).mockImplementation(async (_url, init) => {
       if ((init as RequestInit | undefined)?.method === "POST") return reply(400, { code: "captcha_failed" });
+      if (String(_url).endsWith("/legal")) return reply(200, { mode: "off" });
       return ++gets === 1 ? reply(503, { code: "temporarily_unavailable" }) : reply(200, CONFIG_ON);
     });
     render(<MemoryRouter><Login /></MemoryRouter>);

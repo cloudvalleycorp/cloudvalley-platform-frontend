@@ -1,3 +1,4 @@
+import type { FormLegalPayload } from "@/lib/legal";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
 // Registro por enlace opaco (spec mvp-planes-seats-y-cobros 6.1 y 6.2). Contrato real: auth/register-person (solo POST, solo desde
@@ -39,7 +40,7 @@ export function previewRegisterLink(linkToken: string) {
   return post<RegisterPreview>({ action: "preview", link_token: linkToken });
 }
 
-export function registerPerson(input: { linkToken: string; email: string; turnstileToken: string; startupName?: string }) {
+export function registerPerson(input: { linkToken: string; email: string; turnstileToken: string; startupName?: string; legal?: FormLegalPayload }) {
   const payload: Record<string, unknown> = {
     action: "register",
     link_token: input.linkToken,
@@ -47,6 +48,7 @@ export function registerPerson(input: { linkToken: string; email: string; turnst
     turnstile_token: input.turnstileToken,
   };
   if (input.startupName && input.startupName.trim()) payload.startup_name = input.startupName.trim();
+  if (input.legal) payload.legal = input.legal;
   return post<{ message: string }>(payload);
 }
 

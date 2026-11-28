@@ -1,3 +1,4 @@
+import type { FormLegalPayload } from "@/lib/legal";
 import { API_BASE_URL } from "@/lib/apiConfig";
 
 // Invitación de startups por el fondo. Contrato: docs/despliegue/mvp-invitacion-fondo.md, secciones 3.1 a 3.5.
@@ -49,7 +50,7 @@ export type ListParams = { status?: string; limit?: number; after?: string | nul
 
 export type PreviewData = { fund_name: string; inviter_name: string; email: string; expires_at: string };
 export type RedeemData = { company_id: string; company_name: string; redirect: string };
-export type RedeemInput = { token: string; startupName: string; fullName: string };
+export type RedeemInput = { token: string; startupName: string; fullName: string; legal?: FormLegalPayload };
 
 // Un solo tipo (sin unión discriminada): el proyecto compila sin strictNullChecks y ahí la unión no se acota.
 export type InvitationResult<T> = {
@@ -160,5 +161,6 @@ export function redeemFundInvitation(input: RedeemInput) {
     token: input.token,
     startup_name: input.startupName,
     full_name: input.fullName,
+    ...(input.legal ? { legal: input.legal } : {}),
   });
 }

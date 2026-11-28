@@ -1,3 +1,5 @@
+import { FormLegalBlock } from "@/components/legal/LegalParts";
+import { EMPTY_CHECKS, formLegalMissing, formLegalPayload, usePublicLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BrandMark } from "@/components/BrandMark";
@@ -63,6 +65,8 @@ export default function Register() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const legal = usePublicLegal(phase === "ready");
+  const [legalChecks, setLegalChecks] = useState(EMPTY_CHECKS);
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -121,6 +125,7 @@ export default function Register() {
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
+    if (formLegalMissing(legal, legalChecks, false)) return;
     if (!captcha) {
       setFormError("Completa la verificación para continuar.");
       return;
@@ -133,7 +138,7 @@ export default function Register() {
     setSubmitting(true);
     setEmailError(null);
     setNameError(null);
-    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined });
+    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined, legal: formLegalPayload(legal, legalChecks, false) });
     submittingRef.current = false;
     setSubmitting(false);
     if (res.ok) {
@@ -281,7 +286,8 @@ export default function Register() {
               {formError}
             </p>
           ) : null}
-          <Button type="submit" className="w-full min-h-11" disabled={submitting || !captcha}>
+          <FormLegalBlock legal={legal} checks={legalChecks} onChange={setLegalChecks} />
+          <Button type="submit" className="w-full min-h-11" disabled={submitting || !captcha || formLegalMissing(legal, legalChecks, false)}>
             {submitting ? "Enviando…" : "Enviar enlace de acceso"}
           </Button>
           <p className="text-xs text-muted-foreground text-center">

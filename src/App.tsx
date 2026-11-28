@@ -1,3 +1,4 @@
+import { LegalGate } from "@/components/legal/LegalGate";
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
@@ -73,6 +74,7 @@ const App = () => (
       <BrowserRouter>
         <RouteTitle />
         <AuthProvider>
+          <LegalGate>
           <Suspense fallback={<LoadingState variant="fullScreen" />}>
           <Routes>
             <Route path="/" element={<Index />} />
@@ -123,6 +125,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
+          </LegalGate>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
