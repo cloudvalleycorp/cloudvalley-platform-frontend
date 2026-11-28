@@ -29,6 +29,8 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Users as UsersIcon } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { handleGatewayError } from "@/lib/adminGateway";
+import { runBulkRequests } from "@/lib/bulkDelete";
+import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { RESEND_USER_ACCESS_URL } from "@/lib/membership";
@@ -146,7 +148,7 @@ export default function AdminUsers() {
   // real confirmado 2026-09-21 (Bloque 8: PATCH manage-users con user_ids +
   // is_active, devuelve {results:[{id,success,error?}]} — nunca se asume
   // éxito total solo por el 200, se revisa results fila por fila). Eliminar
-  // sigue con Promise.all porque el batch NO cubre delete, solo is_active.
+  // va una petición por elemento (el batch NO cubre delete) y se cuenta cada respuesta.
   // Nunca incluye la propia cuenta del admin logueado, mismo criterio que ya
   // aplica "Eliminar" fila por fila (editing.email !== currentEmail).
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -182,22 +184,24 @@ export default function AdminUsers() {
   const bulkDelete = async () => {
     setBulkBusy(true);
     try {
-      await Promise.all(
-        bulkTargetIds.map((user_id) =>
-          fetch(MANAGE_USERS_URL, {
-            method: "DELETE",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ user_id }),
-          })
-        )
+      const { ok, failed, sessionExpired } = await runBulkRequests(bulkTargetIds, (user_id) =>
+        fetch(MANAGE_USERS_URL, {
+          method: "DELETE",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id }),
+        }),
       );
-      toast.success(`${bulkTargetIds.length} usuario${bulkTargetIds.length === 1 ? "" : "s"} eliminado${bulkTargetIds.length === 1 ? "" : "s"}`);
-      setSelected(new Set());
+      if (ok.length > 0) toast.success(`${ok.length} usuario${ok.length === 1 ? "" : "s"} eliminado${ok.length === 1 ? "" : "s"}`);
+      if (failed.length > 0) {
+        const names = failed.map((id) => users.find((u) => u.user_id === id)?.email ?? id).join(", ");
+        toast.error(`No pudimos eliminar ${failed.length} usuario${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
+      }
+      // Quedan seleccionados solo los que fallaron, para poder reintentar.
+      setSelected(new Set(failed));
       setConfirmBulkDelete(false);
       invalidateUsers();
-    } catch {
-      toast.error("No se pudo eliminar el bloque completo");
+      if (sessionExpired) redirectToLogin();
     } finally {
       setBulkBusy(false);
     }

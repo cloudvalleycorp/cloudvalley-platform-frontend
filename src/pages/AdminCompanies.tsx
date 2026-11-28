@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Building2, Link2 } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
+import { runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadingState } from "@/components/LoadingState";
@@ -133,7 +134,7 @@ export default function AdminCompanies() {
   // real confirmado 2026-09-21 (Bloque 8: PATCH manage-companies con
   // company_ids + is_active, devuelve {results:[{id,success,error?}]} — se
   // revisa fila por fila, nunca se asume éxito total por el 200). Eliminar
-  // sigue con Promise.all porque el batch no cubre delete.
+  // va una petición por elemento (el batch no cubre delete) y se cuenta cada respuesta.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -163,22 +164,24 @@ export default function AdminCompanies() {
   const bulkDelete = async () => {
     setBulkBusy(true);
     try {
-      await Promise.all(
-        Array.from(selected).map((company_id) =>
-          fetch(MANAGE_COMPANIES_URL, {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "delete_company", company_id }),
-          })
-        )
+      const { ok, failed, sessionExpired } = await runBulkRequests(Array.from(selected), (company_id) =>
+        fetch(MANAGE_COMPANIES_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete_company", company_id }),
+        }),
       );
-      toast.success(`${selected.size} startup${selected.size === 1 ? "" : "s"} eliminada${selected.size === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
-      setSelected(new Set());
+      if (ok.length > 0) toast.success(`${ok.length} startup${ok.length === 1 ? "" : "s"} eliminada${ok.length === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
+      if (failed.length > 0) {
+        const names = failed.map((id) => companies.find((c) => c.company_id === id)?.name ?? id).join(", ");
+        toast.error(`No pudimos eliminar ${failed.length} startup${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
+      }
+      // Quedan seleccionadas solo las que fallaron, para poder reintentar.
+      setSelected(new Set(failed));
       setConfirmBulkDelete(false);
       invalidateCompanies();
-    } catch {
-      toast.error("No se pudo eliminar el bloque completo");
+      if (sessionExpired) redirectToLogin();
     } finally {
       setBulkBusy(false);
     }
