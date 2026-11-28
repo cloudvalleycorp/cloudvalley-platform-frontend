@@ -134,7 +134,7 @@ describe("AdminCompanies: alta con elección de plan", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Eliminar/ }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("queda inactiva");
+    expect(dialog).toHaveTextContent("Se desactiva ahora y se borra definitivamente en 30 días.");
     expect(dialog).toHaveTextContent("la puedes reactivar");
     expect(dialog).not.toHaveTextContent("no se puede deshacer");
   });
@@ -261,7 +261,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
     fireEvent.click(await screen.findByRole("button", { name: /Eliminar/ }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("queda inactivo");
+    expect(dialog).toHaveTextContent("Se desactiva ahora y se borra definitivamente en 30 días.");
     expect(dialog).not.toHaveTextContent("no se puede deshacer");
   });
 });

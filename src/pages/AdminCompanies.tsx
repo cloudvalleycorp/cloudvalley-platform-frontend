@@ -172,7 +172,7 @@ export default function AdminCompanies() {
           body: JSON.stringify({ action: "delete_company", company_id }),
         }),
       );
-      if (ok.length > 0) toast.success(`${ok.length} startup${ok.length === 1 ? "" : "s"} eliminada${ok.length === 1 ? "" : "s"}. Quedan inactivas y se pueden reactivar desde Editar.`);
+      if (ok.length > 0) toast.success(`${ok.length} startup${ok.length === 1 ? "" : "s"} eliminada${ok.length === 1 ? "" : "s"}. ${ok.length === 1 ? "Se borra" : "Se borran"} definitivamente en 30 días.`);
       if (failed.length > 0) {
         const names = failed.map((id) => companies.find((c) => c.company_id === id)?.name ?? id).join(", ");
         toast.error(`No pudimos eliminar ${failed.length} startup${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
@@ -274,7 +274,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Startup eliminada. Queda inactiva y la puedes reactivar desde Editar.");
+      toast.success("Startup desactivada. Se borra definitivamente en 30 días; hasta entonces la puedes reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -511,7 +511,7 @@ export default function AdminCompanies() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="La startup queda inactiva: sus datos se conservan y la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
@@ -522,7 +522,7 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description="La startup queda inactiva: sus datos se conservan y la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

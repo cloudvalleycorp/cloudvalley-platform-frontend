@@ -327,7 +327,7 @@ export default function AdminFunds() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Fondo eliminado. Queda inactivo y lo puedes reactivar desde Editar.");
+      toast.success("Fondo desactivado. Se borra definitivamente en 30 días; hasta entonces lo puedes reactivar desde Editar.");
       setConfirmDelete(false);
       setEditing(null);
       invalidateFunds();
@@ -689,7 +689,7 @@ export default function AdminFunds() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="El fondo queda inactivo: sus datos se conservan y lo puedes reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces lo puedes reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
