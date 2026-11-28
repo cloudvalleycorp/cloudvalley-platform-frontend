@@ -179,7 +179,7 @@ function ErrorPanel({
             {onBackToReview ? (
               <Button type="button" variant="outline" onClick={onBackToReview} className="min-h-11">Volver a revisar</Button>
             ) : hideRestart ? (
-              <p className="self-center text-sm text-muted-foreground">Elige otro archivo acá abajo.</p>
+              <p className="self-center text-sm text-muted-foreground">Elige otro archivo aquí abajo.</p>
             ) : (
               <Button type="button" variant="outline" onClick={onRestart} className="min-h-11">{restartLabel}</Button>
             )}
@@ -440,7 +440,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
             )}
           >
             <UploadCloud size={36} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
-            <p className="text-base font-medium">Suelta tu planilla acá</p>
+            <p className="text-base font-medium">Suelta tu planilla aquí</p>
             <p className="text-sm text-muted-foreground">.xlsx o .csv, hasta 60 MB</p>
             <input
               ref={fileInput}

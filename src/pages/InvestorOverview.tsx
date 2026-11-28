@@ -156,7 +156,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
               <EmptyState
                 icon={Compass}
                 title="Todavía no tienes métricas estándar marcadas como obligatorias."
-                description='Define una métrica estándar en Requisitos y márcala como obligatoria para que aparezca acá agregada.'
+                description='Define una métrica estándar en Requisitos y márcala como obligatoria para que aparezca aquí agregada.'
                 action={{ label: "Ir a Requisitos", onClick: () => navigate("/requisitos") }}
               />
             ) : (

@@ -66,7 +66,7 @@ export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConn
                   CUÁLES — el founder tenía que entrar a "Editar" (el wizard
                   completo) solo para chequear un mapeo. Encontrado en vivo
                   2026-09-03. field_mappings ya viene en list-sheet-connections,
-                  no hace falta ningún request nuevo para mostrarlo acá. */}
+                  no hace falta ningún request nuevo para mostrarlo aquí. */}
               <PopoverTrigger asChild>
                 <button
                   type="button"

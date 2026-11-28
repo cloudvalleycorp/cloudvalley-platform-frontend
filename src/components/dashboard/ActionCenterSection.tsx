@@ -99,7 +99,7 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
           bordered={false}
           icon={ListTodo}
           title="No tienes tareas pendientes."
-          description="Cuando un fondo te pida una tarea, la vas a ver acá. El resto está en tu Roadmap."
+          description="Cuando un fondo te pida una tarea, la vas a ver aquí. El resto está en tu Roadmap."
           action={{ label: "Ver Roadmap", onClick: () => navigate("/roadmap") }}
         />
       ) : (

@@ -86,7 +86,7 @@ export default function InvestorPortfolio() {
           <EmptyState
             icon={Building2}
             title="No hay portfolio para mostrar."
-            description="Vas a ver acá las startups de tu fondo apenas te unas a uno."
+            description="Vas a ver aquí las startups de tu fondo apenas te unas a uno."
           />
         </div>
       </AppLayout>
@@ -159,7 +159,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
           <EmptyState
             icon={Building2}
             title="Tu fondo todavía no tiene startups conectadas."
-            description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer acá."
+            description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer aquí."
           />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
@@ -210,7 +210,7 @@ export function PortfolioWithoutRequirements({ companies }: { companies: Portfol
       <EmptyState
         icon={SlidersHorizontal}
         title="Todavía no hay métricas obligatorias definidas."
-        description="Abajo ves las startups conectadas. Define qué necesitas medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
+        description="Abajo ves las startups conectadas. Define qué necesitas medir de tu portfolio y aquí vas a ver el valor y el estado de cada una."
         action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos"), className: "min-h-11" }}
         bordered
       />

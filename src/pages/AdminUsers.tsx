@@ -514,7 +514,7 @@ export default function AdminUsers() {
                 description={
                   search || roleFilter !== "all"
                     ? "Prueba con otro nombre, correo o rol."
-                    : "Cuando se cree un usuario, va a aparecer acá."
+                    : "Cuando se cree un usuario, va a aparecer aquí."
                 }
                 action={{ label: "Nuevo usuario", onClick: openCreate }}
               />

@@ -406,7 +406,7 @@ export default function AdminCompanies() {
                   bordered={false}
                   icon={Building2}
                   title="No hay startups todavía."
-                  description="Cuando se cree una startup en el ecosistema, va a aparecer acá."
+                  description="Cuando se cree una startup en el ecosistema, va a aparecer aquí."
                   action={{ label: "Nueva startup", onClick: () => setCreateOpen(true) }}
                 />
               }

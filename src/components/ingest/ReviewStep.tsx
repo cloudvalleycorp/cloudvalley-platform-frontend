@@ -404,7 +404,7 @@ function SeriesCard({ f, ctx }: { f: SeriesFinding; ctx: ReviewContext }) {
       <ExcludedRowsNote rows={f.excluded_rows} />
       {hiddenPeriods > 0 && (
         <p className="text-xs text-muted-foreground">
-          Se cargan los {allPeriods.length} períodos de tu planilla. Acá ves los últimos {periods.length}.
+          Se cargan los {allPeriods.length} períodos de tu planilla. Aquí ves los últimos {periods.length}.
         </p>
       )}
       {/* Filas apilables: en celular el selector va debajo, a ancho completo, y nada queda detrás de un scroll. */}

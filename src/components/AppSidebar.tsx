@@ -466,7 +466,7 @@ export function AppSidebar() {
                     grupos colapsables con sub-ítems propios (Catálogo/
                     Comparar, Métricas/Segmentos) en vez de ítems planos o
                     toggles inline — no escalaban con muchas startups o
-                    requisitos reales. Gestión vuelve a tener lugar fijo acá
+                    requisitos reales. Gestión vuelve a tener lugar fijo aquí
                     (antes solo se llegaba desde un link dentro de Portfolio). */}
                 <NavItem to="/overview" end icon={Compass} label="Overview" />
                 <PortfolioNavGroup />
@@ -532,7 +532,7 @@ export function AppSidebar() {
         {startup && (
           <div className="mt-3 flex items-center gap-2 flex-wrap">
             {/* El nombre de la startup ya se ve en el header (orgLabel, ver
-                AppLayout.tsx) — mostrarlo también acá quedaba duplicado.
+                AppLayout.tsx) — mostrarlo también aquí quedaba duplicado.
                 Se conserva la etapa: es información que no está en ningún
                 otro lado del shell. */}
             <StageBadge stage={startup.stage} />

@@ -105,7 +105,7 @@ export function GooglePickerDialog({
           <EmptyState
             icon={FileSpreadsheet}
             title="Reconecta tu cuenta de Google"
-            description="Perdimos el acceso a tu cuenta. Reconéctala y sigues desde acá."
+            description="Perdimos el acceso a tu cuenta. Reconéctala y sigues desde aquí."
             action={{ label: connecting ? "Conectando…" : "Reconectar cuenta", onClick: onConnect }}
             bordered={false}
           />

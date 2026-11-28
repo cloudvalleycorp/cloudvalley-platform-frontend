@@ -76,7 +76,7 @@ export function SourcesHistory({
       </div>
 
       {!anything ? (
-        <EmptyState title="Todavía no hay cargas" description="Cuando subas una planilla o cargues un valor, aparece acá." />
+        <EmptyState title="Todavía no hay cargas" description="Cuando subas una planilla o cargues un valor, aparece aquí." />
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-border bg-card p-6 text-sm">
           <p>No hay movimientos con estos filtros.</p>

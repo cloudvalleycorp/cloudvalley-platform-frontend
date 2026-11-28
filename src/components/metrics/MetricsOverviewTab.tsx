@@ -472,7 +472,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                   </div>
                   {warning?.suggested_source_roles && Object.keys(warning.suggested_source_roles).length > 0 && (
                     <p className="text-xs text-muted-foreground mt-2">
-                      IA sugiere un rol de fuente. Asígnalo desde el Explorador para elegir cuál mostrar acá.
+                      IA sugiere un rol de fuente. Asígnalo desde el Explorador para elegir cuál mostrar aquí.
                     </p>
                   )}
                 </div>

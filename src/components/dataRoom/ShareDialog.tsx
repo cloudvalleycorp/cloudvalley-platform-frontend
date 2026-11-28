@@ -78,7 +78,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           <div className="text-xs font-medium text-muted-foreground mb-2">Compartir con un fondo en particular</div>
           {isPublic && (
             <p className="text-xs text-muted-foreground mb-2">
-              Ya es visible para todos los fondos conectados. Compartirlo acá con uno en particular (o ponerle
+              Ya es visible para todos los fondos conectados. Compartirlo aquí con uno en particular (o ponerle
               vencimiento) no cambia nada mientras "Todos los fondos conectados" siga activo arriba.
             </p>
           )}

@@ -131,7 +131,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
           <EmptyState
             icon={ListTodo}
             title="Tu fondo todavía no tiene startups conectadas."
-            description="Cuando se conecte una startup, vas a poder pedirle tareas desde acá. Las conexiones se gestionan desde Conexiones."
+            description="Cuando se conecte una startup, vas a poder pedirle tareas desde aquí. Las conexiones se gestionan desde Conexiones."
           />
         ) : (
           <>
@@ -168,7 +168,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             ) : groups.length === 0 ? (
               <EmptyState
                 icon={ListTodo}
-                title="Sin tareas acá."
+                title="Sin tareas aquí."
                 description="No hay tareas que coincidan con este filtro."
                 action={{ label: "Ver todas", onClick: () => setFilter("all") }}
               />
@@ -279,7 +279,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
           open
           onOpenChange={(o) => !o && setEditing(null)}
           title={`Editar "${editing.title}"`}
-          description="Cualquier miembro de tu fondo puede editar o cancelar esta tarea. Solo se cambia lo que modifiques acá."
+          description="Cualquier miembro de tu fondo puede editar o cancelar esta tarea. Solo se cambia lo que modifiques aquí."
           onSaved={() => {
             setEditing(null);
             refresh();

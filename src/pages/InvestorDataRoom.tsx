@@ -158,7 +158,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                 <EmptyState
                   icon={FolderOpen}
                   title="Todavía no hay documentos compartidos."
-                  description="Vas a ver acá lo que la startup comparta contigo."
+                  description="Vas a ver aquí lo que la startup comparta contigo."
                 />
               ) : (
                 <>
@@ -240,7 +240,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               <EmptyState
                 icon={FolderOpen}
                 title="Todavía no hay documentos compartidos."
-                description="Vas a ver acá lo que la startup comparta contigo."
+                description="Vas a ver aquí lo que la startup comparta contigo."
               />
             ) : (
               <div className="border border-border rounded-lg divide-y divide-border">

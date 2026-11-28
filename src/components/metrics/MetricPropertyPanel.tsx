@@ -325,7 +325,7 @@ export function MetricPropertyPanel({
                         <>
                           <p className="text-sm">Se carga a mano.</p>
                           <p className="text-xs text-muted-foreground mt-1.5">
-                            No se puede reasignar esta carga a una integración desde acá, pero sí puedes hacer que
+                            No se puede reasignar esta carga a una integración desde aquí, pero sí puedes hacer que
                             este número salga de una fuente ya conectada: cambia el Tipo a "Calculada" y elige el
                             campo desde el selector, sin escribir nada a mano.
                           </p>

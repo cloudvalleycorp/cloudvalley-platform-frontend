@@ -27,7 +27,7 @@ export function FolderAnalyticsSheet({ open, onOpenChange, companyId, folderName
           {loading ? (
             <LoadingState />
           ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0) ? (
-            <EmptyState icon={BarChart3} title="Todavía no abrieron nada acá." description="En cuanto un inversor abra un documento de esta carpeta vas a ver su actividad." />
+            <EmptyState icon={BarChart3} title="Todavía no abrieron nada aquí." description="En cuanto un inversor abra un documento de esta carpeta vas a ver su actividad." />
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">

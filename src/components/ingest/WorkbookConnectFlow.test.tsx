@@ -145,7 +145,7 @@ describe("WorkbookConnectFlow: error al subir", () => {
     flow.state = baseState({ stage: "pick", error: unreadable });
     renderFlow();
     expect(screen.queryByRole("button", { name: "Empezar de nuevo" })).toBeNull();
-    expect(screen.getByText("Elige otro archivo acá abajo.")).toBeTruthy();
+    expect(screen.getByText("Elige otro archivo aquí abajo.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Elegir archivo" })).toBeTruthy();
   });
 

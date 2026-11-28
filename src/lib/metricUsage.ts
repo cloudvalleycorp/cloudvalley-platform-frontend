@@ -17,7 +17,7 @@ function identifiersIn(expression: string): Set<string> {
 
 // No vemos los KPIs del Overview ni los reportes armados: no se afirma que no se use en ningún lado.
 export const NO_USAGE =
-  "No la usa ninguna otra métrica ni pedido de un fondo que veamos desde acá. Revisa también tus KPIs y reportes.";
+  "No la usa ninguna otra métrica ni pedido de un fondo que veamos desde aquí. Revisa también tus KPIs y reportes.";
 
 export type MetricUsage = {
   // Otras métricas calculadas que usan esta en su cuenta.

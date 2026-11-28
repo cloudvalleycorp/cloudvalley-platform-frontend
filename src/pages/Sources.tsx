@@ -363,7 +363,7 @@ export default function Sources() {
           />
           {!is_owner && (
             <p className="mt-4 text-sm text-muted-foreground">
-              Solo el dueño de la startup puede agregar y actualizar planillas. Acá puedes ver lo que se cargó y cuándo.
+              Solo el dueño de la startup puede agregar y actualizar planillas. Aquí puedes ver lo que se cargó y cuándo.
             </p>
           )}
         </div>
@@ -408,7 +408,7 @@ export default function Sources() {
                 description={
                   s.sourceEnabled
                     ? "Sube un Excel o conecta una hoja de Google y armamos tus métricas a partir de tus datos."
-                    : "Todavía no hay planillas. Cuando tu startup tenga el plan premium vas a poder agregarlas desde acá."
+                    : "Todavía no hay planillas. Cuando tu startup tenga el plan premium vas a poder agregarlas desde aquí."
                 }
                 action={s.sourceEnabled ? { label: "Subir Excel o CSV", onClick: addExcel } : undefined}
                 secondaryAction={s.sourceEnabled ? { label: "Conectar Google Sheets", onClick: addGoogle } : undefined}

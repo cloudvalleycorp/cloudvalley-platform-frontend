@@ -42,7 +42,7 @@ export function DocumentAnalyticsSheet({ open, onOpenChange, companyId, document
           {loading ? (
             <LoadingState />
           ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0) ? (
-            <EmptyState icon={BarChart3} title="Todavía no lo abrió nadie." description="En cuanto un inversor lo abra vas a ver su actividad acá." />
+            <EmptyState icon={BarChart3} title="Todavía no lo abrió nadie." description="En cuanto un inversor lo abra vas a ver su actividad aquí." />
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">

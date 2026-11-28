@@ -825,7 +825,7 @@ function InvestorCompanyContent() {
           onOpenChange={(o) => !o && setEditingTask(null)}
           key={editingTask.startup_task_id}
           title={`Editar "${editingTask.title}"`}
-          description="Cualquier miembro de tu fondo puede editar o cancelar las tareas que le pidió a esta startup. Solo se cambia lo que modifiques acá."
+          description="Cualquier miembro de tu fondo puede editar o cancelar las tareas que le pidió a esta startup. Solo se cambia lo que modifiques aquí."
           onSaved={() => {
             setEditingTask(null);
             queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] });

@@ -65,7 +65,7 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder }: Props
       <EmptyState
         icon={Unlink}
         title="Todavía no compartiste nada con ningún fondo en particular."
-        description="Comparte un documento o una carpeta puntual desde el explorador para verlo acá."
+        description="Comparte un documento o una carpeta puntual desde el explorador para verlo aquí."
       />
     );
   }

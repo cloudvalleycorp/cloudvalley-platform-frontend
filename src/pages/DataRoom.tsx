@@ -414,7 +414,7 @@ export default function DataRoom() {
           tree={folders.tree}
           excludeIds={folders.descendantIds(movingFolder.id)}
           allowRoot
-          confirmLabel="Mover acá"
+          confirmLabel="Mover aquí"
           onCreateFolder={folders.createFolder}
           onConfirm={async (targetId) => {
             const ok = await folders.moveFolder(movingFolder.id, targetId);

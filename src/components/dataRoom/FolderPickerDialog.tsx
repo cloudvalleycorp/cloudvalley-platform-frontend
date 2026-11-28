@@ -70,7 +70,7 @@ function PickerRow({
               onCreateChild(node.id);
             }}
             className="p-1 -m-1 text-muted-foreground hover:text-foreground shrink-0"
-            title="Crear subcarpeta acá"
+            title="Crear subcarpeta aquí"
             aria-label={`Crear subcarpeta dentro de ${node.name}`}
           >
             <FolderPlus size={13} strokeWidth={1.5} />
@@ -177,7 +177,7 @@ export function FolderPickerDialog({
                 bordered={false}
                 icon={Folder}
                 title="Todavía no creaste ninguna carpeta."
-                description="Crea la primera carpeta para poder elegirla acá."
+                description="Crea la primera carpeta para poder elegirla aquí."
               />
             ) : (
               tree.map((node) => (

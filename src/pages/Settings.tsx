@@ -39,7 +39,7 @@ export default function Settings() {
         />
 
         {/* Perfil (antes era la pantalla /account aparte — mockup aprobado
-            la fusiona acá, un solo shell de Configuración) */}
+            la fusiona aquí, un solo shell de Configuración) */}
         <AnchorBlock id="perfil" label="Perfil">
           {(copyLink) => <ProfileSection headerAction={copyLink} />}
         </AnchorBlock>
@@ -56,7 +56,7 @@ export default function Settings() {
         {/* Privacidad e Integraciones son conceptos del lado startup (qué
             métricas/docs comparte, qué herramientas sincroniza) — no aplican
             a un fondo/inversor. Qué organizaciones están conectadas a la
-            startup se gestiona en /conexiones, no acá. */}
+            startup se gestiona en /conexiones, no aquí. */}
         {role === "user" && is_owner && (
           <AnchorBlock id="integraciones" label="Integraciones">
             {(copyLink) => <IntegrationsSection headerAction={copyLink} />}

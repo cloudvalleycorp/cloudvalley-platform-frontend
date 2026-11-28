@@ -495,7 +495,7 @@ export default function AdminFunds() {
                   bordered={false}
                   icon={Landmark}
                   title="No hay fondos todavía."
-                  description="Cuando se cree un fondo, va a aparecer acá."
+                  description="Cuando se cree un fondo, va a aparecer aquí."
                   action={{ label: "Nuevo fondo", onClick: () => setCreateOpen(true) }}
                 />
               }

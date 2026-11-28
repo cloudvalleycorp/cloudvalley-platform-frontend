@@ -67,7 +67,7 @@ describe("Roadmap: errores de carga", () => {
   it("sin errores y sin tareas sigue el estado vacío", () => {
     renderPage();
     expect(screen.getByText("Todavía no te pidieron tareas.")).toBeInTheDocument();
-    expect(screen.getByText(/Cuando un fondo te pida una, la vas a ver acá/)).toBeInTheDocument();
+    expect(screen.getByText(/Cuando un fondo te pida una, la vas a ver aquí/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

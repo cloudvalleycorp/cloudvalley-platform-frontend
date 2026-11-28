@@ -192,7 +192,7 @@ export default function Roadmap() {
           <EmptyState
             icon={Map}
             title="Todavía no te pidieron tareas."
-            description="Cuando un fondo te pida una, la vas a ver acá. Mientras tanto, puedes agregar una tarea propia."
+            description="Cuando un fondo te pida una, la vas a ver aquí. Mientras tanto, puedes agregar una tarea propia."
             action={{ label: "Agregar tarea propia", onClick: () => setAddingTask(true) }}
           />
         ) : (
@@ -301,7 +301,7 @@ export default function Roadmap() {
           title="¿En qué carpeta va este documento?"
           description={`"${pendingUpload.task.title}" se sube al Data Room dentro de la carpeta que elijas.`}
           tree={folders.tree}
-          confirmLabel="Subir acá"
+          confirmLabel="Subir aquí"
           onCreateFolder={folders.createFolder}
           onConfirm={confirmPendingUpload}
         />

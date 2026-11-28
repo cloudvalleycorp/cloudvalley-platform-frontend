@@ -46,11 +46,11 @@ beforeEach(() => {
 });
 
 describe("InvestorTasks: errores y vacío", () => {
-  it("si falla la lista de tareas muestra el aviso con Reintentar, no 'Sin tareas acá'", () => {
+  it("si falla la lista de tareas muestra el aviso con Reintentar, no 'Sin tareas aquí'", () => {
     tasks.v = { ...tasks.v, isError: true, errorStatus: 500 };
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar las tareas");
-    expect(screen.queryByText("Sin tareas acá.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin tareas aquí.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(tasks.v.retry).toHaveBeenCalledTimes(1);
   });

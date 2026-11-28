@@ -667,7 +667,7 @@ export default function ReportEditor() {
       // status que no sea 400/401/403 como "Error inesperado".
       if (res.status === 409) {
         // No recargamos: eso pisaría lo que la persona está escribiendo.
-        toast.error("Otra persona cambió este reporte hace poco. Tus cambios siguen acá: recarga para ver la versión nueva y vuelve a aplicarlos.");
+        toast.error("Otra persona cambió este reporte hace poco. Tus cambios siguen aquí: recarga para ver la versión nueva y vuelve a aplicarlos.");
         return;
       }
       if (await handleMembershipError(res)) return;
@@ -1442,7 +1442,7 @@ export default function ReportEditor() {
           // El próximo guardado manda expected_updated_at, así que el cambio del asistente
           // se detecta como conflicto (409) y nada se pisa en silencio.
           if (isDirty) {
-            toast.info("El asistente actualizó este reporte. Tus cambios siguen acá: recarga para ver la versión nueva.");
+            toast.info("El asistente actualizó este reporte. Tus cambios siguen aquí: recarga para ver la versión nueva.");
             return;
           }
           void loadReport({ showLoading: false });

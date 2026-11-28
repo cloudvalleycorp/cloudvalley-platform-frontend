@@ -41,7 +41,7 @@ describe("InputsPanel: una fila con varias monedas en el mismo mes (H-2)", () =>
     const items = within(screen.getByRole("list", { name: /por moneda/ })).getAllByRole("listitem");
     expect(within(items[0]).getByText("ARS 1.234,56")).toBeInTheDocument();
     expect(within(items[1]).getByText("USD 500")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Todavía no se puede corregir desde acá/);
+    expect(document.body.textContent).not.toMatch(/Todavía no se puede corregir desde aquí/);
   });
 
   it("Corregir usa el id de esa moneda y manda la moneda", async () => {
