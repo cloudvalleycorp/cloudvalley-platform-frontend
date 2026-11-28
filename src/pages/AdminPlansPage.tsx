@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { AdminFundsPlansBlock } from "@/components/admin/AdminFundsPlansBlock";
 import { AdminLegalCard } from "@/components/admin/AdminLegalCard";
+import { AdminSuppressionsCard } from "@/components/admin/AdminSuppressionsCard";
 import { AdminPublicLinksCard } from "@/components/admin/AdminPublicLinks";
 import { AdminSignupLinksCard } from "@/components/admin/AdminSignupLinks";
 import { NewFundsWithoutPlanCard, NewStartupsCard, PeopleWithoutOrganizationCard, SignupSettingsCard, SignupSummaryCard, TurnstileCard } from "@/components/admin/AdminSignupBlocks";
@@ -63,8 +64,9 @@ export default function AdminPlansPage() {
         <AnchorBlock id="invitaciones" label="Invitaciones">
           <InvitationSettingsCard />
         </AnchorBlock>
-        <AnchorBlock id="legales" label="Textos legales">
+        <AnchorBlock id="legales" label="Textos legales" className="space-y-6">
           <AdminLegalCard />
+          <AdminSuppressionsCard />
         </AnchorBlock>
       </div>
     </AppLayout>
