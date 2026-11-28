@@ -75,7 +75,7 @@ describe("/admin/plans: no volver a escribir", () => {
     const a = renderIt();
     expect(await screen.findByText("El servidor todavía no ofrece esta lista.")).toBeInTheDocument();
     a.unmount();
-    vi.mocked(fetch).mockImplementation(async () => json({}, 500));
+    vi.mocked(fetch).mockImplementation(async () => json({}, 403)); // 4xx: sin reintentos automáticos
     renderIt();
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
