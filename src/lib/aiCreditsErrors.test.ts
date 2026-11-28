@@ -6,7 +6,7 @@ import { aiCreditFailureFromBody, creditAudience, isWorkbookCreditCode } from "@
 const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 afterEach(() => vi.restoreAllMocks());
 
-describe("Asistente: errores de créditos de IA (D99)", () => {
+describe("Asistente: errores de consultas de IA (D99)", () => {
   it("credits_exhausted (403) no es 'sin permiso': explica la renovación y la salida del rol", async () => {
     const f = await agentFailureFromResponse(res(403, { error: "x", code: "credits_exhausted" }), { confirming: false, audience: "owner" });
     expect(f.message).toMatch(/Ya usaste tus consultas de IA de este mes\. Se renuevan el día 1\./);
@@ -45,7 +45,7 @@ describe("Asistente: errores de créditos de IA (D99)", () => {
   });
 });
 
-describe("Planillas: créditos de IA", () => {
+describe("Planillas: consultas de IA", () => {
   it("un 403 credits_exhausted de analyze-workbook se explica por código", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(res(403, { error: "x", message: "x", code: "credits_exhausted" }));
     const err = (await analyzeWorkbook({ company_id: "c1" } as never).catch((e) => e)) as WorkbookApiError;

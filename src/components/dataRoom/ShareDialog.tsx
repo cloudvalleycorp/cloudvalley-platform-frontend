@@ -60,7 +60,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           <DialogDescription>
             {resourceType === "folder"
               ? "Compartir una carpeta comparte automáticamente todo lo que tiene adentro, incluidas las subcarpetas."
-              : "Elegí con qué fondos conectados compartir este documento."}
+              : "Elige con qué fondos conectados compartir este documento."}
           </DialogDescription>
         </DialogHeader>
 
@@ -85,7 +85,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           {loadingConnections || loading ? (
             <LoadingState />
           ) : connections.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no tenés conexiones activas con ningún fondo.</p>
+            <p className="text-sm text-muted-foreground">Todavía no tienes conexiones activas con ningún fondo.</p>
           ) : (
             <div className="divide-y divide-border max-h-72 overflow-y-auto -mx-1 px-1">
               {connections.map((c) => {

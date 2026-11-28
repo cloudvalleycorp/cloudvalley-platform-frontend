@@ -597,12 +597,12 @@ export function MyOrganization() {
 
         {org.is_owner && (
           <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-muted-foreground mb-2">O invita directamente por email:</p>
+            <p className="text-xs text-muted-foreground mb-2">O invita directamente por correo:</p>
             <div className="flex flex-wrap gap-2">
               <Input
                 type="email"
                 placeholder="email@ejemplo.com"
-                aria-label="Email de la persona a invitar"
+                aria-label="Correo de la persona a invitar"
                 value={inviteEmail}
                 onChange={(e) => {
                   setInviteEmail(e.target.value);
@@ -621,7 +621,7 @@ export function MyOrganization() {
                   ? "Enviando…"
                   : inviteRetrySecondsLeft > 0
                     ? `Espera ${inviteRetrySecondsLeft}s`
-                    : "Invitar por email"}
+                    : "Invitar por correo"}
               </Button>
             </div>
             {inviteEmailNote && (

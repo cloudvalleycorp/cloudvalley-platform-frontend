@@ -158,7 +158,7 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title="Clientes y proveedores agrupados"
-      description="Revisá y corregí cómo se agruparon: renombrá un grupo, pasá un nombre a otro grupo o sacalo."
+      description="Revisa y corrige cómo se agruparon: renombra un grupo, pasa un nombre a otro grupo o sácalo."
       contentClassName="sm:max-w-xl"
       footer={
         <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -253,7 +253,7 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
                   <span className="text-xs text-muted-foreground shrink-0">Mover "{movingAlias.alias}" a:</span>
                   <Select value={moveTargetId} onValueChange={setMoveTargetId}>
                     <SelectTrigger className="h-7 text-xs flex-1">
-                      <SelectValue placeholder="Elegí la entidad destino…" />
+                      <SelectValue placeholder="Elige la entidad destino…" />
                     </SelectTrigger>
                     <SelectContent>
                       {entities

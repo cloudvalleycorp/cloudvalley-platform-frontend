@@ -157,14 +157,14 @@ function toError(err: unknown, step: FailedStep): ConnectError {
   }
   if (err instanceof DOMException && err.name === "AbortError") {
     return {
-      message: "El análisis tardó más de lo esperado y lo cortamos. Tu archivo sigue subido: probá de nuevo.",
+      message: "El análisis tardó más de lo esperado y lo cortamos. Tu archivo sigue subido: prueba de nuevo.",
       code: "timeout",
       retryable: true,
       needsReanalysis: false,
       step,
     };
   }
-  return { message: "No pudimos completar la operación. Probá de nuevo en un minuto.", code: "unknown", retryable: true, needsReanalysis: false, step };
+  return { message: "No pudimos completar la operación. Prueba de nuevo en un minuto.", code: "unknown", retryable: true, needsReanalysis: false, step };
 }
 
 export function useWorkbookConnect(companyId: string | null) {
@@ -178,7 +178,7 @@ export function useWorkbookConnect(companyId: string | null) {
   const cancelledRef = useRef(new WeakSet<AbortController>());
   // Una respuesta de vista previa que llega tarde (el usuario ya cambió algo, o se volvió a analizar) se descarta.
   const previewSeq = useRef(0);
-  // S-D5: el aviso de créditos de IA usa la salida del rol (igual que usePlatformAgent). Ref para no rehacer los callbacks.
+  // S-D5: el aviso de consultas de IA usa la salida del rol (igual que usePlatformAgent). Ref para no rehacer los callbacks.
   const auth = useOptionalAuth();
   const audienceRef = useRef(creditAudience(auth?.role, auth?.is_owner));
   audienceRef.current = creditAudience(auth?.role, auth?.is_owner);
@@ -376,7 +376,7 @@ export function useWorkbookConnect(companyId: string | null) {
             dispatch({
               type: "fail",
               runId,
-              error: { message: "No pudimos revisar los meses incompletos. Volvé a revisar y probá de nuevo.", code: err.code, retryable: true, needsReanalysis: false, step: "check" },
+              error: { message: "No pudimos revisar los meses incompletos. Vuelve a revisar y prueba de nuevo.", code: err.code, retryable: true, needsReanalysis: false, step: "check" },
             });
             return;
           }

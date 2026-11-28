@@ -165,7 +165,7 @@ const Sidebar = React.forwardRef<
           side={side}
         >
           <SheetTitle className="sr-only">Menú de navegación</SheetTitle>
-          <SheetDescription className="sr-only">Accedé a las secciones de la plataforma.</SheetDescription>
+          <SheetDescription className="sr-only">Accede a las secciones de la plataforma.</SheetDescription>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>

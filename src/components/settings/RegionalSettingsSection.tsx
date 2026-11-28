@@ -18,16 +18,16 @@ const FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: "en", label: "Coma para miles y punto para decimales", example: "1,234.56" },
 ];
 
-const OWNER_ONLY = "Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta.";
+const OWNER_ONLY = "Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta.";
 
 // Nunca se muestra texto crudo del servidor: el mensaje sale de la causa.
 function messageFor(err: unknown, action: "cargar" | "guardar"): string {
   const status = (err as { status?: number | null } | null)?.status ?? null;
   if (status === 403) return OWNER_ONLY;
   if (status === 404) return "Esta opción todavía no está disponible.";
-  if (status === 401) return "Tu sesión terminó. Iniciá sesión de nuevo.";
+  if (status === 401) return "Tu sesión terminó. Inicia sesión de nuevo.";
   if (status === 400 && err instanceof Error && err.message) return err.message;
-  return `No pudimos ${action} tu configuración. Probá de nuevo en un momento.`;
+  return `No pudimos ${action} tu configuración. Prueba de nuevo en un momento.`;
 }
 
 function ErrorNote({ children }: { children: string }) {
@@ -105,7 +105,7 @@ export function RegionalSettingsSection() {
       Números, huso horario y moneda
     </span>
   );
-  const description = "Definí cómo se escriben los números de tu startup, en qué huso horario se interpretan las fechas y cuál es tu moneda base.";
+  const description = "Define cómo se escriben los números de tu startup, en qué huso horario se interpretan las fechas y cuál es tu moneda base.";
 
   if (isLoading) {
     return (
@@ -136,12 +136,12 @@ export function RegionalSettingsSection() {
       <div className="space-y-6">
         {!settings.configured && (
           <p className="text-sm text-muted-foreground">
-            Todavía no configuraste cómo escribís los números. Podés seguir cargando datos igual: elegí un formato cuando quieras.
+            Todavía no configuraste cómo escribes los números. Puedes seguir cargando datos igual: elige un formato cuando quieras.
           </p>
         )}
         {!canEdit && (
           <p className="text-sm text-muted-foreground">
-            Solo el dueño de la startup puede cambiar esto. Pedíselo a la persona que creó la cuenta.
+            Solo el dueño de la startup puede cambiar esto. Pídeselo a la persona que creó la cuenta.
           </p>
         )}
 
@@ -194,7 +194,7 @@ export function RegionalSettingsSection() {
         <FormField
           label="Moneda base"
           htmlFor="company-base-currency"
-          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Podés elegir otra en cada valor." : "Todavía no elegiste una moneda base."}
+          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor." : "Todavía no elegiste una moneda base."}
         >
           <CurrencyCombobox
             id="company-base-currency"

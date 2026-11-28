@@ -247,7 +247,7 @@ export function useMetricPropertyForm({
           });
           return;
         }
-        toast.error(backendMessage(data, "Hay un conflicto con otro registro. Revisalo y probá de nuevo."));
+        toast.error(backendMessage(data, "Hay un conflicto con otro registro. Revísalo y prueba de nuevo."));
         return;
       }
       if (await handleMembershipError(res)) return;
@@ -277,7 +277,7 @@ export function useMetricPropertyForm({
       });
       if (res.status === 404) {
         toast.error(
-          "Esta métrica es parte del catálogo default y todavía no tiene una versión propia de tu startup, no se puede eliminar. Podés editarla si querés cambiarla."
+          "Esta métrica es parte del catálogo default y todavía no tiene una versión propia de tu startup, no se puede eliminar. Puedes editarla si quieres cambiarla."
         );
         return;
       }

@@ -22,7 +22,7 @@ export function QueryBuilder({ value, onChange, rawFields, metricOptions }: Prop
   if (!value) {
     return (
       <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">Elegí cómo empieza la consulta:</p>
+        <p className="text-xs text-muted-foreground">Elige cómo empieza la consulta:</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => onChange(blankAggregationNode())}>
             Agregación de datos

@@ -135,7 +135,7 @@ export function useDocuments(companyId: string | null) {
       if (!ok) {
         // D-02: un documento sin archivo no debe quedar visible ni duplicarse al reintentar.
         const removed = await removeSilently(document_id);
-        if (!removed) toast.error("El documento quedó sin archivo. Eliminalo desde la lista antes de volver a subirlo.");
+        if (!removed) toast.error("El documento quedó sin archivo. Elimínalo desde la lista antes de volver a subirlo.");
       }
       reload();
       return ok;

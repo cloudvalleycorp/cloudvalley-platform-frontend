@@ -9,7 +9,7 @@ export type FundPlanView = {
   /** Por qué el fondo no puede conectar o invitar ahora; null si puede (o si no se pudo verificar). */
   cause: string | null;
   /**
-   * "3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 cupos libres." o null si no hay números para mostrar.
+   * "3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles." o null si no hay números para mostrar.
    * "Reservadas" son las invitaciones a startups que ya existen; "pendientes" (solo el dueño las recibe) son las de startups nuevas y no reservan cupo.
    */
   slotsSummary: string | null;
@@ -28,9 +28,9 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
     if (typeof fp.pending_invitations_count === "number") {
       const p = fp.pending_invitations_count;
       const plus = fp.pending_invitations_truncated ? "+" : "";
-      slotsSummary += ` ${p}${plus} pendiente${p === 1 && !plus ? "" : "s"} de startups nuevas (no reservan cupo).`;
+      slotsSummary += ` ${p}${plus} pendiente${p === 1 && !plus ? "" : "s"} de startups nuevas (no reservan lugar).`;
     }
-    if (free !== null && free > 0) slotsSummary += free === 1 ? " Te queda 1 cupo libre." : ` Te quedan ${free} cupos libres.`;
+    if (free !== null && free > 0) slotsSummary += free === 1 ? " Te queda 1 lugar disponible." : ` Te quedan ${free} lugares disponibles.`;
   }
 
   if (fp.state === "not_configured") {
@@ -96,7 +96,7 @@ export function useFundInviteGate(enabled: boolean): { cause: FundInviteCause | 
   return { cause, loading: enabled && q.isLoading };
 }
 
-/** Más invitaciones pendientes (startups nuevas) que cupos libres: el aviso del spec 8.2. */
+/** Más invitaciones pendientes (startups nuevas) que lugares disponibles: el aviso del spec 8.2. */
 export function pendingExceedsFree(fp: MyFundPlan | undefined): boolean {
   return !!fp && typeof fp.pending_invitations_count === "number" && typeof fp.available === "number" && fp.pending_invitations_count > fp.available;
 }

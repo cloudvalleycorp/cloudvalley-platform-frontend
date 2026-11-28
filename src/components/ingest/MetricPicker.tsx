@@ -139,7 +139,7 @@ function SearchablePicker({
         <Command>
           <CommandInput placeholder={`Buscar entre ${groups.suggested.length + groups.assignable.length + groups.calculated.length} métricas`} aria-label="Buscar métrica" />
           <CommandList className="max-h-72">
-            <CommandEmpty>Ninguna métrica se llama así. Probá con otra palabra o creá una nueva.</CommandEmpty>
+            <CommandEmpty>Ninguna métrica se llama así. Prueba con otra palabra o crea una nueva.</CommandEmpty>
             <CommandGroup>
               <CommandItem value="__none__ no cargar" onSelect={() => pick(null)} className="min-h-11">
                 <Check size={16} className={cn("mr-2 shrink-0", value ? "opacity-0" : "opacity-100")} aria-hidden="true" />

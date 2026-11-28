@@ -59,7 +59,7 @@ export function FundProfilePanel({
             </Avatar>
             <span className="min-w-0 truncate">{connection.counterpart_name}</span>
           </SheetTitle>
-          <SheetDescription>Perfil del fondo y lo que compartís con él.</SheetDescription>
+          <SheetDescription>Perfil del fondo y lo que compartes con él.</SheetDescription>
         </SheetHeader>
 
         <dl className="mt-6 space-y-4">

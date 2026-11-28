@@ -26,7 +26,7 @@ export function defaultDashboardKpiIds(metrics: MetricDef[]): string[] {
 // Mismas reglas que el backend, para no mandar una selección que sabemos
 // inválida. El backend igual valida.
 export function validateKpiSelection(ids: string[]): string | null {
-  if (ids.length === 0) return "Elegí al menos 1 KPI.";
+  if (ids.length === 0) return "Elige al menos 1 KPI.";
   if (ids.length > DASHBOARD_KPI_MAX) return `Máximo ${DASHBOARD_KPI_MAX} KPIs.`;
   if (new Set(ids).size !== ids.length) return "Hay KPIs repetidos en la selección.";
   return null;

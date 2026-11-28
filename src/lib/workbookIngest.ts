@@ -104,23 +104,23 @@ export function readWorkbookErrorFor(status: number, serverMessage?: string | nu
   // Premium (D71): no es "solo el dueño": la startup no tiene el plan. Y no poder verificarlo se puede reintentar.
   if (serverCode === "ai_feature_locked") return new ReadWorkbookError("ai_feature_locked", PREMIUM_LOCKED_MESSAGE, false);
   if (serverCode === "feature_check_failed") {
-    return new ReadWorkbookError("feature_check_failed", "No pudimos verificar tu plan en este momento. Probá de nuevo en unos minutos.", true);
+    return new ReadWorkbookError("feature_check_failed", "No pudimos verificar tu plan en este momento. Prueba de nuevo en unos minutos.", true);
   }
   switch (status) {
     case 400:
-      return new ReadWorkbookError("invalid_request", serverMessage || "Los datos del pedido no son válidos. Revisá el rango marcado y probá de nuevo.", false);
+      return new ReadWorkbookError("invalid_request", serverMessage || "Los datos del pedido no son válidos. Revisa el rango marcado y prueba de nuevo.", false);
     case 403:
       return new ReadWorkbookError("forbidden", "Solo el dueño de la startup puede conectar planillas.", false);
     case 404:
-      return new ReadWorkbookError("not_found", "No encontramos el archivo subido. Subilo de nuevo.", false);
+      return new ReadWorkbookError("not_found", "No encontramos el archivo subido. Súbelo de nuevo.", false);
     case 409:
-      return new ReadWorkbookError("not_uploaded", "El archivo todavía no terminó de subirse. Esperá un momento y probá de nuevo.", true);
+      return new ReadWorkbookError("not_uploaded", "El archivo todavía no terminó de subirse. Espera un momento y prueba de nuevo.", true);
     case 413:
-      return new ReadWorkbookError("too_large", "El libro es demasiado grande (más de 60 MB o 3 millones de celdas). Dividilo en archivos más chicos.", false);
+      return new ReadWorkbookError("too_large", "El libro es demasiado grande (más de 60 MB o 3 millones de celdas). Divídelo en archivos más chicos.", false);
     case 422:
-      return new ReadWorkbookError("unreadable_file", "No pudimos leer el archivo. Puede estar dañado o protegido con contraseña. Guardalo de nuevo como .xlsx sin contraseña y subilo otra vez.", false);
+      return new ReadWorkbookError("unreadable_file", "No pudimos leer el archivo. Puede estar dañado o protegido con contraseña. Guárdalo de nuevo como .xlsx sin contraseña y súbelo otra vez.", false);
     default:
-      return new ReadWorkbookError("unknown", "No pudimos leer la planilla. Probá de nuevo en un minuto.", true);
+      return new ReadWorkbookError("unknown", "No pudimos leer la planilla. Prueba de nuevo en un minuto.", true);
   }
 }
 
@@ -136,7 +136,7 @@ export async function readWorkbook(req: ReadWorkbookRequest, signal?: AbortSigna
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ReadWorkbookError("network", "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.", true);
+    throw new ReadWorkbookError("network", "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.", true);
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: unknown; code?: unknown } | null;
@@ -162,7 +162,7 @@ export function contentTypeFor(fileName: string, mime: string): string | null {
 // confirm-workbook-upload previo: alcanza con que el archivo esté subido.
 export async function uploadWorkbookFile(companyId: string, file: File, signal?: AbortSignal): Promise<string> {
   const contentType = contentTypeFor(file.name, file.type);
-  if (!contentType) throw new ReadWorkbookError("unreadable_file", "Por ahora leemos archivos .xlsx o .csv. Guardá tu planilla en uno de esos formatos y subila de nuevo.", false);
+  if (!contentType) throw new ReadWorkbookError("unreadable_file", "Por ahora leemos archivos .xlsx o .csv. Guarda tu planilla en uno de esos formatos y súbela de nuevo.", false);
   // El servidor valida igual (extensión, tipo y tamaño); acá se evita el viaje inútil con el tope por defecto.
   if (file.size > DEFAULT_MAX_UPLOAD_BYTES) throw new ReadWorkbookError("file_too_large", fileTooLargeMessage(), false);
   const requestUpload = () =>
@@ -189,7 +189,7 @@ export async function uploadWorkbookFile(companyId: string, file: File, signal?:
     const code = body?.code;
     if (code === "file_type_not_allowed" || code === "file_too_large" || code === "invalid_size") {
       const maxBytes = typeof body?.max_bytes === "number" ? body.max_bytes : undefined;
-      throw new ReadWorkbookError(code, uploadCodeMessage(code, maxBytes) ?? "No pudimos subir el archivo. Probá con otro.", false);
+      throw new ReadWorkbookError(code, uploadCodeMessage(code, maxBytes) ?? "No pudimos subir el archivo. Prueba con otro.", false);
     }
     throw readWorkbookErrorFor(res.status, typeof body?.message === "string" ? body.message : null, typeof body?.code === "string" ? body.code : null);
   };

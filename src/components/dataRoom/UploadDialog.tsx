@@ -44,11 +44,11 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
 
   const handleSubmit = () => {
     if (!effectiveName.trim()) {
-      toast.error("Ponele un nombre al documento");
+      toast.error("Ponle un nombre al documento");
       return;
     }
     if (!file) {
-      toast.error("Elegí un archivo para subir");
+      toast.error("Elige un archivo para subir");
       return;
     }
     const invalid = validateUploadFile(file);
@@ -78,7 +78,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
             setTaskId(v);
             if (v) setName(tasks.find((t) => t.id === v)?.title ?? "");
           }}
-          placeholder="Elegí qué documento estás cargando"
+          placeholder="Elige qué documento estás cargando"
           noneLabel="Otro documento (sin vincular)"
           showDoneSuffix
           className="w-full"
@@ -122,7 +122,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="public">Visible para inversores conectados</SelectItem>
-            <SelectItem value="private">Privado · solo vos</SelectItem>
+            <SelectItem value="private">Privado · solo tú</SelectItem>
           </SelectContent>
         </Select>
       </FormField>

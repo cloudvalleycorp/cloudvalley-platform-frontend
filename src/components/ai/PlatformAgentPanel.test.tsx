@@ -140,7 +140,7 @@ describe("Asistente: confirma con la propuesta del servidor", () => {
   async function openProposal(fetchMock: FetchMock) {
     vi.stubGlobal("fetch", fetchMock);
     const handlers = renderPanel();
-    type("hacé el reporte del mes");
+    type("haz el reporte del mes");
     enter();
     expect(await screen.findByText("Board de octubre")).toBeInTheDocument();
     return handlers;
@@ -180,7 +180,7 @@ describe("Asistente: confirma con la propuesta del servidor", () => {
       const { onAgentWrote } = await openProposal(fetchMock);
       fireEvent.click(screen.getByRole("button", { name: "Crear reporte" }));
       expect(
-        await screen.findByText("Esa propuesta ya no está disponible. Pedile al Asistente que la prepare de nuevo.")
+        await screen.findByText("Esa propuesta ya no está disponible. Pídele al Asistente que la prepare de nuevo.")
       ).toBeInTheDocument();
       await new Promise((r) => setTimeout(r, 20));
       expect(agentCalls(fetchMock)).toHaveLength(2);

@@ -19,10 +19,10 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={() => {}} companies={companies} />);
     expect(screen.queryByText("Pilar")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Poné un título");
+    expect(screen.getByRole("alert")).toHaveTextContent("Pon un título");
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Subir cap table" } });
     fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Elegí al menos una startup");
+    expect(screen.getByRole("alert")).toHaveTextContent("Elige al menos una startup");
     expect(upsert.fn).not.toHaveBeenCalled();
   });
 
@@ -31,7 +31,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={onSaved} companies={companies} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Subir cap table" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
-    expect(screen.getByText(/Le avisamos por email a Acme/)).toBeInTheDocument();
+    expect(screen.getByText(/Le avisamos por correo a Acme/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
     const body = upsert.fn.mock.calls[0][0];

@@ -55,7 +55,7 @@ function KpiTile({ metric, series, monthLabel }: { metric: MetricDef; series: Re
           <p className="text-sm text-muted-foreground">
             Sin dato en {monthLabel}.{" "}
             <Link to={`/metrics?tab=explorer&period=${currentPeriod()}&load=${encodeURIComponent(metric.id)}`} className="text-primary-dark hover:underline">
-              Cargalo
+              Cárgalo
             </Link>{" "}
             para que aparezca.
           </p>
@@ -131,7 +131,7 @@ export function CompanyHealthStrip({ metrics, selectedIds, values, loading, mont
           bordered={false}
           icon={Settings2}
           title="Todavía no elegiste KPIs para esta startup."
-          description="Elegí las métricas que querés ver de un vistazo. Podés usar las estándar o las que creaste."
+          description="Elige las métricas que quieres ver de un vistazo. Puedes usar las estándar o las que creaste."
           action={{ label: "Elegir KPIs", onClick: () => setPickerOpen(true) }}
         />
       ) : (

@@ -123,7 +123,7 @@ export function usePlatformAgent(companyId: string | null, surface: PlatformAgen
       });
       if (res.status === 401) {
         window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
-        return { ok: false, failure: { status: 401, kind: "retry", message: "Tu sesión terminó. Iniciá sesión de nuevo." } };
+        return { ok: false, failure: { status: 401, kind: "retry", message: "Tu sesión terminó. Inicia sesión de nuevo." } };
       }
       if (!res.ok) {
         return { ok: false, failure: await agentFailureFromResponse(res, { confirming: !!opts.proposalId || !!opts.confirmWrite, audience: creditAudience(auth?.role, auth?.is_owner) }) };

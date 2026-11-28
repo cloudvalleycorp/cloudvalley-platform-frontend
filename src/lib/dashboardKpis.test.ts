@@ -44,7 +44,7 @@ describe("defaultDashboardKpiIds", () => {
 
 describe("validateKpiSelection", () => {
   it("rechaza una selección vacía", () => {
-    expect(validateKpiSelection([])).toBe("Elegí al menos 1 KPI.");
+    expect(validateKpiSelection([])).toBe("Elige al menos 1 KPI.");
   });
 
   it("rechaza más de DASHBOARD_KPI_MAX", () => {

@@ -65,7 +65,7 @@ export function GooglePickerDialog({
       const res = await fetch(`${LIST_SHEETS_URL}${qs}`, { credentials: "include" });
       if (!res.ok) {
         const err = await parseSheetsError(res);
-        throw new ListSheetsError(err.message ?? "No pudimos listar tus planillas. Probá de nuevo.", err.reconnectRequired);
+        throw new ListSheetsError(err.message ?? "No pudimos listar tus planillas. Prueba de nuevo.", err.reconnectRequired);
       }
       const data = await res.json();
       return Array.isArray(data?.sheets) ? data.sheets : [];
@@ -85,18 +85,18 @@ export function GooglePickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Elegí la planilla de Google</DialogTitle>
+          <DialogTitle>Elige la planilla de Google</DialogTitle>
           <DialogDescription>La leemos tal cual está y te mostramos qué encontramos antes de guardar nada.</DialogDescription>
         </DialogHeader>
 
         {!sourceEnabled ? (
           <p role="status" className="rounded-lg bg-surface p-4 text-sm">
-            Google Sheets está desactivado para tu startup. Un administrador de CloudValley tiene que activarlo. Podés cargar tus datos subiendo un Excel o CSV.
+            Google Sheets está desactivado para tu startup. Un administrador de CloudValley tiene que activarlo. Puedes cargar tus datos subiendo un Excel o CSV.
           </p>
         ) : accounts.length === 0 ? (
           <EmptyState
             icon={FileSpreadsheet}
-            title="Conectá tu cuenta de Google"
+            title="Conecta tu cuenta de Google"
             description="Para leer tus planillas necesitamos que autorices el acceso de solo lectura."
             action={{ label: connecting ? "Conectando…" : "Conectar cuenta de Google", onClick: onConnect }}
             bordered={false}
@@ -104,8 +104,8 @@ export function GooglePickerDialog({
         ) : usable.length === 0 ? (
           <EmptyState
             icon={FileSpreadsheet}
-            title="Reconectá tu cuenta de Google"
-            description="Perdimos el acceso a tu cuenta. Reconectala y seguís desde acá."
+            title="Reconecta tu cuenta de Google"
+            description="Perdimos el acceso a tu cuenta. Reconéctala y sigues desde acá."
             action={{ label: connecting ? "Conectando…" : "Reconectar cuenta", onClick: onConnect }}
             bordered={false}
           />
@@ -150,12 +150,12 @@ export function GooglePickerDialog({
               </div>
             ) : sheetsQ.isError ? (
               <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive-dark">
-                <p>No pudimos listar tus planillas. Revisá tu conexión y probá de nuevo.</p>
+                <p>No pudimos listar tus planillas. Revisa tu conexión y prueba de nuevo.</p>
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => sheetsQ.refetch()}>Probar de nuevo</Button>
               </div>
             ) : filtered.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                {query ? "Ninguna planilla coincide con la búsqueda. Probá con otro nombre." : "Esta cuenta todavía no tiene planillas de Google."}
+                {query ? "Ninguna planilla coincide con la búsqueda. Prueba con otro nombre." : "Esta cuenta todavía no tiene planillas de Google."}
               </p>
             ) : (
               <ul className="max-h-[22rem] divide-y divide-border overflow-y-auto rounded-lg border border-border" aria-label="Planillas de Google">
@@ -168,7 +168,7 @@ export function GooglePickerDialog({
                     >
                       <span className="break-words text-sm font-medium">{s.name}</span>
                       <span className="text-xs text-muted-foreground">
-                        {loadedIds?.has(s.spreadsheet_id) ? "Ya la cargaste. Elegila para volver a analizarla." : s.modified_time ? `Modificada ${relativeTime(s.modified_time)}` : ""}
+                        {loadedIds?.has(s.spreadsheet_id) ? "Ya la cargaste. Elígela para volver a analizarla." : s.modified_time ? `Modificada ${relativeTime(s.modified_time)}` : ""}
                       </span>
                     </button>
                   </li>

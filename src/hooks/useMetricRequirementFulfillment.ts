@@ -40,7 +40,7 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
       const data = await res.json();
       toast.success(
         data?.definition_conflict
-          ? "Métrica vinculada — ojo, la unidad no coincide exactamente con la del pedido"
+          ? "Métrica vinculada. Ojo, la unidad no coincide exactamente con la del pedido"
           : "Métrica vinculada"
       );
       onDone();

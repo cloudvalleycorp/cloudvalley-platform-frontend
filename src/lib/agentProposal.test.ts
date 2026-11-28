@@ -25,7 +25,7 @@ describe("agentFailureFromResponse", () => {
       expect(f.kind).toBe("proposal_gone");
       expect(f.message).toBe(PROPOSAL_UNAVAILABLE_TEXT);
     }
-    expect(PROPOSAL_UNAVAILABLE_TEXT).toBe("Esa propuesta ya no está disponible. Pedile al Asistente que la prepare de nuevo.");
+    expect(PROPOSAL_UNAVAILABLE_TEXT).toBe("Esa propuesta ya no está disponible. Pídele al Asistente que la prepare de nuevo.");
   });
 
   it("403 explica que solo el dueño de la startup puede confirmar", async () => {

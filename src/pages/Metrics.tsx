@@ -25,9 +25,9 @@ import { LoadingState } from "@/components/LoadingState";
 // destinos.
 const TAB_HEADER: Record<MetricsTab, { title: string; subtitle: string }> = {
   overview: { title: "Overview", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
-  sources: { title: "Fuentes de datos", subtitle: "Revisá qué tan al día está cada fuente y cuántas métricas dependen de ella." },
+  sources: { title: "Fuentes de datos", subtitle: "Revisa qué tan al día está cada fuente y cuántas métricas dependen de ella." },
   health: { title: "Salud de datos", subtitle: "Problemas reales agrupados por severidad. Nada inventado." },
-  explorer: { title: "Explorador", subtitle: "Cargá tus números y entendé de dónde sale cada métrica." },
+  explorer: { title: "Explorador", subtitle: "Carga tus números y entiende de dónde sale cada métrica." },
 };
 
 const now = new Date();
@@ -98,7 +98,7 @@ export default function Metrics() {
             <PremiumLockedNotice className="mb-6" />
           ) : (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
-              <p className="text-sm text-muted-foreground">Si tus números están en una planilla, conectala y armamos tus métricas a partir de ella.</p>
+              <p className="text-sm text-muted-foreground">Si tus números están en una planilla, conéctala y armamos tus métricas a partir de ella.</p>
               <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(CONNECT_SHEET_URL)}>
                 Conectar una planilla
               </Button>

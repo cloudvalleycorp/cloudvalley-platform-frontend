@@ -61,9 +61,9 @@ function categoryLabel(cat: string) {
 
 type CoverageErrorKind = "rate_limit" | "unavailable" | "generic" | "premium_locked" | "credits";
 const COVERAGE_ERROR_MESSAGES: Record<CoverageErrorKind, string> = {
-  rate_limit: "Se alcanzó el límite de uso de IA por ahora. Probá de nuevo en un rato.",
-  unavailable: "El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.",
-  generic: "Puede ser un problema temporal del servicio. Probá de nuevo en un rato.",
+  rate_limit: "Se alcanzó el límite de uso de IA por ahora. Prueba de nuevo en un rato.",
+  unavailable: "El servicio de IA no está disponible en este momento. Prueba de nuevo en unos minutos.",
+  generic: "Puede ser un problema temporal del servicio. Prueba de nuevo en un rato.",
   // El aviso premium se muestra aparte (PremiumLockedNotice); este texto no se usa.
   premium_locked: "",
   credits: "",
@@ -164,7 +164,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           setCoverageError("premium_locked");
           return;
         }
-        // D99: sin créditos de IA del mes (o cuenta sin tope cargado): mensaje del rol, sin reintento.
+        // D99: sin consultas de IA del mes (o cuenta sin tope cargado): mensaje del rol, sin reintento.
         const cf = aiCreditFailureFromBody(body, creditAudience(auth?.role, auth?.is_owner));
         if (cf) {
           setCoverageCreditMessage(cf.message);
@@ -251,7 +251,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       const invalidIds = err instanceof DashboardKpiError ? err.invalidMetricIds : [];
       if (invalidIds.length > 0) onChanged();
       const message =
-        err instanceof DashboardKpiError ? err.message : "No pudimos guardar la selección. Revisá tu conexión y probá de nuevo.";
+        err instanceof DashboardKpiError ? err.message : "No pudimos guardar la selección. Revisa tu conexión y prueba de nuevo.";
       return { ok: false, message, invalidIds };
     }
   };
@@ -415,7 +415,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                     <p className="text-xs text-muted-foreground mb-2">
                       {derivable?.status === "missing" && derivable.missing_data_description
                         ? derivable.missing_data_description
-                        : "Todavía no la trackeás."}
+                        : "Todavía no la sigues."}
                     </p>
                     <Button variant="outline" size="sm" onClick={() => onGoToExplorer()}>
                       Crear métrica
@@ -472,7 +472,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                   </div>
                   {warning?.suggested_source_roles && Object.keys(warning.suggested_source_roles).length > 0 && (
                     <p className="text-xs text-muted-foreground mt-2">
-                      IA sugiere un rol de fuente. Asignalo desde el Explorador para elegir cuál mostrar acá.
+                      IA sugiere un rol de fuente. Asígnalo desde el Explorador para elegir cuál mostrar acá.
                     </p>
                   )}
                 </div>
@@ -517,7 +517,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               bordered={false}
               icon={Wand2}
               title="No pudimos buscar mejoras ahora."
-              description={coverageError === "credits" ? coverageCreditMessage ?? "" : coverageError ? COVERAGE_ERROR_MESSAGES[coverageError] : "Puede ser un problema temporal del servicio. Probá de nuevo en un rato."}
+              description={coverageError === "credits" ? coverageCreditMessage ?? "" : coverageError ? COVERAGE_ERROR_MESSAGES[coverageError] : "Puede ser un problema temporal del servicio. Prueba de nuevo en un rato."}
               action={{ label: "Reintentar", onClick: searchImprovements }}
             />
           )}
@@ -525,7 +525,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
             <div className="space-y-4">
               {improvableMetrics.length === 0 && shownHighlights.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  No encontramos mejoras nuevas ni cambios destacados. Volvé a buscar cuando conectes una fuente nueva.
+                  No encontramos mejoras nuevas ni cambios destacados. Vuelve a buscar cuando conectes una fuente nueva.
                 </p>
               )}
               {improvableMetrics.length > 0 && (
@@ -571,7 +571,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               {coverage && coverage.truncated_metric_ids.length > 0 && (
                 <p className="text-xs text-muted-foreground">
                   Todavía no revisamos {coverage.truncated_metric_ids.length} métrica{coverage.truncated_metric_ids.length === 1 ? "" : "s"} más.
-                  Volvé a buscar en un rato para cubrirlas.
+                  Vuelve a buscar en un rato para cubrirlas.
                 </p>
               )}
             </div>

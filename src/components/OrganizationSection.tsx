@@ -184,7 +184,7 @@ export function OrganizationSection() {
       // UI) queda desactualizada hasta refrescarla.
       if (member.user_id === user_id) await refreshSession();
     } catch {
-      toast.error("No se pudo actualizar. Revisá tu conexión.");
+      toast.error("No se pudo actualizar. Revisa tu conexión.");
     } finally {
       setOwnerBusyId(null);
     }
@@ -254,7 +254,7 @@ export function OrganizationSection() {
         {!loadingMembers && members.length > 0 && !members.some((m) => m.is_owner) && (
           <p className="text-xs text-muted-foreground mb-3 border border-border rounded-md px-3 py-2 bg-muted/40">
             Todavía no hay ningún dueño asignado. Nadie puede aprobar solicitudes, invitar por
-            email ni editar {role === "investor" ? "esta organización" : "esta startup"} hasta que
+            correo ni editar {role === "investor" ? "esta organización" : "esta startup"} hasta que
             un admin de CloudValley le asigne el rol a alguien.
           </p>
         )}
@@ -285,7 +285,7 @@ export function OrganizationSection() {
                         </span>
                         {isMe && (
                           <span className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
-                            Vos
+                            Tú
                           </span>
                         )}
                       </div>

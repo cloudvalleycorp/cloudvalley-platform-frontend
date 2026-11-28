@@ -57,7 +57,7 @@ export function collectDataHealthIssues(input: {
         severity: "critical",
         category: "Permisos",
         title: `Se perdió el acceso a ${acc.google_account_email}`,
-        description: "Reconectá esta cuenta para seguir sincronizando sus hojas.",
+        description: "Reconecta esta cuenta para seguir sincronizando sus hojas.",
         targetPath: "/growth-tracker/sheets",
       });
     }
@@ -135,7 +135,7 @@ export function collectDataHealthIssues(input: {
       severity: "warning",
       category: "Conflicto de métrica",
       title: `${w.count} métricas miden lo mismo (${w.standard_key})`,
-      description: `${names}. Revisá por qué difieren o eliminá la que sobra.`,
+      description: `${names}. Revisa por qué difieren o elimina la que sobra.`,
       targetPath: "/metrics",
     });
   }

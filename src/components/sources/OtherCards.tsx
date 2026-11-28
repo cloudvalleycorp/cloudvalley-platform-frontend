@@ -93,7 +93,7 @@ const LEGACY_PILL: Record<SourceStatus, { label: string; tone: "ok" | "warn" | "
   critical: { label: "Hace mucho que no se actualiza", tone: "bad" },
   never_synced: { label: "Todavía no se leyó", tone: "bad" },
   sync_error: { label: "No pudimos actualizarla", tone: "bad" },
-  reconnect_required: { label: "Reconectá tu cuenta de Google", tone: "bad" },
+  reconnect_required: { label: "Reconecta tu cuenta de Google", tone: "bad" },
 };
 
 export function LegacyConnectionCard({

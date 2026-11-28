@@ -157,12 +157,12 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
             ) : tasksFailed ? (
-              tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pedile acceso a la startup." />
+              tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pídele acceso a la startup." />
             ) : tasks.length === 0 ? (
               <EmptyState
                 icon={ListTodo}
                 title="Todavía no pediste tareas."
-                description="Pedile una tarea a una startup de tu portfolio y la va a ver en su Roadmap con el nombre de tu fondo. Le avisamos por email."
+                description="Pídele una tarea a una startup de tu portfolio y la va a ver en su Roadmap con el nombre de tu fondo. Le avisamos por correo."
                 action={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
               />
             ) : groups.length === 0 ? (
@@ -176,7 +176,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               <div className="space-y-4">
                 {hidden > 0 && (
                   <p role="status" className="text-sm text-muted-foreground">
-                    Mostramos las primeras {tasks.length} de {total} tareas. Filtrá por segmento para ver el resto.
+                    Mostramos las primeras {tasks.length} de {total} tareas. Filtra por segmento para ver el resto.
                   </p>
                 )}
                 {groups.map((g) => {
@@ -268,7 +268,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
         open={creating}
         onOpenChange={setCreating}
         title="Pedir una tarea"
-        description="Elegí a qué startups se la pedís. La ven en su Roadmap con el nombre de tu fondo y les avisamos por email."
+        description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
         companies={companies}
         onSaved={refresh}
       />

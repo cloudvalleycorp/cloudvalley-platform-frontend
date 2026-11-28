@@ -48,8 +48,8 @@ export function uniqueMetricId(name: string, existingIds: ReadonlySet<string>): 
 }
 
 export function validateNewMetric(input: NewMetricInput): string | null {
-  if (!input.name.trim()) return "Escribí un nombre para la métrica.";
-  if (input.name.trim().length > 80) return "El nombre es muy largo. Usá hasta 80 caracteres.";
+  if (!input.name.trim()) return "Escribe un nombre para la métrica.";
+  if (input.name.trim().length > 80) return "El nombre es muy largo. Usa hasta 80 caracteres.";
   return null;
 }
 
@@ -103,7 +103,7 @@ export async function createInputMetric(companyId: string, input: NewMetricInput
       body: JSON.stringify(body),
     });
   } catch {
-    throw new CreateMetricError(0, "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.");
+    throw new CreateMetricError(0, "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.");
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as
@@ -114,12 +114,12 @@ export async function createInputMetric(companyId: string, input: NewMetricInput
     if (res.status === 409 && data?.error === "duplicate_metric" && typeof data.existing_metric_id === "string") {
       throw new CreateMetricError(
         409,
-        message ?? "Ya existe una métrica que representa lo mismo. Usala, o confirmá que querés crear una nueva igual.",
+        message ?? "Ya existe una métrica que representa lo mismo. Úsala, o confirma que quieres crear una nueva igual.",
         { metricId: data.existing_metric_id, name: typeof data.existing_name === "string" ? data.existing_name : null }
       );
     }
     if (res.status === 403) throw new CreateMetricError(403, "Solo el dueño de la startup puede crear métricas.");
-    throw new CreateMetricError(res.status, message ?? "No pudimos crear la métrica. Probá de nuevo.");
+    throw new CreateMetricError(res.status, message ?? "No pudimos crear la métrica. Prueba de nuevo.");
   }
   return {
     id,

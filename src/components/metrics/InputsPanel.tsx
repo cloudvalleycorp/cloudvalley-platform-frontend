@@ -286,14 +286,14 @@ export function InputsPanel({
       if (!onCorrect) return;
       const num = toPlainNumber(text, numberFormat);
       if (num === null) {
-        setError(`No pudimos leer ese número. Escribilo así: ${example}${numberFormat === null ? " (sin puntos de miles hasta que elijas cómo escribís los números)" : ""}.`);
+        setError(`No pudimos leer ese número. Escríbelo así: ${example}${numberFormat === null ? " (sin puntos de miles hasta que elijas cómo escribes los números)" : ""}.`);
         return;
       }
       // Un miembro que corrige lo que cargó otra persona tiene que decir por qué (el servidor lo exige igual).
       const author = authorOf(key, edit.currency, edit.byCurrency);
       const needsReason = askReasonForOthers && !!author && author !== currentUserId;
       if (needsReason && reason.trim() === "") {
-        setError("Contanos el motivo de la corrección para poder guardarla.");
+        setError("Cuéntanos el motivo de la corrección para poder guardarla.");
         return;
       }
       const why = needsReason ? reason.trim() : undefined;
@@ -313,7 +313,7 @@ export function InputsPanel({
         reset();
         setSavedKey(key);
       } else {
-        setError(typeof result === "string" && result ? result : "No pudimos corregir el valor. Probá de nuevo.");
+        setError(typeof result === "string" && result ? result : "No pudimos corregir el valor. Prueba de nuevo.");
       }
       return;
     }
@@ -330,13 +330,13 @@ export function InputsPanel({
       <header className="px-5 py-4 border-b border-border">
         <h2 className="text-sm font-medium">Datos del mes</h2>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Cargá tus números del mes. Las métricas calculadas se actualizan solas.
+          Carga tus números del mes. Las métricas calculadas se actualizan solas.
         </p>
         {numberFormat === null && !settingsLoading && (
           <p className="text-xs text-muted-foreground mt-2">
-            Todavía no dijiste cómo escribís los números ({example} o {formatNumberExample("en")}). Si algún monto es dudoso, te lo vamos a preguntar.{" "}
+            Todavía no dijiste cómo escribes los números ({example} o {formatNumberExample("en")}). Si algún monto es dudoso, te lo vamos a preguntar.{" "}
             <Link to="/settings" className="text-primary-dark underline underline-offset-2">
-              Configurá cómo escribís los números
+              Configura cómo escribes los números
             </Link>
           </p>
         )}
@@ -625,7 +625,7 @@ export function InputsPanel({
                 )}
                 {staleKey === key && !isEditing && (
                   <div role="alert" className="text-xs text-warning-dark sm:text-right">
-                    <p>Guardado en el servidor, no pudimos actualizar la pantalla. Recargá.</p>
+                    <p>Guardado en el servidor, no pudimos actualizar la pantalla. Recarga.</p>
                     {onReload && (
                       <Button type="button" variant="outline" size="sm" className="mt-1" disabled={reloading} onClick={() => retryReload(key)}>
                         {reloading ? "Recargando…" : "Reintentar"}

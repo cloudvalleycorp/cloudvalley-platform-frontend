@@ -244,7 +244,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
       <div className="max-w-5xl mx-auto px-8 py-12 space-y-8">
         <PageHeader
           title={<>Gestión <span className="text-muted-foreground font-normal">{tab === "segments" ? "· Segmentos" : "· Métricas"}</span></>}
-          subtitle={tab === "segments" ? "Grupos de startups para filtrar en el resto de la app" : "Lo que le pedís a las startups de tu portfolio"}
+          subtitle={tab === "segments" ? "Grupos de startups para filtrar en el resto de la app" : "Lo que le pides a las startups de tu portfolio"}
         />
 
         {tab === "metrics" && (
@@ -270,7 +270,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
           <EmptyState
             icon={SlidersHorizontal}
             title="Todavía no le pediste nada a tu portfolio."
-            description="Un requisito define qué querés medir (nombre, unidad, periodicidad) — cada startup decide después cómo lo calcula con sus propios datos."
+            description="Un requisito define qué quieres medir (nombre, unidad, periodicidad). Cada startup decide después cómo lo calcula con sus propios datos."
             action={{ label: "Crear el primero", onClick: openCreate }}
           />
         ) : filteredRequirements.length === 0 ? (
@@ -343,7 +343,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         {tab === "segments" && (
         <SectionCard
           title="Segmentos"
-          description='Agrupá startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tasks — ej. "SaaS", "Cohort 2025".'
+          description='Agrupa startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tasks, por ejemplo "SaaS", "Cohort 2025".'
           action={
             <Button onClick={openCreateSegment} size="sm" variant="outline">
               <Plus size={14} strokeWidth={1.5} className="mr-2" /> Nuevo segmento
@@ -358,7 +358,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
           <EmptyState
             icon={Building2}
             title="Todavía no armaste ningún segmento."
-            description="Un segmento es un grupo de startups (ej. por vertical o cohort) que después podés usar como filtro en Portfolio y Reporting."
+            description="Un segmento es un grupo de startups (ej. por vertical o cohort) que después puedes usar como filtro en Portfolio y Reporting."
             action={{ label: "Crear el primero", onClick: openCreateSegment }}
           />
         ) : filteredSegments.length === 0 ? (
@@ -405,7 +405,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         open={!!editingSegment}
         onOpenChange={(o) => !o && setEditingSegment(null)}
         title={editingSegment?.segment_id ? "Editar segmento" : "Nuevo segmento"}
-        description="Agrupá startups de tu portfolio para poder filtrarlas juntas después."
+        description="Agrupa startups de tu portfolio para poder filtrarlas juntas después."
         onSubmit={saveSegment}
         submitLabel={editingSegment?.segment_id ? "Guardar" : "Crear"}
         busy={savingSegment}
@@ -422,7 +422,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
             </FormField>
             <FormField label="Startups en este segmento">
               {companies.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Todavía no tenés startups conectadas.</p>
+                <p className="text-xs text-muted-foreground">Todavía no tienes startups conectadas.</p>
               ) : (
                 <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
                   {companies.map((c) => (
@@ -464,7 +464,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title={editing?.requirement_id ? "Editar requisito" : "Nuevo requisito"}
-        description="Definí qué necesitás medir. Cada startup decide cómo lo calcula con sus propios datos — vos solo vas a ver el valor final."
+        description="Define qué necesitas medir. Cada startup decide cómo lo calcula con sus propios datos. Tú solo vas a ver el valor final."
         onSubmit={save}
         submitLabel={editing?.requirement_id ? "Guardar" : "Crear"}
         busy={saving}
@@ -479,7 +479,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                 placeholder="Ej: Net Revenue Retention"
               />
             </FormField>
-            <FormField label="Descripción" helpText="Le sirve al founder para entender qué le pedís, y al asistente para ayudarlo a construir el cálculo.">
+            <FormField label="Descripción" helpText="Le sirve al founder para entender qué le pides, y al asistente para ayudarlo a construir el cálculo.">
               <Textarea
                 value={editing.description}
                 onChange={(e) => setEditing({ ...editing, description: e.target.value })}
@@ -550,7 +550,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                   value={editing.standard_key}
                   onValueChange={(v) => setEditing({ ...editing, standard_key: v })}
                 >
-                  <SelectTrigger><SelectValue placeholder="Elegí una" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Elige una" /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(STANDARD_KEY_LABELS).map(([key, label]) => (
                       <SelectItem key={key} value={key}>{label}</SelectItem>
@@ -559,7 +559,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                 </Select>
               </FormField>
             )}
-            <FormField label="Meta" helpText="Opcional — habilita comparar cada startup contra tu objetivo, no solo contra el promedio del portfolio.">
+            <FormField label="Meta" helpText="Opcional: habilita comparar cada startup contra tu objetivo, no solo contra el promedio del portfolio.">
               <div className="grid grid-cols-2 gap-3">
                 <Select
                   value={editing.target_operator}
@@ -604,7 +604,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         <FormField label="Startups a las que aplica">
           <p className="text-xs text-muted-foreground mb-2">Sin seleccionar ninguna = aplica a todas tus startups conectadas, incluidas las que se conecten después.</p>
           {companies.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Todavía no tenés startups conectadas.</p>
+            <p className="text-xs text-muted-foreground">Todavía no tienes startups conectadas.</p>
           ) : (
             <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
               {companies.map((c) => (
@@ -629,7 +629,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         open={!!unmarking}
         onOpenChange={(o) => !o && setUnmarking(null)}
         title={`¿Dejar de exigir "${unmarking?.name ?? ""}"?`}
-        description="Deja de ser obligatorio para tus startups y sale del dashboard comparativo. Las métricas que ya vincularon las startups no se tocan — siguen siendo suyas."
+        description="Deja de ser obligatorio para tus startups y sale del dashboard comparativo. Las métricas que ya vincularon las startups no se tocan: siguen siendo suyas."
         confirmLabel="Dejar de exigir"
         onConfirm={confirmUnmark}
         busy={saving}
@@ -639,7 +639,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`¿Eliminar "${deleting?.name ?? ""}"?`}
-        description="Se elimina el requisito y se limpian los links de las startups que lo habían vinculado — sus métricas propias no se tocan."
+        description="Se elimina el requisito y se limpian los vínculos de las startups que lo habían vinculado; sus métricas propias no se tocan."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={confirmDelete}

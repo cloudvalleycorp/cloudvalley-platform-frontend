@@ -35,7 +35,7 @@ describe("subida de planillas: códigos del servidor (F-13)", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ error: "x", code: "invalid_size" }, 400));
     const err = (await uploadWorkbookFile("c1", xlsx()).catch((e) => e)) as ReadWorkbookError;
     expect(err.code).toBe("invalid_size");
-    expect(err.message).toBe("No pudimos leer el tamaño del archivo. Probá con otro.");
+    expect(err.message).toBe("No pudimos leer el tamaño del archivo. Prueba con otro.");
   });
 
   it("un archivo de más de 25 MB se rechaza sin pedir la URL", async () => {

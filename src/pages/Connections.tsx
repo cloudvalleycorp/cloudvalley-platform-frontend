@@ -479,7 +479,7 @@ export default function Connections() {
 
         {noSlotsCause && (
           <p id="no-slots-cause" role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-            {noSlotsCause} Las solicitudes recibidas quedan pendientes hasta que haya cupo.
+            {noSlotsCause} Las solicitudes recibidas quedan pendientes hasta que haya lugares disponibles.
           </p>
         )}
 
@@ -581,7 +581,7 @@ export default function Connections() {
                   title={`Todavía no hay conexiones activas con ${counterpartWords.no} ${counterpartWords.noun}.`}
                   description={
                     is_owner
-                      ? `Solicitá una conexión para empezar a compartir información con ${counterpartWords.a} ${counterpartWords.noun}.`
+                      ? `Solicita una conexión para empezar a compartir información con ${counterpartWords.a} ${counterpartWords.noun}.`
                       : undefined
                   }
                   action={is_owner && !noSlotsCause ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) } : undefined}
@@ -742,7 +742,7 @@ export default function Connections() {
           ) : targetsError ? (
             <div className="p-4 text-sm text-destructive-dark text-center" aria-live="polite">
               No pudimos cargar la lista de {counterpartWords.noun}s. Es un problema temporal de la plataforma, no
-              tuyo. Contactá a CloudValley si se repite.
+              tuyo. Contacta a CloudValley si se repite.
             </div>
           ) : filteredTargets.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground text-center">Sin resultados.</div>
@@ -785,7 +785,7 @@ export default function Connections() {
         open={!!applyingTo}
         onOpenChange={(o) => !o && setApplyingTo(null)}
         title={`Solicitar conexión con ${applyingTo?.name}`}
-        description="Se notificará por email a los owners de la organización. Si aprueban, la conexión queda activa."
+        description="Se notificará por correo a los owners de la organización. Si aprueban, la conexión queda activa."
         onSubmit={submitRequest}
         submitLabel={submitting ? "Enviando…" : "Enviar solicitud"}
         busy={submitting}

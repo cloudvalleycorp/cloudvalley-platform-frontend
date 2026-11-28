@@ -82,10 +82,10 @@ export function sectionNotesSaveOutcome(trace: ObservabilityTraceEntry[]): Secti
 // que puede decir que la nota quedó guardada.
 export const SECTION_NOTES_OUTCOME_TEXT: Record<SectionNotesSaveOutcome["kind"], string> = {
   saved: "Nota guardada en el borrador. La versión publicada no cambia hasta que publiques.",
-  conflict: "El reporte cambió desde que se propuso esta nota, así que no la guardé. Pedí una nueva propuesta para revisar la versión actual.",
+  conflict: "El reporte cambió desde que se propuso esta nota, así que no la guardé. Pide una nueva propuesta para revisar la versión actual.",
   forbidden: "Solo el dueño de la startup puede guardar notas.",
-  pending: "La nota todavía no se guardó. Confirmala de nuevo para guardarla.",
-  error: "No pudimos guardar la nota. Probá de nuevo desde una nueva propuesta.",
+  pending: "La nota todavía no se guardó. Confírmala de nuevo para guardarla.",
+  error: "No pudimos guardar la nota. Prueba de nuevo desde una nueva propuesta.",
 };
 
 // Cuando la traza no trae ningún set-report-section-notes.

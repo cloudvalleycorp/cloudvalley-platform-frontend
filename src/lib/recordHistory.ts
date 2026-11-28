@@ -33,8 +33,8 @@ export class RecordHistoryError extends Error {
   }
 }
 
-export const CHANGED_SINCE_MESSAGE = "Este valor cambió después. Recargá para ver el estado actual.";
-const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo.";
+export const CHANGED_SINCE_MESSAGE = "Este valor cambió después. Recarga para ver el estado actual.";
+const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.";
 
 async function readBody(res: Response): Promise<{ error?: string; message?: string; [k: string]: unknown }> {
   try {
@@ -78,10 +78,10 @@ export async function getRecordHistory(companyId: string, recordId: string): Pro
   );
   if (res.status === 401) {
     redirectToLogin();
-    throw new RecordHistoryError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
+    throw new RecordHistoryError("Tu sesión terminó. Inicia sesión de nuevo.", 401);
   }
-  if (res.status === 403) throw new RecordHistoryError("No tenés permiso para ver el historial de este valor.", 403);
-  if (!res.ok) throw new RecordHistoryError("No pudimos cargar el historial. Probá de nuevo en un momento.", res.status);
+  if (res.status === 403) throw new RecordHistoryError("No tienes permiso para ver el historial de este valor.", 403);
+  if (!res.ok) throw new RecordHistoryError("No pudimos cargar el historial. Prueba de nuevo en un momento.", res.status);
   const body = await readBody(res);
   const list = Array.isArray(body.history) ? (body.history as Record<string, unknown>[]) : [];
   return list.map(toEntry);
@@ -95,7 +95,7 @@ export async function undoRecordChange(companyId: string, auditId: string, reaso
   });
   if (res.status === 401) {
     redirectToLogin();
-    throw new RecordHistoryError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
+    throw new RecordHistoryError("Tu sesión terminó. Inicia sesión de nuevo.", 401);
   }
   if (res.ok) return;
   const body = await readBody(res);
@@ -105,13 +105,13 @@ export async function undoRecordChange(companyId: string, auditId: string, reaso
     throw new RecordHistoryError(serverMessage ?? "Solo el dueño de la startup puede deshacer un cambio.", 403, code);
   }
   if (res.status === 404) {
-    throw new RecordHistoryError(serverMessage ?? "No encontramos ese cambio. Recargá el historial.", 404, code);
+    throw new RecordHistoryError(serverMessage ?? "No encontramos ese cambio. Recarga el historial.", 404, code);
   }
   if (res.status === 409) {
     // Siempre se avisa que hay que recargar; si el servidor explica el motivo, se suma.
     throw new RecordHistoryError(serverMessage ? `${serverMessage} ${CHANGED_SINCE_MESSAGE}` : CHANGED_SINCE_MESSAGE, 409, code);
   }
-  throw new RecordHistoryError(serverMessage ?? "No pudimos deshacer el cambio. Probá de nuevo.", res.status, code);
+  throw new RecordHistoryError(serverMessage ?? "No pudimos deshacer el cambio. Prueba de nuevo.", res.status, code);
 }
 
 /** Fecha en el huso de la startup (o el del navegador si no está configurado o no es válido). */

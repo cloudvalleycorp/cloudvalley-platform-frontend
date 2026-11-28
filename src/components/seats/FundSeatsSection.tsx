@@ -99,7 +99,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
           {headerAction}
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          Un seat da el plan Premium a una startup conectada a tu fondo, dentro del cupo que carga el equipo de CloudValley.
+          Un seat da el plan Premium a una startup conectada a tu fondo, dentro de los seats disponibles que carga el equipo de CloudValley.
           {minMonths ? ` Una vez asignado, solo puedes liberarlo cuando termina el período mínimo de ${minMonths} ${minMonths === 1 ? "mes" : "meses"}.` : ""}
         </p>
       </div>
@@ -202,7 +202,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
           description={
             target.kind === "assign"
               ? `Vas a asignar un seat a ${target.startup.company_name || "esta startup"}. Después del período mínimo podrás liberarlo.`
-              : `Vas a liberar el seat de ${target.startup.company_name || "esta startup"}. El cupo vuelve a quedar disponible.`
+              : `Vas a liberar el seat de ${target.startup.company_name || "esta startup"}. El seat vuelve a quedar disponible.`
           }
           submitLabel={target.kind === "assign" ? "Asignar seat" : "Liberar seat"}
           onSubmit={submit}

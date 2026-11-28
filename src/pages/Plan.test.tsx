@@ -125,7 +125,7 @@ describe("Tu plan: acceso por rol", () => {
     expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tu plan");
     expect(screen.getByRole("heading", { name: "Plan de tu fondo" })).toBeInTheDocument();
-    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 cupos libres.")).toBeInTheDocument();
+    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles.")).toBeInTheDocument();
     expect(screen.queryByText(/Hablar con el equipo sobre Premium|De cargar a mano/)).not.toBeInTheDocument();
   });
 
@@ -240,7 +240,7 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     renderPlan();
     await screen.findByText(/Tu conexión con un fondo cubre el plan Basic de tu startup/);
     expect(document.body.textContent).not.toContain("Fondo Norte");
-    expect(screen.queryByText(/pedile.*fondo|pedirle (a|al) (tu )?fondo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pídele.*fondo|pedirle (a|al) (tu )?fondo/i)).not.toBeInTheDocument();
   });
 
   it("vencido: hechos y fecha, se conserva todo, y vuelve a ofrecer hablar con el equipo", async () => {
@@ -477,7 +477,7 @@ describe("Tu plan del fondo: estructura", () => {
     expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Vigencia" }).nextSibling).toHaveTextContent("Hasta el 31 de marzo de 2027");
     expect(screen.getAllByRole("link", { name: /Hablar con el equipo/ })).toHaveLength(1);
-    expect(screen.getByText(/Para ampliar cupos o renovar tu plan, escríbenos a/)).toBeInTheDocument();
+    expect(screen.getByText(/Para ampliar lugares o renovar tu plan, escríbenos a/)).toBeInTheDocument();
   });
 
   it("el miembro no ve botón ni 'Para ampliar o renovar'", async () => {
@@ -487,7 +487,7 @@ describe("Tu plan del fondo: estructura", () => {
     expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Para ampliar/)).not.toBeInTheDocument();
-    expect(screen.getByText("El plan y los cupos los gestiona el dueño de tu fondo.")).toBeInTheDocument();
+    expect(screen.getByText("El plan y los lugares los gestiona el dueño de tu fondo.")).toBeInTheDocument();
   });
 
   it("cupo lleno: muestra la causa y no repite el estado", async () => {

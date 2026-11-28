@@ -196,7 +196,7 @@ export function RoadmapTaskGroupSection({ group, ...actions }: RowActions & { gr
         {pending.length > 0 ? (
           <Rows tasks={pending} {...actions} />
         ) : (
-          <p className="px-4 py-3 text-sm text-muted-foreground">No tenés tareas pendientes en este grupo.</p>
+          <p className="px-4 py-3 text-sm text-muted-foreground">No tienes tareas pendientes en este grupo.</p>
         )}
         {done.length > 0 && (
           <div className="border-t border-border">

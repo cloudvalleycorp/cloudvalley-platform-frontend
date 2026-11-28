@@ -170,7 +170,7 @@ describe("Register /r: envío", () => {
     typeEmail("hola");
     solve();
     fireEvent.click(sendBtn());
-    expect(await screen.findByText(/Revisa el email/)).toBeInTheDocument();
+    expect(await screen.findByText(/Revisa el correo/)).toBeInTheDocument();
     expect(bodies("register")).toHaveLength(0);
   });
 

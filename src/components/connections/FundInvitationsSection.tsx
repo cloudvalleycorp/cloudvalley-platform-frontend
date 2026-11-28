@@ -27,9 +27,9 @@ import {
 // Invitar startups nuevas por correo, desde /conexiones (spec mvp-invitacion-fondo 3.1 a 3.4 y 8.2). Trato de tú (D104).
 // Solo el dueño envía, reenvía y revoca; el miembro ve la lista completa en solo lectura. La autorización real es del servidor.
 
-const EXPLAIN_SLOTS = "Invitar a una startup que ya existe reserva un cupo. Invitar a una startup nueva no reserva cupo: se ocupa cuando acepta.";
+const EXPLAIN_SLOTS = "Invitar a una startup que ya existe reserva un lugar. Invitar a una startup nueva no reserva lugar: se ocupa cuando acepta.";
 const SLOTS_WARNING =
-  "Tienes más invitaciones enviadas que cupos libres. Las primeras en aceptarse ocupan los cupos. Para ampliar el tope, escribe a team@cloudvalley.vc.";
+  "Tienes más invitaciones enviadas que lugares disponibles. Las primeras en aceptarse ocupan esos lugares. Para ampliar el tope, escribe a team@cloudvalley.vc.";
 const MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones.";
 const MAX_EMAILS = 10;
 
@@ -49,7 +49,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const ATTENTION_TEXT: Record<string, string> = {
-  cap_reached: "Intentó aceptar y no había cupo",
+  cap_reached: "Intentó aceptar y no había lugares disponibles",
   plan_unavailable: "Intentó aceptar y el plan del fondo no lo permitió",
 };
 
@@ -277,7 +277,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
         open={open}
         onOpenChange={(o) => !sending && setOpen(o)}
         title="Invitar startups nuevas"
-        description="Cada correo recibe un enlace para crear su startup y conectarla a tu fondo. Se ocupa un cupo cuando acepta."
+        description="Cada correo recibe un enlace para crear su startup y conectarla a tu fondo. Se ocupa un lugar cuando acepta."
         footer={
           results ? (
             <Button onClick={() => setOpen(false)}>Cerrar</Button>

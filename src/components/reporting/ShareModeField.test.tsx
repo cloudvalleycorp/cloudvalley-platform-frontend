@@ -7,8 +7,8 @@ describe("ShareModeField", () => {
     render(<ShareModeField value="live" onChange={() => {}} />);
     expect(screen.getByRole("radio", { name: /Siempre al día/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Como lo enviaste/ })).not.toBeChecked();
-    expect(screen.getByText("El fondo ve tus números más recientes. Si cargás o corregís un dato, lo ve corregido.")).toBeInTheDocument();
-    expect(screen.getByText("El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, enviás una versión nueva.")).toBeInTheDocument();
+    expect(screen.getByText("El fondo ve tus números más recientes. Si cargas o corriges un dato, lo ve corregido.")).toBeInTheDocument();
+    expect(screen.getByText("El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, envías una versión nueva.")).toBeInTheDocument();
   });
 
   it("cambia el modo con un clic", () => {

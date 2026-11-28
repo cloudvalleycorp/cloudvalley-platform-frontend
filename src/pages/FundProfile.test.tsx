@@ -146,7 +146,7 @@ describe("/funds/:fund_id: errores", () => {
   it("429 pide esperar y permite reintentar", async () => {
     response = () => json({}, 429);
     renderAt();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Se hicieron demasiadas consultas en poco tiempo\.\s*Espere un momento y reintente\./);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Se hicieron demasiadas consultas en poco tiempo\.\s*Espera un momento y vuelve a intentarlo\./);
     response = () => json(fundProfile());
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("heading", { name: "Fondo Norte" })).toBeInTheDocument();
@@ -158,7 +158,7 @@ describe("/funds/:fund_id: errores", () => {
       throw new TypeError("Failed to fetch");
     });
     renderAt();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/No hay conexión a internet\.\s*Verifique la red y reintente\./);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No hay conexión a internet\.\s*Revisa tu conexión y vuelve a intentarlo./);
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 

@@ -171,7 +171,7 @@ export function MetricPropertyPanel({
             label: "Campo",
             type: "text",
             placeholder: "Ej: new_customers",
-            helpText: "El dato crudo que se carga cada mes. Podés reusar uno existente o escribir uno nuevo.",
+            helpText: "El dato crudo que se carga cada mes. Puedes reusar uno existente o escribir uno nuevo.",
             datalistOptions: inputKeySuggestions,
           },
         ] as PropertyFieldDef[])
@@ -206,7 +206,7 @@ export function MetricPropertyPanel({
             label: "Moneda",
             type: "text",
             placeholder: "USD, ARS, EUR…",
-            helpText: "Código ISO de 3 letras. Dejalo vacío si no aplica.",
+            helpText: "Código ISO de 3 letras. Déjalo vacío si no aplica.",
           },
         ] as PropertyFieldDef[])
       : []),
@@ -218,7 +218,7 @@ export function MetricPropertyPanel({
 
   const copyLink = () => {
     navigator.clipboard.writeText(window.location.href);
-    toast.success("Link copiado");
+    toast.success("Enlace copiado");
   };
 
   return (
@@ -252,8 +252,8 @@ export function MetricPropertyPanel({
                   <Sparkles size={13} className="mr-1.5" aria-hidden="true" /> Asistente
                 </Button>
                 {metric && (
-                  <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copiar link a esta métrica">
-                    <Link2 size={13} className="mr-1.5" aria-hidden="true" /> Copiar link
+                  <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copiar enlace a esta métrica">
+                    <Link2 size={13} className="mr-1.5" aria-hidden="true" /> Copiar enlace
                   </Button>
                 )}
               </div>
@@ -294,7 +294,7 @@ export function MetricPropertyPanel({
                     options={categoryOptions}
                     onChange={(v) => setField("category", v)}
                     newPlaceholder="Ej: operaciones"
-                    helpText="Dónde aparece la métrica. Si creás una nueva, se agrega una solapa."
+                    helpText="Dónde aparece la métrica. Si creas una nueva, se agrega una solapa."
                   />
                   <ClosedListField
                     label="Unidad"
@@ -325,8 +325,8 @@ export function MetricPropertyPanel({
                         <>
                           <p className="text-sm">Se carga a mano.</p>
                           <p className="text-xs text-muted-foreground mt-1.5">
-                            No se puede reasignar esta carga a una integración desde acá, pero sí podés hacer que
-                            este número salga de una fuente ya conectada: cambiá el Tipo a "Calculada" y elegí el
+                            No se puede reasignar esta carga a una integración desde acá, pero sí puedes hacer que
+                            este número salga de una fuente ya conectada: cambia el Tipo a "Calculada" y elige el
                             campo desde el selector, sin escribir nada a mano.
                           </p>
                           <Button

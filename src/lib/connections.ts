@@ -159,7 +159,7 @@ export function connectionFailureMessage(f: ConnectionFailure, actor: Connection
     return "No pudimos procesar la conexión. Inténtalo nuevamente.";
   }
   // admin
-  if (f.code === "connection_limit_reached") return ADMIN_DETAIL[f.detail ?? ""] ?? "El fondo no tiene cupo disponible.";
+  if (f.code === "connection_limit_reached") return ADMIN_DETAIL[f.detail ?? ""] ?? "El fondo no tiene lugares disponibles.";
   if (f.code === "plan_expired") return "El plan del fondo está vencido: no puede conectar nuevas startups hasta renovarlo.";
   if (f.code === "invitation_unavailable") return "La invitación venció o ya no está disponible.";
   if (f.code === "connection_exists") return "Ya existe una conexión o una solicitud entre esta startup y este fondo.";

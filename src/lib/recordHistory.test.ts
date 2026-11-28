@@ -46,7 +46,7 @@ describe("undoRecordChange", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() => json(409, { error: "not_latest", message: "Hay un cambio posterior." }));
     const err = await undoRecordChange("c", "a1").catch((e) => e);
     expect(err).toMatchObject({ status: 409, code: "not_latest" });
-    expect(err.message).toContain("Este valor cambió después. Recargá para ver el estado actual.");
+    expect(err.message).toContain("Este valor cambió después. Recarga para ver el estado actual.");
   });
 
   it("un 403 lanza status 403 con el mensaje del servidor", async () => {

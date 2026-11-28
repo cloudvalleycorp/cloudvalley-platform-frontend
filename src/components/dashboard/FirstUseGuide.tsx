@@ -37,14 +37,14 @@ export function FirstUseGuide({ companyId, isOwner }: { companyId: string; isOwn
   if (progress.loading) return <SkeletonSection rows={3} columns={1} />;
 
   const steps: Step[] = [
-    { id: "values", label: "Cargá tus primeras métricas", to: "/metrics?tab=explorer", done: progress.hasValue },
-    { id: "report", label: "Armá tu primer reporte", to: "/reporting", done: progress.hasReport },
+    { id: "values", label: "Carga tus primeras métricas", to: "/metrics?tab=explorer", done: progress.hasValue },
+    { id: "report", label: "Arma tu primer reporte", to: "/reporting", done: progress.hasReport },
   ];
   if (isOwner) {
     steps.push(
       progress.fundConnected || progress.hasShare
-        ? { id: "share", label: "Compartilo con tu fondo", to: "/reporting", done: progress.hasShare }
-        : { id: "share", label: "Conectá tu fondo", to: "/conexiones", done: false }
+        ? { id: "share", label: "Compártelo con tu fondo", to: "/reporting", done: progress.hasShare }
+        : { id: "share", label: "Conecta tu fondo", to: "/conexiones", done: false }
     );
   }
   if (steps.every((s) => s.done)) return null;

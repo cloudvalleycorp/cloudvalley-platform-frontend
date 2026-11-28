@@ -45,7 +45,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onC
     <>
       <SectionCard
         title="Requisitos de tus fondos"
-        description="Métricas que tus fondos conectados te piden. Vos decidís cómo calcularlas con tus propios datos."
+        description="Métricas que tus fondos conectados te piden. Tú decides cómo calcularlas con tus propios datos."
         className="mb-8"
       >
         <div className="border border-border rounded-lg divide-y divide-border overflow-x-auto">
@@ -245,10 +245,10 @@ function LinkMetricDialog({
       ) : (
         <p className="text-xs text-muted-foreground">No encontramos ninguna métrica propia parecida.</p>
       )}
-      <FormField label="O elegí de tu catálogo" helpText="La unidad y periodicidad tienen que coincidir con lo pedido.">
+      <FormField label="O elige de tu catálogo" helpText="La unidad y periodicidad tienen que coincidir con lo pedido.">
         <Select value={selected} onValueChange={setSelected}>
           <SelectTrigger>
-            <SelectValue placeholder="Elegí una métrica" />
+            <SelectValue placeholder="Elige una métrica" />
           </SelectTrigger>
           <SelectContent>
             {ownMetrics.map((m) => (

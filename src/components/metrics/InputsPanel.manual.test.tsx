@@ -135,7 +135,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     open();
     type("500");
     save();
-    expect(await screen.findByText("Elegí la moneda de este valor")).toBeTruthy();
+    expect(await screen.findByText("Elige la moneda de este valor")).toBeTruthy();
     expect(p.onSubmit).not.toHaveBeenCalled();
     pickCurrency("ARS");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -252,7 +252,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     open();
     type("5");
     save();
-    expect(await screen.findByText("Guardado en el servidor, no pudimos actualizar la pantalla. Recargá.")).toBeTruthy();
+    expect(await screen.findByText("Guardado en el servidor, no pudimos actualizar la pantalla. Recarga.")).toBeTruthy();
     expect(screen.queryByText("Guardado")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(onReload).toHaveBeenCalled());
@@ -372,7 +372,7 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
 
   it("sin numeración configurada avisa con enlace a Settings y deja cargar", async () => {
     const p = setup({ numberFormat: null });
-    expect(screen.getByRole("link", { name: /Configurá cómo escribís los números/ }).getAttribute("href")).toMatch(/settings/);
+    expect(screen.getByRole("link", { name: /Configura cómo escribes los números/ }).getAttribute("href")).toMatch(/settings/);
     open();
     type("700");
     save();

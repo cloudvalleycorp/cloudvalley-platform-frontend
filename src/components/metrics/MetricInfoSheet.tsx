@@ -85,7 +85,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
             {sorted.length === 1 && (
               <div className="text-xs text-muted-foreground border border-dashed border-border rounded-md p-3">
                 Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                {formatMetricValue(sorted[0].value, metric.unit)}). Cargá más meses para ver la evolución.
+                {formatMetricValue(sorted[0].value, metric.unit)}). Carga más meses para ver la evolución.
               </div>
             )}
 
@@ -103,7 +103,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 para este caso, ver MetricPropertyPanel.tsx. */}
             {metric.metric_type === "input" && !metric.source && onEdit && (
               <div className="border border-dashed border-border rounded-md p-3">
-                <p className="text-sm font-medium mb-1">¿Ya tenés este dato en una planilla?</p>
+                <p className="text-sm font-medium mb-1">¿Ya tienes este dato en una planilla?</p>
                 <p className="text-xs text-muted-foreground mb-2">
                   Si ya conectaste una fuente con este dato, no hace falta seguir cargándolo a mano.
                 </p>

@@ -98,7 +98,7 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
         <EmptyState
           bordered={false}
           icon={ListTodo}
-          title="No tenés tareas pendientes."
+          title="No tienes tareas pendientes."
           description="Cuando un fondo te pida una tarea, la vas a ver acá. El resto está en tu Roadmap."
           action={{ label: "Ver Roadmap", onClick: () => navigate("/roadmap") }}
         />
@@ -125,7 +125,7 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
         title="Marcar como cumplida"
         description={
           confirming
-            ? `Marcás "${confirming.title}" como cumplida y le avisamos a ${confirming.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
+            ? `Marcas "${confirming.title}" como cumplida y le avisamos a ${confirming.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
             : ""
         }
         confirmLabel="Marcar como cumplida"

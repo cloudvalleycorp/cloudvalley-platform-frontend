@@ -230,7 +230,7 @@ function InvestorCompanyContent() {
   const wasForbidden = useRef(false);
   useEffect(() => {
     if (noAccess && !wasForbidden.current) {
-      toast.error("No tenés acceso a la información financiera de esta startup.");
+      toast.error("No tienes acceso a la información financiera de esta startup.");
     }
     wasForbidden.current = noAccess;
   }, [noAccess]);
@@ -442,7 +442,7 @@ function InvestorCompanyContent() {
         ) : status === "loading" ? (
           <LoadingState variant="inline" />
         ) : status === "forbidden" ? (
-          <div className="text-sm text-muted-foreground">Tu fondo no tiene una conexión activa con esta startup, por eso no podés ver su perfil. Si creés que es un error, revisá el estado en Conexiones.</div>
+          <div className="text-sm text-muted-foreground">Tu fondo no tiene una conexión activa con esta startup, por eso no puedes ver su perfil. Si crees que es un error, revisa el estado en Conexiones.</div>
         ) : status === "not_found" ? (
           <div className="text-sm text-muted-foreground">Startup no encontrada.</div>
         ) : status === "error" ? (
@@ -556,14 +556,14 @@ function InvestorCompanyContent() {
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
-                      title="No tenés acceso a esta información."
+                      title="No tienes acceso a esta información."
                       description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : shared.loadingReports ? (
                     <LoadingState />
                   ) : shared.isError ? (
-                    <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} forbiddenHint="Pedile acceso a la startup." bordered={false} className="p-8" />
+                    <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} forbiddenHint="Pídele acceso a la startup." bordered={false} className="p-8" />
                   ) : shared.reports.length === 0 ? (
                     <EmptyState icon={FileText} title={`${profile.name} todavía no te compartió ningún update.`} className="p-8" />
                   ) : shared.loadingDetail || metrics.loading ? (
@@ -624,14 +624,14 @@ function InvestorCompanyContent() {
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
-                      title="No tenés acceso a esta información."
+                      title="No tienes acceso a esta información."
                       description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
                   ) : sharedDocs.loading ? (
                     <LoadingState />
                   ) : sharedDocs.isError ? (
-                    <LoadError what="los documentos" status={sharedDocs.errorStatus} onRetry={sharedDocs.retry} forbiddenHint="Pedile acceso a la startup." bordered={false} className="p-8" />
+                    <LoadError what="los documentos" status={sharedDocs.errorStatus} onRetry={sharedDocs.retry} forbiddenHint="Pídele acceso a la startup." bordered={false} className="p-8" />
                   ) : sharedDocs.documents.length === 0 ? (
                     <EmptyState
                       icon={FileText}
@@ -704,7 +704,7 @@ function InvestorCompanyContent() {
                               isOwner={false}
                               showRoadmapBadge={false}
                               highlighted={doc.id === deepLinkDocId}
-                              onOpen={() => doc.file_url && !openExternalUrl(doc.file_url) && toast.error("No pudimos abrir el documento. Probá de nuevo.")}
+                              onOpen={() => doc.file_url && !openExternalUrl(doc.file_url) && toast.error("No pudimos abrir el documento. Prueba de nuevo.")}
                               onUpload={() => {}}
                               onDelete={() => {}}
                               onLinkTask={() => {}}
@@ -734,7 +734,7 @@ function InvestorCompanyContent() {
                   {noAccess ? (
                     <EmptyState
                       icon={Map}
-                      title="No tenés acceso a esta información."
+                      title="No tienes acceso a esta información."
                       description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
@@ -742,13 +742,13 @@ function InvestorCompanyContent() {
                     <LoadingState />
                   ) : roadmap.isError ? (
                     roadmap.errorStatus === 401 ? null : (
-                      <LoadError what="las tareas" status={roadmap.errorStatus} onRetry={roadmap.retry} forbiddenHint="Pedile acceso a la startup." />
+                      <LoadError what="las tareas" status={roadmap.errorStatus} onRetry={roadmap.retry} forbiddenHint="Pídele acceso a la startup." />
                     )
                   ) : fundTasks.length === 0 ? (
                     <EmptyState
                       icon={Map}
                       title="Todavía no le pediste tareas a esta startup."
-                      description="Pedile la primera con el botón de arriba. Le avisamos por email."
+                      description="Pídele la primera con el botón de arriba. Le avisamos por correo."
                       action={{ label: "Pedir una tarea", onClick: () => setAddingRequirement(true) }}
                       className="p-8"
                     />
@@ -776,7 +776,7 @@ function InvestorCompanyContent() {
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
-                      title="No tenés acceso a esta información."
+                      title="No tienes acceso a esta información."
                       description="La conexión con esta startup ya no está activa."
                       className="p-8"
                     />
@@ -812,7 +812,7 @@ function InvestorCompanyContent() {
           open={addingRequirement}
           onOpenChange={setAddingRequirement}
           title={`Pedir una tarea a ${profile.name}`}
-          description="La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por email."
+          description="La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
           onSaved={() => queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] })}
           companies={company_id ? [{ id: company_id, name: profile.name }] : []}
           hideTargetPicker
@@ -899,7 +899,7 @@ function MetricsGrid({
     return (
       <EmptyState
         icon={FileText}
-        title="No tenés acceso a esta información."
+        title="No tienes acceso a esta información."
         description="La conexión con esta startup ya no está activa."
         className="p-8"
       />

@@ -16,12 +16,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 const respond = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
 
-describe("upsertTask: aviso por email", () => {
+describe("upsertTask: aviso por correo", () => {
   it("éxito: informa cuántas startups avisó el servidor, sin aviso extra", async () => {
     respond(200, { task_id: "t1", notified: 2, notify_failed: false, notify_skipped_company_ids: [] });
     const { result } = renderHook(() => useRoadmapCatalogMutations());
     expect(await result.current.upsertTask({ title: "x", order_index: 0 }, { targets })).toBe(true);
-    expect(toast.success).toHaveBeenCalledWith("Tarea creada. Avisamos a 2 startups por email");
+    expect(toast.success).toHaveBeenCalledWith("Tarea creada. Avisamos a 2 startups por correo");
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
@@ -29,7 +29,7 @@ describe("upsertTask: aviso por email", () => {
     respond(200, { task_id: "t1", notified: 1, notify_failed: false, notify_skipped_company_ids: ["c2"] });
     const { result } = renderHook(() => useRoadmapCatalogMutations());
     expect(await result.current.upsertTask({ title: "x", order_index: 0 }, { targets })).toBe(true);
-    expect(toast.warning).toHaveBeenCalledWith("No pudimos avisar por email a Beta; la tarea igual quedó creada");
+    expect(toast.warning).toHaveBeenCalledWith("No pudimos avisar por correo a Beta; la tarea igual quedó creada");
   });
 
   it("si el servidor rechaza no hay éxito ni aviso", async () => {
@@ -56,7 +56,7 @@ describe("upsertTask: client_request_id (duplicate y 409)", () => {
     const { result } = renderHook(() => useRoadmapCatalogMutations());
     expect(await result.current.upsertTask({ title: "x", order_index: 0, client_request_id: "abc" }, { targets })).toBe(false);
     expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith("Esta tarea ya se está guardando. Esperá unos segundos y revisá la lista antes de volver a intentar.");
+    expect(toast.error).toHaveBeenCalledWith("Esta tarea ya se está guardando. Espera unos segundos y revisa la lista antes de volver a intentar.");
   });
 
   it("409 not_done sigue con su mensaje propio", async () => {

@@ -115,7 +115,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     asOwner();
     renderIt();
     expect(
-      await screen.findByText("Invitar a una startup que ya existe reserva un cupo. Invitar a una startup nueva no reserva cupo: se ocupa cuando acepta."),
+      await screen.findByText("Invitar a una startup que ya existe reserva un lugar. Invitar a una startup nueva no reserva lugar: se ocupa cuando acepta."),
     ).toBeInTheDocument();
   });
 
@@ -140,16 +140,16 @@ describe("Invitar startups nuevas desde Conexiones", () => {
       );
     asOwner();
     renderIt();
-    expect(await screen.findByText(/Intentó aceptar y no había cupo/)).toHaveTextContent(/12\/11\/2026|12 de noviembre|11\/12\/2026/);
+    expect(await screen.findByText(/Intentó aceptar y no había lugares disponibles/)).toHaveTextContent(/12\/11\/2026|12 de noviembre|11\/12\/2026/);
     expect(screen.getByText(/Intentó aceptar y el plan del fondo no lo permitió/)).toHaveTextContent(/13\/11\/2026|13 de noviembre|11\/13\/2026/);
   });
 
-  it("avisa cuando hay más pendientes que cupos libres", async () => {
+  it("avisa cuando hay más pendientes que lugares disponibles", async () => {
     fundPlan = { fund_plan: fp({ available: 1, pending_invitations_count: 3 }) };
     asOwner();
     renderIt();
     expect(
-      await screen.findByText("Tienes más invitaciones enviadas que cupos libres. Las primeras en aceptarse ocupan los cupos. Para ampliar el tope, escribe a team@cloudvalley.vc."),
+      await screen.findByText("Tienes más invitaciones enviadas que lugares disponibles. Las primeras en aceptarse ocupan esos lugares. Para ampliar el tope, escribe a team@cloudvalley.vc."),
     ).toBeInTheDocument();
   });
 

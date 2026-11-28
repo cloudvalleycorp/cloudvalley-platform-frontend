@@ -183,7 +183,7 @@ describe("ReviewStep: confirmaciones", () => {
     const submit = screen.getByRole("button", { name: "Releer esa zona" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Rango"), { target: { value: "hola" } });
-    expect(screen.getByText(/Escribilo como A1:D20/)).toBeTruthy();
+    expect(screen.getByText(/Escríbelo como A1:D20/)).toBeTruthy();
     expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Rango"), { target: { value: "b2:d9" } });
     expect(submit.disabled).toBe(false);

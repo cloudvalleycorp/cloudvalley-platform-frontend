@@ -145,7 +145,7 @@ describe("WorkbookConnectFlow: error al subir", () => {
     flow.state = baseState({ stage: "pick", error: unreadable });
     renderFlow();
     expect(screen.queryByRole("button", { name: "Empezar de nuevo" })).toBeNull();
-    expect(screen.getByText("Elegí otro archivo acá abajo.")).toBeTruthy();
+    expect(screen.getByText("Elige otro archivo acá abajo.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Elegir archivo" })).toBeTruthy();
   });
 
@@ -316,7 +316,7 @@ describe("WorkbookConnectFlow: errores y vigencia del resumen", () => {
       stage: "review",
       analysis: analysisOf(scalarF(false)),
       analysisSeq: 1,
-      error: { message: "No pudimos preparar el resumen. Probá de nuevo.", code: "http_500", retryable: true, needsReanalysis: false, step: "check" },
+      error: { message: "No pudimos preparar el resumen. Prueba de nuevo.", code: "http_500", retryable: true, needsReanalysis: false, step: "check" },
     });
     renderFlow();
     expect(screen.getByRole("alert").textContent).toContain("No pudimos preparar el resumen");
@@ -359,6 +359,6 @@ describe("WorkbookConnectFlow: errores y vigencia del resumen", () => {
     renderFlow();
     fireEvent.change(screen.getByLabelText("Buscar hoja"), { target: { value: "zzz" } });
     expect(document.body.textContent).not.toMatch(/Borrá/);
-    expect(screen.getByText(/Limpiá la búsqueda/)).toBeTruthy();
+    expect(screen.getByText(/Limpia la búsqueda/)).toBeTruthy();
   });
 });

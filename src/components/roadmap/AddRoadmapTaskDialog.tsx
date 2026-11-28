@@ -20,7 +20,7 @@ type Props = {
   title: string;
   description: string;
   onSaved: () => void;
-  // Ausente (startup): la tarea es para la propia startup, sin selector de destinatarios ni aviso por email.
+  // Ausente (startup): la tarea es para la propia startup, sin selector de destinatarios ni aviso por correo.
   // Presente (fondo): startups a las que se pide. Con hideTargetPicker se asume una sola (la de la
   // página actual) y se manda directo.
   companies?: { id: string; name: string }[];
@@ -74,11 +74,11 @@ export function AddRoadmapTaskDialog({
   const save = async () => {
     if (saving) return;
     if (!draft.title.trim()) {
-      setError("Poné un título para la tarea.");
+      setError("Pon un título para la tarea.");
       return;
     }
     if (picking && targetIds.length === 0) {
-      setError("Elegí al menos una startup.");
+      setError("Elige al menos una startup.");
       return;
     }
     setError(null);
@@ -141,9 +141,9 @@ export function AddRoadmapTaskDialog({
         </div>
       </FormField>
       {picking && companies && (
-        <FormField label="Startups a las que se la pedís">
+        <FormField label="Startups a las que se la pides">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="text-xs text-muted-foreground">Elegí al menos una. Solo les llega a las que elijas ahora.</p>
+            <p className="text-xs text-muted-foreground">Elige al menos una. Solo les llega a las que elijas ahora.</p>
             <Button
               type="button"
               variant="ghost"
@@ -191,7 +191,7 @@ export function AddRoadmapTaskDialog({
               </SelectContent>
             </Select>
           </FormField>
-          <FormField label="Se completa con" helpText="Opcional. Si no elegís nada, la startup la marca como cumplida a mano.">
+          <FormField label="Se completa con" helpText="Opcional. Si no eliges nada, la startup la marca como cumplida a mano.">
             <div className="space-y-2">
               <label className="flex items-center gap-2 text-sm cursor-pointer min-h-11">
                 <Checkbox checked={draft.requires_doc} onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })} />
@@ -207,7 +207,7 @@ export function AddRoadmapTaskDialog({
       </Collapsible>
       {notifyNames.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Le avisamos por email a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
+          Le avisamos por correo a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
         </p>
       )}
       <div aria-live="polite">

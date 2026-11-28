@@ -49,7 +49,7 @@ export function useRoadmap(companyId: string | null) {
       reload();
       return true;
     } catch {
-      toast.error("No pudimos actualizar la tarea. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos actualizar la tarea. Revisa tu conexión y prueba de nuevo.");
       return false;
     }
   };

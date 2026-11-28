@@ -73,7 +73,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
 
   const propose = async () => {
     if (!companyId || !fieldKey) {
-      toast.error("Elegí una columna primero");
+      toast.error("Elige una columna primero");
       return;
     }
     setProposing(true);
@@ -92,7 +92,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
           ...(mode === "entity" ? { entity_type: entityType } : {}),
         }),
       });
-      // D99: sin créditos de IA del mes (o sin poder verificarlos): se explica con la salida del rol.
+      // D99: sin consultas de IA del mes (o sin poder verificarlos): se explica con la salida del rol.
       if (res.status === 403 || res.status === 503) {
         const cf = aiCreditFailureFromBody(await res.clone().json().catch(() => null), creditAudience(role, is_owner));
         if (cf) {
@@ -110,7 +110,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       // que degradan sin bloquear), ver Notas generales del handoff de backend.
       if (res.status === 429 || res.status === 503) {
         const data = await res.json().catch(() => ({}));
-        toast.error(data?.error ?? "El servicio de IA no está disponible en este momento, intentá de nuevo en unos minutos");
+        toast.error(data?.error ?? "El servicio de IA no está disponible en este momento, intenta de nuevo en unos minutos");
         return;
       }
       if (await handleMembershipError(res)) return;
@@ -166,7 +166,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       open={open}
       onOpenChange={handleOpenChange}
       title="Resolver entidades"
-      description="La IA agrupa valores que representan lo mismo o clasifica el tipo económico de cada transacción. Nada se aplica hasta que confirmés."
+      description="La IA agrupa valores que representan lo mismo o clasifica el tipo económico de cada transacción. Nada se aplica hasta que confirmes."
       contentClassName="sm:max-w-xl"
       submitLabel={hasProposal ? "Confirmar" : "Proponer"}
       onSubmit={hasProposal ? confirm : propose}
@@ -175,7 +175,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       <FormField label="Columna">
         <Select value={fieldKey} onValueChange={(v) => { setFieldKey(v); setClusters(null); setMapping(null); }}>
           <SelectTrigger>
-            <SelectValue placeholder="Elegí una columna…" />
+            <SelectValue placeholder="Elige una columna…" />
           </SelectTrigger>
           <SelectContent>
             {fields.map((f) => (
@@ -187,7 +187,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
         </Select>
       </FormField>
 
-      <FormField label="Qué querés resolver">
+      <FormField label="Qué quieres resolver">
         <Select value={mode} onValueChange={(v) => { setMode(v as Mode); setClusters(null); setMapping(null); }}>
           <SelectTrigger>
             <SelectValue />

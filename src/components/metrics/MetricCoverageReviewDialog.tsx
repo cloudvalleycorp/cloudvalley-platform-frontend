@@ -85,7 +85,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
   if (!proposal || (item.kind !== "new_standard" && !target)) return null;
 
   const showCreateFields = item.kind === "new_standard" || forceCreate;
-  const title = item.kind === "new_standard" ? `Confirmá tu ${item.row.label}` : forceCreate ? `Crear métrica nueva` : `Confirmá "${target!.name}"`;
+  const title = item.kind === "new_standard" ? `Confirma tu ${item.row.label}` : forceCreate ? `Crear métrica nueva` : `Confirma "${target!.name}"`;
   const description = forceCreate
     ? "Se crea como una métrica propia, separada, en vez de tocar la que ya tenías."
     : item.kind === "connect"
@@ -186,7 +186,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
           setSaving(false);
           return;
         }
-        toast.error(backendMessage(data, "No pudimos confirmar la propuesta. Probá de nuevo."));
+        toast.error(backendMessage(data, "No pudimos confirmar la propuesta. Prueba de nuevo."));
         setSaving(false);
         return;
       }
@@ -194,7 +194,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       onSaved();
       onOpenChange(false);
     } catch {
-      toast.error("No se pudo confirmar la propuesta. Probá de nuevo.");
+      toast.error("No se pudo confirmar la propuesta. Prueba de nuevo.");
       setSaving(false);
     }
   };
@@ -254,7 +254,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       {proposal.low_confidence && (
         <Badge variant="warning" className="gap-1">
           <AlertTriangle size={11} strokeWidth={1.5} aria-hidden="true" />
-          Confianza baja, revisá la consulta antes de confirmar
+          Confianza baja, revisa la consulta antes de confirmar
         </Badge>
       )}
       <div>

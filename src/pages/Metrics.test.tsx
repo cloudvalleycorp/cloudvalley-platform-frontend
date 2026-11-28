@@ -70,7 +70,7 @@ describe("Metrics: cableado de 'Cargar' desde el Overview", () => {
         <Metrics />
       </MemoryRouter>
     );
-    expect(screen.getByText("Cargá tus números y entendé de dónde sale cada métrica.")).toBeInTheDocument();
+    expect(screen.getByText("Carga tus números y entiende de dónde sale cada métrica.")).toBeInTheDocument();
   });
 });
 

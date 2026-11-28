@@ -85,7 +85,7 @@ describe("GoogleTargetCard", () => {
 
   it("sin acceso a Google pide reconectar la cuenta", () => {
     const h = card("reconnect");
-    expect(screen.getByText("Reconectá tu cuenta de Google")).toBeTruthy();
+    expect(screen.getByText("Reconecta tu cuenta de Google")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Reconectar cuenta/ }));
     expect(h.onReconnect).toHaveBeenCalled();
   });
@@ -233,7 +233,7 @@ describe("ScheduleDialog", () => {
     const onReview = vi.fn();
     render(<ScheduleDialog target={target()} open busy={false} onOpenChange={vi.fn()} onSave={save(false, "needs_review_pending", "x")} onReview={onReview} />);
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await screen.findByText("Antes de programar, revisá los cambios de la planilla.");
+    await screen.findByText("Antes de programar, revisa los cambios de la planilla.");
     fireEvent.click(screen.getByRole("button", { name: /^Revisar cambios/ }));
     expect(onReview).toHaveBeenCalled();
   });

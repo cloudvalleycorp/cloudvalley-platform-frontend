@@ -44,7 +44,7 @@ export function validateSourceForm(form: SourceFormState, original: PlanSource |
   // Un fondo ya no paga el plan de una startup: solo se tolera editar una fuente heredada sin cambiar su pagador.
   if (form.payer === "fund" && (!original || original.payer_type !== "fund")) errors.payer = "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.";
   if (form.validity === "date") {
-    if (!form.validUntil) errors.validUntil = "Elegí la fecha de vigencia.";
+    if (!form.validUntil) errors.validUntil = "Elige la fecha de vigencia.";
     else if (form.validUntil < today && (!original || original.valid_until !== form.validUntil)) errors.validUntil = "La vigencia no puede estar en el pasado.";
   } else if (form.plan === "premium" && form.validity !== "none") {
     errors.validUntil = "Premium necesita una vigencia o que confirmes que no vence.";
@@ -126,7 +126,7 @@ export type FundPlanFormState = {
   cap: string;
   /** Ya no se manda: el fondo no tiene plan Basic o Premium (el Premium es de cada startup, por seat). Se acepta por compatibilidad. */
   plan?: PlanTier;
-  /** Cupo de seats Premium. Vacío = no se toca (o 0 al crear). */
+  /** Seats disponibles Premium. Vacío = no se toca (o 0 al crear). */
   seatQuota?: string;
   /** Vacío = sin vencimiento. */
   validUntil: string;
@@ -165,7 +165,7 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
   const credits = parseCredits(form.credits ?? "");
   if (credits !== null && Number.isNaN(credits)) errors.credits = CREDITS_RANGE_MESSAGE;
   const quota = parseSeatQuota(form.seatQuota ?? "");
-  if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `El cupo de seats es un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
+  if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `Los seats disponibles son un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
   if (form.validUntil && form.validUntil < today && form.validUntil !== opts.originalUntil) errors.validUntil = "La vigencia no puede estar en el pasado.";
   if (!isValidReason(form.reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
   return errors;

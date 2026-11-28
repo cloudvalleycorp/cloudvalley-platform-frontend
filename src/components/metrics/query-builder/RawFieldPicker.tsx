@@ -24,7 +24,7 @@ type Props = {
 // pueden tener una columna con el mismo nombre visible ("Monto") mapeada a
 // datos completamente distintos, así que el nombre de columna solo no
 // alcanza para saber "de qué Monto estamos hablando".
-export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elegí un campo…" }: Props) {
+export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elige un campo…" }: Props) {
   const [open, setOpen] = useState(false);
   const selected = rawFields.find((f) => f.field_key === value);
 

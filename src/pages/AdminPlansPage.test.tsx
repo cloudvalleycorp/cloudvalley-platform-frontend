@@ -130,10 +130,10 @@ describe("AdminPlansPage: fondos y seats", () => {
     expect(await screen.findByText("Fondo Norte")).toBeInTheDocument();
   });
 
-  it("editar manda solo lo cambiado (cupo de seats) con motivo, sin plan ni contadores", async () => {
+  it("editar manda solo lo cambiado (seats disponibles) con motivo, sin plan ni contadores", async () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
-    fireEvent.change(await screen.findByLabelText(/Cupo de seats Premium/), { target: { value: "8" } });
+    fireEvent.change(await screen.findByLabelText(/Seats disponibles Premium/), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -144,9 +144,9 @@ describe("AdminPlansPage: fondos y seats", () => {
   it("bajar el cupo por debajo de lo asignado pide confirmación y no envía hasta confirmar", async () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
-    fireEvent.change(await screen.findByLabelText(/Cupo de seats Premium/), { target: { value: "1" } });
+    fireEvent.change(await screen.findByLabelText(/Seats disponibles Premium/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Reducción acordada con el fondo" } });
-    expect(screen.getByText(/El fondo tiene 2 seats activos y el cupo nuevo es 1\. No se quita ningún seat/)).toBeInTheDocument();
+    expect(screen.getByText(/El fondo tiene 2 seats activos y el nuevo total de seats disponibles es 1. No se quita ningún seat/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText("Marca la confirmación para guardar.")).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
@@ -283,7 +283,7 @@ describe("AdminPlansPage: ajustes globales", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
     fireEvent.click(screen.getByLabelText("Encendido"));
     fireEvent.change(screen.getByLabelText(/Tope mensual \(dólares/), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText(/Costo por crédito/), { target: { value: "0,00002" } });
+    fireEvent.change(screen.getByLabelText(/Costo por consulta/), { target: { value: "0,00002" } });
     typeReason("Dejo cargado el tope sin encender el corte");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(2));

@@ -52,7 +52,7 @@ export function useRoadmapCatalogMutations() {
     }
   };
 
-  // `targets`: startups ya cargadas por el caller, solo para nombrar a quién no se pudo avisar por email.
+  // `targets`: startups ya cargadas por el caller, solo para nombrar a quién no se pudo avisar por correo.
   const upsertTask = async (body: UpsertRoadmapTaskRequest, opts: { targets?: { id: string; name: string }[] } = {}): Promise<boolean> => {
     try {
       const res = await fetch(UPSERT_ROADMAP_TASK_URL, {
@@ -87,7 +87,7 @@ export function useRoadmapCatalogMutations() {
       if (warning) toast.warning(warning);
       return true;
     } catch {
-      toast.error("No pudimos guardar la tarea. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos guardar la tarea. Revisa tu conexión y prueba de nuevo.");
       return false;
     }
   };

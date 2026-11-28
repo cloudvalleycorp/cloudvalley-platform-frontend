@@ -142,7 +142,7 @@ export default function Admin() {
         {kpisLoading ? (
           <LoadingState variant="centered" className="py-8" />
         ) : !kpis ? (
-          <EmptyState icon={Compass} title="No se pudieron cargar los KPIs." description="Reintentá en unos minutos." />
+          <EmptyState icon={Compass} title="No se pudieron cargar los KPIs." description="Reintenta en unos minutos." />
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="border border-border rounded-lg bg-card p-4">
@@ -189,7 +189,7 @@ export default function Admin() {
                     to={`/admin/startup/${s.company_id}`}
                     className="w-full flex items-center justify-between gap-2 py-1.5 text-sm hover:underline"
                   >
-                    <span className="truncate">{s.company_name}: revisá el import financiero</span>
+                    <span className="truncate">{s.company_name}: revisa el import financiero</span>
                     <span className="text-xs text-destructive-dark shrink-0">Con errores</span>
                   </Link>
                 ))}

@@ -179,7 +179,7 @@ function ErrorPanel({
             {onBackToReview ? (
               <Button type="button" variant="outline" onClick={onBackToReview} className="min-h-11">Volver a revisar</Button>
             ) : hideRestart ? (
-              <p className="self-center text-sm text-muted-foreground">Elegí otro archivo acá abajo.</p>
+              <p className="self-center text-sm text-muted-foreground">Elige otro archivo acá abajo.</p>
             ) : (
               <Button type="button" variant="outline" onClick={onRestart} className="min-h-11">{restartLabel}</Button>
             )}
@@ -196,8 +196,8 @@ function validateFile(file: File): string | null {
   const shared = validateUploadFile(file);
   if (shared) return shared;
   const name = file.name.toLowerCase();
-  if (!name.endsWith(".xlsx") && !name.endsWith(".csv")) return "Por ahora leemos archivos .xlsx o .csv. Guardá tu planilla en uno de esos formatos y subila de nuevo.";
-  if (file.size === 0) return "El archivo está vacío. Elegí uno que tenga datos.";
+  if (!name.endsWith(".xlsx") && !name.endsWith(".csv")) return "Por ahora leemos archivos .xlsx o .csv. Guarda tu planilla en uno de esos formatos y súbela de nuevo.";
+  if (file.size === 0) return "El archivo está vacío. Elige uno que tenga datos.";
   return null;
 }
 
@@ -360,9 +360,9 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
 
   const busy = state.busy;
   const titles: Record<ConnectStage, { title: string; text: string }> = {
-    pick: { title: "Conectá tu planilla", text: "Subí el archivo tal cual lo tenés. Leemos todas las hojas y te mostramos qué encontramos. Vos solo revisás lo que no estemos seguros." },
-    sheets: { title: "Elegí qué hojas analizar", text: `${state.source?.fileName ?? ""} tiene ${state.sheets.length} ${state.sheets.length === 1 ? "hoja" : "hojas"}. Analizá solo las que tengan datos que necesitás. Las demás no se leen ni se cargan.` },
-    review: { title: "Revisá lo que encontramos", text: state.source?.fileName ?? "" },
+    pick: { title: "Conecta tu planilla", text: "Sube el archivo tal cual lo tienes. Leemos todas las hojas y te mostramos qué encontramos. Tú solo revisas lo que no tengamos seguro." },
+    sheets: { title: "Elige qué hojas analizar", text: `${state.source?.fileName ?? ""} tiene ${state.sheets.length} ${state.sheets.length === 1 ? "hoja" : "hojas"}. Analiza solo las que tengan datos que necesitas. Las demás no se leen ni se cargan.` },
+    review: { title: "Revisa lo que encontramos", text: state.source?.fileName ?? "" },
     done: { title: "Datos cargados", text: "" },
   };
   const connected = state.applied?.metrics_connected ?? [];
@@ -390,7 +390,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
           // Un .csv irregular (título arriba, filas más cortas) no está "dañado": se explica qué revisar.
           error={
             state.error.code === "unreadable_file" && lastFile.current?.name.toLowerCase().endsWith(".csv")
-              ? { ...state.error, message: "No pudimos leer el .csv. Revisá que todas las filas tengan la misma cantidad de columnas y que no haya texto suelto arriba de los encabezados, o guardalo como .xlsx y subilo de nuevo." }
+              ? { ...state.error, message: "No pudimos leer el .csv. Revisa que todas las filas tengan la misma cantidad de columnas y que no haya texto suelto arriba de los encabezados, o guárdalo como .xlsx y súbelo de nuevo." }
               : state.error
           }
           hideRestart={state.stage === "pick" && !google}
@@ -440,7 +440,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
             )}
           >
             <UploadCloud size={36} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
-            <p className="text-base font-medium">Soltá tu planilla acá</p>
+            <p className="text-base font-medium">Suelta tu planilla acá</p>
             <p className="text-sm text-muted-foreground">.xlsx o .csv, hasta 60 MB</p>
             <input
               ref={fileInput}
@@ -501,12 +501,12 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
           )}
           {state.sheets.length === 0 && (
             <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-              No encontramos hojas en este archivo. Probá con otro archivo.
+              No encontramos hojas en este archivo. Prueba con otro archivo.
             </p>
           )}
           {state.sheets.length > 0 && shownSheets.length === 0 && (
             <p role="status" className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-              Ninguna hoja se llama así. Limpiá la búsqueda para ver todas.
+              Ninguna hoja se llama así. Limpia la búsqueda para ver todas.
             </p>
           )}
           <div role="group" aria-label="Hojas del archivo" className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card empty:hidden">
@@ -535,7 +535,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
             })}
           </div>
           <p className="text-sm text-muted-foreground">
-            Las hojas ocultas vienen sin marcar. Si todos tus datos ya están en una sola lista, elegí solo esa. Podés sumar las otras cuando quieras.
+            Las hojas ocultas vienen sin marcar. Si todos tus datos ya están en una sola lista, elige solo esa. Puedes sumar las otras cuando quieras.
           </p>
           <div className="space-y-1">
             <label htmlFor="locale" className="text-sm font-medium">Formato de fechas y números</label>
@@ -552,7 +552,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
           <div className="flex flex-wrap justify-between gap-2">
             <Button type="button" variant="outline" onClick={restart} className="min-h-11">{google ? "Elegir otra planilla" : "Cambiar archivo"}</Button>
             <Button type="button" onClick={() => void flow.analyze()} disabled={state.selected.length === 0} className="min-h-11">
-              {state.selected.length === 0 ? "Elegí al menos una hoja" : `Analizar ${state.selected.length} ${state.selected.length === 1 ? "hoja" : "hojas"}`}
+              {state.selected.length === 0 ? "Elige al menos una hoja" : `Analizar ${state.selected.length} ${state.selected.length === 1 ? "hoja" : "hojas"}`}
             </Button>
           </div>
         </div>
@@ -629,7 +629,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
         <div className="space-y-5">
           {state.applied.status === "applied_with_errors" && (
             <p role="alert" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
-              Se guardó casi todo, pero un listado no se pudo cargar. Revisá abajo cuál fue.
+              Se guardó casi todo, pero un listado no se pudo cargar. Revisa abajo cuál fue.
             </p>
           )}
           <section className="overflow-hidden rounded-lg border border-border bg-card">
@@ -665,7 +665,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-muted-foreground">Las creó esta carga. Las encontrás en Métricas.</p>
+              <p className="mt-2 text-muted-foreground">Las creó esta carga. Las encuentras en Métricas.</p>
             </section>
           )}
           {state.applied.kpi_message && (
@@ -673,7 +673,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
           )}
           {state.applied.idempotent && state.applied.undo_status === "partial" && (
             <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
-              Esta carga ya se había aplicado y se deshizo en parte. Revisá el historial de cargas para ver qué quedó.
+              Esta carga ya se había aplicado y se deshizo en parte. Revisa el historial de cargas para ver qué quedó.
             </p>
           )}
           {undone && (

@@ -39,8 +39,8 @@ export type ShareMode = "live" | "fixed";
 export const DEFAULT_SHARE_MODE: ShareMode = "live";
 export const SHARE_MODE_LABEL: Record<ShareMode, string> = { live: "Siempre al día", fixed: "Como lo enviaste" };
 export const SHARE_MODE_HELP: Record<ShareMode, string> = {
-  live: "El fondo ve tus números más recientes. Si cargás o corregís un dato, lo ve corregido.",
-  fixed: "El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, enviás una versión nueva.",
+  live: "El fondo ve tus números más recientes. Si cargas o corriges un dato, lo ve corregido.",
+  fixed: "El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, envías una versión nueva.",
 };
 
 // {período "YYYY-MM": {metric_id: {MONEDA | "none": valor | null}}}. Un metric_id ausente o un null = sin dato.

@@ -17,7 +17,7 @@ function identifiersIn(expression: string): Set<string> {
 
 // No vemos los KPIs del Overview ni los reportes armados: no se afirma que no se use en ningún lado.
 export const NO_USAGE =
-  "No la usa ninguna otra métrica ni pedido de un fondo que veamos desde acá. Revisá también tus KPIs y reportes.";
+  "No la usa ninguna otra métrica ni pedido de un fondo que veamos desde acá. Revisa también tus KPIs y reportes.";
 
 export type MetricUsage = {
   // Otras métricas calculadas que usan esta en su cuenta.
@@ -51,5 +51,5 @@ export function usageSentence(usage: MetricUsage): string {
   if (usage.requirements.length > 0) {
     parts.push(`en ${usage.requirements.length === 1 ? "el pedido" : "los pedidos"} ${usage.requirements.map((r) => `«${r.name}» de ${r.source_fund_name}`).join(", ")}`);
   }
-  return parts.length > 0 ? `Se usa ${parts.join(" y ")}. Revisá también tus KPIs y reportes.` : NO_USAGE;
+  return parts.length > 0 ? `Se usa ${parts.join(" y ")}. Revisa también tus KPIs y reportes.` : NO_USAGE;
 }

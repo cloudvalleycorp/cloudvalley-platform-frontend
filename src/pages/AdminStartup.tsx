@@ -205,7 +205,7 @@ export default function AdminStartup() {
                   </div>
                   <div>
                     <Label className="text-xs">
-                      Notas internas <span className="text-muted-foreground">— solo visible para el equipo CloudValley</span>
+                      Notas internas <span className="text-muted-foreground">solo visible para el equipo CloudValley</span>
                     </Label>
                     <Textarea
                       value={editNotes}

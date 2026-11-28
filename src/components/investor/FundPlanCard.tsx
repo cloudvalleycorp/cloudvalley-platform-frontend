@@ -45,7 +45,7 @@ export function FundPlanCard() {
       {(!view.cause || fp.state === "expiring") && <p className="text-sm text-foreground">{view.stateText}</p>}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">Vigencia y cupos de tu fondo</caption>
+          <caption className="sr-only">Vigencia y lugares de tu fondo</caption>
           <tbody>
             <tr className="border-t border-border">
               <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
@@ -72,7 +72,7 @@ export function FundPlanCard() {
           {view.cause}
         </p>
       )}
-      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">El plan y los cupos los gestiona el dueño de tu fondo.</p>}
+      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">El plan y los lugares los gestiona el dueño de tu fondo.</p>}
       {fp.state === "check_failed" && (
         <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>
           Reintentar
@@ -86,7 +86,7 @@ export function FundPlanCard() {
             </a>
           </Button>
         )}
-        <ContactAddress label={fp.can_manage ? "Para ampliar cupos o renovar tu plan, escríbenos a" : "Correo del equipo:"} />
+        <ContactAddress label={fp.can_manage ? "Para ampliar lugares o renovar tu plan, escríbenos a" : "Correo del equipo:"} />
       </div>
     </SectionCard>
   );

@@ -97,7 +97,7 @@ export default function Sources() {
         // sin sessionStorage la persona vuelve a tocar "Agregar planilla"
       }
     }
-    if (error) toast.error("No pudimos conectar con Google. Probá de nuevo.");
+    if (error) toast.error("No pudimos conectar con Google. Prueba de nuevo.");
     if (connected || error) {
       setParams(
         (prev) => {
@@ -239,7 +239,7 @@ export default function Sources() {
       const data = await res.json();
       if (!openExternalUrl(data?.download_url)) throw new Error("download");
     } catch {
-      toast.error("No pudimos abrir el archivo original. Probá de nuevo.");
+      toast.error("No pudimos abrir el archivo original. Prueba de nuevo.");
     }
   };
   const addGoogle = () => setPicker({});
@@ -261,7 +261,7 @@ export default function Sources() {
   const setEnabled = async (t: SyncTarget, enabled: boolean) => {
     const res = await s.saveSettings({ target_id: t.target_id, sync_frequency: t.sync_frequency, ...(t.sync_hour_utc != null ? { sync_hour_utc: t.sync_hour_utc } : {}), enabled });
     if (res.ok) toast.success(enabled ? "Actualización reanudada." : "Actualización pausada.");
-    else toast.error(res.message ?? "No pudimos guardar el cambio. Probá de nuevo.");
+    else toast.error(res.message ?? "No pudimos guardar el cambio. Prueba de nuevo.");
   };
 
   const recheck = async (t: SyncTarget) => {
@@ -273,7 +273,7 @@ export default function Sources() {
       return;
     }
     if (outcome.result.status === "needs_review") {
-      setReviewNote("Todavía hay cambios para revisar. Corregilos en Google y probá de nuevo, o volvé a analizar la planilla.");
+      setReviewNote("Todavía hay cambios para revisar. Corregilos en Google y prueba de nuevo, o vuelve a analizar la planilla.");
       return;
     }
     setParam("revisar", null);
@@ -349,11 +349,11 @@ export default function Sources() {
                     <DropdownMenuContent align="end" className="w-80">
                       <DropdownMenuItem onSelect={addGoogle} className="min-h-11 flex-col items-start gap-0.5">
                         <span className="font-medium">Desde Google Sheets</span>
-                        <span className="text-xs text-muted-foreground">Elegís la planilla y la mantenemos al día cuando quieras.</span>
+                        <span className="text-xs text-muted-foreground">Eliges la planilla y la mantenemos al día cuando quieras.</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={addExcel} className="min-h-11 flex-col items-start gap-0.5">
                         <span className="font-medium">Subir Excel o CSV</span>
-                        <span className="text-xs text-muted-foreground">Subís cada versión nueva cuando la tengas.</span>
+                        <span className="text-xs text-muted-foreground">Subes cada versión nueva cuando la tengas.</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -363,7 +363,7 @@ export default function Sources() {
           />
           {!is_owner && (
             <p className="mt-4 text-sm text-muted-foreground">
-              Solo el dueño de la startup puede agregar y actualizar planillas. Acá podés ver lo que se cargó y cuándo.
+              Solo el dueño de la startup puede agregar y actualizar planillas. Acá puedes ver lo que se cargó y cuándo.
             </p>
           )}
         </div>
@@ -374,7 +374,7 @@ export default function Sources() {
           <>
             {is_owner && s.ownerDataFailed && (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive-dark">
-                <p>No pudimos cargar tus planillas. Revisá tu conexión y probá de nuevo.</p>
+                <p>No pudimos cargar tus planillas. Revisa tu conexión y prueba de nuevo.</p>
                 <Button type="button" variant="outline" onClick={() => void s.refresh()} className="min-h-11">Probar de nuevo</Button>
               </div>
             )}
@@ -407,7 +407,7 @@ export default function Sources() {
                 title="Todavía no agregaste planillas"
                 description={
                   s.sourceEnabled
-                    ? "Subí un Excel o conectá una hoja de Google y armamos tus métricas a partir de tus datos."
+                    ? "Sube un Excel o conecta una hoja de Google y armamos tus métricas a partir de tus datos."
                     : "Todavía no hay planillas. Cuando tu startup tenga el plan premium vas a poder agregarlas desde acá."
                 }
                 action={s.sourceEnabled ? { label: "Subir Excel o CSV", onClick: addExcel } : undefined}
@@ -479,7 +479,7 @@ export default function Sources() {
                 <div className="space-y-1">
                   <h2 id="legacy-title" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Conexiones anteriores</h2>
                   <p className="text-sm text-muted-foreground">
-                    Hojas que conectaste antes. Podés actualizarlas ahora, o eliminarlas y volver a conectarlas para elegir cada cuánto se actualizan.
+                    Hojas que conectaste antes. Puedes actualizarlas ahora, o eliminarlas y volver a conectarlas para elegir cada cuánto se actualizan.
                   </p>
                 </div>
                 {legacy.map((c) => (
@@ -511,7 +511,7 @@ export default function Sources() {
                     <li key={a.account_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                         <span className="break-all text-sm font-medium">{a.google_account_email}</span>
-                        {a.reconnect_required ? <StatusPill tone="bad">Reconectá tu cuenta de Google</StatusPill> : null}
+                        {a.reconnect_required ? <StatusPill tone="bad">Reconecta tu cuenta de Google</StatusPill> : null}
                       </div>
                       <div className="flex gap-2">
                         {a.reconnect_required && <Button type="button" onClick={() => startGoogle(false)} disabled={s.connectingGoogle} className="min-h-11" aria-label={`Reconectar cuenta: ${a.google_account_email}`}>Reconectar cuenta</Button>}
@@ -525,12 +525,12 @@ export default function Sources() {
 
             {s.manualLogsFailed && (
               <p role="status" className="rounded-lg border border-border bg-surface p-4 text-sm">
-                No pudimos cargar las cargas a mano, así que el historial no las incluye por ahora. Recargá la página para volver a intentarlo.
+                No pudimos cargar las cargas a mano, así que el historial no las incluye por ahora. Recarga la página para volver a intentarlo.
               </p>
             )}
             {s.importsFailed ? (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive-dark">
-                <p>No pudimos cargar el historial. Probá de nuevo.</p>
+                <p>No pudimos cargar el historial. Prueba de nuevo.</p>
                 <Button type="button" variant="outline" onClick={() => void s.refresh()} className="min-h-11">Probar de nuevo</Button>
               </div>
             ) : (
@@ -638,7 +638,7 @@ export default function Sources() {
         open={!!removingExcel}
         onOpenChange={(o) => !o && setRemovingExcel(null)}
         title={`Eliminar «${removingExcel?.fileName ?? ""}»`}
-        description="Se eliminan los listados guardados de este archivo. Los valores mensuales que ya están en Métricas no cambian, y si querés quitarlos podés deshacer la carga desde el historial. Esta acción no se puede deshacer."
+        description="Se eliminan los listados guardados de este archivo. Los valores mensuales que ya están en Métricas no cambian, y si quieres quitarlos puedes deshacer la carga desde el historial. Esta acción no se puede deshacer."
         confirmLabel="Eliminar archivo"
         variant="destructive"
         onConfirm={async () => {

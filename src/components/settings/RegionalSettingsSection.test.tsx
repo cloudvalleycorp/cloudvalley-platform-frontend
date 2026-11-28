@@ -49,7 +49,7 @@ describe("RegionalSettingsSection", () => {
   it("sin configurar lo dice, muestra ambos ejemplos y no bloquea nada", async () => {
     api.get.mockResolvedValue(unconfigured);
     renderIt();
-    expect(await screen.findByText(/Todavía no configuraste cómo escribís los números/)).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no configuraste cómo escribes los números/)).toBeInTheDocument();
     expect(screen.getByText(/1\.234,56/)).toBeInTheDocument();
     expect(screen.getByText(/1,234\.56/)).toBeInTheDocument();
   });
@@ -66,7 +66,7 @@ describe("RegionalSettingsSection", () => {
     auth.value = { role: "user", company_id: "c1", is_owner: false };
     api.get.mockResolvedValue({ configured: true, number_format: "es", timezone: "UTC" });
     renderIt();
-    await screen.findByText(/Pedíselo a la persona que creó la cuenta/);
+    await screen.findByText(/Pídeselo a la persona que creó la cuenta/);
     expect(screen.getByRole("radio", { name: /1\.234,56/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
   });
@@ -109,13 +109,13 @@ describe("RegionalSettingsSection", () => {
     expect(screen.getByText(/Los valores ya cargados no cambian/)).toBeVisible();
   });
 
-  it("el texto está en voseo y sin guiones largos", async () => {
+  it("el texto está en tú y sin guiones largos", async () => {
     api.get.mockResolvedValue(unconfigured);
     const { container } = renderIt();
     await screen.findByText(/Todavía no configuraste/);
     const text = container.textContent ?? "";
-    expect(text).not.toContain("Define ");
-    expect(text).toContain("Definí cómo se escriben");
+    expect(text).not.toContain("Definí ");
+    expect(text).toContain("Define cómo se escriben");
     expect(text).toContain("Los números que cargues a partir de ahora se leen con este formato.");
     expect(text).not.toContain("—");
   });
@@ -160,9 +160,9 @@ describe("RegionalSettingsSection", () => {
   });
 
   it.each([
-    [null, "No pudimos cargar tu configuración. Probá de nuevo en un momento."],
-    [500, "No pudimos cargar tu configuración. Probá de nuevo en un momento."],
-    [403, "Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta."],
+    [null, "No pudimos cargar tu configuración. Prueba de nuevo en un momento."],
+    [500, "No pudimos cargar tu configuración. Prueba de nuevo en un momento."],
+    [403, "Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta."],
     [404, "Esta opción todavía no está disponible."],
   ])("error de carga (status %s) muestra el mensaje por causa, nunca el texto crudo", async (status, expected) => {
     api.get.mockRejectedValueOnce(new CompanySettingsError("TypeError: Failed to fetch /internal/trace", status));
@@ -183,7 +183,7 @@ describe("RegionalSettingsSection", () => {
     await screen.findByText(/Todavía no configuraste/);
     fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esto. Pedíselo a quien creó la cuenta.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -195,7 +195,7 @@ describe("RegionalSettingsSection", () => {
     fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No pudimos guardar tu configuración. Probá de nuevo en un momento.");
+    expect(alert).toHaveTextContent("No pudimos guardar tu configuración. Prueba de nuevo en un momento.");
     expect(alert.textContent).not.toMatch(/boom|upstream/);
   });
 

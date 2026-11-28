@@ -155,8 +155,8 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
             {standardMandatory.length === 0 ? (
               <EmptyState
                 icon={Compass}
-                title="Todavía no tenés métricas estándar marcadas como obligatorias."
-                description='Definí una métrica estándar en Requisitos y marcala como obligatoria para que aparezca acá agregada.'
+                title="Todavía no tienes métricas estándar marcadas como obligatorias."
+                description='Define una métrica estándar en Requisitos y márcala como obligatoria para que aparezca acá agregada.'
                 action={{ label: "Ir a Requisitos", onClick: () => navigate("/requisitos") }}
               />
             ) : (
@@ -191,7 +191,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
               >
                 {attention.length === 0 && tasksFailed ? (
                   // Sin las tareas no se sabe si hay vencidas: no se afirma que nada necesita atención.
-                  <p className="text-sm text-muted-foreground">No pudimos revisar las tareas vencidas. Reintentá desde Tareas pendientes.</p>
+                  <p className="text-sm text-muted-foreground">No pudimos revisar las tareas vencidas. Reintenta desde Tareas pendientes.</p>
                 ) : attention.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Ninguna startup necesita atención ahora.</p>
                 ) : (
@@ -220,7 +220,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                 }
               >
                 {tasksFailed ? (
-                  tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si creés que es un error, pedile acceso al dueño de tu fondo." bordered={false} className="p-4" />
+                  tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si crees que es un error, pídele acceso al dueño de tu fondo." bordered={false} className="p-4" />
                 ) : pendingTasks.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Sin tareas pendientes.</p>
                 ) : (

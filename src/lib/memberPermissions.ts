@@ -23,9 +23,9 @@ export type UpdatePermissionsResult =
 
 export function updateErrorMessage(status: number): string {
   if (status === 403) return NOT_YOURS_MESSAGE;
-  if (status === 404) return "No encontramos tu startup. Recargá la página y probá de nuevo.";
-  if (status === 503) return "No pudimos guardar el cambio en este momento. Probá de nuevo en un minuto.";
-  return "No pudimos guardar el cambio. Probá de nuevo.";
+  if (status === 404) return "No encontramos tu startup. Recarga la página y prueba de nuevo.";
+  if (status === 503) return "No pudimos guardar el cambio en este momento. Prueba de nuevo en un minuto.";
+  return "No pudimos guardar el cambio. Prueba de nuevo.";
 }
 
 export async function updateMemberPermissions(companyId: string, patch: Partial<MemberPermissions>): Promise<UpdatePermissionsResult> {
@@ -38,13 +38,13 @@ export async function updateMemberPermissions(companyId: string, patch: Partial<
       body: JSON.stringify({ company_id: companyId, ...patch }),
     });
   } catch {
-    return { ok: false, status: 0, message: "No pudimos guardar el cambio. Revisá tu conexión y probá de nuevo." };
+    return { ok: false, status: 0, message: "No pudimos guardar el cambio. Revisa tu conexión y prueba de nuevo." };
   }
   if (res.status === 401) return { ok: false, status: 401, message: "Tu sesión venció.", unauthorized: true };
   if (!res.ok) return { ok: false, status: res.status, message: updateErrorMessage(res.status) };
   const data = await res.json().catch(() => null);
   const permissions = parseMemberPermissions(data);
   // Un 200 sin los permisos confirmados no se da por guardado.
-  if (!permissions) return { ok: false, status: res.status, message: "No pudimos confirmar el cambio. Recargá la página para ver cómo quedó." };
+  if (!permissions) return { ok: false, status: res.status, message: "No pudimos confirmar el cambio. Recarga la página para ver cómo quedó." };
   return { ok: true, permissions };
 }

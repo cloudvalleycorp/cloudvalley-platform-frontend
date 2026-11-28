@@ -146,7 +146,7 @@ function MetricCardMenu({
 }
 
 // D69/D72: el servidor devuelve 403 a quien no tiene permiso de enviar al fondo; se dice quién puede hacerlo.
-const SEND_FORBIDDEN_MESSAGE = "No tenés permiso para enviar reportes al fondo. Pedile a quien administra tu startup que lo haga.";
+const SEND_FORBIDDEN_MESSAGE = "No tienes permiso para enviar reportes al fondo. Pídele a quien administra tu startup que lo haga.";
 
 export default function ReportEditor() {
   const { reportId } = useParams<{ reportId: string }>();
@@ -285,7 +285,7 @@ export default function ReportEditor() {
       if (!reportRes.ok) {
         // 500, 403, etc.: no es "no encontrado". Con el reporte ya abierto no se lo pisa, se avisa.
         if (opts.showLoading) setLoadError({ status: reportRes.status });
-        else toast.error("No pudimos actualizar el reporte. Probá de nuevo.");
+        else toast.error("No pudimos actualizar el reporte. Prueba de nuevo.");
         return;
       }
       const failed: string[] = [];
@@ -352,7 +352,7 @@ export default function ReportEditor() {
       setFailedParts(failed);
     } catch {
       if (opts.showLoading) setLoadError({ status: null });
-      else toast.error("No pudimos actualizar el reporte. Probá de nuevo.");
+      else toast.error("No pudimos actualizar el reporte. Prueba de nuevo.");
     } finally {
       if (opts.showLoading) setLoadingReport(false);
     }
@@ -549,13 +549,13 @@ export default function ReportEditor() {
   const handleExportPdf = async () => {
     if (!reportId) return;
     if (savedPeriod == null) {
-      toast.error("Fijá el período del reporte antes de exportar el PDF.");
+      toast.error("Fija el período del reporte antes de exportar el PDF.");
       return;
     }
     const viewing = toPeriodString(period.month, period.year);
     if (viewing !== savedPeriod) {
       const saved = parsePeriodString(savedPeriod);
-      toast.error(`Mostrá el reporte en ${MONTH_LABELS[saved.m - 1]} ${saved.y} para exportarlo.`);
+      toast.error(`Muestra el reporte en ${MONTH_LABELS[saved.m - 1]} ${saved.y} para exportarlo.`);
       return;
     }
     // La pestaña del PDF se abre en el mismo clic: después de guardar o de las
@@ -667,7 +667,7 @@ export default function ReportEditor() {
       // status que no sea 400/401/403 como "Error inesperado".
       if (res.status === 409) {
         // No recargamos: eso pisaría lo que la persona está escribiendo.
-        toast.error("Otra persona cambió este reporte hace poco. Tus cambios siguen acá: recargá para ver la versión nueva y volvé a aplicarlos.");
+        toast.error("Otra persona cambió este reporte hace poco. Tus cambios siguen acá: recarga para ver la versión nueva y vuelve a aplicarlos.");
         return;
       }
       if (await handleMembershipError(res)) return;
@@ -677,7 +677,7 @@ export default function ReportEditor() {
       await loadReport({ showLoading: false });
       toast.success("Reporte guardado");
     } catch {
-      toast.error("No pudimos guardar el reporte. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos guardar el reporte. Revisa tu conexión y prueba de nuevo.");
     } finally {
       setSaving(false);
     }
@@ -707,7 +707,7 @@ export default function ReportEditor() {
     if (!reportId) return;
     // El snapshot sale del borrador guardado: si hay cambios sin guardar, no publicamos.
     if (hasUnsavedChanges(name, sections)) {
-      toast.error("Guardá los cambios antes de publicar.");
+      toast.error("Guarda los cambios antes de publicar.");
       return;
     }
     setPublishing(true);
@@ -723,18 +723,18 @@ export default function ReportEditor() {
         return;
       }
       if (res.status === 400) {
-        toast.error("Fijá un período antes de publicar. Lo podés hacer desde el aviso de arriba.");
+        toast.error("Fija un período antes de publicar. Lo puedes hacer desde el aviso de arriba.");
         return;
       }
       if (await handleMembershipError(res)) return;
       if (res.status === 409 || res.status === 500) {
         const body = await res.clone().json().catch(() => null);
         if (body?.code === "report_changed") {
-          toast.error("El reporte cambió mientras se publicaba. Recargá y probá de nuevo.");
+          toast.error("El reporte cambió mientras se publicaba. Recarga y prueba de nuevo.");
           return;
         }
         if (body?.code === "snapshot_failed") {
-          toast.error("No pudimos calcular los números para enviar. No se publicó nada. Probá de nuevo en unos minutos.");
+          toast.error("No pudimos calcular los números para enviar. No se publicó nada. Prueba de nuevo en unos minutos.");
           return;
         }
       }
@@ -748,7 +748,7 @@ export default function ReportEditor() {
       pendingFixedRef.current = new Set();
       for (const connectionId of pending) await postShare(connectionId, "fixed", data.version);
     } catch {
-      toast.error("No pudimos publicar el reporte. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos publicar el reporte. Revisa tu conexión y prueba de nuevo.");
     } finally {
       setPublishing(false);
     }
@@ -786,17 +786,17 @@ export default function ReportEditor() {
       if (res.status === 400 || res.status === 409) {
         const body = await res.clone().json().catch(() => null);
         if (body?.code === "no_published_version") {
-          toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
+          toast.error("Publica el reporte antes de compartirlo. El fondo ve la última versión publicada.");
           return false;
         }
         if (body?.code === "snapshot_required") {
           pendingFixedRef.current.add(connectionId);
           setPublishOpen(true);
-          toast.error(`Para mostrarle a ${fund} los números tal cual están hoy, primero publicá una versión nueva.`);
+          toast.error(`Para mostrarle a ${fund} los números tal cual están hoy, primero publica una versión nueva.`);
           return false;
         }
         if (body?.code === "invalid_mode") {
-          toast.error("No se pudo elegir ese modo. Recargá la página y probá de nuevo.");
+          toast.error("No se pudo elegir ese modo. Recarga la página y prueba de nuevo.");
           return false;
         }
       }
@@ -860,7 +860,7 @@ export default function ReportEditor() {
     // Compartir fija la última versión publicada: el fondo ve esa versión,
     // nunca el borrador. Sin versión publicada no hay nada que compartir.
     if (publishedVersion == null) {
-      toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
+      toast.error("Publica el reporte antes de compartirlo. El fondo ve la última versión publicada.");
       return;
     }
     await postShare(connection.connection_id, modeSupported ? newShareMode : undefined, publishedVersion);
@@ -870,7 +870,7 @@ export default function ReportEditor() {
   const changeShareMode = async (connectionId: string, mode: ShareMode) => {
     // Hacia "Como lo enviaste" se manda la última versión publicada; hacia "Siempre al día" el share conserva la suya.
     if (mode === "fixed" && publishedVersion == null) {
-      toast.error("Publicá el reporte antes de compartirlo. El fondo ve la última versión publicada.");
+      toast.error("Publica el reporte antes de compartirlo. El fondo ve la última versión publicada.");
       return;
     }
     await postShare(connectionId, mode, mode === "fixed" ? (publishedVersion ?? undefined) : undefined);
@@ -926,7 +926,7 @@ export default function ReportEditor() {
         {loadingReport ? (
           <LoadingState />
         ) : notFound ? (
-          <EmptyState icon={FileText} title="No se encontró el reporte." description="Puede que se haya eliminado o que el link ya no sea válido." />
+          <EmptyState icon={FileText} title="No se encontró el reporte." description="Puede que se haya eliminado o que el enlace ya no sea válido." />
         ) : loadError ? (
           loadError.status === 401 ? null : (
             <LoadError what="el reporte" status={loadError.status} onRetry={() => loadReport({ showLoading: true })} />
@@ -1037,7 +1037,7 @@ export default function ReportEditor() {
             {savedPeriod === null && (
               <div className="rounded-lg border border-warning/40 bg-warning/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">
-                  Este reporte no tiene período definido. Elegí el mes que quiere mostrar y fijalo.
+                  Este reporte no tiene período definido. Elige el mes que quiere mostrar y fíjalo.
                 </span>
                 <Button className="rounded-lg" size="sm" onClick={savePeriod} disabled={savingPeriod}>
                   {savingPeriod ? "Fijando…" : `Fijar ${MONTH_LABELS[period.month - 1]} ${period.year}`}
@@ -1061,7 +1061,7 @@ export default function ReportEditor() {
                 <EmptyState
                   icon={FileText}
                   title="Este reporte todavía no tiene secciones."
-                  description="Agregá métricas al reporte desde el modo de edición."
+                  description="Agrega métricas al reporte desde el modo de edición."
                   action={is_owner ? { label: "Volver a editar", onClick: () => changeMode("edit") } : undefined}
                 />
               ) : (
@@ -1106,7 +1106,7 @@ export default function ReportEditor() {
                         Para publicar faltan {missingInputs.length} {missingInputs.length === 1 ? "dato" : "datos"}
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        Podés seguir editando y guardar el borrador cuando quieras. Los datos faltantes se ven como "Sin dato" en el reporte.
+                        Puedes seguir editando y guardar el borrador cuando quieras. Los datos faltantes se ven como "Sin dato" en el reporte.
                       </p>
                     </div>
                     <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -1131,7 +1131,7 @@ export default function ReportEditor() {
                     <EmptyState
                       icon={FileText}
                       title="Este reporte todavía no tiene secciones."
-                      description="Agregá una sección para empezar a sumar métricas."
+                      description="Agrega una sección para empezar a sumar métricas."
                     />
                   )}
 
@@ -1238,7 +1238,7 @@ export default function ReportEditor() {
                                 to={`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(block.metric_id)}`}
                                 className="text-primary-dark hover:underline"
                               >
-                                Cargalo
+                                Cárgalo
                               </Link>{" "}
                               para que aparezca.
                               {controls}
@@ -1298,7 +1298,7 @@ export default function ReportEditor() {
             >
               {!canPublish ? (
                 <p className="text-sm text-muted-foreground" data-testid="send-blocked">
-                  Pedile a quien administra tu startup que lo envíe.
+                  Pídele a quien administra tu startup que lo envíe.
                 </p>
               ) : (
                 <>
@@ -1306,22 +1306,22 @@ export default function ReportEditor() {
                     <div className="mb-4 space-y-2">
                       <div>
                         <p className="text-sm font-medium">¿Qué ve el fondo?</p>
-                        <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambiás en su fila.</p>
+                        <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambias en su fila.</p>
                       </div>
                       <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
                     </div>
                   )}
                   {connections.length > 0 && (
                     <p className="mb-2 text-xs text-muted-foreground">
-                      Si apagás un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
+                      Si apagas un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
                     </p>
                   )}
                   {connections.length === 0 ? (
                     <EmptyState
                       bordered={false}
                       icon={Share2}
-                      title="Todavía no tenés conexiones activas con ningún fondo."
-                      description="Conectate con un fondo para poder compartirle este reporte."
+                      title="Todavía no tienes conexiones activas con ningún fondo."
+                      description="Conéctate con un fondo para poder compartirle este reporte."
                       action={{ label: "Ir a Conexiones", onClick: () => navigate("/conexiones") }}
                     />
                   ) : (
@@ -1407,11 +1407,11 @@ export default function ReportEditor() {
         onOpenChange={(o) => !o && setConfirmRemoveSection(null)}
         title="¿Eliminar esta sección?"
         description={(() => {
-          if (confirmRemoveSection === null) return "El cambio se guarda recién cuando apretás Guardar.";
+          if (confirmRemoveSection === null) return "El cambio se guarda recién cuando presionas Guardar.";
           const target = sections[confirmRemoveSection];
-          if (!target || target.blocks.length === 0) return "El cambio se guarda recién cuando apretás Guardar.";
+          if (!target || target.blocks.length === 0) return "El cambio se guarda recién cuando presionas Guardar.";
           const label = target.title?.trim() ? `"${target.title}"` : "esta sección";
-          return `Se borra ${label} con sus ${target.blocks.length} métrica${target.blocks.length === 1 ? "" : "s"}. El cambio se guarda recién cuando apretás Guardar.`;
+          return `Se borra ${label} con sus ${target.blocks.length} métrica${target.blocks.length === 1 ? "" : "s"}. El cambio se guarda recién cuando presionas Guardar.`;
         })()}
         confirmLabel="Eliminar"
         variant="destructive"
@@ -1442,7 +1442,7 @@ export default function ReportEditor() {
           // El próximo guardado manda expected_updated_at, así que el cambio del asistente
           // se detecta como conflicto (409) y nada se pisa en silencio.
           if (isDirty) {
-            toast.info("El asistente actualizó este reporte. Tus cambios siguen acá: recargá para ver la versión nueva.");
+            toast.info("El asistente actualizó este reporte. Tus cambios siguen acá: recarga para ver la versión nueva.");
             return;
           }
           void loadReport({ showLoading: false });

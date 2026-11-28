@@ -86,7 +86,7 @@ const ERRORS: Record<string, string> = {
   invalid_request: "No pudimos procesar la solicitud. Recarga la página y prueba de nuevo.",
   too_many_links: "Tu fondo ya tiene 5 enlaces activos. Revoca uno para crear otro.",
   link_not_found: "No encontramos ese enlace. Recarga la lista.",
-  confirmation_required: "Confirma que las startups entrarán conectadas y usarán cupo para crear un enlace sin aprobación.",
+  confirmation_required: "Confirma que las startups entrarán conectadas y ocuparán lugares para crear un enlace sin aprobación.",
   fund_inactive: "Tu fondo no está activo. Escribe a team@cloudvalley.vc.",
 };
 

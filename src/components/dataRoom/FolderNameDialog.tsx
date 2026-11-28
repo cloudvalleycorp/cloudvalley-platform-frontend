@@ -24,7 +24,7 @@ export function FolderNameDialog({ open, onOpenChange, mode, initialName = "", b
   const handleSubmit = () => {
     const next = name.trim();
     if (!next) {
-      toast.error("Ponele un nombre a la carpeta");
+      toast.error("Ponle un nombre a la carpeta");
       return;
     }
     onSubmit(next);
@@ -35,7 +35,7 @@ export function FolderNameDialog({ open, onOpenChange, mode, initialName = "", b
       open={open}
       onOpenChange={onOpenChange}
       title={mode === "create" ? "Nueva carpeta" : "Renombrar carpeta"}
-      description={mode === "create" ? "Elegí un nombre para organizar tus documentos." : "Cambiá el nombre de esta carpeta."}
+      description={mode === "create" ? "Elige un nombre para organizar tus documentos." : "Cambia el nombre de esta carpeta."}
       onSubmit={handleSubmit}
       submitLabel={mode === "create" ? "Crear" : "Guardar"}
       busy={busy}

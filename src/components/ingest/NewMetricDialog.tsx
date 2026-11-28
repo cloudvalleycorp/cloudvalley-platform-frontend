@@ -59,7 +59,7 @@ export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCre
       onOpenChange(false);
     } catch (e) {
       if (e instanceof CreateMetricError && e.duplicate) setDuplicate(e.duplicate);
-      setError(e instanceof CreateMetricError ? e.message : "No pudimos crear la métrica. Probá de nuevo.");
+      setError(e instanceof CreateMetricError ? e.message : "No pudimos crear la métrica. Prueba de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,7 @@ export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCre
       </FormField>
       {duplicate && (
         <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-3">
-          <p className="text-sm font-medium">Ya tenés una métrica parecida{duplicate.name ? `: ${duplicate.name}` : ""}.</p>
+          <p className="text-sm font-medium">Ya tienes una métrica parecida{duplicate.name ? `: ${duplicate.name}` : ""}.</p>
           <div className="flex flex-wrap gap-2">
             {onUseExisting && (!canUseExisting || canUseExisting(duplicate.metricId)) && (
               <Button

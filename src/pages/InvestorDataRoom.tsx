@@ -70,7 +70,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   const openDoc = (doc: DataRoomDocument) => {
     if (!doc.file_url) return;
     if (!openExternalUrl(doc.file_url)) {
-      toast.error("No pudimos abrir el documento. Probá de nuevo.");
+      toast.error("No pudimos abrir el documento. Prueba de nuevo.");
       return;
     }
     trackOpen(doc.id);
@@ -152,13 +152,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
             {loading ? (
               <LoadingState variant="centered" className="py-16" />
             ) : docsFailed ? (
-              docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pedile acceso a la startup." />
+              docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pídele acceso a la startup." />
             ) : companyFilter !== "all" ? (
               documents.length === 0 ? (
                 <EmptyState
                   icon={FolderOpen}
                   title="Todavía no hay documentos compartidos."
-                  description="Vas a ver acá lo que la startup comparta con vos."
+                  description="Vas a ver acá lo que la startup comparta contigo."
                 />
               ) : (
                 <>
@@ -240,7 +240,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               <EmptyState
                 icon={FolderOpen}
                 title="Todavía no hay documentos compartidos."
-                description="Vas a ver acá lo que la startup comparta con vos."
+                description="Vas a ver acá lo que la startup comparta contigo."
               />
             ) : (
               <div className="border border-border rounded-lg divide-y divide-border">

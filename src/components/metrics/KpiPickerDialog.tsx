@@ -87,7 +87,7 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
       // guarda de nuevo, nunca se guarda una selección distinta a la que vio.
       const names = invalidIds.map((id) => metrics.find((m) => m.id === id)?.name ?? "una métrica sin nombre");
       setDraft((prev) => prev.filter((id) => !invalidIds.includes(id)));
-      setError(`Estas métricas ya no existen o están archivadas, así que las quitamos de la selección: ${names.join(", ")}. Revisá y guardá de nuevo.`);
+      setError(`Estas métricas ya no existen o están archivadas, así que las quitamos de la selección: ${names.join(", ")}. Revisa y guarda de nuevo.`);
       return;
     }
     setError(message);
@@ -112,9 +112,9 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Elegí los KPIs de tu startup</DialogTitle>
+          <DialogTitle>Elige los KPIs de tu startup</DialogTitle>
           <DialogDescription>
-            Podés mostrar hasta {DASHBOARD_KPI_MAX}. La selección es de tu startup: la ven todos los miembros del equipo.
+            Puedes mostrar hasta {DASHBOARD_KPI_MAX}. La selección es de tu startup: la ven todos los miembros del equipo.
           </DialogDescription>
         </DialogHeader>
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar métrica" aria-label="Buscar métrica" />

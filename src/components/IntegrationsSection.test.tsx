@@ -44,7 +44,7 @@ describe("IntegrationsSection", () => {
     renderIt();
     expect(await screen.findByText("Google Sheets")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Conectar una planilla/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Gestiona tus hojas conectadas en Fuentes/ })).not.toBeInTheDocument();
   });
 
   it("sin plan premium muestra el aviso en lugar de conectar", async () => {
@@ -72,7 +72,7 @@ describe("IntegrationsSection", () => {
       json: async () => ({ accounts: [{ account_id: "a1", google_account_email: "a@x.com", reconnect_required: false }], source_enabled: true }),
     });
     renderIt();
-    expect(await screen.findByRole("button", { name: /Gestioná tus hojas conectadas en Fuentes/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Gestiona tus hojas conectadas en Fuentes/ })).toBeInTheDocument();
   });
 
   it("si falla la lectura de cuentas de Google lo dice con voseo y permite reintentar", async () => {

@@ -228,7 +228,7 @@ export function AiGlobalCard() {
           </p>
           {!data.effective && <p className="text-xs text-muted-foreground">Puedes cargar los valores, pero la IA todavía no los lee: no corta ningún consumo.</p>}
           <p className="text-sm text-foreground">
-            Tope mensual: {data.monthly_cap_usd_cents == null ? "sin cargar" : formatUsdFromCents(data.monthly_cap_usd_cents)}. Costo por crédito:{" "}
+            Tope mensual: {data.monthly_cap_usd_cents == null ? "sin cargar" : formatUsdFromCents(data.monthly_cap_usd_cents)}. Costo por consulta:{" "}
             {data.usd_per_credit_micro == null ? "sin cargar" : formatUsdFromMicro(data.usd_per_credit_micro)}.
           </p>
         </div>
@@ -237,7 +237,7 @@ export function AiGlobalCard() {
         <ReasonDialog
           idPrefix="ai-global"
           title="Tope global de IA"
-          description="Para encenderlo hay que cargar el tope mensual y el costo por crédito. El cambio queda registrado con tu motivo."
+          description="Para encenderlo hay que cargar el tope mensual y el costo por consulta. El cambio queda registrado con tu motivo."
           submitLabel="Guardar"
           onClose={() => setEditing(false)}
           onSubmit={async (reason) => {
@@ -264,7 +264,7 @@ export function AiGlobalCard() {
             <Input id="ai-global-cap" type="text" inputMode="decimal" value={form.cap} onChange={(e) => setForm((f) => ({ ...f, cap: e.target.value }))} className="h-11" />
           </FormField>
           <FormField
-            label="Costo por crédito (dólares)"
+            label="Costo por consulta (dólares)"
             htmlFor="ai-global-cost"
             helpText={
               costUnits !== null && !Number.isNaN(costUnits)

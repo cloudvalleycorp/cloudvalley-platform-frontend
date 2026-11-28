@@ -156,6 +156,6 @@ describe("InvestorCompany: ficha (F.1, D96)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) })));
     renderAt("/companies/c1");
     expect(await screen.findByText(/Tu fondo no tiene una conexión activa con esta startup/)).toBeInTheDocument();
-    expect(screen.getByText(/revisá el estado en Conexiones/)).toBeInTheDocument();
+    expect(screen.getByText(/revisa el estado en Conexiones/)).toBeInTheDocument();
   });
 });

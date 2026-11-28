@@ -109,8 +109,8 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
     <Dialog open={!!file} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Ajustá tu {shape === "circle" ? "foto" : "logo"}</DialogTitle>
-          <DialogDescription>Arrastrá para reencuadrar y usá el slider para acercar o alejar.</DialogDescription>
+          <DialogTitle>Ajusta tu {shape === "circle" ? "foto" : "logo"}</DialogTitle>
+          <DialogDescription>Arrastra para reencuadrar y usa el slider para acercar o alejar.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-4">
           <div

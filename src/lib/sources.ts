@@ -65,7 +65,7 @@ export type TargetState =
   | "manual";
 
 // Perder el acceso a Google se reconoce por el código que manda el backend y, si todavía no lo manda, por su mensaje real.
-const LOST_ACCESS = /perdió acceso|volvé a conectar tu cuenta de Google|acceso a Google|reconect/i;
+const LOST_ACCESS = /perdió acceso|vuelve a conectar tu cuenta de Google|acceso a Google|reconect/i;
 
 export function lostGoogleAccess(t: SyncTarget): boolean {
   return t.pause_code === "reconnect_required" || LOST_ACCESS.test(t.last_sync_error ?? "");
@@ -102,12 +102,12 @@ export const QUIET_STATES: readonly TargetState[] = ["scheduled", "manual"];
 
 // Cómo se mantiene una planilla de Google, en palabras.
 export function googleKindLine(t: Pick<SyncTarget, "sync_frequency">): string {
-  return t.sync_frequency === "manual" ? "Se actualiza cuando vos lo pidas" : "Se actualiza sola";
+  return t.sync_frequency === "manual" ? "Se actualiza cuando tú lo pidas" : "Se actualiza sola";
 }
 
 export const STATE_PILL: Record<TargetState, { label: string; tone: "ok" | "warn" | "bad" | "neutral" }> = {
   needs_review: { label: "Necesita tu revisión", tone: "warn" },
-  reconnect: { label: "Reconectá tu cuenta de Google", tone: "bad" },
+  reconnect: { label: "Reconecta tu cuenta de Google", tone: "bad" },
   reanalyze: { label: "Falta un paso", tone: "warn" },
   paused: { label: "En pausa", tone: "neutral" },
   error: { label: "No pudimos actualizarla", tone: "bad" },
@@ -128,7 +128,7 @@ export function lastResultLine(t: SyncTarget, now?: number): string {
 }
 
 export function scheduleLine(t: SyncTarget, now?: Date): string {
-  if (t.sync_frequency === "manual") return "Se actualiza cuando vos lo pidas.";
+  if (t.sync_frequency === "manual") return "Se actualiza cuando tú lo pidas.";
   const next = nextRunLabel(t.next_sync_at, now);
   const base = `Se actualiza ${frequencyLabel(t.sync_frequency as SyncFrequency).toLowerCase()}`;
   return next ? `${base}. Próxima: ${next}.` : `${base}.`;

@@ -31,13 +31,13 @@ export class CompanySettingsError extends Error {
   }
 }
 
-const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo.";
+const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.";
 
 function invalidMessage(field?: string): string {
   if (field === "number_format") return "El formato de números no es válido.";
   if (field === "timezone") return "El huso horario no es válido.";
   if (field === "base_currency") return "La moneda base no es válida.";
-  return "Algún valor de la configuración no es válido. Revisalo y probá de nuevo.";
+  return "Algún valor de la configuración no es válido. Revísalo y prueba de nuevo.";
 }
 
 async function request(url: string, init: RequestInit, forbiddenMessage: string, fallback: string): Promise<CompanySettings> {
@@ -49,7 +49,7 @@ async function request(url: string, init: RequestInit, forbiddenMessage: string,
   }
   if (res.status === 401) {
     redirectToLogin();
-    throw new CompanySettingsError("Tu sesión terminó. Iniciá sesión de nuevo.", 401);
+    throw new CompanySettingsError("Tu sesión terminó. Inicia sesión de nuevo.", 401);
   }
   if (res.status === 403) throw new CompanySettingsError(forbiddenMessage, 403);
   if (res.status === 400) {
@@ -77,8 +77,8 @@ export function getCompanySettings(companyId: string): Promise<CompanySettings> 
   return request(
     `${GET_COMPANY_SETTINGS_URL}?company_id=${encodeURIComponent(companyId)}`,
     {},
-    "No tenés permiso para ver la configuración de esta startup.",
-    "No pudimos cargar la configuración. Probá de nuevo en un momento.",
+    "No tienes permiso para ver la configuración de esta startup.",
+    "No pudimos cargar la configuración. Prueba de nuevo en un momento.",
   );
 }
 
@@ -94,6 +94,6 @@ export function saveCompanySettings(
       body: JSON.stringify({ company_id: companyId, ...patch }),
     },
     "Solo el dueño de la startup puede cambiar esta configuración.",
-    "No pudimos guardar la configuración. Probá de nuevo en un momento.",
+    "No pudimos guardar la configuración. Prueba de nuevo en un momento.",
   );
 }

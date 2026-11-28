@@ -50,7 +50,7 @@ export function AdminFundsPlansBlock() {
     <SectionCard
       padding="sm"
       title="Fondos y seats"
-      description="Tope de startups conectadas, vigencia y cupo de seats de cada fondo. Los cambios piden motivo y quedan registrados."
+      description="Tope de startups conectadas, vigencia y seats disponibles de cada fondo. Los cambios piden motivo y quedan registrados."
     >
       {query.isLoading ? (
         <LoadingCard lines={4} />
@@ -163,7 +163,7 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
     <ReasonDialog
       idPrefix="revoke-seat"
       title={`Revocar un seat de ${fund.name}`}
-      description="El seat se cierra aunque no haya terminado el período mínimo. El cupo del fondo se libera y la startup pierde el Premium que daba. Queda registrado con tu motivo."
+      description="El seat se cierra aunque no haya terminado el período mínimo. El seat vuelve a estar disponible para el fondo y la startup pierde el Premium que daba. Queda registrado con tu motivo."
       submitLabel="Revocar seat"
       submitVariant="destructive"
       onClose={onClose}

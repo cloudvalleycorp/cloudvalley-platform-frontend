@@ -15,7 +15,7 @@ export function PrivacyToggle({
   isPublic,
   onChange,
   publicLabel = "Visible para tu organización",
-  privateLabel = "Privado · solo vos",
+  privateLabel = "Privado · solo tú",
   size = 14,
   className,
 }: Props) {

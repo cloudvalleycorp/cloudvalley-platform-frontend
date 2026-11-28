@@ -162,7 +162,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
               {tasksStatus === 403
                 ? "No tienes permiso para ver las tareas."
                 : tasksStatus === 401
-                  ? "Tu sesión terminó. Iniciá sesión de nuevo para buscar tareas."
+                  ? "Tu sesión terminó. Inicia sesión de nuevo para buscar tareas."
                   : "No pudimos cargar las tareas."}
             </span>
             {tasksStatus !== 401 && tasksStatus !== 403 && (

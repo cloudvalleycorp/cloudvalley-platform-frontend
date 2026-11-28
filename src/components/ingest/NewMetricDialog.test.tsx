@@ -8,7 +8,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const duplicateBody = {
   error: "duplicate_metric",
-  message: "Ya existe una métrica que representa lo mismo: 'CAC'. Usala, o confirmá que querés crear una nueva igual.",
+  message: "Ya existe una métrica que representa lo mismo: 'CAC'. Úsala, o confirma que quieres crear una nueva igual.",
   existing_metric_id: "cac",
   existing_name: "CAC",
   pending_confirmation: true,
@@ -31,8 +31,8 @@ describe("createInputMetric: métrica duplicada", () => {
   });
 
   it("un código sin frase no se muestra como mensaje", () => {
-    expect(backendMessage({ error: "internal_error" }, "No pudimos. Probá de nuevo.")).toBe("No pudimos. Probá de nuevo.");
-    expect(backendMessage({ error: "x", message: "Probá en un minuto." }, "otro")).toBe("Probá en un minuto.");
+    expect(backendMessage({ error: "internal_error" }, "No pudimos. Prueba de nuevo.")).toBe("No pudimos. Prueba de nuevo.");
+    expect(backendMessage({ error: "x", message: "Prueba en un minuto." }, "otro")).toBe("Prueba en un minuto.");
   });
 });
 
@@ -44,7 +44,7 @@ describe("NewMetricDialog: ya existe una parecida", () => {
     const onOpenChange = vi.fn();
     render(<NewMetricDialog open defaultName="Costo de adquisición" onOpenChange={onOpenChange} onCreate={dup} canUseExisting={() => true} onUseExisting={onUseExisting} />);
     fireEvent.click(screen.getByRole("button", { name: "Crear métrica" }));
-    await screen.findByText(/Ya tenés una métrica parecida: CAC/);
+    await screen.findByText(/Ya tienes una métrica parecida: CAC/);
     fireEvent.click(screen.getByRole("button", { name: "Usar CAC" }));
     expect(onUseExisting).toHaveBeenCalledWith("cac");
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -54,7 +54,7 @@ describe("NewMetricDialog: ya existe una parecida", () => {
     const onCreate = vi.fn().mockRejectedValueOnce(new CreateMetricError(409, duplicateBody.message, { metricId: "cac", name: "CAC" })).mockResolvedValueOnce(undefined);
     render(<NewMetricDialog open defaultName="Costo" onOpenChange={vi.fn()} onCreate={onCreate} canUseExisting={() => false} onUseExisting={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Crear métrica" }));
-    await screen.findByText(/Ya tenés una métrica parecida/);
+    await screen.findByText(/Ya tienes una métrica parecida/);
     expect(screen.queryByRole("button", { name: "Usar CAC" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Crear igual" }));
     await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(2));

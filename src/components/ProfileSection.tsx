@@ -54,7 +54,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
     const next = fullName.trim();
     if (!next) return;
     if (!user_id) {
-      toast.error("Todavía no se cargó tu cuenta. Esperá un segundo y volvé a intentar.");
+      toast.error("Todavía no se cargó tu cuenta. Espera un segundo y vuelve a intentar.");
       return;
     }
     setSavingProfile(true);
@@ -104,7 +104,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
     const next = newEmail.trim();
     if (!next) return;
     if (!EMAIL_REGEX.test(next)) {
-      setEmailError("Ingresá un email válido");
+      setEmailError("Ingresa un correo válido");
       return;
     }
     setEmailError(null);
@@ -140,7 +140,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
       setEmailModalOpen(false);
       setNewEmail("");
       toast.success(
-        "Te enviamos un enlace de confirmación a tu nuevo email. Hacé click ahí para completar el cambio.",
+        "Te enviamos un enlace de confirmación a tu nuevo correo. Haz clic ahí para completar el cambio.",
         { duration: 8000 }
       );
     } finally {
@@ -206,7 +206,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           </Button>
 
           <div className="space-y-2 pt-1 border-t border-border">
-            <Label className="text-xs pt-4 block">Email</Label>
+            <Label className="text-xs pt-4 block">Correo</Label>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex-1 min-w-[200px] h-9 px-3 flex items-center rounded-md border border-border bg-muted text-sm text-foreground">
                 {email ?? "Sin dato"}
@@ -221,7 +221,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
                 }}
               >
                 <Mail size={12} className="mr-1.5" />
-                Cambiar email
+                Cambiar correo
               </Button>
             </div>
           </div>
@@ -231,13 +231,13 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
       <FormDialog
         open={emailModalOpen}
         onOpenChange={setEmailModalOpen}
-        title="Cambiar email"
-        description="Te vamos a enviar un enlace de confirmación al nuevo email. Tu email actual se mantiene hasta que confirmes desde ahí."
+        title="Cambiar correo"
+        description="Te vamos a enviar un enlace de confirmación al nuevo correo. Tu correo actual se mantiene hasta que confirmes desde ahí."
         onSubmit={submitEmailChange}
         submitLabel={sendingEmail ? "Enviando…" : "Enviar enlace"}
         busy={sendingEmail || !EMAIL_REGEX.test(newEmail.trim())}
       >
-        <Label className="text-xs">Nuevo email</Label>
+        <Label className="text-xs">Nuevo correo</Label>
         <Input
           type="email"
           value={newEmail}

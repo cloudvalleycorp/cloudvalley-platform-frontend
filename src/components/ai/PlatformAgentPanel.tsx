@@ -348,7 +348,7 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
     default:
       return (
         <>
-          Ej: "¿por qué bajó el churn en marzo?", "creá una métrica de churn mensual sobre clientes activos" o "hacé
+          Ej: "¿por qué bajó el churn en marzo?", "crea una métrica de churn mensual sobre clientes activos" o "haz
           el reporte del mes".
         </>
       );
@@ -1023,7 +1023,7 @@ export function PlatformAgentPanel({
                       key={`n-${index}`}
                       className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1"
                     >
-                      <p className="text-xs font-medium text-primary-dark mb-1">Revisá la propuesta antes de guardar</p>
+                      <p className="text-xs font-medium text-primary-dark mb-1">Revisa la propuesta antes de guardar</p>
                       <p className="text-xs text-muted-foreground">
                         Sección: {fields.section_title?.trim() || `${fields.section_index + 1}`}
                       </p>
@@ -1046,7 +1046,7 @@ export function PlatformAgentPanel({
                       key={`p-${index}`}
                       className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1"
                     >
-                      <p className="text-xs font-medium text-primary-dark mb-1">Propuesta, revisá antes de confirmar</p>
+                      <p className="text-xs font-medium text-primary-dark mb-1">Propuesta, revisa antes de confirmar</p>
                       {proposedQuery && (
                         <div className="pb-1.5 mb-1 border-b border-border/60">
                           <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-0.5">Consulta</p>
@@ -1089,7 +1089,7 @@ export function PlatformAgentPanel({
                     >
                       <p className="text-xs text-foreground">
                         Esto creó un reporte nuevo en vez de agregarlo al que tenías abierto: el asistente todavía
-                        no puede editar un reporte existente. Puede que sea un duplicado, revisalo antes de
+                        no puede editar un reporte existente. Puede que sea un duplicado, revísalo antes de
                         compartirlo. Para agregar una métrica a este reporte usa el selector "Agregar métrica a esta
                         sección" más abajo.
                       </p>

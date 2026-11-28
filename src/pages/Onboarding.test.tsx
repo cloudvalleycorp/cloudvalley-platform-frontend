@@ -85,7 +85,7 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
     fetchMock.mockImplementation(async (url: string) => (String(url).includes("get-session") ? new Response("{}", { status: 401 }) : new Response("{}", { status: 200 })));
     renderAt("/onboarding?code=abc123");
     expect(await screen.findByText("Te estás uniendo a una organización existente")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Tu correo"), { target: { value: "a@b.co" } });
     fireEvent.click(screen.getByRole("button", { name: "Recibir enlace" }));
     expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([url]) => String(url).includes("accept-invite"));
@@ -127,7 +127,7 @@ describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo
   it("accept_invite_required: widget de entrada con acción accept_invite; el token viaja como turnstile_token", async () => {
     server(CONFIG_ON, () => json(200, {}));
     renderAt("/onboarding?code=abc123");
-    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
     const w = await lastWidget();
     expect(w.sitekey).toBe("0x4site");
     expect(w.action).toBe("accept_invite");
@@ -142,7 +142,7 @@ describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo
   it("con el interruptor apagado (solo login_required) no hay widget y el envío no lleva token", async () => {
     server({ login_required: true, accept_invite_required: false, site_key: "0x4site" }, () => json(200, {}));
     renderAt("/onboarding?code=abc123");
-    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
     fireEvent.click(btn());
     expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
     expect(ts.opts).toHaveLength(0);
@@ -152,7 +152,7 @@ describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo
   it("captcha_failed: no dice 'Revisa tu correo', avisa y pide un widget nuevo", async () => {
     server(CONFIG_ON, () => json(400, { code: "captcha_failed" }));
     renderAt("/onboarding?code=abc123");
-    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
     const w = await lastWidget();
     act(() => w.callback("tok-malo"));
     await waitFor(() => expect(btn()).toBeEnabled());
@@ -166,7 +166,7 @@ describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo
   it("503 verification_unavailable: mensaje claro y el formulario sigue disponible", async () => {
     server(CONFIG_ON, () => json(503, { code: "verification_unavailable" }));
     renderAt("/onboarding?code=abc123");
-    fireEvent.change(await screen.findByLabelText("Tu email"), { target: { value: "a@b.co" } });
+    fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
     const w = await lastWidget();
     act(() => w.callback("tok"));
     await waitFor(() => expect(btn()).toBeEnabled());

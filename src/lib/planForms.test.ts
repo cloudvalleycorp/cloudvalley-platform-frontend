@@ -90,7 +90,7 @@ describe("plan del fondo: el tope vacío no es 0", () => {
     const p = buildFundPlanPayload("f1", { cap: "4", plan: "premium", seatQuota: "2", validUntil: "2027-01-01", reason: "motivo largo ok" }, null);
     expect(Object.keys(p).sort()).toEqual(["action", "connection_cap", "fund_id", "plan_valid_until", "reason", "seat_quota"]);
   });
-  it("el cupo de seats vacío no se manda; 0 sí; fuera de 0 a 1000 no valida", () => {
+  it("el seats disponibles vacío no se manda; 0 sí; fuera de 0 a 1000 no valida", () => {
     const orig = { cap: 5, until: null, seatQuota: 3 };
     expect(buildFundPlanPayload("f1", { cap: "", seatQuota: "", validUntil: "", reason: "motivo largo ok" }, orig)).not.toHaveProperty("seat_quota");
     expect(buildFundPlanPayload("f1", { cap: "", seatQuota: "0", validUntil: "", reason: "motivo largo ok" }, orig)).toMatchObject({ seat_quota: 0 });

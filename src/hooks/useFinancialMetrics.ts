@@ -292,7 +292,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           toast.error(CURRENCY_REQUIRED_MESSAGE);
           return false;
         }
-        toast.error(data?.error || "No pudimos guardar los datos. Revisá lo que cargaste y probá de nuevo.");
+        toast.error(data?.error || "No pudimos guardar los datos. Revisa lo que cargaste y prueba de nuevo.");
         return false;
       }
       if (await handleMembershipError(res)) return false;
@@ -304,7 +304,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       reloadLogs();
       return true;
     } catch {
-      toast.error("No pudimos guardar los datos. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos guardar los datos. Revisa tu conexión y prueba de nuevo.");
       return false;
     }
   };
@@ -315,7 +315,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
    * de devolver (la fila no dice "Guardado" hasta que el valor se ve); si la recarga falla lo informa en `refreshFailed`.
    */
   const submitText = async (periodStr: string, inputKey: string, text: string | number, currency: string | null): Promise<SubmitTextOutcome> => {
-    if (!companyId) return { status: "error", message: "No encontramos tu startup. Volvé a iniciar sesión." };
+    if (!companyId) return { status: "error", message: "No encontramos tu startup. Vuelve a iniciar sesión." };
     const outcome = await submitRecordText({ companyId, period: periodStr, inputKey, text, currency });
     if (outcome.status === "forbidden" && outcome.code === MANUAL_FORM_DISABLED_CODE) setNotEnabled(true);
     if (outcome.status === "saved") {
@@ -362,7 +362,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           ? NOT_YOURS_MESSAGE
           : err instanceof Error
             ? err.message
-            : "No pudimos corregir el valor. Probá de nuevo.";
+            : "No pudimos corregir el valor. Prueba de nuevo.";
       if (opts.onError) opts.onError(message);
       else toast.error(message);
       return false;
@@ -388,7 +388,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       for (const n of res.notes ?? []) toast.message(n.message);
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No pudimos eliminar el valor. Probá de nuevo.");
+      toast.error(err instanceof Error ? err.message : "No pudimos eliminar el valor. Prueba de nuevo.");
       return false;
     }
   };

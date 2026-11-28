@@ -61,7 +61,7 @@ export function AiCreditsPlansCard() {
           </ul>
           <div className="border-t border-border py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">Cupo de IA de startups cubiertas por un fondo</p>
+              <p className="text-sm font-medium text-foreground">Tope de consultas de IA de startups cubiertas por un fondo</p>
               <p className="text-sm text-muted-foreground">{query.data.premium?.ai_credits_monthly_fund_covered == null ? "Sin cargar" : creditsText(query.data.premium.ai_credits_monthly_fund_covered)}</p>
               <p className="text-xs text-muted-foreground mt-0.5">Lo usa el Premium incluido de las startups que entran por invitación de un fondo. Tiene que ser menor que el tope del plan Premium.</p>
             </div>
@@ -69,7 +69,7 @@ export function AiCreditsPlansCard() {
               size="sm"
               variant="outline"
               onClick={() => setEditingCovered(true)}
-              aria-label={`${query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"} el cupo de IA de startups cubiertas`}
+              aria-label={`${query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"} el tope de consultas de IA de startups cubiertas`}
             >
               <Pencil size={14} aria-hidden="true" /> {query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"}
             </Button>
@@ -102,7 +102,7 @@ export function AiCreditsPlansCard() {
           onSaved={async () => {
             setEditingCovered(false);
             await queryClient.invalidateQueries({ queryKey: ["admin-plan-definitions"] });
-            toast.success("Cupo de IA de startups cubiertas guardado.");
+            toast.success("Tope de consultas de IA de startups cubiertas guardado.");
           }}
         />
       )}
@@ -110,7 +110,7 @@ export function AiCreditsPlansCard() {
   );
 }
 
-const COVERED_REQUIRED_TEXT = "No puedes vaciar este cupo mientras haya fondos Premium con invitaciones activas o startups cubiertas.";
+const COVERED_REQUIRED_TEXT = "No puedes vaciar este tope mientras haya fondos Premium con invitaciones activas o startups cubiertas.";
 
 function PlanCreditsDialog({ plan, current, covered = false, onClose, onSaved }: { plan: PlanTier; current: number | null; covered?: boolean; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const [credits, setCredits] = useState(current === null ? "" : String(current));
@@ -146,8 +146,8 @@ function PlanCreditsDialog({ plan, current, covered = false, onClose, onSaved }:
     <FormDialog
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={covered ? "Cupo de IA de startups cubiertas por un fondo" : `Tope mensual de IA del plan ${PLAN_LABELS[plan]}`}
-      description={covered ? "Es el cupo mensual de las startups que usan el Premium incluido de un fondo. Queda registrado con el motivo." : "El cambio vale para todas las startups de este plan desde la próxima consulta y queda registrado con el motivo."}
+      title={covered ? "Tope de consultas de IA de startups cubiertas por un fondo" : `Tope mensual de IA del plan ${PLAN_LABELS[plan]}`}
+      description={covered ? "Es el tope mensual de consultas de las startups que usan el Premium incluido de un fondo. Queda registrado con el motivo." : "El cambio vale para todas las startups de este plan desde la próxima consulta y queda registrado con el motivo."}
       onSubmit={() => void submit()}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}

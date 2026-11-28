@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const type = (v: string) => fireEvent.change(screen.getByLabelText("Email"), { target: { value: v } });
+const type = (v: string) => fireEvent.change(screen.getByLabelText("Correo"), { target: { value: v } });
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Enviar enlace de acceso" }));
 
 describe("Login: formato de email (A-12)", () => {
@@ -25,8 +25,8 @@ describe("Login: formato de email (A-12)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type(v);
     submit();
-    expect(screen.getByRole("alert")).toHaveTextContent("Revisa el email: tiene que ser algo como nombre@empresa.com.");
-    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent("Revisa el correo: tiene que ser algo como nombre@empresa.com.");
+    expect(screen.getByLabelText("Correo")).toHaveAttribute("aria-invalid", "true");
     expect(posts()).toHaveLength(0);
   });
 
@@ -36,7 +36,7 @@ describe("Login: formato de email (A-12)", () => {
     submit();
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(String((posts()[0][1] as RequestInit).body))).toEqual({ email: "ana@empresa.com" });
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
   });
 
   it("al corregir el valor desaparece el aviso", () => {
@@ -93,7 +93,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type("ana@empresa.com");
     submit();
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
     expect(ts.opts).toHaveLength(0);
     expect(screen.queryByTestId("turnstile-widget")).toBeNull();
     expect(sentBodies()).toEqual([{ email: "ana@empresa.com" }]);
@@ -104,7 +104,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type("ana@empresa.com");
     submit();
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
     expect(ts.opts).toHaveLength(0);
   });
 
@@ -119,7 +119,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     act(() => w.callback("tok-1"));
     await waitFor(() => expect(sendButton()).toBeEnabled());
     submit();
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
     expect(sentBodies()).toEqual([{ email: "ana@empresa.com", turnstile_token: "tok-1" }]);
   });
 
@@ -128,7 +128,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type("ana@empresa.com");
     submit();
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
     expect(ts.opts).toHaveLength(0);
   });
 
@@ -142,7 +142,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     submit();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar que eres una persona. Vuelve a intentarlo."));
     await lastWidget(2);
-    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+    expect(screen.queryByText(/Si tu correo está habilitado/)).toBeNull();
     expect(sendButton()).toBeDisabled();
   });
 
@@ -159,7 +159,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     const w = await lastWidget();
     expect(w.action).toBe("login");
     expect(screen.getByRole("alert")).toHaveTextContent("Confirma que eres una persona para continuar.");
-    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+    expect(screen.queryByText(/Si tu correo está habilitado/)).toBeNull();
   });
 
   it("caída de Cloudflare (503 verification_unavailable): mensaje claro y sin enlace enviado", async () => {
@@ -171,7 +171,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     await waitFor(() => expect(sendButton()).toBeEnabled());
     submit();
     expect(await screen.findByText("No pudimos verificar que eres una persona. Prueba de nuevo en unos minutos")).toBeInTheDocument();
-    expect(screen.queryByText(/Si tu email está habilitado/)).toBeNull();
+    expect(screen.queryByText(/Si tu correo está habilitado/)).toBeNull();
   });
 
   it("si el widget no carga muestra el fallo y permite reintentar", async () => {
@@ -190,7 +190,7 @@ describe("Login: Turnstile solo cuando el servidor lo exige (D117)", () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type("ana@empresa.com");
     submit();
-    expect(await screen.findByText(/Si tu email está habilitado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si tu correo está habilitado/)).toBeInTheDocument();
     expect(ts.opts).toHaveLength(0);
   });
 });

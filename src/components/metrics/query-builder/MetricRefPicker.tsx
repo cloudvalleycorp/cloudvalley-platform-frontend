@@ -19,7 +19,7 @@ export function MetricRefPicker({ value, onChange, metricOptions }: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="h-8 flex-1 min-w-0 justify-between font-normal text-xs">
-          <span className="truncate">{selected ? selected.name : "Elegí una métrica…"}</span>
+          <span className="truncate">{selected ? selected.name : "Elige una métrica…"}</span>
           <ChevronsUpDown size={12} className="opacity-50 shrink-0" aria-hidden="true" />
         </Button>
       </PopoverTrigger>

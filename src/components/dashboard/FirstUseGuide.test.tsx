@@ -57,9 +57,9 @@ const step = (name: RegExp) => screen.getByRole("listitem", { name });
 describe("FirstUseGuide", () => {
   it("startup nueva: los tres pasos pendientes y sin fondo conectado el tercero lleva a Conexiones", async () => {
     renderGuide();
-    expect(await screen.findByRole("link", { name: "Cargá tus primeras métricas" })).toHaveAttribute("href", "/metrics?tab=explorer");
-    expect(screen.getByRole("link", { name: "Armá tu primer reporte" })).toHaveAttribute("href", "/reporting");
-    expect(screen.getByRole("link", { name: "Conectá tu fondo" })).toHaveAttribute("href", "/conexiones");
+    expect(await screen.findByRole("link", { name: "Carga tus primeras métricas" })).toHaveAttribute("href", "/metrics?tab=explorer");
+    expect(screen.getByRole("link", { name: "Arma tu primer reporte" })).toHaveAttribute("href", "/reporting");
+    expect(screen.getByRole("link", { name: "Conecta tu fondo" })).toHaveAttribute("href", "/conexiones");
     expect(screen.getAllByText("Pendiente")).toHaveLength(3);
     expect(screen.queryByText("Hecho")).not.toBeInTheDocument();
   });
@@ -67,17 +67,17 @@ describe("FirstUseGuide", () => {
   it("marca hecho solo el paso con dato real", async () => {
     responses["list-records"] = { body: withValue };
     renderGuide();
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
-    expect(step(/Cargá tus primeras métricas/)).toHaveTextContent("Hecho");
-    expect(step(/Armá tu primer reporte/)).toHaveTextContent("Pendiente");
-    expect(step(/Conectá tu fondo/)).toHaveTextContent("Pendiente");
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
+    expect(step(/Carga tus primeras métricas/)).toHaveTextContent("Hecho");
+    expect(step(/Arma tu primer reporte/)).toHaveTextContent("Pendiente");
+    expect(step(/Conecta tu fondo/)).toHaveTextContent("Pendiente");
   });
 
   it("un valor nulo o una lista vacía de reportes no cuentan como hecho", async () => {
     renderGuide();
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
-    expect(step(/Cargá tus primeras métricas/)).toHaveTextContent("Pendiente");
-    expect(step(/Armá tu primer reporte/)).toHaveTextContent("Pendiente");
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
+    expect(step(/Carga tus primeras métricas/)).toHaveTextContent("Pendiente");
+    expect(step(/Arma tu primer reporte/)).toHaveTextContent("Pendiente");
   });
 
   it("con fondo conectado y sin compartir, el tercer paso lleva a Reporting", async () => {
@@ -85,14 +85,14 @@ describe("FirstUseGuide", () => {
     responses["list-financial-reports"] = { body: { reports: [{ report_id: "r1", name: "Q3" }] } };
     responses["list-connections"] = { body: { connections: [{ status: "connected" }] } };
     renderGuide();
-    expect(await screen.findByRole("link", { name: "Compartilo con tu fondo" })).toHaveAttribute("href", "/reporting");
-    expect(step(/Armá tu primer reporte/)).toHaveTextContent("Hecho");
+    expect(await screen.findByRole("link", { name: "Compártelo con tu fondo" })).toHaveAttribute("href", "/reporting");
+    expect(step(/Arma tu primer reporte/)).toHaveTextContent("Hecho");
   });
 
   it("una conexión pendiente no cuenta como fondo conectado", async () => {
     responses["list-connections"] = { body: { connections: [{ status: "pending" }] } };
     renderGuide();
-    expect(await screen.findByRole("link", { name: "Conectá tu fondo" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Conecta tu fondo" })).toBeInTheDocument();
   });
 
   it("con los tres pasos hechos no se muestra", async () => {
@@ -106,8 +106,8 @@ describe("FirstUseGuide", () => {
 
   it("un miembro no dueño ve los pasos de cargar y armar, no el de compartir, y no pide shares", async () => {
     renderGuide({ isOwner: false });
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
-    expect(screen.getByRole("link", { name: "Cargá tus primeras métricas" })).toBeInTheDocument();
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
+    expect(screen.getByRole("link", { name: "Carga tus primeras métricas" })).toBeInTheDocument();
     expect(screen.queryByText(/fondo/i)).not.toBeInTheDocument();
     expect(calls).not.toContain("list-financial-report-shares");
     expect(calls).not.toContain("list-connections");
@@ -135,7 +135,7 @@ describe("FirstUseGuide", () => {
     expect(screen.queryByText("Pendiente")).not.toBeInTheDocument();
     responses["list-financial-reports"] = { body: { reports: [] } };
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByRole("link", { name: "Armá tu primer reporte" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Arma tu primer reporte" })).toBeInTheDocument();
   });
 
   it("un fallo de red también es un error, no un paso pendiente", async () => {
@@ -159,9 +159,9 @@ describe("FirstUseGuide", () => {
 
   it("se puede ocultar y la preferencia queda guardada", async () => {
     const { unmount } = renderGuide();
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
     fireEvent.click(screen.getByRole("button", { name: "Ocultar guía" }));
-    expect(screen.queryByRole("link", { name: "Armá tu primer reporte" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Arma tu primer reporte" })).not.toBeInTheDocument();
     unmount();
     calls = [];
     const { container } = renderGuide();
@@ -174,15 +174,15 @@ describe("FirstUseGuide", () => {
       throw new Error("denied");
     });
     renderGuide();
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
     fireEvent.click(screen.getByRole("button", { name: "Ocultar guía" }));
-    expect(screen.queryByRole("link", { name: "Armá tu primer reporte" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Arma tu primer reporte" })).not.toBeInTheDocument();
     spy.mockRestore();
   });
 
   it("sin IA ni promesas de fuentes o planillas", async () => {
     renderGuide();
-    await screen.findByRole("link", { name: "Armá tu primer reporte" });
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
     expect(document.body.textContent).not.toMatch(/\bIA\b|planilla|fuente|inteligencia|asistente/i);
   });
 });

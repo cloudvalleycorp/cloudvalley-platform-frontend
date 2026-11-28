@@ -25,7 +25,7 @@ export function useDeleteStartupTask() {
       toast.success("Tarea cancelada");
       return true;
     } catch {
-      toast.error("No pudimos cancelar la tarea. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos cancelar la tarea. Revisa tu conexión y prueba de nuevo.");
       return false;
     } finally {
       setDeleting(false);

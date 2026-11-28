@@ -86,7 +86,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
           <EmptyState
             icon={FileBarChart}
             title="Ninguna startup de este segmento."
-            description="Elegí otro segmento o volvé a Todos los segmentos."
+            description="Elige otro segmento o vuelve a Todos los segmentos."
           />
         ) : loading ? (
           <LoadingState variant="centered" className="py-16" />

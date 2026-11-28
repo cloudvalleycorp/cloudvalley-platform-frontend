@@ -14,7 +14,7 @@ export const DECIDE_INVITATION_URL = `${API_BASE_URL}/decide-invitation`;
 export const LIST_MY_INVITATIONS_URL = `${API_BASE_URL}/list-my-invitations`;
 // Admin-only, confirmado y desplegado 2026-09-21 (Bloque 3 del plan de
 // Admin) — distinto de create-invite-link: éste es para alguien que YA
-// tiene cuenta pero perdió acceso (dispara un magic link real por email,
+// tiene cuenta pero perdió acceso (dispara un magic link real por correo,
 // no devuelve una URL para copiar). create-invite-link sigue siendo el
 // camino para gente nueva sin cuenta todavía.
 export const RESEND_USER_ACCESS_URL = `${API_BASE_URL}/resend-user-access`;
@@ -182,7 +182,7 @@ export async function isProfileChangedConflict(res: Response): Promise<boolean> 
 }
 // D73: aviso breve para quien invita y para quien recibe la invitación a una startup.
 export const MEMBER_PERMISSIONS_NOTICE =
-  "Como miembro vas a poder cargar valores y armar borradores de reportes. Lo que podés corregir, publicar y enviar al fondo lo define quien administra tu startup.";
+  "Como miembro vas a poder cargar valores y armar borradores de reportes. Lo que puedes corregir, publicar y enviar al fondo lo define quien administra tu startup.";
 
 /**
  * D73: qué podrá hacer quien se una, según los permisos reales del equipo (D70, D72). Cada permiso se nombra solo si está encendido.

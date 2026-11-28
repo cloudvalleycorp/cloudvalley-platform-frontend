@@ -91,7 +91,7 @@ function relativeAgo(iso: string): string {
 // Línea de datos de la fila, con el texto del mockup aprobado. shareCount null
 // = no mostrar nada de compartidos (no es dueño).
 function reportMeta(r: ReportSummary, shareCount: number | null): string {
-  if (!r.period) return "Sin período definido. Fijá un mes para que el reporte no cambie solo.";
+  if (!r.period) return "Sin período definido. Fija un mes para que el reporte no cambie solo.";
   const period = formatReportPeriodLong(r.period);
   const shared = shareCount == null ? null : shareCount > 0 ? `${shareCount} ${shareCount === 1 ? "fondo" : "fondos"}` : null;
   const parts: string[] = [period];
@@ -283,7 +283,7 @@ export default function Reporting() {
         <PageHeader
           size="compact"
           title="Reporting"
-          subtitle="Armá un reporte con las métricas que quieras y compartilo con un fondo puntual."
+          subtitle="Arma un reporte con las métricas que quieras y compártelo con un fondo puntual."
           action={
             is_owner && !reportsError && (
               <Button className="rounded-lg" onClick={() => setCreateOpen(true)} {...readOnly.writeProps}>
@@ -355,7 +355,7 @@ export default function Reporting() {
           <EmptyState
             icon={Search}
             title="Ningún reporte coincide con la búsqueda."
-            description="Probá con otro nombre o cambiá el filtro de estado."
+            description="Prueba con otro nombre o cambia el filtro de estado."
             action={{ label: "Limpiar búsqueda y filtros", onClick: clearFilters }}
           />
         ) : (

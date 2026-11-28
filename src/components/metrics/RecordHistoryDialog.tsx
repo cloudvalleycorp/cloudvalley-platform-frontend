@@ -75,7 +75,7 @@ export function RecordHistoryDialog({
       if (run === runRef.current) setEntries(list);
     } catch (err) {
       if (run !== runRef.current) return;
-      const message = err instanceof Error ? err.message : "No pudimos cargar el historial. Probá de nuevo en un momento.";
+      const message = err instanceof Error ? err.message : "No pudimos cargar el historial. Prueba de nuevo en un momento.";
       if (quiet) setReloadError(message);
       else setLoadError(message);
     }
@@ -109,7 +109,7 @@ export function RecordHistoryDialog({
       setBusy(false);
       setConfirming(false);
       const status = (err as { status?: number | null }).status;
-      setUndoError({ message: err instanceof Error ? err.message : "No pudimos deshacer el cambio. Probá de nuevo.", stale: status === 409 || status === 404 });
+      setUndoError({ message: err instanceof Error ? err.message : "No pudimos deshacer el cambio. Prueba de nuevo.", stale: status === 409 || status === 404 });
       return;
     }
     // El servidor ya confirmó: recién ahora se recarga el valor y se informa el resultado.
@@ -120,7 +120,7 @@ export function RecordHistoryDialog({
     setResult(
       refreshed
         ? `Volviste el ${label} a ${restoreText}.`
-        : "Se deshizo en el servidor, pero no pudimos actualizar la pantalla. Recargá la página para ver el valor.",
+        : "Se deshizo en el servidor, pero no pudimos actualizar la pantalla. Recarga la página para ver el valor.",
     );
     await load(true);
   };
@@ -186,7 +186,7 @@ export function RecordHistoryDialog({
                   Deshacer
                 </Button>
                 {!canUndo && <p className="text-xs text-muted-foreground">{NO_OWNER_REASON}</p>}
-                {notMine && <p className="text-xs text-muted-foreground">Solo podés deshacer tus propias correcciones.</p>}
+                {notMine && <p className="text-xs text-muted-foreground">Solo puedes deshacer tus propias correcciones.</p>}
               </div>
             );
           })()}
@@ -220,7 +220,7 @@ export function RecordHistoryDialog({
         open={confirming}
         onOpenChange={(o) => !busy && setConfirming(o)}
         title={`Deshacer el último cambio de ${label}`}
-        description={`Volvés el ${label} a ${restoreText}.${affectedMetrics && affectedMetrics.length > 0 ? ` Se recalculan ${affectedMetrics.length === 1 ? "la métrica" : "las métricas"} ${affectedMetrics.join(", ")}.` : ""} Los reportes ya compartidos no cambian.`}
+        description={`Vuelves el ${label} a ${restoreText}.${affectedMetrics && affectedMetrics.length > 0 ? ` Se recalculan ${affectedMetrics.length === 1 ? "la métrica" : "las métricas"} ${affectedMetrics.join(", ")}.` : ""} Los reportes ya compartidos no cambian.`}
         confirmLabel="Volver al valor anterior"
         busy={busy}
         onConfirm={() => void confirmUndo()}

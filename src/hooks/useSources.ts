@@ -119,7 +119,7 @@ export function useSources(companyId: string | null, isOwner: boolean) {
         const outcome: ResyncOutcome = {
           kind: "error",
           code: e?.code ?? "unknown",
-          message: e?.message ?? "No pudimos actualizar la planilla. Probá de nuevo en un minuto.",
+          message: e?.message ?? "No pudimos actualizar la planilla. Prueba de nuevo en un minuto.",
           at: Date.now(),
         };
         setOutcomes((p) => ({ ...p, [target.target_id]: outcome }));
@@ -150,7 +150,7 @@ export function useSources(companyId: string | null, isOwner: boolean) {
         return { ok: true };
       } catch (err) {
         const e = err instanceof WorkbookApiError ? err : null;
-        return { ok: false, code: e?.code ?? "unknown", message: e?.message ?? "No pudimos guardar la actualización. Probá de nuevo." };
+        return { ok: false, code: e?.code ?? "unknown", message: e?.message ?? "No pudimos guardar la actualización. Prueba de nuevo." };
       } finally {
         setBusy(req.target_id, false);
       }
@@ -173,17 +173,17 @@ export function useSources(companyId: string | null, isOwner: boolean) {
         });
         if (!res.ok) {
           const err = await parseSheetsError(res);
-          toast.error(err.message ?? "No pudimos actualizar la hoja. Probá de nuevo en un minuto.");
+          toast.error(err.message ?? "No pudimos actualizar la hoja. Prueba de nuevo en un minuto.");
           return null;
         }
         if (await handleMembershipError(res)) return null;
         const data = (await res.json()) as SyncResult;
-        if (data.status === "error") toast.error("No pudimos actualizar la hoja. Revisá que sigas teniendo acceso y probá de nuevo.");
+        if (data.status === "error") toast.error("No pudimos actualizar la hoja. Revisa que sigas teniendo acceso y prueba de nuevo.");
         else toast.success(`Hoja actualizada: ${data.rows_processed} ${data.rows_processed === 1 ? "fila" : "filas"} guardadas.`);
         await refresh();
         return data;
       } catch {
-        toast.error("No pudimos actualizar la hoja. Revisá tu conexión y probá de nuevo.");
+        toast.error("No pudimos actualizar la hoja. Revisa tu conexión y prueba de nuevo.");
         return null;
       } finally {
         setLegacyBusy((p) => ({ ...p, [connectionId]: false }));
@@ -205,14 +205,14 @@ export function useSources(companyId: string | null, isOwner: boolean) {
         if (await handleMembershipError(res)) return false;
         if (!res.ok) {
           const err = await parseSheetsError(res);
-          toast.error(err.message ?? "No pudimos eliminar la hoja. Probá de nuevo.");
+          toast.error(err.message ?? "No pudimos eliminar la hoja. Prueba de nuevo.");
           return false;
         }
         toast.success("Hoja eliminada.");
         await refresh();
         return true;
       } catch {
-        toast.error("No pudimos eliminar la hoja. Revisá tu conexión y probá de nuevo.");
+        toast.error("No pudimos eliminar la hoja. Revisa tu conexión y prueba de nuevo.");
         return false;
       }
     },
@@ -234,16 +234,16 @@ export function useSources(companyId: string | null, isOwner: boolean) {
       if (!res.ok) {
         const err = await parseSheetsError(res);
         if (err.sourceDisabled) await accountsQ.refetch();
-        else toast.error(err.message ?? "No pudimos iniciar la conexión con Google. Probá de nuevo.");
+        else toast.error(err.message ?? "No pudimos iniciar la conexión con Google. Prueba de nuevo.");
         return;
       }
       if (await handleMembershipError(res)) return;
       const data = await res.json();
       const authUrl = safeGoogleAuthUrl(data?.auth_url);
       if (authUrl) window.location.href = authUrl;
-      else toast.error("No pudimos iniciar la conexión con Google. Probá de nuevo.");
+      else toast.error("No pudimos iniciar la conexión con Google. Prueba de nuevo.");
     } catch {
-      toast.error("No pudimos iniciar la conexión con Google. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos iniciar la conexión con Google. Revisa tu conexión y prueba de nuevo.");
     } finally {
       setConnectingGoogle(false);
     }
@@ -261,14 +261,14 @@ export function useSources(companyId: string | null, isOwner: boolean) {
         });
         if (await handleMembershipError(res)) return false;
         if (!res.ok) {
-          toast.error("No pudimos desconectar la cuenta. Probá de nuevo.");
+          toast.error("No pudimos desconectar la cuenta. Prueba de nuevo.");
           return false;
         }
         toast.success("Cuenta desconectada.");
         await refresh();
         return true;
       } catch {
-        toast.error("No pudimos desconectar la cuenta. Revisá tu conexión y probá de nuevo.");
+        toast.error("No pudimos desconectar la cuenta. Revisa tu conexión y prueba de nuevo.");
         return false;
       }
     },

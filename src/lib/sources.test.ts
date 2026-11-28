@@ -49,7 +49,7 @@ describe("targetState", () => {
   });
   it("perder el acceso a Google se reconoce por la cuenta o por el aviso del backend", () => {
     expect(targetState(target(), new Set(["a1"]), "a1")).toBe("reconnect");
-    expect(targetState(target({ status: "paused", last_sync_error: "Perdimos el acceso a Google. Reconectá la cuenta." }), none)).toBe("reconnect");
+    expect(targetState(target({ status: "paused", last_sync_error: "Perdimos el acceso a Google. Reconecta la cuenta." }), none)).toBe("reconnect");
   });
   it("pausada, con error, manual, sin próxima fecha y programada", () => {
     expect(targetState(target({ status: "paused" }), none)).toBe("paused");
@@ -75,7 +75,7 @@ describe("fechas en voseo", () => {
     expect(relativeTime(null, t)).toBe("todavía no");
   });
   it("la línea de programación", () => {
-    expect(scheduleLine(target({ sync_frequency: "manual" }))).toBe("Se actualiza cuando vos lo pidas.");
+    expect(scheduleLine(target({ sync_frequency: "manual" }))).toBe("Se actualiza cuando tú lo pidas.");
     expect(scheduleLine(target({ sync_frequency: "daily", next_sync_at: new Date(2026, 9, 28, 8, 0).toISOString() }), new Date(2026, 9, 27, 12, 0))).toBe("Se actualiza una vez por día. Próxima: mañana 08:00.");
   });
   it("fecha larga", () => {

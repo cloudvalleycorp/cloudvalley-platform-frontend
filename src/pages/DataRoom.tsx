@@ -164,7 +164,7 @@ export default function DataRoom() {
   if (role !== "user") return <WrongRoleScreen area="startup" />;
 
   const openDoc = (doc: DataRoomDocument) => {
-    if (doc.file_url && !openExternalUrl(doc.file_url)) toast.error("No pudimos abrir el documento. Probá de nuevo.");
+    if (doc.file_url && !openExternalUrl(doc.file_url)) toast.error("No pudimos abrir el documento. Prueba de nuevo.");
   };
 
   const confirmDelete = async () => {
@@ -296,7 +296,7 @@ export default function DataRoom() {
               <EmptyState
                 icon={FolderPlus}
                 title="Todavía no creaste ninguna carpeta."
-                description="Creá tu primera carpeta para empezar a organizar y subir documentos. El Data Room ya no usa categorías fijas, vos decidís cómo lo ordenás."
+                description="Crea tu primera carpeta para empezar a organizar y subir documentos. El Data Room ya no usa categorías fijas, tú decides cómo lo ordenas."
                 action={{ label: "Crear carpeta", onClick: () => setCreatingFolder(true) }}
               />
             ) : (
@@ -309,7 +309,7 @@ export default function DataRoom() {
                     bordered={false}
                     icon={FolderOpen}
                     title="Esta carpeta está vacía."
-                    description="Subí un documento o creá una subcarpeta para organizar el contenido."
+                    description="Sube un documento o crea una subcarpeta para organizar el contenido."
                     action={{ label: "Agregar documento", onClick: () => setAddingDocument(true) }}
                   />
                 ) : (
@@ -410,7 +410,7 @@ export default function DataRoom() {
           open={!!movingFolder}
           onOpenChange={(o) => !o && setMovingFolder(null)}
           title={`Mover "${movingFolder.name}"`}
-          description="Elegí la carpeta destino, o la raíz."
+          description="Elige la carpeta destino, o la raíz."
           tree={folders.tree}
           excludeIds={folders.descendantIds(movingFolder.id)}
           allowRoot
@@ -462,7 +462,7 @@ export default function DataRoom() {
         description={
           <>
             Se eliminará la carpeta <strong>{confirmDeleteFolder?.name}</strong>. Solo se puede eliminar si está
-            vacía, movés o borrás su contenido primero.
+            vacía, mueves o borras su contenido primero.
           </>
         }
         confirmLabel="Eliminar carpeta"

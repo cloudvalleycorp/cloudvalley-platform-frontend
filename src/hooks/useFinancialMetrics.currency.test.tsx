@@ -64,7 +64,7 @@ describe("useFinancialMetrics.submitValues y la moneda (D-01)", () => {
     });
     expect(ok).toBe(false);
     expect(submits).toHaveLength(0);
-    expect(toastError).toHaveBeenCalledWith("Elegí la moneda de este valor");
+    expect(toastError).toHaveBeenCalledWith("Elige la moneda de este valor");
   });
 
   it("una metrica que no es dinero se guarda sin moneda", async () => {
@@ -84,7 +84,7 @@ describe("useFinancialMetrics.submitValues y la moneda (D-01)", () => {
     await act(async () => {
       await result.current.submitValues("2026-01", { customers: 40 });
     });
-    expect(toastError).toHaveBeenCalledWith("Elegí la moneda de este valor");
+    expect(toastError).toHaveBeenCalledWith("Elige la moneda de este valor");
     expect(toastError).not.toHaveBeenCalledWith("currency_required");
   });
 });

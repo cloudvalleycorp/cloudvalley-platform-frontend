@@ -339,7 +339,7 @@ export default function AdminUsers() {
 
   const create = () => {
     if (!form.email.trim() || !form.full_name.trim()) {
-      return toast.error("Email y nombre son requeridos");
+      return toast.error("El correo y el nombre son obligatorios");
     }
     if (!isValidEmailFormat(form.email)) {
       setCreateEmailError(EMAIL_FORMAT_MESSAGE);
@@ -403,7 +403,7 @@ export default function AdminUsers() {
         <DataTableToolbar
           search={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Buscar por nombre o email…"
+          searchPlaceholder="Buscar por nombre o correo…"
           filters={
             <Select value={roleFilter} onValueChange={(v: "all" | Role) => setRoleFilter(v)}>
               <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
@@ -455,7 +455,7 @@ export default function AdminUsers() {
                   </span>
                 ),
               },
-              { header: "Email", cell: (u) => <span className="text-muted-foreground">{u.email}</span> },
+              { header: "Correo", cell: (u) => <span className="text-muted-foreground">{u.email}</span> },
               { header: "Rol", cell: (u) => <RoleBadge role={u.role} /> },
               {
                 header: "Startup / Fondo",
@@ -513,7 +513,7 @@ export default function AdminUsers() {
                 title={search || roleFilter !== "all" ? "Ningún usuario coincide con el filtro." : "No hay usuarios todavía."}
                 description={
                   search || roleFilter !== "all"
-                    ? "Prueba con otro nombre, email o rol."
+                    ? "Prueba con otro nombre, correo o rol."
                     : "Cuando se cree un usuario, va a aparecer acá."
                 }
                 action={{ label: "Nuevo usuario", onClick: openCreate }}
@@ -533,7 +533,7 @@ export default function AdminUsers() {
         busy={busy}
       >
         <div>
-          <Label htmlFor="create-user-email" className="text-xs">Email</Label>
+          <Label htmlFor="create-user-email" className="text-xs">Correo</Label>
           <Input
             id="create-user-email"
             type="email"
@@ -645,7 +645,7 @@ export default function AdminUsers() {
         }
       >
         <div>
-          <Label className="text-xs">Email</Label>
+          <Label className="text-xs">Correo</Label>
           <Input
             type="email"
             value={editForm.email}

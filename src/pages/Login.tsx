@@ -122,7 +122,7 @@ export default function Login() {
 
         {invalidInviteCode && (
           <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
-            El código de invitación no es válido o ya no está disponible. Si ya tienes cuenta, entra con tu email. Si no, escríbenos y te ayudamos.
+            El código de invitación no es válido o ya no está disponible. Si ya tienes cuenta, entra con tu correo. Si no, escríbenos y te ayudamos.
           </div>
         )}
 
@@ -135,7 +135,7 @@ export default function Login() {
         {sent ? (
           <div className="space-y-4 animate-fade-in">
             <p className="text-sm text-foreground text-center">
-              Si tu email está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos.
+              Si tu correo está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos.
             </p>
             <p className="text-xs text-muted-foreground text-center">
               Si aún no tienes cuenta o no recibes el enlace, escríbenos a{" "}
@@ -164,7 +164,7 @@ export default function Login() {
                 setEmail(e.target.value);
                 setEmailError(null);
               }}
-              aria-label="Email"
+              aria-label="Correo"
               aria-invalid={emailError ? true : undefined}
               aria-describedby={emailError ? "login-email-error" : undefined}
               required
@@ -190,7 +190,7 @@ export default function Login() {
                 : "Enviar enlace de acceso"}
             </Button>
             <p className="text-xs text-muted-foreground text-center pt-2">
-              Te enviamos un link a tu email. Sin contraseña.
+              Te enviamos un enlace a tu correo. Sin contraseña.
             </p>
             <p className="text-xs text-muted-foreground text-center">
               <a

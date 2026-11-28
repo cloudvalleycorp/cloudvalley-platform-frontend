@@ -12,7 +12,7 @@ export function proposalRef(result: Record<string, unknown> | undefined): Propos
   return { id, expiresAt: typeof exp === "string" && exp ? exp : null };
 }
 
-export const PROPOSAL_UNAVAILABLE_TEXT = "Esa propuesta ya no está disponible. Pedile al Asistente que la prepare de nuevo.";
+export const PROPOSAL_UNAVAILABLE_TEXT = "Esa propuesta ya no está disponible. Pídele al Asistente que la prepare de nuevo.";
 const FORBIDDEN_CONFIRM_TEXT = "Solo el dueño de la startup puede confirmar esto.";
 
 export type AgentFailure = {
@@ -23,7 +23,7 @@ export type AgentFailure = {
 };
 
 export function networkFailure(): AgentFailure {
-  return { status: null, kind: "retry", message: "No pudimos conectarnos. Revisá tu conexión y probá de nuevo." };
+  return { status: null, kind: "retry", message: "No pudimos conectarnos. Revisa tu conexión y prueba de nuevo." };
 }
 
 function retryAfterSeconds(res: Response, body: Record<string, unknown> | null): number | null {
@@ -49,7 +49,7 @@ export async function agentFailureFromResponse(res: Response, ctx: { confirming:
   } catch {
     body = null;
   }
-  // D99: créditos de IA. El código manda sobre el estado; cada rol ve su salida y nunca el tope de otra cuenta.
+  // D99: consultas de IA. El código manda sobre el estado; cada rol ve su salida y nunca el tope de otra cuenta.
   const credit = aiCreditFailureFromBody(body, ctx.audience ?? "owner");
   if (credit) return { status, kind: credit.retryable ? "retry" : "forbidden", message: credit.message };
   if (ctx.confirming && (status === 404 || status === 409 || status === 410)) {
@@ -59,7 +59,7 @@ export async function agentFailureFromResponse(res: Response, ctx: { confirming:
     return {
       status,
       kind: "forbidden",
-      message: ctx.confirming ? FORBIDDEN_CONFIRM_TEXT : "No tenés permiso para hacer esto con el Asistente.",
+      message: ctx.confirming ? FORBIDDEN_CONFIRM_TEXT : "No tienes permiso para hacer esto con el Asistente.",
     };
   }
   const serverText = typeof body?.error === "string" && /\s/.test(body.error.trim()) ? body.error : null;
@@ -69,12 +69,12 @@ export async function agentFailureFromResponse(res: Response, ctx: { confirming:
       status,
       kind: "retry",
       message: wait
-        ? `Llegaste al límite de uso del Asistente. Probá de nuevo ${waitText(wait)}.`
-        : (serverText ?? "Llegaste al límite de uso del Asistente. Probá de nuevo más tarde."),
+        ? `Llegaste al límite de uso del Asistente. Prueba de nuevo ${waitText(wait)}.`
+        : (serverText ?? "Llegaste al límite de uso del Asistente. Prueba de nuevo más tarde."),
     };
   }
   if (status === 502 || status === 503) {
-    return { status, kind: "retry", message: serverText ?? "El Asistente no está disponible en este momento. Probá de nuevo en unos segundos." };
+    return { status, kind: "retry", message: serverText ?? "El Asistente no está disponible en este momento. Prueba de nuevo en unos segundos." };
   }
-  return { status, kind: "retry", message: serverText ?? "No se pudo consultar al Asistente. Probá de nuevo." };
+  return { status, kind: "retry", message: serverText ?? "No se pudo consultar al Asistente. Prueba de nuevo." };
 }

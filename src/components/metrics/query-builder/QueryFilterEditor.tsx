@@ -138,7 +138,7 @@ export function QueryFilterEditor({ filters, onChange, rawFields }: Props) {
       {rangeFieldsInUse.length > 1 && (
         <Alert variant="destructive" className="p-2.5">
           <AlertDescription className="text-xs">
-            Solo se puede usar un filtro de rango/desigualdad (&lt;, ≤, &gt;, ≥, entre) por consulta. Elegí uno solo
+            Solo se puede usar un filtro de rango/desigualdad (&lt;, ≤, &gt;, ≥, entre) por consulta. Elige uno solo
             entre: {rangeFieldsInUse.join(", ")}.
           </AlertDescription>
         </Alert>

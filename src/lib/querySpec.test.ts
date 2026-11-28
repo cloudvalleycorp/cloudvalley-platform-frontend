@@ -3,7 +3,7 @@ import { validateQuery, findRangeConflicts, summarizeQuery, blankAggregationNode
 
 describe("validateQuery", () => {
   it("una query null pide definir la consulta", () => {
-    expect(validateQuery(null)).toEqual([{ path: "raíz", message: "Definí la consulta de la métrica." }]);
+    expect(validateQuery(null)).toEqual([{ path: "raíz", message: "Define la consulta de la métrica." }]);
   });
 
   it("una agregación sum sin field_key es inválida", () => {

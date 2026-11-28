@@ -193,7 +193,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         open={addingRequirement}
         onOpenChange={setAddingRequirement}
         title="Pedir una tarea"
-        description="Elegí a qué startups se la pedís. La ven en su Roadmap con el nombre de tu fondo y les avisamos por email."
+        description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
         onSaved={() => queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] })}
         companies={companies}
       />
@@ -210,7 +210,7 @@ export function PortfolioWithoutRequirements({ companies }: { companies: Portfol
       <EmptyState
         icon={SlidersHorizontal}
         title="Todavía no hay métricas obligatorias definidas."
-        description="Abajo ves las startups conectadas. Definí qué necesitás medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
+        description="Abajo ves las startups conectadas. Define qué necesitas medir de tu portfolio y acá vas a ver el valor y el estado de cada una."
         action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos"), className: "min-h-11" }}
         bordered
       />
@@ -305,7 +305,7 @@ function PortfolioCatalogView({
   };
 
   if (forbidden) {
-    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintentá en unos minutos." />;
+    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintenta en unos minutos." />;
   }
 
   return (
@@ -459,15 +459,15 @@ function PortfolioCompareView({
       <EmptyState
         icon={SlidersHorizontal}
         title="Ninguna métrica obligatoria es numérica todavía."
-        description="Las métricas de tipo texto no se pueden graficar — creá una de tipo dinero, número o porcentaje."
+        description="Las métricas de tipo texto no se pueden graficar: crea una de tipo dinero, número o porcentaje."
       />
     );
   }
   if (rateLimited) {
-    return <EmptyState icon={Building2} title="Esperá un momento." description="Se alcanzó el límite de consultas para tu fondo — reintentá en unos minutos." />;
+    return <EmptyState icon={Building2} title="Espera un momento." description="Se alcanzó el límite de consultas para tu fondo. Vuelve a intentarlo en unos minutos." />;
   }
   if (forbidden) {
-    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintentá en unos minutos." />;
+    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintenta en unos minutos." />;
   }
 
   return (
@@ -518,7 +518,7 @@ function PortfolioCompareView({
         <EmptyState
           icon={SlidersHorizontal}
           title="Deseleccionaste todas las métricas."
-          description="Elegí al menos una arriba para ver la comparación."
+          description="Elige al menos una arriba para ver la comparación."
         />
       ) : searchedCompanies.length === 0 ? (
         <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
@@ -587,7 +587,7 @@ function PortfolioTrendView({
   periods: string[];
 }) {
   if (periods.length < 2) {
-    return <EmptyState icon={SlidersHorizontal} title="No hay suficientes períodos en este rango." description="Elegí un rango más amplio para ver la tendencia." />;
+    return <EmptyState icon={SlidersHorizontal} title="No hay suficientes períodos en este rango." description="Elige un rango más amplio para ver la tendencia." />;
   }
   return (
     <div className="space-y-6">

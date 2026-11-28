@@ -14,8 +14,8 @@ describe("LoadError", () => {
   it("en 403 usa el cierre según quién mira", () => {
     const { rerender } = render(<LoadError what="x" status={403} onRetry={() => {}} />);
     expect(screen.getByRole("alert")).toHaveTextContent("al dueño de la startup");
-    rerender(<LoadError what="x" status={403} forbiddenHint="Pedile acceso a la startup." onRetry={() => {}} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Pedile acceso a la startup.");
+    rerender(<LoadError what="x" status={403} forbiddenHint="Pídele acceso a la startup." onRetry={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Pídele acceso a la startup.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("dueño");
   });
 });

@@ -5,8 +5,8 @@ import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/finan
 export const MAX_REPORT_PDF_HTML_BYTES = 2 * 1024 * 1024;
 
 export const PDF_TOO_HEAVY_MESSAGE =
-  "El PDF quedó demasiado pesado. Quitá una sección o una métrica con mucho historial y probá de nuevo.";
-export const PDF_FAILED_MESSAGE = "No pudimos generar el PDF. Probá de nuevo en un minuto.";
+  "El PDF quedó demasiado pesado. Quita una sección o una métrica con mucho historial y prueba de nuevo.";
+export const PDF_FAILED_MESSAGE = "No pudimos generar el PDF. Prueba de nuevo en un minuto.";
 
 export type ExportReportPdfResult = { ok: true; downloadUrl: string } | { ok: false; message: string };
 

@@ -161,7 +161,7 @@ export function MetricsDataSourcesTab({ companyId, isOwner, connections: allConn
         premium.locked ? null : <EmptyState
           icon={FileSpreadsheet}
           title="Todavía no cargaste ninguna planilla."
-          description="Conectá una hoja de Google o subí un Excel y armamos tus métricas a partir de tus datos."
+          description="Conecta una hoja de Google o sube un Excel y armamos tus métricas a partir de tus datos."
           action={{ label: "Cargar una planilla", onClick: () => navigate("/growth-tracker/sheets") }}
         />
       ) : (

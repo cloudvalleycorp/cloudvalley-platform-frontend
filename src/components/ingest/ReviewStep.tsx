@@ -280,7 +280,7 @@ function YearChoice({ name, value, onChange }: { name: string; value: string; on
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">¿De qué año son estos meses?</legend>
-      <p className="text-xs text-muted-foreground">Tu planilla trae los meses sin año, por ejemplo ene, feb, mar. Indicá el año para cargarlos.</p>
+      <p className="text-xs text-muted-foreground">Tu planilla trae los meses sin año, por ejemplo ene, feb, mar. Indica el año para cargarlos.</p>
       <div className="flex flex-wrap items-center gap-2">
         {[thisYear - 1, thisYear].map((y) => (
           <Button key={y} type="button" variant={value === String(y) ? "default" : "outline"} className="min-h-11" aria-pressed={value === String(y)} onClick={() => onChange(String(y))}>
@@ -303,7 +303,7 @@ function YearChoice({ name, value, onChange }: { name: string; value: string; on
           />
         </label>
       </div>
-      {!valid && <p role="alert" className="text-xs text-destructive-dark">Escribí un año entre 1990 y 2100.</p>}
+      {!valid && <p role="alert" className="text-xs text-destructive-dark">Escribe un año entre 1990 y 2100.</p>}
     </fieldset>
   );
 }
@@ -449,7 +449,7 @@ function SeriesCard({ f, ctx }: { f: SeriesFinding; ctx: ReviewContext }) {
               {m.suggested_metric_id && m.match_basis === "ai" && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {assignable.has(m.suggested_metric_id)
-                    ? `Parece ser ${ctx.nameOf(m.suggested_metric_id)}, según tus métricas. Revisalo y confirmá la fila.`
+                    ? `Parece ser ${ctx.nameOf(m.suggested_metric_id)}, según tus métricas. Revísalo y confirma la fila.`
                     : `Parece ser ${ctx.nameOf(m.suggested_metric_id)}, según tus métricas, pero esa métrica se calcula sola y no recibe valores directos.`}
                 </p>
               )}
@@ -486,10 +486,10 @@ function SeriesCard({ f, ctx }: { f: SeriesFinding; ctx: ReviewContext }) {
         />
       )}
       {needsDecision && !confirmFirst && wantsScale && !answered && (
-        <p className="text-xs text-warning-dark">Elegí la escala del porcentaje para poder seguir.</p>
+        <p className="text-xs text-warning-dark">Elige la escala del porcentaje para poder seguir.</p>
       )}
       {blockedByDuplicates && !confirmFirst && (
-        <p className="text-xs text-warning-dark">Para seguir, tratalo como listado o dejá las filas sin asignar.</p>
+        <p className="text-xs text-warning-dark">Para seguir, trátalo como listado o deja las filas sin asignar.</p>
       )}
       <AnswerBar
         f={f}
@@ -498,10 +498,10 @@ function SeriesCard({ f, ctx }: { f: SeriesFinding; ctx: ReviewContext }) {
         canConfirm={(!wantsScale || !!scale) && !yearMissing && !blockedByDuplicates}
         blockedReason={
           blockedByDuplicates
-            ? "Tratalo como listado o dejá la fila sin asignar para confirmar."
+            ? "Trátalo como listado o deja la fila sin asignar para confirmar."
             : yearMissing
-              ? "Indicá el año de los meses para confirmar."
-              : "Elegí cómo viene el porcentaje para confirmar."
+              ? "Indica el año de los meses para confirmar."
+              : "Elige cómo viene el porcentaje para confirmar."
         }
         onConfirm={() => commit(choices, scale)}
         onSkip={() => ctx.onAnswer(f.finding_id, skipDecision(f))}
@@ -522,7 +522,7 @@ function ScalarCard({ f, ctx }: { f: ScalarFinding; ctx: ReviewContext }) {
   // Un valor listo pasa a exigir respuesta si lo que se carga es un porcentaje: la escala nunca se adivina.
   const required = f.needs_confirmation || wantsScale;
   const ready = !!metricId && isValidPeriod(period) && (!wantsScale || !!scale);
-  const reason = !metricId ? "Elegí en qué métrica se carga." : !isValidPeriod(period) ? "Elegí a qué mes corresponde." : "Elegí cómo viene el porcentaje.";
+  const reason = !metricId ? "Elige en qué métrica se carga." : !isValidPeriod(period) ? "Elige a qué mes corresponde." : "Elige cómo viene el porcentaje.";
   const { setExtraNeeding } = ctx;
   useEffect(() => {
     setExtraNeeding(f.finding_id, !f.needs_confirmation && wantsScale);
@@ -547,7 +547,7 @@ function ScalarCard({ f, ctx }: { f: ScalarFinding; ctx: ReviewContext }) {
       </div>
       <ConcernList f={f} hide={/\bmes\b|per[ií]odo/i} />
       <p className="text-sm text-muted-foreground">
-        {f.period.proposed ? `Proponemos ${periodLabel(f.period.proposed)}: ${f.period.reason}` : "Esta celda no dice a qué mes corresponde y no lo asumimos. Elegilo vos."}
+        {f.period.proposed ? `Proponemos ${periodLabel(f.period.proposed)}: ${f.period.reason}` : "Esta celda no dice a qué mes corresponde y no lo asumimos. Elígelo tú."}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
@@ -719,7 +719,7 @@ function ProposalBlock({
       )}
       {missing && !choice.metricId && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/40 p-3">
-          <p className="min-w-0 flex-1 text-sm">Todavía no tenés la métrica «{missing.suggested_name}». Creala y cargamos estos meses ahí.</p>
+          <p className="min-w-0 flex-1 text-sm">Todavía no tienes la métrica «{missing.suggested_name}». Créala y cargamos estos meses ahí.</p>
           <Button
             type="button"
             variant="outline"
@@ -743,7 +743,7 @@ function ProposalBlock({
           <p className="min-w-0 flex-1 text-sm">
             {notAssignable.message ??
               `«${notAssignable.metric_name ?? notAssignable.metric_id}» se calcula sola y no recibe valores directos.`}{" "}
-            Podés crear una métrica de carga y guardar estos meses ahí.
+            Puedes crear una métrica de carga y guardar estos meses ahí.
           </p>
           <Button
             type="button"
@@ -883,10 +883,10 @@ function DatasetCard({ f, ctx }: { f: DatasetFinding; ctx: ReviewContext }) {
       <ConcernList f={f} />
       <ExcludedRowsNote rows={excluded} />
       <p className="text-sm text-muted-foreground">
-        Calculamos cada mes con los valores de tus celdas. Elegí en qué métrica se guarda cada cálculo.
+        Calculamos cada mes con los valores de tus celdas. Elige en qué métrica se guarda cada cálculo.
       </p>
       {proposals.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No encontramos cálculos por mes para proponer. Podés guardar las filas y armar tus propias métricas después.</p>
+        <p className="text-sm text-muted-foreground">No encontramos cálculos por mes para proponer. Puedes guardar las filas y armar tus propias métricas después.</p>
       ) : (
         <div className="space-y-3">
           {primary.map(block)}
@@ -901,7 +901,7 @@ function DatasetCard({ f, ctx }: { f: DatasetFinding; ctx: ReviewContext }) {
       {conflicts.map((c) => (
         <div key={c.metricId} role="alert" className="space-y-2 rounded-lg border border-warning bg-warning/10 p-3">
           <p className="text-sm font-medium">
-            {c.keys.length} cálculos van a «{ctx.nameOf(c.metricId)}». Cada mes puede tener un solo valor: sumalos o elegí cuál usar.
+            {c.keys.length} cálculos van a «{ctx.nameOf(c.metricId)}». Cada mes puede tener un solo valor: sumalos o elige cuál usar.
           </p>
           <div className="flex flex-wrap gap-2">
             {ctx.unitOf(c.metricId) !== "%" && (
@@ -954,7 +954,7 @@ function DatasetCard({ f, ctx }: { f: DatasetFinding; ctx: ReviewContext }) {
         required={confirmFirst}
         answered={answered}
         canConfirm={(assigned > 0 || plan.storeRows) && conflicts.length === 0}
-        blockedReason={conflicts.length > 0 ? "Elegí cuál usar cuando dos cálculos van a la misma métrica." : "Asigná una métrica a algún cálculo o guardá las filas. Si no, usá No cargar esto."}
+        blockedReason={conflicts.length > 0 ? "Elige cuál usar cuando dos cálculos van a la misma métrica." : "Asigna una métrica a algún cálculo o guarda las filas. Si no, usa No cargar esto."}
         onConfirm={() => ctx.onAnswer(f.finding_id, datasetDecision(f, plan))}
         onSkip={() => ctx.onAnswer(f.finding_id, skipDecision(f))}
         onChange={() => ctx.onAnswer(f.finding_id, null)}
@@ -989,7 +989,7 @@ function ManualRegionForm({ sheets, ctx }: { sheets: string[]; ctx: ReviewContex
         if (valid) ctx.onManualRegion({ sheet, range: range.trim().toUpperCase(), kind });
       }}
     >
-      <p className="text-sm font-medium">Marcá dónde están tus datos</p>
+      <p className="text-sm font-medium">Marca dónde están tus datos</p>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <label htmlFor="mr-sheet" className="text-sm">Hoja</label>
@@ -1003,7 +1003,7 @@ function ManualRegionForm({ sheets, ctx }: { sheets: string[]; ctx: ReviewContex
           <label htmlFor="mr-range" className="text-sm">Rango</label>
           <input id="mr-range" className={SELECT_CLASS} value={range} onChange={(e) => setRange(e.target.value)} placeholder="A1:D20" aria-describedby="mr-range-help" aria-invalid={!!range && !isValidRange(range)} autoComplete="off" />
           <p id="mr-range-help" className={cn("text-xs", range && !isValidRange(range) ? "text-destructive-dark" : "text-muted-foreground")}>
-            {range && !isValidRange(range) ? "Escribilo como A1:D20, de la primera a la última celda." : "Desde la primera hasta la última celda, por ejemplo A1:D20."}
+            {range && !isValidRange(range) ? "Escríbelo como A1:D20, de la primera a la última celda." : "Desde la primera hasta la última celda, por ejemplo A1:D20."}
           </p>
         </div>
         <div className="space-y-1">
@@ -1046,7 +1046,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
   }, [visible]);
   const ready = analysis.findings.length - needsDecisionIds.size;
   const aiError = analysis.status === "partial" ? analysis.ai?.error : undefined;
-  // D99: sin créditos de IA del mes la lectura asistida no está disponible; no es reintentable y los datos ya están leídos.
+  // D99: sin consultas de IA del mes la lectura asistida no está disponible; no es reintentable y los datos ya están leídos.
   const aiCreditsOut = isWorkbookCreditCode(analysis.ai?.error?.code) || isWorkbookCreditCode(analysis.ai?.reason);
   const nothing = analysis.findings.length === 0;
 
@@ -1061,8 +1061,8 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
         {!nothing && (
           <p className="mt-1 text-sm text-muted-foreground">
             {needsDecisionIds.size === 0
-              ? "No hay nada que confirmar. Revisá lo que encontramos y seguí."
-              : `Confirmaste ${needsDecisionIds.size - pendingIds.length} de ${needsDecisionIds.size}. Lo demás ya está resuelto, revisalo si querés.`}
+              ? "No hay nada que confirmar. Revisa lo que encontramos y sigue."
+              : `Confirmaste ${needsDecisionIds.size - pendingIds.length} de ${needsDecisionIds.size}. Lo demás ya está resuelto, revísalo si quieres.`}
           </p>
         )}
       </div>
@@ -1070,7 +1070,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
       {aiCreditsOut && (
         <div role="status" className="rounded-lg border border-warning bg-warning/10 p-4">
           <p className="text-sm">
-            <span className="font-medium">La lectura asistida no está disponible por ahora.</span> Los datos ya están leídos y se puede seguir: los nombres de las filas se asignan a mano. Los créditos de IA se renuevan el día 1.
+            <span className="font-medium">La lectura asistida no está disponible por ahora.</span> Los datos ya están leídos y se puede seguir: los nombres de las filas se asignan a mano. Las consultas de IA se renuevan el día 1.
           </p>
         </div>
       )}
@@ -1078,7 +1078,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
       {aiError && !aiCreditsOut && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning/10 p-4">
           <p className="text-sm">
-            <span className="font-medium">No pudimos terminar las sugerencias de nombres.</span> Tus datos ya están leídos y podés seguir. Si querés, probá de nuevo para sumar las que faltan.
+            <span className="font-medium">No pudimos terminar las sugerencias de nombres.</span> Tus datos ya están leídos y puedes seguir. Si quieres, prueba de nuevo para sumar las que faltan.
           </p>
           {aiError.retryable && (
             <Button type="button" variant="outline" onClick={onRetryAi} disabled={busy} className="min-h-11">
@@ -1121,7 +1121,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
 
       {onlyPending && pendingIds.length === 0 && !nothing && (
         <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-          No queda nada pendiente. Mirá "Todos" si querés revisar lo que ya estaba resuelto.
+          No queda nada pendiente. Mira "Todos" si quieres revisar lo que ya estaba resuelto.
         </p>
       )}
 
@@ -1133,7 +1133,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
         <section className="rounded-lg border border-border bg-card p-4">
           <h3 className="text-base font-medium">Sin interpretar</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            {analysis.unresolved.length} {analysis.unresolved.length === 1 ? "zona no se pudo" : "zonas no se pudieron"} interpretar. No se perdió nada: queda guardado como dato crudo y lo podés usar después en el constructor de métricas.
+            {analysis.unresolved.length} {analysis.unresolved.length === 1 ? "zona no se pudo" : "zonas no se pudieron"} interpretar. No se perdió nada: queda guardado como dato crudo y lo puedes usar después en el constructor de métricas.
           </p>
         </section>
       )}
@@ -1141,7 +1141,7 @@ export function ReviewStep({ analysis, ctx, busy, onRetryAi, onBack, needsDecisi
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
         <p id="review-status" className={cn("text-sm", pendingIds.length > 0 ? "font-medium text-warning-dark" : "text-muted-foreground")} aria-live="polite">
           {nothing
-            ? "Todavía no hay nada para guardar. Marcá el rango con tus datos o volvé a elegir hojas o archivo."
+            ? "Todavía no hay nada para guardar. Marca el rango con tus datos o vuelve a elegir hojas o archivo."
             : pendingIds.length > 0
               ? `Faltan ${pendingIds.length} ${pendingIds.length === 1 ? "confirmación" : "confirmaciones"} para ver qué se guarda.`
               : "Todo confirmado. Abajo ves qué se va a guardar."}

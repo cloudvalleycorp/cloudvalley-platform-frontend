@@ -48,20 +48,20 @@ export function ResyncResultPanel({ result, nameOf, onDismiss, onReanalyze }: { 
     blocks.push({
       key: "cleared",
       title: `${plural(result.cleared_in_source_total ?? cleared.length, "celda quedó vacía", "celdas quedaron vacías")} en la planilla`,
-      lines: ["No borramos nada. Si querés quitar algún valor, eliminalo desde Métricas."],
+      lines: ["No borramos nada. Si quieres quitar algún valor, elimínalo desde Métricas."],
     });
   if (failed.length > 0)
     blocks.push({
       key: "failed",
       title: failed.length === 1 ? `No pudimos actualizar el listado de la hoja «${failed[0].sheet}»` : `No pudimos actualizar ${failed.length} listados`,
-      lines: [...failed.map((f) => f.message), "Lo reintentamos en la próxima actualización. También podés probar de nuevo ahora."],
+      lines: [...failed.map((f) => f.message), "Lo reintentamos en la próxima actualización. También puedes probar de nuevo ahora."],
     });
   if (notResyncable > 0 || (result.unanchored_regions_ignored ?? 0) > 0) {
     const n = Math.max(notResyncable, result.unanchored_regions_ignored ?? 0);
     blocks.push({
       key: "not-resyncable",
       title: `${plural(n, "bloque de la planilla no se incluye", "bloques de la planilla no se incluyen")} en las actualizaciones`,
-      lines: ["Volvé a analizar la planilla para sumarlos."],
+      lines: ["Vuelve a analizar la planilla para sumarlos."],
       action: onReanalyze ? (
         <Button type="button" variant="outline" onClick={onReanalyze} className="mt-1.5 min-h-11 self-start">Volver a analizar</Button>
       ) : undefined,
@@ -114,7 +114,7 @@ type Props = {
 };
 
 const OUTCOME_EXTRA: Record<string, string> = {
-  resync_not_available: "Para actualizar esta planilla, volvé a analizarla y confirmala una vez.",
+  resync_not_available: "Para actualizar esta planilla, vuelve a analizarla y confírmala una vez.",
 };
 
 export function GoogleTargetCard(p: Props) {
@@ -137,9 +137,9 @@ export function GoogleTargetCard(p: Props) {
       </div>
     );
   } else if (state === "reconnect") {
-    body = <p className="text-sm">Perdimos el acceso a esta planilla. Reconectá la cuenta y la actualización sigue.</p>;
+    body = <p className="text-sm">Perdimos el acceso a esta planilla. Reconecta la cuenta y la actualización sigue.</p>;
   } else if (state === "reanalyze") {
-    body = <p className="text-sm">Para mantener esta planilla al día, volvé a analizarla y confirmala una vez.</p>;
+    body = <p className="text-sm">Para mantener esta planilla al día, vuelve a analizarla y confírmala una vez.</p>;
   } else if (state === "paused") {
     body = <p className="text-sm">{backendError ?? "Pausaste la actualización automática."} Tus valores cargados siguen en Métricas.</p>;
   } else if (state === "error") {
@@ -148,7 +148,7 @@ export function GoogleTargetCard(p: Props) {
     body = (
       <div className="space-y-1 text-sm">
         <p className="text-muted-foreground">{lastResultLine(t)}</p>
-        <p>La actualización automática está activa pero no tiene próxima fecha. Guardá la frecuencia otra vez para activarla.</p>
+        <p>La actualización automática está activa pero no tiene próxima fecha. Guarda la frecuencia otra vez para activarla.</p>
       </div>
     );
   } else if (state === "stale") {

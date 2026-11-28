@@ -117,7 +117,7 @@ export default function AdminConnections() {
       setOverride(null);
       invalidate();
     } catch {
-      const message = "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.";
+      const message = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
       if (opts?.reason) setOverrideError(message);
       else toast.error(message);
     } finally {
@@ -142,7 +142,7 @@ export default function AdminConnections() {
       <div className="max-w-6xl mx-auto px-8 py-12">
         <PageHeader
           title="Conexiones"
-          subtitle="Todas las solicitudes entre startups y fondos de la plataforma — antes solo se veían las ya conectadas, fondo por fondo."
+          subtitle="Todas las solicitudes entre startups y fondos de la plataforma, en cualquier estado."
         />
 
         <DataTableToolbar
@@ -239,7 +239,7 @@ export default function AdminConnections() {
                 bordered={false}
                 icon={Network}
                 title="Ninguna conexión coincide."
-                description="Probá con otro filtro o buscá por nombre."
+                description="Prueba con otro filtro o busca por nombre."
               />
             }
           />

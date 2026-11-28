@@ -102,7 +102,7 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Invitaciones activadas" }));
     reason("Piloto acordado con el fondo");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/cupo de IA de las startups cubiertas/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/tope de consultas de IA de las startups cubiertas/);
   });
 
   it("doble clic en Guardar dentro del mismo act envía una sola vez", async () => {
@@ -262,9 +262,9 @@ describe("Admin: ajustes globales de invitación", () => {
 describe("Admin: cupo de IA de startups cubiertas (Premium)", () => {
   it("sin valor inicial dice 'Sin cargar' y guarda un entero con set_plan_definition", async () => {
     wrap(<AiCreditsPlansCard />);
-    expect(await screen.findByText(/Cupo de IA de startups cubiertas por un fondo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tope de consultas de IA de startups cubiertas por un fondo/)).toBeInTheDocument();
     expect(screen.getByText("Sin cargar")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cargar el cupo de IA de startups cubiertas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cargar el tope de consultas de IA de startups cubiertas" }));
     fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "50" } });
     reason("Cupo inicial del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -274,7 +274,7 @@ describe("Admin: cupo de IA de startups cubiertas (Premium)", () => {
 
   it("vacío o no entero no se envía", async () => {
     wrap(<AiCreditsPlansCard />);
-    fireEvent.click(await screen.findByRole("button", { name: "Cargar el cupo de IA de startups cubiertas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cargar el tope de consultas de IA de startups cubiertas" }));
     reason("Cupo inicial del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText(/número entero/)).toBeInTheDocument();
@@ -284,7 +284,7 @@ describe("Admin: cupo de IA de startups cubiertas (Premium)", () => {
   it("covered_not_lower y covered_required (409) tienen texto claro", async () => {
     routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ code: "covered_not_lower" }, 409) : undefined);
     wrap(<AiCreditsPlansCard />);
-    fireEvent.click(await screen.findByRole("button", { name: "Cargar el cupo de IA de startups cubiertas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cargar el tope de consultas de IA de startups cubiertas" }));
     fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "900" } });
     reason("Cupo inicial del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -298,7 +298,7 @@ describe("Admin: cupo de IA de startups cubiertas (Premium)", () => {
     let release: (r: Response) => void = () => undefined;
     routes = (url, method) => (method === "POST" ? new Promise<Response>((r) => (release = r)) : undefined);
     wrap(<AiCreditsPlansCard />);
-    fireEvent.click(await screen.findByRole("button", { name: "Cargar el cupo de IA de startups cubiertas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cargar el tope de consultas de IA de startups cubiertas" }));
     fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "50" } });
     reason("Cupo inicial del piloto");
     const save = screen.getByRole("button", { name: "Guardar" });

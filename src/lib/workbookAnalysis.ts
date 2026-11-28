@@ -226,7 +226,7 @@ export class WorkbookApiError extends Error {
 }
 
 // S-D5: `audience` es la salida del rol de quien hace el pedido (creditAudience(role, is_owner), igual que usePlatformAgent) para el
-// aviso de créditos de IA. Sin rol conocido se usa "member", que no promete la salida del dueño.
+// aviso de consultas de IA. Sin rol conocido se usa "member", que no promete la salida del dueño.
 export function postWorkbook<T>(url: string, body: unknown, signal?: AbortSignal, audience?: CreditAudience): Promise<T> {
   return requestWorkbook<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, signal, audience);
 }
@@ -243,18 +243,18 @@ async function requestWorkbook<T>(url: string, init: RequestInit, signal?: Abort
     res = await fetch(url, { ...init, credentials: "include", signal });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new WorkbookApiError(0, "network", "No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.");
+    throw new WorkbookApiError(0, "network", "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.");
   }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as ({ error?: unknown; message?: unknown } & Record<string, unknown>) | null;
     // El bloqueo premium trae `code` estable (en `error` va la frase): ese código decide la pantalla.
-    // D99: créditos de IA agotados o sin verificar. El código decide; 503 es reintentable.
+    // D99: consultas de IA agotados o sin verificar. El código decide; 503 es reintentable.
     const creditFailure = aiCreditFailureFromBody(data, audience);
     if (creditFailure) throw new WorkbookApiError(res.status, creditFailure.code, creditFailure.message, data ?? {});
     const premiumCode = typeof data?.code === "string" && (data.code === "ai_feature_locked" || data.code === "feature_check_failed") ? data.code : null;
     const code = premiumCode ?? (typeof data?.error === "string" ? data.error : `http_${res.status}`);
     const fallback =
-      res.status === 403 ? "Solo el dueño de la startup puede hacer esto." : "No pudimos completar la operación. Probá de nuevo en un minuto.";
+      res.status === 403 ? "Solo el dueño de la startup puede hacer esto." : "No pudimos completar la operación. Prueba de nuevo en un minuto.";
     throw new WorkbookApiError(res.status, code, typeof data?.message === "string" && data.message ? data.message : fallback, data ?? {});
   }
   return (await res.json()) as T;

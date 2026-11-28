@@ -281,7 +281,7 @@ export function OwnerOnboarding() {
                 <Input id="ob-founder" value={founderName} onChange={(e) => setFounderName(e.target.value)} className="h-11" autoComplete="name" />
               </FormField>
               <div className="text-xs text-muted-foreground">
-                Email de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
+                Correo de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
               </div>
               <FormField label="Nombre de la startup" htmlFor="ob-name">
                 <Input id="ob-name" value={name} onChange={(e) => setName(e.target.value)} className="h-11" />

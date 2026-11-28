@@ -118,7 +118,7 @@ function serverMessage(data: unknown, fallback: string): string {
 
 // submit-record responde 403 con este `code` cuando un admin pausó la carga manual de la empresa. Se reconoce por el code, nunca por el texto.
 export const MANUAL_FORM_DISABLED_CODE = "manual_form_disabled";
-export const MANUAL_FORM_PAUSED_MESSAGE = "La carga manual está pausada para tu startup. Hablá con el equipo de soporte.";
+export const MANUAL_FORM_PAUSED_MESSAGE = "La carga manual está pausada para tu startup. Habla con el equipo de soporte.";
 
 export type SubmitTextOutcome =
   | { status: "saved"; currencyMissing: boolean; refreshFailed?: boolean }
@@ -128,7 +128,7 @@ export type SubmitTextOutcome =
   | { status: "error"; message: string; code?: typeof CURRENCY_REQUIRED_CODE };
 
 export const CURRENCY_REQUIRED_CODE = "currency_required";
-export const CURRENCY_REQUIRED_MESSAGE = "Elegí la moneda de este valor";
+export const CURRENCY_REQUIRED_MESSAGE = "Elige la moneda de este valor";
 
 /**
  * Carga un valor con submit-record. El monto viaja como texto tal cual se escribió: el servidor es el único
@@ -142,7 +142,7 @@ export async function submitRecordText(args: {
   text: string | number;
   currency: string | null;
 }): Promise<SubmitTextOutcome> {
-  const fallback = "No pudimos guardar el valor. Probá de nuevo.";
+  const fallback = "No pudimos guardar el valor. Prueba de nuevo.";
   let res: Response;
   try {
     res = await fetch(SUBMIT_FINANCIAL_RECORD_URL, {
@@ -157,18 +157,18 @@ export async function submitRecordText(args: {
       }),
     });
   } catch {
-    return { status: "error", message: "No pudimos conectar con CloudValley. Revisá tu conexión y probá de nuevo." };
+    return { status: "error", message: "No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo." };
   }
   if (res.status === 401) {
     window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
-    return { status: "error", message: "Tu sesión terminó. Iniciá sesión de nuevo." };
+    return { status: "error", message: "Tu sesión terminó. Inicia sesión de nuevo." };
   }
   if (res.status === 403) {
     const body = await res.json().catch(() => ({}));
     if ((body as { code?: unknown } | null)?.code === MANUAL_FORM_DISABLED_CODE) {
       return { status: "forbidden", code: MANUAL_FORM_DISABLED_CODE, message: MANUAL_FORM_PAUSED_MESSAGE };
     }
-    return { status: "forbidden", message: "No tenés permiso para cargar datos en esta startup." };
+    return { status: "forbidden", message: "No tienes permiso para cargar datos en esta startup." };
   }
   const data = await res.json().catch(() => ({}));
   // D65: una métrica de dinero sin moneda. Se reconoce por el code estable, nunca por el texto.
@@ -185,10 +185,10 @@ export async function submitRecordText(args: {
     if (err.reason === "value_exists") {
       return { status: "exists", recordId: err.record_id ?? null, existingValue: err.existing_value ?? null };
     }
-    return { status: "error", message: "No pudimos leer ese valor. Revisá cómo lo escribiste y probá de nuevo." };
+    return { status: "error", message: "No pudimos leer ese valor. Revisa cómo lo escribiste y prueba de nuevo." };
   }
   if (!(body.rows_processed > 0)) {
-    return { status: "error", message: "El servidor no guardó ningún valor. Probá de nuevo." };
+    return { status: "error", message: "El servidor no guardó ningún valor. Prueba de nuevo." };
   }
   return { status: "saved", currencyMissing: (body.warnings ?? []).some((w) => w.reason === "currency_missing") };
 }

@@ -20,7 +20,7 @@ export function useReopenTask() {
       toast.success("Tarea reabierta. La startup la vuelve a ver como pendiente.");
       return true;
     } catch {
-      toast.error("No pudimos reabrir la tarea. Revisá tu conexión y probá de nuevo.");
+      toast.error("No pudimos reabrir la tarea. Revisa tu conexión y prueba de nuevo.");
       return false;
     } finally {
       setReopening(false);

@@ -40,7 +40,7 @@ function InvalidInviteLink() {
       <div className="max-w-sm">
         <EmptyState
           icon={Link2Off}
-          title="Este link de invitación no es válido o ya venció."
+          title="Este enlace de invitación no es válido o ya venció."
           description="Pídele a quien te invitó que te comparta uno nuevo."
           action={{
             label: "Ir al inicio",
@@ -238,7 +238,7 @@ function CodeInvite({ code }: { code: string }) {
                 Te estás uniendo a una organización existente
               </h1>
               <p className="text-sm text-muted-foreground mt-2">
-                Ingresa tu email para recibir un enlace de acceso. Si ya tienes cuenta, no
+                Ingresa tu correo para recibir un enlace de acceso. Si ya tienes cuenta, no
                 hace falta nada más; si no, podrás completar tu nombre después desde
                 "Mi cuenta".
               </p>
@@ -247,7 +247,7 @@ function CodeInvite({ code }: { code: string }) {
               <Input
                 type="email"
                 placeholder="tu@email.com"
-                aria-label="Tu email"
+                aria-label="Tu correo"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="h-11"

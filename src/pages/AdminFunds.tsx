@@ -387,7 +387,7 @@ export default function AdminFunds() {
         />
 
         {fundPlansQuery.isError && (
-          <LoadError what="el plan y los cupos de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+          <LoadError what="el plan y los seats de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {fundPlansQuery.data?.truncated && (
           <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abre su ficha.</p>
@@ -414,7 +414,7 @@ export default function AdminFunds() {
                 },
                 { header: "Estado", cell: (f) => <StatusBadge isActive={f.is_active} /> },
                 {
-                  header: "Plan y cupos",
+                  header: "Plan y seats",
                   cell: (f) => {
                     if (fundPlansQuery.isLoading) return <LoadingState variant="inline" className="text-xs" />;
                     if (fundPlansQuery.isError) return <span className="text-xs text-muted-foreground">Sin datos del plan</span>;
@@ -478,8 +478,8 @@ export default function AdminFunds() {
                       >
                         <Link2 size={12} />
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setManagingPlan(f)} aria-label={`Plan y cupos de ${f.name}`}>
-                        Plan y cupos
+                      <Button size="sm" variant="ghost" onClick={() => setManagingPlan(f)} aria-label={`Plan y seats de ${f.name}`}>
+                        Plan y seats
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
                         <Pencil size={12} className="mr-1" /> Editar
@@ -509,7 +509,7 @@ export default function AdminFunds() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo fondo"
-        description="Se crea activo y sin usuarios ni portfolio todavía. Puedes cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y cupos."
+        description="Se crea activo y sin usuarios ni portfolio todavía. Puedes cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y seats."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
@@ -557,7 +557,7 @@ export default function AdminFunds() {
       <FormDialog
         open={!!managingPlan}
         onOpenChange={(o) => !o && setManagingPlan(null)}
-        title={`Plan y cupos de ${managingPlan?.name}`}
+        title={`Plan y seats de ${managingPlan?.name}`}
         description="Tope de startups conectadas, plan y vigencia. Cada cambio pide un motivo y queda registrado."
         contentClassName="sm:max-w-2xl"
         footer={
@@ -599,7 +599,7 @@ export default function AdminFunds() {
         <div className="flex items-center justify-between">
           <div>
             <Label className="text-sm">Cuenta demo</Label>
-            <p className="text-xs text-muted-foreground">Para pruebas/demos — excluida de KPIs y actividad real.</p>
+            <p className="text-xs text-muted-foreground">Para pruebas/demos: excluida de KPIs y actividad real.</p>
           </div>
           <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         </div>
@@ -700,7 +700,7 @@ export default function AdminFunds() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a todos los miembros de ${resendTarget?.name}?`}
-        description="Cada miembro activo de este fondo recibe un nuevo acceso por email. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
+        description="Cada miembro activo de este fondo recibe un nuevo acceso por correo. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}

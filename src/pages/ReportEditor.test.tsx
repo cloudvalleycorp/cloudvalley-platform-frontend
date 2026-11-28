@@ -394,7 +394,7 @@ describe("ReportEditor: un solo bloque Enviar al fondo (D69)", () => {
     auth.is_owner = false;
     mockMember({ member_permissions: { publish: false } });
     renderPage();
-    expect(await screen.findByTestId("send-blocked")).toHaveTextContent("Pedile a quien administra tu startup que lo envíe");
+    expect(await screen.findByTestId("send-blocked")).toHaveTextContent("Pídele a quien administra tu startup que lo envíe");
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Publicar versión/ })).not.toBeInTheDocument();
   });
@@ -421,6 +421,6 @@ describe("ReportEditor: un solo bloque Enviar al fondo (D69)", () => {
     mockMember({ member_permissions: { publish: true } }, (p) => (p.endsWith("/share-financial-report") ? json({ error: "No autorizado" }, 403) : null));
     renderPage();
     fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
-    await waitFor(() => expect(err).toHaveBeenCalledWith(expect.stringContaining("Pedile a quien administra tu startup")));
+    await waitFor(() => expect(err).toHaveBeenCalledWith(expect.stringContaining("Pídele a quien administra tu startup")));
   });
 });

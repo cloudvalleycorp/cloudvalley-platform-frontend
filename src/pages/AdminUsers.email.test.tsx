@@ -47,7 +47,7 @@ const open = async () => {
   fireEvent.click((await screen.findAllByRole("button", { name: /Nuevo usuario/ }))[0]);
   await screen.findByRole("dialog");
 };
-const dialogInputs = () => ({ email: screen.getByLabelText("Email"), name: screen.getByLabelText("Nombre completo") });
+const dialogInputs = () => ({ email: screen.getByLabelText("Correo"), name: screen.getByLabelText("Nombre completo") });
 
 describe("AdminUsers: formato de email al crear (A-02)", () => {
   it("un email sin formato no se envía y el campo explica el error", async () => {
@@ -56,7 +56,7 @@ describe("AdminUsers: formato de email al crear (A-02)", () => {
     fireEvent.change(email, { target: { value: "no-es-un-email" } });
     fireEvent.change(name, { target: { value: "Ana Gómez" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Revisa el email: tiene que ser algo como nombre@empresa.com.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Revisa el correo: tiene que ser algo como nombre@empresa.com.");
     expect(email).toHaveAttribute("aria-invalid", "true");
     expect(posts).toHaveLength(0);
     expect(toast.success).not.toHaveBeenCalled();

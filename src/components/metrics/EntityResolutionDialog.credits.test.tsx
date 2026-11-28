@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { EntityResolutionDialog } from "./EntityResolutionDialog";
 
-// S-D5: el aviso de créditos de IA agotados usa la salida del rol de quien mira (igual que usePlatformAgent), no la del dueño.
+// S-D5: el aviso de consultas de IA agotados usa la salida del rol de quien mira (igual que usePlatformAgent), no la del dueño.
 const auth = vi.hoisted(() => ({ v: { role: "user", is_owner: false } as Record<string, unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v, useOptionalAuth: () => auth.v }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -51,7 +51,7 @@ const propose = async () => {
   return String(vi.mocked(toast.error).mock.calls[0][0]);
 };
 
-describe("Resolver entidades: créditos de IA agotados según el rol (S-D5)", () => {
+describe("Resolver entidades: consultas de IA agotados según el rol (S-D5)", () => {
   it("a un miembro que no es dueño le dice que lo gestiona el dueño", async () => {
     auth.v = { role: "user", is_owner: false };
     const msg = await propose();

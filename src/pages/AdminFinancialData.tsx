@@ -63,7 +63,7 @@ type Company = { company_id: string; name: string; is_active: boolean };
 type PlanFlag = "manual_form";
 type PlanState = { manual_form: boolean };
 const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off: string }[] = [
-  { id: "manual_form", label: "Carga manual (incluida)", help: "Incluida en todos los planes. Pausala solo si hace falta.", on: "activa", off: "pausada" },
+  { id: "manual_form", label: "Carga manual (incluida)", help: "Incluida en todos los planes. Páusala solo si hace falta.", on: "activa", off: "pausada" },
 ];
 
 // Revisado 2026-09-21 (Fase 5): antes texto de color plano — el estado
@@ -307,7 +307,7 @@ export default function AdminFinancialData() {
       const data = (await res.json()) as { row_errors: RowError[] };
       if (data.row_errors.length > 0) {
         setRecordErrors(data.row_errors);
-        toast.error("El valor no se guardó — ver el motivo abajo");
+        toast.error("El valor no se guardó. Revisa el motivo abajo");
         return;
       }
       toast.success("Valor actualizado");
@@ -392,7 +392,7 @@ export default function AdminFinancialData() {
           <LoadError what="el plan efectivo de cada startup" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {planQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abrí su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abre su ficha.</p>
         )}
 
         {loadingStatuses ? (
@@ -594,7 +594,7 @@ export default function AdminFinancialData() {
       <FormDialog
         open={!!editingRecord}
         onOpenChange={(o) => !o && setEditingRecord(null)}
-        title={`Editar ${editingRecord?.label} — ${editingRecord?.period}`}
+        title={`Editar ${editingRecord?.label} (${editingRecord?.period})`}
         description="Corrige el valor de esta métrica para este período puntual."
         onSubmit={saveRecord}
         submitLabel="Guardar"

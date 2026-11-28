@@ -3,13 +3,13 @@
 export const ALLOWED_UPLOAD_EXTENSIONS = ["pdf", "xlsx", "xls", "csv", "docx", "pptx", "png", "jpg", "jpeg", "webp"] as const;
 export const DEFAULT_MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-export const FILE_TYPE_MESSAGE = "Ese tipo de archivo no se puede subir. Usá PDF, Excel, CSV, Word, PowerPoint o una imagen.";
+export const FILE_TYPE_MESSAGE = "Ese tipo de archivo no se puede subir. Usa PDF, Excel, CSV, Word, PowerPoint o una imagen.";
 export const fileTooLargeMessage = (maxBytes: number = DEFAULT_MAX_UPLOAD_BYTES) =>
   `El archivo pesa más de ${Math.round(maxBytes / (1024 * 1024))} MB.`;
 export const FILE_TOO_LARGE_MESSAGE = fileTooLargeMessage();
-export const INVALID_SIZE_MESSAGE = "No pudimos leer el tamaño del archivo. Probá con otro.";
+export const INVALID_SIZE_MESSAGE = "No pudimos leer el tamaño del archivo. Prueba con otro.";
 export const OWNER_REQUIRED_MESSAGE = "Esto lo gestiona quien administra tu startup.";
-export const UPLOAD_NOT_FOUND_MESSAGE = "No encontramos el archivo subido. Probá subirlo de nuevo.";
+export const UPLOAD_NOT_FOUND_MESSAGE = "No encontramos el archivo subido. Prueba subirlo de nuevo.";
 
 export function validateUploadFile(file: { name: string; size: number }, maxBytes: number = DEFAULT_MAX_UPLOAD_BYTES): string | null {
   const dot = file.name.lastIndexOf(".");

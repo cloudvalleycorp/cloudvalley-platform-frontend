@@ -191,10 +191,10 @@ describe("AdminFunds: plan, tope y cupos", () => {
     expect(posts("manage-funds")).toHaveLength(0);
   });
 
-  it("'Plan y cupos' abre el panel del fondo y guarda con set_fund_plan, sin contadores", async () => {
+  it("'Plan y seats' abre el panel del fondo y guarda con set_fund_plan, sin contadores", async () => {
     routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ fund_id: "f1", fund_plan: fundPlanData({ connection_cap: 12 }), created: false }) : undefined);
     wrap(<AdminFunds />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan y cupos de Fondo Norte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Plan y seats de Fondo Norte" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(await within(dialog).findByRole("button", { name: /Editar tope y vigencia/ }));
     const cap = await screen.findByLabelText(/Tope de startups conectadas/);

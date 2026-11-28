@@ -192,7 +192,7 @@ export default function Roadmap() {
           <EmptyState
             icon={Map}
             title="Todavía no te pidieron tareas."
-            description="Cuando un fondo te pida una, la vas a ver acá. Mientras tanto, podés agregar una tarea propia."
+            description="Cuando un fondo te pida una, la vas a ver acá. Mientras tanto, puedes agregar una tarea propia."
             action={{ label: "Agregar tarea propia", onClick: () => setAddingTask(true) }}
           />
         ) : (
@@ -272,7 +272,7 @@ export default function Roadmap() {
         title="Marcar como cumplida"
         description={
           confirmComplete
-            ? `Marcás "${confirmComplete.title}" como cumplida y le avisamos a ${confirmComplete.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
+            ? `Marcas "${confirmComplete.title}" como cumplida y le avisamos a ${confirmComplete.fund_name ?? "el fondo"}. Es definitivo: solo el fondo puede volver a abrirla.`
             : ""
         }
         confirmLabel="Marcar como cumplida"

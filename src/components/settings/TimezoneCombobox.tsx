@@ -101,7 +101,7 @@ export function TimezoneCombobox({
           disabled={disabled}
           className="w-full justify-between font-normal"
         >
-          <span className="truncate">{value ? timezoneLabel(value) : "Elegí un huso horario"}</span>
+          <span className="truncate">{value ? timezoneLabel(value) : "Elige un huso horario"}</span>
           <ChevronsUpDown className="opacity-50" aria-hidden />
         </Button>
       </PopoverTrigger>
@@ -109,7 +109,7 @@ export function TimezoneCombobox({
         <Command filter={(itemValue, search) => (normalizeSearch(itemValue).includes(normalizeSearch(search)) ? 1 : 0)}>
           <CommandInput placeholder="Buscar por ciudad o país" aria-label="Buscar huso horario" />
           <CommandList>
-            <CommandEmpty>No encontramos ese huso. Probá con el nombre de una ciudad.</CommandEmpty>
+            <CommandEmpty>No encontramos ese huso. Prueba con el nombre de una ciudad.</CommandEmpty>
             {suggestedOption && <CommandGroup heading="Sugerido por tu navegador">{item(suggestedOption)}</CommandGroup>}
             <CommandGroup heading={suggestedOption ? "Todos los husos" : undefined}>{rest.map(item)}</CommandGroup>
           </CommandList>

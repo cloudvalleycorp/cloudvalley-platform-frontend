@@ -11,12 +11,12 @@ const COPY: Record<ProfileFailureKind, { title: string; description: string; ico
   },
   rate_limited: {
     title: "Se hicieron demasiadas consultas en poco tiempo.",
-    description: "Espere un momento y reintente.",
+    description: "Espera un momento y vuelve a intentarlo.",
     icon: AlertTriangle,
   },
   offline: {
     title: "No hay conexión a internet.",
-    description: "Verifique la red y reintente.",
+    description: "Revisa tu conexión y vuelve a intentarlo.",
     icon: WifiOff,
   },
   forbidden: {
@@ -26,7 +26,7 @@ const COPY: Record<ProfileFailureKind, { title: string; description: string; ico
   },
   service: {
     title: "No pudimos cargar el perfil.",
-    description: "Puede ser un problema temporal del servicio. Reintente en unos segundos.",
+    description: "Puede ser un problema temporal del servicio. Vuelve a intentarlo en unos segundos.",
     icon: AlertTriangle,
   },
 };

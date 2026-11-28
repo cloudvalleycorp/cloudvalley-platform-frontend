@@ -21,7 +21,7 @@ import { REASON_HELP, REASON_RANGE_MESSAGE, buildInviteSwitchPayload, validateIn
 
 const DEFAULT_DAILY_MAX_HINT = "Es la cantidad máxima de invitaciones que el fondo puede enviar por día.";
 const COVERED_REQUIRED_FOR_SWITCH =
-  "Para activar las invitaciones de un fondo Premium primero hay que cargar el cupo de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan).";
+  "Para activar las invitaciones de un fondo Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan).";
 
 const STATUS_LABEL: Record<string, string> = { pending: "Pendiente", expired: "Vencida", redeemed: "Aceptada", revoked: "Revocada" };
 /** Razones de bloqueo del canje que el spec nombra (4.2, punto 3). Un código desconocido se muestra tal cual como respaldo. */

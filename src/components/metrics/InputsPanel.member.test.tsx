@@ -56,7 +56,7 @@ describe("InputsPanel: miembros con permiso (M17, D70)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Corregir CAC de oct 2026" }));
     fireEvent.change(screen.getByRole("textbox", { name: /CAC/ }), { target: { value: "1200" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByText("Contanos el motivo de la corrección para poder guardarla.")).toBeInTheDocument();
+    expect(await screen.findByText("Cuéntanos el motivo de la corrección para poder guardarla.")).toBeInTheDocument();
     expect(onCorrect).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/Motivo de la corrección/), { target: { value: "Error de tipeo" } });
     fireEvent.click(screen.getByRole("button", { name: /Guardar|Reintentar/ }));

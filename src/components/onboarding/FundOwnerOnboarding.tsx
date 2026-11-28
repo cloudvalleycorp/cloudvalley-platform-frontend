@@ -51,7 +51,7 @@ const SECTIONS: { to: string; label: string; text: string }[] = [
   { to: "/portfolio", label: "Portfolio", text: "las startups conectadas y sus métricas" },
   { to: "/tasks", label: "Tasks", text: "las tareas que pediste a tus startups" },
   { to: "/requisitos", label: "Requisitos", text: "las métricas que pides reportar" },
-  { to: "/plan", label: "Tu plan", text: "la vigencia de tu plan, tus cupos y tu uso de IA" },
+  { to: "/plan", label: "Tu plan", text: "la vigencia de tu plan, tus lugares disponibles y tu uso de IA" },
 ];
 
 export function FundOwnerOnboarding() {
@@ -192,7 +192,7 @@ export function FundOwnerOnboarding() {
                 <Input id="fob-name" value={founderName} onChange={(e) => setFounderName(e.target.value)} className="h-11" autoComplete="name" />
               </FormField>
               <div className="text-xs text-muted-foreground">
-                Email de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
+                Correo de la cuenta: <span className="text-foreground">{email ?? "Sin dato"}</span>
               </div>
               <ImageUploadField
                 imageUrl={profile.logo_url}

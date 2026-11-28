@@ -449,7 +449,7 @@ export default function AdminRoadmap() {
                 value={taskDialog.draft.pillar_id}
                 onValueChange={(v) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, pillar_id: v } })}
               >
-                <SelectTrigger id="catalog-task-pillar"><SelectValue placeholder="Elegí un pilar" /></SelectTrigger>
+                <SelectTrigger id="catalog-task-pillar"><SelectValue placeholder="Elige un pilar" /></SelectTrigger>
                 <SelectContent>
                   {pillars.map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>

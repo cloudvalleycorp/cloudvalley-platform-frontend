@@ -54,7 +54,7 @@ export function ScheduleDialog({
       ...(frequency !== "manual" ? { enabled: true } : {}),
     });
     if (res.ok) onOpenChange(false);
-    else setError({ code: res.code ?? "unknown", message: res.message ?? "No pudimos guardar la actualización. Probá de nuevo." });
+    else setError({ code: res.code ?? "unknown", message: res.message ?? "No pudimos guardar la actualización. Prueba de nuevo." });
   };
 
   return (
@@ -62,7 +62,7 @@ export function ScheduleDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Actualización automática"
-      description="Elegí cada cuánto leemos la planilla. Si algo cambia de estructura, la dejamos en revisión y no cargamos nada."
+      description="Elige cada cuánto leemos la planilla. Si algo cambia de estructura, la dejamos en revisión y no cargamos nada."
       submitLabel={busy ? "Guardando…" : "Guardar"}
       onSubmit={submit}
       busy={busy}
@@ -89,12 +89,12 @@ export function ScheduleDialog({
       )}
       {error?.code === "needs_review_pending" ? (
         <div role="alert" className="space-y-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
-          <p>Antes de programar, revisá los cambios de la planilla.</p>
+          <p>Antes de programar, revisa los cambios de la planilla.</p>
           <Button type="button" variant="outline" className="min-h-11" onClick={onReview}>Revisar cambios</Button>
         </div>
       ) : error?.code === "resync_not_available" && onReanalyze ? (
         <div role="alert" className="space-y-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
-          <p>Para actualizar esta planilla, volvé a analizarla y confirmala una vez.</p>
+          <p>Para actualizar esta planilla, vuelve a analizarla y confírmala una vez.</p>
           <Button type="button" variant="outline" className="min-h-11" onClick={onReanalyze}>Volver a analizar</Button>
         </div>
       ) : error ? (

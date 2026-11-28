@@ -57,7 +57,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
     <div className="space-y-2">
       <p className="text-xs font-medium">
         {leaves.length === 0
-          ? "Elegí de dónde sale esta métrica"
+          ? "Elige de dónde sale esta métrica"
           : leaves.length === 1
             ? "Esta métrica sale de:"
             : `Esta métrica combina valores de ${leaves.length} fuentes:`}
@@ -119,7 +119,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
         </p>
       )}
       <button type="button" onClick={onSwitchToAdvanced} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
-        ¿Necesitás filtros, restar, o sumarle una métrica cargada a mano (como un ajuste puntual)? Usá el editor avanzado.
+        ¿Necesitas filtros, restar, o sumarle una métrica cargada a mano (como un ajuste puntual)? Usa el editor avanzado.
       </button>
     </div>
   );

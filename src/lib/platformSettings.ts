@@ -73,7 +73,7 @@ export function buildAiGlobalPayload(form: { enforce: "on" | "off" | ""; cap: st
   const cap = usdToCents(form.cap);
   const cost = usdToMicro(form.cost);
   if (Number.isNaN(cap)) return { error: "Tope mensual: escribe un monto en dólares entre 0 y 1.000.000, con hasta 2 decimales." };
-  if (Number.isNaN(cost)) return { error: "Costo por crédito: escribe un monto en dólares entre 0,000001 y 100, con hasta 6 decimales." };
+  if (Number.isNaN(cost)) return { error: "Costo por consulta: escribe un monto en dólares entre 0,000001 y 100, con hasta 6 decimales." };
   const payload: Record<string, unknown> = { action: "set_ai_global", enforce: form.enforce === "on", reason };
   if (cap !== null) payload.monthly_cap_usd_cents = cap;
   if (cost !== null) payload.usd_per_credit_micro = cost;

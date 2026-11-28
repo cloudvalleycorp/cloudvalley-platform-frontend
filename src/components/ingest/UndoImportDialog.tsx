@@ -78,7 +78,7 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
       setPhase(preview.idempotent && preview.status === "undone" ? { name: "done", result: preview } : { name: "preview", preview });
     } catch (err) {
       if (mine !== seq.current) return;
-      setPhase({ name: "error", retry: "preview", message: err instanceof WorkbookApiError ? err.message : "No pudimos revisar qué se puede deshacer. Probá de nuevo." });
+      setPhase({ name: "error", retry: "preview", message: err instanceof WorkbookApiError ? err.message : "No pudimos revisar qué se puede deshacer. Prueba de nuevo." });
     }
   }, [companyId, importLogId]);
 
@@ -101,7 +101,7 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
         name: "error",
         retry: "undo",
         preview,
-        message: err instanceof WorkbookApiError ? err.message : "No pudimos deshacer la carga. Lo que ya se revirtió no se repite: probá de nuevo.",
+        message: err instanceof WorkbookApiError ? err.message : "No pudimos deshacer la carga. Lo que ya se revirtió no se repite: prueba de nuevo.",
       });
     }
   };
@@ -125,8 +125,8 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
             {phase.name === "done"
               ? "Esto fue lo que pasó con los valores de la planilla."
               : update
-                ? "Volvés a los valores que tenías antes de esta actualización."
-                : "Volvés a los valores que tenías antes de cargar esta planilla."}
+                ? "Vuelves a los valores que tenías antes de esta actualización."
+                : "Vuelves a los valores que tenías antes de cargar esta planilla."}
           </DialogDescription>
         </DialogHeader>
 
@@ -157,12 +157,12 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
               )}
               {update && phase.name !== "done" && (
                 <p className="rounded-lg border border-border bg-surface p-3 text-muted-foreground">
-                  La próxima actualización de esta planilla puede volver a traer estos valores. Si no querés que pase, pausá la actualización automática de la planilla.
+                  La próxima actualización de esta planilla puede volver a traer estos valores. Si no quieres que pase, pausa la actualización automática de la planilla.
                 </p>
               )}
               {phase.name === "done" && phase.result.remaining_total > 0 && (
                 <p role="status" className="rounded-lg border border-warning bg-warning/10 p-3">
-                  Quedan {plural(phase.result.remaining_total, "valor", "valores")} por revertir. Volvé a deshacer la carga para completarlos.
+                  Quedan {plural(phase.result.remaining_total, "valor", "valores")} por revertir. Vuelve a deshacer la carga para completarlos.
                 </p>
               )}
             </>

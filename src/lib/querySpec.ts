@@ -126,7 +126,7 @@ function validateNode(q: QuerySpec, path: string, selfMetricId: string | undefin
 }
 
 export function validateQuery(q: QuerySpec | null, opts?: { selfMetricId?: string }): QueryValidationIssue[] {
-  if (!q) return [{ path: "raíz", message: "Definí la consulta de la métrica." }];
+  if (!q) return [{ path: "raíz", message: "Define la consulta de la métrica." }];
   const issues: QueryValidationIssue[] = [];
   validateNode(q, "raíz", opts?.selfMetricId, issues);
   return issues;

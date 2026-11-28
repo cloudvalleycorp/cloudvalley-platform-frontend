@@ -22,7 +22,7 @@ import { handleMembershipError } from "@/lib/membership";
 
 const SHEETS = {
   name: "Google Sheets",
-  description: "Sincronizá tus métricas desde una planilla en vez de cargarlas a mano.",
+  description: "Sincroniza tus métricas desde una planilla en vez de cargarlas a mano.",
   href: "/metrics?tab=sources&section=planillas",
 };
 
@@ -131,7 +131,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
           {headerAction}
         </div>
         <p className="text-xs text-muted-foreground mt-1">
-          Conectá tu planilla para que las métricas se actualicen solas.
+          Conecta tu planilla para que las métricas se actualicen solas.
         </p>
       </div>
 
@@ -149,7 +149,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
             {sheetsLoadFailed && (
               <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-destructive-dark">
                 <AlertCircle size={14} strokeWidth={1.5} className="shrink-0" aria-hidden />
-                <span>No pudimos consultar tus cuentas de Google. Probá de nuevo en un momento.</span>
+                <span>No pudimos consultar tus cuentas de Google. Prueba de nuevo en un momento.</span>
                 <Button size="sm" variant="outline" onClick={loadSheetsStatus}>
                   Reintentar
                 </Button>
@@ -205,7 +205,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
                 onClick={() => navigate(SHEETS.href)}
                 className="text-xs text-primary-dark hover:underline mt-3 inline-flex min-h-11 items-center gap-1"
               >
-                Gestioná tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
+                Gestiona tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
               </button>
             )}
           </div>
@@ -218,7 +218,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
         title="Desconectar cuenta de Google"
         description={
           confirmDisconnectAccount
-            ? `Se revoca el acceso de CloudValley a ${confirmDisconnectAccount.google_account_email} y se corta la sincronización automática de sus hojas mapeadas (no se borran: si reconectás esta misma cuenta después, siguen desde donde quedaron).`
+            ? `Se revoca el acceso de CloudValley a ${confirmDisconnectAccount.google_account_email} y se corta la sincronización automática de sus hojas mapeadas (no se borran: si reconectas esta misma cuenta después, siguen desde donde quedaron).`
             : ""
         }
         confirmLabel="Desconectar"

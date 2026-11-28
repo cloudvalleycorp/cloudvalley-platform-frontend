@@ -37,7 +37,7 @@ describe("SummaryStep", () => {
 
   it("el texto de ayuda coincide con el botón real", () => {
     render(<SummaryStep result={result()} nameOf={(id) => id} busy={false} onSave={vi.fn()} />);
-    expect(screen.getByText(/guardá la planilla/)).toBeTruthy();
+    expect(screen.getByText(/guarda la planilla/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar planilla" })).toBeTruthy();
   });
 

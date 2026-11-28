@@ -49,7 +49,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (searchParams.get("message") === "email_updated") {
-      toast.success("Tu email fue actualizado correctamente");
+      toast.success("Tu correo fue actualizado correctamente");
       const next = new URLSearchParams(searchParams);
       next.delete("message");
       setSearchParams(next, { replace: true });

@@ -70,7 +70,7 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
       <div>
         <h3 ref={headingRef} tabIndex={-1} className="text-lg font-medium outline-none">Esto se va a guardar</h3>
-        <p className="text-sm text-muted-foreground">Todavía no guardamos nada. Si está bien, guardá la planilla.</p>
+        <p className="text-sm text-muted-foreground">Todavía no guardamos nada. Si está bien, guarda la planilla.</p>
       </div>
       {partials.length > 0 && (
         <section role="alert" className="overflow-hidden rounded-lg border border-warning bg-card">
@@ -79,7 +79,7 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
               {partials.length === 1 ? "Un mes incompleto reemplazaría un valor ya cargado" : `${partials.length} meses incompletos reemplazarían valores ya cargados`}
             </h3>
             <p className="text-sm text-muted-foreground">
-              Estos meses tienen menos datos que los demás o todavía no terminaron. Elegí si conservás lo que ya tenías o si los reemplazás.
+              Estos meses tienen menos datos que los demás o todavía no terminaron. Elige si conservas lo que ya tenías o si los reemplazas.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -142,7 +142,7 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
         <section className="overflow-hidden rounded-lg border border-warning bg-card">
           <div className="bg-warning/10 p-4">
             <h3 className="text-base font-medium">Valores que se van a reemplazar</h3>
-            <p className="text-sm text-muted-foreground">Ya tenías estos datos cargados. Si seguís, quedan los de la planilla.</p>
+            <p className="text-sm text-muted-foreground">Ya tenías estos datos cargados. Si sigues, quedan los de la planilla.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -199,7 +199,7 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
 
       {nothingToSave && (
         <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
-          Con estas decisiones no se guarda nada. Volvé a revisar y asigná una métrica o elegí un cálculo.
+          Con estas decisiones no se guarda nada. Vuelve a revisar y asigna una métrica o elige un cálculo.
         </p>
       )}
 

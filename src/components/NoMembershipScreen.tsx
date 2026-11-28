@@ -278,7 +278,7 @@ export function NoMembershipScreen({
       setInvitations((invs) => invs.filter((i) => i.invitation_id !== invitation.invitation_id));
       toast.success(`No te uniste a ${invitation.target_name}`);
     } catch {
-      toast.error("No se pudo procesar la invitación. Revisá tu conexión.");
+      toast.error("No se pudo procesar la invitación. Revisa tu conexión.");
     } finally {
       setDecidingInvitationId(null);
     }
@@ -296,8 +296,8 @@ export function NoMembershipScreen({
         <p className="text-sm text-muted-foreground mt-2">
           {email ? <>Estás conectado como <span className="text-foreground">{email}</span>. </> : null}
           {canCreate
-            ? `Si ya te invitaron, usa el código o el link que recibiste. Si no, puedes crear ${w.a} ${w.noun} desde aquí o escribirnos y te ayudamos a empezar.`
-            : `Si ya te invitaron, usa el código o el link que recibiste. Si no, escríbenos y te ayudamos a empezar.`}
+            ? `Si ya te invitaron, usa el código o el enlace que recibiste. Si no, puedes crear ${w.a} ${w.noun} desde aquí o escribirnos y te ayudamos a empezar.`
+            : `Si ya te invitaron, usa el código o el enlace que recibiste. Si no, escríbenos y te ayudamos a empezar.`}
         </p>
       </div>
 

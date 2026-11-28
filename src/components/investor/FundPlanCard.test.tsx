@@ -31,8 +31,8 @@ describe("FundPlanCard (trato de tú)", () => {
   it("vigente: plan, vigencia y cupos 'X de N' con reservados, sin montos ni datos de startups", async () => {
     renderIt();
     expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
-    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 cupos libres.")).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Vigencia y cupos de tu fondo" })).toHaveTextContent("Sin vencimiento");
+    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles.")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Vigencia y lugares de tu fondo" })).toHaveTextContent("Sin vencimiento");
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
@@ -62,7 +62,7 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
   });
 
-  it("con cupo de seats 0 lo dice con todas las letras", async () => {
+  it("con seats disponibles 0 lo dice con todas las letras", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
       String(u).includes("manage-fund-seats") ? json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null }) : response());
     renderIt();
@@ -93,7 +93,7 @@ describe("FundPlanCard (trato de tú)", () => {
     response = () => json({ fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) });
     renderIt();
     expect(await screen.findByText("El plan de tu fondo venció. Tus startups siguen conectadas, pero no puedes conectar startups nuevas. Para renovarlo, escríbenos.")).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Vigencia y cupos de tu fondo" })).toHaveTextContent("Venció el 31 de octubre de 2026");
+    expect(screen.getByRole("table", { name: "Vigencia y lugares de tu fondo" })).toHaveTextContent("Venció el 31 de octubre de 2026");
   });
 
   it("not_configured: no muestra cupos inventados", async () => {
@@ -119,8 +119,8 @@ describe("FundPlanCard (trato de tú)", () => {
   it("miembro: lectura de cupos, sin botón, y aclara que los gestiona el dueño", async () => {
     response = () => json({ fund_plan: fp({ can_manage: false }) });
     renderIt();
-    expect(await screen.findByText("El plan y los cupos los gestiona el dueño de tu fondo.")).toBeInTheDocument();
-    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 cupos libres.")).toBeInTheDocument();
+    expect(await screen.findByText("El plan y los lugares los gestiona el dueño de tu fondo.")).toBeInTheDocument();
+    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
   });

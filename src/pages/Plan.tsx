@@ -98,7 +98,7 @@ function NoOrganizationPlan({ role }: { role: "user" | "investor" }) {
 
 function FundPlanContent() {
   return (
-    <PageShell subtitle="La vigencia de tu plan, tus cupos de startups y tu uso de IA.">
+    <PageShell subtitle="La vigencia de tu plan, tus lugares para startups y tu uso de IA.">
       <FundPlanCard />
     </PageShell>
   );

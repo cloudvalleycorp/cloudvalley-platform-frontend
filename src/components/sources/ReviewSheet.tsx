@@ -6,19 +6,19 @@ import { StatusPill } from "@/components/sources/SourceBits";
 
 // Qué hacer según por qué quedó en revisión: siempre un paso concreto.
 const WHAT_TO_DO: Record<string, string> = {
-  labels_changed: "Si los nombres nuevos son correctos, volvé a analizar la planilla y confirmá cómo se cargan. Si fue un error, corregilos en Google y revisá de nuevo.",
-  period_format_changed: "Cambió cómo la planilla escribe los períodos. Volvé a analizar y confirmá el formato.",
-  columns_changed: "Cambiaron las columnas del listado. Volvé a analizar para asociar las columnas nuevas.",
-  anchor_moved: "El bloque de datos se movió de lugar. Si fue a propósito, volvé a analizar. Si no, devolvelo a su lugar y revisá de nuevo.",
-  anchor_missing: "No encontramos el bloque de datos. Si lo borraste sin querer, restauralo desde el historial de versiones de Google y revisá de nuevo. Si ya no lo necesitás, volvé a analizar.",
-  ambiguous_anchor: "Ahora hay más de un bloque que podría ser el de siempre. Volvé a analizar y elegí cuál usar.",
-  period_missing: "Un período que ya estaba cargado desapareció. Si fue a propósito, volvé a analizar. Si no, restauralo en Google y revisá de nuevo.",
-  period_moved: "Los períodos cambiaron de lugar. Si fue a propósito, volvé a analizar. Si no, devolvelos a su lugar y revisá de nuevo.",
-  rows_dropped: "El listado perdió bastantes filas. Si es lo esperado, volvé a analizar para confirmarlo. Si no, restaurá las filas en Google y revisá de nuevo.",
-  empty_listing: "El listado quedó vacío. Si se vació sin querer, restauralo desde el historial de versiones de Google y revisá de nuevo.",
-  empty_workbook: "La planilla quedó vacía. Si se vació sin querer, restauralo desde el historial de versiones de Google y revisá de nuevo.",
-  magnitude_changed: "Los valores nuevos son mucho más grandes o más chicos que los cargados. Puede ser un cambio de unidades o de moneda. Si es correcto, volvé a analizar: vas a ver el antes y el ahora antes de guardar.",
-  plan_failed: "No pudimos armar la actualización con la estructura nueva. Volvé a analizar la planilla para confirmarla de nuevo.",
+  labels_changed: "Si los nombres nuevos son correctos, vuelve a analizar la planilla y confirma cómo se cargan. Si fue un error, corregilos en Google y revisa de nuevo.",
+  period_format_changed: "Cambió cómo la planilla escribe los períodos. Vuelve a analizar y confirma el formato.",
+  columns_changed: "Cambiaron las columnas del listado. Vuelve a analizar para asociar las columnas nuevas.",
+  anchor_moved: "El bloque de datos se movió de lugar. Si fue a propósito, vuelve a analizar. Si no, devuélvelo a su lugar y revisa de nuevo.",
+  anchor_missing: "No encontramos el bloque de datos. Si lo borraste sin querer, restáuralo desde el historial de versiones de Google y revisa de nuevo. Si ya no lo necesitas, vuelve a analizar.",
+  ambiguous_anchor: "Ahora hay más de un bloque que podría ser el de siempre. Vuelve a analizar y elige cuál usar.",
+  period_missing: "Un período que ya estaba cargado desapareció. Si fue a propósito, vuelve a analizar. Si no, restáuralo en Google y revisa de nuevo.",
+  period_moved: "Los períodos cambiaron de lugar. Si fue a propósito, vuelve a analizar. Si no, devolvelos a su lugar y revisa de nuevo.",
+  rows_dropped: "El listado perdió bastantes filas. Si es lo esperado, vuelve a analizar para confirmarlo. Si no, restaura las filas en Google y revisa de nuevo.",
+  empty_listing: "El listado quedó vacío. Si se vació sin querer, restáuralo desde el historial de versiones de Google y revisa de nuevo.",
+  empty_workbook: "La planilla quedó vacía. Si se vació sin querer, restáuralo desde el historial de versiones de Google y revisa de nuevo.",
+  magnitude_changed: "Los valores nuevos son mucho más grandes o más chicos que los cargados. Puede ser un cambio de unidades o de moneda. Si es correcto, vuelve a analizar: vas a ver el antes y el ahora antes de guardar.",
+  plan_failed: "No pudimos armar la actualización con la estructura nueva. Vuelve a analizar la planilla para confirmarla de nuevo.",
 };
 
 // Los cambios, agrupados por hoja.
@@ -81,7 +81,7 @@ export function ReviewSheet({
 
           <div className="space-y-1 rounded-lg bg-surface p-4">
             <p className="text-sm font-medium">Qué hacer</p>
-            <p className="text-sm leading-relaxed">{WHAT_TO_DO[review?.reason ?? ""] ?? "Volvé a analizar la planilla para confirmar cómo se carga."}</p>
+            <p className="text-sm leading-relaxed">{WHAT_TO_DO[review?.reason ?? ""] ?? "Vuelve a analizar la planilla para confirmar cómo se carga."}</p>
           </div>
 
           <div className="flex flex-col gap-2.5">

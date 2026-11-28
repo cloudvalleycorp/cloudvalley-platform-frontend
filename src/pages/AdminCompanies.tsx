@@ -423,7 +423,7 @@ export default function AdminCompanies() {
           if (!o) resetCreate();
         }}
         title="Nueva startup"
-        description="Se crea activa y sin usuarios asignados todavía. Elige con qué plan arranca: el plan queda aplicado antes de mandarle el link de acceso."
+        description="Se crea activa y sin usuarios asignados todavía. Elige con qué plan arranca: el plan queda aplicado antes de mandarle el enlace de acceso."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
@@ -488,7 +488,7 @@ export default function AdminCompanies() {
         <div className="flex items-center justify-between">
           <div>
             <Label className="text-sm">Cuenta demo</Label>
-            <p className="text-xs text-muted-foreground">Para pruebas/demos — excluida de KPIs y actividad real.</p>
+            <p className="text-xs text-muted-foreground">Para pruebas/demos: excluida de KPIs y actividad real.</p>
           </div>
           <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         </div>
@@ -498,7 +498,7 @@ export default function AdminCompanies() {
         open={!!resendTarget}
         onOpenChange={(o) => !o && setResendTarget(null)}
         title={`¿Reenviar acceso a todos los miembros de ${resendTarget?.name}?`}
-        description="Cada miembro activo de esta startup recibe un nuevo acceso por email. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
+        description="Cada miembro activo de esta startup recibe un nuevo acceso por correo. El anterior deja de servir. El nuevo es de un solo uso y vence en 7 días."
         confirmLabel="Reenviar"
         onConfirm={confirmResendAccess}
         busy={resendingAccess}

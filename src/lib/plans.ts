@@ -277,15 +277,15 @@ export type PlanWriteResult = { ok: boolean; status: number; body: Record<string
 const ADMIN_PLAN_ERRORS: Record<string, string> = {
   admin_is_member: "No puedes modificar el plan de una startup de la que eres miembro. Pídele a otro admin.",
   reason_required: `El motivo es obligatorio y tiene que tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`,
-  unknown_fields: "El pedido trae un dato que el servidor no reconoce. Recargá la pantalla y probá de nuevo.",
-  company_not_found: "La startup ya no existe. Recargá la lista.",
-  fund_not_found: "El fondo no existe o está inactivo. Recargá la lista.",
-  source_not_found: "Esa fuente ya no existe. Recargá la pantalla para ver el estado actual.",
-  too_many_sources: "La startup llegó al máximo de fuentes de plan. Suspendé o actualizá una existente.",
-  temporarily_unavailable: "El servicio no está disponible por un momento. Probá de nuevo en unos segundos.",
+  unknown_fields: "El pedido trae un dato que el servidor no reconoce. Recarga la pantalla y prueba de nuevo.",
+  company_not_found: "La startup ya no existe. Recarga la lista.",
+  fund_not_found: "El fondo no existe o está inactivo. Recarga la lista.",
+  source_not_found: "Esa fuente ya no existe. Recarga la pantalla para ver el estado actual.",
+  too_many_sources: "La startup llegó al máximo de fuentes de plan. Suspende o actualiza una existente.",
+  temporarily_unavailable: "El servicio no está disponible por un momento. Prueba de nuevo en unos segundos.",
   override_not_found: "Esta startup no tiene una excepción de tope de IA cargada.",
-  covered_not_lower: "El cupo de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
-  covered_required: "Falta cargar el cupo de IA de las startups cubiertas por un fondo.",
+  covered_not_lower: "El tope de consultas de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
+  covered_required: "Falta cargar el tope de consultas de IA de las startups cubiertas por un fondo.",
   fund_payer_not_allowed: "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.",
   seat_not_found: "Esa startup no tiene un seat de ese fondo. Revisa la startup elegida.",
   fund_inactive: "El fondo está inactivo.",
@@ -296,7 +296,7 @@ export function planAdminErrorMessage(status: number, body: unknown): string {
   const b = body as { code?: unknown; error?: unknown } | null | undefined;
   const code = typeof b?.code === "string" ? b.code : null;
   if (code && ADMIN_PLAN_ERRORS[code]) return ADMIN_PLAN_ERRORS[code];
-  if (status === 401) return "Tu sesión venció. Ingresá de nuevo para seguir.";
+  if (status === 401) return "Tu sesión venció. Ingresa de nuevo para seguir.";
   if (status === 403) return "Solo un admin puede cambiar planes.";
   if (status === 503) return ADMIN_PLAN_ERRORS.temporarily_unavailable;
   // `validation_error`: el servidor explica el motivo en `error` y es una frase en español.

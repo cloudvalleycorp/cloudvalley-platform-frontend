@@ -177,7 +177,7 @@ export function FolderPickerDialog({
                 bordered={false}
                 icon={Folder}
                 title="Todavía no creaste ninguna carpeta."
-                description="Creá la primera carpeta para poder elegirla acá."
+                description="Crea la primera carpeta para poder elegirla acá."
               />
             ) : (
               tree.map((node) => (

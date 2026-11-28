@@ -13,7 +13,7 @@ export function userText(text: string | null | undefined): string | null {
   if (!text) return null;
   let t = text.trim();
   if (/soporte/i.test(t)) {
-    return "Esta planilla tiene conexiones anteriores duplicadas. Eliminá las duplicadas en «Conexiones anteriores» y volvé a analizarla.";
+    return "Esta planilla tiene conexiones anteriores duplicadas. Elimina las duplicadas en «Conexiones anteriores» y vuelve a analizarla.";
   }
   if (/Ocurrió un error inesperado/i.test(t)) t = t.replace(/Ocurrió un error inesperado de nuestro lado\.?/i, "No pudimos terminar la actualización.");
   return t.replace(/\bempresas\b/gi, "startups").replace(/\bempresa\b/gi, "startup").replace(/ \(UTC\)/g, "").replace(/«enabled»/g, "la actualización");

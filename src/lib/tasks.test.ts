@@ -110,19 +110,19 @@ describe("describeUpsertResult", () => {
   ];
   it("éxito con cantidad avisada, singular y plural", () => {
     expect(describeUpsertResult(false, { notified: 2, notify_failed: false, notify_skipped_company_ids: [] }, targets)).toEqual({
-      success: "Tarea creada. Avisamos a 2 startups por email",
+      success: "Tarea creada. Avisamos a 2 startups por correo",
       warning: null,
     });
-    expect(describeUpsertResult(false, { notified: 1 }, targets).success).toBe("Tarea creada. Avisamos a 1 startup por email");
+    expect(describeUpsertResult(false, { notified: 1 }, targets).success).toBe("Tarea creada. Avisamos a 1 startup por correo");
     expect(describeUpsertResult(true, { notified: 0 }, targets)).toEqual({ success: "Tarea guardada", warning: null });
   });
   it("las salteadas se nombran con lo ya cargado; un id desconocido no se inventa", () => {
     const r = describeUpsertResult(false, { notified: 1, notify_skipped_company_ids: ["c2", "zzz"] }, targets);
-    expect(r.warning).toBe("No pudimos avisar por email a Beta y 1 startup más; la tarea igual quedó creada");
+    expect(r.warning).toBe("No pudimos avisar por correo a Beta y 1 startup más; la tarea igual quedó creada");
   });
   it("si falló el envío y nadie fue avisado, nombra a los destinos; si algunos sí, no adivina", () => {
     expect(describeUpsertResult(false, { notified: 0, notify_failed: true }, targets).warning).toBe(
-      "No pudimos avisar por email a Acme, Beta; la tarea igual quedó creada",
+      "No pudimos avisar por correo a Acme, Beta; la tarea igual quedó creada",
     );
     expect(describeUpsertResult(false, { notified: 1, notify_failed: true }, targets).warning).toContain("alguna de las startups");
   });

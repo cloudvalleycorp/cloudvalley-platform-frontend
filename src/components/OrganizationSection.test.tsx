@@ -69,13 +69,13 @@ describe("OrganizationSection", () => {
     expect(within(row).queryByText("Miembro")).not.toBeInTheDocument();
   });
 
-  it("quien no es dueño muestra Miembro, y la persona actual lleva 'Vos'", async () => {
+  it("quien no es dueño muestra Miembro, y la persona actual lleva 'Tú'", async () => {
     renderIt();
     const ana = (await screen.findByText("Ana")).closest("li") as HTMLElement;
     expect(within(ana).getByText("Miembro")).toBeInTheDocument();
-    expect(within(ana).queryByText("Vos")).not.toBeInTheDocument();
+    expect(within(ana).queryByText("Tú")).not.toBeInTheDocument();
     const yo = screen.getByText("Mario").closest("li") as HTMLElement;
-    expect(within(yo).getByText("Vos")).toBeInTheDocument();
+    expect(within(yo).getByText("Tú")).toBeInTheDocument();
   });
 
   it("los controles del dueño dicen 'dueño' y no 'owner'", async () => {

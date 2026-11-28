@@ -73,7 +73,7 @@ describe("RecordHistoryDialog", () => {
     setup();
     await screen.findByText(/Mario/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
-    expect(screen.getByText(/Volvés el CAC de oct 2026 a USD 1\.000\. Los reportes ya compartidos no cambian\./)).toBeInTheDocument();
+    expect(screen.getByText(/Vuelves el CAC de oct 2026 a USD 1\.000\. Los reportes ya compartidos no cambian\./)).toBeInTheDocument();
     expect(spy.mock.calls.some(([u]) => String(u).includes("undo-record-change"))).toBe(false);
     expect(screen.queryByText(/Volviste/)).toBeNull();
   });
@@ -109,7 +109,7 @@ describe("RecordHistoryDialog", () => {
     await screen.findByText(/Mario/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     fireEvent.click(screen.getByRole("button", { name: "Volver al valor anterior" }));
-    expect(await screen.findByText(/Este valor cambió después\. Recargá para ver el estado actual\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Este valor cambió después\. Recarga para ver el estado actual\./)).toBeInTheDocument();
     expect(screen.queryByText(/Volviste/)).toBeNull();
     expect(p.onUndone).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe("RecordHistoryDialog", () => {
     setup({ canUndo: true, undoOnlyBy: "u9" });
     await screen.findByText(/Mario/);
     expect(screen.getByRole("button", { name: "Deshacer" })).toBeDisabled();
-    expect(screen.getByText("Solo podés deshacer tus propias correcciones.")).toBeInTheDocument();
+    expect(screen.getByText("Solo puedes deshacer tus propias correcciones.")).toBeInTheDocument();
   });
 
   it("un miembro con permiso deshace la corrección que hizo él", async () => {
@@ -149,7 +149,7 @@ describe("RecordHistoryDialog", () => {
     setup();
     await screen.findByText(/Mario/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
-    expect(screen.getByText(/Volvés el CAC de oct 2026 a USD 900\./)).toBeInTheDocument();
+    expect(screen.getByText(/Vuelves el CAC de oct 2026 a USD 900\./)).toBeInTheDocument();
   });
 
   it("cada entrada lleva un encabezado y la fecha en un elemento time", async () => {

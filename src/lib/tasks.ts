@@ -272,7 +272,7 @@ export function newClientRequestId(): string {
 }
 
 export const TASK_ALREADY_CREATED_MESSAGE = "Esa tarea ya estaba creada. No la duplicamos.";
-export const TASK_IN_PROGRESS_MESSAGE = "Esta tarea ya se está guardando. Esperá unos segundos y revisá la lista antes de volver a intentar.";
+export const TASK_IN_PROGRESS_MESSAGE = "Esta tarea ya se está guardando. Espera unos segundos y revisa la lista antes de volver a intentar.";
 
 /** Cuántas filas dejó afuera un tope de página (para el aviso "Mostramos las primeras N"). */
 export function truncatedBy(total: number, shown: number): number {
@@ -305,7 +305,7 @@ export function describeUpsertResult(
 ): { success: string; warning: string | null } {
   const base = isEdit ? "Tarea guardada" : "Tarea creada";
   const notified = typeof result?.notified === "number" ? result.notified : 0;
-  const success = notified > 0 ? `${base}. Avisamos a ${notified} ${plural(notified, "startup", "startups")} por email` : base;
+  const success = notified > 0 ? `${base}. Avisamos a ${notified} ${plural(notified, "startup", "startups")} por correo` : base;
 
   const skippedIds = Array.isArray(result?.notify_skipped_company_ids) ? result.notify_skipped_company_ids : [];
   const failed = !!result?.notify_failed;
@@ -318,13 +318,13 @@ export function describeUpsertResult(
   } else if (failed) {
     who = notified === 0 && targets.length > 0 ? targets.map((c) => c.name).join(", ") : "alguna de las startups";
   }
-  const warning = who ? `No pudimos avisar por email a ${who}; la tarea igual quedó ${isEdit ? "guardada" : "creada"}` : null;
+  const warning = who ? `No pudimos avisar por correo a ${who}; la tarea igual quedó ${isEdit ? "guardada" : "creada"}` : null;
   return { success, warning };
 }
 
 // ---- Errores de escritura ----
 
-const FORBIDDEN_DEFAULT = "No tenés permiso para hacer esto con esta tarea.";
+const FORBIDDEN_DEFAULT = "No tienes permiso para hacer esto con esta tarea.";
 const COMPLETION_FINAL_MESSAGE = "Esta tarea la pidió un fondo y ya está cumplida. Solo el fondo puede reabrirla.";
 const NOT_DONE_MESSAGE = "Esta tarea no está cumplida, así que no hay nada que reabrir. Actualizamos la lista.";
 
@@ -353,7 +353,7 @@ export async function handleTaskWriteError(res: Response, opts: { forbidden?: st
   }
   if (res.status === 403) {
     if (code === "fund_task_not_cancellable") {
-      toast.error("Esta tarea la pidió un fondo. Solo el fondo puede cancelarla. Si no corresponde, hablalo con ellos.");
+      toast.error("Esta tarea la pidió un fondo. Solo el fondo puede cancelarla. Si no corresponde, háblalo con ellos.");
     } else if (code === "fund_task_completion_final") {
       toast.error(COMPLETION_FINAL_MESSAGE);
     } else {
@@ -365,6 +365,6 @@ export async function handleTaskWriteError(res: Response, opts: { forbidden?: st
     toast.error(body.error);
     return true;
   }
-  toast.error("No pudimos completar la acción. Revisá tu conexión y probá de nuevo.");
+  toast.error("No pudimos completar la acción. Revisa tu conexión y prueba de nuevo.");
   return true;
 }
