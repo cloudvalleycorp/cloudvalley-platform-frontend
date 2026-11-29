@@ -11,6 +11,7 @@ import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { MembersCell } from "@/components/admin/MembersCell";
+import { OwnerMissingNote } from "@/components/admin/OwnerMissingNote";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { useTablePage } from "@/hooks/useTablePage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -435,7 +436,12 @@ export default function AdminFunds() {
                 },
                 {
                   header: "Miembros",
-                  cell: (f) => <MembersCell members={users.filter((u) => u.fund_id === f.fund_id)} />,
+                  cell: (f) => (
+                    <>
+                      <MembersCell members={users.filter((u) => u.fund_id === f.fund_id)} />
+                      <OwnerMissingNote org={{ id: f.fund_id, kind: "fund", is_active: f.is_active }} users={users} />
+                    </>
+                  ),
                 },
                 {
                   header: "Portfolio",

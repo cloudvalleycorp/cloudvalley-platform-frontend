@@ -1,3 +1,4 @@
+import { personLabel } from "@/lib/personLabel";
 import { Link } from "react-router-dom";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -182,7 +183,7 @@ function InvitationsList({ fundId }: { fundId: string }) {
             {invitations.map((inv) => (
               <li key={inv.invitation_id} className="border border-border rounded-lg p-3 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-medium truncate">{inv.email}</div>
+                  <div className="font-medium truncate">{personLabel(inv.email)}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {STATUS_LABEL[inv.status] ?? inv.status}
                     {fmt(inv.created_at) && ` · Enviada el ${fmt(inv.created_at)}`}
@@ -195,7 +196,7 @@ function InvitationsList({ fundId }: { fundId: string }) {
                   )}
                 </div>
                 {(inv.status === "pending" || inv.status === "expired") && (
-                  <Button size="sm" variant="ghost" className="shrink-0" aria-label={`Revocar invitación a ${inv.email}`} onClick={() => setTarget(inv)}>
+                  <Button size="sm" variant="ghost" className="shrink-0" aria-label={`Revocar invitación a ${personLabel(inv.email)}`} onClick={() => setTarget(inv)}>
                     Revocar
                   </Button>
                 )}
@@ -225,7 +226,7 @@ function RevokeDialog({ invitation, onClose, onDone }: { invitation: FundInvitat
     <ReasonDialog
       idPrefix="admin-revoke"
       title="Revocar invitación"
-      description={`El enlace enviado a ${invitation.email} dejará de servir. Queda registrado con tu motivo y no se puede deshacer.`}
+      description={`El enlace enviado a ${personLabel(invitation.email)} dejará de servir. Queda registrado con tu motivo y no se puede deshacer.`}
       submitLabel="Revocar"
       busyLabel="Revocando…"
       submitVariant="destructive"

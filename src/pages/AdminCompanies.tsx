@@ -10,6 +10,7 @@ import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
 import { MembersCell } from "@/components/admin/MembersCell";
+import { OwnerMissingNote } from "@/components/admin/OwnerMissingNote";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { useTablePage } from "@/hooks/useTablePage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -366,7 +367,12 @@ export default function AdminCompanies() {
                 },
                 {
                   header: "Usuarios",
-                  cell: (c) => <MembersCell members={users.filter((u) => u.company_id === c.company_id)} />,
+                  cell: (c) => (
+                    <>
+                      <MembersCell members={users.filter((u) => u.company_id === c.company_id)} />
+                      <OwnerMissingNote org={{ id: c.company_id, kind: "company", is_active: c.is_active }} users={users} />
+                    </>
+                  ),
                 },
                 {
                   header: "Estado",

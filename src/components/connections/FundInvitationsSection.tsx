@@ -1,3 +1,4 @@
+import { personLabel } from "@/lib/personLabel";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -232,7 +233,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
             return (
               <li key={inv.invitation_id} className="border border-border rounded-lg p-3 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-medium truncate">{inv.email}</div>
+                  <div className="font-medium truncate">{personLabel(inv.email)}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {STATUS_LABEL[inv.status] ?? inv.status}
                     {fmt(inv.created_at) && ` · Enviada el ${fmt(inv.created_at)}`}
@@ -248,7 +249,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
                 </div>
                 {actionable && (
                   <div className="flex items-center gap-2 shrink-0">
-                    <Button size="sm" variant="outline" disabled={!!busyId} aria-label={`Reenviar invitación a ${inv.email}`} onClick={() => void resend(inv)}>
+                    <Button size="sm" variant="outline" disabled={!!busyId} aria-label={`Reenviar invitación a ${personLabel(inv.email)}`} onClick={() => void resend(inv)}>
                       Reenviar
                     </Button>
                     {inv.status === "pending" && (
@@ -256,7 +257,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
                         size="sm"
                         variant="ghost"
                         disabled={!!busyId}
-                        aria-label={`Revocar invitación a ${inv.email}`}
+                        aria-label={`Revocar invitación a ${personLabel(inv.email)}`}
                         onClick={() => {
                           setRevokeReason("no_longer_needed");
                           setRevokeTarget(inv);
@@ -333,7 +334,7 @@ export function FundInvitationsSection({ isOwner, planCauseShownAbove = false }:
         title="Revocar invitación"
         description={
           <>
-            El enlace enviado a <span className="text-foreground font-medium">{revokeTarget?.email}</span> dejará de servir.
+            El enlace enviado a <span className="text-foreground font-medium">{personLabel(revokeTarget?.email)}</span> dejará de servir.
             <span className="block mt-3">
               <label htmlFor="revoke-reason" className="text-foreground text-sm">
                 Motivo

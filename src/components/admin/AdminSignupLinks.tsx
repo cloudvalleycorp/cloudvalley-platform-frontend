@@ -1,3 +1,4 @@
+import { DELETED_PERSON } from "@/lib/personLabel";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -113,7 +114,7 @@ export function AdminSignupLinksCard() {
                           <ul>
                             {(l.redeemed_by ?? []).map((r, i) => (
                               <li key={i} className="break-all">
-                                {r.email ?? "Sin correo"}
+                                {r.email === "" ? DELETED_PERSON : r.email ?? "Sin correo"}
                                 <span className="text-xs text-muted-foreground">{r.discarded ? " · plan acordado descartado, creó su startup con Basic" : r.consumed ? " · creó su organización" : " · pendiente de crearla"}</span>
                               </li>
                             ))}
