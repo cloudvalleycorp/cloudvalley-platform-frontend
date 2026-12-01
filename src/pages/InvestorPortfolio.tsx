@@ -52,8 +52,6 @@ export default function InvestorPortfolio() {
     loading,
     isOrgViewer,
     fund_id,
-    portfolio_company_ids,
-    portfolio_company_names,
     portfolio_companies,
     email,
   } = useAuth();
@@ -93,14 +91,9 @@ export default function InvestorPortfolio() {
     );
   }
 
-  // Contrato confirmado por backend 2026-09-19: portfolio_companies (con
-  // logo) reemplaza el zip manual de los dos arrays viejos — esos siguen
-  // existiendo sin cambios, se usan como fallback defensivo si por lo que
-  // sea todavía viniera vacío.
-  const companies: PortfolioCompany[] =
-    portfolio_companies.length > 0
-      ? portfolio_companies.map((c) => ({ id: c.company_id, name: c.name, logo_url: c.logo_url }))
-      : portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato", logo_url: null }));
+  // Solo la lista viva (conexiones activas hoy). Antes, con la lista vacía se caía a los arreglos viejos del token y se rotulaba "Conectada"
+  // a startups ya desconectadas.
+  const companies: PortfolioCompany[] = portfolio_companies.map((c) => ({ id: c.company_id, name: c.name, logo_url: c.logo_url }));
 
   return <InvestorPortfolioContent companies={companies} />;
 }

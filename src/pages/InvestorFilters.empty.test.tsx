@@ -8,7 +8,7 @@ import InvestorPortfolio from "@/pages/InvestorPortfolio";
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => null }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, loading: false, role: "investor", isOrgViewer: true, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], portfolio_companies: [], email: "a@b.c" }),
+  useAuth: () => ({ user: { id: "u1" }, loading: false, role: "investor", isOrgViewer: true, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], portfolio_companies: [{ company_id: "c1", name: "Acme", logo_url: null }], email: "a@b.c" }),
 }));
 vi.mock("@/hooks/useSegmentFilter", () => ({
   useSegmentFilter: () => ({ segments: [], selectedSegmentId: "s1", setSelectedSegmentId: vi.fn(), filteredCompanies: [] }),

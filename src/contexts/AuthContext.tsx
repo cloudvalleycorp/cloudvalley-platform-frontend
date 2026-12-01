@@ -6,6 +6,7 @@ import { createContext, useContext, useRef, useEffect, useState, ReactNode } fro
 import { QueryClientContext } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { resetReadOnly } from "@/lib/readOnly";
+import { portfolioFromSession } from "@/lib/portfolio";
 
 export const GET_SESSION_URL = `${API_BASE_URL}/get-session`;
 export const REFRESH_SESSION_URL = `${API_BASE_URL}/refresh-session`;
@@ -143,9 +144,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFundId(data.fund_id ?? null);
     setFundName(data.fund_name ?? null);
     setIsOwner(!!data.is_owner);
-    setPortfolioIds(Array.isArray(data.portfolio_company_ids) ? data.portfolio_company_ids : []);
-    setPortfolioNames(Array.isArray(data.portfolio_company_names) ? data.portfolio_company_names : []);
-    setPortfolioCompanies(Array.isArray(data.portfolio_companies) ? data.portfolio_companies : []);
+    // La lista viva manda: ids y nombres salen de ella, así ninguna pantalla lee una copia vieja del token.
+    const portfolio = portfolioFromSession(data);
+    setPortfolioIds(portfolio.ids);
+    setPortfolioNames(portfolio.names);
+    setPortfolioCompanies(portfolio.companies);
     setAvatarUrl(data.avatar_url ?? null);
     setRoleTitle(data.role_title ?? null);
     setLinkedinUrl(data.linkedin_url ?? null);
