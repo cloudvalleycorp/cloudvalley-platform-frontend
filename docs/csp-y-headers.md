@@ -9,7 +9,7 @@ Evidencia estática (build de `dist` y código) de que la política actual cubre
 - `dist/index.html` no tiene scripts inline: solo `<script type="module" src="/assets/...">` y `modulepreload` propios. `script-src 'self'` alcanza.
 - Sin `eval`, `new Function`, workers, `<iframe>`, `<object>` ni `<embed>` en `src` ni en los chunks de `dist/assets` (las coincidencias de `Function(` son `setFunction(` del motor de fórmulas).
 - Estilos inline: `chart.tsx` y sonner inyectan `<style>`; `style-src` conserva `'unsafe-inline'`.
-- Fuentes: `@import` de `fonts.googleapis.com` (style-src) y archivos de `fonts.gstatic.com` (font-src).
+- Fuentes: self-hosted desde el 2026-11-29 (`@fontsource/inter` y `@fontsource/instrument-serif`, servidas desde `/assets`). `style-src` y `font-src` ya no permiten `fonts.googleapis.com` ni `fonts.gstatic.com`.
 - Conexiones: `api.cloudvalley.vc` (o `VITE_API_BASE_URL`), subidas `PUT` a URLs firmadas v4 de `storage.googleapis.com` (path-style), `*.supabase.co` (sigue importado, `IntegrationsSection`), Cloudflare Turnstile.
 - Analytics de Vercel en producción carga `/_vercel/insights/script.js` (mismo origen).
 - Imágenes: `https:`, `data:` y `blob:` (recorte de imagen y logo del PDF).

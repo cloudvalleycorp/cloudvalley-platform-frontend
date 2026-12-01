@@ -1,0 +1,22 @@
+# Alcance del lanzamiento (cerrado)
+
+Agregar algo a esta lista requiere la aprobación explícita del dueño, en el chat. Lo que no entra se anota en `docs/brain/backlog-post-lanzamiento.md`.
+
+## Entra
+- Rebranding visual de las pantallas y secciones que YA existen: tokens, tipografía, botones, componentes base y migración de cada sección.
+- Cambios de texto y de orden de bloques dentro de una pantalla existente, solo si corrigen un problema concreto: contradicciones, repeticiones, estados sin acción o textos confusos.
+- Estados vacíos y de error de las pantallas existentes.
+- Accesibilidad: contraste AA, foco visible y área táctil.
+
+## No entra (va a `docs/brain/backlog-post-lanzamiento.md`)
+- Funcionalidades, pantallas, secciones o flujos nuevos.
+- Cualquier cosa marcada "Requiere desarrollo" (backend, datos o endpoints nuevos). La pantalla sale sin ese dato o con un texto que no prometa lo que no existe.
+- Componentes nuevos que no sean imprescindibles para migrar una pantalla existente. Si un patrón existente cubre el caso aunque no sea ideal, se usa ese.
+- Rediseño de la navegación o de la arquitectura de información.
+- Animaciones, microinteracciones y mejoras que "estaría bueno tener".
+- La regresión visual (Prompt 4b) y la paleta de gráficos, salvo que Métricas no se pueda migrar sin ella.
+
+## Aclaración registrada
+- `/design-system` es una página interna, solo en desarrollo, que el dueño pidió revisar (mensaje del 2026-11-29 con `design-reviewer` e `/impeccable critique`). No es una pantalla del producto.
+- Los componentes base de `components.md` entran como "componentes base".
+- Rebranding de los correos transaccionales que ya existen (plantillas de Resend), solo presentación: pedido del dueño en el chat el 2026-11-30 (ADR-0039).
