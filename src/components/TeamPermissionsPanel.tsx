@@ -78,29 +78,29 @@ export function TeamPermissionsPanel({ companyId }: { companyId: string }) {
   };
 
   return (
-    <section aria-labelledby="team-permissions-title" className="border border-border rounded-lg bg-card overflow-hidden">
+    <section aria-labelledby="team-permissions-title" className="border border-border rounded-btn bg-surface-card overflow-hidden">
       <div className="px-6 pt-6 pb-4 border-b border-border">
         <div className="flex items-center gap-2">
-          <ShieldCheck size={14} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
-          <h2 id="team-permissions-title" className="text-sm font-medium text-foreground">Qué pueden hacer los miembros</h2>
+          <ShieldCheck size={14} strokeWidth={1.5} className="text-text-secondary" aria-hidden="true" />
+          <h2 id="team-permissions-title" className="text-base font-medium text-text">Qué pueden hacer los miembros</h2>
         </div>
-        <p className="text-xs text-muted-foreground mt-1 ml-6">Cada startup define cómo trabaja su equipo. Por defecto los miembros arman borradores y suben documentos.</p>
+        <p className="text-xs text-text-secondary mt-1 ml-6">Cada startup define cómo trabaja su equipo. Por defecto los miembros arman borradores y suben documentos.</p>
       </div>
       <div className="px-6 py-5">
         {loading ? (
           <LoadingState />
         ) : loadFailed || !perms ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-base text-danger">
             <span>No pudimos cargar los permisos del equipo.</span>
-            <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => void load()}>Reintentar</Button>
+            <Button type="button" size="sm" variant="outline" className="min-h-control-touch" onClick={() => void load()}>Reintentar</Button>
           </div>
         ) : (
           <ul className="space-y-1">
             {OPTIONS.map((o) => (
-              <li key={o.key} className="flex items-start justify-between gap-4 py-3 border-b border-border/50 last:border-0 min-h-11">
+              <li key={o.key} className="flex items-start justify-between gap-4 py-3 border-b border-border last:border-0 min-h-control-touch">
                 <div className="min-w-0">
-                  <p id={`perm-${o.key}-label`} className="text-sm font-medium">{o.label}</p>
-                  <p id={`perm-${o.key}-help`} className="text-xs text-muted-foreground mt-0.5">{o.help}</p>
+                  <p id={`perm-${o.key}-label`} className="text-base font-medium">{o.label}</p>
+                  <p id={`perm-${o.key}-help`} className="text-xs text-text-secondary mt-1">{o.help}</p>
                 </div>
                 <Switch
                   checked={perms[o.key]}
@@ -108,7 +108,7 @@ export function TeamPermissionsPanel({ companyId }: { companyId: string }) {
                   onCheckedChange={(v) => void change(o.key, v)}
                   aria-labelledby={`perm-${o.key}-label`}
                   aria-describedby={`perm-${o.key}-help`}
-                  className="mt-0.5"
+                  className="mt-1"
                 />
               </li>
             ))}

@@ -6,19 +6,23 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
+import {
+  Badge,
+  Button,
+  Card,
+  CardRow,
+  CardRows,
+  Checkbox,
+  IconButton,
+  SelectField,
+  Switch,
+  TextAreaField,
+  TextField,
+} from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -110,7 +114,7 @@ export default function FundMetricRequirements() {
     }
     return (
       <AppLayout>
-        <div className="max-w-5xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
           <EmptyState
             icon={SlidersHorizontal}
@@ -241,63 +245,62 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
 
   return (
     <AppLayout>
-      <div className="max-w-5xl mx-auto px-8 py-12 space-y-8">
+      <div className="page-container space-y-8">
         <PageHeader
-          title={<>Gestión <span className="text-muted-foreground font-normal">{tab === "segments" ? "· Segmentos" : "· Métricas"}</span></>}
+          title={<>Gestión <span className="text-text-secondary font-normal">{tab === "segments" ? "· Segmentos" : "· Métricas"}</span></>}
           subtitle={tab === "segments" ? "Grupos de startups para filtrar en el resto de la app" : "Lo que le pides a las startups de tu portfolio"}
         />
 
         {tab === "metrics" && (
-        <SectionCard
-          title="Métricas"
-          action={
-            <Button onClick={openCreate} size="sm">
-              <Plus size={14} strokeWidth={1.5} className="mr-2" /> Nuevo requisito
+        <Card>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h2 className="text-md font-medium text-text-secondary">Métricas</h2>
+          {/* Sin requisitos el vacío de abajo ya ofrece "Crear un requisito": no se repite aquí. */}
+          {requirements.length > 0 && (
+            <Button variant="primary" onClick={openCreate} icon={<Plus aria-hidden="true" />}>
+              Nuevo requisito
             </Button>
-          }
-        >
+          )}
+        </div>
         {requirements.length > 0 && (
           <DataTableToolbar search={metricSearch} onSearchChange={setMetricSearch} searchPlaceholder="Buscar requisito…" />
         )}
 
         {loading ? (
-          <div className="border border-border rounded-lg divide-y divide-border animate-pulse">
+          <div className="border border-border rounded-btn divide-y divide-border animate-pulse" role="status" aria-label="Cargando…">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-20 bg-surface" />
+              <div key={i} className="h-12 bg-surface-sidebar" />
             ))}
           </div>
         ) : requirements.length === 0 ? (
           <EmptyState
             icon={SlidersHorizontal}
-            title="Todavía no le pediste nada a tu portfolio."
-            description="Un requisito define qué quieres medir (nombre, unidad, periodicidad). Cada startup decide después cómo lo calcula con sus propios datos."
-            action={{ label: "Crear el primero", onClick: openCreate }}
+            title="Todavía no le has pedido nada a tu portfolio."
+            description="Un requisito es una métrica que le pides a tus startups, con su unidad y periodicidad. Aquí verás cuáles pediste y cuántas están al día. Cada startup decide cómo la calcula con sus propios datos."
+            action={{ label: "Crear un requisito", onClick: openCreate }}
+            bordered={false}
           />
         ) : filteredRequirements.length === 0 ? (
-          <EmptyState icon={SlidersHorizontal} title="Ningún requisito coincide con la búsqueda." />
+          <EmptyState icon={SlidersHorizontal} title="Ningún requisito coincide con la búsqueda." description="Prueba con otro nombre o borra la búsqueda para ver todos." />
         ) : (
-          <div className="border border-border rounded-lg bg-card divide-y divide-border overflow-hidden">
+          <CardRows>
             {filteredRequirements.map((r) => {
               const cov = coverageById.get(r.requirement_id);
               const target = cov?.target_count ?? companies.length;
               return (
-                <div key={r.requirement_id} className="flex flex-col sm:flex-row sm:items-center gap-4 px-5 py-4">
+                <CardRow key={r.requirement_id} className="flex-col sm:flex-row sm:items-center gap-4 items-stretch">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium text-foreground truncate">{r.name}</span>
+                        <span className="text-base font-medium truncate">{r.name}</span>
                         {r.metric_class === "standard" && (
-                          <Badge variant="secondary" className="text-xs">
+                          <Badge variant="neutral">
                             Estándar{r.standard_key ? ` · ${STANDARD_KEY_LABELS[r.standard_key] ?? r.standard_key}` : ""}
                           </Badge>
                         )}
-                        {r.mandatory && (
-                          <Badge variant="default" className="text-xs">
-                            Obligatorio
-                          </Badge>
-                        )}
+                        {r.mandatory && <Badge variant="context">Obligatorio</Badge>}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      <p className="text-xs text-text-secondary mt-1">
                         {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
                         {r.mandatory && ` · ${cov?.ok_count ?? 0}/${target} al día`}
                         {r.target_value !== null && r.target_value !== undefined && r.target_operator &&
@@ -308,48 +311,46 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                   </div>
 
                   <div className="flex items-center gap-4 shrink-0 sm:pl-4">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        checked={r.mandatory}
-                        onCheckedChange={(checked) => (checked ? openMandatoryDialog(r) : setUnmarking(r))}
-                        aria-label={r.mandatory ? "Desmarcar como obligatorio" : "Marcar como obligatorio"}
-                      />
-                      <span className="text-xs text-muted-foreground hidden sm:inline">Obligatorio</span>
-                    </div>
+                    <Switch
+                      label="Obligatorio"
+                      checked={r.mandatory}
+                      onCheckedChange={(checked) => (checked ? openMandatoryDialog(r) : setUnmarking(r))}
+                    />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Más acciones para ${r.name}`}>
-                          <MoreVertical size={16} strokeWidth={1.5} />
-                        </Button>
+                        <IconButton variant="ghost" label={`Más acciones para ${r.name}`} icon={<MoreVertical aria-hidden="true" />} />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => openEdit(r)}>
                           <Pencil size={14} strokeWidth={1.5} className="mr-2" /> Editar
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setDeleting(r)} className="text-destructive-dark focus:text-destructive-dark">
+                        <DropdownMenuItem onClick={() => setDeleting(r)} className="text-danger focus:text-danger">
                           <Trash2 size={14} strokeWidth={1.5} className="mr-2" /> Eliminar
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                </div>
+                </CardRow>
               );
             })}
-          </div>
+          </CardRows>
         )}
-        </SectionCard>
+        </Card>
         )}
 
         {tab === "segments" && (
-        <SectionCard
-          title="Segmentos"
-          description='Agrupa startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tasks, por ejemplo "SaaS", "Cohort 2025".'
-          action={
-            <Button onClick={openCreateSegment} size="sm" variant="outline">
-              <Plus size={14} strokeWidth={1.5} className="mr-2" /> Nuevo segmento
+        <Card>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-md font-medium text-text-secondary">Segmentos</h2>
+            <p className="text-base text-text-secondary mt-1">Agrupa startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tasks, por ejemplo "SaaS" o "Batch 2025".</p>
+          </div>
+          {segments.length > 0 && (
+            <Button variant="primary" onClick={openCreateSegment} icon={<Plus aria-hidden="true" />}>
+              Nuevo segmento
             </Button>
-          }
-        >
+          )}
+        </div>
         {segments.length > 0 && (
           <DataTableToolbar search={segmentSearch} onSearchChange={setSegmentSearch} searchPlaceholder="Buscar segmento…" />
         )}
@@ -357,28 +358,27 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         {segmentsLoading ? null : segments.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="Todavía no armaste ningún segmento."
-            description="Un segmento es un grupo de startups (ej. por vertical o cohort) que después puedes usar como filtro en Portfolio y Reporting."
-            action={{ label: "Crear el primero", onClick: openCreateSegment }}
+            title="Todavía no has armado ningún segmento."
+            description="Un segmento es un grupo de startups, por ejemplo por vertical o por batch. Aquí verás los que crees y podrás usarlos como filtro en Portfolio y Reporting."
+            action={{ label: "Crear un segmento", onClick: openCreateSegment }}
+            bordered={false}
           />
         ) : filteredSegments.length === 0 ? (
-          <EmptyState icon={Building2} title="Ningún segmento coincide con la búsqueda." />
+          <EmptyState icon={Building2} title="Ningún segmento coincide con la búsqueda." description="Prueba con otro nombre o borra la búsqueda para ver todos." />
         ) : (
-          <div className="border border-border rounded-lg bg-card divide-y divide-border overflow-hidden">
+          <CardRows>
             {filteredSegments.map((s) => (
-              <div key={s.segment_id} className="flex items-center gap-4 px-5 py-4">
+              <CardRow key={s.segment_id}>
                 <div className="min-w-0 flex-1">
-                  <span className="text-sm font-medium text-foreground truncate">{s.name}</span>
-                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                  <span className="text-base font-medium truncate">{s.name}</span>
+                  <p className="text-xs text-text-secondary mt-1">
                     {s.company_ids.length} startup{s.company_ids.length === 1 ? "" : "s"}
                     {s.created_by_name ? ` · creado por ${s.created_by_name}` : ""}
                   </p>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label={`Más acciones para ${s.name}`}>
-                      <MoreVertical size={16} strokeWidth={1.5} />
-                    </Button>
+                    <IconButton variant="ghost" label={`Más acciones para ${s.name}`} icon={<MoreVertical aria-hidden="true" />} />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => openEditSegment(s)}>
@@ -386,17 +386,17 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setDeletingSegment({ segment_id: s.segment_id, name: s.name })}
-                      className="text-destructive-dark focus:text-destructive-dark"
+                      className="text-danger focus:text-danger"
                     >
                       <Trash2 size={14} strokeWidth={1.5} className="mr-2" /> Eliminar
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
+              </CardRow>
             ))}
-          </div>
+          </CardRows>
         )}
-        </SectionCard>
+        </Card>
         )}
       </div>
 
@@ -407,43 +407,42 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         title={editingSegment?.segment_id ? "Editar segmento" : "Nuevo segmento"}
         description="Agrupa startups de tu portfolio para poder filtrarlas juntas después."
         onSubmit={saveSegment}
-        submitLabel={editingSegment?.segment_id ? "Guardar" : "Crear"}
+        submitLabel={editingSegment?.segment_id ? "Guardar segmento" : "Crear segmento"}
         busy={savingSegment}
       >
         {editingSegment && (
           <>
-            <FormField label="Nombre">
-              <Input
-                autoFocus
-                value={editingSegment.name}
-                onChange={(e) => setEditingSegment({ ...editingSegment, name: e.target.value })}
-                placeholder="Ej: SaaS Growth"
-              />
-            </FormField>
-            <FormField label="Startups en este segmento">
+            <TextField
+              autoFocus
+              label="Nombre"
+              value={editingSegment.name}
+              onChange={(e) => setEditingSegment({ ...editingSegment, name: e.target.value })}
+              placeholder="Ej: SaaS Growth"
+            />
+            <fieldset className="space-y-2">
+              <legend className="text-base font-medium text-text-secondary mb-2">Startups en este segmento</legend>
               {companies.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Todavía no tienes startups conectadas.</p>
+                <p className="text-base text-text-secondary">Todavía no tienes startups conectadas. Conéctalas desde Conexiones para agregarlas a un segmento.</p>
               ) : (
-                <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
+                <div className="max-h-list overflow-y-auto border border-border rounded-btn p-3 space-y-3">
                   {companies.map((c) => (
-                    <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer">
-                      <Checkbox
-                        checked={editingSegment.company_ids.includes(c.id)}
-                        onCheckedChange={() =>
-                          setEditingSegment({
-                            ...editingSegment,
-                            company_ids: editingSegment.company_ids.includes(c.id)
-                              ? editingSegment.company_ids.filter((x) => x !== c.id)
-                              : [...editingSegment.company_ids, c.id],
-                          })
-                        }
-                      />
-                      {c.name}
-                    </label>
+                    <Checkbox
+                      key={c.id}
+                      label={c.name}
+                      checked={editingSegment.company_ids.includes(c.id)}
+                      onCheckedChange={() =>
+                        setEditingSegment({
+                          ...editingSegment,
+                          company_ids: editingSegment.company_ids.includes(c.id)
+                            ? editingSegment.company_ids.filter((x) => x !== c.id)
+                            : [...editingSegment.company_ids, c.id],
+                        })
+                      }
+                    />
                   ))}
                 </div>
               )}
-            </FormField>
+            </fieldset>
           </>
         )}
       </FormDialog>
@@ -453,7 +452,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         onOpenChange={(o) => !o && setDeletingSegment(null)}
         title={`¿Eliminar el segmento "${deletingSegment?.name ?? ""}"?`}
         description="Deja de estar disponible como filtro. Las startups del grupo no se ven afectadas."
-        confirmLabel="Eliminar"
+        confirmLabel="Eliminar segmento"
         variant="destructive"
         onConfirm={confirmDeleteSegment}
         busy={savingSegment}
@@ -466,120 +465,102 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         title={editing?.requirement_id ? "Editar requisito" : "Nuevo requisito"}
         description="Define qué necesitas medir. Cada startup decide cómo lo calcula con sus propios datos. Tú solo vas a ver el valor final."
         onSubmit={save}
-        submitLabel={editing?.requirement_id ? "Guardar" : "Crear"}
+        submitLabel={editing?.requirement_id ? "Guardar requisito" : "Crear requisito"}
         busy={saving}
       >
         {editing && (
           <>
-            <FormField label="Nombre">
-              <Input
-                autoFocus
-                value={editing.name}
-                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                placeholder="Ej: Net Revenue Retention"
+            <TextField
+              autoFocus
+              label="Nombre"
+              value={editing.name}
+              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              placeholder="Ej: Net Revenue Retention"
+            />
+            <TextAreaField
+              label="Descripción"
+              hint="Le sirve al founder para entender qué le pides, y al asistente para ayudarlo a construir el cálculo."
+              value={editing.description}
+              onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+              placeholder="Qué es y cómo se espera que se mida"
+              rows={2}
+            />
+            <TextAreaField
+              label="Por qué importa"
+              hint="Opcional"
+              value={editing.why_it_matters}
+              onChange={(e) => setEditing({ ...editing, why_it_matters: e.target.value })}
+              rows={2}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <TextField
+                label="Unidad"
+                value={editing.unit}
+                onChange={(e) => setEditing({ ...editing, unit: e.target.value })}
+                placeholder="%, USD..."
               />
-            </FormField>
-            <FormField label="Descripción" helpText="Le sirve al founder para entender qué le pides, y al asistente para ayudarlo a construir el cálculo.">
-              <Textarea
-                value={editing.description}
-                onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                placeholder="Qué es y cómo se espera que se mida"
-                rows={2}
-              />
-            </FormField>
-            <FormField label="Por qué importa" helpText="Opcional">
-              <Textarea
-                value={editing.why_it_matters}
-                onChange={(e) => setEditing({ ...editing, why_it_matters: e.target.value })}
-                rows={2}
-              />
-            </FormField>
-            <div className="grid grid-cols-3 gap-3">
-              <FormField label="Unidad">
-                <Input
-                  value={editing.unit}
-                  onChange={(e) => setEditing({ ...editing, unit: e.target.value })}
-                  placeholder="%, USD..."
-                />
-              </FormField>
-              <FormField label="Tipo de valor">
-                <Select
-                  value={editing.value_type}
-                  onValueChange={(v: MetricValueType) => setEditing({ ...editing, value_type: v })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(VALUE_TYPE_LABELS) as MetricValueType[]).map((v) => (
-                      <SelectItem key={v} value={v}>{VALUE_TYPE_LABELS[v]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-              <FormField label="Periodicidad">
-                <Select
-                  value={editing.periodicity}
-                  onValueChange={(v: MetricPeriodicity) => setEditing({ ...editing, periodicity: v })}
-                >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(PERIODICITY_LABELS) as MetricPeriodicity[]).map((p) => (
-                      <SelectItem key={p} value={p}>{PERIODICITY_LABELS[p]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-            </div>
-            <FormField
-              label="Tipo de métrica"
-              helpText="Estándar es comparable entre todas tus startups (ARR, Burn, Runway...). Propia es un KPI específico de esa startup."
-            >
-              <Select
-                value={editing.metric_class}
-                onValueChange={(v: MetricClass) => setEditing({ ...editing, metric_class: v })}
+              <SelectField
+                label="Tipo de valor"
+                value={editing.value_type}
+                onChange={(e) => setEditing({ ...editing, value_type: e.target.value as MetricValueType })}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="custom">Propia de cada startup</SelectItem>
-                  <SelectItem value="standard">Estándar (comparable entre startups)</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
+                {(Object.keys(VALUE_TYPE_LABELS) as MetricValueType[]).map((v) => (
+                  <option key={v} value={v}>{VALUE_TYPE_LABELS[v]}</option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Periodicidad"
+                value={editing.periodicity}
+                onChange={(e) => setEditing({ ...editing, periodicity: e.target.value as MetricPeriodicity })}
+              >
+                {(Object.keys(PERIODICITY_LABELS) as MetricPeriodicity[]).map((p) => (
+                  <option key={p} value={p}>{PERIODICITY_LABELS[p]}</option>
+                ))}
+              </SelectField>
+            </div>
+            <SelectField
+              label="Tipo de métrica"
+              hint="Estándar es comparable entre todas tus startups (ARR, Burn, Runway...). Propia es un KPI específico de esa startup."
+              value={editing.metric_class}
+              onChange={(e) => setEditing({ ...editing, metric_class: e.target.value as MetricClass })}
+            >
+              <option value="custom">Propia de cada startup</option>
+              <option value="standard">Estándar (comparable entre startups)</option>
+            </SelectField>
             {editing.metric_class === "standard" && (
-              <FormField label="Cuál métrica estándar es">
-                <Select
-                  value={editing.standard_key}
-                  onValueChange={(v) => setEditing({ ...editing, standard_key: v })}
-                >
-                  <SelectTrigger><SelectValue placeholder="Elige una" /></SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(STANDARD_KEY_LABELS).map(([key, label]) => (
-                      <SelectItem key={key} value={key}>{label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
+              <SelectField
+                label="Cuál métrica estándar es"
+                value={editing.standard_key}
+                onChange={(e) => setEditing({ ...editing, standard_key: e.target.value })}
+              >
+                <option value="" disabled>Elige una</option>
+                {Object.entries(STANDARD_KEY_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </SelectField>
             )}
-            <FormField label="Meta" helpText="Opcional: habilita comparar cada startup contra tu objetivo, no solo contra el promedio del portfolio.">
-              <div className="grid grid-cols-2 gap-3">
-                <Select
+            <fieldset className="space-y-2">
+              <legend className="text-base font-medium text-text-secondary mb-2">Meta</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <SelectField
+                  label="Comparación"
                   value={editing.target_operator}
-                  onValueChange={(v: TargetOperator) => setEditing({ ...editing, target_operator: v })}
+                  onChange={(e) => setEditing({ ...editing, target_operator: e.target.value as TargetOperator })}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(TARGET_OPERATOR_LABELS) as TargetOperator[]).map((op) => (
-                      <SelectItem key={op} value={op}>{TARGET_OPERATOR_LABELS[op]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Input
+                  {(Object.keys(TARGET_OPERATOR_LABELS) as TargetOperator[]).map((op) => (
+                    <option key={op} value={op}>{TARGET_OPERATOR_LABELS[op]}</option>
+                  ))}
+                </SelectField>
+                <TextField
+                  label="Valor de la meta"
                   type="number"
                   value={editing.target_value}
                   onChange={(e) => setEditing({ ...editing, target_value: e.target.value })}
                   placeholder="Ej: 100"
                 />
               </div>
-            </FormField>
+              <p className="text-xs text-text-secondary">Opcional: permite comparar cada startup contra tu objetivo, no solo contra el promedio del portfolio.</p>
+            </fieldset>
           </>
         )}
       </FormDialog>
@@ -594,35 +575,34 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         submitLabel="Marcar como obligatorio"
         busy={saving}
       >
-        <FormField label="Vigente desde">
-          <Input
-            type="month"
-            value={effectiveFrom}
-            onChange={(e) => setEffectiveFrom(e.target.value)}
-          />
-        </FormField>
-        <FormField label="Startups a las que aplica">
-          <p className="text-xs text-muted-foreground mb-2">Sin seleccionar ninguna = aplica a todas tus startups conectadas, incluidas las que se conecten después.</p>
+        <TextField
+          label="Vigente desde"
+          type="month"
+          value={effectiveFrom}
+          onChange={(e) => setEffectiveFrom(e.target.value)}
+        />
+        <fieldset className="space-y-2">
+          <legend className="text-base font-medium text-text-secondary mb-2">Startups a las que aplica</legend>
+          <p className="text-xs text-text-secondary">Sin seleccionar ninguna aplica a todas tus startups conectadas, incluidas las que se conecten después.</p>
           {companies.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Todavía no tienes startups conectadas.</p>
+            <p className="text-base text-text-secondary">Todavía no tienes startups conectadas. Conéctalas desde Conexiones para exigirles este requisito.</p>
           ) : (
-            <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
+            <div className="max-h-list overflow-y-auto border border-border rounded-btn p-3 space-y-3">
               {companies.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer">
-                  <Checkbox
-                    checked={mandatoryTargetIds.includes(c.id)}
-                    onCheckedChange={() =>
-                      setMandatoryTargetIds((prev) =>
-                        prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
-                      )
-                    }
-                  />
-                  {c.name}
-                </label>
+                <Checkbox
+                  key={c.id}
+                  label={c.name}
+                  checked={mandatoryTargetIds.includes(c.id)}
+                  onCheckedChange={() =>
+                    setMandatoryTargetIds((prev) =>
+                      prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                    )
+                  }
+                />
               ))}
             </div>
           )}
-        </FormField>
+        </fieldset>
       </FormDialog>
 
       <ConfirmationDialog
@@ -640,7 +620,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`¿Eliminar "${deleting?.name ?? ""}"?`}
         description="Se elimina el requisito y se limpian los vínculos de las startups que lo habían vinculado; sus métricas propias no se tocan."
-        confirmLabel="Eliminar"
+        confirmLabel="Eliminar requisito"
         variant="destructive"
         onConfirm={confirmDelete}
         busy={saving}

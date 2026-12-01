@@ -34,10 +34,10 @@ export type SharedReportSummary = {
   data_updated_at?: string | null;
 };
 
-// D55: "live" = Siempre al día, "fixed" = Como lo enviaste. Son nombres de la API; la interfaz usa SHARE_MODE_LABEL.
+// D55: "live" = Con datos actualizados, "fixed" = Como lo enviaste. Son nombres de la API; la interfaz usa SHARE_MODE_LABEL.
 export type ShareMode = "live" | "fixed";
 export const DEFAULT_SHARE_MODE: ShareMode = "live";
-export const SHARE_MODE_LABEL: Record<ShareMode, string> = { live: "Siempre al día", fixed: "Como lo enviaste" };
+export const SHARE_MODE_LABEL: Record<ShareMode, string> = { live: "Con datos actualizados", fixed: "Como lo enviaste" };
 export const SHARE_MODE_HELP: Record<ShareMode, string> = {
   live: "El fondo ve tus números más recientes. Si cargas o corriges un dato, lo ve corregido.",
   fixed: "El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, envías una versión nueva.",

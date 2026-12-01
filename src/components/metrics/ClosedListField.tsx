@@ -39,7 +39,7 @@ export function ClosedListField({ label, value, options, onChange, newPlaceholde
             onChange(e.target.value);
           }
         }}
-        className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
+        className="flex control-h w-full rounded-btn border border-border-control bg-bg px-3 text-base focus-visible:outline-none focus-visible:shadow-focus"
       >
         <option value="">Elige una</option>
         {options.map((o) => (

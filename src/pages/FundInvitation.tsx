@@ -2,11 +2,11 @@ import { FormLegalBlock } from "@/components/legal/LegalParts";
 import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BrandMark } from "@/components/BrandMark";
+import { planContactMailto } from "@/lib/plans";
+import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
+import { BrandHeader } from "@/components/brand/BrandHeader";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ActionLink, Button, Card, TextField } from "@/components/ds";
 import { GET_SESSION_URL, useOptionalAuth } from "@/contexts/AuthContext";
 import {
   INVITATION_SUPPORT_MESSAGE,
@@ -15,18 +15,18 @@ import {
   previewFundInvitation,
   redeemFundInvitation,
 } from "@/lib/fundInvitations";
+import { withBrand } from "@/components/brand/BrandName";
 
 // Página pública /invitacion-fondo (spec 3.5, 8.2 y 8.3).
 // Seguridad: el token llega en el fragmento (#token=...), se guarda solo en memoria y se quita de la URL con
 // history.replaceState antes de cualquier POST. Nunca va a una URL, a localStorage, a logs ni a la analítica
 // (la ruta está excluida en analyticsBeforeSend). Un solo canje por página: guarda síncrona con useRef.
 
-const TITLE = "Te invitaron a unirte a CloudValley";
 const NAME_TAKEN = "Ya existe una startup con ese nombre. Prueba con otro.";
 const RATE_LIMITED = "Hiciste demasiados intentos. Vuelve a intentarlo en unos minutos.";
 const TEMPORARY = "No pudimos completar la operación ahora. Vuelve a intentarlo.";
 const VALIDATION = "Revisa los datos ingresados y prueba de nuevo.";
-const FALLBACK = "Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.";
+const FALLBACK = "Tu cuenta quedó creada. Ingresa con este correo.";
 const OTHER_SESSION =
   "Ya hay una sesión abierta con otra cuenta. Si continúas, se cerrará esa sesión y entrarás con la cuenta nueva.";
 const SUCCESS_PATH = "/dashboard";
@@ -90,6 +90,7 @@ export default function FundInvitation() {
   const [submitting, setSubmitting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [formError, setFormError] = useState<FormError>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ startup?: string; person?: string }>({});
   const legalForm = useFormLegal({ enabled: phase === "ready", dpa: true, marketing: true });
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
@@ -192,7 +193,10 @@ export default function FundInvitation() {
     e.preventDefault();
     if (submittingRef.current || doneRef.current) return;
     if (!startupName.trim() || !fullName.trim()) {
-      setFormError({ kind: "validation" });
+      setFieldErrors({
+        startup: startupName.trim() ? undefined : "Escribe el nombre de tu startup.",
+        person: fullName.trim() ? undefined : "Escribe tu nombre y apellido.",
+      });
       return;
     }
     if (legalForm.missing) return;
@@ -207,134 +211,125 @@ export default function FundInvitation() {
 
   let body: JSX.Element;
   if (phase === "loading" || phase === "redirecting") {
-    body = <LoadingState variant="inline" label="Cargando invitación…" className="text-center animate-fade-in" />;
+    body = <LoadingState variant="inline" label="Cargando invitación…" className="text-center" />;
   } else if (phase === "unavailable") {
     body = (
-      <div className="animate-fade-in text-center space-y-3" role="alert">
-        <p className="text-base">{INVITATION_UNAVAILABLE_MESSAGE}</p>
-        <p className="text-sm">{OTHER_ACCOUNT_HINT}</p>
-        <p className="text-sm text-muted-foreground">{INVITATION_SUPPORT_MESSAGE}</p>
-        <Button asChild variant="outline" className="min-h-11">
-          <Link to="/conexiones">Ir a Conexiones</Link>
+      <div role="alert" className="space-y-4">
+        <AuthTitle long title={INVITATION_UNAVAILABLE_MESSAGE} subtitle={withBrand(OTHER_ACCOUNT_HINT)} />
+        <Button asChild variant="primary" size="lg" className="w-full">
+          <Link to="/login">Ir a Ingresar</Link>
         </Button>
+        <AuthLinks>
+          <ActionLink href={planContactMailto("Ayuda con mi invitación")}>Escríbenos</ActionLink>
+        </AuthLinks>
       </div>
     );
   } else if (phase === "rate" || phase === "temporary") {
     body = (
-      <div className="animate-fade-in text-center space-y-4" role="alert">
-        <p className="text-base">{phase === "rate" ? RATE_LIMITED : TEMPORARY}</p>
-        <Button variant="outline" onClick={retryPreview}>
+      <div role="alert" className="space-y-4">
+        <AuthTitle long title={phase === "rate" ? RATE_LIMITED : TEMPORARY} />
+        <Button variant="primary" size="lg" className="w-full" onClick={retryPreview}>
           Reintentar
         </Button>
       </div>
     );
   } else if (phase === "fallback") {
     body = (
-      <div className="animate-fade-in text-center space-y-4" role="status">
-        <p className="text-base">{FALLBACK}</p>
-        <Button asChild>
-          <Link to="/login">Iniciar sesión</Link>
+      <div role="status" className="space-y-4">
+        <AuthTitle long title={FALLBACK} />
+        <Button asChild variant="primary" size="lg" className="w-full">
+          <Link to="/login">Ingresar</Link>
         </Button>
       </div>
     );
   } else {
     const p = preview as PreviewData;
     const expires = formatDate(p.expires_at);
-    const nameErrorId = "fund-invitation-startup-error";
+    const startupError = formError?.kind === "name_taken" ? NAME_TAKEN : fieldErrors.startup;
     const formMessage =
       formError?.kind === "rate" ? RATE_LIMITED : formError?.kind === "temporary" ? TEMPORARY : formError?.kind === "validation" ? VALIDATION : null;
     body = (
-      <div className="animate-fade-in space-y-6">
-        <h1 className="text-3xl font-medium tracking-tight">{TITLE}</h1>
-        <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-muted-foreground">Fondo</dt>
-          <dd>{p.fund_name}</dd>
-          {p.inviter_name ? (
+      <>
+        <AuthTitle
+          title="Crea tu cuenta"
+          subtitle={
             <>
-              <dt className="text-muted-foreground">Te invita</dt>
-              <dd>{p.inviter_name}</dd>
+              {p.inviter_name ? `${p.inviter_name}, de ${p.fund_name}, te invitó` : `${p.fund_name} te invitó`} a conectar tu startup.
+              <span className="block mt-1">
+                {p.email}
+                {expires ? ` · Vence el ${expires}` : ""}
+              </span>
             </>
-          ) : null}
-          <dt className="text-muted-foreground">Tu correo</dt>
-          <dd>{p.email}</dd>
-          {expires ? (
-            <>
-              <dt className="text-muted-foreground">La invitación vence el</dt>
-              <dd>{expires}</dd>
-            </>
-          ) : null}
-        </dl>
+          }
+        />
 
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="fund-invitation-startup">Nombre de tu startup</Label>
-            <Input
-              id="fund-invitation-startup"
-              value={startupName}
-              onChange={(e) => {
-                setStartupName(e.target.value);
-                if (formError?.kind === "name_taken") setFormError(null);
-              }}
-              aria-invalid={formError?.kind === "name_taken" ? true : undefined}
-              aria-describedby={formError?.kind === "name_taken" ? nameErrorId : undefined}
-              autoComplete="organization"
-              disabled={submitting}
-            />
-            {formError?.kind === "name_taken" ? (
-              <p id={nameErrorId} className="text-sm text-destructive">
-                {NAME_TAKEN}
-              </p>
-            ) : null}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="fund-invitation-name">Tu nombre</Label>
-            <Input
-              id="fund-invitation-name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              autoComplete="name"
-              disabled={submitting}
-            />
-          </div>
+          <TextField
+            id="fund-invitation-startup"
+            label="Nombre de tu startup"
+            value={startupName}
+            placeholder="Mi startup"
+            onChange={(e) => {
+              setStartupName(e.target.value);
+              if (formError?.kind === "name_taken") setFormError(null);
+              setFieldErrors((f) => ({ ...f, startup: undefined }));
+            }}
+            error={startupError ? <span role="alert">{startupError}</span> : undefined}
+            autoComplete="organization"
+            disabled={submitting}
+          />
+          <TextField
+            id="fund-invitation-name"
+            label="Nombre y apellido"
+            value={fullName}
+            placeholder="Ana Pérez"
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setFieldErrors((f) => ({ ...f, person: undefined }));
+            }}
+            error={fieldErrors.person ? <span role="alert">{fieldErrors.person}</span> : undefined}
+            autoComplete="name"
+            disabled={submitting}
+          />
 
-          <p className="text-sm text-muted-foreground">
-            {`Al continuar se crea tu cuenta con este correo. ${p.fund_name} podrá ver lo que decidas compartir.`}
-          </p>
-
-          <FormLegalBlock form={legalForm} orgName={startupName} />
+          <FormLegalBlock form={legalForm} orgName={startupName} part="checks" />
 
           {formMessage ? (
-            <p className="text-sm text-destructive" role="alert">
+            <p className="text-base text-danger" role="alert">
               {formMessage}
             </p>
           ) : null}
 
           {confirming ? (
-            <div className="space-y-3 rounded-md border p-4" role="alert">
-              <p className="text-sm">{OTHER_SESSION}</p>
-              <div className="flex gap-2">
-                <Button type="button" onClick={() => void redeem()} disabled={submitting || legalForm.missing}>
-                  Continuar
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setConfirming(false)} disabled={submitting}>
-                  Cancelar
-                </Button>
-              </div>
-            </div>
+            <Card role="alert">
+              <p>{OTHER_SESSION}</p>
+              <Button variant="primary" size="lg" className="w-full" onClick={() => void redeem()} disabled={submitting || legalForm.missing}>
+                Continuar
+              </Button>
+              <Button size="lg" className="w-full" onClick={() => setConfirming(false)} disabled={submitting}>
+                Cancelar
+              </Button>
+            </Card>
           ) : (
-            <Button type="submit" disabled={submitting || authLoading || legalForm.missing} className="w-full">
-              Crear mi startup y conectarla
+            <Button type="submit" variant="primary" size="lg" disabled={submitting || authLoading || legalForm.missing} className="w-full">
+              {submitting ? "Creando…" : "Crear mi cuenta"}
             </Button>
           )}
         </form>
-      </div>
+        <p className="mt-4 text-xs text-text-secondary text-center">
+          {`Al continuar se crea tu cuenta con este correo y tu startup queda conectada. ${p.fund_name} podrá ver lo que decidas compartir.`}
+        </p>
+        <div className="mt-2">
+          <FormLegalBlock form={legalForm} part="privacy" />
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
-      <BrandMark />
-      <div className="w-full max-w-xl">{body}</div>
-    </div>
+    <AuthShell>
+      <BrandHeader />
+      {body}
+    </AuthShell>
   );
 }

@@ -2,8 +2,10 @@ import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { BrandMark } from "@/components/BrandMark";
+import { AlertCircle } from "lucide-react";
+import { ActionLink, Button, Card } from "@/components/ds";
+import { AuthShell, AuthTitle } from "@/components/brand/AuthShell";
+import { BrandHeader } from "@/components/brand/BrandHeader";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { DECIDE_INVITATION_URL, MEMBER_PERMISSIONS_NOTICE, entityWords } from "@/lib/membership";
@@ -32,7 +34,7 @@ export default function Invitations() {
 
   useEffect(() => {
     if (!invitationId) {
-      setLoadError("Falta el identificador de la invitación.");
+      setLoadError("Al enlace le falta información. Abre otra vez el enlace completo que recibiste.");
       setPhase("error");
       return;
     }
@@ -49,17 +51,17 @@ export default function Invitations() {
           return;
         }
         if (res.status === 403) {
-          setLoadError("Esta invitación no es tuya.");
+          setLoadError("Esta invitación no es tuya. Para verla, ingresa con el correo que la recibió.");
           setPhase("error");
           return;
         }
         if (res.status === 404) {
-          setLoadError("Esta invitación no existe o ya no está disponible.");
+          setLoadError("Esta invitación no existe o ya no está disponible. Pídele una nueva a quien te invitó.");
           setPhase("error");
           return;
         }
         if (!res.ok) {
-          setLoadError("No se pudo cargar la invitación.");
+          setLoadError("No se pudo cargar la invitación. Abre de nuevo el enlace en unos minutos.");
           setPhase("error");
           return;
         }
@@ -68,7 +70,7 @@ export default function Invitations() {
         setPhase("ready");
       } catch {
         if (!cancelled) {
-          setLoadError("No se pudo cargar la invitación. Revisa tu conexión.");
+          setLoadError("No se pudo cargar la invitación. Revisa tu conexión y abre de nuevo el enlace.");
           setPhase("error");
         }
       }
@@ -123,87 +125,88 @@ export default function Invitations() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
-      <BrandMark />
-      <div className="w-full max-w-xl">
+    <AuthShell>
+        <BrandHeader />
         {phase === "loading" ? (
-          <LoadingState variant="inline" label="Cargando invitación…" className="text-center animate-fade-in" />
+          <LoadingState variant="inline" label="Cargando invitación…" className="text-center" />
         ) : phase === "error" ? (
-          <div className="animate-fade-in text-center space-y-5">
-            <h1 className="text-3xl font-medium tracking-tight">No pudimos cargar esto</h1>
-            <p className="text-sm text-muted-foreground">{loadError}</p>
-            <Button variant="outline" onClick={() => navigate("/")}>
+          <div>
+            <AuthTitle long title="No pudimos abrir la invitación" subtitle={<span role="alert">{loadError}</span>} />
+            <Button variant="primary" size="lg" className="w-full" onClick={() => navigate("/")}>
               Ir a la plataforma
             </Button>
           </div>
         ) : phase === "declined" ? (
-          <div className="animate-fade-in text-center space-y-5">
-            <h1 className="text-3xl font-medium tracking-tight">Listo</h1>
-            <p className="text-sm text-muted-foreground">No te uniste a {w.demonstrative} {w.noun}.</p>
-            <Button onClick={() => navigate("/")}>Ir a la plataforma</Button>
+          <div>
+            <AuthTitle long title="Rechazaste la invitación" subtitle={`No te uniste a ${w.demonstrative} ${w.noun}. Si fue un error, pide una invitación nueva a quien te invitó.`} />
+            <Button variant="primary" size="lg" className="w-full" onClick={() => navigate("/")}>Ir a la plataforma</Button>
           </div>
         ) : info && info.status !== "pending" ? (
-          <div className="animate-fade-in text-center space-y-5">
-            <h1 className="text-3xl font-medium tracking-tight">
-              {info.status === "expired"
-                ? "Esta invitación venció"
-                : info.status === "accepted"
-                  ? "Ya aceptaste esta invitación"
-                  : "Ya rechazaste esta invitación"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {info.status === "expired"
-                ? `${info.invited_by_name} te invitó a unirte a ${info.target_name}. Pídele que te envíe una invitación nueva.`
-                : `${info.invited_by_name} te invitó a unirte a ${info.target_name}.`}
-            </p>
-            <Button onClick={() => navigate("/")}>Ir a la plataforma</Button>
+          <div>
+            <AuthTitle
+              long
+              title={
+                info.status === "expired"
+                  ? "Esta invitación venció"
+                  : info.status === "accepted"
+                    ? "Ya aceptaste esta invitación"
+                    : "Ya rechazaste esta invitación"
+              }
+              subtitle={
+                info.status === "expired"
+                  ? `${info.invited_by_name} te invitó a unirte a ${info.target_name}. Pídele que te envíe una invitación nueva.`
+                  : info.status === "accepted"
+                    ? `${info.invited_by_name} te invitó a unirte a ${info.target_name}. Sigue desde la plataforma.`
+                    : `${info.invited_by_name} te invitó a unirte a ${info.target_name}. Si cambiaste de idea, pídele una invitación nueva.`
+              }
+            />
+            <Button variant="primary" size="lg" className="w-full" onClick={() => navigate("/")}>Ir a la plataforma</Button>
           </div>
         ) : (
           info && (
-            <div className="animate-fade-in space-y-6">
+            <div className="space-y-6">
               <div className="text-center">
-                <h1 className="text-2xl font-medium tracking-tight">
+                {/* Título de más de una línea: va en Inter, no en la serif. */}
+                <h1 className="text-lg font-semibold tracking-heading text-text">
                   {info.invited_by_name} te invitó a unirte a {info.target_name}
                 </h1>
-                <p className="text-sm text-muted-foreground mt-2">
+                <p className="text-base text-text-secondary mt-2">
                   Vas a formar parte de {w.demonstrative} {w.noun} como miembro.
                 </p>
                 {info.target_type === "company" && (
-                  <p className="text-sm text-muted-foreground mt-3" data-testid="member-notice">
+                  <p className="text-base text-text-secondary mt-3" data-testid="member-notice">
                     {MEMBER_PERMISSIONS_NOTICE}
                   </p>
                 )}
               </div>
 
               {decideError && (
-                <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-foreground text-center space-y-3" aria-live="polite">
-                  <p>{decideError}</p>
-                  <Link
-                    to="/settings"
-                    className="inline-block text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
-                  >
-                    Ir a Configuración
-                  </Link>
-                </div>
+                <Card className="items-center text-center" aria-live="polite">
+                  <p className="flex items-start gap-2 text-base text-danger">
+                    <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+                    <span>{decideError}</span>
+                  </p>
+                  <ActionLink asChild>
+                    <Link to="/settings">Ir a Configuración</Link>
+                  </ActionLink>
+                </Card>
               )}
 
-              <div className="flex items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
-                  variant="outline"
                   onClick={() => decide("decline")}
                   disabled={phase === "deciding"}
                 >
-                  Rechazar
+                  Rechazar invitación
                 </Button>
-                <Button onClick={() => decide("accept")} disabled={phase === "deciding"}>
-                  {phase === "deciding" ? "Procesando…" : "Aceptar"}
+                <Button variant="primary" onClick={() => decide("accept")} disabled={phase === "deciding"}>
+                  {phase === "deciding" ? "Procesando…" : "Aceptar invitación"}
                 </Button>
               </div>
             </div>
           )
         )}
         <PublicLegalLinks className="mt-8" />
-      </div>
-    </div>
+    </AuthShell>
   );
 }

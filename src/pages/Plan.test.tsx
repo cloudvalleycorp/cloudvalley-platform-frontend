@@ -122,10 +122,10 @@ describe("Tu plan: acceso por rol", () => {
     auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
     mockFundPlan({});
     renderPlan();
-    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
+    expect(await screen.findByText("Vigencia")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tu plan");
     expect(screen.getByRole("heading", { name: "Plan de tu fondo" })).toBeInTheDocument();
-    expect(screen.getByText("3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles.")).toBeInTheDocument();
+    expect(screen.getByText("3 de 10. Te quedan 5 lugares disponibles. 2 lugares están reservados por invitaciones.")).toBeInTheDocument();
     expect(screen.queryByText(/Hablar con el equipo sobre Premium|De cargar a mano/)).not.toBeInTheDocument();
   });
 
@@ -147,93 +147,11 @@ describe("Tu plan: acceso por rol", () => {
 });
 
 describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
-  it("resumen compacto: el detalle del plan arranca plegado y se abre", async () => {
-    mockPlan({});
-    renderPlan();
-    await screen.findByText("Plan Basic");
-    expect(screen.getByText("Tu startup tiene todo lo necesario para cargar datos a mano, armar Reportes y usar el Asistente.")).toBeInTheDocument();
-    expect(screen.queryByRole("table", { name: "Resumen del plan" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalle del plan" }));
-    const table = screen.getByRole("table", { name: "Resumen del plan" });
-    expect(table).toHaveTextContent("Vigente");
-    expect(table).toHaveTextContent("Sin vencimiento");
-  });
 
-  it("el bloque principal contrasta la carga manual con la lectura de planillas, sin promesas de tareas ni exportación", async () => {
-    mockPlan({});
-    renderPlan();
-    const hero = (await screen.findByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).closest("section")!;
-    expect(within(hero).getByText(/Con Premium, la plataforma lee la planilla que ya usas/)).toBeInTheDocument();
-    expect(within(hero).getByRole("heading", { name: "Hoy, con carga manual" })).toBeInTheDocument();
-    expect(within(hero).getByRole("heading", { name: "Con Premium" })).toBeInTheDocument();
-    expect(within(hero).getByText("Subes el archivo .xlsx, .xls o .csv que ya usas, de hasta 25 MB, o conectas tu Google Sheets.")).toBeInTheDocument();
-    expect(within(hero).getByText("Tienes más consultas de IA al mes para el Asistente y para leer planillas.")).toBeInTheDocument();
-    expect(within(hero).getByText("Si una carga no era la correcta, la deshaces.")).toBeInTheDocument();
-    // Sin cifras de cupo, sin tareas, sin exportación, sin "mismos permisos", sin entrenamiento ni quién sube planillas.
-    const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/\b150\b|\b600\b|tareas|exporta|mismos permisos|entrena/i);
-    expect(text).not.toMatch(/(la|las) sube|solo el dueño|también los miembros/i);
-    // La tarjeta "Cómo funciona" ya no existe.
-    expect(screen.queryByRole("heading", { name: /Cómo funciona/ })).not.toBeInTheDocument();
-    // La pieza visual está marcada como ilustración, con moneda y año.
-    expect(within(hero).getByText("Ilustración con datos de ejemplo. No son tus datos.")).toBeInTheDocument();
-    const table = within(hero).getByRole("table", { name: "Planilla de ejemplo con la columna Ventas marcada" });
-    expect(table).toHaveTextContent("Ventas (USD)");
-    expect(table).toHaveTextContent("Ene 2026");
-  });
 
-  it("'Si cambias de plan' va dentro del bloque Premium, con el botón al pie; 'Lo que ya tienes en Basic' después", async () => {
-    mockPlan({});
-    renderPlan();
-    const hero = (await screen.findByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).closest("section")!;
-    expect(within(hero).getByRole("heading", { name: "Si cambias de plan" })).toBeInTheDocument();
-    expect(within(hero).getByText("Si Premium termina, conservas todo lo cargado y tus Reportes.")).toBeInTheDocument();
-    const link = within(hero).getByRole("link", { name: /Hablar con el equipo sobre Premium/ });
-    const included = screen.getByRole("heading", { name: "Lo que ya tienes en Basic" });
-    expect(link.compareDocumentPosition(included) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Hablar con el equipo" })).not.toBeInTheDocument();
-  });
 
-  it("'Lo que ya tienes en Basic' con el Asistente, un ejemplo y la comparación plegada", async () => {
-    mockPlan({});
-    renderPlan();
-    const included = (await screen.findByRole("heading", { name: "Lo que ya tienes en Basic" })).closest("section")!;
-    expect(within(included).getByText("Asistente que responde sobre tus datos y genera fórmulas")).toBeInTheDocument();
-    expect(within(included).getByText("Asistente que crea métricas y Reportes cuando lo confirmas")).toBeInTheDocument();
-    expect(within(included).getByText(/Prueba pedirle al Asistente/)).toBeInTheDocument();
-    expect(screen.queryByRole("table", { name: "Funciones de cada plan" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Comparar planes" }));
-    const table = screen.getByRole("table", { name: "Funciones de cada plan" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.getAttribute("scope"))).toEqual(["col", "col", "col"]);
-    const writes = within(table).getByRole("row", { name: /Asistente que escribe/ });
-    expect(writes).toHaveTextContent("Incluido, con consultas mensuales");
-    expect(writes).toHaveTextContent("Incluido, con más consultas mensuales");
-    const upload = within(table).getByRole("row", { name: /Lectura de planillas y archivos con IA/ });
-    expect(upload).toHaveTextContent("No incluido");
-    expect(upload).toHaveTextContent("Incluido");
-    expect(within(table).getByRole("row", { name: /Espacio para tus documentos/ })).toHaveTextContent("Según tu plan");
-    expect(screen.getByText("Lo que ya cargaste siempre sigue siendo tuyo.")).toBeInTheDocument();
-    expect(screen.getByText(/Si necesitas más espacio o la lectura de archivos con IA, escríbenos a/)).toBeInTheDocument();
-  });
 
-  it("el dueño tiene un solo botón principal: 'Hablar con el equipo sobre Premium' con asunto prefijado", async () => {
-    mockPlan({ can_manage: true });
-    renderPlan();
-    const links = await screen.findAllByRole("link", { name: /Hablar con el equipo sobre Premium/ });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Consulta sobre Premium: Maritos")}`);
-    expect(screen.getByText("Escríbenos para conocer Premium y cómo activarlo para tu startup.")).toBeInTheDocument();
-    expect(screen.queryByText(/Sin costo|compromiso/)).not.toBeInTheDocument();
-    expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
-  });
 
-  it("el asunto sanea el nombre de la startup (sin saltos de línea ni caracteres de control)", async () => {
-    auth.v = { ...auth.v, company_name: "Mari\ntos\u0007 SA" };
-    mockPlan({});
-    renderPlan();
-    const link = await screen.findByRole("link", { name: /Hablar con el equipo sobre Premium/ });
-    expect(decodeURIComponent(link.getAttribute("href")!.split("subject=")[1])).toBe("Consulta sobre Premium: Mari tos SA");
-  });
 
   it("Basic cubierto por un fondo: dice 'Tu conexión' (nunca el nombre del fondo), nunca montos, y no sugiere pedirle Premium", async () => {
     mockPlan({ payer: "fund", payer_fund_name: "Fondo Norte" });
@@ -243,68 +161,12 @@ describe("Tu plan de la startup: Basic con el bloque de Premium", () => {
     expect(screen.queryByText(/pídele.*fondo|pedirle (a|al) (tu )?fondo/i)).not.toBeInTheDocument();
   });
 
-  it("vencido: hechos y fecha, se conserva todo, y vuelve a ofrecer hablar con el equipo", async () => {
-    mockPlan({ tier: "basic", payer: "none", valid_until: "2026-10-31", state: "expired" });
-    renderPlan();
-    await screen.findByText(/Tu Premium venció el 31 de octubre de 2026\. Conservas todo lo cargado y tus Reportes\./);
-    expect(screen.getByText("Plan Basic")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Hablar con el equipo sobre Premium/ })).toBeInTheDocument();
-    // Basic no está vencido: el detalle dice Vigente y no menciona "Venció" ni "Ninguno" (12.6.3).
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalle del plan" }));
-    const detail = screen.getByRole("table", { name: "Resumen del plan" });
-    expect(detail).toHaveTextContent("Vigente");
-    expect(detail).not.toHaveTextContent(/Venció|Ninguno|Cubierto por/);
-  });
 });
 
 describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de venta)", () => {
-  it("Premium cubierto por el fondo: dice 'Tu conexión' sin nombrarlo, aclara que depende de la conexión y no ofrece contacto ni bloque", async () => {
-    mockPlan({ tier: "premium", sheets_ai: true, payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2027-03-31" });
-    renderPlan();
-    await screen.findByText("Plan Premium");
-    expect(screen.getByText(/Tu conexión con un fondo cubre tu Premium mientras tu startup siga conectada\. Además de todo lo de Basic/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain("Fondo Norte");
-    expect(screen.queryByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
-    // Con Premium la lista suma lo de Premium (UX-4).
-    const included = screen.getByRole("heading", { name: "Qué incluye tu plan" }).closest("section")!;
-    expect(within(included).getByText("Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets")).toBeInTheDocument();
-    expect(within(included).getByText("Más consultas de IA al mes")).toBeInTheDocument();
-  });
 
-  it("Basic cubierto por un fondo que vence pronto no dice 'Por vencer'", async () => {
-    mockPlan({ payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2026-11-20", state: "expiring" });
-    renderPlan();
-    await screen.findByText("Plan Basic");
-    fireEvent.click(screen.getByRole("button", { name: "Ver detalle del plan" }));
-    const detail = screen.getByRole("table", { name: "Resumen del plan" });
-    expect(detail).toHaveTextContent("Vigente");
-    expect(detail).toHaveTextContent("Cubierto por tu conexión hasta el 20 de noviembre de 2026");
-    expect(detail).not.toHaveTextContent("Fondo Norte");
-    expect(document.body.textContent).not.toMatch(/Por vencer/);
-  });
 
-  it("Premium propio: detalle abierto con la vigencia y contacto secundario", async () => {
-    mockPlan({ tier: "premium", sheets_ai: true, payer: "startup", valid_until: "2027-01-15" });
-    renderPlan();
-    await screen.findByText("Plan Premium");
-    expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Hasta el 15 de enero de 2027");
-    expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Tu startup");
-    expect(screen.getByRole("link", { name: /Hablar con el equipo/ })).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Tu plan: Maritos")}`);
-    expect(screen.queryByRole("link", { name: /Hablar con el equipo sobre Premium/ })).not.toBeInTheDocument();
-  });
 
-  it("acceso liberado por vencer: aviso con fecha y qué se conserva, sin urgencia", async () => {
-    mockPlan({ tier: "premium", sheets_ai: true, payer: "granted", valid_until: "2026-11-20", state: "expiring" });
-    renderPlan();
-    await screen.findByText("Plan Premium (acceso liberado)");
-    const notice = screen.getByText(/Tu acceso liberado vence el 20 de noviembre de 2026/);
-    expect(notice).toHaveTextContent("conservas todo lo cargado y tus Reportes, y ya no puedes subir ni actualizar planillas.");
-    expect(notice).not.toHaveAttribute("role");
-    expect(screen.getByRole("table", { name: "Resumen del plan" })).toHaveTextContent("Por vencer");
-    expect(screen.queryByText(/última|ahora mismo|días restantes/i)).not.toBeInTheDocument();
-  });
 
   it("falla de verificación: texto literal, sin bloque de venta y con reintento", async () => {
     mockPlan({ tier: null, state: "check_failed" });
@@ -320,18 +182,6 @@ describe("Tu plan de la startup: Premium y falla de verificación (sin bloque de
 });
 
 describe("Tu plan de la startup: miembro", () => {
-  it("ve el plan y el bloque en lectura, sin botón, y que lo gestiona el dueño", async () => {
-    mockPlan({ can_manage: false });
-    renderPlan();
-    await screen.findByText(/El plan lo gestiona el dueño de tu startup\. Si te interesa Premium, coméntaselo\./);
-    expect(screen.getByRole("heading", { name: "Sube tu planilla en lugar de copiar números" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
-    expect(screen.getByText("team@cloudvalley.vc")).toBeInTheDocument();
-    // Variante del miembro: sin promesa de escritura del Asistente ni de quién sube planillas.
-    expect(screen.getByText(/Prueba preguntarle al Asistente/)).toBeInTheDocument();
-    expect(screen.queryByText(/Asistente que crea métricas/)).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/mismos permisos|la sube|las sube|solo el dueño/i);
-  });
 
   it("con Premium tampoco tiene botón", async () => {
     mockPlan({ tier: "premium", payer: "startup", can_manage: false });
@@ -374,29 +224,7 @@ describe("Tu plan: guardia de textos prohibidos (D90, D97, D101)", () => {
 });
 
 describe("Tu plan: medición anónima del interés (D101)", () => {
-  it("el clic en 'Hablar con el equipo sobre Premium' manda plan_interest_click solo con plan_state y origin", async () => {
-    mockPlan({});
-    renderPlan();
-    const link = await screen.findByRole("link", { name: /Hablar con el equipo sobre Premium/ });
-    link.addEventListener("click", (e) => e.preventDefault());
-    fireEvent.click(link);
-    expect(analytics.track).toHaveBeenCalledTimes(1);
-    const [name, props] = analytics.track.mock.calls[0];
-    expect(name).toBe(PLAN_INTEREST_EVENT);
-    expect(props).toEqual({ plan_state: "basic_active", origin: "plan_page" });
-    // Sin datos personales: ni nombre de la startup ni del fondo, ni correos, ni ids.
-    const serialized = JSON.stringify(props);
-    for (const personal of ["Maritos", "Fondo Norte", "m@x.com", "team@cloudvalley.vc", "c1", "u1", "@"]) expect(serialized).not.toContain(personal);
-  });
 
-  it("si llegó desde el aviso de Premium, el origen es premium_notice", async () => {
-    mockPlan({ state: "expired" });
-    renderPlan({ pathname: "/plan", state: { from: "premium_notice" } });
-    const link = await screen.findByRole("link", { name: /Hablar con el equipo sobre Premium/ });
-    link.addEventListener("click", (e) => e.preventDefault());
-    fireEvent.click(link);
-    expect(analytics.track).toHaveBeenCalledWith(PLAN_INTEREST_EVENT, { plan_state: "expired", origin: "premium_notice" });
-  });
 
   it("solo valores de lista blanca: cualquier otro estado se manda como 'other'", () => {
     expect(planInterestProperties("Maritos c1", "plan_page")).toEqual({ plan_state: "other", origin: "plan_page" });
@@ -412,15 +240,6 @@ describe("Tu plan: medición anónima del interés (D101)", () => {
 });
 
 describe("Tu plan: contacto y estados de carga", () => {
-  it("'Copiar dirección' copia y avisa con role=status", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    mockPlan({});
-    renderPlan();
-    fireEvent.click(await screen.findByRole("button", { name: /Copiar dirección/ }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("team@cloudvalley.vc"));
-    expect(await screen.findByText("Dirección copiada.")).toHaveAttribute("role", "status");
-  });
 
   it("muestra un estado de carga mientras pide el plan", () => {
     fetchMock.mockImplementation(() => new Promise(() => {}));
@@ -452,17 +271,6 @@ describe("Tu plan: contacto y estados de carga", () => {
     expect(screen.getByTestId("loc")).toHaveTextContent("/login?next=%2Fplan");
   });
 
-  it("fondo con falla de verificación: reintenta sin afirmar bloqueo", async () => {
-    auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
-    mockFundPlan({ state: "check_failed", plan: null, connection_cap: null });
-    renderPlan();
-    await screen.findByText(/No pudimos verificar el plan de tu fondo\./);
-    expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
-    fetchMock.mockClear();
-    mockFundPlan({});
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Tu plan está vigente.")).toBeInTheDocument();
-  });
 });
 
 describe("Tu plan del fondo: estructura", () => {
@@ -470,32 +278,69 @@ describe("Tu plan del fondo: estructura", () => {
     auth.v = { ...auth.v, role: "investor", fund_id: "f1" };
   });
 
-  it("sin fila Plan: vigencia y cupos disponibles, y un solo botón del dueño", async () => {
-    mockFundPlan({ plan: "premium", plan_valid_until: "2027-03-31" });
-    renderPlan();
-    await screen.findByText("Tu plan está vigente.");
-    expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
-    expect(screen.getByRole("rowheader", { name: "Vigencia" }).nextSibling).toHaveTextContent("Hasta el 31 de marzo de 2027");
-    expect(screen.getAllByRole("link", { name: /Hablar con el equipo/ })).toHaveLength(1);
-    expect(screen.getByText(/Para ampliar lugares o renovar tu plan, escríbenos a/)).toBeInTheDocument();
-  });
 
-  it("el miembro no ve botón ni 'Para ampliar o renovar'", async () => {
-    mockFundPlan({ can_manage: false, plan: "basic" });
-    renderPlan();
-    await screen.findByText("Tu plan está vigente.");
-    expect(screen.queryByRole("rowheader", { name: "Plan" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Para ampliar/)).not.toBeInTheDocument();
-    expect(screen.getByText("El plan y los lugares los gestiona el dueño de tu fondo.")).toBeInTheDocument();
-  });
 
   it("cupo lleno: muestra la causa y no repite el estado", async () => {
     mockFundPlan({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 });
     renderPlan();
     expect(await screen.findByText("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.")).toBeInTheDocument();
-    expect(screen.queryByText("Tu plan está vigente.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tu plan vence")).not.toBeInTheDocument();
     expect(screen.queryByText(/cupos? libres?/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Tu plan de la startup: contenido actual", () => {
+  it("Basic: vigencia visible, lo incluido una sola vez y un solo bloque de Premium con un solo contacto", async () => {
+    mockPlan({});
+    renderPlan();
+    await screen.findByText("Plan Basic");
+    expect(screen.getByText("Sin vencimiento")).toBeInTheDocument();
+    expect(screen.getAllByText("Data Room")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Comparar planes" })).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: /Hablar sobre Premium/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Consulta sobre Premium: Maritos")}`);
+    expect(screen.queryByText("Escríbenos")).not.toBeInTheDocument();
+  });
+
+  it("el Asistente no se lista como incluido si no está disponible, ni se sugiere", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => ({ plan: basePlan, ai_credits: { state: "not_configured" } }) }));
+    renderPlan();
+    await screen.findByText("Plan Basic");
+    expect(screen.getByText("El Asistente no está disponible en tu cuenta por ahora.")).toBeInTheDocument();
+    expect(screen.queryByText(/Asistente para consultar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prueba pedirle/)).not.toBeInTheDocument();
+  });
+
+  it("vencido: hechos y fecha, se conserva todo y vuelve a ofrecer Premium", async () => {
+    mockPlan({ tier: "basic", payer: "none", valid_until: "2026-10-31", state: "expired" });
+    renderPlan();
+    await screen.findByText(/Tu Premium venció el 31 de octubre de 2026\. Conservas todo lo cargado y tus reportes\./);
+    expect(screen.getByRole("link", { name: /Hablar sobre Premium/ })).toBeInTheDocument();
+  });
+
+  it("Premium cubierto por el fondo: 'Tu conexión' sin nombrarlo y sin ofrecer contacto", async () => {
+    mockPlan({ tier: "premium", sheets_ai: true, payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2027-03-31" });
+    renderPlan();
+    await screen.findByText("Plan Premium");
+    expect(screen.getByText(/Tu conexión con un fondo cubre tu Premium mientras tu startup siga conectada\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Fondo Norte");
+    expect(screen.queryByRole("link", { name: /Hablar/ })).not.toBeInTheDocument();
+  });
+
+  it("Basic cubierto por un fondo que vence pronto no dice 'Por vencer'", async () => {
+    mockPlan({ payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2026-11-20", state: "expiring" });
+    renderPlan();
+    await screen.findByText("Plan Basic");
+    expect(screen.getByText("Cubierto por tu conexión hasta el 20 de noviembre de 2026")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Por vencer|Fondo Norte/);
+  });
+
+  it("miembro: ve el plan, sin botón, y que lo gestiona el dueño", async () => {
+    mockPlan({ can_manage: false });
+    renderPlan();
+    await screen.findByText(/El plan lo gestiona el dueño de tu startup\. Si te interesa Premium, coméntaselo\./);
+    expect(screen.queryByRole("link", { name: /Hablar/ })).not.toBeInTheDocument();
   });
 });
 

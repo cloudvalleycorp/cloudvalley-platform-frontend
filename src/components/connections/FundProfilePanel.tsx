@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Landmark } from "lucide-react";
+import { ActionLink } from "@/components/ds";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { safeHttpUrl } from "@/lib/safeUrl";
@@ -16,8 +17,8 @@ function longDate(iso: string | null): string | null {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-foreground">{children}</dd>
+      <dt className="text-xs text-text-secondary">{label}</dt>
+      <dd className="text-base text-text">{children}</dd>
     </div>
   );
 }
@@ -46,16 +47,15 @@ export function FundProfilePanel({
   // S-D2: el logo también viene del servidor; solo se usa si es http(s).
   const logo = safeHttpUrl(connection.counterpart_logo_url);
   const since = longDate(connection.responded_at ?? connection.created_at);
-  const cohort = [connection.batch, connection.year].filter(Boolean).join(" · ");
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className="w-full overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-3">
-            <Avatar className="h-10 w-10 rounded-md shrink-0">
+            <Avatar className="rounded-btn shrink-0">
               {logo && <AvatarImage src={logo} alt="" />}
-              <AvatarFallback className="rounded-md bg-surface"><Landmark size={16} strokeWidth={1.5} /></AvatarFallback>
+              <AvatarFallback className="rounded-btn bg-surface-sidebar text-text-secondary"><Landmark size={16} strokeWidth={1.5} /></AvatarFallback>
             </Avatar>
             <span className="min-w-0 truncate">{connection.counterpart_name}</span>
           </SheetTitle>
@@ -66,29 +66,28 @@ export function FundProfilePanel({
           {connection.counterpart_vertical && <Row label="Tesis">{connection.counterpart_vertical}</Row>}
           {site && (
             <Row label="Sitio">
-              <a href={site} target="_blank" rel="noopener noreferrer" className="text-primary-dark hover:underline break-all">
+              <ActionLink href={site} target="_blank" rel="noopener noreferrer" className="break-all">
                 {site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
-              </a>
+              </ActionLink>
             </Row>
           )}
           {linkedin && (
             <Row label="LinkedIn">
-              <a href={linkedin} target="_blank" rel="noopener noreferrer" className="text-primary-dark hover:underline break-all">
+              <ActionLink href={linkedin} target="_blank" rel="noopener noreferrer" className="break-all">
                 Perfil de LinkedIn
-              </a>
+              </ActionLink>
             </Row>
           )}
           {!connection.counterpart_vertical && !site && !linkedin && (
-            <p className="text-sm text-muted-foreground">El fondo todavía no completó su perfil.</p>
+            <p className="text-base text-text-secondary">El fondo todavía no completó su perfil.</p>
           )}
           {since && <Row label="Conectados desde">{since}</Row>}
-          {cohort && <Row label="Cohorte">{cohort}</Row>}
 
-          <Row label="Reportes que le compartiste">
+          <Row label="Reportes que le has compartido">
             {sharedReports === null ? (
-              <span className="text-muted-foreground">Los reportes compartidos los ve el dueño de la startup.</span>
+              <span className="text-text-secondary">Los reportes compartidos los ve el dueño de la startup.</span>
             ) : sharedReports.length === 0 ? (
-              <span className="text-muted-foreground">Todavía no le compartiste ningún reporte.</span>
+              <span className="text-text-secondary">Todavía no le has compartido ningún reporte.</span>
             ) : (
               <ul className="list-disc pl-5">
                 {sharedReports.map((n, i) => (
@@ -100,11 +99,11 @@ export function FundProfilePanel({
 
           <Row label="Tareas que te pidió">
             {tasksFailed ? (
-              <span className="text-muted-foreground">No pudimos cargar las tareas ahora.</span>
+              <span className="text-text-secondary">No pudimos cargar las tareas ahora.</span>
             ) : tasks === null ? (
-              <span className="text-muted-foreground">Cargando…</span>
+              <span className="text-text-secondary">Cargando…</span>
             ) : tasks.requested === 0 ? (
-              <span className="text-muted-foreground">Todavía no te pidió ninguna tarea.</span>
+              <span className="text-text-secondary">Todavía no te pidió ninguna tarea.</span>
             ) : (
               <span>
                 {tasks.requested} en total: {tasks.pending} pendiente{tasks.pending === 1 ? "" : "s"} y {tasks.done} hecha{tasks.done === 1 ? "" : "s"}.
@@ -112,9 +111,9 @@ export function FundProfilePanel({
             )}
           </Row>
         </dl>
-        <Link to={`/funds/${connection.counterpart_id}`} className="mt-6 inline-flex min-h-11 items-center text-sm text-primary-dark hover:underline">
-          Ver el perfil completo del fondo
-        </Link>
+        <ActionLink asChild className="mt-6">
+          <Link to={`/funds/${connection.counterpart_id}`}>Ver el perfil completo del fondo</Link>
+        </ActionLink>
       </SheetContent>
     </Sheet>
   );

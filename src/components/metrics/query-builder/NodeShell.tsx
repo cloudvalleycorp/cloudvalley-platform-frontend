@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { ArithmeticOperator } from "@/lib/querySpec";
@@ -28,15 +28,15 @@ type Props = {
 export function NodeShell({ depth, onCombine, onRemove, children }: Props) {
   const [combineOpen, setCombineOpen] = useState(false);
   return (
-    <div className={cn("rounded-md border border-border p-2.5 space-y-2", depth > 0 && "bg-surface/50")}>
+    <div className={cn("rounded-btn border border-border p-3 space-y-2", depth > 0 && "bg-surface-sidebar")}>
       <div className="flex items-center justify-end gap-1">
         <Popover open={combineOpen} onOpenChange={setCombineOpen}>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs">
+            <Button type="button" variant="ghost" size="sm">
               Combinar con…
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-36 p-1" align="end">
+          <PopoverContent className="w-field-md p-1" align="end">
             <div className="flex flex-col">
               {COMBINE_OPTIONS.map(({ op, label }) => (
                 <button
@@ -46,7 +46,7 @@ export function NodeShell({ depth, onCombine, onRemove, children }: Props) {
                     onCombine(op);
                     setCombineOpen(false);
                   }}
-                  className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-surface transition-colors"
+                  className="w-full text-left px-2 py-2 text-xs rounded-btn hover:bg-surface-sidebar transition-colors"
                 >
                   {label}
                 </button>
@@ -55,16 +55,7 @@ export function NodeShell({ depth, onCombine, onRemove, children }: Props) {
           </PopoverContent>
         </Popover>
         {onRemove && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive-dark"
-            onClick={onRemove}
-            aria-label="Quitar"
-          >
-            <X size={12} aria-hidden="true" />
-          </Button>
+          <IconButton type="button" variant="ghost" size="sm" onClick={onRemove} label="Quitar" icon={<X aria-hidden="true" />} />
         )}
       </div>
       {children}

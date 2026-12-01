@@ -3,6 +3,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { BarChart3 } from "lucide-react";
+import { Card, CardMessage, CardRow, CardRows, StatTile } from "@/components/ds";
 import { LIST_REPORT_ANALYTICS_URL, type ReportAnalytics } from "@/lib/financialReports";
 import type { Connection } from "@/lib/connections";
 
@@ -18,6 +19,10 @@ type Props = {
   // después de que se registró la actividad, cae al fallback "Fondo
   // desconectado" en vez de mostrar el id crudo.
   connections?: Connection[];
+  // Para que el vacío diga qué falta. sharedCount null = no se sabe (no se afirma nada).
+  published?: boolean;
+  sharedCount?: number | null;
+  onGoToSend?: () => void;
 };
 
 function formatSeconds(s: number): string {
@@ -30,9 +35,14 @@ function formatSeconds(s: number): string {
 // pregunta "¿lo revisó?" (sí/no) por algo accionable: cuántas veces lo
 // abrió cada fondo, cuánto tiempo activo, y hasta dónde llegó (scroll_pct
 // máximo), igual que un link de DocSend.
-export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, connections = [] }: Props) {
+export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, connections = [], published = true, sharedCount = null, onGoToSend }: Props) {
+  const [forbidden, setForbidden] = useState(false);
+  const notSent = !published || sharedCount === 0;
   const [data, setData] = useState<ReportAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
+  // Un fallo al cargar no es "nadie lo abrió": se muestra como error, con reintento.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const fundNameById = useMemo(
     () => Object.fromEntries(connections.filter((c) => c.counterpart_type === "fund").map((c) => [c.counterpart_id, c.counterpart_name])),
@@ -43,85 +53,104 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
     if (!open || !reportId || !companyId) return;
     setLoading(true);
     setData(null);
+    setFailed(false);
+    setForbidden(false);
     const params = new URLSearchParams({ company_id: companyId, report_id: reportId });
     fetch(`${LIST_REPORT_ANALYTICS_URL}?${params.toString()}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 403) {
+          setForbidden(true);
+          return null;
+        }
+        if (!res.ok) throw new Error("analytics_failed");
+        return res.json();
+      })
       .then((d) => setData(d))
-      .catch(() => setData(null))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [open, reportId, companyId]);
+  }, [open, reportId, companyId, attempt]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className="w-full overflow-y-auto">
         <SheetHeader className="text-left">
           <SheetTitle>Actividad de este reporte</SheetTitle>
           <SheetDescription>Quién lo abrió, cuánto tiempo pasó y hasta dónde llegó.</SheetDescription>
         </SheetHeader>
-        <div className="mt-5 space-y-6">
+        <div className="mt-6 space-y-6">
           {loading ? (
             <LoadingState />
+          ) : failed ? (
+            <CardMessage tone="error" onRetry={() => setAttempt((n) => n + 1)}>
+              No pudimos cargar la actividad.
+            </CardMessage>
+          ) : forbidden ? (
+            <EmptyState
+              icon={BarChart3}
+              title="No tienes acceso a esta actividad."
+              description="Muestra quién del fondo abrió el reporte y cuánto leyó. Pídesela a quien administra tu startup."
+            />
           ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0 && (data.by_version ?? []).length === 0) ? (
-            <EmptyState icon={BarChart3} title="Todavía no lo abrió nadie." description="En cuanto un inversor lo abra vas a ver su actividad aquí." />
+            <EmptyState
+              icon={BarChart3}
+              title="Todavía no lo abrió nadie."
+              description={
+                notSent
+                  ? `Aquí verás quién abrió el reporte y cuánto leyó, para saber cuándo hacer seguimiento. Primero ${published ? "compártelo" : "publícalo y compártelo"} con un fondo.`
+                  : "Aquí verás quién abrió el reporte y cuánto leyó, para saber cuándo hacer seguimiento. La actividad aparecerá cuando un fondo lo abra."
+              }
+              action={notSent && onGoToSend ? { label: "Enviar al fondo", onClick: onGoToSend } : undefined}
+            />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Aperturas totales</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{data.total_opens}</div>
-                </div>
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Tiempo activo total</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{formatSeconds(data.total_active_seconds)}</div>
-                </div>
+              <div className="grid grid-cols-1 gap-3">
+                <StatTile label="Aperturas totales" value={String(data.total_opens)} />
+                <StatTile label="Tiempo activo total" value={formatSeconds(data.total_active_seconds)} />
               </div>
 
               {(data.by_version ?? []).length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">Por versión publicada</div>
-                  <div className="border border-border rounded-lg divide-y divide-border">
+                <Card titleAs="h3" title="Por versión publicada">
+                  <CardRows>
                     {(data.by_version ?? []).map((v) => (
-                      <div key={v.version} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                      <CardRow key={v.version} className="justify-between text-base">
                         <span>Versión {v.version}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                        <span className="text-xs text-text-secondary tabular-nums text-right">
                           {v.opens} apertura{v.opens === 1 ? "" : "s"} · {formatSeconds(v.total_active_seconds)}
                         </span>
-                      </div>
+                      </CardRow>
                     ))}
-                  </div>
-                </div>
+                  </CardRows>
+                </Card>
               )}
 
               {data.by_fund.length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">Por fondo</div>
-                  <div className="border border-border rounded-lg divide-y divide-border">
+                <Card titleAs="h3" title="Por fondo">
+                  <CardRows>
                     {data.by_fund.map((f) => (
-                      <div key={f.fund_id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                        <span className="truncate">{fundNameById[f.fund_id] ?? "Fondo desconectado"}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                      <CardRow key={f.fund_id} className="justify-between text-base">
+                        <span className="min-w-0 truncate">{fundNameById[f.fund_id] ?? "Fondo desconectado"}</span>
+                        <span className="text-xs text-text-secondary tabular-nums text-right">
                           {f.opens} apertura{f.opens === 1 ? "" : "s"} · {formatSeconds(f.active_seconds)} · {f.max_scroll_pct}% visto
                         </span>
-                      </div>
+                      </CardRow>
                     ))}
-                  </div>
-                </div>
+                  </CardRows>
+                </Card>
               )}
 
               {data.by_person.length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">Por persona</div>
-                  <div className="border border-border rounded-lg divide-y divide-border">
+                <Card titleAs="h3" title="Por persona">
+                  <CardRows>
                     {data.by_person.map((p) => (
-                      <div key={p.viewer_user_id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                        <span className="truncate">{p.viewer_name}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                      <CardRow key={p.viewer_user_id} className="justify-between text-base">
+                        <span className="min-w-0 truncate">{p.viewer_name}</span>
+                        <span className="text-xs text-text-secondary tabular-nums text-right">
                           {p.opens} apertura{p.opens === 1 ? "" : "s"} · {formatSeconds(p.active_seconds)} · {p.max_scroll_pct}% visto
                         </span>
-                      </div>
+                      </CardRow>
                     ))}
-                  </div>
-                </div>
+                  </CardRows>
+                </Card>
               )}
             </>
           )}

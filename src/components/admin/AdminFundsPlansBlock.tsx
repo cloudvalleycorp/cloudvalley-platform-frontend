@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Building2, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, SelectField } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
-import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { ReasonDialog } from "@/components/ReasonDialog";
@@ -37,6 +37,7 @@ function expiryText(plan: AdminFundPlan["fund_plan"]): { text: string; flag: "so
 
 export function AdminFundsPlansBlock() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const query = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, staleTime: 60_000, refetchOnWindowFocus: false, retry: retryUnlessClientError });
   const [editing, setEditing] = useState<AdminFundPlan | null>(null);
   const [revoking, setRevoking] = useState<AdminFundPlan | null>(null);
@@ -57,19 +58,19 @@ export function AdminFundsPlansBlock() {
       ) : query.isError || !query.data ? (
         <LoadError what="los planes de los fondos" status={errorStatus(query.error)} onRetry={() => void query.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : query.data.items.length === 0 ? (
-        <EmptyState icon={Building2} title="Todavía no hay fondos." bordered={false} className="p-8" />
+        <EmptyState icon={Building2} title="Todavía no hay fondos." description="Aquí verás el tope, la vigencia y los seats de cada fondo. Crea un fondo para cargar su plan." action={{ label: "Abrir Fondos", onClick: () => navigate("/admin/funds") }} bordered={false} className="p-8" />
       ) : (
         <>
           {query.data.truncated && (
-            <p role="status" className="mb-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+            <p role="status" className="mb-3 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
               La lista se cortó en las primeras 1.000 filas. Busca el fondo en su ficha para ver el resto.
             </p>
           )}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-base">
               <caption className="sr-only">Fondos, tope de conexiones, vigencia y seats</caption>
               <thead>
-                <tr className="text-left text-xs text-muted-foreground">
+                <tr className="text-left text-xs text-text-secondary">
                   <th scope="col" className="py-2 pr-4 font-normal">Fondo</th>
                   <th scope="col" className="py-2 pr-4 font-normal">Conectadas</th>
                   <th scope="col" className="py-2 pr-4 font-normal">Vigencia</th>
@@ -83,29 +84,29 @@ export function AdminFundsPlansBlock() {
                   const exp = expiryText(plan);
                   return (
                     <tr key={f.fund_id} className="border-t border-border align-top">
-                      <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground">
+                      <th scope="row" className="py-2 pr-4 text-left font-medium text-text">
                         {f.name}
-                        {!f.is_active && <span className="ml-2 text-xs font-normal text-muted-foreground">Inactivo</span>}
+                        {!f.is_active && <span className="ml-2 text-xs font-normal text-text-secondary">Inactivo</span>}
                       </th>
-                      <td className="py-2.5 pr-4 text-foreground">
+                      <td className="py-2 pr-4 text-text">
                         {plan ? capText(plan) : "Sin plan"}
-                        {plan && <span className="block text-xs text-muted-foreground">{plan.reserved_invites_count ?? 0} reservada(s), {plan.available ?? 0} libre(s)</span>}
+                        {plan && <span className="block text-xs text-text-secondary">{plan.reserved_invites_count ?? 0} reservada(s), {plan.available ?? 0} libre(s)</span>}
                       </td>
-                      <td className="py-2.5 pr-4 text-foreground">
+                      <td className="py-2 pr-4 text-text">
                         {exp.text}
                         {exp.flag && (
-                          <span className="ml-2 inline-block rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-foreground" data-testid={`expiry-flag-${f.fund_id}`}>
+                          <Badge variant="warning" className="ml-2" data-testid={`expiry-flag-${f.fund_id}`}>
                             {exp.flag === "expired" ? "Vencido" : "Por vencer"}
-                          </span>
+                          </Badge>
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-foreground">{seatsText(plan)}</td>
-                      <td className="py-2.5">
+                      <td className="py-2 pr-4 text-text">{seatsText(plan)}</td>
+                      <td className="py-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => setEditing(f)} aria-label={`Editar el plan de ${f.name}`}>
+                          <Button size="sm" variant="secondary" onClick={() => setEditing(f)} aria-label={`Editar el plan de ${f.name}`}>
                             <Pencil size={14} aria-hidden="true" /> {plan ? "Editar" : "Cargar"}
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setRevoking(f)} aria-label={`Revocar un seat de ${f.name}`}>
+                          <Button size="sm" variant="danger" onClick={() => setRevoking(f)} aria-label={`Revocar un seat de ${f.name}`}>
                             Revocar seat
                           </Button>
                         </div>
@@ -179,33 +180,28 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
       }}
     >
       {seatsQ.isLoading ? (
-        <p className="text-sm text-muted-foreground" role="status">Cargando los seats del fondo…</p>
+        <p className="text-base text-text-secondary" role="status">Cargando los seats del fondo…</p>
       ) : seatsQ.isError ? (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           No pudimos cargar los seats del fondo. Cierra y vuelve a abrir para reintentar.
         </p>
       ) : (seatsQ.data ?? []).length === 0 ? (
-        <p className="text-sm text-muted-foreground">Este fondo no tiene seats activos.</p>
+        <p className="text-base text-text-secondary">Este fondo no tiene seats activos. Aparecerán aquí cuando asigne uno a una startup.</p>
       ) : (
-        <FormField
+        <SelectField
+          id="revoke-seat-company"
           label="Seat"
-          htmlFor="revoke-seat-company"
-          helpText={selected?.min_until ? `Período mínimo hasta el ${formatPlanDate(selected.min_until) ?? selected.min_until} (UTC).` : undefined}
+          hint={selected?.min_until ? `Período mínimo hasta el ${formatPlanDate(selected.min_until) ?? selected.min_until} (UTC).` : undefined}
+          value={companyId}
+          onChange={(e) => setCompanyId(e.target.value)}
         >
-          <select
-            id="revoke-seat-company"
-            value={companyId}
-            onChange={(e) => setCompanyId(e.target.value)}
-            className="block w-full h-11 rounded-md border border-border bg-background px-3 text-sm"
-          >
-            <option value="">Elegir startup…</option>
-            {(seatsQ.data ?? []).map((s) => (
-              <option key={s.company_id} value={s.company_id}>
-                {nameOf(s.company_id)}
-              </option>
-            ))}
-          </select>
-        </FormField>
+          <option value="">Elegir startup…</option>
+          {(seatsQ.data ?? []).map((s) => (
+            <option key={s.company_id} value={s.company_id}>
+              {nameOf(s.company_id)}
+            </option>
+          ))}
+        </SelectField>
       )}
     </ReasonDialog>
   );

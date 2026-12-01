@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Checkbox } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormDialog } from "@/components/FormDialog";
@@ -67,53 +67,53 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
   return (
     <section aria-labelledby={`fund-plan-${fundId}`} className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <h2 id={`fund-plan-${fundId}`} className="text-sm font-medium text-foreground">Plan y seats</h2>
-        <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+        <h2 id={`fund-plan-${fundId}`} className="text-base font-medium text-text">Plan y seats</h2>
+        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
           <Pencil size={14} aria-hidden="true" /> {plan ? "Editar tope y vigencia" : "Cargar tope y vigencia"}
         </Button>
       </div>
 
       {(data.missing_plan || !plan) && (
-        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           Este fondo no tiene tope ni vigencia cargados. No puede conectar startups hasta que lo cargues.
         </p>
       )}
 
       {plan && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-base">
             <caption className="sr-only">Plan y seats de {fundName}</caption>
             <tbody>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
-                <td className="py-2.5 text-foreground">
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Vigencia</th>
+                <td className="py-2 text-text">
                   {formatPlanDate(plan.plan_valid_until) ? `Hasta el ${formatPlanDate(plan.plan_valid_until)}` : "Sin vencimiento"}
-                  {planExpiryAlert(plan.plan_valid_until) === "soon" && <span className="text-muted-foreground">{" "}(vence en menos de 30 días)</span>}
-                  {planExpiryAlert(plan.plan_valid_until) === "expired" && <span className="text-muted-foreground">{" "}(vencido)</span>}
+                  {planExpiryAlert(plan.plan_valid_until) === "soon" && <span className="text-text-secondary">{" "}(vence en menos de 30 días)</span>}
+                  {planExpiryAlert(plan.plan_valid_until) === "expired" && <span className="text-text-secondary">{" "}(vencido)</span>}
                 </td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Seats Premium</th>
-                <td className="py-2.5 text-foreground">{seatsText(plan)}</td>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Seats Premium</th>
+                <td className="py-2 text-text">{seatsText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
-                <td className="py-2.5 text-foreground">
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Startups conectadas</th>
+                <td className="py-2 text-text">
                   {capText(plan)}
-                  {plan.connection_cap === 0 && <span className="text-muted-foreground">{" "}(no puede conectar startups)</span>}
+                  {plan.connection_cap === 0 && <span className="text-text-secondary">{" "}(no puede conectar startups)</span>}
                 </td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Invitaciones</th>
-                <td className="py-2.5 text-foreground">{reservedText(plan)}</td>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Invitaciones</th>
+                <td className="py-2 text-text">{reservedText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Tope mensual de IA</th>
-                <td className="py-2.5 text-foreground">{creditsText(plan.ai_credits_monthly)}</td>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Tope mensual de IA</th>
+                <td className="py-2 text-text">{creditsText(plan.ai_credits_monthly)}</td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2.5 pr-4 text-left text-xs font-normal text-muted-foreground">Lugares disponibles</th>
-                <td className="py-2.5 text-foreground">{plan.connection_cap === null ? "Sin dato" : plan.available}</td>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Lugares disponibles</th>
+                <td className="py-2 text-text">{plan.connection_cap === null ? "Sin dato" : plan.available}</td>
               </tr>
             </tbody>
           </table>
@@ -212,7 +212,7 @@ export function FundPlanDialog({
         helpText={creating ? "Obligatorio al crear. Escribe 0 si todavía no puede conectar." : "Vacío deja el tope como está. 0 significa que no puede conectar."}
         error={submitted ? errors.cap : undefined}
       >
-        <Input id="fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={form.cap} onChange={(e) => set({ cap: e.target.value })} className="h-11" />
+        <Input id="fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={form.cap} onChange={(e) => set({ cap: e.target.value })} />
       </FormField>
       <FormField
         label="Tope mensual de IA del fondo (consultas)"
@@ -220,7 +220,7 @@ export function FundPlanDialog({
         helpText="Son las consultas de IA por mes del Asistente del fondo. Vacío deja el valor como está (sin definir si todavía no se cargó); 0 deja al fondo sin IA."
         error={submitted ? errors.credits : undefined}
       >
-        <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} className="h-11" aria-describedby={undefined} />
+        <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} aria-describedby={undefined} />
       </FormField>
       <FormField
         label="Seats disponibles Premium"
@@ -241,26 +241,26 @@ export function FundPlanDialog({
             setConfirmed(false);
             setMustConfirm(false);
           }}
-          className="h-11"
         />
       </FormField>
       <FormField label="Vigente hasta (inclusive)" htmlFor="fund-valid-until" helpText="Vacío significa sin vencimiento." error={submitted ? errors.validUntil : undefined}>
-        <Input id="fund-valid-until" type="date" min={todayIso()} value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="h-11" />
+        <Input id="fund-valid-until" type="date" min={todayIso()} value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
       </FormField>
       <FormField label="Motivo" htmlFor="fund-plan-reason" helpText={`${REASON_HELP} ${form.reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="fund-plan-reason" rows={3} value={form.reason} onChange={(e) => set({ reason: e.target.value })} aria-invalid={submitted && errors.reason ? true : undefined} />
       </FormField>
       {affectedSeatsWarning(plan, form) && (
-        <label className="flex items-start gap-2 text-sm" role="status">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" aria-invalid={mustConfirm && !confirmed ? true : undefined} />
-          <span>
-            {affectedSeatsWarning(plan, form)} Confirmo el cambio.
-            {mustConfirm && !confirmed && <span className="block text-destructive-dark">Marca la confirmación para guardar.</span>}
-          </span>
-        </label>
+        <div role="status">
+          <Checkbox
+            label={`${affectedSeatsWarning(plan, form)} Confirmo el cambio.`}
+            error={mustConfirm && !confirmed ? "Marca la confirmación para guardar." : undefined}
+            checked={confirmed}
+            onCheckedChange={(v) => setConfirmed(v === true)}
+          />
+        </div>
       )}
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
           {serverError.includes("Planes y cobros") && (
             <>

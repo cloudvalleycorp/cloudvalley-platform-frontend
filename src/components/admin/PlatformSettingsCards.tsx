@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Badge, Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FormField } from "@/components/FormField";
@@ -89,12 +89,12 @@ export function SeatSettingsCard() {
       status={errorStatus(q.error)}
       onRetry={() => void q.refetch()}
       action={
-        <Button size="sm" variant="outline" onClick={() => { setMonths(data?.min_months ? String(data.min_months) : ""); setEditing(true); }} disabled={!data} aria-label="Editar el período mínimo del seat">
+        <Button size="sm" variant="secondary" onClick={() => { setMonths(data?.min_months ? String(data.min_months) : ""); setEditing(true); }} disabled={!data} aria-label="Editar el período mínimo del seat">
           <Pencil size={14} aria-hidden="true" /> Editar
         </Button>
       }
     >
-      <p className="text-sm text-foreground" data-testid="seat-min-months">{text}</p>
+      <p className="text-base text-text" data-testid="seat-min-months">{text}</p>
       {editing && (
         <ReasonDialog
           idPrefix="seat-settings"
@@ -109,7 +109,7 @@ export function SeatSettingsCard() {
           }}
         >
           <FormField label="Meses" htmlFor="seat-min-months-input">
-            <Input id="seat-min-months-input" type="number" inputMode="numeric" min={1} max={12} step={1} value={months} onChange={(e) => setMonths(e.target.value)} className="h-11" />
+            <Input id="seat-min-months-input" type="number" inputMode="numeric" min={1} max={12} step={1} value={months} onChange={(e) => setMonths(e.target.value)} />
           </FormField>
         </ReasonDialog>
       )}
@@ -139,7 +139,7 @@ export function PilotSettingsCard() {
       action={
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             setForm({ total: String(data?.max_fund_connection_cap_total ?? "") });
             setEditing(true);
@@ -152,12 +152,12 @@ export function PilotSettingsCard() {
       }
     >
       {data && (
-        <dl className="text-sm space-y-1" data-testid="pilot-values">
+        <dl className="text-base space-y-1" data-testid="pilot-values">
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">Suma de topes de los fondos activos:</dt>
-            <dd className="text-foreground">{data.current_total === null || data.current_total === undefined ? "sin dato" : data.current_total} de {data.max_fund_connection_cap_total}</dd>
+            <dt className="text-text-secondary">Suma de topes de los fondos activos:</dt>
+            <dd className="text-text">{data.current_total === null || data.current_total === undefined ? "sin dato" : data.current_total} de {data.max_fund_connection_cap_total}</dd>
           </div>
-          {!data.configured && <p className="text-xs text-muted-foreground">Valores por defecto: todavía no se cargaron.</p>}
+          {!data.configured && <p className="text-xs text-text-secondary">Valores por defecto: todavía no se cargaron.</p>}
         </dl>
       )}
       {editing && (
@@ -174,7 +174,7 @@ export function PilotSettingsCard() {
           }}
         >
           <FormField label="Tope de la suma de topes de los fondos" htmlFor="pilot-total" helpText="Entre 0 y 1.000.000.">
-            <Input id="pilot-total" type="number" inputMode="numeric" min={0} step={1} value={form.total} onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))} className="h-11" />
+            <Input id="pilot-total" type="number" inputMode="numeric" min={0} step={1} value={form.total} onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))} />
           </FormField>
         </ReasonDialog>
       )}
@@ -206,7 +206,7 @@ export function AiGlobalCard() {
       action={
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             setForm({ enforce: data?.enforce ? "on" : "off", cap: data?.monthly_cap_usd_cents != null ? centsToUsdInput(data.monthly_cap_usd_cents) : "", cost: data?.usd_per_credit_micro != null ? microToUsdInput(data.usd_per_credit_micro) : "" });
             setEditing(true);
@@ -220,14 +220,14 @@ export function AiGlobalCard() {
     >
       {data && (
         <div className="space-y-2" data-testid="ai-global-values">
-          <p className="text-sm text-foreground">
+          <p className="text-base text-text">
             Estado: {data.enforce ? "encendido" : "apagado"}.
             {!data.effective && (
-              <span className="ml-2 inline-block rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-muted-foreground">Sin efecto todavía</span>
+              <Badge className="ml-2">Sin efecto todavía</Badge>
             )}
           </p>
-          {!data.effective && <p className="text-xs text-muted-foreground">Puedes cargar los valores, pero la IA todavía no los lee: no corta ningún consumo.</p>}
-          <p className="text-sm text-foreground">
+          {!data.effective && <p className="text-xs text-text-secondary">Puedes cargar los valores, pero la IA todavía no los lee: no corta ningún consumo.</p>}
+          <p className="text-base text-text">
             Tope mensual: {data.monthly_cap_usd_cents == null ? "sin cargar" : formatUsdFromCents(data.monthly_cap_usd_cents)}. Costo por consulta:{" "}
             {data.usd_per_credit_micro == null ? "sin cargar" : formatUsdFromMicro(data.usd_per_credit_micro)}.
           </p>
@@ -248,8 +248,8 @@ export function AiGlobalCard() {
         >
           <FormField label="Estado" htmlFor="ai-global-on">
             <RadioGroup value={form.enforce} onValueChange={(v) => setForm((f) => ({ ...f, enforce: v as "on" | "off" }))} className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm"><RadioGroupItem id="ai-global-on" value="on" aria-label="Encendido" /> Encendido</label>
-              <label className="flex items-center gap-2 text-sm"><RadioGroupItem id="ai-global-off" value="off" aria-label="Apagado" /> Apagado</label>
+              <label className="flex items-center gap-2 text-base"><RadioGroupItem id="ai-global-on" value="on" aria-label="Encendido" /> Encendido</label>
+              <label className="flex items-center gap-2 text-base"><RadioGroupItem id="ai-global-off" value="off" aria-label="Apagado" /> Apagado</label>
             </RadioGroup>
           </FormField>
           <FormField
@@ -261,7 +261,7 @@ export function AiGlobalCard() {
                 : "En dólares, con hasta 2 decimales. Vacío conserva el valor actual."
             }
           >
-            <Input id="ai-global-cap" type="text" inputMode="decimal" value={form.cap} onChange={(e) => setForm((f) => ({ ...f, cap: e.target.value }))} className="h-11" />
+            <Input id="ai-global-cap" type="text" inputMode="decimal" value={form.cap} onChange={(e) => setForm((f) => ({ ...f, cap: e.target.value }))} />
           </FormField>
           <FormField
             label="Costo por consulta (dólares)"
@@ -272,7 +272,7 @@ export function AiGlobalCard() {
                 : "En dólares, con hasta 6 decimales (por ejemplo 0,015). Vacío conserva el valor actual."
             }
           >
-            <Input id="ai-global-cost" type="text" inputMode="decimal" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} className="h-11" />
+            <Input id="ai-global-cost" type="text" inputMode="decimal" value={form.cost} onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))} />
           </FormField>
         </ReasonDialog>
       )}

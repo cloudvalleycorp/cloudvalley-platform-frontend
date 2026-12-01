@@ -1,0 +1,53 @@
+/* Alto visual y área táctil van separados (skill cloudvalley-brand).
+   :where() no suma especificidad: una utilidad como `absolute` o un alto propio siguen ganando. */
+
+/* Inputs y selects */
+:where(.control-h) {
+  height: var(--btn-h-md);
+}
+
+@media (pointer: coarse) {
+  :where(.control-h) {
+    height: var(--control-h-touch);
+  }
+
+  /* El área táctil crece con un ::after invisible y centrado; el control se ve igual. */
+  :where(.hit-target) {
+    position: relative;
+  }
+
+  .hit-target::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--hit-target));
+    height: max(100%, var(--hit-target));
+    transform: translate(-50%, -50%);
+  }
+
+  /* Para que las áreas no se pisen: el gap compensa lo que cada control crece.
+     Ítems del menú de 32px: faltan 12px. Enlaces de texto de 16px: faltan 28px. */
+  ul[data-sidebar="menu"],
+  ul[data-sidebar="menu-sub"] {
+    gap: var(--space-3);
+  }
+
+  li > ul[data-sidebar="menu-sub"] {
+    margin-top: var(--space-3);
+  }
+
+  /* Casilla de 16px junto a un texto con enlaces: su área crece 14px por lado. */
+  div:has(> [role="checkbox"].hit-target) {
+    column-gap: var(--space-4);
+  }
+
+  .auth-links {
+    row-gap: var(--space-8);
+  }
+
+  /* NavItem recorta su contenido y se llevaba el área táctil; el texto sigue truncando en su <span>. */
+  .hit-target.hit-target-unclip {
+    overflow: visible;
+  }
+}

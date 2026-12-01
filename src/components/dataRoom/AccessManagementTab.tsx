@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, ChevronRight, FileText, Folder, BarChart3, Unlink } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Badge, Card, IconButton } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
-import { Badge } from "@/components/ui/badge";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { DocumentAnalyticsSheet } from "@/components/dataRoom/DocumentAnalyticsSheet";
 import { FolderAnalyticsSheet } from "@/components/dataRoom/FolderAnalyticsSheet";
@@ -15,6 +18,8 @@ import { useAllDocumentShares } from "@/hooks/useAllDocumentShares";
 type Props = {
   companyId: string | null;
   documentIdsUnderFolder: (folderId: string) => string[];
+  /** Lleva a Explorar, donde se comparte. */
+  onExplore?: () => void;
 };
 
 async function unshare(companyId: string, share: AnyResourceShare): Promise<boolean> {
@@ -36,8 +41,9 @@ function formatDate(iso: string): string {
 }
 
 /** Gestión de Accesos — todo lo compartido, agrupado por fondo conectado. Revocar reusa unshare-document/unshare-folder; la actividad reusa las analytics sheets ya construidas para documentos/carpetas individuales. */
-export function AccessManagementTab({ companyId, documentIdsUnderFolder }: Props) {
-  const { groups, loading, reload } = useAllDocumentShares(companyId);
+export function AccessManagementTab({ companyId, documentIdsUnderFolder, onExplore }: Props) {
+  const { groups, loading, isError, errorStatus, retry, reload } = useAllDocumentShares(companyId);
+  useUnauthorizedRedirect(errorStatus);
   const [openConnectionId, setOpenConnectionId] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ share: AnyResourceShare; counterpartName: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,92 +64,91 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder }: Props
     }
   };
 
-  if (loading) return <LoadingState variant="centered" className="py-16" />;
+  if (loading) return <LoadingState variant="centered" className="py-12" />;
+
+  if (isError) return errorStatus === 401 ? null : <LoadError what="los accesos" status={errorStatus} onRetry={retry} />;
 
   if (groups.length === 0) {
     return (
       <EmptyState
         icon={Unlink}
-        title="Todavía no compartiste nada con ningún fondo en particular."
-        description="Comparte un documento o una carpeta puntual desde el explorador para verlo aquí."
+        title="Todavía no has compartido nada con ningún fondo en particular."
+        description="Aquí vas a ver qué comparte cada fondo y podrás quitar el acceso cuando quieras. Así controlas quién ve tus documentos. Comparte un documento o una carpeta desde Explorar."
+        action={onExplore ? { label: "Abrir Explorar", onClick: onExplore } : undefined}
       />
     );
   }
 
   return (
-    <div className="border border-border rounded-lg bg-card overflow-hidden">
+    <Card className={styles.listCard}>
       {groups.map((group) => {
         const isOpen = openConnectionId === group.connection_id;
         return (
-          <div key={group.connection_id} className="border-b border-border/50 last:border-0">
+          <div key={group.connection_id} className={styles.group}>
             <button
               type="button"
               onClick={() => setOpenConnectionId(isOpen ? null : group.connection_id)}
               aria-expanded={isOpen}
-              className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface/60 transition-colors"
+              className={styles.rowMain}
             >
               {isOpen ? (
-                <ChevronDown size={14} strokeWidth={1.5} className="text-muted-foreground shrink-0" />
+                <ChevronDown className={styles.icon} aria-hidden="true" />
               ) : (
-                <ChevronRight size={14} strokeWidth={1.5} className="text-muted-foreground shrink-0" />
+                <ChevronRight className={styles.icon} aria-hidden="true" />
               )}
-              <span className="flex-1 min-w-0 text-sm font-medium truncate">{group.counterpart_name}</span>
-              <span className="text-xs text-muted-foreground shrink-0">
+              <span className={styles.groupName}>{group.counterpart_name}</span>
+              <span className={styles.metaCount}>
                 {group.shares.length} recurso{group.shares.length === 1 ? "" : "s"} compartido{group.shares.length === 1 ? "" : "s"}
               </span>
             </button>
             {isOpen && (
-              <div className="divide-y divide-border/50">
+              <div className={styles.subList}>
                 {group.shares.map((share) => {
                   const name = share.resource_type === "document" ? share.document_name : share.folder_name;
                   const key = `${share.resource_type}:${share.document_id ?? share.folder_id}`;
                   return (
-                    <div key={key} className="flex items-center gap-3 px-4 py-2.5 pl-11">
-                      {share.resource_type === "document" ? (
-                        <FileText size={13} strokeWidth={1.5} className="text-muted-foreground shrink-0" />
-                      ) : (
-                        <Folder size={13} strokeWidth={1.5} className="text-muted-foreground shrink-0" />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm truncate flex items-center gap-1.5">
-                          {name}
-                          {share.is_expired && (
-                            <Badge variant="secondary" className="text-xs">
-                              Vencido
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                          Compartido el {formatDate(share.shared_at)}
-                          {share.shared_by_name ? ` por ${share.shared_by_name}` : ""}
-                          {share.expires_at ? ` · vence el ${formatDate(share.expires_at)}` : ""}
+                    <div key={key} className={cn(styles.row, styles.docRow, styles.subRow)}>
+                      <div className={styles.docInfo}>
+                        {share.resource_type === "document" ? (
+                          <FileText className={styles.icon} aria-hidden="true" />
+                        ) : (
+                          <Folder className={styles.icon} aria-hidden="true" />
+                        )}
+                        <div className={styles.text}>
+                          <div className={styles.name}>
+                            {name}
+                            {share.is_expired && <Badge>Vencido</Badge>}
+                          </div>
+                          <div className={styles.meta}>
+                            Compartido el {formatDate(share.shared_at)}
+                            {share.shared_by_name ? ` por ${share.shared_by_name}` : ""}
+                            {share.expires_at ? ` · vence el ${formatDate(share.expires_at)}` : ""}
+                          </div>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        title="Ver actividad"
-                        aria-label={`Ver actividad de ${name}`}
-                        onClick={() => {
-                          if (share.resource_type === "document" && share.document_id) setViewingDoc(share.document_id);
-                          if (share.resource_type === "folder" && share.folder_id && share.folder_name) {
-                            setViewingFolder({ id: share.folder_id, name: share.folder_name });
-                          }
-                        }}
-                      >
-                        <BarChart3 size={13} strokeWidth={1.5} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0 hover:text-destructive-dark"
-                        title="Revocar acceso"
-                        aria-label={`Revocar acceso a ${name}`}
-                        onClick={() => setRevoking({ share, counterpartName: group.counterpart_name })}
-                      >
-                        <Unlink size={13} strokeWidth={1.5} />
-                      </Button>
+                      <div className={styles.docActions}>
+                        <IconButton
+                          variant="ghost"
+                          size="sm"
+                          label={`Ver actividad de ${name}`}
+                          title="Ver actividad"
+                          icon={<BarChart3 aria-hidden="true" />}
+                          onClick={() => {
+                            if (share.resource_type === "document" && share.document_id) setViewingDoc(share.document_id);
+                            if (share.resource_type === "folder" && share.folder_id && share.folder_name) {
+                              setViewingFolder({ id: share.folder_id, name: share.folder_name });
+                            }
+                          }}
+                        />
+                        <IconButton
+                          variant="danger"
+                          size="sm"
+                          label={`Revocar acceso a ${name}`}
+                          title="Revocar acceso"
+                          icon={<Unlink aria-hidden="true" />}
+                          onClick={() => setRevoking({ share, counterpartName: group.counterpart_name })}
+                        />
+                      </div>
                     </div>
                   );
                 })}
@@ -160,7 +165,7 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder }: Props
         description={
           revoking ? (
             <>
-              <strong>{revoking.counterpartName}</strong> ya no va a poder ver{" "}
+              <strong>{revoking.counterpartName}</strong> ya no podrá ver{" "}
               {revoking.share.resource_type === "document" ? revoking.share.document_name : revoking.share.folder_name}.
             </>
           ) : (
@@ -189,6 +194,6 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder }: Props
           documentIds={documentIdsUnderFolder(viewingFolder.id)}
         />
       )}
-    </div>
+    </Card>
   );
 }

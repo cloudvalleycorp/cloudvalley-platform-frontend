@@ -24,14 +24,14 @@ export function FormField({
       </Label>
       {children}
       {error ? (
-        // -dark: text-destructive crudo da ~3.55:1 contra blanco (calculado),
+        // -dark: text-danger crudo da ~3.55:1 contra blanco (calculado),
         // falla WCAG AA — este es el mensaje de error de CADA campo de
         // formulario de la app.
-        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="text-xs text-destructive-dark">
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : (
-        helpText && <p className="text-xs text-muted-foreground">{helpText}</p>
+        helpText && <p className="text-xs text-text-secondary">{helpText}</p>
       )}
     </div>
   );

@@ -107,7 +107,7 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
 
   return (
     <Dialog open={!!file} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-surface-sm">
         <DialogHeader>
           <DialogTitle>Ajusta tu {shape === "circle" ? "foto" : "logo"}</DialogTitle>
           <DialogDescription>Arrastra para reencuadrar y usa el slider para acercar o alejar.</DialogDescription>
@@ -115,7 +115,7 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
         <div className="flex flex-col items-center gap-4">
           <div
             ref={viewportRef}
-            className="relative overflow-hidden bg-muted touch-none select-none"
+            className="relative overflow-hidden bg-surface-sidebar touch-none select-none"
             style={{ width: VIEWPORT, height: VIEWPORT, borderRadius: shape === "circle" ? "9999px" : "12px", cursor: "grab" }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -137,7 +137,7 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
             />
           </div>
           <div className="w-full flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">Zoom</span>
+            <span className="text-xs text-text-secondary">Zoom</span>
             <Slider min={1} max={3} step={0.05} value={[zoom]} onValueChange={handleZoomChange} className="flex-1" />
           </div>
         </div>

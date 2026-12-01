@@ -3,6 +3,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { BarChart3 } from "lucide-react";
+import { Card, CardMessage, CardRow, CardRows, StatTile } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { LIST_DOCUMENT_ANALYTICS_URL, type DocumentAnalytics } from "@/lib/dataRoom";
 
 type Props = {
@@ -18,58 +21,63 @@ type Props = {
 export function DocumentAnalyticsSheet({ open, onOpenChange, companyId, documentId }: Props) {
   const [data, setData] = useState<DocumentAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!open || !documentId || !companyId) return;
     setLoading(true);
     setData(null);
+    setFailed(false);
     const params = new URLSearchParams({ company_id: companyId, document_id: documentId });
     fetch(`${LIST_DOCUMENT_ANALYTICS_URL}?${params.toString()}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error("analytics");
+        return res.json();
+      })
       .then((d) => setData(d))
-      .catch(() => setData(null))
+      .catch(() => {
+        setData(null);
+        setFailed(true);
+      })
       .finally(() => setLoading(false));
   }, [open, documentId, companyId]);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className={cn(styles.panel, "shadow-none")}>
         <SheetHeader className="text-left">
           <SheetTitle>Actividad de este documento</SheetTitle>
           <SheetDescription>Quién lo abrió y quién lo descargó.</SheetDescription>
         </SheetHeader>
-        <div className="mt-5 space-y-6">
+        <div className={styles.panelBody}>
           {loading ? (
             <LoadingState />
+          ) : failed ? (
+            <CardMessage tone="error">No pudimos cargar la actividad de este documento. Cierra este panel y ábrelo de nuevo en unos segundos.</CardMessage>
           ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0) ? (
-            <EmptyState icon={BarChart3} title="Todavía no lo abrió nadie." description="En cuanto un inversor lo abra vas a ver su actividad aquí." />
+            <EmptyState icon={BarChart3} title="Todavía no lo abrió nadie." description="Aquí vas a ver quién abre y quién descarga este documento, para saber si tu fondo ya lo revisó. Se llena cuando un fondo conectado lo abra." />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Aperturas totales</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{data.total_opens}</div>
-                </div>
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Descargas totales</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{data.total_downloads}</div>
-                </div>
+              <div className={styles.stats}>
+                <StatTile label="Aperturas totales" value={String(data.total_opens)} />
+                <StatTile label="Descargas totales" value={String(data.total_downloads)} />
               </div>
 
               {data.by_person.length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">Por persona</div>
-                  <div className="border border-border rounded-lg divide-y divide-border">
+                <Card title="Por persona" titleAs="h3">
+                  <CardRows>
                     {data.by_person.map((p) => (
-                      <div key={p.viewer_user_id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                        <span className="truncate">{p.viewer_name}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                          {p.opens} apertura{p.opens === 1 ? "" : "s"} · {p.downloads} descarga{p.downloads === 1 ? "" : "s"}
+                      <CardRow key={p.viewer_user_id}>
+                        <span className={styles.text}>
+                          <span className={styles.name}>{p.viewer_name}</span>
+                          <span className={styles.meta}>
+                            {p.opens} apertura{p.opens === 1 ? "" : "s"} · {p.downloads} descarga{p.downloads === 1 ? "" : "s"}
+                          </span>
                         </span>
-                      </div>
+                      </CardRow>
                     ))}
-                  </div>
-                </div>
+                  </CardRows>
+                </Card>
               )}
             </>
           )}

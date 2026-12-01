@@ -28,13 +28,13 @@ describe("Invitations: aviso al invitado (D73)", () => {
   it("a un fondo no muestra el aviso de la startup", async () => {
     mockInfo("fund");
     renderPage();
-    await screen.findByRole("button", { name: "Aceptar" });
+    await screen.findByRole("button", { name: "Aceptar invitación" });
     expect(screen.queryByTestId("member-notice")).not.toBeInTheDocument();
   });
   it("una invitación vencida lo dice y no ofrece aceptar", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ...info("company"), status: "expired" }) })));
     renderPage();
     expect(await screen.findByRole("heading", { name: "Esta invitación venció" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aceptar invitación" })).toBeNull();
   });
 });

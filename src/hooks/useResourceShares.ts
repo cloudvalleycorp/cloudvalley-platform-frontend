@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus } from "@/lib/loadError";
 import type { Connection } from "@/lib/connections";
 import {
   SHARE_DOCUMENT_URL,
@@ -29,6 +30,7 @@ const ENDPOINTS: Record<ResourceType, { share: string; unshare: string; list: st
 export function useResourceShares(companyId: string | null, resourceType: ResourceType) {
   const [shares, setShares] = useState<ResourceShare[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<{ status: number | null } | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const endpoints = ENDPOINTS[resourceType];
   const queryClient = useQueryClient();
@@ -41,19 +43,18 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
   const load = async (resourceId: string) => {
     if (!companyId) return;
     setLoading(true);
+    setFailure(null);
     try {
       const res = await fetch(
         `${endpoints.list}?company_id=${encodeURIComponent(companyId)}&${endpoints.idKey}=${encodeURIComponent(resourceId)}`,
         { credentials: "include" }
       );
-      if (!res.ok) {
-        setShares([]);
-        return;
-      }
+      assertOk(res); // un fallo no es "no está compartido con nadie"
       const data = await res.json();
       setShares(Array.isArray(data?.shares) ? data.shares : []);
-    } catch {
+    } catch (err) {
       setShares([]);
+      setFailure({ status: errorStatus(err) });
     } finally {
       setLoading(false);
     }
@@ -117,5 +118,5 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
     }
   };
 
-  return { shares, loading, sharingId, load, isShared, shareWith, unshareWith };
+  return { shares, loading, isError: !!failure, errorStatus: failure?.status ?? null, sharingId, load, isShared, shareWith, unshareWith };
 }

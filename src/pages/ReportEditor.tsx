@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useUrlState } from "@/hooks/useUrlState";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
+import { PageTitle } from "@/components/PageHeader";
 import { PageHeader } from "@/components/PageHeader";
 import { BackLink } from "@/components/BackLink";
 import { LoadingState } from "@/components/LoadingState";
@@ -14,10 +15,9 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCanPublish } from "@/hooks/useCanPublish";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormField } from "@/components/FormField";
-import { Textarea } from "@/components/ui/textarea";
+import { useReadOnly } from "@/hooks/useReadOnly";
+import { useMemberPermissions } from "@/hooks/useMemberPermissions";
+import { ActionLink, Badge, Button, Card, CardMessage, IconButton, Switch, TextField } from "@/components/ds";
 import {
   Select,
   SelectContent,
@@ -25,8 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { SectionCard } from "@/components/SectionCard";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ReportSectionView } from "@/components/metrics/ReportSectionView";
 import { UnitGroupCharts } from "@/components/metrics/UnitGroupCharts";
@@ -35,7 +33,6 @@ import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { MetricInfoSheet, type MetricHistoryPoint } from "@/components/metrics/MetricInfoSheet";
 import { ReportAnalyticsSheet } from "@/components/metrics/ReportAnalyticsSheet";
 import { PlatformAgentPanel } from "@/components/ai/PlatformAgentPanel";
-import { cn } from "@/lib/utils";
 import { handleMembershipError } from "@/lib/membership";
 import { LIST_FINANCIAL_METRICS_URL, LIST_FINANCIAL_RECORDS_URL, type FinancialMetricDef } from "@/lib/financialData";
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
@@ -66,7 +63,7 @@ import {
 } from "@/lib/financialReports";
 import { ShareModeField } from "@/components/reporting/ShareModeField";
 import { toast } from "sonner";
-import { MoreHorizontal, Plus, Save, GripVertical, Eye, Pencil, Share2, FileText, Sparkles, Download, BarChart3 } from "lucide-react";
+import { AlertTriangle, MoreHorizontal, Plus, Eye, Pencil, Share2, FileText, Sparkles, Download, BarChart3, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,9 +122,7 @@ function MetricCardMenu({
     <div className="absolute right-2 top-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Opciones de ${label}`}>
-            <MoreHorizontal size={14} aria-hidden="true" />
-          </Button>
+          <IconButton size="sm" variant="ghost" label={`Opciones de ${label}`} icon={<MoreHorizontal aria-hidden="true" />} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={!canMoveUp} onSelect={onMoveUp}>
@@ -137,8 +132,8 @@ function MetricCardMenu({
             Mover abajo
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive-dark" onSelect={onRemove}>
-            Quitar
+          <DropdownMenuItem className="gap-2 text-danger focus:text-danger" onSelect={onRemove}>
+            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Quitar
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -152,7 +147,13 @@ const SEND_FORBIDDEN_MESSAGE = "No tienes permiso para enviar reportes al fondo.
 export default function ReportEditor() {
   const { reportId } = useParams<{ reportId: string }>();
   const { user, loading, role, company_id, is_owner } = useAuth();
-  const { canPublish } = useCanPublish();
+  const { canPublish, resolved: publishResolved } = useCanPublish();
+  // Solo para decidir qué botón ofrecer en los vacíos; la autoridad es el servidor.
+  const readOnly = useReadOnly();
+  const { permissions: memberPerms } = useMemberPermissions(company_id ?? null, role === "user" && !is_owner);
+  const canLoadValues = !readOnly.readOnly && (!!is_owner || memberPerms?.edit_values === true);
+  const whoLoads = readOnly.explanation ?? "Los carga el dueño de tu startup o un miembro con permiso para editar valores.";
+  const sendCardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   // Vista en la URL (?modo, ?periodo, ?analitica): el enlace reproduce la vista.
@@ -347,7 +348,7 @@ export default function ReportEditor() {
           const data = await sharesRes.json();
           setShares(Array.isArray(data?.shares) ? data.shares : []);
         } else if (sharesRes.status !== 403) {
-          failed.push("con quién compartiste el reporte");
+          failed.push("con quién has compartido el reporte");
         }
       }
       setFailedParts(failed);
@@ -909,6 +910,41 @@ export default function ReportEditor() {
     });
   const monthName = MONTHS_LOWER_ES[period.month - 1];
   const prevMonthName = MONTHS_LOWER_ES[viewPrevMonth.m - 1];
+  // Un reporte sin métricas no puede decir que todas tienen valor.
+  const hasMetrics = sections.some((s) => s.blocks.length > 0);
+  const metricsFailed = failedParts.includes("las métricas");
+  const valuesFailed = failedParts.includes("los valores cargados");
+  const loadValueUrl = (metricId?: string) =>
+    `/metrics?tab=explorer&period=${viewCurrentStr}${metricId ? `&load=${encodeURIComponent(metricId)}` : ""}`;
+
+  // Qué decir y qué ofrecer en una métrica sin valor, según el tipo y quién mira.
+  const missingValueNote = (def: MetricDef) => {
+    if (valuesFailed) return <span>No pudimos cargar este valor. Usa Reintentar, arriba.</span>;
+    const calculated = def.metric_type === "calculated";
+    return (
+      <span className="flex flex-col items-start gap-2">
+        <span>
+          Sin dato en {monthName}.{" "}
+          {calculated ? "Se calcula con otros valores y falta alguno." : "Aquí verás su valor del mes, que el fondo lee como Sin dato hasta que se cargue."}
+          {!canLoadValues && ` ${whoLoads}`}
+        </span>
+        {canLoadValues && (
+          <Button size="sm" onClick={() => navigate(loadValueUrl(calculated ? undefined : def.id))}>
+            {calculated ? "Cargar métricas" : "Cargar dato"}
+          </Button>
+        )}
+      </span>
+    );
+  };
+
+  const goToSend = () => {
+    changeAnalytics(false);
+    // Después de que el panel se cierra y devuelve el foco.
+    window.setTimeout(() => {
+      sendCardRef.current?.scrollIntoView({ block: "start" });
+      sendCardRef.current?.focus({ preventScroll: true });
+    }, 350);
+  };
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
@@ -917,18 +953,23 @@ export default function ReportEditor() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-8">
-        <nav className="text-xs text-muted-foreground" aria-label="Migas de pan">
-          <Link to="/reporting" className="text-primary-dark font-medium hover:underline">
-            Reporting
-          </Link>{" "}
-          / <span className="text-foreground">{name || "Reporte"}</span>
+      <div className="page-container space-y-6">
+        <nav className="text-xs text-text-secondary" aria-label="Migas de pan">
+          <ActionLink asChild>
+            <Link to="/reporting">Reporting</Link>
+          </ActionLink>{" "}
+          / <span className="text-text">{name || "Reporte"}</span>
         </nav>
 
         {loadingReport ? (
           <LoadingState />
         ) : notFound ? (
-          <EmptyState icon={FileText} title="No se encontró el reporte." description="Puede que se haya eliminado o que el enlace ya no sea válido." />
+          <EmptyState
+            icon={FileText}
+            title="No se encontró el reporte."
+            description="Puede que se haya eliminado o que el enlace ya no sea válido. En Reporting están los reportes disponibles."
+            action={{ label: "Ver reportes", onClick: () => navigate("/reporting") }}
+          />
         ) : loadError ? (
           loadError.status === 401 ? null : (
             <LoadError what="el reporte" status={loadError.status} onRetry={() => loadReport({ showLoading: true })} />
@@ -936,85 +977,67 @@ export default function ReportEditor() {
         ) : (
           <>
             {failedParts.length > 0 && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive-dark">
-                <span>No pudimos cargar {failedParts.join(", ")}. Lo que ves puede estar incompleto.</span>
-                <Button variant="outline" size="sm" className="min-h-11" onClick={() => loadReport({ showLoading: false })}>
-                  Reintentar
-                </Button>
-              </div>
+              <CardMessage tone="error" onRetry={() => loadReport({ showLoading: false })}>
+                No pudimos cargar {failedParts.join(", ")}. Lo que ves puede estar incompleto.
+              </CardMessage>
             )}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex min-w-0 items-center gap-3">
-                <h1 className="text-[1.375rem] font-medium tracking-tight truncate">{name || "Reporte"}</h1>
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0",
-                    publishedVersion == null
-                      ? "bg-muted-foreground text-background"
-                      : hasUnpublishedChanges
-                        ? "bg-warning text-warning-foreground"
-                        : "bg-success text-success-foreground"
-                  )}
-                >
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+                <PageTitle>{name || "Reporte"}</PageTitle>
+                <Badge variant={publishedVersion == null ? "neutral" : hasUnpublishedChanges ? "warning" : "success"} className="shrink-0">
                   {publishedVersion == null ? "Borrador" : hasUnpublishedChanges ? "Cambios sin publicar" : `Publicado v${publishedVersion}`}
-                </span>
+                </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {is_owner && (
-                  <div role="group" aria-label="Modo del reporte" className="inline-flex items-center gap-0.5 rounded-lg bg-surface p-0.5 h-9">
-                    <button
+                  <div role="group" aria-label="Modo del reporte" className="flex items-center gap-2">
+                    <Button
+                      variant={mode === "edit" ? "secondary" : "ghost"}
                       onClick={() => changeMode("edit")}
                       aria-pressed={mode === "edit"}
-                      className={cn(
-                        "h-8 px-3 text-xs flex items-center gap-1.5 rounded-md transition-all",
-                        mode === "edit" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                      )}
+                      icon={<Pencil aria-hidden="true" />}
                     >
-                      <Pencil size={12} strokeWidth={1.5} /> Editar
-                    </button>
-                    <button
+                      Editar
+                    </Button>
+                    <Button
+                      variant={mode === "preview" ? "secondary" : "ghost"}
                       onClick={() => changeMode("preview")}
                       aria-pressed={mode === "preview"}
-                      className={cn(
-                        "h-8 px-3 text-xs flex items-center gap-1.5 rounded-md transition-all",
-                        mode === "preview" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                      )}
+                      icon={<Eye aria-hidden="true" />}
                     >
-                      <Eye size={12} strokeWidth={1.5} /> Vista previa
-                    </button>
+                      Vista previa
+                    </Button>
                   </div>
                 )}
                 {effectiveMode === "preview" && <PeriodSelect period={period} onChange={changePeriod} />}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               {is_owner && effectiveMode === "edit" && (
-                <Button className="rounded-lg" variant="outline" size="sm" onClick={save} disabled={saving}>
+                <Button onClick={save} disabled={saving}>
                   {saving ? "Guardando…" : "Guardar borrador"}
                 </Button>
               )}
               {is_owner && effectiveMode === "edit" && isDirty && !saving && (
-                <span className="text-xs text-muted-foreground">Cambios sin guardar</span>
+                <span className="text-xs text-text-secondary">Cambios sin guardar</span>
               )}
-              <Button className="rounded-lg" variant="outline" size="sm" onClick={handleExportPdf} disabled={exportingPdf}>
-                <Download size={14} className="mr-1" aria-hidden="true" />{" "}
+              <Button onClick={handleExportPdf} disabled={exportingPdf} icon={<Download aria-hidden="true" />}>
                 {exportingPdf ? "Generando…" : isDirty ? "Guardar y exportar PDF" : "Exportar PDF"}
               </Button>
               {is_owner && (
-                <Button className="rounded-lg" variant="outline" size="sm" onClick={() => changeAnalytics(true)}>
-                  <BarChart3 size={14} className="mr-1" aria-hidden="true" /> Actividad
+                <Button variant="ghost" onClick={() => changeAnalytics(true)} icon={<BarChart3 aria-hidden="true" />}>
+                  Actividad
                 </Button>
               )}
-              <Button className="rounded-lg" variant="outline" size="sm" onClick={() => setAssistantOpen(true)}>
-                <Sparkles size={14} className="mr-1" aria-hidden="true" /> Asistente
+              <Button variant="ghost" onClick={() => setAssistantOpen(true)} icon={<Sparkles aria-hidden="true" />}>
+                Asistente
               </Button>
             </div>
 
             {saving && (
-              <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-border border-t-primary" />
+              <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-text-secondary">
+                <span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-border border-t-text" />
                 <span>Guardando…</span>
               </div>
             )}
@@ -1027,8 +1050,8 @@ export default function ReportEditor() {
                 <>
                   Los fondos con acceso van a ver la versión {nextVersion} con los números de este momento.
                   {missingInputs.length > 0
-                    ? <> Estos datos todavía no tienen valor y se van a ver como "Sin dato": <span className="text-foreground font-medium">{missingInputs.map((m) => m.name).join(", ")}</span>.</>
-                    : " Todas las métricas tienen valor."}
+                    ? <> Estos datos todavía no tienen valor y se van a ver como "Sin dato": <span className="text-text font-medium">{missingInputs.map((m) => m.name).join(", ")}</span>.</>
+                    : hasMetrics ? " Todas las métricas tienen valor." : " El reporte todavía no tiene métricas: el fondo no verá ningún número."}
                 </>
               }
               confirmLabel={publishing ? "Publicando…" : `Publicar versión ${nextVersion}`}
@@ -1037,22 +1060,27 @@ export default function ReportEditor() {
             />
 
             {savedPeriod === null && (
-              <div className="rounded-lg border border-warning/40 bg-warning/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">
-                  Este reporte no tiene período definido. Elige el mes que quiere mostrar y fíjalo.
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-warning-subtle px-4 py-3 text-base">
+                <span className="flex items-center gap-2 text-text">
+                  <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                  Este reporte no tiene período definido. Elige el mes que quieres mostrar y fíjalo.
                 </span>
-                <Button className="rounded-lg" size="sm" onClick={savePeriod} disabled={savingPeriod}>
+                {/* Sin período no se puede publicar: aquí esta es la única primary de la pantalla. */}
+                <Button variant="primary" onClick={savePeriod} disabled={savingPeriod}>
                   {savingPeriod ? "Fijando…" : `Fijar ${MONTH_LABELS[period.month - 1]} ${period.year}`}
                 </Button>
               </div>
             )}
             {periodDiffersFromSaved && (
-              <div className="rounded-lg border border-warning/40 bg-warning/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span className="text-muted-foreground">
-                  Estás viendo {MONTH_LABELS[period.month - 1]} {period.year}. El reporte está fijado a{" "}
-                  {formatSavedPeriod(savedPeriod)}.
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-warning-subtle px-4 py-3 text-base">
+                <span className="flex items-center gap-2 text-text">
+                  <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                  <span>
+                    Estás viendo {MONTH_LABELS[period.month - 1]} {period.year}. El reporte está fijado a{" "}
+                    {formatSavedPeriod(savedPeriod)}.
+                  </span>
                 </span>
-                <Button className="rounded-lg" size="sm" variant="outline" onClick={savePeriod} disabled={savingPeriod}>
+                <Button onClick={savePeriod} disabled={savingPeriod}>
                   {savingPeriod ? "Fijando…" : `Usar ${MONTH_LABELS[period.month - 1]} ${period.year} en el reporte`}
                 </Button>
               </div>
@@ -1060,14 +1088,17 @@ export default function ReportEditor() {
 
             {effectiveMode === "preview" ? (
               sections.length === 0 ? (
-                <EmptyState
-                  icon={FileText}
-                  title="Este reporte todavía no tiene secciones."
-                  description="Agrega métricas al reporte desde el modo de edición."
-                  action={is_owner ? { label: "Volver a editar", onClick: () => changeMode("edit") } : undefined}
-                />
+                <Card>
+                  <EmptyState
+                    bordered={false}
+                    icon={FileText}
+                    title="Este reporte todavía no tiene secciones."
+                    description={`Aquí verás el reporte como lo lee el fondo. Para eso necesita al menos una sección con métricas.${is_owner ? "" : " Las agrega quien administra tu startup."}`}
+                    action={is_owner ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
+                  />
+                </Card>
               ) : (
-                <div className="space-y-10 animate-fade-in">
+                <div className="space-y-8">
                   {sections.map((section, i) => (
                     <div key={i} className="space-y-4">
                     <ReportSectionView
@@ -1084,11 +1115,22 @@ export default function ReportEditor() {
                       period={period}
                       onInfo={setOpenInfo}
                       currencies={currencies}
+                      emptyDescription={
+                        is_owner
+                          ? "Aquí verás las métricas que sumes, con los números que lee el fondo."
+                          : "Aquí verás las métricas con los números que lee el fondo. Las suma quien administra tu startup."
+                      }
+                      emptyAction={is_owner ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
+                      missingMessageFor={missingValueNote}
                     />
-                    <UnitGroupCharts
-                      series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
-                      months={chartMonthsFor(period)}
-                    />
+                    {!valuesFailed && (
+                      <UnitGroupCharts
+                        series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                        months={chartMonthsFor(period)}
+                        emptyHint={canLoadValues ? undefined : whoLoads}
+                        emptyAction={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate(loadValueUrl()) } : undefined}
+                      />
+                    )}
                     </div>
                   ))}
                 </div>
@@ -1096,45 +1138,48 @@ export default function ReportEditor() {
             ) : (
               <>
                 {is_owner && (
-                  <FormField label="Nombre del reporte" htmlFor="report-name" className="max-w-sm">
-                    <Input id="report-name" value={name} onChange={(e) => setName(e.target.value)} />
-                  </FormField>
+                  <TextField id="report-name" label="Nombre del reporte" value={name} onChange={(e) => setName(e.target.value)} className="sm:w-1/2 lg:w-1/3" />
                 )}
 
                 {missingInputs.length > 0 && (
-                  <section className="rounded-lg border border-border bg-card p-4 space-y-3" aria-labelledby="faltan-datos">
+                  <Card aria-labelledby="faltan-datos">
                     <div className="space-y-1">
-                      <h2 id="faltan-datos" className="text-sm font-medium">
-                        Para publicar faltan {missingInputs.length} {missingInputs.length === 1 ? "dato" : "datos"}
+                      <h2 id="faltan-datos" className="text-md font-medium text-text">
+                        Para publicar {missingInputs.length === 1 ? "falta" : "faltan"} {missingInputs.length} {missingInputs.length === 1 ? "dato" : "datos"}
                       </h2>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-text-secondary">
                         Puedes seguir editando y guardar el borrador cuando quieras. Los datos faltantes se ven como "Sin dato" en el reporte.
                       </p>
                     </div>
-                    <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                    <ul className="flex flex-wrap gap-x-6 gap-y-4 text-base">
                       {missingInputs.map((m) => (
                         <li key={m.id} className="flex items-center gap-2">
                           <span>{m.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(m.id)}`)}
-                            className="text-primary-dark text-xs font-medium underline underline-offset-2 hover:opacity-80"
-                          >
-                            Cargar este dato
-                          </button>
+                          <ActionLink asChild>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(m.id)}`)}
+                            >
+                              Cargar este dato
+                            </button>
+                          </ActionLink>
                         </li>
                       ))}
                     </ul>
-                  </section>
+                  </Card>
                 )}
 
-                <div className="space-y-10">
+                <div className="space-y-8">
                   {sections.length === 0 && (
-                    <EmptyState
-                      icon={FileText}
-                      title="Este reporte todavía no tiene secciones."
-                      description="Agrega una sección para empezar a sumar métricas."
-                    />
+                    <Card>
+                      <EmptyState
+                        bordered={false}
+                        icon={FileText}
+                        title="Este reporte todavía no tiene secciones."
+                        description="Aquí verás tus métricas ordenadas por sección, que es lo que lee el fondo."
+                        action={is_owner ? { label: "Agregar sección", onClick: addSection } : undefined}
+                      />
+                    </Card>
                   )}
 
                   {sections.map((section, si) => (
@@ -1142,45 +1187,47 @@ export default function ReportEditor() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         {renamingSection === si ? (
                           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                            <Input
+                            <TextField
                               autoFocus
+                              label="Título de la sección"
                               value={section.title ?? ""}
                               onChange={(e) => updateSection(si, { title: e.target.value })}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") setRenamingSection(null);
                               }}
-                              placeholder="Título de la sección"
-                              aria-label="Título de la sección"
-                              className="h-9 max-w-xs"
+                              className="w-full sm:w-1/3"
                             />
-                            <Input
+                            <TextField
+                              label="Subtítulo de la sección"
                               value={section.subtitle ?? ""}
                               onChange={(e) => updateSection(si, { subtitle: e.target.value || null })}
-                              placeholder="Subtítulo (opcional)"
-                              aria-label="Subtítulo de la sección"
-                              className="h-9 max-w-xs"
+                              placeholder="Opcional"
+                              className="w-full sm:w-1/3"
                             />
-                            <Button size="sm" variant="ghost" onClick={() => setRenamingSection(null)}>
+                            <Button variant="ghost" className="self-end" onClick={() => setRenamingSection(null)}>
                               Listo
                             </Button>
                           </div>
                         ) : (
                           <div className="min-w-0">
-                            <h2 className="text-base font-medium truncate">{section.title || "Sección sin título"}</h2>
-                            {section.subtitle && <p className="text-xs text-muted-foreground">{section.subtitle}</p>}
+                            <h2 className="text-md font-semibold text-text truncate">{section.title || "Sección sin título"}</h2>
+                            {section.subtitle && <p className="text-xs text-text-secondary">{section.subtitle}</p>}
                           </div>
                         )}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-3 shrink-0">
                           {renamingSection !== si && (
-                            <Button size="sm" variant="ghost" className="text-primary-dark" onClick={() => setRenamingSection(si)}>
+                            <Button size="sm" variant="ghost" onClick={() => setRenamingSection(si)}>
                               Renombrar sección
                             </Button>
                           )}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label={`Opciones de la sección ${si + 1}${section.title ? `: ${section.title}` : ""}`}>
-                                <MoreHorizontal size={14} aria-hidden="true" />
-                              </Button>
+                              <IconButton
+                                size="sm"
+                                variant="ghost"
+                                label={`Opciones de la sección ${si + 1}${section.title ? `: ${section.title}` : ""}`}
+                                icon={<MoreHorizontal aria-hidden="true" />}
+                              />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem disabled={si === 0} onSelect={() => moveSection(si, -1)}>
@@ -1190,8 +1237,8 @@ export default function ReportEditor() {
                                 Mover abajo
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive-dark" onSelect={() => setConfirmRemoveSection(si)}>
-                                Eliminar sección
+                              <DropdownMenuItem className="gap-2 text-danger focus:text-danger" onSelect={() => setConfirmRemoveSection(si)}>
+                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Eliminar sección
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1215,58 +1262,75 @@ export default function ReportEditor() {
                             />
                           );
                           return hasValue ? (
-                            <div key={bi} className="relative rounded-lg border border-border bg-card p-4 min-w-0">
-                              <div className="flex min-w-0 flex-col gap-2 pr-16">
-                                <span className="text-xs text-muted-foreground truncate">{label}</span>
-                                <span className="text-2xl font-medium tracking-tight tabular-nums">
+                            <div key={bi} className="relative min-w-0">
+                              <Card className="h-full" titleAs="h3" title={<span className="block truncate pr-8">{label}</span>}>
+                                <span className="font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text">
                                   {formatCardValue(view.current, def?.unit ?? null, !!def && isWithoutCurrency(def, currencies, viewCurrentStr))}
                                 </span>
                                 {view.change != null && (
-                                  <span className="text-xs text-muted-foreground">
+                                  <span className="text-base text-text-secondary">
                                     {view.change === 0
                                       ? `Sin variación frente a ${prevMonthName}`
                                       : `${view.change > 0 ? "Sube" : "Baja"} ${Math.abs(view.change).toLocaleString("es-AR", { maximumFractionDigits: 1 })}% frente a ${prevMonthName}`}
                                   </span>
                                 )}
-                              </div>
+                              </Card>
                               {controls}
                             </div>
                           ) : (
-                            <div key={bi} className="relative rounded-lg border border-dashed border-border p-3 pr-16 text-sm text-muted-foreground">
-                              <strong className="font-medium text-foreground">{label}</strong>
-                              <br />
-                              Sin dato en {monthName}.{" "}
-                              <Link
-                                to={`/metrics?tab=explorer&period=${toPeriodString(period.month, period.year)}&load=${encodeURIComponent(block.metric_id)}`}
-                                className="text-primary-dark hover:underline"
-                              >
-                                Cárgalo
-                              </Link>{" "}
-                              para que aparezca.
+                            <div key={bi} className="relative rounded-card border border-dashed border-border-strong px-6 py-4 text-base text-text-secondary">
+                              <strong className="mb-2 block pr-8 font-medium text-text">{def ? label : "Métrica no disponible"}</strong>
+                              {def
+                                ? missingValueNote(def)
+                                : metricsFailed
+                                  ? "No pudimos cargar esta métrica. Usa Reintentar, arriba."
+                                  : "Ya no está en tu lista de métricas, así que no muestra ningún valor. Puedes quitarla desde el menú de esta tarjeta."}
                               {controls}
                             </div>
                           );
                         })}
                       </div>
 
-                      <Select value="" onValueChange={(metricId) => addBlock(si, metricId)}>
-                        <SelectTrigger className="h-9">
-                          <SelectValue placeholder="+ Agregar métrica a esta sección" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {metrics
-                            .filter((m) => !section.blocks.some((b) => b.metric_id === m.id))
-                            .map((m) => (
-                              <SelectItem key={m.id} value={m.id}>
-                                {m.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <UnitGroupCharts
-                        series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
-                        months={chartMonthsFor(period)}
-                      />
+                      {section.blocks.length === 0 && !metricsFailed && metrics.length > 0 && (
+                        <p className="text-base text-text-secondary">
+                          Esta sección todavía no tiene métricas. Aquí verás cada una con su valor del mes, para contarle al fondo cómo vas. Elige la primera en el selector.
+                        </p>
+                      )}
+                      {metricsFailed ? null : metrics.length === 0 ? (
+                        <Card>
+                          <EmptyState
+                            bordered={false}
+                            icon={BarChart3}
+                            title="Todavía no hay métricas para sumar."
+                            description="Aquí podrás elegir qué métricas ve el fondo en esta sección. Primero tienen que estar en Métricas."
+                            action={{ label: "Ver métricas", onClick: () => navigate("/metrics?tab=explorer") }}
+                          />
+                        </Card>
+                      ) : metrics.every((m) => section.blocks.some((b) => b.metric_id === m.id)) ? (
+                        <p className="text-base text-text-secondary">Ya sumaste todas tus métricas a esta sección.</p>
+                      ) : (
+                        <Select value="" onValueChange={(metricId) => addBlock(si, metricId)}>
+                          <SelectTrigger aria-label="Agregar métrica a esta sección">
+                            <SelectValue placeholder="+ Agregar métrica a esta sección" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {metrics
+                              .filter((m) => !section.blocks.some((b) => b.metric_id === m.id))
+                              .map((m) => (
+                                <SelectItem key={m.id} value={m.id}>
+                                  {m.name}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      {!valuesFailed && (
+                        <UnitGroupCharts
+                          series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                          months={chartMonthsFor(period)}
+                          emptyHint={canLoadValues ? "Cárgalos desde las tarjetas de arriba." : whoLoads}
+                        />
+                      )}
                       <div className="border-t border-border pt-4">
                         <SectionNotesField
                           id={`nota-seccion-${si}`}
@@ -1278,11 +1342,12 @@ export default function ReportEditor() {
                   ))}
                 </div>
 
-                {is_owner && (
+                {/* Sin secciones, "Agregar sección" ya está en el vacío de arriba. */}
+                {is_owner && sections.length > 0 && (
                   <footer className="flex flex-wrap items-center gap-4 border-t border-border pt-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button className="rounded-lg" variant="outline" onClick={addSection}>
-                        <Plus size={14} className="mr-1" /> Agregar sección
+                      <Button onClick={addSection} icon={<Plus aria-hidden="true" />}>
+                        Agregar sección
                       </Button>
                     </div>
                   </footer>
@@ -1290,59 +1355,69 @@ export default function ReportEditor() {
               </>
             )}
 
-            <SectionCard
+            <div ref={sendCardRef} tabIndex={-1} className="focus:outline-none">
+            <Card
               title={
                 <span className="flex items-center gap-2">
-                  <Share2 size={14} strokeWidth={1.5} className="text-muted-foreground" />
+                  <Share2 size={16} strokeWidth={1.5} aria-hidden="true" />
                   Enviar al fondo
                 </span>
               }
             >
-              {!canPublish ? (
-                <p className="text-sm text-muted-foreground" data-testid="send-blocked">
-                  Pídele a quien administra tu startup que lo envíe.
+              {!publishResolved ? (
+                <LoadingState variant="inline" />
+              ) : !canPublish ? (
+                <p className="text-base text-text-secondary" data-testid="send-blocked">
+                  Desde aquí el reporte llega al fondo para que vea las métricas. Pídele a quien administra tu startup que lo envíe.
                 </p>
               ) : (
                 <>
                     {connections.length > 0 && modeSupported && (
                     <div className="mb-4 space-y-2">
                       <div>
-                        <p className="text-sm font-medium">¿Qué ve el fondo?</p>
-                        <p className="text-xs text-muted-foreground">Para los fondos que compartas de ahora en adelante. A los que ya compartiste lo cambias en su fila.</p>
+                        <p className="text-base font-medium text-text">¿Qué ve el fondo?</p>
+                        <p className="text-xs text-text-secondary">Para los fondos que compartas de ahora en adelante. A los que ya has compartido lo cambias en su fila.</p>
                       </div>
                       <ShareModeField value={newShareMode} onChange={setNewShareMode} disabled={sharingId !== null} label="Modo del reporte" />
                     </div>
                   )}
                   {connections.length > 0 && (
-                    <p className="mb-2 text-xs text-muted-foreground">
+                    <p className="mb-2 text-xs text-text-secondary">
                       Si apagas un fondo, no se comparte más. El fondo deja de verlo. Lo que ya vio o descargó no se puede borrar.
                     </p>
                   )}
-                  {connections.length === 0 ? (
+                  {failedParts.includes("los fondos conectados") ? (
+                    <CardMessage tone="error" onRetry={() => loadReport({ showLoading: false })}>
+                      No pudimos cargar los fondos conectados.
+                    </CardMessage>
+                  ) : connections.length === 0 ? (
+                    // Un miembro puede recibir 403 en la lista de conexiones: no se afirma que no existan.
                     <EmptyState
                       bordered={false}
                       icon={Share2}
-                      title="Todavía no tienes conexiones activas con ningún fondo."
-                      description="Conéctate con un fondo para poder compartirle este reporte."
-                      action={{ label: "Ir a Conexiones", onClick: () => navigate("/conexiones") }}
+                      title={is_owner ? "Todavía no tienes conexiones activas con ningún fondo." : "No hay fondos para elegir."}
+                      description={
+                        is_owner
+                          ? "Aquí elegirás con qué fondo compartir este reporte, para que vea tus métricas."
+                          : "Aquí se elige qué fondo ve el reporte. Las conexiones las gestiona el dueño de tu startup."
+                      }
+                      action={is_owner ? { label: "Ver conexiones", onClick: () => navigate("/conexiones") } : undefined}
                     />
                   ) : (
                     <div className="divide-y divide-border">
                       {connections.map((c) => (
-                        <div key={c.connection_id} className="py-3 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm">{c.counterpart_name}</span>
-                            <div className="flex items-center gap-2">
-                              {sharingId === c.connection_id && (
-                                <span role="status" className="text-xs text-muted-foreground">Guardando…</span>
-                              )}
-                              <Switch
-                                checked={isShared(c.connection_id)}
-                                disabled={sharingId === c.connection_id}
-                                onCheckedChange={(checked) => toggleShare(c, checked)}
-                                aria-label={`Compartir con ${c.counterpart_name}`}
-                              />
-                            </div>
+                        <div key={c.connection_id} className="py-4 space-y-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <Switch
+                              label={c.counterpart_name}
+                              checked={isShared(c.connection_id)}
+                              disabled={sharingId === c.connection_id}
+                              onCheckedChange={(checked) => toggleShare(c, checked)}
+                              aria-label={`Compartir con ${c.counterpart_name}`}
+                            />
+                            {sharingId === c.connection_id && (
+                              <span role="status" className="text-xs text-text-secondary">Guardando…</span>
+                            )}
                           </div>
                           {modeSupported && (() => {
                             const sh = shareOf(c.connection_id);
@@ -1350,28 +1425,29 @@ export default function ReportEditor() {
                             const busy = sharingId === c.connection_id;
                             const chosen = sh.mode_chosen !== false && !!sh.mode;
                             return (
-                              <div className="space-y-2 text-sm">
+                              <div className="space-y-2 text-base">
                                 <p>
-                                  <span className="text-muted-foreground">Modo: </span>
+                                  <span className="text-text-secondary">Modo: </span>
                                   {chosen && sh.mode ? SHARE_MODE_LABEL[sh.mode] : "Sin modo elegido"}
                                 </p>
                                 {sh.mode === "fixed" && sh.snapshot_missing && (
-                                  <div role="alert" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                                    <span>Falta enviar una versión nueva para que el fondo lo vea</span>
-                                    <Button size="sm" variant="outline" className="rounded-lg min-h-11" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>
+                                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-btn border border-border-strong bg-warning-subtle px-3 py-2">
+                                    <span className="flex items-center gap-2 text-text">
+                                      <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                                      Falta enviar una versión nueva para que el fondo lo vea
+                                    </span>
+                                    <Button size="sm" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>
                                       Publicar versión {nextVersion}
                                     </Button>
                                   </div>
                                 )}
-                                <div className="flex flex-wrap gap-2">
+                                <div className="flex flex-wrap gap-3">
                                   {(["live", "fixed"] as ShareMode[])
                                     .filter((m) => !chosen || m !== sh.mode)
                                     .map((m) => (
                                       <Button
                                         key={m}
                                         size="sm"
-                                        variant="outline"
-                                        className="rounded-lg min-h-11"
                                         disabled={busy}
                                         onClick={() => changeShareMode(c.connection_id, m)}
                                         aria-label={`${chosen ? "Cambiar a" : "Elegir"} ${SHARE_MODE_LABEL[m]} para ${c.counterpart_name}`}
@@ -1387,19 +1463,20 @@ export default function ReportEditor() {
                       ))}
                     </div>
                   )}
-                  <div className="mt-4 flex flex-col items-start gap-1.5 border-t border-border pt-4">
-                    <Button className="rounded-lg" onClick={() => setPublishOpen(true)} disabled={publishing}>
+                  <div className="mt-4 flex flex-col items-start gap-2 border-t border-border pt-4">
+                    <Button variant={savedPeriod === null ? "secondary" : "primary"} onClick={() => setPublishOpen(true)} disabled={publishing}>
                       Publicar versión {nextVersion}
                     </Button>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-text-secondary">
                       {missingInputs.length > 0
-                        ? `Faltan ${missingInputs.length} ${missingInputs.length === 1 ? "dato" : "datos"} para publicar.`
-                        : "Todas las métricas tienen valor."}
+                        ? `${missingInputs.length === 1 ? "Falta" : "Faltan"} ${missingInputs.length} ${missingInputs.length === 1 ? "dato" : "datos"} para publicar.`
+                        : hasMetrics ? "Todas las métricas tienen valor." : "El reporte todavía no tiene métricas."}
                     </span>
                   </div>
                 </>
               )}
-            </SectionCard>
+            </Card>
+            </div>
           </>
         )}
       </div>
@@ -1425,7 +1502,7 @@ export default function ReportEditor() {
 
       <MetricInfoSheet metric={openInfo} onClose={() => setOpenInfo(null)} history={infoHistory} />
 
-      <ReportAnalyticsSheet open={analyticsOpen} onOpenChange={changeAnalytics} companyId={company_id} reportId={reportId ?? null} connections={connections} />
+      <ReportAnalyticsSheet open={analyticsOpen} onOpenChange={changeAnalytics} companyId={company_id} reportId={reportId ?? null} connections={connections} published={publishedVersion != null} sharedCount={is_owner && !failedParts.includes("con quién has compartido el reporte") ? shares.filter((s) => s.report_id === reportId).length : null} onGoToSend={is_owner ? goToSend : undefined} />
 
       <PlatformAgentPanel
         open={assistantOpen}

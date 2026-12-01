@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RawFieldPicker } from "@/components/metrics/query-builder/RawFieldPicker";
 import { blankAggregationNode, wrapInArithmetic, type AggregationNode, type AggregationFn, type QuerySpec } from "@/lib/querySpec";
@@ -66,7 +66,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
       {leaves.length > 0 && (
         <div className="space-y-2">
           {leaves.map((leaf, i) => (
-            <div key={i} className="flex items-center gap-2 border border-border rounded-md p-2 bg-surface">
+            <div key={i} className="flex items-center gap-2 border border-border rounded-btn p-2 bg-surface-sidebar">
               <Select
                 value={leaf.aggregation}
                 onValueChange={(v) => {
@@ -79,7 +79,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
                   });
                 }}
               >
-                <SelectTrigger className="h-8 w-[104px] text-xs shrink-0" aria-label="Función de agregación">
+                <SelectTrigger className="h-8 w-field-sm text-xs shrink-0" aria-label="Función de agregación">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -90,7 +90,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
                 </SelectContent>
               </Select>
               {leaf.aggregation === "count" ? (
-                <span className="flex-1 text-xs text-muted-foreground px-1">de todas las filas</span>
+                <span className="flex-1 text-xs text-text-secondary px-1">de todas las filas</span>
               ) : leaf.aggregation === "count_distinct" ? (
                 <RawFieldPicker value={leaf.distinct_field_key} onChange={(k) => updateLeaf(i, { ...leaf, distinct_field_key: k })} rawFields={rawFields} />
               ) : (
@@ -99,7 +99,7 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
               <button
                 type="button"
                 onClick={() => removeLeaf(i)}
-                className="shrink-0 text-muted-foreground hover:text-destructive-dark p-1 -m-1"
+                className="shrink-0 text-text-secondary hover:text-danger p-1 -m-1"
                 aria-label="Quitar esta fuente"
               >
                 <X size={13} strokeWidth={1.5} />
@@ -109,16 +109,16 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
         </div>
       )}
 
-      <Button type="button" variant="outline" size="sm" className="w-full border-dashed" onClick={addLeaf}>
-        <Plus size={13} className="mr-1.5" /> Agregar {leaves.length > 0 ? "otra" : "una"} fuente
+      <Button type="button" variant="secondary" size="sm" className="w-full border-dashed" onClick={addLeaf}>
+        <Plus size={13} /> Agregar {leaves.length > 0 ? "otra" : "una"} fuente
       </Button>
 
       {leaves.length > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           Cada fuente se suma tal cual. Nunca se combina en silencio.
         </p>
       )}
-      <button type="button" onClick={onSwitchToAdvanced} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+      <button type="button" onClick={onSwitchToAdvanced} className="text-xs text-text-secondary underline underline-offset-2 hover:text-text">
         ¿Necesitas filtros, restar, o sumarle una métrica cargada a mano (como un ajuste puntual)? Usa el editor avanzado.
       </button>
     </div>

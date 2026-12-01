@@ -2,7 +2,7 @@ import { track } from "@/lib/analytics";
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,8 +10,7 @@ import { DataTable } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, type BadgeVariant } from "@/components/ds";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTablePage } from "@/hooks/useTablePage";
 import { handleGatewayError } from "@/lib/adminGateway";
@@ -25,6 +24,9 @@ import {
   type ConnectionFailure,
   type ConnectionStatus,
 } from "@/lib/connections";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { LoadError } from "@/components/LoadError";
+import { errorStatus } from "@/lib/loadError";
 import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
 import { redirectToLogin } from "@/lib/navigation";
 import {
@@ -48,13 +50,13 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
   disconnected: "Desconectada",
   expired: "Invitación vencida",
 };
-const STATUS_BADGE: Record<ConnectionStatus, "default" | "secondary" | "destructive" | "success"> = {
-  pending: "secondary",
+const STATUS_BADGE: Record<ConnectionStatus, BadgeVariant> = {
+  pending: "warning",
   connected: "success",
-  rejected: "destructive",
-  cancelled: "secondary",
-  disconnected: "secondary",
-  expired: "secondary",
+  rejected: "neutral",
+  cancelled: "neutral",
+  disconnected: "neutral",
+  expired: "neutral",
 };
 
 function daysAgo(iso: string): number {
@@ -64,10 +66,11 @@ function daysAgo(iso: string): number {
 export default function AdminConnections() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected", "expired"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data: connections = [], isLoading } = useQuery({
+  const { data: connections = [], isLoading, error: connectionsError, refetch } = useQuery({
     queryKey: ["admin-all-connections"],
     queryFn: async () => {
       const res = await fetch(LIST_ALL_CONNECTIONS_URL, { credentials: "include" });
@@ -127,12 +130,15 @@ export default function AdminConnections() {
     }
   };
 
+  // Desconectar es destructivo: se confirma antes de enviar.
+  const [disconnectTarget, setDisconnectTarget] = useState<AdminConnection | null>(null);
+
   const visible = statusFilter === "all" ? connections : connections.filter((c) => c.status === statusFilter);
   const {
     query: search,
     setQuery: setSearch,
     pageItems: pagedConnections,
-  } = useTablePage(visible, (c, q) => c.company_name.toLowerCase().includes(q) || c.fund_name.toLowerCase().includes(q));
+  } = useTablePage(visible, (c, q) => (c.company_name ?? "").toLowerCase().includes(q) || (c.fund_name ?? "").toLowerCase().includes(q));
 
   const pendingCount = connections.filter((c) => c.status === "pending").length;
 
@@ -141,7 +147,7 @@ export default function AdminConnections() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader
           title="Conexiones"
           subtitle="Todas las solicitudes entre startups y fondos de la plataforma, en cualquier estado."
@@ -153,10 +159,10 @@ export default function AdminConnections() {
           searchPlaceholder="Buscar startup o fondo…"
           filters={
             <Select value={statusFilter} onValueChange={(v: StatusFilter) => setStatusFilter(v)}>
-              <SelectTrigger className="w-44 h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-field-lg" aria-label="Filtrar por estado"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas ({connections.length})</SelectItem>
-                <SelectItem value="pending">Pendientes ({pendingCount})</SelectItem>
+                <SelectItem value="all">{connectionsError ? "Todas" : `Todas (${connections.length})`}</SelectItem>
+                <SelectItem value="pending">{connectionsError ? "Pendientes" : `Pendientes (${pendingCount})`}</SelectItem>
                 <SelectItem value="connected">Activas</SelectItem>
                 <SelectItem value="rejected">Rechazadas</SelectItem>
                 <SelectItem value="cancelled">Canceladas</SelectItem>
@@ -169,6 +175,8 @@ export default function AdminConnections() {
 
         {isLoading ? (
           <SkeletonSection rows={6} columns={5} />
+        ) : connectionsError ? (
+          <LoadError what="las conexiones" status={errorStatus(connectionsError)} onRetry={() => void refetch()} forbiddenHint="Solo un admin puede verlas." />
         ) : (
           <DataTable
             columns={[
@@ -191,10 +199,10 @@ export default function AdminConnections() {
               {
                 header: "Estado",
                 cell: (c) => (
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-2">
                     <Badge variant={STATUS_BADGE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
                     {c.status === "pending" && daysAgo(c.created_at) >= 7 && (
-                      <span className="text-xs text-warning-dark">hace {daysAgo(c.created_at)} días</span>
+                      <span className="text-xs text-text-secondary">hace {daysAgo(c.created_at)} días</span>
                     )}
                   </span>
                 ),
@@ -202,7 +210,7 @@ export default function AdminConnections() {
               {
                 header: "Fecha",
                 cell: (c) => (
-                  <span className="text-xs text-muted-foreground">{new Date(c.created_at).toLocaleDateString("es-AR")}</span>
+                  <span className="text-xs text-text-secondary">{new Date(c.created_at).toLocaleDateString("es-AR")}</span>
                 ),
               },
               {
@@ -211,42 +219,73 @@ export default function AdminConnections() {
                 cellClassName: "whitespace-nowrap",
                 cell: (c) =>
                   c.status === "pending" ? (
-                    <>
-                      <Button size="sm" variant="outline" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "approve", "Conexión aprobada", { connection: c })}>
+                    <div className="flex items-center justify-end gap-3">
+                      <Button size="sm" variant="secondary" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "approve", "Conexión aprobada", { connection: c })}>
                         Aprobar
                       </Button>
                       <Button size="sm" variant="ghost" disabled={busyId === c.connection_id} onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}>
                         Rechazar
                       </Button>
-                    </>
+                    </div>
                   ) : c.status === "connected" ? (
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-muted-foreground hover:text-destructive-dark"
+                      variant="danger"
                       disabled={busyId === c.connection_id}
-                      onClick={() => decide(c.connection_id, "disconnect", "Conexión eliminada")}
+                      onClick={() => setDisconnectTarget(c)}
                     >
                       Desconectar
                     </Button>
                   ) : (
-                    <span className="text-xs text-muted-foreground">Sin dato</span>
+                    <span className="text-xs text-text-secondary">Sin acciones</span>
                   ),
               },
             ]}
             rows={pagedConnections}
             rowKey={(c) => c.connection_id}
             emptyLabel={
-              <EmptyState
-                bordered={false}
-                icon={Network}
-                title="Ninguna conexión coincide."
-                description="Prueba con otro filtro o busca por nombre."
-              />
+              connections.length > 0 ? (
+                <EmptyState
+                  bordered={false}
+                  icon={Network}
+                  title="Ninguna conexión coincide."
+                  description="Prueba con otro nombre o quita los filtros para ver todas."
+                  action={{
+                    label: "Quitar filtros",
+                    onClick: () => {
+                      setSearch("");
+                      setStatusFilter("all");
+                    },
+                  }}
+                />
+              ) : (
+                <EmptyState
+                  bordered={false}
+                  icon={Network}
+                  title="No hay conexiones todavía."
+                  description="Aquí verás las solicitudes entre startups y fondos, para aprobarlas o desconectarlas. También puedes conectar una startup al editar un fondo."
+                  action={{ label: "Abrir Fondos", onClick: () => navigate("/admin/funds") }}
+                />
+              )
             }
           />
         )}
       </div>
+
+      <ConfirmationDialog
+        open={!!disconnectTarget}
+        onOpenChange={(o) => !o && setDisconnectTarget(null)}
+        title="¿Desconectar la startup del fondo?"
+        description={`${disconnectTarget?.company_name || "La startup"} deja de estar conectada con ${disconnectTarget?.fund_name || "el fondo"}. Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.`}
+        confirmLabel="Desconectar"
+        variant="destructive"
+        busy={!!disconnectTarget && busyId === disconnectTarget.connection_id}
+        onConfirm={async () => {
+          if (!disconnectTarget) return;
+          await decide(disconnectTarget.connection_id, "disconnect", "Conexión eliminada");
+          setDisconnectTarget(null);
+        }}
+      />
 
       {override && (
         <ConnectAnywayDialog

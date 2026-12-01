@@ -7,11 +7,13 @@ import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button, Card, CardMessage, SelectField } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { DataRoomBreadcrumbTrail } from "@/components/dataRoom/DataRoomBreadcrumbTrail";
@@ -50,9 +52,9 @@ export default function InvestorDataRoom() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
-          <EmptyState icon={FolderOpen} title="Todavía no hay nada para mostrar." description="Vas a ver los documentos de tu portfolio apenas te unas a un fondo." />
+          <EmptyState icon={FolderOpen} title="Todavía no hay nada para mostrar." description="Aquí vas a ver los documentos que tus startups comparten contigo. Se activa cuando tu cuenta se une a un fondo." />
         </div>
       </AppLayout>
     );
@@ -113,44 +115,42 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
-        <PageHeader title="Data Room" subtitle={`${companies.length} startup${companies.length === 1 ? "" : "s"} conectadas`} />
+      <div className="page-container space-y-6">
+        <PageHeader
+          title="Data Room"
+          subtitle={companies.length === 0 ? "Los documentos que tus startups conectadas comparten contigo." : `Los documentos que tus startups conectadas comparten contigo. ${companies.length} ${companies.length === 1 ? "startup conectada" : "startups conectadas"}.`}
+        />
 
         {companies.length === 0 ? (
-          <EmptyState icon={FolderOpen} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
+          <NoStartupsEmpty icon={FolderOpen} />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={companyFilter} onValueChange={setCompanyFilter}>
-                <SelectTrigger className="w-full sm:w-64 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas las startups</SelectItem>
-                  {companies.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className={cn(styles.toolbar, styles.filters)}>
+              <SelectField label="Startup" className={styles.filterField} value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)}>
+                <option value="all">Todas las startups</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </SelectField>
               <SegmentFilterSelect
                 segments={segments}
                 value={segmentDisabled ? undefined : selectedSegmentId}
                 onChange={setSelectedSegmentId}
               />
               {selectedCompany && (
-                <Button variant="outline" size="sm" onClick={() => setRequestingFor(selectedCompany)}>
-                  <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Solicitar documento
+                <Button variant="primary" onClick={() => setRequestingFor(selectedCompany)} icon={<Plus aria-hidden="true" />}>
+                  Solicitar documento
                 </Button>
               )}
             </div>
             {segmentDisabled && segments.length > 0 && (
-              <p className="text-xs text-muted-foreground -mt-3">
+              <p className={styles.help}>
                 El filtro de segmento se desactiva al elegir una startup puntual.
               </p>
             )}
 
             {loading ? (
-              <LoadingState variant="centered" className="py-16" />
+              <LoadingState variant="centered" className="py-12" />
             ) : docsFailed ? (
               docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pídele acceso a la startup." />
             ) : companyFilter !== "all" ? (
@@ -158,7 +158,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                 <EmptyState
                   icon={FolderOpen}
                   title="Todavía no hay documentos compartidos."
-                  description="Vas a ver aquí lo que la startup comparta contigo."
+                  description={`Aquí vas a ver lo que ${selectedCompany?.name ?? "la startup"} comparta contigo, para revisarlo sin pedirlo por correo. Si necesitas algo, usa Solicitar documento.`}
                 />
               ) : (
                 <>
@@ -168,11 +168,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                     onNavigate={setCurrentFolderId}
                   />
                   {dataRoomChildFolders.length === 0 && dataRoomDocs.length === 0 ? (
-                    <div className="px-4 py-10 text-center text-sm text-muted-foreground border border-border rounded-lg">
-                      Esta carpeta está vacía.
-                    </div>
+                    <Card>
+                      <CardMessage tone="empty">Esta carpeta está vacía. La startup todavía no ha compartido documentos aquí.</CardMessage>
+                    </Card>
                   ) : (
-                    <div className="border border-border rounded-lg overflow-hidden">
+                    <Card className={styles.listCard}>
                       {dataRoomChildFolders.map((node) => {
                         const folder: DataRoomFolder = {
                           id: node.id,
@@ -202,19 +202,17 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                         );
                       })}
                       {currentFolderId === null && uncategorizedCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setCurrentFolderId(ROOT_LEGACY_ID)}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 border-b border-border/50 last:border-0 text-left hover:bg-surface/60 transition-colors"
-                        >
-                          <Folder size={16} strokeWidth={1.5} className="text-muted-foreground shrink-0" aria-hidden="true" />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm truncate">Sin categorizar</div>
-                            <div className="text-xs text-muted-foreground mt-0.5">
-                              Documentos subidos antes de las carpetas · {uncategorizedCount} documento{uncategorizedCount === 1 ? "" : "s"}
-                            </div>
-                          </div>
-                        </button>
+                        <div className={styles.row}>
+                          <button type="button" onClick={() => setCurrentFolderId(ROOT_LEGACY_ID)} className={styles.rowMain}>
+                            <Folder className={styles.icon} aria-hidden="true" />
+                            <span className={styles.text}>
+                              <span className={styles.name}>Sin categorizar</span>
+                              <span className={styles.meta}>
+                                Documentos subidos antes de las carpetas · {uncategorizedCount} documento{uncategorizedCount === 1 ? "" : "s"}
+                              </span>
+                            </span>
+                          </button>
+                        </div>
                       )}
                       {dataRoomDocs.map((doc) => (
                         <DocumentRow
@@ -232,77 +230,78 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                           onSetVerified={() => {}}
                         />
                       ))}
-                    </div>
+                    </Card>
                   )}
                 </>
               )
             ) : groups.length === 0 ? (
               <EmptyState
                 icon={FolderOpen}
-                title="Todavía no hay documentos compartidos."
-                description="Vas a ver aquí lo que la startup comparta contigo."
+                title={selectedSegmentId ? "Ninguna startup de este segmento ha compartido documentos." : "Todavía no hay documentos compartidos."}
+                description={
+                  selectedSegmentId
+                    ? "Prueba con otro segmento o elige Todas las startups. Aquí vas a ver lo que cada startup comparta contigo."
+                    : "Aquí vas a ver lo que tus startups conectadas compartan contigo, para revisarlo sin pedirlo por correo. Elige una startup para solicitarle un documento."
+                }
               />
             ) : (
-              <div className="border border-border rounded-lg divide-y divide-border">
+              <Card className={styles.listCard}>
                 {groups.map((group) => {
                   const isOpen = openGroupKey === group.key;
                   return (
-                    <div key={group.key}>
+                    <div key={group.key} className={styles.group}>
                       <button
                         type="button"
                         onClick={() => setOpenGroupKey(isOpen ? null : group.key)}
                         aria-expanded={isOpen}
-                        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface transition-colors"
+                        className={styles.rowMain}
                       >
-                        <Folder size={16} strokeWidth={1.5} className="text-muted-foreground shrink-0" aria-hidden="true" />
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-medium text-foreground truncate">{group.label}</span>
-                          <span className="block text-xs text-muted-foreground">
+                        <Folder className={styles.icon} aria-hidden="true" />
+                        <span className={styles.text}>
+                          <span className={styles.name}>{group.label}</span>
+                          <span className={styles.meta}>
                             {group.docs.length} archivo{group.docs.length === 1 ? "" : "s"}
                           </span>
                         </span>
                         {isOpen ? (
-                          <ChevronDown size={14} strokeWidth={1.5} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                          <ChevronDown className={styles.icon} aria-hidden="true" />
                         ) : (
-                          <ChevronRight size={14} strokeWidth={1.5} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                          <ChevronRight className={styles.icon} aria-hidden="true" />
                         )}
                       </button>
                       {isOpen && (
-                        <div className="px-4 pb-3 pl-16 space-y-1.5">
+                        <div className={styles.subList}>
                           {group.docs.map((doc) => (
-                            <button
-                              key={doc.id}
-                              type="button"
-                              onClick={() => openDoc(doc)}
-                              className="w-full flex items-center justify-between gap-3 text-left text-sm py-1.5 hover:underline"
-                            >
-                              <span className="min-w-0">
-                                <span className="truncate block">
-                                  {doc.name}
-                                  {companyFilter === "all" && doc.company_name && (
-                                    <span className="text-muted-foreground"> · {doc.company_name}</span>
-                                  )}
-                                </span>
-                                {!doc.is_public && (
-                                  <span className="block text-xs text-teal-dark no-underline">
-                                    Compartido con el fondo
-                                    {doc.expires_at &&
-                                      ` · vence el ${new Date(doc.expires_at).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}`}
+                            <div key={doc.id} className={styles.row}>
+                              <button type="button" onClick={() => openDoc(doc)} className={cn(styles.rowMain, styles.subRow)}>
+                                <span className={styles.docLink}>
+                                  <span>
+                                    <span className={styles.name}>
+                                      {doc.name}
+                                      {companyFilter === "all" && doc.company_name ? ` · ${doc.company_name}` : ""}
+                                    </span>
+                                    {!doc.is_public && (
+                                      <span className={styles.meta}>
+                                        Compartido con el fondo
+                                        {doc.expires_at &&
+                                          ` · vence el ${new Date(doc.expires_at).toLocaleDateString("es-AR", { day: "numeric", month: "short" })}`}
+                                      </span>
+                                    )}
                                   </span>
-                                )}
-                              </span>
-                              <span className="text-xs text-muted-foreground shrink-0">
-                                {doc.uploaded_by_name ? `${doc.uploaded_by_name} · ` : ""}
-                                {new Date(doc.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
-                              </span>
-                            </button>
+                                  <span className={styles.metaCount}>
+                                    {doc.uploaded_by_name ? `${doc.uploaded_by_name} · ` : ""}
+                                    {new Date(doc.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
+                                  </span>
+                                </span>
+                              </button>
+                            </div>
                           ))}
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </div>
+              </Card>
             )}
           </>
         )}

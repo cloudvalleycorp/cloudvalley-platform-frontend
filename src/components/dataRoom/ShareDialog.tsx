@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
+import { Link } from "react-router-dom";
+import { ActionLink, CardMessage, Switch, TextField } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
 import { useResourceShares, type ResourceType } from "@/hooks/useResourceShares";
 
@@ -32,20 +36,29 @@ function toDateInputValue(iso: string | null): string {
 export function ShareDialog({ open, onOpenChange, companyId, resourceType, resourceId, resourceName, isPublic, onTogglePublic }: Props) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
-  const { shares, loading, sharingId, load, isShared, shareWith, unshareWith } = useResourceShares(companyId, resourceType);
+  const [connectionsFailed, setConnectionsFailed] = useState(false);
+  const { shares, loading, isError, errorStatus, sharingId, load, isShared, shareWith, unshareWith } = useResourceShares(companyId, resourceType);
+  useUnauthorizedRedirect(errorStatus);
   const [draftExpiry, setDraftExpiry] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open || !companyId) return;
     load(resourceId);
     setLoadingConnections(true);
+    setConnectionsFailed(false);
     fetch(LIST_CONNECTIONS_URL, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error("connections");
+        return res.json();
+      })
       .then((data) => {
         const list: Connection[] = Array.isArray(data?.connections) ? data.connections : [];
         setConnections(list.filter((c) => c.status === "connected"));
       })
-      .catch(() => setConnections([]))
+      .catch(() => {
+        setConnections([]);
+        setConnectionsFailed(true);
+      })
       .finally(() => setLoadingConnections(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, companyId, resourceId]);
@@ -54,9 +67,9 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={cn(styles.modal, "shadow-none")}>
         <DialogHeader>
-          <DialogTitle>Compartir "{resourceName}"</DialogTitle>
+          <DialogTitle className={styles.modalTitle}>Compartir "{resourceName}"</DialogTitle>
           <DialogDescription>
             {resourceType === "folder"
               ? "Compartir una carpeta comparte automáticamente todo lo que tiene adentro, incluidas las subcarpetas."
@@ -65,65 +78,70 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
         </DialogHeader>
 
         {resourceType === "document" && onTogglePublic && (
-          <div className="flex items-center justify-between py-2 border-b border-border">
-            <div>
-              <div className="text-sm font-medium">Todos los fondos conectados</div>
-              <div className="text-xs text-muted-foreground">Incluye automáticamente a los que se conecten después.</div>
-            </div>
-            <Switch checked={!!isPublic} onCheckedChange={onTogglePublic} aria-label="Compartir con todos los fondos conectados" />
-          </div>
+          <Switch
+            className={styles.sharePublic}
+            label="Todos los fondos conectados"
+            hint="Incluye automáticamente a los que se conecten después."
+            checked={!!isPublic}
+            onCheckedChange={onTogglePublic}
+            aria-label="Compartir con todos los fondos conectados"
+          />
         )}
 
-        <div className="pt-1">
-          <div className="text-xs font-medium text-muted-foreground mb-2">Compartir con un fondo en particular</div>
+        <div>
+          <h3 className={styles.sectionLabel}>Compartir con un fondo en particular</h3>
           {isPublic && (
-            <p className="text-xs text-muted-foreground mb-2">
+            <p className={styles.help}>
               Ya es visible para todos los fondos conectados. Compartirlo aquí con uno en particular (o ponerle
               vencimiento) no cambia nada mientras "Todos los fondos conectados" siga activo arriba.
             </p>
           )}
           {loadingConnections || loading ? (
             <LoadingState />
+          ) : isError ? (
+            errorStatus === 401 ? null : <LoadError what="con quién está compartido" status={errorStatus} onRetry={() => load(resourceId)} bordered={false} />
+          ) : connectionsFailed ? (
+            <CardMessage tone="error">No pudimos cargar tus conexiones. Cierra esta ventana y ábrela de nuevo en unos segundos.</CardMessage>
           ) : connections.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no tienes conexiones activas con ningún fondo.</p>
+            <p className={styles.help}>
+              Aquí vas a ver los fondos conectados con tu startup, para elegir con cuál compartir. Todavía no tienes ninguno activo.{" "}
+              <ActionLink asChild>
+                <Link to="/conexiones">Abrir Conexiones</Link>
+              </ActionLink>
+            </p>
           ) : (
-            <div className="divide-y divide-border max-h-72 overflow-y-auto -mx-1 px-1">
+            <div className={styles.shareRows}>
               {connections.map((c) => {
                 const active = isShared(c.connection_id);
                 const share = shareFor(c.connection_id);
                 return (
-                  <div key={c.connection_id} className="py-2.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm truncate">{c.counterpart_name}</span>
-                      <Switch
-                        checked={active}
-                        disabled={sharingId === c.connection_id}
-                        aria-label={`Compartir con ${c.counterpart_name}`}
-                        onCheckedChange={(checked) => {
-                          if (checked) {
-                            const expiry = toIsoEndOfDay(draftExpiry[c.connection_id] ?? "");
-                            shareWith(resourceId, c, expiry);
-                          } else {
-                            unshareWith(resourceId, c);
-                          }
+                  <div key={c.connection_id} className={styles.shareRow}>
+                    <Switch
+                      label={c.counterpart_name}
+                      checked={active}
+                      disabled={sharingId === c.connection_id}
+                      aria-label={`Compartir con ${c.counterpart_name}`}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          const expiry = toIsoEndOfDay(draftExpiry[c.connection_id] ?? "");
+                          shareWith(resourceId, c, expiry);
+                        } else {
+                          unshareWith(resourceId, c);
+                        }
+                      }}
+                    />
+                    {active && (
+                      <TextField
+                        label="Vence"
+                        hint="Si lo dejas vacío, no vence."
+                        type="date"
+                        value={draftExpiry[c.connection_id] ?? toDateInputValue(share?.expires_at ?? null)}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setDraftExpiry((prev) => ({ ...prev, [c.connection_id]: next }));
+                          shareWith(resourceId, c, toIsoEndOfDay(next));
                         }}
                       />
-                    </div>
-                    {active && (
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-xs text-muted-foreground shrink-0">Vence</span>
-                        <Input
-                          type="date"
-                          className="h-7 text-xs w-36"
-                          value={draftExpiry[c.connection_id] ?? toDateInputValue(share?.expires_at ?? null)}
-                          onChange={(e) => {
-                            const next = e.target.value;
-                            setDraftExpiry((prev) => ({ ...prev, [c.connection_id]: next }));
-                            shareWith(resourceId, c, toIsoEndOfDay(next));
-                          }}
-                        />
-                        <span className="text-xs text-muted-foreground">(vacío = sin vencimiento)</span>
-                      </div>
                     )}
                   </div>
                 );

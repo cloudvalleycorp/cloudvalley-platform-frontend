@@ -127,10 +127,10 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
     <section className="mt-12 pt-8 border-t border-border space-y-4">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">Integraciones</h2>
+          <h2 className="text-base font-medium">Integraciones</h2>
           {headerAction}
         </div>
-        <p className="text-xs text-muted-foreground mt-1">
+        <p className="text-xs text-text-secondary mt-1">
           Conecta tu planilla para que las métricas se actualicen solas.
         </p>
       </div>
@@ -139,15 +139,15 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
         <SkeletonSection rows={2} columns={2} />
       ) : (
         <div className="space-y-3">
-          <div className="border border-border rounded-lg p-4">
+          <div className="border border-border rounded-btn p-4">
             <div className="flex items-center gap-2">
-              <FileSpreadsheet size={14} strokeWidth={1.5} className="text-muted-foreground" />
-              <span className="text-sm font-medium">{SHEETS.name}</span>
+              <FileSpreadsheet size={14} strokeWidth={1.5} className="text-text-secondary" />
+              <span className="text-base font-medium">{SHEETS.name}</span>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">{SHEETS.description}</p>
+            <p className="text-xs text-text-secondary mt-1">{SHEETS.description}</p>
 
             {sheetsLoadFailed && (
-              <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-destructive-dark">
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-danger">
                 <AlertCircle size={14} strokeWidth={1.5} className="shrink-0" aria-hidden />
                 <span>No pudimos consultar tus cuentas de Google. Prueba de nuevo en un momento.</span>
                 <Button size="sm" variant="outline" onClick={loadSheetsStatus}>
@@ -161,7 +161,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
             {/* Entrada única para conectar la primera planilla (A3): Fuentes de datos se abre aunque todavía no haya ninguna. */}
             {!sheetsSourcePaused && !sheetsLoadFailed && sheetsAccounts.length === 0 && (
               <div className="mt-3">
-                <Button size="sm" className="min-h-11" onClick={() => navigate(CONNECT_SHEET_URL)}>
+                <Button size="sm" className="min-h-control-touch" onClick={() => navigate(CONNECT_SHEET_URL)}>
                   <Plug size={12} className="mr-1" /> Conectar una planilla
                 </Button>
               </div>
@@ -170,7 +170,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
             {!sheetsSourcePaused && sheetsAccounts.length > 0 && (
               <div className="mt-3 space-y-2">
                 {sheetsAccounts.map((a) => (
-                  <div key={a.account_id} className="flex items-center justify-between gap-2 text-xs border border-border/60 rounded-md px-2.5 py-1.5">
+                  <div key={a.account_id} className="flex items-center justify-between gap-2 text-xs border border-border rounded-btn px-2 py-2">
                     <span className="truncate">{a.google_account_email}</span>
                     <div className="flex items-center gap-1 shrink-0">
                       {a.reconnect_required ? (
@@ -178,7 +178,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
                           <AlertTriangle size={10} className="mr-1" /> Reconectar
                         </Button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[0.6875rem] uppercase tracking-wide text-foreground">
+                        <span className="inline-flex items-center gap-1 text-xs uppercase tracking-normal text-text">
                           <CheckCircle2 size={10} /> Conectada
                         </span>
                       )}
@@ -203,7 +203,7 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
               <button
                 type="button"
                 onClick={() => navigate(SHEETS.href)}
-                className="text-xs text-primary-dark hover:underline mt-3 inline-flex min-h-11 items-center gap-1"
+                className="text-xs text-text hover:underline mt-3 inline-flex min-h-control-touch items-center gap-1"
               >
                 Gestiona tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
               </button>

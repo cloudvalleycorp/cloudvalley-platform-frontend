@@ -2,16 +2,17 @@ import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, Card, TextField } from "@/components/ds";
 import { LoadingState } from "@/components/LoadingState";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
-import { planContactMailto } from "@/lib/plans";
 import { CaptchaChallenge } from "@/components/CaptchaChallenge";
 import { useCaptchaChallenge } from "@/hooks/useCaptchaChallenge";
 import { readCaptchaOutcome } from "@/lib/captchaChallenge";
 import { TURNSTILE_ACTION_LOGIN } from "@/lib/turnstile";
+import { ACCOUNT_DELETED_FLAG, ACCOUNT_PURGE_KEY, formatPurgeDate } from "@/lib/dataAccount";
 import { consumeNext, rememberNext, safeInternalPath } from "@/lib/navigation";
+import { BrandHeader } from "@/components/brand/BrandHeader";
+import { AuthShell } from "@/components/brand/AuthShell";
 
 const COOLDOWN_SECONDS = 60;
 // 429 `rate_limited` de request-magic-link (límite por hora y por conexión): no culpa a la persona ni dice si la cuenta existe.
@@ -29,10 +30,22 @@ export default function Login() {
     signupError === "signup_full"
       ? "Hoy se alcanzó el máximo de registros. Vuelve a intentarlo mañana."
       : signupError === "link_unavailable"
-        ? "Este enlace no está disponible. Si necesitas ayuda, escribe a team@cloudvalley.vc."
+        ? "Este enlace no está disponible. Si necesitas ayuda, escríbenos desde Contacto."
         : signupError === "startup_name_taken"
           ? "Ya existe una startup con ese nombre. Abre de nuevo el enlace que recibiste y elige otro nombre."
           : null;
+  // Aviso de un solo uso tras eliminar la cuenta (el cierre de sesión recarga la página).
+  const [accountDeleted] = useState(() => {
+    try {
+      const v = sessionStorage.getItem(ACCOUNT_DELETED_FLAG) === "1";
+      const at = sessionStorage.getItem(ACCOUNT_PURGE_KEY);
+      sessionStorage.removeItem(ACCOUNT_DELETED_FLAG);
+      sessionStorage.removeItem(ACCOUNT_PURGE_KEY);
+      return v ? { date: formatPurgeDate(at) } : null;
+    } catch {
+      return null;
+    }
+  });
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -107,41 +120,42 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-6">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-12">
-          <img src="/logo.svg" alt="" className="h-12 w-12 mx-auto mb-4" />
-          <h1 className="text-3xl font-medium tracking-tight">CloudValley</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Acceso con enlace mágico</p>
-        </div>
+    <AuthShell>
+      <BrandHeader asHeading tagline="Acceso con enlace mágico" />
+
+        {accountDeleted && (
+          <Card role="status" className="mb-4">
+            {accountDeleted.date ? `Tu cuenta se eliminará el ${accountDeleted.date}. Si cambias de idea, entra con tu correo antes.` : "Tu cuenta se eliminará en 30 días. Si cambias de idea, entra con tu correo antes."}
+          </Card>
+        )}
 
         {invalidLink && (
-          <div className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+          <Card className="mb-4">
             El enlace expiró o ya fue utilizado. Pide uno nuevo.
-          </div>
+          </Card>
         )}
 
         {invalidInviteCode && (
-          <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+          <Card role="alert" className="mb-4">
             El código de invitación no es válido o ya no está disponible. Si ya tienes cuenta, entra con tu correo. Si no, escríbenos y te ayudamos.
-          </div>
+          </Card>
         )}
 
         {signupMessage && (
-          <div role="alert" className="mb-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+          <Card role="alert" className="mb-4">
             {signupMessage}
-          </div>
+          </Card>
         )}
 
         {sent ? (
-          <div className="space-y-4 animate-fade-in">
-            <p className="text-sm text-foreground text-center">
+          <div className="space-y-4">
+            <p className="text-base text-text text-center">
               Si tu correo está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos.
             </p>
-            <p className="text-xs text-muted-foreground text-center">
-              Si aún no tienes cuenta o no recibes el enlace, escríbenos a{" "}
-              <a href="mailto:team@cloudvalley.vc" className="text-foreground underline underline-offset-2 hover:no-underline">
-                team@cloudvalley.vc
+            <p className="text-xs text-text-secondary text-center">
+              Si aún no tienes cuenta o no recibes el enlace,{" "}
+              <a href="mailto:team@cloudvalley.vc?subject=Acceso%20a%20CloudValley" className="text-text underline underline-offset-2 hover:no-underline">
+                escríbenos
               </a>
               .
             </p>
@@ -149,15 +163,16 @@ export default function Login() {
               type="button"
               onClick={() => { setSent(false); }}
               disabled={cooldown > 0}
-              variant="outline"
-              className="w-full h-11"
+              size="lg"
+              className="w-full"
             >
               {cooldown > 0 ? `Reenviar en ${cooldown}s` : "Enviar otro enlace"}
             </Button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="space-y-3">
-            <Input
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <TextField
+              label="Correo"
               type="email"
               placeholder="tu@email.com"
               value={email}
@@ -165,46 +180,29 @@ export default function Login() {
                 setEmail(e.target.value);
                 setEmailError(null);
               }}
-              aria-label="Correo"
-              aria-invalid={emailError ? true : undefined}
-              aria-describedby={emailError ? "login-email-error" : undefined}
+              error={emailError ? <span role="alert">{emailError}</span> : undefined}
               required
               autoFocus
-              className="h-11"
             />
-            {emailError && (
-              <p id="login-email-error" role="alert" className="text-xs text-destructive-dark">
-                {emailError}
-              </p>
-            )}
             {rateLimited && (
-              <p role="alert" className="text-xs text-destructive-dark">
+              <p role="alert" className="text-xs text-danger">
                 {RATE_LIMITED_MESSAGE}
               </p>
             )}
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />
-            <Button type="submit" disabled={submitting || cooldown > 0 || captcha.waiting} className="w-full h-11">
+            <Button type="submit" variant="primary" size="lg" disabled={submitting || cooldown > 0 || captcha.waiting} className="w-full">
               {submitting
                 ? "Enviando…"
                 : cooldown > 0
                 ? `Espera ${cooldown}s`
                 : "Enviar enlace de acceso"}
             </Button>
-            <p className="text-xs text-muted-foreground text-center pt-2">
+            <p className="text-xs text-text-secondary text-center pt-2">
               Te enviamos un enlace a tu correo. Sin contraseña.
-            </p>
-            <p className="text-xs text-muted-foreground text-center">
-              <a
-                href={planContactMailto("Quiero hablar con el equipo de CloudValley")}
-                className="text-foreground underline underline-offset-2 hover:no-underline"
-              >
-                Hablar con el equipo
-              </a>
             </p>
           </form>
         )}
-        <PublicLegalLinks className="mt-8" />
-      </div>
-    </div>
+        <PublicLegalLinks contact className="mt-8" />
+    </AuthShell>
   );
 }

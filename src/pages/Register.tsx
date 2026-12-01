@@ -1,13 +1,12 @@
 import { FormLegalBlock } from "@/components/legal/LegalParts";
-import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
+import { useFormLegal } from "@/lib/legal";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { BrandMark } from "@/components/BrandMark";
-import { FormField } from "@/components/FormField";
+import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
+import { BrandHeader } from "@/components/brand/BrandHeader";
 import { LoadingState } from "@/components/LoadingState";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ActionLink, Button, TextField } from "@/components/ds";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { planContactMailto } from "@/lib/plans";
 import { isLinkTokenShape, previewRegisterLink, registerPerson, validRegisterPreview, type RegisterPreview } from "@/lib/registerLink";
@@ -20,10 +19,10 @@ import { isLinkTokenShape, previewRegisterLink, registerPerson, validRegisterPre
 
 export const REGISTER_UNAVAILABLE = "Este enlace no está disponible. Puede haber vencido o el registro estar cerrado por ahora.";
 export const REGISTER_UNAVAILABLE_HELP =
-  "Si recargaste la página, abre otra vez el enlace que recibiste. Si necesitas ayuda, escribe a team@cloudvalley.vc.";
+  "Si recargaste la página, abre otra vez el enlace que recibiste.";
 export const REGISTER_SENT = "Si el correo y el enlace son válidos, recibirás un correo en breve. El enlace dura 15 minutos y puedes pedir otro.";
 const CAPTCHA_FAILED = "No pudimos verificar que eres una persona. Vuelve a intentarlo.";
-const VERIFICATION_UNAVAILABLE = "No pudimos completar la verificación ahora. Vuelve a intentarlo en unos minutos o escribe a team@cloudvalley.vc.";
+const VERIFICATION_UNAVAILABLE = "No pudimos completar la verificación ahora. Vuelve a intentarlo en unos minutos.";
 const WIDGET_FAILED = "No pudimos cargar la verificación. Revisa tu conexión o desactiva los bloqueadores y vuelve a intentarlo.";
 const TEMPORARY = "No pudimos completar la operación ahora. Vuelve a intentarlo.";
 const NETWORK = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
@@ -65,8 +64,8 @@ export default function Register() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  // El enlace de un fondo deja a la persona como dueña: el servidor lo anuncia en `legal_required`.
-  const legalForm = useFormLegal({ enabled: phase === "ready", dpa: !!preview?.legal_required?.includes("dpa") });
+  // Solo informa (D128): los términos se aceptan al entrar, después de comprobar el correo.
+  const legalForm = useFormLegal({ enabled: phase === "ready" });
 
   const loadPreview = useCallback(async (isCancelled: () => boolean) => {
     const token = tokenRef.current;
@@ -125,7 +124,6 @@ export default function Register() {
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
-    if (legalForm.missing) return;
     if (!captcha) {
       setFormError("Completa la verificación para continuar.");
       return;
@@ -138,18 +136,13 @@ export default function Register() {
     setSubmitting(true);
     setEmailError(null);
     setNameError(null);
-    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined, legal: legalForm.payload() });
+    const res = await registerPerson({ linkToken: token, email, turnstileToken: captcha, startupName: askName ? startupName : undefined });
     submittingRef.current = false;
     setSubmitting(false);
     if (res.ok) {
       resetWidget();
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setPhase("sent");
-      return;
-    }
-    if (res.code === MISSING_REQUIRED_CODE) {
-      // El servidor lo rechaza antes de verificar Turnstile y no envía nada: se piden las casillas.
-      legalForm.reject();
       return;
     }
     if (res.code === "invalid_email") {
@@ -181,33 +174,33 @@ export default function Register() {
 
   let body: JSX.Element;
   if (phase === "loading") {
-    body = <LoadingState variant="inline" label="Cargando…" className="text-center animate-fade-in" />;
+    body = <LoadingState variant="inline" label="Cargando…" className="text-center" />;
   } else if (phase === "unavailable") {
     body = (
-      <div className="animate-fade-in text-center space-y-3" role="alert">
-        <h1 className="text-2xl font-medium tracking-tight">{REGISTER_UNAVAILABLE}</h1>
-        <p className="text-sm text-muted-foreground">{REGISTER_UNAVAILABLE_HELP}</p>
-        <Button asChild variant="outline" className="min-h-11">
+      <div role="alert" className="space-y-4">
+        <AuthTitle long title={REGISTER_UNAVAILABLE} subtitle={REGISTER_UNAVAILABLE_HELP} />
+        <Button asChild variant="primary" size="lg" className="w-full">
           <Link to="/login">Ir a Ingresar</Link>
         </Button>
+        <AuthLinks>
+          <ActionLink href={planContactMailto("Ayuda con mi registro en CloudValley")}>Escríbenos</ActionLink>
+        </AuthLinks>
       </div>
     );
   } else if (phase === "temporary") {
     body = (
-      <div className="animate-fade-in text-center space-y-4" role="alert">
-        <p className="text-base">{TEMPORARY}</p>
-        <Button variant="outline" className="min-h-11" onClick={retryPreview}>
+      <div role="alert" className="space-y-4">
+        <AuthTitle long title={TEMPORARY} />
+        <Button variant="primary" size="lg" className="w-full" onClick={retryPreview}>
           Reintentar
         </Button>
       </div>
     );
   } else if (phase === "sent") {
     body = (
-      <div className="animate-fade-in text-center space-y-4" role="status">
-        <h1 className="text-2xl font-medium tracking-tight">Revisa tu correo</h1>
-        <p className="text-base">{REGISTER_SENT}</p>
-        <p className="text-sm text-muted-foreground">Si no lo ves, revisa la carpeta de correo no deseado.</p>
-        <Button type="button" variant="outline" className="min-h-11 w-full" disabled={cooldown > 0} onClick={askAnother}>
+      <div role="status" className="space-y-4">
+        <AuthTitle title="Revisa tu correo" subtitle={`${REGISTER_SENT} Si no lo ves, revisa la carpeta de correo no deseado.`} />
+        <Button size="lg" className="w-full" disabled={cooldown > 0} onClick={askAnother}>
           {cooldown > 0 ? `Pedir otro correo en ${cooldown} s` : "Pedir otro correo"}
         </Button>
       </div>
@@ -216,53 +209,49 @@ export default function Register() {
     const p = preview as RegisterPreview;
     const isFund = p.ui === "fund";
     body = (
-      <div className="animate-fade-in space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-medium tracking-tight">{isFund ? "Crea tu cuenta para tu fondo" : "Crea tu cuenta"}</h1>
-          <p className="text-sm text-muted-foreground">
-            {isFund
+      <>
+        <AuthTitle
+          long={isFund}
+          title={isFund ? "Crea tu cuenta para tu fondo" : "Crea tu cuenta"}
+          subtitle={
+            isFund
               ? "Escribe tu correo y te enviamos un enlace de acceso. Después podrás crear tu fondo."
-              : "Escribe tu correo y te enviamos un enlace de acceso. Después podrás unirte a una startup o crear la tuya."}
-          </p>
-        </div>
+              : "Escribe tu correo y te enviamos un enlace de acceso. Después podrás unirte a una startup o crear la tuya."
+          }
+        />
         <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <FormField label="Tu correo" htmlFor="register-email" error={emailError ?? undefined}>
-            <Input
-              id="register-email"
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setEmailError(null);
-              }}
-              aria-invalid={emailError ? true : undefined}
-              aria-describedby={emailError ? "register-email-error" : undefined}
-              autoComplete="email"
-              autoFocus
-              required
-              disabled={submitting}
-              className="h-11"
-              placeholder="tu@email.com"
-            />
-          </FormField>
+          <TextField
+            id="register-email"
+            label="Tu correo"
+            error={emailError ? <span role="alert">{emailError}</span> : undefined}
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailError(null);
+            }}
+            autoComplete="email"
+            autoFocus
+            required
+            disabled={submitting}
+            placeholder="tu@email.com"
+          />
           {askName ? (
-            <FormField label="Nombre de tu startup" htmlFor="register-startup" error={nameError ?? undefined}>
-              <Input
-                id="register-startup"
-                value={startupName}
-                onChange={(e) => {
-                  setStartupName(e.target.value);
-                  setNameError(null);
-                }}
-                aria-invalid={nameError ? true : undefined}
-                aria-describedby={nameError ? "register-startup-error" : undefined}
-                autoComplete="organization"
-                disabled={submitting}
-                className="h-11"
-              />
-            </FormField>
+            <TextField
+              id="register-startup"
+              label="Nombre de tu startup"
+              error={nameError ? <span role="alert">{nameError}</span> : undefined}
+              value={startupName}
+              onChange={(e) => {
+                setStartupName(e.target.value);
+                setNameError(null);
+              }}
+              autoComplete="organization"
+              placeholder="Mi startup"
+              disabled={submitting}
+            />
           ) : null}
-          <div className="space-y-2">
+          <div className="space-y-2 flex flex-col items-center">
             <TurnstileWidget
               key={widgetKey}
               siteKey={p.turnstile_site_key}
@@ -278,39 +267,46 @@ export default function Register() {
               }}
             />
             {widgetFailed ? (
-              <div className="space-y-2" role="alert">
-                <p className="text-xs text-destructive-dark">{WIDGET_FAILED}</p>
-                <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={resetWidget}>
+              <div className="space-y-2 w-full" role="alert">
+                <p className="text-xs text-danger">{WIDGET_FAILED}</p>
+                <Button size="sm" onClick={resetWidget}>
                   Reintentar verificación
                 </Button>
               </div>
             ) : null}
           </div>
           {formError ? (
-            <p className="text-sm text-destructive-dark" role="alert">
+            <p className="text-base text-danger" role="alert">
               {formError}
             </p>
           ) : null}
-          <FormLegalBlock form={legalForm} orgName={askName ? startupName : undefined} />
-          <Button type="submit" className="w-full min-h-11" disabled={submitting || !captcha || legalForm.missing}>
+          <Button type="submit" variant="primary" size="lg" className="w-full" disabled={submitting || !captcha}>
             {submitting ? "Enviando…" : "Enviar enlace de acceso"}
           </Button>
-          <p className="text-xs text-muted-foreground text-center">
-            Si necesitas ayuda, escribe a{" "}
-            <a href={planContactMailto("Ayuda con mi registro en CloudValley")} className="text-foreground underline underline-offset-2 hover:no-underline">
-              team@cloudvalley.vc
-            </a>
-            .
-          </p>
         </form>
-      </div>
+        <AuthLinks>
+          <ActionLink asChild>
+            <Link to="/login">Ya tengo cuenta</Link>
+          </ActionLink>
+        </AuthLinks>
+        <div className="mt-4">
+          <FormLegalBlock form={legalForm} informative />
+        </div>
+        <p className="mt-2 text-xs text-text-secondary text-center">
+          Si necesitas ayuda,{" "}
+          <a href={planContactMailto("Ayuda con mi registro en CloudValley")} className="text-text underline underline-offset-2 hover:no-underline">
+            escríbenos
+          </a>
+          .
+        </p>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
-      <BrandMark />
-      <div className="w-full max-w-sm">{body}</div>
-    </div>
+    <AuthShell>
+      <BrandHeader />
+      {body}
+    </AuthShell>
   );
 }

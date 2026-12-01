@@ -154,7 +154,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         action={headerAction}
         title={
           <span className="flex items-center gap-2">
-            <UserIcon size={14} strokeWidth={1.5} className="text-muted-foreground" />
+            <UserIcon size={14} strokeWidth={1.5} className="text-text-secondary" />
             Perfil
           </span>
         }
@@ -176,7 +176,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
               <Input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="h-9"
+                className="h-btn-md"
                 placeholder="Tu nombre"
               />
             </div>
@@ -185,7 +185,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
               <Input
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
-                className="h-9"
+                className="h-btn-md"
                 placeholder="Ej: Founder & CEO"
               />
             </div>
@@ -196,7 +196,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
             <Input
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
-              className="h-9"
+              className="h-btn-md"
               placeholder="linkedin.com/in/tu-usuario"
             />
           </div>
@@ -208,7 +208,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           <div className="space-y-2 pt-1 border-t border-border">
             <Label className="text-xs pt-4 block">Correo</Label>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 min-w-[200px] h-9 px-3 flex items-center rounded-md border border-border bg-muted text-sm text-foreground">
+              <div className="flex-1 min-w-field-lg h-btn-md px-3 flex items-center rounded-btn border border-border bg-surface-sidebar text-base text-text">
                 {email ?? "Sin dato"}
               </div>
               <Button
@@ -220,7 +220,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
                   setEmailModalOpen(true);
                 }}
               >
-                <Mail size={12} className="mr-1.5" />
+                <Mail size={12} className="mr-2" />
                 Cambiar correo
               </Button>
             </div>
@@ -248,7 +248,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           placeholder="nuevo@email.com"
           autoFocus
         />
-        {emailError && <p className="text-xs text-destructive-dark" aria-live="polite">{emailError}</p>}
+        {emailError && <p className="text-xs text-danger" aria-live="polite">{emailError}</p>}
       </FormDialog>
     </>
   );

@@ -28,7 +28,7 @@ export function LoadingState({
     );
   }
   return (
-    <p role="status" className={cn("text-sm text-muted-foreground", className)}>
+    <p role="status" className={cn("text-base text-text-secondary", className)}>
       {label}
     </p>
   );

@@ -1,0 +1,93 @@
+/* Card (components.md): estática, lista o interactiva. Sin sombra; el borde la delimita también en oscuro. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface-card);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  text-align: left;
+}
+
+.title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+  line-height: var(--leading-snug);
+}
+
+.interactive {
+  width: 100%;
+  cursor: pointer;
+  outline: none;
+  text-decoration: none;
+}
+
+.interactive:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--border-strong);
+}
+
+.interactive:focus-visible,
+.interactive[data-force="focus"] {
+  box-shadow: var(--focus-ring);
+}
+
+.interactive:disabled,
+.interactive[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* Variante lista: filas separadas por 1px de borde. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+/* Mensajes dentro de la tarjeta: error (con ícono en --danger) y vacío. */
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+}
+
+.messageText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.message svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.error {
+  color: var(--danger);
+}

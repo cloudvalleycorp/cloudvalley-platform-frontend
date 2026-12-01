@@ -72,7 +72,7 @@ export function CurrencyCombobox({
       key={o.code}
       value={`${o.label} ${o.code}`}
       onSelect={() => pick(o.code)}
-      className="min-h-11"
+      className="min-h-control-touch"
       ref={value === o.code ? scrollToCurrent : undefined}
     >
       <Check className={cn("mr-2 h-4 w-4", value === o.code ? "opacity-100" : "opacity-0")} aria-hidden />
@@ -94,14 +94,14 @@ export function CurrencyCombobox({
           aria-expanded={open}
           aria-label={current ? `${label}: ${current}` : `${label}: sin elegir`}
           disabled={disabled}
-          className={cn("min-h-11 w-full justify-between font-normal", className)}
+          className={cn("min-h-control-touch w-full justify-between font-normal", className)}
         >
-          <span className={cn("truncate", !current && "text-muted-foreground")}>{current ?? placeholder}</span>
+          <span className={cn("truncate", !current && "text-text-secondary")}>{current ?? placeholder}</span>
           <ChevronsUpDown className="opacity-50" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] min-w-[16rem] p-0"
+        className="w-popover-trigger min-w-surface-xs p-0"
         align="start"
         // Escape cierra solo el buscador: no llega a un formulario que también escucha Escape (InputsPanel).
         onKeyDown={(e) => {

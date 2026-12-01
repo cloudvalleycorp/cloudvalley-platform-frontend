@@ -17,6 +17,12 @@ type Call = { url: string; method: string; body: Record<string, unknown> | null 
 let calls: Call[];
 let fundPlan: Record<string, unknown>;
 let listResponse: () => Response;
+let connections: Record<string, unknown>[];
+// Con una conexión activa la sección de invitaciones se ve aunque no haya ninguna enviada.
+const CONNECTED = {
+  connection_id: "c1_f1", status: "connected", direction: "received", counterpart_id: "c1", counterpart_name: "Acme", counterpart_type: "company",
+  message: null, requested_by_name: "Ana", created_at: "2026-11-01T10:00:00Z", responded_at: "2026-11-02T10:00:00Z", batch: null, year: null,
+};
 let postResponse: (body: Record<string, unknown>) => Response | Promise<Response>;
 
 const fp = (over: Record<string, unknown> = {}) => ({
@@ -35,6 +41,7 @@ beforeEach(() => {
   calls = [];
   fundPlan = { fund_plan: fp() };
   listResponse = () => json(listBody([]));
+  connections = [CONNECTED];
   postResponse = () => json({ results: [] });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
@@ -46,7 +53,7 @@ beforeEach(() => {
     if (url.includes("manage-fund-invitations") && url.includes("entity=cohorts")) return json({ cohorts: [] });
     if (url.includes("manage-fund-invitations")) return method === "POST" ? postResponse(body) : listResponse();
     if (url.includes("manage-fund-seats")) return json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null });
-    if (url.includes("list-connections")) return json({ connections: [] });
+    if (url.includes("list-connections")) return json({ connections });
     return json({});
   });
 });
@@ -160,7 +167,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     renderIt();
     expect(await screen.findByLabelText("Cargando invitaciones")).toBeInTheDocument();
     release(json(listBody([])));
-    expect(await screen.findByText("Todavía no enviaste invitaciones a startups nuevas.")).toBeInTheDocument();
+    expect(await screen.findByText("Todavía no has enviado invitaciones a startups nuevas.")).toBeInTheDocument();
   });
 
   it("error de lista: mensaje y Reintentar sin mostrar sesión vencida por un 403", async () => {
@@ -294,8 +301,20 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     expect(posts()).toHaveLength(1);
   });
 
+  it("fondo sin conexiones ni invitaciones: la sección no se repite y 'Invitar startup' del vacío abre el diálogo", async () => {
+    connections = [];
+    asOwner();
+    renderIt();
+    expect(await screen.findByText("Aquí verás las startups conectadas con tu fondo.")).toBeInTheDocument();
+    const invite = await screen.findByRole("button", { name: "Invitar startup" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).toBeNull());
+    fireEvent.click(invite);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Invitar startups nuevas");
+  });
+
   it("la sección sola, sin plan configurado: sin botón de invitar y con la causa en texto", async () => {
     fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null }) };
+    listResponse = () => json(listBody([inv()]));
     render(<FundInvitationsSection isOwner />, { wrapper });
     expect(await screen.findByText("Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).not.toBeInTheDocument();

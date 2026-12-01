@@ -5,7 +5,7 @@ import type { GetPlanResponse } from "@/lib/plans";
 import { storageModel } from "@/lib/storageLimits";
 
 /** Espacio para documentos de la startup. No muestra nada si el servidor no entrega el tope. */
-export function StorageMeter({ plan, compact = false, onlyWhenNear = false, className }: { plan: GetPlanResponse | undefined; compact?: boolean; onlyWhenNear?: boolean; className?: string }) {
+export function StorageMeter({ plan, compact = false, onlyWhenNear = false, hideNote = false, className }: { plan: GetPlanResponse | undefined; compact?: boolean; onlyWhenNear?: boolean; /** La pantalla ya ofrece su único contacto. */ hideNote?: boolean; className?: string }) {
   const model = storageModel(plan);
   if (!model) return null;
   if (onlyWhenNear && model.level !== "near" && model.level !== "exhausted") return null;
@@ -16,7 +16,7 @@ export function StorageMeter({ plan, compact = false, onlyWhenNear = false, clas
       limit={model.limit}
       formatValue={formatBytes}
       summary={model.summary}
-      note={model.note ? <TextWithContactLink text={model.note} subject="Más espacio para mis documentos" /> : undefined}
+      note={model.note && !hideNote ? <TextWithContactLink text={model.note} subject="Más espacio para mis documentos" /> : undefined}
       compact={compact}
       className={className}
       data-testid="storage-meter"

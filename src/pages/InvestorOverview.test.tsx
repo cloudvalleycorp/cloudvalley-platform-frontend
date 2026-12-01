@@ -8,7 +8,7 @@ const auth = vi.hoisted(() => ({ role: "investor" as string }));
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => null }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, loading: false, role: auth.role, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c" }),
+  useAuth: () => ({ user: { id: "u1" }, loading: false, role: auth.role, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c", is_owner: true }),
 }));
 vi.mock("@/hooks/useSegmentFilter", () => ({
   useSegmentFilter: () => ({ segments: [], selectedSegmentId: undefined, setSelectedSegmentId: vi.fn(), filteredCompanies: [{ id: "c1", name: "Acme" }] }),

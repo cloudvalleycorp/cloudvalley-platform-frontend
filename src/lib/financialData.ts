@@ -186,7 +186,7 @@ export async function submitRecordText(args: {
     if (err.reason === "value_exists") {
       return { status: "exists", recordId: err.record_id ?? null, existingValue: err.existing_value ?? null };
     }
-    return { status: "error", message: "No pudimos leer ese valor. Revisa cómo lo escribiste y prueba de nuevo." };
+    return { status: "error", message: "No pudimos leer ese valor. Revisa cómo lo has escrito y prueba de nuevo." };
   }
   if (!(body.rows_processed > 0)) {
     return { status: "error", message: "El servidor no guardó ningún valor. Prueba de nuevo." };

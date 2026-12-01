@@ -15,10 +15,9 @@ import { OwnerMissingNote } from "@/components/admin/OwnerMissingNote";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { useTablePage } from "@/hooks/useTablePage";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, IconButton, Switch, TextField } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { FormDialog } from "@/components/FormDialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
@@ -84,7 +83,7 @@ export default function AdminFunds() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: funds = [], isLoading: fundsLoading } = useQuery({
+  const { data: funds = [], isLoading: fundsLoading, error: fundsError, refetch: refetchFunds } = useQuery({
     queryKey: ["admin-funds"],
     queryFn: async () => {
       const res = await fetch(LIST_FUNDS_URL, { credentials: "include" });
@@ -360,13 +359,13 @@ export default function AdminFunds() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader
           title="Fondos"
           subtitle="Gestión de fondos y su portfolio de startups."
           action={
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus size={14} className="mr-1" /> Nuevo fondo
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" /> Nuevo fondo
             </Button>
           }
         />
@@ -377,7 +376,7 @@ export default function AdminFunds() {
           searchPlaceholder="Buscar fondo por nombre…"
           filters={
             <Select value={statusFilter} onValueChange={(v: StatusFilter) => setStatusFilter(v)}>
-              <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-field-md" aria-label="Filtrar por estado"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
                 <SelectItem value="active">Activos</SelectItem>
@@ -391,11 +390,13 @@ export default function AdminFunds() {
           <LoadError what="el plan y los seats de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {fundPlansQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abre su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-text-secondary">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abre su ficha.</p>
         )}
 
         {fundsLoading ? (
           <SkeletonSection rows={5} columns={5} />
+        ) : fundsError ? (
+          <LoadError what="los fondos" status={errorStatus(fundsError)} onRetry={() => void refetchFunds()} forbiddenHint="Solo un admin puede verlos." />
         ) : (
           <>
             <DataTable
@@ -403,12 +404,10 @@ export default function AdminFunds() {
                 {
                   header: "Nombre",
                   cell: (f) => (
-                    <Link to={`/admin/funds/${f.fund_id}`} className="font-medium inline-flex items-center gap-1.5 hover:underline">
+                    <Link to={`/admin/funds/${f.fund_id}`} className="font-medium inline-flex items-center gap-2 hover:underline">
                       {f.name}
                       {f.is_demo && (
-                        <span className="text-[0.6875rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-teal-subtle text-teal-dark">
-                          Demo
-                        </span>
+                        <Badge>Demo</Badge>
                       )}
                     </Link>
                   ),
@@ -418,15 +417,15 @@ export default function AdminFunds() {
                   header: "Plan y seats",
                   cell: (f) => {
                     if (fundPlansQuery.isLoading) return <LoadingState variant="inline" className="text-xs" />;
-                    if (fundPlansQuery.isError) return <span className="text-xs text-muted-foreground">Sin datos del plan</span>;
+                    if (fundPlansQuery.isError) return <span className="text-xs text-text-secondary">Sin datos del plan</span>;
                     const plan = planByFund.get(f.fund_id)?.fund_plan ?? null;
-                    if (!plan) return <span className="text-xs text-muted-foreground">Sin plan ni tope cargado</span>;
+                    if (!plan) return <span className="text-xs text-text-secondary">Sin plan ni tope cargado</span>;
                     return (
                       <div className="text-xs">
-                        <span className="block text-foreground font-medium">
+                        <span className="block text-text font-medium">
                           {plan.plan ? PLAN_LABELS[plan.plan] : "Sin dato"} · {capText(plan)}
                         </span>
-                        <span className="block text-muted-foreground">
+                        <span className="block text-text-secondary">
                           {reservedText(plan)}
                           {formatPlanDate(plan.plan_valid_until) ? ` · hasta el ${formatPlanDate(plan.plan_valid_until)}` : ""}
                         </span>
@@ -447,16 +446,11 @@ export default function AdminFunds() {
                   header: "Portfolio",
                   cell: (f) =>
                     f.portfolio.length === 0 ? (
-                      <span className="text-xs text-muted-foreground">Sin startups asignadas</span>
+                      <span className="text-xs text-text-secondary">Sin startups asignadas</span>
                     ) : (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {f.portfolio.map((p) => (
-                          <span
-                            key={p.company_id}
-                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-surface border border-border"
-                          >
-                            {p.company_name}
-                          </span>
+                          <Badge key={p.company_id}>{p.company_name}</Badge>
                         ))}
                       </div>
                     ),
@@ -464,7 +458,7 @@ export default function AdminFunds() {
                 {
                   header: "Creado",
                   cell: (f) => (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-text-secondary">
                       {f.created_at ? new Date(f.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                     </span>
                   ),
@@ -474,36 +468,51 @@ export default function AdminFunds() {
                   align: "right",
                   cellClassName: "whitespace-nowrap",
                   cell: (f) => (
-                    <>
-                      <Button
+                    <div className="flex items-center justify-end gap-2">
+                      <IconButton
                         size="sm"
                         variant="ghost"
                         onClick={() => setResendTarget(f)}
-                        aria-label={`Reenviar acceso a ${f.name}`}
+                        label={`Reenviar acceso a ${f.name}`}
                         title="Reenviar acceso"
-                      >
-                        <Link2 size={12} />
-                      </Button>
+                        icon={<Link2 aria-hidden="true" />}
+                      />
                       <Button size="sm" variant="ghost" onClick={() => setManagingPlan(f)} aria-label={`Plan y seats de ${f.name}`}>
                         Plan y seats
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
-                        <Pencil size={12} className="mr-1" /> Editar
+                        <Pencil aria-hidden="true" /> Editar
                       </Button>
-                    </>
+                    </div>
                   ),
                 },
               ]}
               rows={pagedFunds}
               rowKey={(f) => f.fund_id}
               emptyLabel={
-                <EmptyState
-                  bordered={false}
-                  icon={Landmark}
-                  title="No hay fondos todavía."
-                  description="Cuando se cree un fondo, va a aparecer aquí."
-                  action={{ label: "Nuevo fondo", onClick: () => setCreateOpen(true) }}
-                />
+                funds.length > 0 ? (
+                  <EmptyState
+                    bordered={false}
+                    icon={Landmark}
+                    title="Ningún fondo coincide."
+                    description="Prueba con otro nombre o quita los filtros para ver todos."
+                    action={{
+                      label: "Quitar filtros",
+                      onClick: () => {
+                        setSearch("");
+                        setStatusFilter("all");
+                      },
+                    }}
+                  />
+                ) : (
+                  <EmptyState
+                    bordered={false}
+                    icon={Landmark}
+                    title="No hay fondos todavía."
+                    description="Aquí verás cada fondo con su plan, sus miembros y su portfolio. Crea el primero para conectar startups."
+                    action={{ label: "Crear fondo", onClick: () => setCreateOpen(true) }}
+                  />
+                )
               }
             />
             <TablePagination page={page} totalPages={totalPages} totalCount={filteredCount} onPageChange={setPage} />
@@ -529,11 +538,11 @@ export default function AdminFunds() {
           helpText="Si lo dejas vacío, el fondo no puede conectar startups hasta que cargues el tope."
           error={createSubmitted && capInvalid ? "El tope es un número entero entre 0 y 10000." : undefined}
         >
-          <Input id="new-fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={newCap} onChange={(e) => setNewCap(e.target.value)} className="h-11" />
+          <Input id="new-fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={newCap} onChange={(e) => setNewCap(e.target.value)} />
         </FormField>
         <FormField label="Plan del fondo" htmlFor="new-fund-plan">
           <Select value={newPlan} onValueChange={(v: PlanTier) => setNewPlan(v)}>
-            <SelectTrigger id="new-fund-plan" className="h-11"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="new-fund-plan"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="basic">Basic</SelectItem>
               <SelectItem value="premium">Premium</SelectItem>
@@ -541,7 +550,7 @@ export default function AdminFunds() {
           </Select>
         </FormField>
         <FormField label="Vigente hasta (opcional)" htmlFor="new-fund-until" helpText="Vacío significa sin vencimiento.">
-          <Input id="new-fund-until" type="date" min={todayIso()} value={newUntil} onChange={(e) => setNewUntil(e.target.value)} className="h-11" />
+          <Input id="new-fund-until" type="date" min={todayIso()} value={newUntil} onChange={(e) => setNewUntil(e.target.value)} />
         </FormField>
         {sendsPlan && (
           <FormField
@@ -554,7 +563,7 @@ export default function AdminFunds() {
           </FormField>
         )}
         {createError && (
-          <p role="alert" className="text-sm text-destructive-dark">
+          <p role="alert" className="text-base text-danger">
             {createError}
           </p>
         )}
@@ -580,51 +589,45 @@ export default function AdminFunds() {
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar fondo"
         description="Cambia su nombre y estado, gestiona el portfolio conectado o márcalo como cuenta demo."
-        contentClassName="sm:max-w-lg"
+        contentClassName="sm:max-w-surface-lg"
         footerClassName="sm:justify-between"
         footer={
           <>
-            <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
-              <Trash2 size={14} className="mr-1" /> Eliminar
+            <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              Eliminar
             </Button>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
-              <Button onClick={update} disabled={busy}>Guardar</Button>
+              <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
           </>
         }
       >
+        <TextField label="Nombre" value={editName} onChange={(e) => setEditName(e.target.value)} />
+        <Switch
+          label={editing?.is_active ? "Activo" : "Reactivar"}
+          checked={editActive}
+          onCheckedChange={setEditActive}
+          aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"}
+        />
+        <Switch label="Cuenta demo" hint="Para pruebas y demos: excluida de KPIs y actividad real." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         <div>
-          <Label className="text-xs">Nombre</Label>
-          <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="mt-1" />
-        </div>
-        <div className="flex items-center justify-between">
-          <Label className="text-sm">{editing?.is_active ? "Activo" : "Reactivar"}</Label>
-          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"} />
-        </div>
-        <div className="flex items-center justify-between">
-          <div>
-            <Label className="text-sm">Cuenta demo</Label>
-            <p className="text-xs text-muted-foreground">Para pruebas/demos: excluida de KPIs y actividad real.</p>
-          </div>
-          <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
-        </div>
-        <div>
-          <Label className="text-xs">Startups en el portfolio</Label>
-          <div className="mt-2 max-h-48 overflow-y-auto border border-border rounded-md divide-y divide-border">
+          <p className="text-base font-medium text-text">Startups en el portfolio</p>
+          <div className="mt-2 max-h-list overflow-y-auto border border-border rounded-btn divide-y divide-border">
             {!currentFund || currentFund.portfolio.length === 0 ? (
-              <EmptyState bordered={false} icon={Building2} title="Sin startups conectadas." className="p-4" />
+              <EmptyState bordered={false} icon={Building2} title="Todavía no hay startups conectadas." description="Aquí verás las que este fondo puede consultar. Elige una abajo y conéctala." className="p-4" />
             ) : (
               currentFund.portfolio.map((p) => (
-                <div key={p.company_id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                <div key={p.company_id} className="flex items-center justify-between gap-2 px-3 py-2 text-base">
                   <span className="truncate">{p.company_name}</span>
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="shrink-0 h-7 px-2 text-muted-foreground hover:text-destructive-dark"
+                    variant="danger"
+                    className="shrink-0"
+                    icon={<Unlink aria-hidden="true" />}
                     onClick={() => setDisconnectTarget(p)}
                   >
-                    <Unlink size={12} className="mr-1" /> Desconectar
+                    Desconectar
                   </Button>
                 </div>
               ))
@@ -632,12 +635,12 @@ export default function AdminFunds() {
           </div>
           <div className="mt-2 flex items-center gap-2">
             <Select value={connectCompanyId} onValueChange={setConnectCompanyId}>
-              <SelectTrigger className="h-9 flex-1" aria-label="Startup para conectar">
+              <SelectTrigger className="flex-1" aria-label="Startup para conectar">
                 <SelectValue placeholder="Elegir startup para conectar…" />
               </SelectTrigger>
               <SelectContent>
                 {connectableCompanies.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">No hay más startups para conectar.</div>
+                  <div className="px-3 py-2 text-xs text-text-secondary">No hay más startups para conectar. Las nuevas aparecerán aquí cuando se creen.</div>
                 ) : (
                   connectableCompanies.map((c) => (
                     <SelectItem key={c.company_id} value={c.company_id}>
@@ -649,14 +652,14 @@ export default function AdminFunds() {
             </Select>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={!connectCompanyId || connecting}
               onClick={() => connect()}
             >
-              <Link2 size={12} className="mr-1" /> Conectar
+              <Link2 aria-hidden="true" /> Conectar
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-text-secondary mt-1">
             La conexión queda activa de inmediato, sin pasar por aprobación.
           </p>
         </div>
@@ -681,7 +684,7 @@ export default function AdminFunds() {
         description={
           <>
             ¿Desconectar a{" "}
-            <span className="text-foreground font-medium">{disconnectTarget?.company_name}</span> del portfolio de{" "}
+            <span className="text-text font-medium">{disconnectTarget?.company_name}</span> del portfolio de{" "}
             {editing?.name}? Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
           </>
         }

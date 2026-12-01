@@ -38,11 +38,11 @@ describe("Tu plan sin startup ni fondo (D106)", () => {
   it("startup: explica que el plan es de la startup, sin pedir get-plan ni ofrecer Reintentar", () => {
     auth.v = { user: { id: "u" }, loading: false, role: "user", company_id: null, fund_id: null, company_name: null };
     renderPlan();
-    expect(screen.getByText("El plan es de la startup, no de tu cuenta. Todavía no formas parte de una startup.")).toBeInTheDocument();
+    expect(screen.getByText("Cuando formes parte de una startup, aquí vas a ver lo que incluye su plan.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /reintentar/i })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText(/Crear mi/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Hablar con el equipo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+    expect(screen.getAllByRole("link").some((l) => /^mailto:team@cloudvalley\.vc/.test(l.getAttribute("href") ?? ""))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Unirme con un código" }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/dashboard?unirme=1");
   });
@@ -50,7 +50,7 @@ describe("Tu plan sin startup ni fondo (D106)", () => {
   it("fondo: texto del fondo, sin pedir el plan", () => {
     auth.v = { user: { id: "u" }, loading: false, role: "investor", company_id: null, fund_id: null };
     renderPlan();
-    expect(screen.getByText("El plan es del fondo, no de tu cuenta. Todavía no formas parte de un fondo.")).toBeInTheDocument();
+    expect(screen.getByText("Cuando formes parte de un fondo, aquí vas a ver lo que incluye su plan.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unirme con un código" })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });

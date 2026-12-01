@@ -22,10 +22,6 @@ export type SessionLegal = {
 
 export const DEFAULT_TERMS_URL = "https://www.cloudvalley.vc/legal-detail/terms-conditions";
 export const DEFAULT_PRIVACY_URL = "https://www.cloudvalley.vc/legal-detail/privacy-policy";
-export const PRIVACY_NOTICE = "Lee en la Política de privacidad qué datos tuyos tratamos, para qué, con quién los compartimos y cómo ejercer tus derechos.";
-/** Leyenda obligatoria (Res. AAIP 14/2018, art. 3). Texto exacto: docs/despliegue/cumplimiento-lanzamiento.md, sección 2. No reescribir. */
-export const AAIP_LEGEND =
-  "LA AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales";
 export const AI_NOTICE = "Estás conversando con un asistente de IA. Puede equivocarse: revisa los datos antes de decidir.";
 export const LEGAL_CHANGED_MESSAGE = "El texto cambió. Revisa la nueva versión.";
 export const LEGAL_SAVE_ERROR = "No pudimos guardar tu aceptación. Tus marcas siguen aquí: vuelve a intentarlo.";
@@ -54,8 +50,6 @@ export function legalLinks(config: { terms?: LegalDoc | null; privacy?: LegalDoc
     { label: "Términos y condiciones", url: https(config.terms?.url) ?? DEFAULT_TERMS_URL },
     { label: "Política de privacidad", url: https(config.privacy?.url) ?? DEFAULT_PRIVACY_URL },
   ];
-  const dpa = https(config.dpa?.url);
-  if (dpa) out.push({ label: "Acuerdo de tratamiento de datos", url: dpa });
   return out;
 }
 
@@ -163,9 +157,10 @@ export const TERMS_REQUIRED_EVENT = "cv:terms-required";
 
 export type AcceptResult =
   | { ok: true; pending: LegalPending[]; marketingOptIn: boolean | null }
-  | { ok: false; reason: "session" | "changed" | "inactive" | "error" };
+  | { ok: false; reason: "session" | "changed" | "inactive" | "invalid_name" | "error" };
 
-export async function acceptLegal(body: { accepted: LegalKey[]; versions: Record<string, string>; marketing?: boolean }): Promise<AcceptResult> {
+/** `full_name` (1 a 100 caracteres) actualiza el nombre de la cuenta de la sesión en el mismo POST; el servidor responde 400 si no es válido. */
+export async function acceptLegal(body: { accepted: LegalKey[]; versions: Record<string, string>; marketing?: boolean; full_name?: string }): Promise<AcceptResult> {
   try {
     const res = await fetch(LEGAL_URL, {
       method: "POST",
@@ -184,6 +179,8 @@ export async function acceptLegal(body: { accepted: LegalKey[]; versions: Record
     if (res.status === 401) return { ok: false, reason: "session" };
     if (data?.code === "terms_version_changed" || data?.code === "missing_required") return { ok: false, reason: "changed" };
     if (data?.code === "legal_not_active") return { ok: false, reason: "inactive" };
+    // Un 400 que no es de versión ni de casillas viene del nombre: se señala junto al campo.
+    if (res.status === 400 && body.full_name !== undefined) return { ok: false, reason: "invalid_name" };
     return { ok: false, reason: "error" };
   } catch {
     return { ok: false, reason: "error" };

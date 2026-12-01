@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useUrlState } from "@/hooks/useUrlState";
 import { Info, Pencil, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -326,16 +326,16 @@ export function InputsPanel({
   };
 
   return (
-    <section className="border border-border rounded-lg bg-card overflow-hidden">
+    <section className="border border-border rounded-card bg-surface-card overflow-hidden">
       <header className="px-5 py-4 border-b border-border">
-        <h2 className="text-sm font-medium">Datos del mes</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <h2 className="text-base font-medium">Datos del mes</h2>
+        <p className="text-xs text-text-secondary mt-1">
           Carga tus números del mes. Las métricas calculadas se actualizan solas.
         </p>
         {numberFormat === null && !settingsLoading && (
-          <p className="text-xs text-muted-foreground mt-2">
+          <p className="text-xs text-text-secondary mt-2">
             Todavía no dijiste cómo escribes los números ({example} o {formatNumberExample("en")}). Si algún monto es dudoso, te lo vamos a preguntar.{" "}
-            <Link to="/settings" className="text-primary-dark underline underline-offset-2">
+            <Link to="/settings" className="text-text underline underline-offset-2">
               Configura cómo escribes los números
             </Link>
           </p>
@@ -357,34 +357,27 @@ export function InputsPanel({
               key={m.id}
               id={`fila-${m.id}`}
               tabIndex={-1}
-              className="flex flex-col gap-3 px-5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface/50 transition-colors sm:flex-row sm:items-start sm:justify-between"
+              className="flex flex-col gap-3 px-5 py-3 focus-visible:outline-none focus-visible:shadow-focus hover:bg-surface-sidebar transition-colors sm:flex-row sm:items-start sm:justify-between"
             >
               <div className="min-w-0 sm:flex-1">
                 <div className="flex items-center gap-2 min-w-0">
                   {onTogglePrivacy && (
                     <PrivacyToggle isPublic={privacy?.[m.id] ?? true} onChange={(next) => onTogglePrivacy(m.id, next)} />
                   )}
-                  <span className="text-sm font-medium">{m.name}</span>
+                  <span className="text-base font-medium">{m.name}</span>
                 </div>
-                {m.description && <p className="text-xs text-muted-foreground mt-0.5">{m.description}</p>}
+                {m.description && <p className="text-xs text-text-secondary mt-1">{m.description}</p>}
                 {syncedFrom ? (
-                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <p className="mt-1 flex items-center gap-1 text-xs text-text-secondary">
                     Viene de la planilla {syncedFrom}.
-                    <button
-                      type="button"
-                      onClick={() => onInfo(m)}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`Ver el detalle de ${m.name}`}
-                    >
-                      <Info size={14} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
+                    <IconButton variant="ghost" size="sm" onClick={() => onInfo(m)} label={`Ver el detalle de ${m.name}`} icon={<Info aria-hidden="true" />} />
                   </p>
                 ) : null}
               </div>
 
-              <div className="flex flex-col gap-1 sm:items-end sm:min-w-[16rem]">
+              <div className="flex flex-col gap-1 sm:items-end sm:flex-none">
                 {syncedFrom ? (
-                  <div className="min-h-11 flex items-center text-sm font-medium">
+                  <div className="min-h-btn-lg flex items-center text-base font-medium">
                     {current !== undefined ? `${fmt(current, currencies?.[key] ?? null)}${unitSuffix}` : "Sin dato"}
                   </div>
                 ) : isEditing ? (
@@ -403,11 +396,11 @@ export function InputsPanel({
                           pinned={usedCurrencies}
                           placeholder="Elegir la moneda"
                           onChange={(code) => setEdit({ ...edit, currency: code })}
-                          className="sm:w-56"
+                          className="sm:w-field-lg"
                         />
                       )}
                       {isMoney && edit.mode === "correct" && (
-                        <span className="text-sm text-muted-foreground">{edit.currency ?? "Sin moneda"}</span>
+                        <span className="text-base text-text-secondary">{edit.currency ?? "Sin moneda"}</span>
                       )}
                       <Input
                         autoFocus
@@ -427,19 +420,19 @@ export function InputsPanel({
                           }
                         }}
                         placeholder={example}
-                        className="h-11 min-w-0 flex-1 text-right text-sm sm:w-40 sm:flex-none"
+                        className="control-h min-w-0 flex-1 text-right text-base sm:flex-none"
                         aria-label={m.name}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={`ejemplo-${key}`}
                       />
                     </div>
-                    <p id={`ejemplo-${key}`} className="text-xs text-muted-foreground sm:text-right">
+                    <p id={`ejemplo-${key}`} className="text-xs text-text-secondary sm:text-right">
                       Ejemplo: {example}
                       {m.value_type === "percentage" ? ". Sin el símbolo %" : ""}
                     </p>
                     {candidates && (
-                      <div role="alert" className="w-full rounded-lg border border-border bg-surface p-3 sm:text-right">
-                        <p className="text-sm">{`¿Quisiste escribir ${candidates.join(" o ")}?`}</p>
+                      <div role="alert" className="w-full rounded-btn border border-border bg-surface-sidebar p-3 sm:text-right">
+                        <p className="text-base">{`¿Quisiste escribir ${candidates.join(" o ")}?`}</p>
                         <div className="mt-2 flex flex-wrap gap-2 sm:justify-end">
                           {candidates.map((c) => {
                             // Se manda el número: reenviar la cadena "1.234" volvería a ser ambiguo.
@@ -450,7 +443,7 @@ export function InputsPanel({
                               <Button
                                 key={c}
                                 type="button"
-                                variant="outline"
+                                variant="secondary"
                                 size="sm"
                                 disabled={busy}
                                 onClick={() => {
@@ -466,12 +459,12 @@ export function InputsPanel({
                       </div>
                     )}
                     {exists && (
-                      <div role="alert" className="w-full rounded-lg border border-border bg-surface p-3 sm:text-right">
-                        <p className="text-sm">Ya hay un valor cargado para este mes.</p>
+                      <div role="alert" className="w-full rounded-btn border border-border bg-surface-sidebar p-3 sm:text-right">
+                        <p className="text-base">Ya hay un valor cargado para este mes.</p>
                         {onCorrect ? (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             className="mt-2"
                             onClick={() => {
@@ -487,7 +480,7 @@ export function InputsPanel({
                             Corregirlo
                           </Button>
                         ) : (
-                          <p className="mt-1 text-xs text-muted-foreground">{NO_OWNER}</p>
+                          <p className="mt-1 text-xs text-text-secondary">{NO_OWNER}</p>
                         )}
                       </div>
                     )}
@@ -504,14 +497,14 @@ export function InputsPanel({
                             onChange={(e) => setReason(e.target.value)}
                             maxLength={300}
                             aria-required="true"
-                            className="mt-1 min-h-11 sm:ml-auto sm:max-w-sm"
+                            className="mt-1 control-h sm:ml-auto sm:max-w-surface-sm"
                           />
-                          <p className="mt-1 text-xs text-muted-foreground">Este valor lo cargó otra persona. Queda registrado en el historial.</p>
+                          <p className="mt-1 text-xs text-text-secondary">Este valor lo cargó otra persona. Queda registrado en el historial.</p>
                         </div>
                       ) : null;
                     })()}
                     {error && (
-                      <p role="alert" className="text-xs text-destructive-dark sm:text-right">
+                      <p role="alert" className="text-xs text-danger sm:text-right">
                         {error}
                       </p>
                     )}
@@ -519,7 +512,7 @@ export function InputsPanel({
                       <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
                         Cancelar
                       </Button>
-                      <Button type="button" size="sm" disabled={busy} onClick={() => commit(m)}>
+                      <Button variant="secondary" type="button" size="sm" disabled={busy} onClick={() => commit(m)}>
                         {busy ? "Guardando…" : error ? "Reintentar" : "Guardar"}
                       </Button>
                     </div>
@@ -533,13 +526,12 @@ export function InputsPanel({
                       const curOrigin = originLineFor(recordMetaByCurrency?.[key]?.[cur]);
                       return (
                         <li key={cur} className="flex flex-wrap items-center gap-1 sm:justify-end">
-                          <span className="text-sm font-medium">{fmt(v, code)}</span>
+                          <span className="text-base font-medium">{fmt(v, code)}</span>
                           {onCorrect && id ? (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="min-h-11"
                               onClick={() => startCorrect(key, v, id, code)}
                               aria-label={`Corregir ${m.name}${ofPeriod} en ${curLabel}`}
                             >
@@ -551,37 +543,36 @@ export function InputsPanel({
                             <button
                               type="button"
                               onClick={() => setHistory({ key, recordId: id, currency: code, label: `${m.name}${ofPeriod} en ${curLabel}` })}
-                              className="inline-flex min-h-11 items-center text-xs text-primary-dark underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="inline-flex min-h-btn-md hit-target items-center text-xs text-text underline underline-offset-2 focus-visible:outline-none focus-visible:shadow-focus"
                               aria-label={`Ver historial de ${m.name}${ofPeriod} en ${curLabel}`}
                             >
                               Ver historial
                             </button>
                           ) : null}
                           {onRemove && id ? (
-                            <button
-                              type="button"
+                            <IconButton
+                              variant="danger"
+                              size="sm"
                               onClick={() => setRemoving({ key, name: m.name, recordId: id, currency: code, curLabel })}
-                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface hover:text-destructive-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              aria-label={`Eliminar el valor de ${m.name}${ofPeriod} en ${curLabel}`}
-                            >
-                              <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
+                              label={`Eliminar el valor de ${m.name}${ofPeriod} en ${curLabel}`}
+                              icon={<Trash2 aria-hidden="true" />}
+                            />
                           ) : null}
-                          {curOrigin && <p className="w-full text-xs text-muted-foreground sm:text-right">{curOrigin}</p>}
+                          {curOrigin && <p className="w-full text-xs text-text-secondary sm:text-right">{curOrigin}</p>}
                           {editedLineFor(recordMetaByCurrency?.[key]?.[cur]) && (
-                            <p className="w-full text-xs text-muted-foreground sm:text-right">{editedLineFor(recordMetaByCurrency?.[key]?.[cur])}</p>
+                            <p className="w-full text-xs text-text-secondary sm:text-right">{editedLineFor(recordMetaByCurrency?.[key]?.[cur])}</p>
                           )}
                         </li>
                       );
                     })}
-                    <li className="text-xs text-muted-foreground sm:text-right list-none">
+                    <li className="text-xs text-text-secondary sm:text-right list-none">
                       Hay un valor por moneda; no se suman ni se elige uno.
                       {!onCorrect ? ` ${NO_OWNER}` : ""}
                     </li>
                   </ul>
                 ) : current !== undefined ? (
                   <div className="flex items-center gap-1">
-                    <span className="text-sm font-medium">{`${fmt(current, currencies?.[key] ?? null)}${unitSuffix}`}</span>
+                    <span className="text-base font-medium">{`${fmt(current, currencies?.[key] ?? null)}${unitSuffix}`}</span>
                     {onCorrect && existingId ? (
                       <Button
                         type="button"
@@ -597,61 +588,57 @@ export function InputsPanel({
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">Sin dato</span>
-                    <Button type="button" variant="outline" size="sm" onClick={() => startNew(m)} aria-label={`Cargar ${m.name}${ofPeriod}`}>
+                    <span className="text-base text-text-secondary">Sin dato</span>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => startNew(m)} aria-label={`Cargar ${m.name}${ofPeriod}`}>
                       <Pencil size={14} aria-hidden="true" />
                       Cargar valor
                     </Button>
                   </div>
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !multi && originLine(key) && (
-                  <p className="text-xs text-muted-foreground sm:text-right">{originLine(key)}</p>
+                  <p className="text-xs text-text-secondary sm:text-right">{originLine(key)}</p>
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !multi && editedLineFor(recordMeta?.[key]) && (
-                  <p className="text-xs text-muted-foreground sm:text-right">{editedLineFor(recordMeta?.[key])}</p>
+                  <p className="text-xs text-text-secondary sm:text-right">{editedLineFor(recordMeta?.[key])}</p>
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !multi && companyId && existingId && (
                   <button
                     type="button"
                     onClick={() => setHistory({ key, recordId: existingId, currency: currencies?.[key] ?? null, label: `${m.name}${ofPeriod}` })}
-                    className="inline-flex min-h-11 items-center self-start text-xs text-primary-dark underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-end"
+                    className="inline-flex min-h-btn-md hit-target items-center self-start text-xs text-text underline underline-offset-2 focus-visible:outline-none focus-visible:shadow-focus sm:self-end"
                     aria-label={`Ver historial de ${m.name}${ofPeriod}`}
                   >
                     Ver historial
                   </button>
                 )}
                 {!syncedFrom && !isEditing && current !== undefined && !onCorrect && !multi && (
-                  <p className="text-xs text-muted-foreground sm:text-right">{NO_OWNER}</p>
+                  <p className="text-xs text-text-secondary sm:text-right">{NO_OWNER}</p>
                 )}
                 {staleKey === key && !isEditing && (
-                  <div role="alert" className="text-xs text-warning-dark sm:text-right">
+                  <div role="alert" className="text-xs text-text sm:text-right">
                     <p>Guardado en el servidor, no pudimos actualizar la pantalla. Recarga.</p>
                     {onReload && (
-                      <Button type="button" variant="outline" size="sm" className="mt-1" disabled={reloading} onClick={() => retryReload(key)}>
+                      <Button type="button" variant="secondary" size="sm" className="mt-1" disabled={reloading} onClick={() => retryReload(key)}>
                         {reloading ? "Recargando…" : "Reintentar"}
                       </Button>
                     )}
                   </div>
                 )}
                 {savedKey === key && !isEditing && (current !== undefined || !!multi) && (
-                  <p role="status" className="text-xs text-success-dark sm:text-right">
+                  <p role="status" className="text-xs text-success sm:text-right">
                     Guardado
                   </p>
                 )}
               </div>
 
               {onRemove && existingId && !isEditing ? (
-                <button
-                  type="button"
+                <IconButton
+                  variant="danger"
                   onClick={() => setRemoving({ key, name: m.name })}
-                  className={cn(
-                    "inline-flex h-11 w-11 shrink-0 items-center justify-center self-end rounded-lg text-muted-foreground hover:bg-surface hover:text-destructive-dark sm:self-start",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  )}
-                  aria-label={`Eliminar el valor de ${m.name}${ofPeriod}`}
-                >
-                  <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
-                </button>
+                  className="self-end sm:self-start"
+                  label={`Eliminar el valor de ${m.name}${ofPeriod}`}
+                  icon={<Trash2 aria-hidden="true" />}
+                />
               ) : null}
             </div>
           );

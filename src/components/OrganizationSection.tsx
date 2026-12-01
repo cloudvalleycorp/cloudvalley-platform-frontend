@@ -1,6 +1,5 @@
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Users, UserMinus, LogOut, Bell, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,8 +16,10 @@ import {
   type MembershipRequest,
 } from "@/lib/membership";
 import { TeamPermissionsPanel } from "@/components/TeamPermissionsPanel";
+import { DeletedMembersSection } from "@/components/team/DeletedMembersSection";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { BrandName } from "@/components/brand/BrandName";
 
 const MANAGE_USERS_URL = `${API_BASE_URL}/manage-users`;
 
@@ -45,7 +46,6 @@ const roleLabel = (r: string) => {
 
 export function OrganizationSection() {
   const { user_id, role, is_owner, company_id, refreshSession } = useAuth();
-  const navigate = useNavigate();
 
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
   const [busyRequest, setBusyRequest] = useState<string | null>(null);
@@ -135,11 +135,9 @@ export function OrganizationSection() {
       });
       if (await handleMembershipError(res)) return;
       if (leavingSelf) {
-        // We no longer belong here — refresh the session so company_id/fund_id
-        // clears, then send them where NoMembershipScreen picks up.
-        toast.success(`Saliste de ${role === "investor" ? "la organización" : "la startup"}`);
-        await refreshSession();
-        navigate("/", { replace: true });
+        // Al salir, el servidor invalida la sesión (una cookie vieja no revive si readmiten a la persona): hay que ingresar de nuevo.
+        toast.success(`Saliste de ${role === "investor" ? "la organización" : "la startup"}. Vuelve a ingresar.`);
+        redirectToLogin();
         return;
       }
       setMembers((ms) => ms.filter((m) => m.user_id !== removeTarget.user_id));
@@ -192,15 +190,15 @@ export function OrganizationSection() {
 
   return (
     <>
-    <section className="border border-border rounded-lg bg-card overflow-hidden">
+    <section className="border border-border rounded-btn bg-surface-card overflow-hidden">
       <div className="px-6 pt-6 pb-4 border-b border-border">
         <div className="flex items-center gap-2">
-          <Users size={14} strokeWidth={1.5} className="text-muted-foreground" />
-          <h2 className="text-sm font-medium text-foreground">
+          <Users size={14} strokeWidth={1.5} className="text-text-secondary" />
+          <h2 className="text-base font-medium text-text">
             Miembros {!loadingMembers && members.length > 0 && `(${members.length})`}
           </h2>
         </div>
-        <p className="text-xs text-muted-foreground mt-1 ml-6">
+        <p className="text-xs text-text-secondary mt-1 ml-6">
           Quiénes forman parte de {role === "investor" ? "tu organización" : "tu startup"}.
         </p>
       </div>
@@ -208,8 +206,8 @@ export function OrganizationSection() {
       {requests.length > 0 && (
         <div className="px-6 py-5 border-b border-border">
           <div className="flex items-center gap-2 mb-3">
-            <Bell size={12} strokeWidth={1.5} className="text-muted-foreground" />
-            <h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+            <Bell size={12} strokeWidth={1.5} className="text-text-secondary" />
+            <h3 className="text-xs font-medium text-text uppercase tracking-normal">
               Solicitudes pendientes ({requests.length})
             </h3>
           </div>
@@ -217,11 +215,11 @@ export function OrganizationSection() {
             {requests.map((r) => (
               <li
                 key={r.request_id}
-                className="flex items-start gap-3 py-3 border-b border-border/50 last:border-0"
+                className="flex items-start gap-3 py-3 border-b border-border last:border-0"
               >
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">{r.full_name || r.email}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                  <div className="text-base font-medium truncate">{r.full_name || r.email}</div>
+                  <div className="text-xs text-text-secondary mt-1 truncate">
                     {r.email} · {new Date(r.requested_at).toLocaleDateString("es-AR")}
                   </div>
                 </div>
@@ -252,16 +250,16 @@ export function OrganizationSection() {
 
       <div className="px-6 py-5">
         {!loadingMembers && members.length > 0 && !members.some((m) => m.is_owner) && (
-          <p className="text-xs text-muted-foreground mb-3 border border-border rounded-md px-3 py-2 bg-muted/40">
+          <p className="text-xs text-text-secondary mb-3 border border-border rounded-btn px-3 py-2 bg-surface-sidebar">
             Todavía no hay ningún dueño asignado. Nadie puede aprobar solicitudes, invitar por
             correo ni editar {role === "investor" ? "esta organización" : "esta startup"} hasta que
-            un admin de CloudValley le asigne el rol a alguien.
+            un admin de <BrandName /> le asigne el rol a alguien.
           </p>
         )}
         {loadingMembers ? (
           <LoadingState />
         ) : members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No hay miembros para mostrar.</p>
+          <p className="text-base text-text-secondary">No hay miembros para mostrar.</p>
         ) : (
           <ul className="space-y-1">
             {members.map((m) => {
@@ -269,7 +267,7 @@ export function OrganizationSection() {
               return (
                 <li
                   key={m.user_id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-3 border-b border-border/50 last:border-0"
+                  className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-3 border-b border-border last:border-0"
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <Avatar className="h-8 w-8 shrink-0">
@@ -280,16 +278,16 @@ export function OrganizationSection() {
                     </Avatar>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium truncate">
+                        <span className="text-base font-medium truncate">
                           {m.full_name || m.email}
                         </span>
                         {isMe && (
-                          <span className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs uppercase tracking-normal text-text-secondary">
                             Tú
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-muted-foreground mt-0.5 truncate">
+                      <div className="text-xs text-text-secondary mt-1 truncate">
                         {m.email}
                       </div>
                     </div>
@@ -313,7 +311,7 @@ export function OrganizationSection() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="shrink-0 text-muted-foreground hover:text-foreground"
+                        className="shrink-0 text-text-secondary hover:text-text"
                         disabled={ownerBusyId === m.user_id}
                         onClick={() => setOwnerTarget({ member: m, next: !m.is_owner })}
                         title={m.is_owner ? "Quitar dueño" : "Hacer dueño"}
@@ -326,7 +324,7 @@ export function OrganizationSection() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="shrink-0 text-muted-foreground hover:text-destructive-dark"
+                        className="shrink-0 text-text-secondary hover:text-danger"
                         onClick={() => setRemoveTarget(m)}
                         title={`Quitar de la ${role === "investor" ? "organización" : "startup"}`}
                         aria-label={`Quitar a ${m.full_name || m.email} de la ${role === "investor" ? "organización" : "startup"}`}
@@ -338,7 +336,7 @@ export function OrganizationSection() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="shrink-0 text-muted-foreground hover:text-destructive-dark"
+                        className="shrink-0 text-text-secondary hover:text-danger"
                         onClick={() => setRemoveTarget(m)}
                         title={`Salir de ${role === "investor" ? "la organización" : "la startup"}`}
                         aria-label={`Salir de ${role === "investor" ? "la organización" : "la startup"}`}
@@ -390,7 +388,7 @@ export function OrganizationSection() {
           ) : (
             <>
               ¿Quitar a{" "}
-              <span className="text-foreground font-medium">
+              <span className="text-text font-medium">
                 {removeTarget?.full_name || removeTarget?.email}
               </span>{" "}
               de la {role === "investor" ? "organización" : "startup"}? Podrá volver a solicitar unirse más
@@ -405,6 +403,7 @@ export function OrganizationSection() {
       />
     </section>
     {/* D70, D72: solo el dueño de una startup decide qué pueden hacer los miembros (el servidor lo exige igual). */}
+    {is_owner && <div className="mt-8 empty:hidden"><DeletedMembersSection audience={role === "investor" ? "fund" : "startup"} /></div>}
     {role === "user" && is_owner && company_id && <div className="mt-8"><TeamPermissionsPanel companyId={company_id} /></div>}
     </>
   );

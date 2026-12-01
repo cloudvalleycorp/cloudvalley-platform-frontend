@@ -5,8 +5,8 @@ import { usageLevel, type UsageLevel } from "@/lib/usage";
 // Espacio para documentos (Data Room y planillas subidas). Contrato real: backend `shared/storage_limits.py`.
 // Un límite ausente o null no se muestra ni se inventa un valor en el cliente.
 
-export const STORAGE_FULL_MESSAGE = `Esta subida supera el espacio de tu plan. Todo lo que ya cargaste sigue disponible. Puedes borrar archivos propios o escribir a ${PLAN_CONTACT_EMAIL}.`;
-export const STORAGE_EXHAUSTED_NOTE = "Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.";
+export const STORAGE_FULL_MESSAGE = `Esta subida supera el espacio de tu plan. Todo lo que ya has cargado sigue disponible. Puedes borrar archivos propios o escribir a ${PLAN_CONTACT_EMAIL}.`;
+export const STORAGE_EXHAUSTED_NOTE = "Llegaste al espacio de tu plan. Todo lo que ya has cargado sigue disponible.";
 export const STORAGE_NEAR_MESSAGE = "Puedes seguir subiendo.";
 export const STORAGE_CHECK_FAILED_MESSAGE = "No pudimos comprobar el espacio disponible. Intenta de nuevo en unos minutos.";
 export const STORAGE_PLAN_DEPENDENT = "Según tu plan";
@@ -71,7 +71,7 @@ export function storageLimitMessage(body: unknown): string | null {
   const byCode = storageCodeMessage(b.code);
   if (byCode) return byCode;
   if (b.code === "file_too_large" && typeof b.limit === "number" && b.limit > 0) {
-    return `Este archivo supera el tamaño máximo de tu plan (${formatBytes(b.limit)}). Todo lo que ya cargaste sigue disponible. Puedes elegir un archivo más liviano o escribir a ${PLAN_CONTACT_EMAIL}.`;
+    return `Este archivo supera el tamaño máximo de tu plan (${formatBytes(b.limit)}). Todo lo que ya has cargado sigue disponible. Puedes elegir un archivo más liviano o escribir a ${PLAN_CONTACT_EMAIL}.`;
   }
   return null;
 }

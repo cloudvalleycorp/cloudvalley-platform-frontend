@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/ds";
 
 export function StatusBadge({
   isActive,
@@ -10,7 +10,7 @@ export function StatusBadge({
   inactiveLabel?: string;
 }) {
   return (
-    <Badge variant={isActive ? "success" : "destructive"}>
+    <Badge variant={isActive ? "success" : "neutral"}>
       {isActive ? activeLabel : inactiveLabel}
     </Badge>
   );

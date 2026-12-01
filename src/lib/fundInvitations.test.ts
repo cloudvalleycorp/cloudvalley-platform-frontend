@@ -135,7 +135,7 @@ describe("fundInvitations", () => {
 
   it("los textos de la pagina coinciden con el spec 8.2", async () => {
     expect(INVITATION_UNAVAILABLE_MESSAGE).toBe("No pudimos abrir esta invitación. Escríbele a quien te la envió.");
-    expect(INVITATION_SUPPORT_MESSAGE).toBe("Si necesitas ayuda, escribe a team@cloudvalley.vc.");
+    expect(INVITATION_SUPPORT_MESSAGE).toBe("Si necesitas ayuda, escríbenos.");
     expect(INVITATION_UNAVAILABLE_MESSAGE).not.toMatch(/pídele al fondo|invitación nueva/i);
     const expected: Record<string, [number, string]> = {
       startup_name_taken: [409, "Ya existe una startup con ese nombre. Prueba con otro."],

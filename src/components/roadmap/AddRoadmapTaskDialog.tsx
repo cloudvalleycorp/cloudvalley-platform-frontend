@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { AlertCircle, ChevronDown } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { Button, Checkbox, SelectField, TextAreaField, TextField } from "@/components/ds";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRoadmapCatalogMutations } from "@/hooks/useRoadmapCatalogMutations";
 import { CRITICALITY_LABELS, type Criticality } from "@/lib/roadmap";
 import { buildUpsertBody, draftFromTask, emptyDraft, newClientRequestId, type EditableTask, type TaskDraft } from "@/lib/tasks";
@@ -105,117 +100,112 @@ export function AddRoadmapTaskDialog({
       title={title}
       description={description}
       onSubmit={save}
-      submitLabel={task ? "Guardar" : companies ? "Pedir tarea" : "Agregar"}
+      submitLabel={task ? "Guardar cambios" : companies ? "Pedir tarea" : "Agregar tarea"}
       busy={saving}
-      contentClassName="sm:max-w-lg"
     >
-      <FormField label="Título">
-        <Input
+      {/* El margen lateral deja lugar al anillo de foco dentro del área con scroll del diálogo. */}
+      <div className="flex flex-col gap-4 px-1">
+        <TextField
+          label="Título"
           autoFocus
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           placeholder="Ej: Subir cap table actualizada"
         />
-      </FormField>
-      <FormField label="Descripción" helpText="Opcional. Se ve al abrir el detalle de la tarea.">
-        <Textarea
+        <TextAreaField
+          label="Descripción"
+          hint="Opcional. Se ve al abrir el detalle de la tarea."
           value={draft.description}
           onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-          placeholder="Qué tiene que hacer la startup"
+          placeholder="Qué hay que hacer"
           rows={2}
         />
-      </FormField>
-      <FormField label="Vence" helpText="Opcional">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
+        <div className="flex flex-col items-start gap-2">
+          <TextField
+            label="Vence"
+            hint="Opcional"
             type="date"
-            className="w-auto"
+            className="w-full"
             value={draft.due_date}
             onChange={(e) => setDraft({ ...draft, due_date: e.target.value })}
           />
           {task && draft.due_date && (
-            <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setDraft({ ...draft, due_date: "" })}>
+            <Button variant="ghost" size="sm" onClick={() => setDraft({ ...draft, due_date: "" })}>
               Quitar vencimiento
             </Button>
           )}
         </div>
-      </FormField>
-      {picking && companies && (
-        <FormField label="Startups a las que se la pides">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="text-xs text-muted-foreground">Elige al menos una. Solo les llega a las que elijas ahora.</p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11 shrink-0"
-              onClick={() => setTargetIds(targetIds.length === companies.length ? [] : companies.map((c) => c.id))}
-            >
-              {targetIds.length === companies.length ? "Quitar todas" : "Elegir todas"}
-            </Button>
-          </div>
-          <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
-            {companies.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 px-3 min-h-11 text-sm cursor-pointer">
+        {picking && companies && (
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="mb-2 text-base font-medium text-text">Startups a las que se la pides</legend>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-text-secondary">Elige al menos una. Solo les llega a las que elijas ahora.</p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setTargetIds(targetIds.length === companies.length ? [] : companies.map((c) => c.id))}
+              >
+                {targetIds.length === companies.length ? "Quitar todas" : "Elegir todas"}
+              </Button>
+            </div>
+            <div className="flex flex-col gap-3 rounded-btn border border-border p-3">
+              {companies.map((c) => (
                 <Checkbox
+                  key={c.id}
+                  label={c.name}
                   checked={targetIds.includes(c.id)}
                   onCheckedChange={() =>
                     setTargetIds(targetIds.includes(c.id) ? targetIds.filter((x) => x !== c.id) : [...targetIds, c.id])
                   }
                 />
-                {c.name}
-              </label>
-            ))}
-          </div>
-        </FormField>
-      )}
-      <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
-        <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="min-h-11 -ml-3">
-            Más opciones
-            <ChevronDown size={14} strokeWidth={1.5} className={`ml-1.5 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="space-y-3 pt-2">
-          <FormField label="Prioridad">
-            <Select value={draft.criticality} onValueChange={(v: Criticality) => setDraft({ ...draft, criticality: v })}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(CRITICALITY_LABELS) as Criticality[]).map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {CRITICALITY_LABELS[c]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-          <FormField label="Se completa con" helpText="Opcional. Si no eliges nada, la startup la marca como cumplida a mano.">
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm cursor-pointer min-h-11">
-                <Checkbox checked={draft.requires_doc} onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })} />
-                Un documento en el Data Room de la startup
-              </label>
-              <label className="flex items-center gap-2 text-sm cursor-pointer min-h-11">
-                <Checkbox checked={draft.requires_report} onCheckedChange={(c) => setDraft({ ...draft, requires_report: c === true })} />
-                Un reporte creado y compartido con tu fondo
-              </label>
+              ))}
             </div>
-          </FormField>
-        </CollapsibleContent>
-      </Collapsible>
-      {notifyNames.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Le avisamos por correo a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
-        </p>
-      )}
-      <div aria-live="polite">
-        {error && (
-          <p role="alert" className="text-sm text-destructive-dark">
-            {error}
+          </fieldset>
+        )}
+        <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="flex flex-col items-start gap-3">
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="sm" icon={<ChevronDown className={moreOpen ? "rotate-180" : undefined} aria-hidden="true" />}>
+              Más opciones
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex w-full flex-col gap-4">
+            <SelectField label="Prioridad" value={draft.criticality} onChange={(e) => setDraft({ ...draft, criticality: e.target.value as Criticality })}>
+              {(Object.keys(CRITICALITY_LABELS) as Criticality[]).map((c) => (
+                <option key={c} value={c}>
+                  {CRITICALITY_LABELS[c]}
+                </option>
+              ))}
+            </SelectField>
+            <fieldset className="flex min-w-0 flex-col gap-3">
+              <legend className="mb-2 text-base font-medium text-text">Se completa con</legend>
+              <Checkbox
+                label="Un documento en el Data Room"
+                checked={draft.requires_doc}
+                onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })}
+              />
+              <Checkbox
+                label="Un reporte creado y compartido con tu fondo"
+                checked={draft.requires_report}
+                onCheckedChange={(c) => setDraft({ ...draft, requires_report: c === true })}
+              />
+              <p className="text-xs text-text-secondary">Opcional. Si no eliges nada, se marca como cumplida a mano.</p>
+            </fieldset>
+          </CollapsibleContent>
+        </Collapsible>
+        {notifyNames.length > 0 && (
+          <p className="text-xs text-text-secondary">
+            Le avisamos por correo a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
           </p>
         )}
+        <div aria-live="polite">
+          {error && (
+            <p role="alert" className="flex items-center gap-1 text-base text-danger">
+              <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              {error}
+            </p>
+          )}
+        </div>
       </div>
     </FormDialog>
   );

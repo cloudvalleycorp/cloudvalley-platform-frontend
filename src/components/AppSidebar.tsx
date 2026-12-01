@@ -1,4 +1,3 @@
-import { SessionLegalLinks } from "@/components/legal/LegalParts";
 import {
   LayoutDashboard,
   Map,
@@ -16,7 +15,7 @@ import {
   ChevronDown,
   type LucideIcon,
 } from "lucide-react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import {
   Sidebar,
@@ -26,12 +25,10 @@ import {
   SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { IconButton, NavItem, NavList } from "@/components/ds";
+import shell from "./AppShell.module.css";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -48,6 +45,7 @@ import { StageBadge } from "./StageBadge";
 import { cn } from "@/lib/utils";
 import { parseMetricsTab, metricsTabUrl, type MetricsTab } from "@/lib/metricsNavigation";
 import { useHasSheetConnections } from "@/hooks/useHasSheetConnections";
+import { BrandName } from "@/components/brand/BrandName";
 
 // Pie del sidebar (avatar + nombre + rol), mismo dato que ya arma el menú
 // del topbar en AppLayout.tsx — acá es un atajo más corto (sin nombre de
@@ -61,11 +59,10 @@ function SidebarUserFooter() {
     role_title?.trim() ||
     (role === "investor" ? fund_name ?? "Inversor" : role === "admin" ? "Admin" : "Founder");
   return (
-    <SidebarFooter className="border-t border-sidebar-border p-2">
-      <SessionLegalLinks className="justify-start px-1.5" />
+    <SidebarFooter className="border-t border-border p-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="flex items-center gap-2.5 w-full rounded-md p-1.5 text-left hover:bg-sidebar-accent transition-colors">
+          <button type="button" className="hit-target flex items-center gap-2 w-full rounded-btn p-2 text-left text-text hover:bg-border">
             <Avatar className="h-8 w-8 shrink-0">
               <AvatarImage src={avatar_url ?? undefined} alt="" />
               <AvatarFallback className="text-xs font-semibold">
@@ -74,17 +71,17 @@ function SidebarUserFooter() {
             </Avatar>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium truncate">{displayName}</span>
-              <span className="block text-xs text-muted-foreground truncate">{subLabel}</span>
+              <span className="block text-xs text-text-secondary truncate">{subLabel}</span>
             </span>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" className="w-56">
+        <DropdownMenuContent align="start" side="top" className={shell.userMenu}>
           <DropdownMenuItem onClick={() => navigate("/settings")}>
             <SettingsIcon size={14} strokeWidth={1.5} className="mr-2" />
             Configuración
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={signOut} className="text-destructive-dark focus:text-destructive-dark">
+          <DropdownMenuItem onClick={signOut}>
             <LogOut size={14} strokeWidth={1.5} className="mr-2" />
             Cerrar sesión
           </DropdownMenuItem>
@@ -106,6 +103,27 @@ const items = [
   { title: "Conexiones", url: "/conexiones", icon: Network, end: true },
 ];
 
+// Sub-ítems de un grupo: el NavItem del catálogo, sangrado y sin ícono. El activo se calcula acá y se usa Link:
+// NavLink marcaría como actuales todas las pestañas que comparten la ruta.
+function SubNav({ items }: { items: { to: string; label: string; active: boolean }[] }) {
+  // La sangría va en el contenedor: NavList fija su propio margen y relleno.
+  return (
+    <div className="mt-1 pl-8">
+      <NavList>
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavItem asChild active={item.active}>
+              <Link to={item.to}>
+                <span className="truncate">{item.label}</span>
+              </Link>
+            </NavItem>
+          </li>
+        ))}
+      </NavList>
+    </div>
+  );
+}
+
 const METRICS_SUB_ITEMS: { tab: MetricsTab; label: string }[] = [
   { tab: "overview", label: "Overview" },
   { tab: "sources", label: "Fuentes de datos" },
@@ -126,8 +144,7 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
 
 // Grupo colapsable en vez de un ítem plano — antes "Fuentes de datos" (el
 // flujo de Sheets/Excel) no tenía ninguna entrada de nav, solo se llegaba
-// por deep link. Mismo patrón Collapsible+SidebarMenuSub que ya trae el
-// design system, sin usar hasta ahora en este sidebar.
+// por deep link. Collapsible con sub-lista de NavItem.
 function MetricsNavGroup() {
   const { pathname, search } = useLocation();
   const { company_id, is_owner } = useAuth();
@@ -145,26 +162,16 @@ function MetricsNavGroup() {
     <Collapsible open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            isActive={inMetricsArea}
-            className="flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <BarChart3 size={16} strokeWidth={1.5} />
-            <span className="flex-1 text-left">Métricas</span>
-            <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", open && "rotate-180")} />
-          </SidebarMenuButton>
+          <NavItem asChild active={inMetricsArea && !open} icon={<BarChart3 aria-hidden="true" />}>
+            <button type="button" className="w-full">
+              <span className="flex-1 truncate text-left">Métricas</span>
+              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+            </button>
+          </NavItem>
         </CollapsibleTrigger>
       </SidebarMenuItem>
       <CollapsibleContent>
-        <SidebarMenuSub>
-          {subItems.map((item) => (
-            <SidebarMenuSubItem key={item.tab}>
-              <SidebarMenuSubButton asChild isActive={activeTab === item.tab}>
-                <NavLink to={metricsTabUrl(item.tab)}>{item.label}</NavLink>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          ))}
-        </SidebarMenuSub>
+        <SubNav items={subItems.map((item) => ({ to: metricsTabUrl(item.tab), label: item.label, active: activeTab === item.tab }))} />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -199,43 +206,29 @@ function PortfolioNavGroup() {
             clickear "Portfolio" solo abría la sub-lista en el propio
             sidebar en vez de mostrar contenido al medio, mismo problema
             encontrado y corregido en el mockup. */}
-        <div className="flex items-center gap-0.5">
-          <SidebarMenuButton
-            asChild
-            isActive={inPortfolioArea}
-            className="flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground"
-          >
-            <NavLink to="/portfolio">
-              <Building2 size={16} strokeWidth={1.5} />
-              <span className="flex-1 text-left">Portfolio</span>
-            </NavLink>
-          </SidebarMenuButton>
+        <div className="flex items-center gap-1">
+          <NavItem asChild active={inPortfolioArea && !open} icon={<Building2 aria-hidden="true" />} className="flex-1 min-w-0">
+            <Link to="/portfolio">
+              <span className="flex-1 truncate">Portfolio</span>
+            </Link>
+          </NavItem>
           <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent shrink-0"
-              aria-label={open ? "Colapsar Portfolio" : "Expandir Portfolio"}
-            >
-              <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", open && "rotate-180")} />
-            </button>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={open ? "Colapsar Portfolio" : "Expandir Portfolio"}
+              icon={<ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />}
+            />
           </CollapsibleTrigger>
         </div>
       </SidebarMenuItem>
       <CollapsibleContent>
-        <SidebarMenuSub>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={inPortfolioArea && !isCompare}>
-              <NavLink to="/portfolio">Catálogo</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          {SHOW_OUT_OF_MVP_INVESTOR_NAV && canCompare && (
-            <SidebarMenuSubItem>
-              <SidebarMenuSubButton asChild isActive={inPortfolioArea && isCompare}>
-                <NavLink to="/portfolio?mode=compare">Comparar</NavLink>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          )}
-        </SidebarMenuSub>
+        <SubNav
+          items={[
+            { to: "/portfolio", label: "Catálogo", active: inPortfolioArea && !isCompare },
+            ...(SHOW_OUT_OF_MVP_INVESTOR_NAV && canCompare ? [{ to: "/portfolio?mode=compare", label: "Comparar", active: inPortfolioArea && isCompare }] : []),
+          ]}
+        />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -260,43 +253,29 @@ function GestionNavGroup() {
         {/* Mismo fix que PortfolioNavGroup: label navega (a Métricas) +
             expande, la flecha es un target de click aparte que solo
             pliega/despliega. */}
-        <div className="flex items-center gap-0.5">
-          <SidebarMenuButton
-            asChild
-            isActive={inGestionArea}
-            className="flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground"
-          >
-            <NavLink to="/requisitos">
-              <SlidersHorizontal size={16} strokeWidth={1.5} />
-              <span className="flex-1 text-left">Gestión</span>
-            </NavLink>
-          </SidebarMenuButton>
+        <div className="flex items-center gap-1">
+          <NavItem asChild active={inGestionArea && !open} icon={<SlidersHorizontal aria-hidden="true" />} className="flex-1 min-w-0">
+            <Link to="/requisitos">
+              <span className="flex-1 truncate">Gestión</span>
+            </Link>
+          </NavItem>
           <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent shrink-0"
-              aria-label={open ? "Colapsar Gestión" : "Expandir Gestión"}
-            >
-              <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", open && "rotate-180")} />
-            </button>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={open ? "Colapsar Gestión" : "Expandir Gestión"}
+              icon={<ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />}
+            />
           </CollapsibleTrigger>
         </div>
       </SidebarMenuItem>
       <CollapsibleContent>
-        <SidebarMenuSub>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={inGestionArea && !isSegments}>
-              <NavLink to="/requisitos">Métricas</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          {SHOW_OUT_OF_MVP_INVESTOR_NAV && (
-            <SidebarMenuSubItem>
-              <SidebarMenuSubButton asChild isActive={inGestionArea && isSegments}>
-                <NavLink to="/requisitos?tab=segments">Segmentos</NavLink>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          )}
-        </SidebarMenuSub>
+        <SubNav
+          items={[
+            { to: "/requisitos", label: "Métricas", active: inGestionArea && !isSegments },
+            ...(SHOW_OUT_OF_MVP_INVESTOR_NAV ? [{ to: "/requisitos?tab=segments", label: "Segmentos", active: inGestionArea && isSegments }] : []),
+          ]}
+        />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -324,39 +303,23 @@ function AdminGestionNavGroup() {
     <Collapsible open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            isActive={inGestionArea}
-            className="flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <Users size={16} strokeWidth={1.5} />
-            <span className="flex-1 text-left">Gestión</span>
-            <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", open && "rotate-180")} />
-          </SidebarMenuButton>
+          <NavItem asChild active={inGestionArea && !open} icon={<Users aria-hidden="true" />}>
+            <button type="button" className="w-full">
+              <span className="flex-1 truncate text-left">Gestión</span>
+              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+            </button>
+          </NavItem>
         </CollapsibleTrigger>
       </SidebarMenuItem>
       <CollapsibleContent>
-        <SidebarMenuSub>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/companies") || pathname.startsWith("/admin/startup")}>
-              <NavLink to="/admin/companies">Startups</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/users")}>
-              <NavLink to="/admin/users">Usuarios</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/funds")}>
-              <NavLink to="/admin/funds">Fondos</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/connections")}>
-              <NavLink to="/admin/connections">Conexiones</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-        </SidebarMenuSub>
+        <SubNav
+          items={[
+            { to: "/admin/companies", label: "Startups", active: pathname.startsWith("/admin/companies") || pathname.startsWith("/admin/startup") },
+            { to: "/admin/users", label: "Usuarios", active: pathname.startsWith("/admin/users") },
+            { to: "/admin/funds", label: "Fondos", active: pathname.startsWith("/admin/funds") },
+            { to: "/admin/connections", label: "Conexiones", active: pathname.startsWith("/admin/connections") },
+          ]}
+        />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -376,29 +339,21 @@ function AdminDatosNavGroup() {
     <Collapsible open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            isActive={inDatosArea}
-            className="flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <DollarSign size={16} strokeWidth={1.5} />
-            <span className="flex-1 text-left">Datos</span>
-            <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", open && "rotate-180")} />
-          </SidebarMenuButton>
+          <NavItem asChild active={inDatosArea && !open} icon={<DollarSign aria-hidden="true" />}>
+            <button type="button" className="w-full">
+              <span className="flex-1 truncate text-left">Datos</span>
+              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+            </button>
+          </NavItem>
         </CollapsibleTrigger>
       </SidebarMenuItem>
       <CollapsibleContent>
-        <SidebarMenuSub>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/financial-data")}>
-              <NavLink to="/admin/financial-data">Planes y datos</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith("/admin/plans")}>
-              <NavLink to="/admin/plans">Planes y cobros</NavLink>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-        </SidebarMenuSub>
+        <SubNav
+          items={[
+            { to: "/admin/financial-data", label: "Planes y datos", active: pathname.startsWith("/admin/financial-data") },
+            { to: "/admin/plans", label: "Planes y cobros", active: pathname.startsWith("/admin/plans") },
+          ]}
+        />
       </CollapsibleContent>
     </Collapsible>
   );
@@ -408,41 +363,17 @@ function isNavActive(pathname: string, url: string, end: boolean) {
   return end ? pathname === url : pathname === url || pathname.startsWith(`${url}/`);
 }
 
-// SidebarMenuButton ya trae su propio resaltado de "activo" vía data-active
-// (bg-sidebar-accent/font-medium en sidebar.tsx) — pasarle isActive acá en
-// vez de calcular el fondo a mano en el className de NavLink. Esto último se
-// probó y no funciona: NavLink con className en forma de función, envuelto
-// en el asChild/Slot de SidebarMenuButton, pierde ese cálculo al fusionarse
-// (Slot espera className como string) y el ítem activo nunca se resalta.
-function NavItem({
-  to,
-  end,
-  icon: Icon,
-  label,
-  className,
-}: {
-  to: string;
-  end: boolean;
-  icon: LucideIcon;
-  label: string;
-  className?: string;
-}) {
+// Ítem plano de la barra: NavItem del catálogo sobre un Link; el activo lleva aria-current="page".
+function SectionNavItem({ to, end, icon: Icon, label }: { to: string; end: boolean; icon: LucideIcon; label: string }) {
   const { pathname } = useLocation();
   const active = isNavActive(pathname, to, end);
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={active}>
-        <NavLink
-          to={to}
-          className={cn(
-            "flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-all duration-150 text-muted-foreground hover:text-foreground",
-            className,
-          )}
-        >
-          <Icon size={16} strokeWidth={1.5} />
-          <span>{label}</span>
-        </NavLink>
-      </SidebarMenuButton>
+      <NavItem asChild active={active} icon={<Icon aria-hidden="true" />}>
+        <Link to={to}>
+          <span className="truncate">{label}</span>
+        </Link>
+      </NavItem>
     </SidebarMenuItem>
   );
 }
@@ -454,10 +385,10 @@ export function AppSidebar() {
   if (isOrgViewer) {
     return (
       <Sidebar>
-        <SidebarHeader className="border-b border-sidebar-border px-5 py-5">
-          <Link to="/" className="inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground hover:text-foreground/70 transition-colors">
+        <SidebarHeader className="border-b border-border p-5">
+          <Link to="/" className="inline-flex items-center gap-2 text-md font-medium text-text">
             <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-            CloudValley
+            <BrandName title className="text-lg" />
           </Link>
         </SidebarHeader>
         <SidebarContent className="px-3 py-4">
@@ -470,13 +401,13 @@ export function AppSidebar() {
                     toggles inline — no escalaban con muchas startups o
                     requisitos reales. Gestión vuelve a tener lugar fijo aquí
                     (antes solo se llegaba desde un link dentro de Portfolio). */}
-                <NavItem to="/overview" end icon={Compass} label="Overview" />
+                <SectionNavItem to="/overview" end icon={Compass} label="Overview" />
                 <PortfolioNavGroup />
-                <NavItem to="/reporting" end={false} icon={FileBarChart} label="Reporting" />
-                <NavItem to="/data-room" end icon={FolderOpen} label="Data Room" />
-                <NavItem to="/tasks" end icon={ListTodo} label="Tasks" />
+                <SectionNavItem to="/reporting" end={false} icon={FileBarChart} label="Reporting" />
+                <SectionNavItem to="/data-room" end icon={FolderOpen} label="Data Room" />
+                <SectionNavItem to="/tasks" end icon={ListTodo} label="Tasks" />
                 <GestionNavGroup />
-                <NavItem to="/conexiones" end icon={Network} label="Conexiones" />
+                <SectionNavItem to="/conexiones" end icon={Network} label="Conexiones" />
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -495,10 +426,10 @@ export function AppSidebar() {
   if (isAdmin) {
     return (
       <Sidebar>
-        <SidebarHeader className="border-b border-sidebar-border px-5 py-5">
-          <Link to="/" className="inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground hover:text-foreground/70 transition-colors">
+        <SidebarHeader className="border-b border-border p-5">
+          <Link to="/" className="inline-flex items-center gap-2 text-md font-medium text-text">
             <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-            CloudValley
+            <BrandName title className="text-lg" />
           </Link>
         </SidebarHeader>
         <SidebarContent className="px-3 py-4">
@@ -512,7 +443,7 @@ export function AppSidebar() {
                     (financieros/roadmap) como grupos colapsables. Conexiones
                     se suma al grupo Gestión recién cuando esa página exista
                     (Fase 4, bloqueada por backend). */}
-                <NavItem to="/admin" end icon={Shield} label="Ecosistema" />
+                <SectionNavItem to="/admin" end icon={Shield} label="Ecosistema" />
                 <AdminGestionNavGroup />
                 <AdminDatosNavGroup />
               </SidebarMenu>
@@ -526,10 +457,10 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="border-b border-sidebar-border px-5 py-5">
-        <Link to="/" className="inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground hover:text-foreground/70 transition-colors">
+      <SidebarHeader className="border-b border-border p-5">
+        <Link to="/" className="inline-flex items-center gap-2 text-md font-medium text-text">
           <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-          CloudValley
+          <BrandName title className="text-lg" />
         </Link>
         {startup && (
           <div className="mt-3 flex items-center gap-2 flex-wrap">
@@ -547,11 +478,11 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {items.slice(0, 2).map((item) => (
-                <NavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
+                <SectionNavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
               ))}
               <MetricsNavGroup />
               {items.slice(2).map((item) => (
-                <NavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
+                <SectionNavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>

@@ -7,17 +7,19 @@ import { FormLegalBlock, PublicLegalLinks } from "@/components/legal/LegalParts"
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { installReadOnlyFetchGuard } from "@/lib/readOnly";
-import { AAIP_LEGEND, EMPTY_CHECKS, TERMS_REQUIRED_EVENT, formLegalMissing, formLegalPayload, type FormLegalState, type PublicLegal } from "@/lib/legal";
+import { EMPTY_CHECKS, TERMS_REQUIRED_EVENT, formLegalMissing, formLegalPayload, type FormLegalState, type PublicLegal } from "@/lib/legal";
 
 const nav = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
 vi.mock("@/lib/navigation", async (orig) => ({ ...(await orig<typeof import("@/lib/navigation")>()), redirectToLogin: nav.redirectToLogin }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const T = { key: "terms", version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos y condiciones (versión 1.0)." };
+const T = { key: "terms", version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los términos y condiciones y la política de privacidad." };
+// La frase lleva sus dos documentos como enlaces: el nombre accesible calculado puede dejar un espacio antes del punto.
+const TERMS_NAME = /^Acepto los\s+términos y condiciones\s+y la\s+política de privacidad\s*\.$/;
 const D = { key: "dpa", version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro que puedo actuar en nombre de Acme (versión 1.0)." };
 const legalOf = (over: Record<string, unknown> = {}) => ({
   mode: "required",
-  pending: [T, D],
+  pending: [T], // D129: sin acuerdo de tratamiento aparte
   terms: { version: "1.0", url: T.url },
   privacy: { version: "2.0", url: "https://www.cloudvalley.vc/p", label: "Lee en la Política de privacidad." },
   dpa: { version: "1.0", url: D.url },
@@ -67,22 +69,21 @@ const renderGate = () =>
       </AuthProvider>
     </MemoryRouter>,
   );
-const accept = () => screen.getByRole("button", { name: "Aceptar y continuar" });
+const accept = () => screen.getByRole("button", { name: "Continuar" });
 const checkAll = () => {
-  fireEvent.click(screen.getByRole("checkbox", { name: T.label }));
-  fireEvent.click(screen.getByRole("checkbox", { name: D.label }));
+  fireEvent.click(screen.getByRole("checkbox", { name: TERMS_NAME }));
 };
 
 describe("LegalGate", () => {
-  it("con pendientes no muestra la ruta; casillas sin marcar, leyenda AAIP y sin casilla de edad", async () => {
+  it("con pendientes no muestra la ruta; casillas sin marcar, sin leyenda ni párrafos legales y sin casilla de edad", async () => {
     renderGate();
     expect(await screen.findByRole("heading", { name: "Antes de continuar" })).toBeInTheDocument();
     expect(screen.queryByText("contenido de la ruta")).toBeNull();
     const boxes = screen.getAllByRole("checkbox");
-    expect(boxes).toHaveLength(3);
+    expect(boxes).toHaveLength(2); // términos y novedades (D129 quita el acuerdo)
     boxes.forEach((b) => expect(b).not.toBeChecked());
     expect(accept()).toBeDisabled();
-    expect(screen.getByTestId("aaip-legend")).toHaveTextContent(AAIP_LEGEND);
+    expect(document.body.textContent).not.toMatch(/AGENCIA DE ACCESO|qué datos tuyos tratamos/i);
     expect(document.body.textContent).not.toMatch(/18 años|mayor de edad/i);
   });
 
@@ -92,7 +93,7 @@ describe("LegalGate", () => {
     checkAll();
     fireEvent.click(accept());
     expect(await screen.findByText("contenido de la ruta")).toBeVisible();
-    expect(bodies[0]).toEqual({ action: "accept", accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "2.0" }, marketing: false, screen: "legal_gate", locale: "es" });
+    expect(bodies[0]).toEqual({ action: "accept", accepted: ["terms"], versions: { terms: "1.0", privacy: "2.0" }, marketing: false, screen: "legal_gate", locale: "es" });
   });
 
   it("503: error con reintento sin perder las marcas", async () => {
@@ -102,13 +103,13 @@ describe("LegalGate", () => {
     checkAll();
     fireEvent.click(accept());
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos guardar tu aceptación");
-    expect(screen.getByRole("checkbox", { name: T.label })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: TERMS_NAME })).toBeChecked();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
   });
 
   it("409 de versión: avisa, relee la sesión y desmarca", async () => {
     post = () => {
-      sessionLegal = legalOf({ pending: [{ ...T, version: "1.1", label: "Acepto la versión 1.1." }] });
+      sessionLegal = legalOf({ pending: [{ ...T, version: "1.1" }] });
       return json({ code: "terms_version_changed" }, 409);
     };
     renderGate();
@@ -116,7 +117,8 @@ describe("LegalGate", () => {
     checkAll();
     fireEvent.click(accept());
     expect(await screen.findByRole("alert")).toHaveTextContent("El texto cambió. Revisa la nueva versión.");
-    expect(screen.getByRole("checkbox", { name: "Acepto la versión 1.1." })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: TERMS_NAME })).not.toBeChecked();
+    expect(accept()).toBeDisabled();
   });
 
   it("al cargar con pendientes la ruta nunca llega a montarse; si aparecen a mitad de sesión se oculta sin desmontarla", async () => {
@@ -150,7 +152,7 @@ describe("LegalGate", () => {
     sessionLegal = legalOf({ pending: [] });
     render(ui());
     fireEvent.change(await screen.findByLabelText("borrador"), { target: { value: "texto" } });
-    sessionLegal = legalOf({ pending: [D] });
+    sessionLegal = legalOf({ pending: [T] });
     fireEvent.click(screen.getByRole("button", { name: "releer" }));
     await screen.findByRole("heading", { name: "Antes de continuar" });
     expect(screen.getByLabelText("borrador")).toHaveValue("texto");
@@ -158,35 +160,27 @@ describe("LegalGate", () => {
     expect(mounts).toHaveBeenCalledTimes(1);
   });
 
-  it("quien no acepta puede cerrar sesión y pedir la baja o una copia desde la compuerta", async () => {
+  it("D128: una cuenta sin nombre lo completa en la misma pantalla; sin nombre o sin aceptar no se envía", async () => {
+    vi.mocked(fetch).mockImplementation(async (_u, init) => {
+      if (init?.method === "POST") {
+        bodies.push(JSON.parse(String(init.body)));
+        return post();
+      }
+      return json({ email: "a@b.co", role: "user", user_id: "u1", full_name: null, legal: sessionLegal });
+    });
     renderGate();
-    await screen.findByRole("heading", { name: "Antes de continuar" });
-    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
-    expect(screen.getByTestId("legal-decline")).toHaveTextContent("Si no aceptas, cierra sesión");
-    fireEvent.click(screen.getByRole("button", { name: "Tus datos: eliminar tu cuenta o pedir una copia" }));
-    fireEvent.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
-    expect(screen.getByRole("link", { name: "Abrir correo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc\?subject=/);
+    await screen.findByRole("heading", { name: "Completa tu cuenta" });
+    const create = screen.getByRole("button", { name: "Crear mi cuenta" });
+    checkAll();
+    expect(create).toBeDisabled(); // aceptó, falta el nombre
+    fireEvent.change(screen.getByLabelText("Nombre y apellido"), { target: { value: "  Ana Pérez " } });
+    checkAll(); // desmarca
+    expect(create).toBeDisabled(); // hay nombre, falta aceptar
     expect(bodies).toHaveLength(0);
-  });
-
-  it("una cuenta sin organización puede no aceptar la invitación, suprimir su correo y salir", async () => {
-    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
-    post = () => json({ ok: true, rejected_invitations: 1, suppressed: true });
-    renderGate();
-    fireEvent.click(await screen.findByRole("button", { name: "No acepto la invitación" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "No volver a escribirme" }));
-    fireEvent.click(screen.getByRole("button", { name: "Rechazar y salir" }));
-    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/login"));
-    expect(bodies[0]).toEqual({ action: "reject", suppress: true, screen: "legal_gate" });
-  });
-
-  it("ante 409 reject_not_allowed oculta el botón y lo explica", async () => {
-    post = () => json({ code: "reject_not_allowed" }, 409);
-    renderGate();
-    fireEvent.click(await screen.findByRole("button", { name: "No acepto la invitación" }));
-    fireEvent.click(screen.getByRole("button", { name: "Rechazar y salir" }));
-    expect(await screen.findByText(/no se puede rechazar desde aquí/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "No acepto la invitación" })).toBeNull();
+    checkAll();
+    fireEvent.click(create);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ action: "accept", accepted: ["terms"], full_name: "Ana Pérez" });
   });
 
   it("401 lleva a /login", async () => {
@@ -232,7 +226,7 @@ describe("D122: 403 terms_acceptance_required", () => {
     await screen.findByText("contenido de la ruta");
     act(() => void window.dispatchEvent(new CustomEvent(TERMS_REQUIRED_EVENT)));
     expect(await screen.findByRole("heading", { name: "No pudimos cargar las condiciones" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No soy yo" })).toBeEnabled();
     sessionLegal = legalOf();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("heading", { name: "Antes de continuar" })).toBeInTheDocument();
@@ -259,7 +253,7 @@ describe("D122: 400 missing_required en un formulario", () => {
     const l: PublicLegal = { kind: "active", mode: "required", terms: { version: "1.0", label: T.label }, privacy: {}, dpa: { version: "1.0", label: "Declaro actuar por {org}." }, marketingLabel: null };
     render(<FormLegalBlock form={formOf(l, { dpa: true, rejected: true })} orgName="Acme" />);
     expect(screen.getAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
-    expect(screen.getByRole("checkbox", { name: T.label })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("checkbox", { name: TERMS_NAME })).toHaveAttribute("aria-invalid", "true");
   });
 
   it("si no se pudieron cargar las condiciones, error con reintento", () => {

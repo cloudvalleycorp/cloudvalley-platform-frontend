@@ -16,12 +16,12 @@ const renderIt = (series: Record<string, number>) =>
 describe("Dashboard: variación rotulada (F.4)", () => {
   it("dice contra qué mes compara", () => {
     renderIt({ "2026-09": 100, "2026-10": 112 });
-    expect(screen.getByText("vs. septiembre")).toBeInTheDocument();
+    expect(screen.getByText(/vs\. septiembre/)).toBeInTheDocument();
     expect(screen.getByText(/12,0%/)).toBeInTheDocument();
   });
   it("si falta el mes anterior rotula con el último dato anterior", () => {
     renderIt({ "2026-07": 100, "2026-10": 150 });
-    expect(screen.getByText("vs. julio")).toBeInTheDocument();
+    expect(screen.getByText(/vs\. julio/)).toBeInTheDocument();
   });
   it("sin dato anterior no inventa variación", () => {
     renderIt({ "2026-10": 150 });

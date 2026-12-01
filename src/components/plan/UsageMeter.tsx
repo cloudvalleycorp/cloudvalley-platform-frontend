@@ -40,13 +40,13 @@ export function UsageMeter({ label, summary, note, used, limit, notConfigured, f
   const warn = level === "near" || level === "exhausted";
 
   return (
-    <div className={cn("space-y-1.5", className)} data-level={level} {...rest}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-        <span id={labelId} className={cn("font-medium text-foreground", compact ? "text-xs" : "text-sm")}>
+    <div className={cn("space-y-2", className)} data-level={level} {...rest}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span id={labelId} className={cn("font-medium text-text", compact ? "text-xs" : "text-base")}>
           {label}
         </span>
         {status && (
-          <span className={cn("inline-flex items-center gap-1 font-medium", compact ? "text-xs" : "text-xs", warn ? "text-warning-dark" : "text-muted-foreground")}>
+          <span className={cn("inline-flex items-center gap-1 font-medium", compact ? "text-xs" : "text-xs", warn ? "text-warning" : "text-text-secondary")}>
             {warn ? <AlertTriangle size={12} aria-hidden="true" /> : <Info size={12} aria-hidden="true" />}
             {status}
           </span>
@@ -58,12 +58,12 @@ export function UsageMeter({ label, summary, note, used, limit, notConfigured, f
           max={100}
           aria-labelledby={labelId}
           aria-valuetext={valueText}
-          className={cn(compact ? "h-1.5" : "h-2")}
+          className={cn(compact ? "h-2" : "h-2")}
           indicatorClassName={warn ? "bg-warning" : undefined}
         />
       )}
-      <p className={cn("text-muted-foreground", compact ? "text-xs" : "text-sm")}>{summary}</p>
-      {note && <p className={cn("text-foreground", compact ? "text-xs" : "text-sm")}>{note}</p>}
+      <p className={cn("text-text-secondary", compact ? "text-xs" : "text-base")}>{summary}</p>
+      {note && <p className={cn("text-text", compact ? "text-xs" : "text-base")}>{note}</p>}
     </div>
   );
 }

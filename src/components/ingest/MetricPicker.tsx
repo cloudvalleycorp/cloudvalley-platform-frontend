@@ -7,7 +7,7 @@ import type { MetricDef } from "@/lib/metrics";
 import { groupMetrics, type MetricSuggestion } from "@/lib/metricSuggestions";
 
 const SELECT_CLASS =
-  "min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-btn-lg w-full rounded-btn border border-border-control bg-bg px-3 text-base focus-visible:outline-none focus-visible:shadow-focus";
 
 export const NEW_METRIC = "__new_metric__";
 
@@ -106,12 +106,12 @@ function SearchablePicker({
       value={`${m.name} ${m.category} ${m.id}`}
       disabled={calc}
       onSelect={() => pick(m.id)}
-      className="min-h-11 items-start gap-2"
+      className="min-h-btn-lg items-start gap-2"
     >
-      <Check size={16} className={cn("mt-0.5 shrink-0", value === m.id ? "opacity-100" : "opacity-0")} aria-hidden="true" />
+      <Check size={16} className={cn("mt-1 shrink-0", value === m.id ? "opacity-100" : "opacity-0")} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block break-words">{m.name}</span>
-        <span className="block text-xs text-muted-foreground">
+        <span className="block text-xs text-text-secondary">
           {calc ? "Se calcula sola, no recibe valores" : m.category}
           {m.unit ? ` · ${m.unit}` : ""}
         </span>
@@ -129,19 +129,19 @@ function SearchablePicker({
           aria-expanded={open}
           aria-label={selected ? `${label}: ${selected.name}` : label}
           disabled={disabled}
-          className={cn(SELECT_CLASS, "flex items-center justify-between gap-2 text-left", !selected && "text-muted-foreground")}
+          className={cn(SELECT_CLASS, "flex items-center justify-between gap-2 text-left", !selected && "text-text-secondary")}
         >
           <span className="min-w-0 flex-1 truncate">{selected ? selected.name : emptyLabel}</span>
           <ChevronsUpDown size={16} className="shrink-0 opacity-50" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(24rem,calc(100vw-2rem))] p-0" align="start">
+      <PopoverContent className="w-surface-sm max-w-viewport p-0" align="start">
         <Command>
           <CommandInput placeholder={`Buscar entre ${groups.suggested.length + groups.assignable.length + groups.calculated.length} métricas`} aria-label="Buscar métrica" />
-          <CommandList className="max-h-72">
+          <CommandList className="max-h-list">
             <CommandEmpty>Ninguna métrica se llama así. Prueba con otra palabra o crea una nueva.</CommandEmpty>
             <CommandGroup>
-              <CommandItem value="__none__ no cargar" onSelect={() => pick(null)} className="min-h-11">
+              <CommandItem value="__none__ no cargar" onSelect={() => pick(null)} className="min-h-btn-lg">
                 <Check size={16} className={cn("mr-2 shrink-0", value ? "opacity-0" : "opacity-100")} aria-hidden="true" />
                 {emptyLabel}
               </CommandItem>
@@ -157,7 +157,7 @@ function SearchablePicker({
                     setOpen(false);
                     create();
                   }}
-                  className="min-h-11"
+                  className="min-h-btn-lg"
                 >
                   Crear métrica nueva…
                 </CommandItem>

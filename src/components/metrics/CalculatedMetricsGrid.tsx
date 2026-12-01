@@ -186,14 +186,14 @@ export function CalculatedMetricsGrid({
       return <MissingInputsNotice names={needed.map((d) => d.name)} onLoad={onLoadInput ? () => onLoadInput(needed[0]) : undefined} />;
     }
     if (detailed.missing.includes(QUERY_NO_DATA)) return detailed.reason ?? "Sin dato en este período.";
-    return `Falta cargar: ${detailed.missing.map((k) => inputNameByKey[k] ?? k.replace(/_/g, " ")).join(", ")}`;
+    return `Falta cargar: ${detailed.missing.map((k) => inputNameByKey[k] ?? k.replace(/_/g, " ")).join(", ")}. El valor se calcula cuando estén esos datos.`;
   };
 
   if (metrics.length === 0) return null;
 
   return (
     <div>
-      <h2 className="text-sm font-medium mb-3">Métricas calculadas</h2>
+      <h2 className="text-base font-medium mb-3">Métricas calculadas</h2>
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         {resolved.map(({ metric: m, detailed, change, sparkData }) => (
           <MetricValueCard

@@ -3,11 +3,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LoadError } from "@/components/LoadError";
 
 describe("LoadError", () => {
-  it("el botón Reintentar mide al menos 44 px (min-h-11) y llama a onRetry", () => {
+  it("el botón Reintentar mide al menos 44 px (min-h-control-touch) y llama a onRetry", () => {
     const onRetry = vi.fn();
     render(<LoadError what="los reportes" onRetry={onRetry} />);
     const btn = screen.getByRole("button", { name: "Reintentar" });
-    expect(btn.className).toContain("min-h-11");
+    expect(btn.className).toContain("min-h-control-touch");
     fireEvent.click(btn);
     expect(onRetry).toHaveBeenCalled();
   });

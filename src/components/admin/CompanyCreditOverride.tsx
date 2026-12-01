@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
@@ -23,23 +23,23 @@ export function CompanyCreditOverride({ companyId, companyName }: { companyId: s
 
   return (
     <section aria-labelledby={`credit-override-${companyId}`} className="space-y-3 border-t border-border pt-4">
-      <h3 id={`credit-override-${companyId}`} className="text-sm font-medium text-foreground">Tope mensual de IA de esta startup</h3>
-      <p className="text-sm text-muted-foreground">
+      <h3 id={`credit-override-${companyId}`} className="text-base font-medium text-text">Tope mensual de IA de esta startup</h3>
+      <p className="text-base text-text-secondary">
         Por defecto vale el tope de su plan. Una excepción lo reemplaza hasta una fecha de vigencia o de revisión. Esta pantalla todavía no puede leer si ya hay una cargada.
       </p>
       {last?.kind === "set" && (
-        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           Excepción cargada: {creditsText(last.override.ai_credits_monthly)}
           {last.override.valid_until ? `, hasta el ${formatPlanDate(last.override.valid_until)}` : ""}
           {last.override.review_at ? `, a revisar el ${formatPlanDate(last.override.review_at)}` : ""}.
         </p>
       )}
       {last?.kind === "removed" && (
-        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">La excepción se quitó. Vuelve a valer el tope del plan.</p>
+        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">La excepción se quitó. Vuelve a valer el tope del plan.</p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => setDialog("set")}>Fijar excepción</Button>
-        <Button size="sm" variant="ghost" onClick={() => setDialog("remove")}>Quitar excepción</Button>
+        <Button size="sm" variant="secondary" onClick={() => setDialog("set")}>Fijar excepción</Button>
+        <Button size="sm" variant="danger" onClick={() => setDialog("remove")}>Quitar excepción</Button>
       </div>
       {dialog === "set" && (
         <SetOverrideDialog
@@ -103,11 +103,11 @@ function SetOverrideDialog({ companyId, companyName, onClose, onSaved }: { compa
       busy={busy}
     >
       <FormField label="Consultas de IA por mes" htmlFor="override-credits" helpText="Un número entero. 0 deja a la startup sin IA." error={submitted ? errors.credits : undefined}>
-        <Input id="override-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits} onChange={(e) => set({ credits: e.target.value })} className="h-11" />
+        <Input id="override-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits} onChange={(e) => set({ credits: e.target.value })} />
       </FormField>
       <FormField label="Tipo de fecha" htmlFor="override-mode">
         <Select value={form.mode} onValueChange={(v: "valid_until" | "review_at") => set({ mode: v })}>
-          <SelectTrigger id="override-mode" className="h-11"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="override-mode"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="valid_until">Vigente hasta</SelectItem>
             <SelectItem value="review_at">Fecha de revisión</SelectItem>
@@ -120,11 +120,11 @@ function SetOverrideDialog({ companyId, companyName, onClose, onSaved }: { compa
         helpText={form.mode === "valid_until" ? "Después de esa fecha vuelve a valer el tope del plan." : "Entra en la lista de revisión; la excepción sigue vigente hasta que se quite."}
         error={submitted ? errors.date : undefined}
       >
-        <Input id="override-date" type="date" min={form.mode === "valid_until" ? todayIso() : undefined} value={form.date} onChange={(e) => set({ date: e.target.value })} className="h-11" />
+        <Input id="override-date" type="date" min={form.mode === "valid_until" ? todayIso() : undefined} value={form.date} onChange={(e) => set({ date: e.target.value })} />
       </FormField>
       <ReasonField value={form.reason} onChange={(v) => set({ reason: v })} error={submitted ? errors.reason : undefined} />
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}
@@ -166,7 +166,7 @@ function RemoveOverrideDialog({ companyId, companyName, onClose, onSaved }: { co
     >
       <ReasonField value={reason} onChange={setReason} error={submitted && invalid ? `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.` : undefined} />
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}

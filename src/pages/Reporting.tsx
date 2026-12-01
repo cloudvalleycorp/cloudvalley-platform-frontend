@@ -3,6 +3,7 @@ import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useFirstUseProgress } from "@/hooks/useFirstUseProgress";
 import { useReportsList, useReportShares, reportsKey, reportSharesKey } from "@/hooks/useReportsList";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
@@ -12,12 +13,11 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { DataTableToolbar } from "@/components/DataTableToolbar";
+import { Badge, Button, Card, CardMessage, CardRow, CardRows, IconButton, SearchField, TextField } from "@/components/ds";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReadOnly } from "@/hooks/useReadOnly";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useMemberPermissions } from "@/hooks/useMemberPermissions";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { handleMembershipError } from "@/lib/membership";
@@ -29,8 +29,7 @@ import {
 import { MONTH_LABELS, toPeriodString } from "@/lib/metricPeriod";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import { Plus, FileText, Pencil, Trash2, Search } from "lucide-react";
+import { FileText, Trash2, Search } from "lucide-react";
 import InvestorReporting from "@/pages/InvestorReporting";
 
 const now = new Date();
@@ -48,17 +47,10 @@ function ReportStatusPill({ report }: { report: ReportSummary }) {
   const version = report.published_version ?? null;
   const pending = version != null && report.has_unpublished_changes === true;
   const label = version == null ? "Borrador" : pending ? "Cambios sin publicar" : `Publicado v${version}`;
-  const tone =
-    version == null
-      ? "bg-muted-foreground text-background"
-      : pending
-        ? "bg-warning text-warning-foreground"
-        : "bg-success text-success-foreground";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0", tone)}>
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+    <Badge variant={version == null ? "neutral" : pending ? "warning" : "success"} className="shrink-0">
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -111,12 +103,18 @@ function reportMeta(r: ReportSummary, shareCount: number | null): string {
 export default function Reporting() {
   const { user, loading, role, company_id, email, is_owner } = useAuth();
   const readOnly = useReadOnly();
+  // Solo para decidir qué botón ofrecer en los vacíos; la autoridad es el servidor.
+  const { permissions: memberPerms } = useMemberPermissions(company_id ?? null, role === "user" && !is_owner);
+  const canLoadValues = !readOnly.readOnly && (!!is_owner || memberPerms?.edit_values === true);
+  const canCreate = !readOnly.readOnly && !!is_owner;
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
   // Listas con TanStack Query y clave invalidable: tras una escritura del Asistente se vuelven a pedir solas.
   const reportsQuery = useReportsList(company_id ?? null);
+  // Un reporte agrupa métricas ya cargadas: sin ningún valor, el vacío manda primero a cargarlas.
+  const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
   const sharesQuery = useReportShares(company_id ?? null, !!is_owner);
   const reports = reportsQuery.reports;
   const shares = sharesQuery.shares;
@@ -269,11 +267,11 @@ export default function Reporting() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="user" onOpen={() => setReopen(true)} />
-          <div className="border border-border rounded-lg p-12 text-center text-sm text-muted-foreground bg-card">
-            No hay nada para armar hasta que te unas a una startup.
-          </div>
+          <Card className="text-center text-text-secondary">
+            Aquí verás los reportes de tu startup, que sirven para mostrarle tus métricas a un fondo. Para unirte a una startup, usa Configurar ahora, arriba.
+          </Card>
         </div>
       </AppLayout>
     );
@@ -281,14 +279,15 @@ export default function Reporting() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader
           size="compact"
           title="Reporting"
           subtitle="Arma un reporte con las métricas que quieras y compártelo con un fondo puntual."
           action={
-            is_owner && !reportsError && (
-              <Button className="rounded-lg" onClick={() => setCreateOpen(true)} {...readOnly.writeProps}>
+            // Sin reportes el vacío de abajo ya ofrece el botón: la cabecera no lo repite.
+            is_owner && !reportsError && reports.length > 0 && (
+              <Button variant="primary" onClick={() => setCreateOpen(true)} {...readOnly.writeProps}>
                 Nuevo reporte
               </Button>
             )
@@ -297,33 +296,31 @@ export default function Reporting() {
 
         {!loadingReports && !reportsError && reports.length > 0 && (
           <>
-            <DataTableToolbar
-              search={query}
-              onSearchChange={(value) => updateParams({ q: value || null })}
-              searchPlaceholder="Buscar reporte por nombre"
-              filters={
-                is_owner ? (
-                  <div role="group" aria-label="Filtrar por estado" className="inline-flex items-center gap-0.5 rounded-lg border border-border p-0.5 h-9">
-                    {ESTADO_FILTROS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={estado === opt.value}
-                        onClick={() => updateParams({ estado: opt.value === "todos" ? null : opt.value })}
-                        className={cn(
-                          "h-7 px-3 rounded-md text-xs font-medium transition-colors",
-                          estado === opt.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : undefined
-              }
-            />
+            <div className="mb-4 flex flex-wrap items-end gap-3">
+              <SearchField
+                label="Buscar reporte"
+                placeholder="Nombre del reporte"
+                value={query}
+                onChange={(e) => updateParams({ q: e.target.value || null })}
+                className="w-full sm:w-auto sm:flex-1"
+              />
+              {is_owner && (
+                <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+                  {ESTADO_FILTROS.map((opt) => (
+                    <Button
+                      key={opt.value}
+                      variant={estado === opt.value ? "secondary" : "ghost"}
+                      aria-pressed={estado === opt.value}
+                      onClick={() => updateParams({ estado: opt.value === "todos" ? null : opt.value })}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
             {filtering && (
-              <p aria-live="polite" className="text-xs text-muted-foreground -mt-2 mb-3">
+              <p aria-live="polite" className="mb-3 text-xs text-text-secondary">
                 Mostrando {visibleReports.length} de {reports.length} reportes
               </p>
             )}
@@ -331,11 +328,10 @@ export default function Reporting() {
         )}
 
         {sharesError && !reportsError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 mb-3 text-sm text-destructive-dark">
-            <span>No pudimos cargar con quién compartiste cada reporte.</span>
-            <Button variant="outline" size="sm" className="min-h-11" onClick={loadShares}>
-              Reintentar
-            </Button>
+          <div className="mb-3 text-base">
+            <CardMessage tone="error" onRetry={loadShares}>
+              No pudimos cargar con quién has compartido cada reporte.
+            </CardMessage>
           </div>
         )}
 
@@ -346,71 +342,86 @@ export default function Reporting() {
             <LoadError what="los reportes" status={reportsError.status} onRetry={loadReports} />
           )
         ) : reports.length === 0 ? (
-          <EmptyState
-            icon={FileText}
-            title="Todavía no armaste ningún reporte."
-            description="Un reporte agrupa las métricas que elijas para compartir con un fondo puntual."
-            action={is_owner ? { label: "Nuevo reporte", onClick: () => setCreateOpen(true) } : undefined}
-            secondaryAction={{ label: "Ver Growth Tracker", onClick: () => navigate("/metrics") }}
-          />
+          firstUse.loading ? (
+            <LoadingState />
+          ) : !firstUse.hasValue && !firstUse.isError ? (
+            <EmptyState
+              icon={FileText}
+              title="Todavía no hay métricas para un reporte."
+              description={`Aquí verás los reportes que muestran tus métricas a un fondo. Hace falta al menos un mes con datos. ${
+                canLoadValues
+                  ? ""
+                  : (readOnly.explanation ?? "El dueño de tu startup, o un miembro con permiso para editar valores, carga las métricas.")
+              }`.trim()}
+              action={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate("/metrics?tab=explorer") } : undefined}
+            />
+          ) : (
+            <EmptyState
+              icon={FileText}
+              title="Todavía no hay reportes."
+              description={`Aquí verás cada reporte con su período y estado. Sirven para mostrarle a un fondo las métricas que elijas. ${
+                canCreate ? "" : (readOnly.explanation ?? "Los crea el dueño de tu startup y aparecerán aquí.")
+              }`.trim()}
+              action={canCreate ? { label: "Crear reporte", onClick: () => setCreateOpen(true) } : undefined}
+            />
+          )
         ) : visibleReports.length === 0 ? (
-          <EmptyState
-            icon={Search}
-            title="Ningún reporte coincide con la búsqueda."
-            description="Prueba con otro nombre o cambia el filtro de estado."
-            action={{ label: "Limpiar búsqueda y filtros", onClick: clearFilters }}
-          />
+          // Sin borde propio la acción sale secundaria: la única primary es "Nuevo reporte" de la cabecera.
+          <Card>
+            <EmptyState
+              bordered={false}
+              icon={Search}
+              title="Ningún reporte coincide con la búsqueda."
+              description="Aquí verás los reportes que coincidan con el nombre y el estado elegidos. Quita los filtros para volver a ver todos."
+              action={{ label: "Limpiar búsqueda y filtros", onClick: clearFilters }}
+            />
+          </Card>
         ) : (
-          <div className="border border-border rounded-lg bg-card divide-y divide-border overflow-x-auto">
-            {visibleReports.map((r) => (
-              <div
-                key={r.report_id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-surface/60 transition-colors"
-              >
-                <Link
-                  to={`/reporting/${r.report_id}`}
-                  className="flex items-center gap-3 min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-medium break-words min-w-0">{r.name}</span>
-                      {is_owner && <ReportStatusPill report={r} />}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {reportMeta(r, is_owner && !sharesError ? (shareCountByReport[r.report_id] ?? 0) : null)}
+          <Card>
+            <CardRows>
+              {visibleReports.map((r) => (
+                <CardRow key={r.report_id}>
+                  <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <Link
+                      to={`/reporting/${r.report_id}`}
+                      className="block min-w-0 flex-1 rounded-btn focus-visible:outline-none focus-visible:shadow-focus"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="min-w-0 break-words text-md font-medium text-text">{r.name}</span>
+                        {is_owner && <ReportStatusPill report={r} />}
+                      </div>
+                      <div className="mt-1 text-xs text-text-secondary">
+                        {reportMeta(r, is_owner && !sharesError ? (shareCountByReport[r.report_id] ?? 0) : null)}
+                      </div>
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/reporting/${r.report_id}`);
+                        }}
+                      >
+                        {is_owner && !r.period ? "Fijar período" : is_owner ? "Editar" : "Ver"}
+                      </Button>
+                      {is_owner && (
+                        <IconButton
+                          size="sm"
+                          variant="danger"
+                          icon={<Trash2 aria-hidden="true" />}
+                          label={`Eliminar reporte ${r.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(r);
+                          }}
+                        />
+                      )}
                     </div>
                   </div>
-                </Link>
-                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="rounded-lg"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/reporting/${r.report_id}`);
-                    }}
-                  >
-                    {is_owner && !r.period ? "Fijar periodo" : is_owner ? "Editar" : "Ver"}
-                  </Button>
-                  {is_owner && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-muted-foreground hover:text-destructive-dark"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDeleteTarget(r);
-                      }}
-                      aria-label={`Eliminar reporte ${r.name}`}
-                    >
-                      <Trash2 size={12} />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                </CardRow>
+              ))}
+            </CardRows>
+          </Card>
         )}
       </div>
 
@@ -419,17 +430,26 @@ export default function Reporting() {
         onOpenChange={setCreateOpen}
         title="Nuevo reporte"
         onSubmit={createReport}
-        submitLabel={creating ? "Creando…" : "Crear"}
-        busy={creating}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" onClick={createReport} disabled={creating}>
+              {creating ? "Creando…" : "Crear reporte"}
+            </Button>
+          </>
+        }
+        footerClassName="gap-3"
       >
-        <FormField label="Nombre" htmlFor="new-report-name">
-          <Input
-            id="new-report-name"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Ej: Update mensual, Reporte de Board…"
-          />
-        </FormField>
+        <TextField
+          id="new-report-name"
+          label="Nombre"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          placeholder="Por ejemplo, Reporte mensual"
+          className="p-1"
+        />
         <FormField label="Período" helpText="El reporte muestra los datos de este mes y no cambia solo con el tiempo.">
           <PeriodSelect period={newPeriod} onChange={setNewPeriod} className="w-full" />
         </FormField>
@@ -441,7 +461,7 @@ export default function Reporting() {
         title="Eliminar reporte"
         description={
           <>
-            ¿Eliminar <span className="text-foreground font-medium">{deleteTarget?.name}</span>
+            ¿Eliminar <span className="text-text font-medium">{deleteTarget?.name}</span>
             {deleteTarget && (
               <>
                 {" "}({deleteTarget.period ? formatReportPeriodLong(deleteTarget.period) : "sin período"},{" "}

@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/AppLayout";
-import { PageHeader } from "@/components/PageHeader";
-import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
+import { PageTitle } from "@/components/PageHeader";
+import { Card } from "@/components/ds";
+import { NoMembershipScreen } from "@/components/NoMembershipScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useRoadmap } from "@/hooks/useRoadmap";
+import { useFirstUseProgress } from "@/hooks/useFirstUseProgress";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { collectDataHealthIssues } from "@/lib/dataHealthIssues";
@@ -26,14 +28,10 @@ import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
 import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
 import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
 import { OnboardingRedirect } from "@/components/dashboard/OnboardingRedirect";
-import { planContactMailto } from "@/lib/plans";
-import { EmptyState } from "@/components/EmptyState";
-import { Building2 } from "lucide-react";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
-import { CreateOwnOrganization, RegistrationClosedNote, useCanCreateOwn } from "@/components/onboarding/CreateOwnOrganization";
+import { useReadOnly } from "@/hooks/useReadOnly";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
 // de KPIs mientras está abierto.
@@ -45,7 +43,6 @@ export default function Dashboard() {
   const { role, company_id, email, full_name, loading: authLoading, user, is_owner } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const canCreateStartup = useCanCreateOwn("user") !== null;
 
   useEffect(() => {
     if (searchParams.get("message") === "email_updated") {
@@ -56,13 +53,6 @@ export default function Dashboard() {
     }
   }, [searchParams, setSearchParams]);
 
-  const [dismissed, setDismissed] = useState(false);
-  const [reopenNoMembership, setReopenNoMembership] = useState(false);
-  // "Unirme con un código" desde el Asistente o "Tu plan" (D108): reabre la pantalla sin organización en el modo código.
-  const wantsJoin = searchParams.get("unirme") === "1";
-  useEffect(() => {
-    if (wantsJoin) setReopenNoMembership(true);
-  }, [wantsJoin]);
 
   // 12 meses alcanza para KPIs + comparación de período.
   const financialRange = useMemo(() => {
@@ -81,7 +71,12 @@ export default function Dashboard() {
   const financial = useFinancialMetrics(company_id ?? null, financialRange);
   const roadmap = useRoadmap(company_id ?? null);
   useUnauthorizedRedirect(roadmap.errorStatus);
+  // Sin ningún valor cargado el inicio es solo el saludo y los primeros pasos: KPIs, tareas y alertas vuelven con datos reales.
+  const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
+  const hasData = firstUse.hasValue;
   const sources = useSheetsSources(company_id ?? null, !!is_owner);
+  // En solo lectura el servidor rechaza las escrituras: los vacíos explican la salida en vez de ofrecerlas.
+  const { explanation: writeBlocked } = useReadOnly();
 
   // KPIs elegidos por la startup, guardados en el backend. Sin selección
   // guardada se usa el default. Mientras carga no se evalúa nada, así no se
@@ -110,14 +105,25 @@ export default function Dashboard() {
 
   // list-data-health-issues — mismo endpoint que Metrics > Salud de datos.
   const [backendHealthIssues, setBackendHealthIssues] = useState<DataHealthIssue[]>([]);
+  const [healthError, setHealthError] = useState(false);
+  const [healthAttempt, setHealthAttempt] = useState(0);
   useEffect(() => {
     // Solo el dueño lee la salud de los datos: a un miembro el servidor le responde 403.
     if (!company_id || !is_owner) return;
     fetch(`${LIST_DATA_HEALTH_ISSUES_URL}?company_id=${encodeURIComponent(company_id)}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { issues: [] }))
-      .then((data) => setBackendHealthIssues(Array.isArray(data?.issues) ? data.issues : []))
-      .catch(() => setBackendHealthIssues([]));
-  }, [company_id, is_owner]);
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then((data) => {
+        setBackendHealthIssues(Array.isArray(data?.issues) ? data.issues : []);
+        setHealthError(false);
+      })
+      .catch(() => {
+        setBackendHealthIssues([]);
+        setHealthError(true);
+      });
+  }, [company_id, is_owner, healthAttempt]);
 
   const healthIssues = useMemo(
     () =>
@@ -149,79 +155,53 @@ export default function Dashboard() {
   if (!user) return <LoginRedirect />;
   if (role !== "user") return <WrongRoleScreen area="startup" />;
 
-  // role="user" sin company asignada: flujo "sin empresa" o banner persistente.
+  // role="user" sin startup: una sola pantalla (unirse con un código o con la invitación). Sin salida a medias.
   if (role === "user" && !company_id) {
-    if (!dismissed || reopenNoMembership) {
-      return (
-        <AppLayout>
-          <NoMembershipScreen
-            role="user"
-            email={email}
-            onDismiss={() => {
-              setDismissed(true);
-              setReopenNoMembership(false);
-            }}
-          />
-        </AppLayout>
-      );
-    }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
-          <NoMembershipBanner role="user" onOpen={() => setReopenNoMembership(true)} />
-          <div className="border border-border rounded-lg bg-card">
-            <EmptyState
-              bordered={false}
-              icon={Building2}
-              title="Todavía no tienes una startup en CloudValley"
-              description={
-                canCreateStartup
-                  ? "Si ya tienes un código, úsalo para unirte a una startup. Si no, puedes crear la tuya desde aquí."
-                  : "Si ya tienes un código, úsalo para unirte a una startup. El registro está cerrado por ahora: escríbenos si necesitas ayuda."
-              }
-              className="pb-4"
-            />
-            {/* Unirme a una startup existente va primero; crear una nueva, después (spec 6.4). */}
-            <div className="flex flex-wrap items-center justify-center gap-2 px-6 pb-8">
-              <Button className="min-h-11" onClick={() => setReopenNoMembership(true)}>
-                Unirme a una startup
-              </Button>
-              <CreateOwnOrganization role="user" />
-              <Button asChild variant="outline" className="min-h-11">
-                <a href={planContactMailto("Alta de startup en CloudValley")}>Hablar con el equipo</a>
-              </Button>
-            </div>
-            {!canCreateStartup && (
-              <div className="px-6 pb-8 text-center -mt-4">
-                <RegistrationClosedNote role="user" />
-              </div>
-            )}
-          </div>
-        </div>
+        <NoMembershipScreen role="user" email={email} />
       </AppLayout>
     );
   }
 
   const pageLoading = financial.loading || roadmap.loading;
+  // La tarjeta de tareas siempre se ve (sin pendientes explica qué se verá); la de alertas se oculta sin contenido y entonces la de tareas ocupa todo el ancho.
+  const tasksCard = true;
+  const alertsCard = sources.loading || financial.loadingLogs || healthError || healthIssues.length > 0;
+  const twoColumns = !!tasksCard && alertsCard;
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-6">
-        <PageHeader size="compact" title={greeting} subtitle={today} className="mb-0" />
+      <div className="page-container space-y-4">
+        {/* Encabezado en una sola línea: lo principal de la pantalla es cómo está la startup y qué hacer ahora. */}
+        <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <PageTitle>{greeting}</PageTitle>
+          <p className="text-base text-text-secondary">{today}</p>
+        </header>
 
         {company_id && <OnboardingRedirect companyId={company_id} isOwner={!!is_owner} />}
-        {company_id && <MemberWelcomeCard kind="startup" />}
-        {company_id && <CompleteSettingsCard isOwner={!!is_owner} />}
-        {company_id && <FirstUseGuide companyId={company_id} isOwner={!!is_owner} />}
 
-        {pageLoading ? (
-          <div className="space-y-6" aria-hidden="true">
+        {/* Los primeros pasos van arriba: en una cuenta nueva son lo primero que hay que hacer (ADR-0030). */}
+        {company_id && (
+          <FirstUseGuide
+            companyId={company_id}
+            isOwner={!!is_owner}
+            alwaysVisible={!firstUse.loading && !hasData}
+            writeBlocked={writeBlocked}
+          />
+        )}
+
+        {!hasData ? null : pageLoading ? (
+          <div className="space-y-4" role="status">
+            <span className="sr-only">Cargando…</span>
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="border border-border rounded-lg h-40 bg-surface/40 animate-pulse" />
+              <Card key={i} aria-hidden="true">
+                <div className="h-12 rounded-btn bg-pill-bg animate-pulse" />
+              </Card>
             ))}
           </div>
         ) : (
-          <>
+          <div className="space-y-4">
             <CompanyHealthStrip
               metrics={financial.metrics}
               selectedIds={kpisLoading ? NO_KPI_IDS : kpiIds}
@@ -230,21 +210,35 @@ export default function Dashboard() {
               monthLabel={monthLabel}
               saving={kpisSaving}
               onChangeSelected={handleChangeKpis}
+              error={kpiValues.error}
+              onRetry={kpiValues.retry}
+              writeBlocked={writeBlocked}
             />
 
-            <div className="grid lg:grid-cols-2 gap-6 items-start">
+            <div className={`grid gap-4 items-stretch ${twoColumns ? "lg:grid-cols-2" : ""}`}>
               {roadmap.error ? (
                 // Un fallo de carga no es "sin tareas".
-                roadmap.errorStatus === 401 ? null : <LoadError what="tus tareas" status={roadmap.errorStatus} onRetry={() => roadmap.retry()} />
+                roadmap.errorStatus === 401 ? null : (
+                  <Card>
+                    <LoadError what="tus tareas" status={roadmap.errorStatus} onRetry={() => roadmap.retry()} bordered={false} className="p-0" />
+                  </Card>
+                )
               ) : (
                 <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} onToggleDone={handleToggleDone} />
               )}
-              <DataReadinessSection issues={healthIssues} loading={sources.loading || financial.loadingLogs} />
+              <DataReadinessSection
+                issues={healthIssues}
+                loading={sources.loading || financial.loadingLogs}
+                error={healthError}
+                onRetry={() => setHealthAttempt((n) => n + 1)}
+              />
             </div>
-
-            {company_id && <ReportViewsSection />}
-          </>
+          </div>
         )}
+
+        {company_id && hasData && <CompleteSettingsCard isOwner={!!is_owner} />}
+        {company_id && hasData && !pageLoading && <ReportViewsSection isOwner={!!is_owner} writeBlocked={writeBlocked} />}
+        {company_id && <MemberWelcomeCard kind="startup" />}
       </div>
     </AppLayout>
   );

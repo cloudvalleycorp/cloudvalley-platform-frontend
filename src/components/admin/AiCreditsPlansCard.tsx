@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormDialog } from "@/components/FormDialog";
@@ -49,10 +49,10 @@ export function AiCreditsPlansCard() {
               return (
                 <li key={p} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">{PLAN_LABELS[p]}</p>
-                    <p className="text-sm text-muted-foreground">{creditsText(value)}</p>
+                    <p className="text-base font-medium text-text">{PLAN_LABELS[p]}</p>
+                    <p className="text-base text-text-secondary">{creditsText(value)}</p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => setEditing(p)} aria-label={`Editar el tope de IA del plan ${PLAN_LABELS[p]}`}>
+                  <Button size="sm" variant="secondary" onClick={() => setEditing(p)} aria-label={`Editar el tope de IA del plan ${PLAN_LABELS[p]}`}>
                     <Pencil size={14} aria-hidden="true" /> {value === null ? "Cargar" : "Editar"}
                   </Button>
                 </li>
@@ -61,13 +61,13 @@ export function AiCreditsPlansCard() {
           </ul>
           <div className="border-t border-border py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">Tope de consultas de IA de startups cubiertas por un fondo</p>
-              <p className="text-sm text-muted-foreground">{query.data.premium?.ai_credits_monthly_fund_covered == null ? "Sin cargar" : creditsText(query.data.premium.ai_credits_monthly_fund_covered)}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Lo usa el Premium incluido de las startups que entran por invitación de un fondo. Tiene que ser menor que el tope del plan Premium.</p>
+              <p className="text-base font-medium text-text">Tope de consultas de IA de startups cubiertas por un fondo</p>
+              <p className="text-base text-text-secondary">{query.data.premium?.ai_credits_monthly_fund_covered == null ? "Sin cargar" : creditsText(query.data.premium.ai_credits_monthly_fund_covered)}</p>
+              <p className="text-xs text-text-secondary mt-1">Lo usa el Premium incluido de las startups que entran por invitación de un fondo. Tiene que ser menor que el tope del plan Premium.</p>
             </div>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               onClick={() => setEditingCovered(true)}
               aria-label={`${query.data.premium?.ai_credits_monthly_fund_covered == null ? "Cargar" : "Editar"} el tope de consultas de IA de startups cubiertas`}
             >
@@ -75,7 +75,7 @@ export function AiCreditsPlansCard() {
             </Button>
           </div>
           {(query.data.basic?.ai_credits_monthly == null || query.data.premium?.ai_credits_monthly == null) && (
-            <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+            <p role="status" className="mt-3 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
               Hay planes sin tope cargado. Hasta que se cargue, la IA no está disponible para las startups de ese plan.
             </p>
           )}
@@ -153,13 +153,13 @@ function PlanCreditsDialog({ plan, current, covered = false, onClose, onSaved }:
       busy={busy}
     >
       <FormField label="Consultas de IA por mes" htmlFor="plan-credits" helpText="Un número entero. 0 deja al plan sin IA; vacío no es válido." error={submitted ? errors.credits : undefined}>
-        <Input id="plan-credits" type="number" inputMode="numeric" min={0} step={1} value={credits} onChange={(e) => setCredits(e.target.value)} className="h-11" />
+        <Input id="plan-credits" type="number" inputMode="numeric" min={0} step={1} value={credits} onChange={(e) => setCredits(e.target.value)} />
       </FormField>
       <FormField label="Motivo" htmlFor="plan-credits-reason" helpText={`${REASON_HELP} ${reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="plan-credits-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}

@@ -46,7 +46,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     const onOpenChange = vi.fn();
     render(<AddRoadmapTaskDialog open onOpenChange={onOpenChange} title="t" description="d" onSaved={onSaved} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
     expect(onSaved).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalled();
@@ -56,9 +56,9 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     upsert.fn = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(2));
     const first = upsert.fn.mock.calls[0][0].client_request_id as string;
     const second = upsert.fn.mock.calls[1][0].client_request_id as string;
@@ -69,12 +69,12 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   it("cada apertura del diálogo genera un client_request_id nuevo", async () => {
     const { rerender } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
     rerender(<AddRoadmapTaskDialog open={false} onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     rerender(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Otra tarea" } });
-    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(2));
     expect(upsert.fn.mock.calls[1][0].client_request_id).not.toBe(upsert.fn.mock.calls[0][0].client_request_id);
   });
@@ -82,7 +82,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   it("editar no manda client_request_id", async () => {
     render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table" }} />);
     fireEvent.change(screen.getByDisplayValue("Cap table"), { target: { value: "Cap table 2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
     expect(upsert.fn.mock.calls[0][0]).not.toHaveProperty("client_request_id");
   });
@@ -96,7 +96,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Quitar vencimiento" }));
     expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
     expect(upsert.fn.mock.calls[0][0]).toEqual({ task_id: "t1", title: "Cap table", order_index: 0, due_date: null });
   });
@@ -113,7 +113,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
       />,
     );
     fireEvent.change(screen.getByDisplayValue("Cap table"), { target: { value: "Cap table 2026" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
     expect(upsert.fn.mock.calls[0][0]).toEqual({ task_id: "t1", title: "Cap table 2026", order_index: 0 });
   });

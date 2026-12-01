@@ -4,7 +4,7 @@ import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { EmptyState } from "@/components/EmptyState";
 import { TablePagination } from "@/components/admin/TablePagination";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type MetricDef, type RawField, type InputsMap } from "@/lib/metrics";
 import { missingInputsFor } from "@/lib/metricInputs";
@@ -29,6 +29,8 @@ type Props = {
   entries?: Record<string, Record<string, number>>;
   onSelect: (m: MetricDef) => void;
   onCreateNew: () => void;
+  /** Solo quien administra la startup puede agregar métricas (lo exige el servidor). */
+  canCreate?: boolean;
 };
 
 const PAGE_SIZE = 20;
@@ -39,7 +41,7 @@ const STATUS_LABEL: Record<Status, string> = { con_dato: "Con dato", falta_carga
 // "Todas las métricas": buscar por nombre o categoría y abrir una. El estado
 // (con dato / falta cargar) es lo que importa para el founder; el tipo, el
 // origen técnico y las fuentes viven en el detalle de cada métrica (D49).
-export function MetricsManager({ metrics, categories, allMetrics, rawFields, entries = {}, onSelect, onCreateNew }: Props) {
+export function MetricsManager({ metrics, categories, allMetrics, rawFields, entries = {}, onSelect, onCreateNew, canCreate = true }: Props) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -99,10 +101,10 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
         const manual = m.metric_type === "input" && (!m.source || m.source === "manual_form");
         return (
           <span className="flex items-start gap-2 min-w-0">
-            <Icon size={14} strokeWidth={1.5} className="text-muted-foreground shrink-0 mt-0.5" />
+            <Icon size={14} strokeWidth={1.5} className="text-text-secondary shrink-0 mt-1" />
             <span className="min-w-0">
               <span className="block truncate">{m.name}</span>
-              {manual && <span className="block text-xs text-muted-foreground">Se carga a mano</span>}
+              {manual && <span className="block text-xs text-text-secondary">Se carga a mano</span>}
             </span>
           </span>
         );
@@ -112,12 +114,12 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
       header: "Estado",
       cell: (m) => {
         const s = classified.status.get(m.id);
-        if (!s) return <span className="text-muted-foreground">Sin datos</span>;
-        return <span className={cn(s === "falta_cargar" ? "text-foreground font-medium" : "text-muted-foreground")}>{STATUS_LABEL[s]}</span>;
+        if (!s) return <span className="text-text-secondary">Sin datos</span>;
+        return <span className={cn(s === "falta_cargar" ? "text-text font-medium" : "text-text-secondary")}>{STATUS_LABEL[s]}</span>;
       },
     },
-    { header: "Categoría", cell: (m) => <span className="text-muted-foreground">{categoryLabel(m.category)}</span> },
-    { header: "Unidad", cell: (m) => <span className="text-muted-foreground">{m.unit || "Sin dato"}</span> },
+    { header: "Categoría", cell: (m) => <span className="text-text-secondary">{categoryLabel(m.category)}</span> },
+    { header: "Unidad", cell: (m) => <span className="text-text-secondary">{m.unit || "Sin dato"}</span> },
   ];
 
   // Tarjetas para pantallas chicas: nombre y estado, objetivo de 44 px.
@@ -130,13 +132,13 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
             <button
               type="button"
               onClick={() => onSelect(m)}
-              className="flex w-full min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full min-h-btn-md hit-target items-center justify-between gap-3 rounded-btn border border-border bg-surface-card px-4 py-3 text-left hover:bg-surface-sidebar focus-visible:outline-none focus-visible:shadow-focus"
             >
               <span className="min-w-0">
-                <span className="block text-sm font-medium truncate">{m.name}</span>
-                <span className="block text-xs text-muted-foreground">{categoryLabel(m.category)}</span>
+                <span className="block text-base font-medium truncate">{m.name}</span>
+                <span className="block text-xs text-text-secondary">{categoryLabel(m.category)}</span>
               </span>
-              <span className={cn("shrink-0 text-xs", s === "falta_cargar" ? "text-foreground font-medium" : "text-muted-foreground")}>
+              <span className={cn("shrink-0 text-xs", s === "falta_cargar" ? "text-text font-medium" : "text-text-secondary")}>
                 {s ? STATUS_LABEL[s] : "Sin datos"}
               </span>
             </button>
@@ -148,9 +150,30 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
 
   const emptyState =
     metrics.length === 0 ? (
-      <EmptyState bordered={false} title="Todavía no hay métricas." />
+      <EmptyState
+        bordered={false}
+        title="Aquí verás todas tus métricas"
+        description={
+          canCreate
+            ? "Desde aquí sabes cuáles tienen dato y cuáles faltan. Todavía no hay ninguna."
+            : "Desde aquí se sabe cuáles tienen dato y cuáles faltan. Aparecen cuando quien administra tu startup agregue una."
+        }
+        action={canCreate ? { label: "Agregar métrica", onClick: onCreateNew } : undefined}
+      />
     ) : (
-      <EmptyState bordered={false} icon={SearchIcon} title="Ninguna métrica coincide con la búsqueda o la categoría." />
+      <EmptyState
+        bordered={false}
+        icon={SearchIcon}
+        title="Ninguna métrica coincide con la búsqueda o la categoría."
+        description="Tus métricas siguen ahí. Quita los filtros para verlas."
+        action={{
+          label: "Limpiar filtros",
+          onClick: () => {
+            setSearch("");
+            setCategoryFilter("all");
+          },
+        }}
+      />
     );
 
   return (
@@ -161,7 +184,7 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
         searchPlaceholder="Buscar métrica…"
         filters={
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-11 sm:h-9 w-full sm:w-44" aria-label="Categoría">
+            <SelectTrigger className="control-h w-full sm:w-field-md" aria-label="Categoría">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -175,9 +198,11 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
           </Select>
         }
         actions={
-          <Button onClick={onCreateNew} className="min-h-11 sm:min-h-0">
-            <Plus size={14} className="mr-1.5" /> Agregar métrica
-          </Button>
+          canCreate && metrics.length > 0 ? (
+            <Button variant="secondary" onClick={onCreateNew}>
+              <Plus size={14} /> Agregar métrica
+            </Button>
+          ) : undefined
         }
       />
 
@@ -201,15 +226,15 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
                 type="button"
                 onClick={() => setShowNoData((v) => !v)}
                 aria-expanded={showNoData}
-                className="flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                className="flex min-h-btn-md hit-target items-center gap-2 text-base text-text-secondary hover:text-text focus-visible:outline-none focus-visible:shadow-focus rounded-btn"
               >
                 {showNoData ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
                 Sin datos ({noDataRows.length})
               </button>
               {showNoData && (
                 <div className="mt-2">
-                  <p className="text-xs text-muted-foreground mb-2">
-                    No tienen una fuente conectada ni datos cargados detrás, así que no hay con qué calcularlas.
+                  <p className="text-xs text-text-secondary mb-2">
+                    Todavía no tienen datos para calcularse. Su valor aparece cuando se carguen los datos que usan.
                   </p>
                   {cards(noDataRows, "Métricas sin datos")}
                   <div className="hidden sm:block">

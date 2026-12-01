@@ -180,10 +180,10 @@ describe("AnnualGrid: un solo formato y valores arrastrados", () => {
     expect(within(row).getAllByRole("status", { name: "Calculando" }).length).toBe(12);
   });
 
-  it("las flechas de año son objetivos de 44 px", () => {
+  it("las flechas de año son objetivos táctiles", () => {
     renderGrid();
-    expect(screen.getByRole("button", { name: "Año anterior" })).toHaveClass("h-11", "w-11");
-    expect(screen.getByRole("button", { name: "Año siguiente" })).toHaveClass("h-11", "w-11");
+    expect(screen.getByRole("button", { name: "Año anterior" })).toHaveClass("hit-target");
+    expect(screen.getByRole("button", { name: "Año siguiente" })).toHaveClass("hit-target");
   });
 });
 
@@ -208,7 +208,7 @@ describe("AnnualGrid: moneda por valor", () => {
     renderGrid(false, { valuesByCurrency: { "2026-03": { cac: { USD: 100, ARS: 90000 } } } });
     const march = cells(cacRow())[2];
     expect(march.startsWith("USD 100 / ARS 90.000")).toBe(true);
-    expect(within(cacRow()).getByText(/Corregilos desde la vista mensual/)).toHaveClass("sr-only");
+    expect(within(cacRow()).getByText(/Corrígelos desde la vista mensual/)).toHaveClass("sr-only");
     expect(within(cacRow()).queryByRole("button", { name: /USD 100/ })).toBeNull();
   });
 
@@ -248,13 +248,13 @@ describe("AnnualGrid: moneda por valor", () => {
 });
 
 describe("AnnualGrid: error al calcular", () => {
-  it("muestra una línea con Reintentar de 44 px que vuelve a pedir las métricas", () => {
+  it("muestra una línea con Reintentar de área táctil que vuelve a pedir las métricas", () => {
     evalState.error = true;
     evalState.retry.mockClear();
     renderGrid();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos calcular las métricas.");
     const btn = screen.getByRole("button", { name: "Reintentar" });
-    expect(btn).toHaveClass("min-h-11");
+    expect(btn).toHaveClass("hit-target");
     fireEvent.click(btn);
     expect(evalState.retry).toHaveBeenCalledTimes(1);
     evalState.error = false;
@@ -267,7 +267,7 @@ describe("AnnualGrid: error al calcular", () => {
 
   it("la región con scroll deja espacio para la columna fija al enfocar con teclado", () => {
     renderGrid();
-    expect(screen.getByRole("region", { name: /tabla anual/i })).toHaveClass("scroll-pl-[180px]");
+    expect(screen.getByRole("region", { name: /tabla anual/i })).toHaveClass("scroll-pl-field-lg");
   });
 });
 

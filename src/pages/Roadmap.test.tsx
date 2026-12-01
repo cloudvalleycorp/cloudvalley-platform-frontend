@@ -15,6 +15,8 @@ vi.mock("@/components/roadmap/AddRoadmapTaskDialog", () => ({ AddRoadmapTaskDial
 vi.mock("@/components/roadmap/RoadmapTaskDetailSheet", () => ({ RoadmapTaskDetailSheet: ({ task }: { task: { title: string } | null }) => (task ? <p>detalle: {task.title}</p> : null) }));
 vi.mock("@/components/dataRoom/FolderPickerDialog", () => ({ FolderPickerDialog: () => null }));
 const roadmap = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+const readOnly = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+vi.mock("@/hooks/useReadOnly", () => ({ useReadOnly: () => readOnly.v }));
 vi.mock("@/hooks/useRoadmap", () => ({ useRoadmap: () => roadmap.v }));
 
 function LoginProbe() {
@@ -33,6 +35,7 @@ const renderPage = (url = "/roadmap") =>
   );
 
 beforeEach(() => {
+  readOnly.v = { readOnly: false, reason: null, explanation: null, writeProps: {} };
   roadmap.v = { tasks: [], loading: false, error: false, errorStatus: null, retry: vi.fn(), toggleStatus: vi.fn(), reload: vi.fn() };
 });
 
@@ -41,7 +44,7 @@ describe("Roadmap: errores de carga", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tu roadmap");
-    expect(screen.queryByText("Todavía no te pidieron tareas.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Todavía no te han pedido tareas.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(roadmap.v.retry).toHaveBeenCalledTimes(1);
   });
@@ -66,9 +69,36 @@ describe("Roadmap: errores de carga", () => {
 
   it("sin errores y sin tareas sigue el estado vacío", () => {
     renderPage();
-    expect(screen.getByText("Todavía no te pidieron tareas.")).toBeInTheDocument();
-    expect(screen.getByText(/Cuando un fondo te pida una, la vas a ver aquí/)).toBeInTheDocument();
+    expect(screen.getByText("Todavía no te han pedido tareas.")).toBeInTheDocument();
+    expect(screen.getByText(/Aquí verás las tareas que te pida un fondo/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Agregar tarea propia" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("en solo lectura el vacío no ofrece el botón y dice cómo destrabarlo", () => {
+    readOnly.v = { readOnly: true, reason: null, explanation: "Tu startup está en solo lectura.", writeProps: { disabled: true } };
+    renderPage();
+    expect(screen.getByText(/Tu startup está en solo lectura/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agregar tarea propia" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Roadmap: grupo sin pendientes (ADR-0024)", () => {
+  const doneMine = { startup_task_id: "m9", task_id: "m9", title: "Lista", status: "done", pillar_id: null, scope: "startup", requested_by_user_id: "u1", document_id: null, criticality: "optional", is_overdue: false, due_date: null, created_at: null };
+
+  it("'Mis tareas' sin pendientes ofrece agregar y no muestra un conteo en cero", () => {
+    roadmap.v = { ...roadmap.v, tasks: [doneMine] };
+    renderPage();
+    expect(screen.getByText(/Hoy no tienes tareas propias pendientes/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Agregar tarea propia" })).toHaveLength(2);
+    expect(screen.queryByText(/0 pendientes/)).not.toBeInTheDocument();
+  });
+
+  it("un fondo sin pendientes no ofrece botón en el grupo", () => {
+    roadmap.v = { ...roadmap.v, tasks: [{ ...doneMine, scope: "fund", fund_id: "fA", fund_name: "Alfa" }] };
+    renderPage();
+    expect(screen.getByText(/Solo el fondo puede sumarla/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Agregar tarea propia" })).toHaveLength(1);
   });
 });
 
@@ -117,9 +147,9 @@ describe("Roadmap: grupos por fondo (D83, D84)", () => {
   it("la startup no ve lápiz ni tacho en tareas del fondo, y sí en las propias", () => {
     renderPage();
     expect(screen.queryByRole("button", { name: "Editar Cap table" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancelar tarea Cap table" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar tarea Cap table" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar Mi nota" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cancelar tarea Mi nota" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar tarea Mi nota" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Editar Catalogo" })).not.toBeInTheDocument();
   });
 

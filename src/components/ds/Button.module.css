@@ -1,0 +1,103 @@
+/* Button e IconButton (components.md). Solo tokens. data-force="hover|focus" fuerza el estado para el catálogo. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
+  border: 1px solid transparent;
+  border-radius: var(--btn-radius);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.button svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.button.sm {
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-sm);
+  font-size: var(--text-sm);
+}
+
+.button.lg {
+  height: var(--btn-h-lg);
+  padding: 0 var(--btn-px-lg);
+}
+
+.button.square {
+  width: var(--btn-h-md);
+  padding: 0;
+}
+
+.button.square.sm {
+  width: var(--btn-h-sm);
+}
+
+.button.primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.button.secondary {
+  background: var(--btn-secondary-bg);
+  color: var(--btn-secondary-text);
+  border-color: var(--btn-secondary-border);
+}
+
+.button.ghost {
+  background: transparent;
+  color: var(--btn-ghost-text);
+}
+
+.button.danger {
+  background: var(--surface-card);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.button.dangerSolid {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.button.primary:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]) {
+  background: var(--btn-primary-hover);
+}
+
+.button.secondary:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]),
+.button.ghost:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]) {
+  background: var(--btn-ghost-hover-bg);
+}
+
+.button.danger:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]) {
+  background: var(--danger-subtle);
+}
+
+.button.dangerSolid:where(:hover, [data-force="hover"]):not(:disabled, [aria-disabled="true"]) {
+  background: var(--danger-hover);
+}
+
+.button:focus-visible,
+.button[data-force="focus"] {
+  box-shadow: var(--focus-ring);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}

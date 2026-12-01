@@ -29,7 +29,7 @@ describe("Dashboard: reportes enviados y vistos por fondo (D96 F.3)", () => {
     renderIt();
     expect(await screen.findByText("Sin abrir")).toBeInTheDocument();
     expect(screen.getByText(/Visto el 12 de octubre de 2026 \(3 aperturas\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Siempre al día · Enviado el 10 de octubre de 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Con datos actualizados · Enviado el 10 de octubre de 2026/)).toBeInTheDocument();
     expect(screen.getByText(/Como lo enviaste/)).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Board octubre" })[0]).toHaveAttribute("href", "/reporting/r1");
   });

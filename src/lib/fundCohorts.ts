@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { HttpError, retryUnlessClientError } from "@/lib/loadError";
-import { UPDATE_CONNECTION_URL } from "@/lib/connections";
 import { MANAGE_FUND_INVITATIONS_URL, postJson, send } from "@/lib/fundInvitations";
 
 // Cohortes del fondo: lista controlada por el fondo y asignación a cada conexión.
 // Contrato real: `manage-fund-invitations` (create_cohort, rename_cohort, archive_cohort, unarchive_cohort, delete_cohort, set_connection_cohort,
-// GET entity=cohorts), `list-connections` (fund_cohort, my_cohort, cohort_options) y `update-connection` (set_my_cohort).
+// GET entity=cohorts), y `list-connections` (fund_cohort, my_cohort). La startup solo lee su batch: el servidor rechaza `set_my_cohort` (403 fund_managed).
 // El nombre de una cohorte es texto de un tercero (el fondo): se muestra siempre como texto de React, nunca como HTML.
 
 export const MAX_COHORTS = 50;
@@ -29,9 +28,6 @@ export const deleteFundCohort = (id: string) => postJson<{ id: string; deleted: 
 /** `cohortId = null` quita la cohorte de la conexión. */
 export const setConnectionCohort = (companyId: string, cohortId: string | null) =>
   postJson<{ company_id: string; cohort_id: string | null }>(MANAGE_FUND_INVITATIONS_URL, { action: "set_connection_cohort", company_id: companyId, cohort_id: cohortId });
-/** Lo usa la startup (solo el dueño): elige entre las cohortes activas del fondo con el que está conectada. */
-export const setMyCohort = (fundId: string, cohortId: string | null) =>
-  postJson<{ fund_id: string; cohort_id: string | null }>(UPDATE_CONNECTION_URL, { action: "set_my_cohort", fund_id: fundId, cohort_id: cohortId });
 
 export const FUND_COHORTS_KEY = ["fund-cohorts"] as const;
 
@@ -55,7 +51,7 @@ export const activeCohorts = (cohorts: FundCohort[] | undefined) => (cohorts ?? 
 /** Validación local del nombre (el servidor decide): hasta 40 caracteres, sin saltos de línea ni caracteres de control. */
 export function cohortNameError(raw: string): string | null {
   const name = raw.split(/\s+/).filter(Boolean).join(" ");
-  if (!name) return "Escribe un nombre para la cohorte.";
+  if (!name) return "Escribe un nombre para el batch.";
   if (name.length > COHORT_NAME_MAX) return `El nombre puede tener hasta ${COHORT_NAME_MAX} caracteres.`;
   // eslint-disable-next-line no-control-regex
   if (/[\x00-\x1f\x7f]/.test(raw.trim())) return "El nombre no puede tener saltos de línea ni caracteres de control.";
@@ -69,4 +65,4 @@ export function matchesCohortFilter(cohort: { id: string } | null | undefined, f
   return cohort?.id === filter;
 }
 
-export const CHANGED_BY_STARTUP_LABEL = "Cambiada por la startup";
+export const CHANGED_BY_STARTUP_LABEL = "Cambiado por la startup";

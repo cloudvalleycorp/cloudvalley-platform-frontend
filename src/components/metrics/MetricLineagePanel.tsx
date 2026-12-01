@@ -126,31 +126,31 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
   if (metric.metric_type === "input") {
     return (
       <div>
-        <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Origen</h4>
-        <p className="text-sm text-muted-foreground">Valor ingresado manualmente.</p>
+        <h4 className="text-xs text-text-secondary mb-2">Origen</h4>
+        <p className="text-base text-text-secondary">Valor ingresado manualmente.</p>
       </div>
     );
   }
 
   return (
     <div>
-      <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
+      <h4 className="text-xs text-text-secondary mb-2 flex items-center gap-2">
         <Link2 size={12} strokeWidth={1.5} /> Origen
       </h4>
       {backendLineage && backendLineage.length > 0 ? (
-        <ul className="space-y-1.5 text-sm">
+        <ul className="space-y-2 text-base">
           {backendLineage.map((node, i) => (
-            <li key={i} className="text-muted-foreground">
+            <li key={i} className="text-text-secondary">
               {node.sheet_name ?? node.workbook_id ?? node.source_id ?? "Fuente"}: {node.formula}
             </li>
           ))}
         </ul>
       ) : clientSources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-text-secondary">
           Esta métrica se calcula con los valores que cargas en las métricas de su fórmula.
         </p>
       ) : clientSources.length === 1 ? (
-        <p className="text-sm">
+        <p className="text-base">
           Este cálculo viene de{" "}
           <a href={sourceSettingsPath("sheet", clientSources[0].connectionId) ?? undefined} className="underline underline-offset-2">
             {clientSources[0].connectionLabel}
@@ -158,7 +158,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
           .
         </p>
       ) : (
-        <div className="text-sm">
+        <div className="text-base">
           <p className="mb-1">Este cálculo combina datos de {clientSources.length} fuentes:</p>
           <ul className="space-y-1">
             {clientSources.map((s, i) => (
@@ -174,8 +174,8 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
 
       {leaves.length >= 2 && (
         <div className="mt-3 pt-3 border-t border-border">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <p className="text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <p className="text-xs text-text-secondary">
               Desglose de {MONTH_LABELS[now.getMonth()]} {now.getFullYear()}
             </p>
             {totalValue != null && (
@@ -183,22 +183,22 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
             )}
           </div>
           {loadingBreakdown ? (
-            <p className="text-xs text-muted-foreground">Calculando el aporte de cada fuente…</p>
+            <p className="text-xs text-text-secondary">Calculando el aporte de cada fuente…</p>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {(leafResults ?? []).map((r, i) => (
                 <li key={i} className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs truncate">{r.leaf.kind === "aggregation" ? r.leaf.connectionLabel : r.leaf.metricName}</p>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-xs text-text-secondary truncate">
                       {r.leaf.kind === "aggregation" ? (
-                        <QuerySummary query={r.leaf.node} rawFields={rawFields} className="text-xs text-muted-foreground" />
+                        <QuerySummary query={r.leaf.node} rawFields={rawFields} className="text-xs text-text-secondary" />
                       ) : (
                         "Valor ingresado manualmente"
                       )}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
+                  <span className="shrink-0 text-xs tabular-nums tabular-nums text-text-secondary">
                     {r.computable ? formatMetricValue(r.value, metric.unit) : "no desglosable"}
                   </span>
                 </li>

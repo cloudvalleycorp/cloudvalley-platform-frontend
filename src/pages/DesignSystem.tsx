@@ -1,0 +1,519 @@
+// Catálogo interno del sistema de diseño (/design-system). Solo existe en desarrollo: App.tsx lo registra con
+// import.meta.env.DEV y el build de producción no lo incluye. Los datos son de ejemplo.
+import { useState, type ReactNode } from "react";
+import { useTheme } from "next-themes";
+import { ArrowUp, BarChart3, Download, FileText, FolderOpen, LayoutGrid, Map, Pencil, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  ActionLink,
+  Badge,
+  Button,
+  Card,
+  CardMessage,
+  CardRow,
+  CardRows,
+  Checkbox,
+  IconButton,
+  InteractiveCard,
+  NavItem,
+  NavList,
+  ProgressBar,
+  ProgressGroup,
+  SearchField,
+  SelectField,
+  StatTile,
+  Switch,
+  TaskList,
+  TaskListEmpty,
+  TaskRow,
+  TextAreaField,
+  TextField,
+  type ButtonVariant,
+} from "@/components/ds";
+import styles from "./DesignSystem.module.css";
+
+const COLOR_TOKENS = [
+  "bg", "surface-sidebar", "surface-card", "border", "border-strong", "text", "text-secondary", "text-muted",
+  "accent", "accent-subtle", "accent-text", "btn-primary-bg", "btn-primary-hover", "progress-fill", "progress-track",
+  "pill-bg", "danger", "danger-subtle", "success", "success-subtle", "warning", "warning-subtle",
+];
+
+const BUTTON_VARIANTS: { variant: ButtonVariant; label: string }[] = [
+  { variant: "primary", label: "Guardar" },
+  { variant: "secondary", label: "Exportar" },
+  { variant: "ghost", label: "Cancelar" },
+  { variant: "danger", label: "Eliminar" },
+  { variant: "danger-solid", label: "Sí, eliminar" },
+];
+
+const STATES = ["Reposo", "Hover", "Foco", "Deshabilitado", "Cargando"] as const;
+
+function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={styles.section} aria-labelledby={`ds-${title}`}>
+      <h2 id={`ds-${title}`} className={styles.sectionTitle}>
+        {title}
+      </h2>
+      {note ? <p className={styles.note}>{note}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+function Labeled({ caption, children }: { caption: string; children: ReactNode }) {
+  return (
+    <div className={styles.labeled}>
+      <span className={styles.caption}>{caption}</span>
+      {children}
+    </div>
+  );
+}
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <div className={styles.toggle} role="group" aria-label="Tema">
+      {(["light", "dark"] as const).map((t) => (
+        <Button key={t} variant={resolvedTheme === t ? "secondary" : "ghost"} aria-pressed={resolvedTheme === t} onClick={() => setTheme(t)}>
+          {t === "light" ? "Claro" : "Oscuro"}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function stateProps(state: (typeof STATES)[number]) {
+  if (state === "Hover") return { "data-force": "hover" };
+  if (state === "Foco") return { "data-force": "focus" };
+  if (state === "Deshabilitado") return { disabled: true };
+  if (state === "Cargando") return { loading: true };
+  return {};
+}
+
+export default function DesignSystem() {
+  const [tasks, setTasks] = useState({ a: false, b: true });
+  const [checked, setChecked] = useState(true);
+  const [on, setOn] = useState(true);
+
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>Sistema de diseño</h1>
+          <p className={styles.lead}>Página interna, solo en desarrollo. Componentes base de components.md con sus estados. Datos de ejemplo.</p>
+        </div>
+        <ThemeToggle />
+      </header>
+
+      <Section title="Tipografía" note="Inter para la interfaz (400, 500 y 600 solo en títulos de sección). Instrument Serif solo en peso 400.">
+        <div className={styles.typeSample}>
+          <span className={styles.w400}>Inter 400: Readiness score</span>
+          <span className={styles.w500}>Inter 500: Readiness score</span>
+          <span className={styles.w600}>Inter 600: Título de sección</span>
+        </div>
+        <div className={styles.typeSample}>
+          <span className={cn(styles.display, styles.dsm)}>Título 32</span>
+          <span className={cn(styles.display, styles.dmd, styles.upright)}>$48.2k</span>
+          <span className={cn(styles.display, styles.dlg)}>72</span>
+        </div>
+        <h3 className={styles.subTitle}>Cifras</h3>
+        <p className={styles.note}>
+          Cursiva solo en la cifra protagonista de la pantalla (héroe, 72 px) y en el título de página. Las cifras de comparación de las tarjetas (40 px) van rectas. Siempre peso 400 y números tabulares.
+        </p>
+        <div className={styles.grid}>
+          <Labeled caption="Héroe: cursiva">
+            <StatTile variant="hero" label="Readiness score" value="72" suffix="/100" delta={{ text: "8 pts", trend: "up" }} />
+          </Labeled>
+          <Labeled caption="Tarjeta de comparación: recta">
+            <StatTile label="Revenue" value="$48.2k" delta={{ text: "+12% vs. sep.", trend: "up" }} />
+          </Labeled>
+        </div>
+      </Section>
+
+      <Section title="Color" note="Tokens semánticos de src/styles/tokens.css. Cambian solos con el tema.">
+        <div className={styles.swatches}>
+          {COLOR_TOKENS.map((t) => (
+            <div key={t} className={styles.swatch}>
+              <span className={styles.chip} style={{ background: `var(--${t})` }} />
+              <code>--{t}</code>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Button" note="Muestra de variantes: es la única vista con más de una primary. Hover y foco están forzados.">
+        <div className={styles.row}>
+          {BUTTON_VARIANTS.map(({ variant, label }) => (
+            <Button key={variant} variant={variant}>
+              {label}
+            </Button>
+          ))}
+        </div>
+        <h3 className={styles.subTitle}>Tamaños</h3>
+        <div className={styles.row}>
+          <Button size="sm" icon={<Plus aria-hidden="true" />}>Chico 32</Button>
+          <Button size="md" icon={<Plus aria-hidden="true" />}>Mediano 36</Button>
+          <Button size="lg" icon={<Plus aria-hidden="true" />}>Grande 40</Button>
+        </div>
+        <h3 className={styles.subTitle}>Estados</h3>
+        <div className={styles.states}>
+          <table className={styles.statesTable}>
+            <thead>
+              <tr>
+                <th scope="col">Variante</th>
+                {STATES.map((s) => (
+                  <th key={s} scope="col">
+                    {s}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {BUTTON_VARIANTS.map(({ variant, label }) => (
+                <tr key={variant}>
+                  <th scope="row">{variant}</th>
+                  {STATES.map((s) => (
+                    <td key={s}>
+                      <Button variant={variant} {...stateProps(s)}>
+                        {label}
+                      </Button>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="IconButton" note="Solo ícono, 32 o 36 px de alto visual y 44 px de área táctil. Siempre con nombre accesible.">
+        <div className={styles.states}>
+          <table className={styles.statesTable}>
+            <thead>
+              <tr>
+                <th scope="col">Variante</th>
+                {STATES.map((s) => (
+                  <th key={s} scope="col">
+                    {s}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(["secondary", "ghost", "danger"] as const).map((variant) => (
+                <tr key={variant}>
+                  <th scope="row">{variant}</th>
+                  {STATES.map((s) => (
+                    <td key={s}>
+                      <div className={styles.row}>
+                        <IconButton size="sm" variant={variant} label="Editar" icon={<Pencil aria-hidden="true" />} {...stateProps(s)} />
+                        <IconButton variant={variant} label="Descargar" icon={<Download aria-hidden="true" />} {...stateProps(s)} />
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Link de acción" note="Fuera de un párrafo. Hover y foco como Button ghost; la página actual subraya en el acento.">
+        <div className={styles.row}>
+          <Labeled caption="Reposo">
+            <ActionLink href="#ds-link">Ver todas las tareas</ActionLink>
+          </Labeled>
+          <Labeled caption="Hover">
+            <ActionLink href="#ds-link" data-force="hover">
+              Ver todas las tareas
+            </ActionLink>
+          </Labeled>
+          <Labeled caption="Foco">
+            <ActionLink href="#ds-link" data-force="focus">
+              Ver todas las tareas
+            </ActionLink>
+          </Labeled>
+          <Labeled caption="Actual">
+            <ActionLink href="#ds-link" current>
+              Ver todas las tareas
+            </ActionLink>
+          </Labeled>
+          <Labeled caption="Deshabilitado">
+            <ActionLink href="#ds-link" disabled>
+              Ver todas las tareas
+            </ActionLink>
+          </Labeled>
+        </div>
+      </Section>
+
+      <Section title="Card">
+        <div className={styles.grid}>
+          <Labeled caption="Estática">
+            <Card titleAs="h3" title="Readiness score">
+              <p className={styles.note}>Contenido de la tarjeta.</p>
+            </Card>
+          </Labeled>
+          <Labeled caption="Lista">
+            <Card titleAs="h3" title="Últimos documentos">
+              <CardRows>
+                <CardRow>Cap table actualizada</CardRow>
+                <CardRow>Estados financieros 2025</CardRow>
+                <CardRow>Pitch deck</CardRow>
+              </CardRows>
+            </Card>
+          </Labeled>
+          <Labeled caption="Error con reintento">
+            <Card titleAs="h3" title="Revenue">
+              <CardMessage tone="error" onRetry={() => undefined}>
+                No pudimos cargar esta métrica.
+              </CardMessage>
+            </Card>
+          </Labeled>
+          <Labeled caption="Vacío">
+            <Card titleAs="h3" title="Últimos documentos">
+              <CardMessage tone="empty">Todavía no subiste documentos.</CardMessage>
+            </Card>
+          </Labeled>
+        </div>
+        <h3 className={styles.subTitle}>Interactiva</h3>
+        <div className={styles.grid}>
+          {(["Reposo", "Hover", "Foco", "Deshabilitado"] as const).map((s) => (
+            <Labeled key={s} caption={s}>
+              <InteractiveCard
+                title="Data room"
+                disabled={s === "Deshabilitado"}
+                data-force={s === "Hover" ? "hover" : s === "Foco" ? "focus" : undefined}
+              >
+                <span className={styles.note}>Abre el detalle</span>
+              </InteractiveCard>
+            </Labeled>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Badge" note="No es interactivo. success, warning y danger llevan siempre ícono y texto.">
+        <div className={styles.row}>
+          <Badge>Cap table</Badge>
+          <Badge variant="context">Bilbao2 · Batch 3 · 2025</Badge>
+          <Badge variant="success">Al día</Badge>
+          <Badge variant="warning">Vence pronto</Badge>
+          <Badge variant="danger">Vencido</Badge>
+        </div>
+      </Section>
+
+      <Section title="NavItem" note="Sobre la superficie de la barra lateral. Activo con fondo y borde, ícono en el acento.">
+        <nav className={styles.sidebar} aria-label="Ejemplo de navegación">
+          <NavList>
+            <li>
+              <NavItem href="#ds-nav" icon={<LayoutGrid aria-hidden="true" />} active>
+                Dashboard (activo)
+              </NavItem>
+            </li>
+            <li>
+              <NavItem href="#ds-nav" icon={<Map aria-hidden="true" />}>
+                Roadmap (reposo)
+              </NavItem>
+            </li>
+            <li>
+              <NavItem href="#ds-nav" icon={<BarChart3 aria-hidden="true" />} data-force="hover">
+                Métricas (hover)
+              </NavItem>
+            </li>
+            <li>
+              <NavItem href="#ds-nav" icon={<FileText aria-hidden="true" />} data-force="focus">
+                Reporting (foco)
+              </NavItem>
+            </li>
+            <li>
+              <NavItem href="#ds-nav" icon={<FolderOpen aria-hidden="true" />} disabled>
+                Data room (deshabilitado)
+              </NavItem>
+            </li>
+          </NavList>
+        </nav>
+      </Section>
+
+      <Section title="StatTile" note="Sin dato se escribe, nunca es 0. El delta es neutro: flecha o signo y texto, sin color según el signo.">
+        <div className={styles.grid}>
+          <Labeled caption="En tarjeta, con mejora">
+            <StatTile label="Revenue" value="$48.2k" delta={{ text: "+12% vs. sep.", trend: "up" }} />
+          </Labeled>
+          <Labeled caption="En tarjeta, con caída">
+            <StatTile label="Runway" value="14 meses" delta={{ text: "-2 meses", trend: "down" }} />
+          </Labeled>
+          <Labeled caption="Con contexto">
+            <StatTile label="LTV / CAC" value="3.4x" context="Calculada" />
+          </Labeled>
+          <Labeled caption="Sin dato">
+            <StatTile label="Burn mensual" value={null} />
+          </Labeled>
+          <Labeled caption="Cargando">
+            <StatTile label="Revenue" value={null} state="loading" />
+          </Labeled>
+          <Labeled caption="Error">
+            <StatTile label="Revenue" value={null} state="error" errorMessage="No pudimos cargar el dato" />
+          </Labeled>
+          <Labeled caption="Interactiva (lleva al detalle)">
+            <StatTile label="Revenue" value="$48.2k" delta={{ text: "+12% vs. sep.", trend: "up" }} onOpen={() => undefined} />
+          </Labeled>
+        </div>
+      </Section>
+
+      <Section title="ProgressBar" note="Relleno en tinta, nunca en el acento. Sin dato no es 0 %.">
+        <Card>
+          <ProgressGroup>
+            <ProgressBar label="Legal y cap table" value={88} />
+            <ProgressBar label="Financials" value={64} />
+            <ProgressBar label="Sin avance" value={0} />
+            <ProgressBar label="Tracción y growth" value={null} />
+            <ProgressBar label="Data room" value={null} state="error" errorMessage="Error al cargar" />
+          </ProgressGroup>
+        </Card>
+      </Section>
+
+      <Section title="TaskRow">
+        <div className={styles.wide}>
+          <Card titleAs="h3" title="Qué tengo pendiente">
+            <TaskList>
+              <TaskRow label="Firmar IP assignment de contractors" area="IP y legal" done={tasks.a} onDoneChange={(v) => setTasks((t) => ({ ...t, a: v }))} />
+              <TaskRow label="Actualizar cap table fully diluted (completada)" area="Cap table" done={tasks.b} onDoneChange={(v) => setTasks((t) => ({ ...t, b: v }))} />
+              <TaskRow label="Abre el detalle (hover forzado)" area="Growth" done={false} onOpen={() => undefined} data-force="hover" />
+              <TaskRow label="Abre el detalle (foco forzado)" area="Growth" done={false} onOpen={() => undefined} data-force="focus" />
+              <TaskRow label="Solo lectura (deshabilitada)" area="Growth" done={false} disabled />
+              <TaskRow label="Cargar métricas de septiembre" area="Growth" done={false} error="No se guardó el cambio. Vuelve a intentarlo." />
+            </TaskList>
+          </Card>
+          <Card titleAs="h3" title="Lista vacía">
+            <TaskList>
+              <TaskListEmpty>No tienes tareas pendientes.</TaskListEmpty>
+            </TaskList>
+          </Card>
+        </div>
+      </Section>
+
+      <Section title="Input" note="Label siempre visible. 36 px de alto en escritorio y 44 px con puntero grueso.">
+        <div className={styles.grid}>
+          <TextField label="Nombre de la startup" placeholder="Por ejemplo, Nubo" hint="Se muestra a tu fondo." />
+          <TextField label="Foco" defaultValue="Nubo" data-force="focus" />
+          <TextField label="Deshabilitado" defaultValue="Nubo" disabled />
+          <TextField label="Con error" defaultValue="nubo@" error="Escribe un correo válido." />
+          <TextAreaField label="Descripción" placeholder="Qué hace tu startup" />
+          <SelectField label="Etapa" defaultValue="">
+            <option value="" disabled>
+              Elige una etapa
+            </option>
+            <option value="seed">Seed</option>
+            <option value="serie-a">Serie A</option>
+          </SelectField>
+          <SearchField label="Buscar" placeholder="Buscar documentos" />
+          <SelectField label="Select con error" defaultValue="" error="Elige una etapa.">
+            <option value="" disabled>
+              Elige una etapa
+            </option>
+          </SelectField>
+        </div>
+      </Section>
+
+      <Section title="Checkbox y Switch" note="Siempre con label visible. Marcado en tinta.">
+        <div className={styles.grid}>
+          <Checkbox label="Recibir el resumen semanal" checked={checked} onCheckedChange={(v) => setChecked(v === true)} />
+          <Checkbox label="Sin marcar" />
+          <Checkbox label="Foco" data-force="focus" />
+          <Checkbox label="Deshabilitado" disabled checked />
+          <Checkbox label="Acepto los términos" error="Tienes que aceptar para seguir." />
+          <Switch label="Compartir con el fondo" checked={on} onCheckedChange={setOn} />
+          <Switch label="Apagado" />
+          <Switch label="Foco" data-force="focus" />
+          <Switch label="Deshabilitado" disabled checked />
+        </div>
+      </Section>
+
+      <Section title="Composición de referencia" note="Los mismos componentes armados como reference.png para comparar. El saludo usa la display, como pide el skill; en la referencia se ve en Inter. Vacío del componente: StatTile héroe trae su propia tarjeta y no admite las barras dentro, así que el bloque Readiness se arma aquí con las mismas piezas (cifra cursiva, /100 y badge neutro).">
+        <div className={styles.shell}>
+          <div className={styles.shellSide}>
+            <div className={styles.brandRow}>
+              Nubo <Badge>Seed</Badge>
+            </div>
+            <nav aria-label="Ejemplo de barra lateral">
+              <NavList>
+                <li>
+                  <NavItem href="#ds-ref" active>
+                    Dashboard
+                  </NavItem>
+                </li>
+                <li>
+                  <NavItem href="#ds-ref">Roadmap</NavItem>
+                </li>
+                <li>
+                  <NavItem href="#ds-ref">Métricas</NavItem>
+                </li>
+                <li>
+                  <NavItem href="#ds-ref">Reporting</NavItem>
+                </li>
+                <li>
+                  <NavItem href="#ds-ref">Data room</NavItem>
+                </li>
+              </NavList>
+            </nav>
+          </div>
+          <div className={styles.shellMain}>
+            <div className={styles.greetRow}>
+              <div>
+                <p className={styles.greeting}>Hola, Sofía</p>
+                <p className={styles.date}>Martes, 27 de octubre</p>
+              </div>
+              <Badge variant="context">Bilbao2 · Batch 3 · 2025</Badge>
+            </div>
+            <div className={styles.dashGrid}>
+              <Card titleAs="h3" title="Readiness score">
+                <StatTileHero />
+                <ProgressGroup>
+                  <ProgressBar label="Legal y cap table" value={88} />
+                  <ProgressBar label="Financials" value={64} />
+                  <ProgressBar label="Tracción y growth" value={71} />
+                  <ProgressBar label="Data room" value={75} />
+                </ProgressGroup>
+              </Card>
+              <div className={styles.stack}>
+                <StatTile label="Revenue" value="$48.2k" delta={{ text: "+12% vs. sep.", trend: "up" }} />
+                <StatTile label="Runway" value="14 meses" context="Burn $39k/mes" />
+                <StatTile label="LTV / CAC" value="3.4x" context="Calculada" />
+              </div>
+            </div>
+            <Card titleAs="h3" title="Qué tengo pendiente">
+              <TaskList>
+                <TaskRow label="Firmar IP assignment de contractors" area="IP y legal" done={false} />
+                <TaskRow label="Actualizar cap table fully diluted" area="Cap table" done={false} />
+                <TaskRow label="Cargar métricas de septiembre" area="Growth" done={false} />
+              </TaskList>
+            </Card>
+          </div>
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+function StatTileHero() {
+  // Dentro de una Card con título: solo la cifra, el sufijo y el delta del héroe.
+  return (
+    <div className={styles.typeSample}>
+      <span className={cn(styles.display, styles.dlg)} data-figure="">
+        72
+      </span>
+      <span className={styles.note}>/100</span>
+      <Badge
+        variant="neutral"
+        icon={
+          <>
+            <ArrowUp aria-hidden="true" />
+            <span className="sr-only">Sube: </span>
+          </>
+        }
+      >
+        8 pts
+      </Badge>
+    </div>
+  );
+}
+

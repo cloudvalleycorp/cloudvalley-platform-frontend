@@ -14,7 +14,7 @@ import { setPlanAccess } from "@/lib/readOnly";
 export const TRIAL_NOTICE_DAYS = 3;
 
 const READ_ONLY_OWNER_EXIT =
-  "Puedes seguir viendo y descargando todo lo que cargaste. Para volver a cargar datos, pide un plan al equipo de CloudValley o conéctate con un fondo.";
+  "Puedes seguir viendo y descargando todo lo que has cargado. Para volver a cargar datos, pide un plan al equipo de CloudValley o conéctate con un fondo.";
 export const READ_ONLY_OWNER_TEXT = `Tu startup está en modo de solo lectura. ${READ_ONLY_OWNER_EXIT}`;
 export const READ_ONLY_EXPIRED_OWNER_TEXT = `Tu plan venció. ${READ_ONLY_OWNER_EXIT}`;
 
@@ -55,16 +55,16 @@ export function PlanAccessBanner() {
 
   if (ro.readOnly) {
     return (
-      <div role="status" className="shrink-0 mx-4 sm:mx-8 mt-4 rounded-lg border border-border bg-muted/40 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="read-only-banner">
-        <p className="text-sm text-foreground max-w-prose">{is_owner ? readOnlyOwnerText(ro.reason) : READ_ONLY_MEMBER_TEXT}</p>
+      <div role="status" className="shrink-0 mx-4 sm:mx-8 mt-4 rounded-btn border border-border bg-surface-sidebar px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="read-only-banner">
+        <p className="text-base text-text max-w-prose">{is_owner ? readOnlyOwnerText(ro.reason) : READ_ONLY_MEMBER_TEXT}</p>
         {is_owner && (
           <div className="flex flex-wrap gap-2 shrink-0">
-            <Button asChild size="sm" className="min-h-11">
+            <Button asChild size="sm" className="min-h-control-touch">
               <a href={planContactMailto(startupPlanSubject(null))}>
                 <Mail size={14} aria-hidden="true" /> Hablar con el equipo
               </a>
             </Button>
-            <Button asChild size="sm" variant="outline" className="min-h-11">
+            <Button asChild size="sm" variant="outline" className="min-h-control-touch">
               <Link to="/conexiones">Conectarme con un fondo</Link>
             </Button>
           </div>
@@ -76,9 +76,9 @@ export function PlanAccessBanner() {
   const notice = trialEndingNotice(plan);
   if (!notice) return null;
   return (
-    <div role="status" className="shrink-0 mx-4 sm:mx-8 mt-4 rounded-lg border border-border bg-muted/40 px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="trial-banner">
-      <p className="text-sm text-foreground">{notice}</p>
-      <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0">
+    <div role="status" className="shrink-0 mx-4 sm:mx-8 mt-4 rounded-btn border border-border bg-surface-sidebar px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="trial-banner">
+      <p className="text-base text-text">{notice}</p>
+      <Button asChild size="sm" variant="outline" className="min-h-control-touch shrink-0">
         <Link to="/plan">Ver Tu plan</Link>
       </Button>
     </div>

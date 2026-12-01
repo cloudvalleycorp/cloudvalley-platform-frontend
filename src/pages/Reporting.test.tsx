@@ -20,6 +20,8 @@ function mockFetch(handlers: { reports: () => Response | Promise<Response>; shar
   const fn = vi.fn(async (url: string) => {
     if (String(url).includes("list-financial-report-shares")) return handlers.shares ? handlers.shares() : new Response(JSON.stringify({ shares: [] }), { status: 200 });
     if (String(url).includes("list-financial-reports")) return handlers.reports();
+    // La startup ya tiene un valor cargado: sin él, el vacío manda primero a cargar métricas.
+    if (String(url).includes("list-records")) return new Response(JSON.stringify({ records: [{ period: "2026-10", revenue: 1 }] }), { status: 200 });
     return new Response("{}", { status: 200 });
   });
   vi.stubGlobal("fetch", fn);
@@ -55,7 +57,7 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar los reportes");
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
-    expect(screen.queryByText(/Todavía no armaste ningún reporte/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay reportes/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nuevo reporte" })).not.toBeInTheDocument();
   });
 
@@ -63,14 +65,14 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
     mockFetch({ reports: () => Promise.reject(new TypeError("network")) });
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar los reportes");
-    expect(screen.queryByText(/Todavía no armaste ningún reporte/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay reportes/)).not.toBeInTheDocument();
   });
 
   it("con 403 el aviso habla de permisos", async () => {
     mockFetch({ reports: () => new Response("{}", { status: 403 }) });
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("no tiene permiso");
-    expect(screen.queryByText(/Todavía no armaste ningún reporte/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay reportes/)).not.toBeInTheDocument();
   });
 
   it("con 401 redirige a /login conservando el destino", async () => {
@@ -91,7 +93,7 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
   it("con lista vacía real (200) sigue mostrando el estado vacío", async () => {
     mockFetch({ reports: () => ok({ reports: [] }) });
     renderPage();
-    expect(await screen.findByText(/Todavía no armaste ningún reporte/)).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no hay reportes/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -99,7 +101,7 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
     mockFetch({ reports: () => ok({ reports: [{ ...REPORT, published_version: 1, has_unpublished_changes: false, last_published_at: "2026-10-30T10:00:00Z" }] }), shares: () => new Response("{}", { status: 500 }) });
     renderPage();
     expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar con quién compartiste");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar con quién has compartido");
     expect(screen.queryByText(/Sin compartir/)).not.toBeInTheDocument();
   });
 });
@@ -114,7 +116,7 @@ describe("Reporting: se actualiza tras una escritura del Asistente", () => {
     let created = false;
     mockFetch({ reports: () => ok({ reports: created ? [REPORT] : [] }) });
     renderPage();
-    expect(await screen.findByText(/Todavía no armaste ningún reporte/)).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no hay reportes/)).toBeInTheDocument();
     created = true;
     await client.invalidateQueries();
     expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();

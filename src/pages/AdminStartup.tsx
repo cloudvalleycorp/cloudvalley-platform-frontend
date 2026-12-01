@@ -4,16 +4,13 @@ import { Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Badge, Button, Card, TextAreaField, TextField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { currentPeriod, type ReportStatus } from "@/lib/financialData";
@@ -22,6 +19,7 @@ import { toast } from "sonner";
 import { Users as UsersIcon } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
 import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
+import { BrandName } from "@/components/brand/BrandName";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
@@ -131,7 +129,7 @@ export default function AdminStartup() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <BackLink to="/admin/companies" label="Volver a Startups" className="mb-6" />
 
         {loadingStartup ? (
@@ -140,7 +138,7 @@ export default function AdminStartup() {
           <EmptyState
             icon={UsersIcon}
             title="No se pudo cargar esta startup."
-            description="El id no existe o no corresponde a ninguna startup del ecosistema."
+            description="Puede que ya no exista o que el enlace esté mal escrito. Vuelve a Startups y ábrela desde la lista."
           />
         ) : (
           <>
@@ -162,30 +160,30 @@ export default function AdminStartup() {
 
             <div className="space-y-5">
               <div className="space-y-5">
-                <SectionCard title="Salud de la cuenta" padding="sm">
+                <Card title="Salud de la cuenta">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-xs text-muted-foreground">Datos financieros</p>
-                      <p className="text-sm font-medium mt-1.5">
-                        {financialStatus === "reportado" && <span className="text-success-dark">Reportado</span>}
-                        {financialStatus === "con_errores" && <span className="text-destructive-dark">Con errores</span>}
-                        {financialStatus === "pendiente" && <span className="text-muted-foreground">Pendiente</span>}
-                        {!financialStatus && <span className="text-muted-foreground">Sin dato</span>}
+                      <p className="text-xs text-text-secondary">Datos financieros</p>
+                      <p className="text-base mt-2">
+                        {financialStatus === "reportado" && <Badge variant="success">Reportado</Badge>}
+                        {financialStatus === "con_errores" && <Badge variant="danger">Con errores</Badge>}
+                        {financialStatus === "pendiente" && <Badge>Pendiente</Badge>}
+                        {!financialStatus && <span className="text-text-secondary">Sin dato</span>}
                       </p>
                     </div>
                   </div>
-                </SectionCard>
+                </Card>
 
-                <SectionCard padding="sm">
+                <Card>
                   {id && <CompanyPlanPanel companyId={id} companyName={startup.name} />}
-                </SectionCard>
+                </Card>
 
-                <SectionCard title="Detalles" padding="sm">
-                  <div className="grid grid-cols-2 gap-4 mb-4">
+                <Card title="Detalles">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <Label className="text-xs">Etapa</Label>
+                      <Label htmlFor="startup-stage">Etapa</Label>
                       <Select value={editStage} onValueChange={(v: Stage) => setEditStage(v)}>
-                        <SelectTrigger className="mt-1"><SelectValue placeholder="Elegir…" /></SelectTrigger>
+                        <SelectTrigger id="startup-stage" className="mt-2"><SelectValue placeholder="Elegir…" /></SelectTrigger>
                         <SelectContent>
                           {(Object.keys(STAGE_LABELS) as Stage[]).map((s) => (
                             <SelectItem key={s} value={s}>{STAGE_LABELS[s]}</SelectItem>
@@ -193,34 +191,25 @@ export default function AdminStartup() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div>
-                      <Label className="text-xs">Modelo de negocio</Label>
-                      <Input
-                        value={editModel}
-                        onChange={(e) => setEditModel(e.target.value)}
-                        placeholder="Ej: SaaS B2B"
-                        className="mt-1"
-                      />
-                    </div>
+                    <TextField label="Modelo de negocio" value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="Ej: SaaS B2B" />
                   </div>
-                  <div>
-                    <Label className="text-xs">
-                      Notas internas <span className="text-muted-foreground">solo visible para el equipo CloudValley</span>
-                    </Label>
-                    <Textarea
-                      value={editNotes}
-                      onChange={(e) => setEditNotes(e.target.value)}
-                      rows={4}
-                      placeholder="Contexto interno sobre esta cuenta…"
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="flex justify-end mt-4">
-                    <Button onClick={saveDetails} disabled={savingDetails}>
+                  <TextAreaField
+                    label={
+                      <>
+                        Notas internas <span className="text-text-secondary">solo visible para el equipo <BrandName /></span>
+                      </>
+                    }
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    rows={4}
+                    placeholder="Contexto interno sobre esta cuenta…"
+                  />
+                  <div className="flex justify-end">
+                    <Button variant="primary" onClick={saveDetails} disabled={savingDetails}>
                       {savingDetails ? "Guardando…" : "Guardar"}
                     </Button>
                   </div>
-                </SectionCard>
+                </Card>
               </div>
 
             </div>

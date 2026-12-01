@@ -15,23 +15,23 @@ export function PortfolioMetricBarChart({ requirement, rows }: { requirement: Me
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 4 }} barCategoryGap={10}>
-          <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="2 4" horizontal={false} />
+          <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" horizontal={false} />
           <XAxis type="number" hide />
           <YAxis
             type="category"
             dataKey="name"
             width={130}
-            tick={{ fontSize: 12, fill: "hsl(var(--foreground))" }}
+            tick={{ fontSize: "var(--text-xs)", fill: "var(--text)" }}
             tickLine={false}
             axisLine={false}
           />
           <RTooltip
-            cursor={{ fill: "hsl(var(--surface))" }}
+            cursor={{ fill: "var(--surface-sidebar)" }}
             contentStyle={{
-              background: "hsl(var(--background))",
-              border: "1px solid hsl(var(--border))",
-              borderRadius: 6,
-              fontSize: 12,
+              background: "var(--bg)",
+              border: "var(--border-width) solid var(--border)",
+              borderRadius: "var(--btn-radius)",
+              fontSize: "var(--text-xs)",
             }}
             formatter={(_: unknown, __: string, item: { payload?: Row & { label: string } }) => [
               item?.payload?.label ?? "Sin dato",
@@ -40,9 +40,9 @@ export function PortfolioMetricBarChart({ requirement, rows }: { requirement: Me
           />
           <Bar dataKey="displayValue" radius={[0, 4, 4, 0]} maxBarSize={22}>
             {data.map((d) => (
-              <Cell key={d.name} fill={d.value === null ? "hsl(var(--border))" : "hsl(var(--primary))"} />
+              <Cell key={d.name} fill={d.value === null ? "var(--border)" : "var(--progress-fill)"} />
             ))}
-            <LabelList dataKey="label" position="right" fontSize={11} fill="hsl(var(--muted-foreground))" />
+            <LabelList dataKey="label" position="right" fontSize="var(--text-xs)" fill="var(--text-secondary)" />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

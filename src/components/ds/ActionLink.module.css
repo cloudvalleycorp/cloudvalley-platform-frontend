@@ -1,0 +1,48 @@
+/* Link de acción: texto que ejecuta o navega fuera de un párrafo. Hover y foco como Button ghost. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border-radius: var(--btn-radius);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+  line-height: var(--leading-normal);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+  outline: none;
+  background: transparent;
+  border: 0;
+}
+
+.link svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.link:where(:hover, [data-force="hover"]):not([aria-disabled="true"]) {
+  background: var(--btn-ghost-hover-bg);
+}
+
+.link:focus-visible,
+.link[data-force="focus"] {
+  box-shadow: var(--focus-ring);
+}
+
+/* Subrayado de enlace activo: uno de los usos permitidos del acento. */
+.link[aria-current="page"] {
+  text-decoration-color: var(--accent);
+}
+
+.link[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}

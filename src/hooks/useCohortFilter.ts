@@ -19,7 +19,7 @@ export function useCohortParam(cohorts: FundCohort[], ready: boolean) {
   useEffect(() => {
     if (!ready || !selected || selected === COHORT_NONE) return;
     if (!cohorts.some((c) => c.id === selected)) {
-      toast.info("No encontramos esa cohorte. Mostramos todas las cohortes.");
+      toast.info("No encontramos ese batch. Mostramos todos los batches.");
       setParam("", { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

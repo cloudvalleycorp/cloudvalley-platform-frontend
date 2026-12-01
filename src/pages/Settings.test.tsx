@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Settings from "@/pages/Settings";
 
@@ -13,6 +13,12 @@ vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => 
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
 
+const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+const noPrivacy = () => {
+  expect(screen.queryByText("Privacidad")).not.toBeInTheDocument();
+  expect(screen.queryByText(/privados|privadas/)).not.toBeInTheDocument();
+};
+
 describe("Settings", () => {
   it("no tiene una sección 'Privacidad' que repita los conteos de Métricas y Data Room", () => {
     render(
@@ -20,18 +26,25 @@ describe("Settings", () => {
         <Settings />
       </MemoryRouter>
     );
-    expect(screen.queryByText("Privacidad")).not.toBeInTheDocument();
-    expect(screen.queryByText(/privados|privadas/)).not.toBeInTheDocument();
-    for (const t of ["perfil", "mi startup", "miembros", "integraciones"]) expect(screen.getByText(t)).toBeInTheDocument();
+    noPrivacy();
+    expect(screen.getByText("perfil")).toBeInTheDocument();
+    openTab("Mi startup");
+    for (const t of ["mi startup", "miembros"]) expect(screen.getByText(t)).toBeInTheDocument();
+    noPrivacy();
+    openTab("Integraciones");
+    expect(screen.getByText("integraciones")).toBeInTheDocument();
+    noPrivacy();
   });
 
   it("un miembro que no es dueño no ve Integraciones (no puede conectar planillas, D-08)", () => {
     auth.is_owner = false;
+    // También con el enlace directo a Integraciones.
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
         <Settings />
       </MemoryRouter>
     );
+    expect(screen.queryByRole("tab", { name: "Integraciones" })).not.toBeInTheDocument();
     expect(screen.queryByText("integraciones")).not.toBeInTheDocument();
     expect(screen.getByText("perfil")).toBeInTheDocument();
     auth.is_owner = true;
@@ -46,6 +59,8 @@ describe("Settings", () => {
         <Settings />
       </MemoryRouter>
     );
+    expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
+    openTab("Mi organización");
     expect(screen.getByText("miembros")).toBeInTheDocument();
     expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
     first.unmount();
@@ -57,6 +72,8 @@ describe("Settings", () => {
         <Settings />
       </MemoryRouter>
     );
+    expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
+    openTab("Mi startup");
     expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
@@ -159,7 +159,7 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
       onOpenChange={onOpenChange}
       title="Clientes y proveedores agrupados"
       description="Revisa y corrige cómo se agruparon: renombra un grupo, pasa un nombre a otro grupo o sácalo."
-      contentClassName="sm:max-w-xl"
+      contentClassName="sm:max-w-surface-xl"
       footer={
         <Button variant="ghost" onClick={() => onOpenChange(false)}>
           Cerrar
@@ -186,40 +186,40 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
       ) : !entities || entities.length === 0 ? (
         <EmptyState
           bordered={false}
-          title="Todavía no hay entidades resueltas de este tipo."
-          description="Se generan al confirmar una propuesta desde 'Resolver entidades'."
+          title="Aquí verás los nombres unificados"
+          description="Sirven para que un mismo cliente o proveedor no se cuente dos veces. Aparecen al confirmar una propuesta en «Resolver entidades»."
         />
       ) : (
         <div className="space-y-3">
           {entities.map((e) => (
-            <div key={e.canonical_entity_id} className="border border-border rounded-md p-3">
+            <div key={e.canonical_entity_id} className="border border-border rounded-btn p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
                 {renaming === e.canonical_entity_id ? (
-                  <div className="flex items-center gap-1.5 flex-1">
+                  <div className="flex items-center gap-2 flex-1">
                     <Input
                       value={renameValue}
                       onChange={(ev) => setRenameValue(ev.target.value)}
-                      className="h-7 text-sm"
+                      className="control-h text-base"
                       aria-label="Nuevo nombre"
                       autoFocus
                     />
-                    <Button size="sm" className="h-7" disabled={busy} onClick={() => rename(e.canonical_entity_id, e.aliases)}>
+                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => rename(e.canonical_entity_id, e.aliases)}>
                       Guardar
                     </Button>
-                    <Button size="sm" variant="ghost" className="h-7" onClick={() => setRenaming(null)}>
+                    <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>
                       Cancelar
                     </Button>
                   </div>
                 ) : (
                   <>
-                    <p className="font-medium text-sm">{e.display_name}</p>
+                    <p className="font-medium text-base">{e.display_name}</p>
                     <button
                       type="button"
                       onClick={() => {
                         setRenaming(e.canonical_entity_id);
                         setRenameValue(e.display_name);
                       }}
-                      className="text-muted-foreground hover:text-foreground shrink-0"
+                      className="text-text-secondary hover:text-text shrink-0"
                       aria-label={`Renombrar ${e.display_name}`}
                     >
                       <Pencil size={12} strokeWidth={1.5} />
@@ -227,9 +227,9 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
                   </>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {e.aliases.map((alias) => (
-                  <span key={alias} className="inline-flex items-center gap-1 text-xs bg-surface border border-border rounded px-1.5 py-0.5">
+                  <span key={alias} className="inline-flex items-center gap-1 text-xs bg-surface-sidebar border border-border rounded-btn px-2 py-1">
                     {alias}
                     <button
                       type="button"
@@ -249,10 +249,10 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
                 ))}
               </div>
               {movingAlias?.fromId === e.canonical_entity_id && (
-                <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-border">
-                  <span className="text-xs text-muted-foreground shrink-0">Mover "{movingAlias.alias}" a:</span>
+                <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border">
+                  <span className="text-xs text-text-secondary shrink-0">Mover "{movingAlias.alias}" a:</span>
                   <Select value={moveTargetId} onValueChange={setMoveTargetId}>
-                    <SelectTrigger className="h-7 text-xs flex-1">
+                    <SelectTrigger className="control-h text-base flex-1">
                       <SelectValue placeholder="Elige la entidad destino…" />
                     </SelectTrigger>
                     <SelectContent>
@@ -265,10 +265,10 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
                         ))}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" className="h-7" disabled={busy || !moveTargetId} onClick={move}>
+                  <Button variant="secondary" size="sm" disabled={busy || !moveTargetId} onClick={move}>
                     Mover
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-7" onClick={() => setMovingAlias(null)}>
+                  <Button size="sm" variant="ghost" onClick={() => setMovingAlias(null)}>
                     Cancelar
                   </Button>
                 </div>

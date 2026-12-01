@@ -37,7 +37,19 @@ type SessionData = {
   fund_links_enabled?: boolean | null;
   // Aditivo de get-session (D119). refresh-session no lo trae: ausente conserva el valor anterior.
   legal?: unknown;
+  // Cuenta eliminada con borrado pendiente (D131): el servidor la expone con estado y fecha de borrado definitivo.
+  status?: string; deleted_at?: string | null; purge_after?: string | null; connections_will_stay_disconnected?: boolean; membership_revoked?: boolean;
 };
+/** Cuenta que la propia persona eliminó y todavía se puede restaurar (D131): cuándo lo pidió y hasta cuándo puede recuperarla. */
+export type DeletedPending = { deletedAt: string | null; purgeAfter: string | null; connectionsStayDisconnected: boolean; membershipRevoked?: boolean };
+/** 5xx, o el 403 de la aceptación legal (un servidor sin la exención en get-session): fallos que ingresar de nuevo no arregla. */
+async function isTemporaryFailure(res: Response): Promise<boolean> {
+  if (res.status >= 500) return true;
+  if (res.status !== 403) return false;
+  const body = (await res.clone().json().catch(() => null)) as { code?: unknown } | null;
+  return body?.code === "terms_acceptance_required";
+}
+
 type OrganizationSessionData = { full_name?: string; user_full_name?: string; member_full_name?: string; user_name?: string };
 
 type AuthContextType = {
@@ -71,6 +83,10 @@ type AuthContextType = {
   fund_links_enabled: boolean | null | undefined;
   /** Estado legal de get-session: undefined si el backend no lo envía, null si no pudo leerlo. */
   legal?: SessionLegal | null;
+  /** Cuenta eliminada con borrado pendiente: la plataforma solo ofrece restaurarla. */
+  deletedPending?: DeletedPending | null;
+  /** true: no se pudo comprobar la sesión. La compuerta ofrece reintentar en lugar de mandar a ingresar. */
+  sessionUnavailable?: boolean;
   /** Aplica la respuesta de POST /legal (pendientes que quedan). */
   applyLegalAcceptance: (pending: LegalPending[], marketingOptIn: boolean | null) => void;
   /** Vuelve a leer `legal` de get-session; false si no se pudo. */
@@ -104,10 +120,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [canCreate, setCanCreate] = useState<CanCreate>(null);
   const [fundLinksEnabled, setFundLinksEnabled] = useState<boolean | null | undefined>(undefined);
   const [legal, setLegal] = useState<SessionLegal | null | undefined>(undefined);
+  const [deletedPending, setDeletedPending] = useState<DeletedPending | null>(null);
+  // El servidor no pudo decir si hay sesión (5xx, red) o la frenó la aceptación legal: no es lo mismo que no tener sesión.
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const legalRef = useRef<SessionLegal | null | undefined>(undefined);
   legalRef.current = legal;
 
   const applySessionData = (data: SessionData) => {
+    setDeletedPending(
+      data.status === "deleted_pending"
+        ? { deletedAt: data.deleted_at ?? null, purgeAfter: data.purge_after ?? null, connectionsStayDisconnected: data.connections_will_stay_disconnected === true, membershipRevoked: data.membership_revoked === true }
+        : null,
+    );
     setEmail(data.email ?? null);
     setRole((data.role as Role) ?? null);
     setUserId(data.user_id ?? null);
@@ -168,6 +192,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (res.status === 200) {
           const data = await res.json();
           applySessionData(data);
+        } else if (await isTemporaryFailure(res)) {
+          // No es "sin sesión": mandar a ingresar haría un bucle (el enlace nuevo volvería a fallar igual). Se ofrece reintentar.
+          if (!cancelled) setSessionUnavailable(true);
         } else {
           setUser(null);
           setRole(null);
@@ -189,7 +216,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setLegal(undefined);
         }
       } catch {
-        if (!cancelled) setUser(null);
+        if (!cancelled) {
+          setUser(null);
+          setSessionUnavailable(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -290,6 +320,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         can_create: canCreate,
         fund_links_enabled: fundLinksEnabled,
         legal,
+        deletedPending,
+        sessionUnavailable,
         applyLegalAcceptance,
         reloadLegal,
         isAdmin: role === "admin",

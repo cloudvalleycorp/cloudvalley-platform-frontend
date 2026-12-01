@@ -1,14 +1,13 @@
 import { FormLegalBlock, SessionLegalLinks } from "@/components/legal/LegalParts";
-import { MISSING_REQUIRED_CODE, useFormLegal } from "@/lib/legal";
+import { useFormLegal } from "@/lib/legal";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { BrandHeader } from "@/components/brand/BrandHeader";
+import { Link, useNavigate } from "react-router-dom";
+import { ActionLink, Button, TextField } from "@/components/ds";
+import { LoadingState } from "@/components/LoadingState";
 import { ACCEPT_INVITE_URL, REQUEST_MEMBERSHIP_URL, rememberPendingMembership } from "@/lib/membership";
 import { GET_SESSION_URL, useAuth } from "@/contexts/AuthContext";
-import { BrandMark } from "@/components/BrandMark";
-import { EmptyState } from "@/components/EmptyState";
-import { Link2Off } from "lucide-react";
+import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
 import { OwnerOnboarding } from "@/components/onboarding/OwnerOnboarding";
 import { FundOwnerOnboarding } from "@/components/onboarding/FundOwnerOnboarding";
 import { CaptchaChallenge } from "@/components/CaptchaChallenge";
@@ -24,6 +23,8 @@ import { clearInviteParams, useInviteParams } from "@/hooks/useInviteParams";
  * `?role=` e `?invite=` ya no crean nada (spec 6.12): el rol no viaja en la URL y `accept-invite` ignora el token. Muestran el enlace no válido.
  * Los parámetros de la invitación salen de la URL apenas se leen (useInviteParams).
  */
+const SEND_FAILED = "No pudimos enviar el enlace. Revisa tu conexión y vuelve a intentarlo.";
+
 export default function Onboarding() {
   const invite = useInviteParams();
 
@@ -37,23 +38,21 @@ export default function Onboarding() {
 
 function InvalidInviteLink() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-6">
-      <BrandMark />
-      <div className="max-w-sm">
-        <EmptyState
-          icon={Link2Off}
-          title="Este enlace de invitación no es válido o ya venció."
-          description="Pídele a quien te invitó que te comparta uno nuevo."
-          action={{
-            label: "Ir al inicio",
-            onClick: () => {
-              clearInviteParams();
-              window.location.href = "/login";
-            },
-          }}
-        />
-      </div>
-    </div>
+    <AuthShell>
+      <BrandHeader />
+      <AuthTitle long title="Este enlace de invitación no es válido o ya venció." subtitle="Pídele a quien te invitó que te comparta uno nuevo." />
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full"
+        onClick={() => {
+          clearInviteParams();
+          window.location.href = "/login";
+        }}
+      >
+        Ir a Ingresar
+      </Button>
+    </AuthShell>
   );
 }
 
@@ -78,6 +77,7 @@ function CodeInvite({ code }: { code: string }) {
   const [doneTitle, setDoneTitle] = useState("Listo");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   // Turnstile solo si el servidor lo exige al canjear el código (interruptor en el servidor); apagado, nada cambia.
   const captcha = useCaptchaChallenge("accept_invite");
   const [retrying, setRetrying] = useState(false);
@@ -112,7 +112,7 @@ function CodeInvite({ code }: { code: string }) {
         // rather than the generic "error" state below.
         const data = await r.json().catch(() => null);
         setResultKind("info");
-        setDoneTitle("Listo");
+        setDoneTitle("No se envió la solicitud");
         setMessage(data?.error ?? "No se pudo enviar la solicitud.");
         setPhase("done");
         return;
@@ -157,13 +157,14 @@ function CodeInvite({ code }: { code: string }) {
     };
   }, [code]);
 
+  // Solo informa (D128): los términos se aceptan al entrar, después de comprobar el correo.
   const legalForm = useFormLegal();
-  const legalMissing = legalForm.missing;
-  const canSubmit = /\S+@\S+\.\S+/.test(email) && !legalMissing;
+  const canSubmit = /\S+@\S+\.\S+/.test(email);
 
   const handleSubmit = async () => {
-    if (submitting || captcha.waiting || legalMissing) return;
+    if (submitting || captcha.waiting) return;
     setSubmitting(true);
+    setFormError(null);
     // CodeInvite doesn't know the role the code resolves to (that's decided
     // server-side), so this intent isn't role-tagged — NoMembershipScreen picks
     // it up regardless of which role's screen ends up mounting after login.
@@ -188,8 +189,6 @@ function CodeInvite({ code }: { code: string }) {
       // fills it in later from "Mi cuenta" once logged in.
       const payload: Record<string, unknown> = { email, join_code: code.trim().toUpperCase() };
       if (captcha.token) payload.turnstile_token = captcha.token;
-      const legalPayload = legalForm.payload();
-      if (legalPayload) payload.legal = legalPayload;
       const res = await fetch(ACCEPT_INVITE_URL, {
         method: "POST",
         credentials: "include",
@@ -198,15 +197,13 @@ function CodeInvite({ code }: { code: string }) {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        if (res.status === 400 && body?.code === MISSING_REQUIRED_CODE) {
-          // No se creó la cuenta ni se envió nada.
-          if (captcha.siteKey) captcha.renew();
-          legalForm.reject();
+        if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
+          // Verificación pedida o rechazada: no es un envío, no hay "Revisa tu correo".
           setSubmitting(false);
           return;
         }
-        if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
-          // Verificación pedida o rechazada: no es un envío, no hay "Revisa tu correo".
+        if (res.status >= 500 || res.status === 429) {
+          setFormError(SEND_FAILED);
           setSubmitting(false);
           return;
         }
@@ -214,7 +211,9 @@ function CodeInvite({ code }: { code: string }) {
         captcha.renew();
       }
     } catch {
-      // do not leak backend errors
+      setFormError(SEND_FAILED);
+      setSubmitting(false);
+      return;
     }
     setResultKind("success");
     setDoneTitle("Revisa tu correo");
@@ -226,61 +225,51 @@ function CodeInvite({ code }: { code: string }) {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-6 py-12">
-      <BrandMark />
-      <div className="w-full max-w-xl">
-        {phase === "checking" || phase === "authed" ? (
-          <div className="text-center text-sm text-muted-foreground animate-fade-in">
-            Procesando invitación…
-          </div>
-        ) : phase === "done" ? (
-          <div className="animate-fade-in text-center space-y-5">
-            <h1 className="text-3xl font-medium tracking-tight">{doneTitle}</h1>
-            <p className="text-sm text-muted-foreground">{message}</p>
-            <div className="flex items-center justify-center gap-2 pt-1">
-              {resultKind === "error" && (
-                <Button variant="outline" onClick={retry} disabled={retrying}>
-                  {retrying ? "Reintentando…" : "Reintentar"}
-                </Button>
-              )}
-              <Button onClick={() => navigate("/")}>
-                {doneTitle === "Revisa tu correo" ? "Volver al inicio" : "Ir a la plataforma"}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="animate-fade-in space-y-6">
-            <div>
-              <h1 className="text-2xl font-medium tracking-tight">
-                Te estás uniendo a una organización existente
-              </h1>
-              <p className="text-sm text-muted-foreground mt-2">
-                Ingresa tu correo para recibir un enlace de acceso. Si ya tienes cuenta, no
-                hace falta nada más; si no, podrás completar tu nombre después desde
-                "Mi cuenta".
-              </p>
-            </div>
-            <div className="space-y-3">
-              <Input
-                type="email"
-                placeholder="tu@email.com"
-                aria-label="Tu correo"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-11"
-                autoFocus
-              />
-            </div>
-            <FormLegalBlock form={legalForm} />
+    <AuthShell>
+      <BrandHeader />
+      {phase === "checking" || phase === "authed" ? (
+        <LoadingState variant="inline" label="Procesando invitación…" className="text-center" />
+      ) : phase === "done" ? (
+        <div className="space-y-4">
+          <AuthTitle long title={doneTitle} subtitle={message} />
+          <Button variant={resultKind === "error" ? "secondary" : "primary"} size="lg" className="w-full" onClick={() => navigate("/")}>
+            {doneTitle === "Revisa tu correo" ? "Volver al inicio" : "Ir a la plataforma"}
+          </Button>
+          {resultKind === "error" && (
+            <Button variant="primary" size="lg" className="w-full" onClick={retry} disabled={retrying}>
+              {retrying ? "Reintentando…" : "Reintentar"}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <AuthTitle title="Únete a tu equipo" subtitle="Escribe tu correo y te enviamos un enlace para entrar. Al entrar completas tu cuenta y se envía tu solicitud." />
+          <div className="space-y-4">
+            <TextField id="join-email" label="Tu correo" type="email" autoComplete="email" placeholder="tu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_ACCEPT_INVITE} disabled={submitting} />
-            <div className="flex justify-end">
-              <Button onClick={handleSubmit} disabled={!canSubmit || submitting || captcha.waiting}>
-                {submitting ? "Enviando…" : "Recibir enlace"}
-              </Button>
-            </div>
+            {formError && (
+              <p role="alert" className="text-base text-danger">
+                {formError}
+              </p>
+            )}
+            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!canSubmit || submitting || captcha.waiting}>
+              {submitting ? "Enviando…" : "Enviar enlace"}
+            </Button>
           </div>
-        )}
-      </div>
-    </div>
+          <AuthLinks>
+            <ActionLink asChild>
+              <Link to="/login">Ya tengo cuenta</Link>
+            </ActionLink>
+          </AuthLinks>
+          <FormLegalBlock form={legalForm} informative />
+        </form>
+      )}
+    </AuthShell>
   );
 }

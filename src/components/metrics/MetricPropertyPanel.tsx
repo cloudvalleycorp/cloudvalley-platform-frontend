@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { FormField } from "@/components/FormField";
 import { FormActions } from "@/components/FormActions";
@@ -224,7 +224,7 @@ export function MetricPropertyPanel({
   return (
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-        <SheetContent className="w-full sm:max-w-xl p-0 flex flex-col gap-0">
+        <SheetContent className="w-full sm:max-w-surface-xl p-0 flex flex-col gap-0">
           <SheetHeader className="px-6 pt-6 pb-4 border-b border-border shrink-0 text-left">
             <div className="flex items-center justify-between gap-2">
               <SheetTitle>{creating ? "Agregar métrica" : metric?.name}</SheetTitle>
@@ -249,11 +249,11 @@ export function MetricPropertyPanel({
                     })
                   }
                 >
-                  <Sparkles size={13} className="mr-1.5" aria-hidden="true" /> Asistente
+                  <Sparkles size={13} aria-hidden="true" /> Asistente
                 </Button>
                 {metric && (
                   <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copiar enlace a esta métrica">
-                    <Link2 size={13} className="mr-1.5" aria-hidden="true" /> Copiar enlace
+                    <Link2 size={13} aria-hidden="true" /> Copiar enlace
                   </Button>
                 )}
               </div>
@@ -323,15 +323,15 @@ export function MetricPropertyPanel({
                     <FormField label="Origen">
                       {!syncedFrom ? (
                         <>
-                          <p className="text-sm">Se carga a mano.</p>
-                          <p className="text-xs text-muted-foreground mt-1.5">
+                          <p className="text-base">Se carga a mano.</p>
+                          <p className="text-xs text-text-secondary mt-2">
                             No se puede reasignar esta carga a una integración desde aquí, pero sí puedes hacer que
                             este número salga de una fuente ya conectada: cambia el Tipo a "Calculada" y elige el
                             campo desde el selector, sin escribir nada a mano.
                           </p>
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             className="mt-2"
                             onClick={() => {
@@ -343,11 +343,11 @@ export function MetricPropertyPanel({
                           </Button>
                         </>
                       ) : settingsPath ? (
-                        <a href={settingsPath} className="text-sm text-primary-dark hover:underline">
+                        <a href={settingsPath} className="text-base text-text hover:underline">
                           Se sincroniza desde {syncedFrom} → ver conexión
                         </a>
                       ) : (
-                        <p className="text-sm">Se sincroniza desde {syncedFrom}.</p>
+                        <p className="text-base">Se sincroniza desde {syncedFrom}.</p>
                       )}
                     </FormField>
                   </AccordionContent>
@@ -357,7 +357,7 @@ export function MetricPropertyPanel({
             </Accordion>
 
             <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="mt-4">
-              <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between text-left text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <CollapsibleTrigger className="flex min-h-btn-lg w-full items-center justify-between text-left text-base font-medium text-text-secondary hover:text-text focus-visible:outline-none focus-visible:shadow-focus">
                 Opciones avanzadas
                 <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform", advancedOpen && "rotate-180")} />
               </CollapsibleTrigger>
@@ -383,16 +383,16 @@ export function MetricPropertyPanel({
                   <AccordionContent>
                     {!draft.query && draft.legacyFormulaExpression ? (
                       <div className="space-y-3">
-                        <div className="rounded-md border border-border bg-surface p-3">
-                          <p className="text-xs text-muted-foreground mb-1">
+                        <div className="rounded-btn border border-border bg-surface-sidebar p-3">
+                          <p className="text-xs text-text-secondary mb-1">
                             Fórmula anterior, de solo lectura: ya no se puede seguir editando en este formato.
                           </p>
-                          <code className="block font-mono text-xs break-all">{draft.legacyFormulaExpression}</code>
+                          <code className="block tabular-nums text-xs break-all">{draft.legacyFormulaExpression}</code>
                         </div>
-                        <Button type="button" variant="outline" size="sm" onClick={() => setQuery(blankAggregationNode())}>
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setQuery(blankAggregationNode())}>
                           Editar con el nuevo builder
                         </Button>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-text-secondary">
                           No se convierte automáticamente: hay que reconstruirla desde cero.
                         </p>
                       </div>
@@ -409,7 +409,7 @@ export function MetricPropertyPanel({
                           <button
                             type="button"
                             onClick={() => setAdvancedMode(false)}
-                            className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                            className="text-xs text-text-secondary underline underline-offset-2 hover:text-text"
                           >
                             ← Volver a la vista simple
                           </button>
@@ -426,18 +426,18 @@ export function MetricPropertyPanel({
                   <AccordionTrigger>Configuración</AccordionTrigger>
                   <AccordionContent>
                     {isOwner ? (
-                      <label className="flex items-start gap-2 text-sm cursor-pointer">
+                      <label className="flex items-start gap-2 text-base cursor-pointer">
                         <Checkbox
                           checked={isPublic}
                           onCheckedChange={(c) => onTogglePrivacy(metric.id, c === true)}
-                          className="mt-0.5"
+                          className="mt-1"
                         />
                         <span>Visible para inversores conectados</span>
                       </label>
                     ) : (
                       <FormField label="Visible para inversores conectados">
-                        <p className="text-sm">{isPublic ? "Sí" : "No"}</p>
-                        <p className="text-xs text-muted-foreground mt-1">Solo un owner puede cambiar esto.</p>
+                        <p className="text-base">{isPublic ? "Sí" : "No"}</p>
+                        <p className="text-xs text-text-secondary mt-1">Solo un owner puede cambiar esto.</p>
                       </FormField>
                     )}
                   </AccordionContent>
@@ -451,14 +451,13 @@ export function MetricPropertyPanel({
               <div className="mt-6 border-t border-border pt-4 pb-6">
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="min-h-11 text-destructive-dark hover:text-destructive-dark"
+                  variant="danger"
                   onClick={() => {
                     setDeleteRecordsToo(false);
                     setConfirmDelete(true);
                   }}
                 >
-                  <Trash2 size={13} className="mr-1.5" aria-hidden="true" /> Eliminar métrica
+                  Eliminar métrica
                 </Button>
               </div>
             )}
@@ -485,16 +484,16 @@ export function MetricPropertyPanel({
             <p>
               Se elimina esta métrica para tu startup.{" "}
               {metric?.metric_type === "input"
-                ? "Los valores que ya cargaste quedan guardados pero dejan de mostrarse, salvo que elijas borrarlos también abajo."
+                ? "Los valores que ya has cargado quedan guardados pero dejan de mostrarse, salvo que elijas borrarlos también abajo."
                 : "Como es una métrica calculada, no tiene valores propios que borrar."}
             </p>
             {metric && fundRequired && <p>{usageSentence(usageOf(metric, allMetrics, fundRequired))}</p>}
             {metric?.metric_type === "input" && (
-              <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <label className="flex items-start gap-2 text-base cursor-pointer">
                 <Checkbox
                   checked={deleteRecordsToo}
                   onCheckedChange={(c) => setDeleteRecordsToo(c === true)}
-                  className="mt-0.5"
+                  className="mt-1"
                 />
                 <span>Eliminar también los valores ya cargados para este campo. Esta acción no se puede deshacer.</span>
               </label>
@@ -517,7 +516,7 @@ export function MetricPropertyPanel({
               <p>{pendingDuplicate.message}</p>
               <a
                 href={`/metrics/${pendingDuplicate.existingMetricId}`}
-                className="text-sm text-primary-dark hover:underline inline-block"
+                className="text-base text-text hover:underline inline-block"
               >
                 Ver la métrica existente
               </a>

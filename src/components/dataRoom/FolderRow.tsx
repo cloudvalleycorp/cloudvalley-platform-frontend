@@ -1,6 +1,8 @@
 import { useUrlPanel } from "@/hooks/useUrlState";
 import { BarChart3, Folder, MoreVertical, Pencil, FolderInput, Share2, Trash2, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,71 +45,59 @@ export function FolderRow({ folder, docCount, subfolderCount, documentIds, isSha
     .join(" · ");
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onOpen()}
-      className="flex items-center gap-3 px-4 py-2.5 border-b border-border/50 last:border-0 cursor-pointer hover:bg-surface/60 transition-colors"
-    >
-      <Folder size={16} strokeWidth={1.5} className="text-muted-foreground shrink-0" />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm truncate flex items-center gap-1.5">
-          {folder.name}
-          {folder.is_locked && (
-            <span title="Carpeta fija" aria-label="Carpeta fija" className="inline-flex shrink-0">
-              <Lock size={11} strokeWidth={1.5} className="text-tertiary" aria-hidden="true" />
-            </span>
-          )}
-          {isOwner && isShared && (
-            <span title="Compartida con al menos un fondo" aria-label="Compartida con al menos un fondo" className="inline-flex shrink-0">
-              <Share2 size={11} strokeWidth={1.5} className="text-teal-dark" aria-hidden="true" />
-            </span>
-          )}
-        </div>
-        <div className="text-xs text-muted-foreground mt-0.5">{countLabel}</div>
-      </div>
+    <div className={cn(styles.row, canEdit && styles.rowWithMenu)}>
+      <button type="button" onClick={onOpen} className={styles.rowMain}>
+        <Folder className={styles.icon} aria-hidden="true" />
+        <span className={styles.text}>
+          <span className={styles.name}>
+            {folder.name}
+            {folder.is_locked && (
+              <span role="img" title="Carpeta fija" aria-label="Carpeta fija" className={styles.mark}>
+                <Lock className={styles.metaIcon} aria-hidden="true" />
+              </span>
+            )}
+            {isOwner && isShared && (
+              <span role="img" title="Compartida con al menos un fondo" aria-label="Compartida con al menos un fondo" className={styles.mark}>
+                <Share2 className={styles.metaIcon} aria-hidden="true" />
+              </span>
+            )}
+          </span>
+          <span className={styles.meta}>{countLabel}</span>
+        </span>
+      </button>
       {canEdit && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0"
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`Más acciones para ${folder.name}`}
-            >
-              <MoreVertical size={14} strokeWidth={1.5} />
-            </Button>
+            <IconButton variant="ghost" size="sm" label={`Más acciones para ${folder.name}`} icon={<MoreVertical aria-hidden="true" />} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+          <DropdownMenuContent align="end" className={cn(styles.menu, "shadow-none")}>
             {isOwner && (
-              <DropdownMenuItem onClick={() => setSharing(true)}>
-                <Share2 size={12} strokeWidth={1.5} className="mr-2" />
+              <DropdownMenuItem onClick={() => setSharing(true)} className={styles.menuItem}>
+                <Share2 aria-hidden="true" />
                 Compartir
               </DropdownMenuItem>
             )}
             {isOwner && (
-              <DropdownMenuItem onClick={() => setViewingActivity(true)}>
-                <BarChart3 size={12} strokeWidth={1.5} className="mr-2" />
+              <DropdownMenuItem onClick={() => setViewingActivity(true)} className={styles.menuItem}>
+                <BarChart3 aria-hidden="true" />
                 Ver actividad
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onClick={onRename}>
-              <Pencil size={12} strokeWidth={1.5} className="mr-2" />
+            <DropdownMenuItem onClick={onRename} className={styles.menuItem}>
+              <Pencil aria-hidden="true" />
               Renombrar
             </DropdownMenuItem>
             {!folder.is_locked && (
-              <DropdownMenuItem onClick={onMove}>
-                <FolderInput size={12} strokeWidth={1.5} className="mr-2" />
+              <DropdownMenuItem onClick={onMove} className={styles.menuItem}>
+                <FolderInput aria-hidden="true" />
                 Mover
               </DropdownMenuItem>
             )}
             {!folder.is_locked && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onDelete} className="text-destructive-dark focus:text-destructive-dark">
-                  <Trash2 size={12} strokeWidth={1.5} className="mr-2" />
+                <DropdownMenuItem onClick={onDelete} className={cn(styles.menuItem, styles.menuDanger)}>
+                  <Trash2 aria-hidden="true" />
                   Eliminar
                 </DropdownMenuItem>
               </>
@@ -115,14 +105,9 @@ export function FolderRow({ folder, docCount, subfolderCount, documentIds, isSha
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {/* stopPropagation: Dialog/Sheet de Radix hacen portal fuera del DOM
-          de esta fila, pero React sigue burbujeando el evento por el árbol
-          de COMPONENTES (no el de DOM) — sin esto, tocar el Switch de
-          adentro de ShareDialog también disparaba el onClick={onOpen} de la
-          fila entera, navegando a la carpeta en pleno medio de compartirla.
-          Mismo problema que ya resuelve DropdownMenuContent arriba. */}
+      {/* La fila no tiene onClick: lo que pasa dentro de estos diálogos no navega a la carpeta. */}
       {isOwner && companyId && (
-        <div onClick={(e) => e.stopPropagation()}>
+        <>
           <ShareDialog
             open={sharing}
             onOpenChange={setSharing}
@@ -138,7 +123,7 @@ export function FolderRow({ folder, docCount, subfolderCount, documentIds, isSha
             folderName={folder.name}
             documentIds={documentIds}
           />
-        </div>
+        </>
       )}
     </div>
   );

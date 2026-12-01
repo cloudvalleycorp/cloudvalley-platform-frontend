@@ -57,7 +57,7 @@ describe("InvestorTasks: errores y vacío", () => {
 
   it("sin errores y sin tareas explica y ofrece Pedir una tarea", () => {
     renderPage();
-    expect(screen.getByText("Todavía no pediste tareas.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no has pedido tareas.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Pedir una tarea" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

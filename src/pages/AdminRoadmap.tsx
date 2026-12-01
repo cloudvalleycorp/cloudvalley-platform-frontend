@@ -12,11 +12,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, Checkbox, IconButton } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRoadmapCatalog } from "@/hooks/useRoadmapCatalog";
@@ -89,15 +87,17 @@ function TargetStartupPicker({
   };
   return (
     <div>
-      <p className="text-xs text-muted-foreground mb-2">
+      <p className="text-xs text-text-secondary mb-2">
         Sin seleccionar ninguna = aplica a todas. Seleccionando algunas, solo aplica a esas.
       </p>
-      <div className="max-h-40 overflow-y-auto border border-border rounded-md divide-y divide-border">
+      <div className="max-h-list overflow-y-auto border border-border rounded-btn divide-y divide-border">
+        {companies.length === 0 && (
+          <p className="px-3 py-2 text-base text-text-secondary">
+            Todavía no hay startups para elegir. Aparecerán aquí cuando se creen; sin selección, aplica a todas.
+          </p>
+        )}
         {companies.map((c) => (
-          <label key={c.company_id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer">
-            <Checkbox checked={value.includes(c.company_id)} onCheckedChange={() => toggle(c.company_id)} />
-            {c.name}
-          </label>
+          <Checkbox key={c.company_id} className="px-3 py-3" label={c.name} checked={value.includes(c.company_id)} onCheckedChange={() => toggle(c.company_id)} />
         ))}
       </div>
     </div>
@@ -241,7 +241,7 @@ export default function AdminRoadmap() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-10">
+      <div className="page-container space-y-8">
         <PageHeader
           title="Catálogo de Roadmap"
           subtitle="Pilares y tareas que arman el roadmap de cada startup. Solo lo marcado como Global pesa en el readiness score."
@@ -253,9 +253,9 @@ export default function AdminRoadmap() {
           <>
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
-                <h2 className="text-sm font-medium">Pilares</h2>
-                <Button size="sm" onClick={openNewPillar}>
-                  <Plus size={14} className="mr-1" /> Nuevo pilar
+                <h2 className="text-base font-medium">Pilares</h2>
+                <Button variant="secondary" size="sm" onClick={openNewPillar}>
+                  <Plus aria-hidden="true" /> Nuevo pilar
                 </Button>
               </div>
               <DataTable
@@ -263,25 +263,23 @@ export default function AdminRoadmap() {
                   { header: "Nombre", cell: (p: CatalogPillar) => <span className="font-medium">{p.name}</span> },
                   { header: "Peso", cell: (p: CatalogPillar) => p.weight },
                   { header: "Orden", cell: (p: CatalogPillar) => p.order_index },
-                  { header: "Alcance", cell: (p: CatalogPillar) => <Badge variant="outline">{scopeLabel(p)}</Badge> },
+                  { header: "Alcance", cell: (p: CatalogPillar) => <Badge>{scopeLabel(p)}</Badge> },
                   { header: "Tareas", cell: (p: CatalogPillar) => taskCountByPillar.get(p.id) ?? 0 },
                   {
                     header: "Acciones",
                     align: "right",
                     cell: (p: CatalogPillar) => (
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => openEditPillar(p)}>
-                          <Pencil size={12} className="mr-1" /> Editar
+                          <Pencil aria-hidden="true" /> Editar
                         </Button>
-                        <Button
+                        <IconButton
                           size="sm"
-                          variant="ghost"
-                          className="text-muted-foreground hover:text-destructive-dark"
+                          variant="danger"
                           onClick={() => setDeletingPillar(p)}
-                          aria-label={`Eliminar ${p.name}`}
-                        >
-                          <Trash2 size={12} />
-                        </Button>
+                          label={`Eliminar ${p.name}`}
+                          icon={<Trash2 aria-hidden="true" />}
+                        />
                       </div>
                     ),
                   },
@@ -293,7 +291,8 @@ export default function AdminRoadmap() {
                     bordered={false}
                     icon={MapIcon}
                     title="No hay pilares todavía."
-                    action={{ label: "Nuevo pilar", onClick: openNewPillar }}
+                    description="Aquí verás los pilares que agrupan las tareas del roadmap. Crea el primero para poder agregar tareas."
+                    action={{ label: "Crear pilar", onClick: openNewPillar }}
                   />
                 }
               />
@@ -301,10 +300,10 @@ export default function AdminRoadmap() {
 
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
-                <h2 className="text-sm font-medium">Tareas</h2>
+                <h2 className="text-base font-medium">Tareas</h2>
                 <div className="flex items-center gap-2">
                   <Select value={pillarFilter} onValueChange={setPillarFilter}>
-                    <SelectTrigger className="w-full sm:w-56 h-9"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-full sm:w-field-lg" aria-label="Filtrar tareas por pilar"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Todos los pilares</SelectItem>
                       {pillars.map((p) => (
@@ -312,8 +311,8 @@ export default function AdminRoadmap() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" onClick={() => openNewTask(pillarFilter !== "all" ? pillarFilter : "")} disabled={pillars.length === 0}>
-                    <Plus size={14} className="mr-1" /> Nueva tarea
+                  <Button variant="primary" size="sm" onClick={() => openNewTask(pillarFilter !== "all" ? pillarFilter : "")} disabled={pillars.length === 0}>
+                    <Plus aria-hidden="true" /> Nueva tarea
                   </Button>
                 </div>
               </div>
@@ -328,29 +327,27 @@ export default function AdminRoadmap() {
                   {
                     header: "Evidencia",
                     cell: (t: CatalogTask) => (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-text-secondary">
                         {[t.requires_doc && "Documento", t.requires_report && "Reporte"].filter(Boolean).join(" o ") || "Sin dato"}
                       </span>
                     ),
                   },
-                  { header: "Alcance", cell: (t: CatalogTask) => <Badge variant="outline">{scopeLabel(t)}</Badge> },
+                  { header: "Alcance", cell: (t: CatalogTask) => <Badge>{scopeLabel(t)}</Badge> },
                   {
                     header: "Acciones",
                     align: "right",
                     cell: (t: CatalogTask) => (
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => openEditTask(t)}>
-                          <Pencil size={12} className="mr-1" /> Editar
+                          <Pencil aria-hidden="true" /> Editar
                         </Button>
-                        <Button
+                        <IconButton
                           size="sm"
-                          variant="ghost"
-                          className="text-muted-foreground hover:text-destructive-dark"
+                          variant="danger"
                           onClick={() => setDeletingTask(t)}
-                          aria-label={`Eliminar ${t.title}`}
-                        >
-                          <Trash2 size={12} />
-                        </Button>
+                          label={`Eliminar ${t.title}`}
+                          icon={<Trash2 aria-hidden="true" />}
+                        />
                       </div>
                     ),
                   },
@@ -358,12 +355,27 @@ export default function AdminRoadmap() {
                 rows={filteredTasks}
                 rowKey={(t) => t.id}
                 emptyLabel={
-                  <EmptyState
-                    bordered={false}
-                    icon={MapIcon}
-                    title="No hay tareas todavía."
-                    action={pillars.length > 0 ? { label: "Nueva tarea", onClick: () => openNewTask(pillars[0].id) } : undefined}
-                  />
+                  tasks.length > 0 ? (
+                    <EmptyState
+                      bordered={false}
+                      icon={MapIcon}
+                      title="Ninguna tarea coincide con el filtro."
+                      description="Este pilar todavía no tiene tareas. Quita el filtro para ver las demás."
+                      action={{ label: "Quitar filtro", onClick: () => setPillarFilter("all") }}
+                    />
+                  ) : (
+                    <EmptyState
+                      bordered={false}
+                      icon={MapIcon}
+                      title="No hay tareas todavía."
+                      description={
+                        pillars.length > 0
+                          ? "Aquí verás las tareas que arman el roadmap de cada startup. Crea la primera dentro de un pilar."
+                          : "Aquí verás las tareas que arman el roadmap de cada startup. Podrás crearlas cuando exista al menos un pilar."
+                      }
+                      action={pillars.length > 0 ? { label: "Crear tarea", onClick: () => openNewTask(pillars[0].id) } : undefined}
+                    />
+                  )
                 }
               />
             </div>
@@ -440,7 +452,7 @@ export default function AdminRoadmap() {
         onSubmit={saveTask}
         submitLabel="Guardar"
         busy={busy}
-        contentClassName="sm:max-w-lg"
+        contentClassName="sm:max-w-surface-lg"
       >
         {taskDialog && (
           <>
@@ -510,21 +522,17 @@ export default function AdminRoadmap() {
               />
             </FormField>
             <FormField label="Evidencia que la completa">
-              <div className="space-y-2">
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <Checkbox
-                    checked={taskDialog.draft.requires_doc}
-                    onCheckedChange={(c) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, requires_doc: c === true } })}
-                  />
-                  Requiere documento (Data Room)
-                </label>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <Checkbox
-                    checked={taskDialog.draft.requires_report}
-                    onCheckedChange={(c) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, requires_report: c === true } })}
-                  />
-                  Requiere reporte compartido (Reporting)
-                </label>
+              <div className="space-y-3">
+                <Checkbox
+                  label="Requiere documento (Data Room)"
+                  checked={taskDialog.draft.requires_doc}
+                  onCheckedChange={(c) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, requires_doc: c === true } })}
+                />
+                <Checkbox
+                  label="Requiere reporte compartido (Reporting)"
+                  checked={taskDialog.draft.requires_report}
+                  onCheckedChange={(c) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, requires_report: c === true } })}
+                />
               </div>
             </FormField>
             <FormField label="Startups a las que aplica">

@@ -10,18 +10,14 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { ActionLink, Badge, Button, Card, CardMessage, CardRow, CardRows, SearchField, TextAreaField } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { entityWords, handleMembershipError } from "@/lib/membership";
 import {
   REQUEST_CONNECTION_URL,
   LIST_CONNECTIONS_URL,
   DECIDE_CONNECTION_URL,
-  UPDATE_CONNECTION_URL,
   LIST_CONNECTION_TARGETS_URL,
   STARTUP_PENDING_APPROVAL,
   connectionFailureMessage,
@@ -30,7 +26,7 @@ import {
   type Connection,
   type ConnectionTarget,
 } from "@/lib/connections";
-import { useFundConnectGate } from "@/lib/fundPlan";
+import { useFundConnectGate, useFundInviteGate } from "@/lib/fundPlan";
 import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
 import { FundCohortsDialog } from "@/components/connections/FundCohortsDialog";
 import { ConnectionCohort } from "@/components/connections/ConnectionCohort";
@@ -46,9 +42,15 @@ import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
 import { toast } from "sonner";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { FundProfilePanel, type FundTaskSummary } from "@/components/connections/FundProfilePanel";
+import type { FundTaskSummary } from "@/components/connections/FundProfilePanel";
+import { FundProfileInline } from "@/components/connections/FundProfileInline";
 import { useRoadmap } from "@/hooks/useRoadmap";
-import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2, Globe, Linkedin, ChevronDown, Tags, type LucideIcon } from "lucide-react";
+import { AlertCircle, Building2, Landmark, Plus, Clock, Share2, Globe, Linkedin, ChevronDown, Tags, type LucideIcon } from "lucide-react";
+import { BrandName } from "@/components/brand/BrandName";
+
+const SECTION_TITLE = "text-md font-medium text-text-secondary";
+const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
+const META = "text-xs text-text-secondary";
 
 // Logo + vertical/website/LinkedIn de la contraparte — bonus que backend
 // entregó junto al paquete de logos de fondo/portfolio (2026-09-19), sin
@@ -57,9 +59,9 @@ import { Building2, Landmark, Search, Plus, Check, Clock, Unlink, Pencil, Share2
 // antes de decidir aceptar/rechazar.
 function CounterpartAvatar({ logoUrl, icon: Icon }: { logoUrl: string | null; icon: LucideIcon }) {
   return (
-    <Avatar className="h-10 w-10 rounded-md shrink-0">
+    <Avatar className="rounded-btn shrink-0">
       <AvatarImage src={logoUrl ?? undefined} alt="" />
-      <AvatarFallback className="rounded-md bg-surface">
+      <AvatarFallback className="rounded-btn bg-surface-sidebar text-text-secondary">
         <Icon size={16} strokeWidth={1.5} />
       </AvatarFallback>
     </Avatar>
@@ -74,29 +76,21 @@ export function CounterpartLinks({ connection }: { connection: Connection }) {
     return null;
   }
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+    <div className={`flex items-center gap-2 mt-1 ${META}`}>
       {connection.counterpart_vertical && <span className="truncate">{connection.counterpart_vertical}</span>}
       {website && (
-        <a
-          href={website}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-foreground transition-colors shrink-0"
-          aria-label={`Sitio web de ${connection.counterpart_name}`}
-        >
-          <Globe size={12} strokeWidth={1.5} />
-        </a>
+        <Button asChild variant="ghost" size="sm" className="shrink-0">
+          <a href={website} target="_blank" rel="noopener noreferrer" aria-label={`Sitio web de ${connection.counterpart_name}`}>
+            <Globe aria-hidden="true" />
+          </a>
+        </Button>
       )}
       {linkedin && (
-        <a
-          href={linkedin}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-foreground transition-colors shrink-0"
-          aria-label={`LinkedIn de ${connection.counterpart_name}`}
-        >
-          <Linkedin size={12} strokeWidth={1.5} />
-        </a>
+        <Button asChild variant="ghost" size="sm" className="shrink-0">
+          <a href={linkedin} target="_blank" rel="noopener noreferrer" aria-label={`LinkedIn de ${connection.counterpart_name}`}>
+            <Linkedin aria-hidden="true" />
+          </a>
+        </Button>
       )}
     </div>
   );
@@ -122,9 +116,12 @@ export default function Connections() {
 
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(true);
+  // Una carga fallida no se confunde con "sin conexiones": se avisa con reintento.
+  const [connectionsFailed, setConnectionsFailed] = useState(false);
 
   const loadConnections = async () => {
     setLoadingConnections(true);
+    setConnectionsFailed(false);
     try {
       const res = await fetch(LIST_CONNECTIONS_URL, { credentials: "include" });
       if (await handleMembershipError(res)) {
@@ -134,6 +131,7 @@ export default function Connections() {
       const data = await res.json();
       setConnections(Array.isArray(data?.connections) ? data.connections : []);
     } catch {
+      setConnectionsFailed(true);
       toast.error("No se pudieron cargar las conexiones");
     } finally {
       setLoadingConnections(false);
@@ -175,10 +173,11 @@ export default function Connections() {
     [connections]
   );
   const activeAll = useMemo(() => connections.filter((c) => c.status === "connected"), [connections]);
-  // Cohorte del fondo: lista propia (dueño y miembros leen), filtro en la URL (?cohorte=) y gestión de la lista.
+  // Batch del fondo: lista propia (dueño y miembros leen), filtro en la URL (?cohorte=) y gestión de la lista.
   const fundCohorts = useFundCohortsQuery(isFundSide && !!fund_id);
   const { selected: cohortSelected, setSelected: setCohortSelected } = useCohortParam(fundCohorts.data ?? [], fundCohorts.isSuccess);
   const [cohortsOpen, setCohortsOpen] = useState(false);
+  const [expandedFundId, setExpandedFundId] = useState<string | null>(null);
   const active = useMemo(
     () => (isFundSide && cohortSelected ? activeAll.filter((c) => matchesCohortFilter(c.fund_cohort, cohortSelected)) : activeAll),
     [activeAll, isFundSide, cohortSelected],
@@ -203,6 +202,10 @@ export default function Connections() {
   // El servidor igual rechaza con 409 `connection_limit_reached` o 403 `plan_expired`: esto solo explica por qué.
   const gate = useFundConnectGate(isFundSide && !!fund_id);
   const noSlotsCause = isFundSide ? gate.cause : null;
+  // Invitar startups nuevas (solo el dueño del fondo): primario del vacío mientras el servidor no las reporte apagadas ni bloqueadas.
+  const inviteGate = useFundInviteGate(isFundSide && !!is_owner);
+  const canInvite = isFundSide && !!is_owner && !inviteGate.loading && inviteGate.cause === null;
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   // Error de conexión según quién mira: la startup nunca ve tope ni plan del fondo; el fondo ve la causa formal.
   const failWith = async (res: Response, retry?: () => void) => {
@@ -221,6 +224,20 @@ export default function Connections() {
 
   // Perfil del fondo (F.2): enlace profundo `?panel=fondo-<id del fondo>`.
   const [searchParams, setSearchParams] = useSearchParams();
+  // /conexiones?invitar=1 (botón "Invitar startup" del Overview del fondo): abre el diálogo una vez y limpia el parámetro.
+  useEffect(() => {
+    if (searchParams.get("invitar") !== "1" || inviteGate.loading || loadingConnections) return;
+    if (canInvite) setInviteOpen(true);
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.delete("invitar");
+        return p;
+      },
+      { replace: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, inviteGate.loading, loadingConnections, canInvite]);
   useSectionAnchor(CONNECTION_BLOCKS, !loadingConnections);
   const panelParam = searchParams.get("panel");
   const openFundId = !isFundSide && panelParam?.startsWith("fondo-") ? panelParam.slice("fondo-".length) : null;
@@ -239,6 +256,11 @@ export default function Connections() {
   useEffect(() => {
     if (openFundId && !loadingConnections && !openFundConnection) {
       toast.info("No encontramos una conexión activa con ese fondo.");
+      setFundPanel(null);
+    }
+    // El enlace profundo despliega el perfil bajo la fila, igual que el botón.
+    if (openFundConnection) {
+      setExpandedFundId(openFundConnection.counterpart_id);
       setFundPanel(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,44 +309,6 @@ export default function Connections() {
 
   const [disconnectTarget, setDisconnectTarget] = useState<Connection | null>(null);
   const [approveTarget, setApproveTarget] = useState<Connection | null>(null);
-
-  // Batch/año — solo lo edita el owner del lado fondo (backend: es quien
-  // clasifica a sus startups en un cohort, no al revés).
-  const [editingBatch, setEditingBatch] = useState<Connection | null>(null);
-  const [batchInput, setBatchInput] = useState("");
-  const [yearInput, setYearInput] = useState("");
-  const [savingBatch, setSavingBatch] = useState(false);
-
-  const openBatchEdit = (c: Connection) => {
-    setEditingBatch(c);
-    setBatchInput(c.batch ?? "");
-    setYearInput(c.year != null ? String(c.year) : "");
-  };
-
-  const submitBatchEdit = async () => {
-    if (!editingBatch) return;
-    setSavingBatch(true);
-    try {
-      const res = await fetch(UPDATE_CONNECTION_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          connection_id: editingBatch.connection_id,
-          batch: batchInput.trim() || null,
-          year: yearInput.trim() ? Number(yearInput.trim()) : null,
-        }),
-      });
-      if (await handleMembershipError(res)) return;
-      toast.success("Lote y año actualizados");
-      setEditingBatch(null);
-      loadConnections();
-    } catch {
-      toast.error("No se pudo actualizar el lote y el año");
-    } finally {
-      setSavingBatch(false);
-    }
-  };
 
   // Solicitar conexión
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -393,39 +377,41 @@ export default function Connections() {
 
   // Tarjeta de una solicitud recibida (función de render, sin hooks: la usan la cola de enlaces y las solicitudes de siempre).
   const renderReceived = (c: Connection) => (
-    <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-      <div className="flex items-center gap-3 min-w-0">
-        <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
-        <div className="min-w-0">
-          <div className="font-medium truncate">{c.counterpart_name}</div>
-          <CounterpartLinks connection={c} />
-          {c.message && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.message}</p>}
-          <div className="text-xs text-muted-foreground mt-1">
-            {c.requested_by_name} · {new Date(c.created_at).toLocaleDateString("es-AR")}
+    <Card key={c.connection_id}>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
+          <div className="min-w-0">
+            <div className="text-md font-medium truncate">{c.counterpart_name}</div>
+            <CounterpartLinks connection={c} />
+            {c.message && <p className="text-base text-text-secondary mt-1 line-clamp-2">{c.message}</p>}
+            <div className={`mt-1 ${META}`}>
+              {c.requested_by_name} · {new Date(c.created_at).toLocaleDateString("es-AR")}
+            </div>
           </div>
         </div>
+        {is_owner && (
+          <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busyId === c.connection_id}
+              onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}
+            >
+              Rechazar
+            </Button>
+            <Button
+              size="sm"
+              disabled={busyId === c.connection_id || !!noSlotsCause}
+              aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
+              onClick={() => setApproveTarget(c)}
+            >
+              Aprobar
+            </Button>
+          </div>
+        )}
       </div>
-      {is_owner && (
-        <div className="flex items-center gap-2 sm:shrink-0">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busyId === c.connection_id}
-            onClick={() => decide(c.connection_id, "reject", "Solicitud rechazada")}
-          >
-            Rechazar
-          </Button>
-          <Button
-            size="sm"
-            disabled={busyId === c.connection_id || !!noSlotsCause}
-            aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
-            onClick={() => setApproveTarget(c)}
-          >
-            Aprobar
-          </Button>
-        </div>
-      )}
-    </div>
+    </Card>
   );
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -449,7 +435,7 @@ export default function Connections() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role={isFundSide ? "investor" : "user"} onOpen={() => setReopen(true)} />
           <EmptyState
             icon={isFundSide ? Building2 : Landmark}
@@ -462,31 +448,35 @@ export default function Connections() {
   }
 
   const CounterpartIcon = isFundSide ? Building2 : Landmark;
+  const noConnectionsYet = !loadingConnections && !connectionsFailed && activeAll.length === 0 && received.length === 0 && sent.length === 0;
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-8">
+      <div className="page-container space-y-8">
         <PageHeader
           size="compact"
           title="Conexiones"
           subtitle={`Conexiones institucionales con ${counterpartWords.noun}s.`}
           action={
-            is_owner && (
-              <Button onClick={() => setBrowseOpen(true)} disabled={!!noSlotsCause} aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}>
-                <Plus size={14} className="mr-1" /> Solicitar conexión
+            // Sin conexiones ni solicitudes el botón vive en el vacío de abajo: no se repite en la cabecera.
+            is_owner && !noConnectionsYet && (
+              <Button variant="primary" icon={<Plus aria-hidden="true" />} onClick={() => setBrowseOpen(true)} disabled={!!noSlotsCause} aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}>
+                Solicitar conexión
               </Button>
             )
           }
         />
 
         {noSlotsCause && (
-          <p id="no-slots-cause" role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+          <p id="no-slots-cause" role="status" className={NOTICE}>
             {noSlotsCause} Las solicitudes recibidas quedan pendientes hasta que haya lugares disponibles.
           </p>
         )}
 
         {loadingConnections ? (
           <LoadingState />
+        ) : connectionsFailed ? (
+          <LoadError what="las conexiones" onRetry={() => void loadConnections()} forbiddenHint="Pide acceso al dueño de tu organización." />
         ) : (
           <>
             {received.length > 0 && (
@@ -494,7 +484,7 @@ export default function Connections() {
 {(copyLink) => (
               <section>
                 <div className="flex items-center justify-between gap-2 mb-3">
-<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+<h3 className={SECTION_TITLE}>
                   Solicitudes recibidas ({received.length})
 </h3>
 {copyLink}
@@ -510,37 +500,41 @@ export default function Connections() {
 {(copyLink) => (
               <section>
                 <div className="flex items-center justify-between gap-2 mb-3">
-<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+<h3 className={SECTION_TITLE}>
                   Solicitudes enviadas ({sent.length})
 </h3>
 {copyLink}
 </div>
                 <div className="space-y-2">
                   {sent.map((c) => (
-                    <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">{c.counterpart_name}</div>
-                          <CounterpartLinks connection={c} />
-                          <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                            <Clock size={11} strokeWidth={1.5} />{" "}
-                            {isFundSide ? "Pendiente de aprobación de la startup" : STARTUP_PENDING_APPROVAL} · {new Date(c.created_at).toLocaleDateString("es-AR")}
+                    <Card key={c.connection_id}>
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
+                          <div className="min-w-0">
+                            <div className="text-md font-medium truncate">{c.counterpart_name}</div>
+                            <CounterpartLinks connection={c} />
+                            <div className={`mt-1 flex items-start gap-1 ${META}`}>
+                              <Clock size={12} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+                              <span>
+                                {isFundSide ? "Pendiente de aprobación de la startup" : STARTUP_PENDING_APPROVAL} · {new Date(c.created_at).toLocaleDateString("es-AR")}
+                              </span>
+                            </div>
                           </div>
                         </div>
+                        {is_owner && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="self-start sm:self-auto sm:shrink-0"
+                            disabled={busyId === c.connection_id}
+                            onClick={() => decide(c.connection_id, "cancel", "Solicitud cancelada")}
+                          >
+                            Cancelar
+                          </Button>
+                        )}
                       </div>
-                      {is_owner && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="self-start sm:self-auto sm:shrink-0"
-                          disabled={busyId === c.connection_id}
-                          onClick={() => decide(c.connection_id, "cancel", "Solicitud cancelada")}
-                        >
-                          Cancelar
-                        </Button>
-                      )}
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </section>
@@ -553,106 +547,135 @@ export default function Connections() {
             <section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
-<h3 className="text-xs font-medium text-foreground uppercase tracking-wide">
+<h3 className={SECTION_TITLE}>
                   Conexiones activas {active.length > 0 && `(${active.length})`}
                 </h3>
 {copyLink}
 </div>
-                {isFundSide && (
+                {isFundSide && (activeAll.length > 0 || (fundCohorts.data?.length ?? 0) > 0) && (
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     {activeAll.length > 0 && <CohortFilterSelect cohorts={fundCohorts.data ?? []} value={cohortSelected} onChange={setCohortSelected} />}
-                    <Button size="sm" variant="outline" onClick={() => setCohortsOpen(true)}>
-                      <Tags size={14} className="mr-1" aria-hidden="true" /> {is_owner ? "Administrar cohortes" : "Ver cohortes"}
+                    <Button size="sm" icon={<Tags aria-hidden="true" />} onClick={() => setCohortsOpen(true)}>
+                      {is_owner ? "Administrar batches" : "Ver batches"}
                     </Button>
                   </div>
                 )}
               </div>
               {isFundSide && fundCohorts.isError && (
-                <LoadError what="el filtro de cohortes" status={errorStatus(fundCohorts.error)} onRetry={() => void fundCohorts.refetch()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="mb-3 p-4" />
+                <LoadError what="el filtro por batch" status={errorStatus(fundCohorts.error)} onRetry={() => void fundCohorts.refetch()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="mb-3 p-4" />
               )}
               {active.length === 0 && activeAll.length > 0 ? (
-                <EmptyState
-                  icon={Tags}
-                  title="Ninguna conexión activa tiene esta cohorte."
-                  action={{ label: "Ver todas las cohortes", onClick: () => setCohortSelected(undefined) }}
-                  className="p-8"
-                />
+                <Card>
+                  <CardMessage tone="empty" retryLabel="Ver todos los batches" onRetry={() => setCohortSelected(undefined)}>
+                    Ninguna conexión activa tiene este batch.
+                  </CardMessage>
+                </Card>
               ) : active.length === 0 ? (
                 <EmptyState
                   icon={CounterpartIcon}
-                  title={`Todavía no hay conexiones activas con ${counterpartWords.no} ${counterpartWords.noun}.`}
-                  description={
-                    is_owner
-                      ? `Solicita una conexión para empezar a compartir información con ${counterpartWords.a} ${counterpartWords.noun}.`
-                      : undefined
+                  title={
+                    noConnectionsYet
+                      ? isFundSide
+                        ? "Aquí verás las startups conectadas con tu fondo."
+                        : "Aquí verás los fondos conectados con tu startup."
+                      : "Todavía no hay conexiones activas."
                   }
-                  action={is_owner && !noSlotsCause ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) } : undefined}
+                  description={
+                    !noConnectionsYet
+                      ? "Aparecerán aquí cuando se aprueben las solicitudes pendientes."
+                      : !is_owner
+                        ? `Solo el dueño de tu ${isFundSide ? "fondo" : "startup"} puede ${isFundSide ? "invitar o solicitar" : "solicitar"} conexiones.`
+                        : noSlotsCause
+                          ? "Podrás solicitar conexiones cuando haya lugares disponibles."
+                          : isFundSide
+                            ? canInvite
+                              ? "Cuando una startup se conecte, verás lo que comparta contigo. Invita a tus startups por correo para empezar."
+                              : "Cuando una startup se conecte, verás lo que comparta contigo. Solicita la conexión con una startup que ya esté en CloudValley."
+                            : "Conectarte con un fondo le permite ver los reportes y documentos que compartas con él. Solicita la primera conexión."
+                  }
+                  action={
+                    // Con solicitudes en pantalla, "Solicitar conexión" ya está en la cabecera: no se repite aquí.
+                    canInvite && noConnectionsYet
+                      ? { label: "Invitar startup", onClick: () => setInviteOpen(true) }
+                      : is_owner && noConnectionsYet && !noSlotsCause
+                        ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) }
+                        : undefined
+                  }
+                  secondaryAction={
+                    canInvite && noConnectionsYet && !noSlotsCause ? { label: "Solicitar conexión con una startup existente", onClick: () => setBrowseOpen(true) } : undefined
+                  }
                   className="p-8"
                 />
               ) : (
                 <div className="space-y-2">
                   {active.map((c) => (
-                    <div key={c.connection_id} className="border border-border rounded-lg p-4 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <Card key={c.connection_id}>
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                      <div className="flex items-start gap-3 min-w-0">
                         <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
                         <div className="min-w-0">
-                          <div className="font-medium truncate">
+                          <div className="text-md font-medium break-words">
                             {isFundSide ? (
                               // F.5: la tarjeta lleva a la ficha de la startup.
-                              <Link to={`/companies/${c.counterpart_id}`} className="hover:underline">
-                                {c.counterpart_name}
-                              </Link>
+                              <ActionLink asChild className="max-w-full">
+                                <Link to={`/companies/${c.counterpart_id}`}>
+                                  <span className="min-w-0 break-words">{c.counterpart_name}</span>
+                                </Link>
+                              </ActionLink>
                             ) : (
                               c.counterpart_name
                             )}
                           </div>
                           <CounterpartLinks connection={c} />
-                          <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
-                            <Check size={11} strokeWidth={1.5} /> Conectado
-                            {c.responded_at && ` · ${new Date(c.responded_at).toLocaleDateString("es-AR")}`}
-                            {c.batch && ` · ${c.batch}`}
-                            {c.year && ` · ${c.year}`}
+                          <div className={`mt-1 flex items-center gap-2 flex-wrap ${META}`}>
+                            <Badge variant="success">Conectado</Badge>
+                            {c.responded_at && <span>{new Date(c.responded_at).toLocaleDateString("es-AR")}</span>}
                           </div>
-                          <ConnectionCohort connection={c} isFundSide={isFundSide} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} />
+                          <ConnectionCohort connection={c} isFundSide={isFundSide} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} onManage={() => setCohortsOpen(true)} />
                           {!isFundSide && is_owner && (
-                            <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                              <Share2 size={11} strokeWidth={1.5} />
-                              {reportNamesByConnection[c.connection_id]?.length
-                                ? `Reportes compartidos: ${reportNamesByConnection[c.connection_id].join(", ")}`
-                                : "Sin reportes compartidos"}
+                            <div className={`mt-2 flex items-start gap-1 ${META}`}>
+                              <Share2 size={12} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+                              <span className="min-w-0">
+                                {reportNamesByConnection[c.connection_id]?.length
+                                  ? `Reportes compartidos: ${reportNamesByConnection[c.connection_id].join(", ")}`
+                                  : "Sin reportes compartidos"}
+                              </span>
                             </div>
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                         {isFundSide ? (
-                          <Button size="sm" variant="outline" asChild>
+                          <Button size="sm" asChild>
                             <Link to={`/companies/${c.counterpart_id}`} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
                               Ver ficha
                             </Link>
                           </Button>
                         ) : (
-                          <Button size="sm" variant="outline" onClick={() => setFundPanel(c.counterpart_id)} aria-label={`Ver el perfil de ${c.counterpart_name}`}>
-                            Ver perfil
-                          </Button>
-                        )}
-                        {is_owner && isFundSide && (
-                          <Button size="sm" variant="ghost" onClick={() => openBatchEdit(c)}>
-                            <Pencil size={12} className="mr-1" /> Lote y año
+                          <Button
+                            size="sm"
+                            aria-expanded={expandedFundId === c.counterpart_id}
+                            aria-label={`${expandedFundId === c.counterpart_id ? "Ocultar" : "Ver"} el perfil de ${c.counterpart_name}`}
+                            onClick={() => setExpandedFundId((cur) => (cur === c.counterpart_id ? null : c.counterpart_id))}
+                          >
+                            {expandedFundId === c.counterpart_id ? "Ocultar perfil" : "Ver perfil"}
                           </Button>
                         )}
                         {is_owner && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-muted-foreground hover:text-destructive-dark"
-                            onClick={() => setDisconnectTarget(c)}
-                          >
-                            <Unlink size={12} className="mr-1" /> Eliminar conexión
+                          <Button size="sm" variant="danger" onClick={() => setDisconnectTarget(c)}>
+                            Eliminar conexión
                           </Button>
                         )}
                       </div>
                     </div>
+                    {!isFundSide && expandedFundId === c.counterpart_id && (
+                      <FundProfileInline
+                        fundId={c.counterpart_id}
+                        tasks={roadmap.loading ? null : tasksByFund.get(c.counterpart_id) ?? { requested: 0, pending: 0, done: 0 }}
+                        tasksFailed={roadmap.error}
+                      />
+                    )}
+                    </Card>
                   ))}
                 </div>
               )}
@@ -660,10 +683,18 @@ export default function Connections() {
 )}
               </AnchorBlock>
 
-            {isFundSide && <FundInvitationsSection isOwner={!!is_owner} planCauseShownAbove={!!noSlotsCause} />}
+            {isFundSide && (
+              <FundInvitationsSection
+                isOwner={!!is_owner}
+                planCauseShownAbove={!!noSlotsCause}
+                open={inviteOpen}
+                onOpenChange={setInviteOpen}
+                hideWhenEmpty={noConnectionsYet}
+              />
+            )}
 
             {isFundSide && (
-              <AnchorBlock id="seats" label="Seats Premium">
+              <AnchorBlock id="seats" label="Seats Premium" className="empty:hidden">
                 {(copyLink) => <FundSeatsSection isOwner={!!is_owner} headerAction={copyLink} />}
               </AnchorBlock>
             )}
@@ -674,23 +705,26 @@ export default function Connections() {
               <Collapsible asChild>
                 <section>
                   <div className="flex items-center justify-between gap-2">
-<CollapsibleTrigger className="group flex min-h-11 items-center gap-1.5 text-xs font-medium text-foreground uppercase tracking-wide">
-                    <ChevronDown size={14} className="transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-                    Historial de conexiones ({history.length})
+<CollapsibleTrigger asChild>
+                    <Button variant="ghost" className="group" icon={<ChevronDown className="group-data-[state=open]:rotate-180" aria-hidden="true" />}>
+                      Historial de conexiones ({history.length})
+                    </Button>
                   </CollapsibleTrigger>
 {copyLink}
 </div>
                   <CollapsibleContent>
-                    <ul className="space-y-2 mt-2" aria-label="Historial de conexiones">
-                      {history.map((c) => (
-                        <li key={c.connection_id} className="border border-border rounded-lg p-3 bg-card flex items-center justify-between gap-3">
-                          <span className="font-medium truncate min-w-0">{c.counterpart_name}</span>
-                          <span className="text-xs text-muted-foreground shrink-0">
-                            {HISTORY_STATUS_LABEL[c.status]} · {new Date(c.responded_at ?? c.created_at).toLocaleDateString("es-AR")}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <Card className="mt-2">
+                      <CardRows aria-label="Historial de conexiones">
+                        {history.map((c) => (
+                          <CardRow key={c.connection_id} className="flex-wrap justify-between">
+                            <span className="font-medium truncate min-w-0">{c.counterpart_name}</span>
+                            <span className={META}>
+                              {HISTORY_STATUS_LABEL[c.status]} · {new Date(c.responded_at ?? c.created_at).toLocaleDateString("es-AR")}
+                            </span>
+                          </CardRow>
+                        ))}
+                      </CardRows>
+                    </Card>
                   </CollapsibleContent>
                 </section>
               </Collapsible>
@@ -701,15 +735,6 @@ export default function Connections() {
         )}
       </div>
 
-      {openFundConnection && (
-        <FundProfilePanel
-          connection={openFundConnection}
-          sharedReports={is_owner ? reportNamesByConnection[openFundConnection.connection_id] ?? [] : null}
-          tasks={roadmap.loading ? null : tasksByFund.get(openFundConnection.counterpart_id) ?? { requested: 0, pending: 0, done: 0 }}
-          tasksFailed={roadmap.error}
-          onClose={() => setFundPanel(null)}
-        />
-      )}
 
       {isFundSide && <FundCohortsDialog open={cohortsOpen} onOpenChange={(o) => { setCohortsOpen(o); if (!o) loadConnections(); }} isOwner={!!is_owner} />}
 
@@ -721,51 +746,46 @@ export default function Connections() {
         }}
         title={`Buscar ${counterpartWords.a} ${counterpartWords.noun}`}
         footer={
-          <Button variant="ghost" onClick={() => setBrowseOpen(false)}>
+          <Button onClick={() => setBrowseOpen(false)}>
             Cerrar
           </Button>
         }
       >
-        <div className="relative">
-          <Search size={14} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={orgSearch}
-            onChange={(e) => setOrgSearch(e.target.value)}
-            placeholder={`Buscar ${counterpartWords.noun}…`}
-            aria-label={`Buscar ${counterpartWords.noun}`}
-            className="pl-9"
-          />
-        </div>
-        <div className="max-h-80 overflow-y-auto divide-y divide-border border border-border rounded-md">
+        {/* El margen interno evita que el anillo de foco se recorte en el cuerpo con scroll del diálogo. */}
+        <div className="space-y-3 p-1">
+        <SearchField label={`Buscar ${counterpartWords.noun}`} value={orgSearch} onChange={(e) => setOrgSearch(e.target.value)} />
+        <div className="divide-y divide-border border border-border rounded-btn">
           {loadingTargets ? (
             <div className="p-4">
               <LoadingState />
             </div>
           ) : targetsError ? (
-            <div className="p-4 text-sm text-destructive-dark text-center" aria-live="polite">
-              No pudimos cargar la lista de {counterpartWords.noun}s. Es un problema temporal de la plataforma, no
-              tuyo. Contacta a CloudValley si se repite.
+            <div className="p-4 flex items-start gap-2 text-base text-danger" role="alert">
+              <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+              <span>
+                No pudimos cargar la lista de {counterpartWords.noun}s. Es un problema temporal de la plataforma, no
+                tuyo. Contacta a <BrandName /> si se repite.
+              </span>
             </div>
           ) : filteredTargets.length === 0 ? (
-            <div className="p-4 text-sm text-muted-foreground text-center">Sin resultados.</div>
+            <div className="p-4 text-base text-text-secondary text-center">
+              {orgSearch.trim()
+                ? `Sin resultados para "${orgSearch.trim()}". Prueba con otro nombre.`
+                : `Todavía no hay ${counterpartWords.noun}s disponibles para solicitar conexión.`}
+            </div>
           ) : (
             filteredTargets.map((t) => {
               const status = relatedStatus.get(t.id);
               return (
-                <div key={t.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="text-sm truncate">{t.name}</span>
+                <div key={t.id} className="flex items-center justify-between gap-3 px-3 py-3">
+                  <span className="text-base truncate">{t.name}</span>
                   {status === "connected" ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                      <Check size={11} strokeWidth={1.5} /> Conectado
-                    </span>
+                    <Badge variant="success" className="shrink-0">Conectado</Badge>
                   ) : status === "pending" ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                      <Clock size={11} strokeWidth={1.5} /> Pendiente
-                    </span>
+                    <Badge icon={<Clock aria-hidden="true" />} className="shrink-0">Pendiente</Badge>
                   ) : (
                     <Button
                       size="sm"
-                      variant="outline"
                       className="shrink-0"
                       disabled={!!noSlotsCause}
                       onClick={() => {
@@ -781,23 +801,28 @@ export default function Connections() {
             })
           )}
         </div>
+        </div>
       </FormDialog>
 
       <FormDialog
         open={!!applyingTo}
         onOpenChange={(o) => !o && setApplyingTo(null)}
         title={`Solicitar conexión con ${applyingTo?.name}`}
-        description="Se notificará por correo a los owners de la organización. Si aprueban, la conexión queda activa."
-        onSubmit={submitRequest}
-        submitLabel={submitting ? "Enviando…" : "Enviar solicitud"}
-        busy={submitting}
+        description="Avisaremos por correo a los dueños de la organización. Si aprueban, la conexión queda activa."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setApplyingTo(null)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" onClick={() => void submitRequest()} disabled={submitting}>
+              {submitting ? "Enviando…" : "Enviar solicitud"}
+            </Button>
+          </>
+        }
       >
-        <Textarea
-          placeholder="Mensaje (opcional)"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          rows={4}
-        />
+        <div className="p-1">
+          <TextAreaField label="Mensaje (opcional)" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} />
+        </div>
       </FormDialog>
 
       <ConfirmationDialog
@@ -808,14 +833,14 @@ export default function Connections() {
           isFundSide ? (
             <>
               Al aprobar, vas a ver lo que{" "}
-              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> publique y te comparta:
+              <span className="text-text font-medium">{approveTarget?.counterpart_name}</span> publique y te comparta:
               sus reportes compartidos, los documentos del Data Room que te comparta y el valor de las métricas que vincule
               a los requisitos de tu fondo. Puedes desconectarla cuando quieras.
             </>
           ) : (
             <>
               Al aprobar,{" "}
-              <span className="text-foreground font-medium">{approveTarget?.counterpart_name}</span> verá los reportes y
+              <span className="text-text font-medium">{approveTarget?.counterpart_name}</span> verá los reportes y
               documentos que le compartas, y el valor en vivo de las métricas que vincules a sus requisitos, de todos los
               períodos, hasta que las desvincules. Una métrica oculta por privacidad no se le muestra mientras esté oculta.
               Puedes desconectarlo cuando quieras.
@@ -827,33 +852,6 @@ export default function Connections() {
         onConfirm={() => approveTarget && decide(approveTarget.connection_id, "approve", "Conexión aprobada")}
       />
 
-      <FormDialog
-        open={!!editingBatch}
-        onOpenChange={(o) => !o && setEditingBatch(null)}
-        title={`Lote y año de ${editingBatch?.counterpart_name}`}
-        onSubmit={submitBatchEdit}
-        submitLabel={savingBatch ? "Guardando…" : "Guardar"}
-        busy={savingBatch}
-      >
-        <FormField label="Lote" htmlFor="connection-batch">
-          <Input
-            id="connection-batch"
-            value={batchInput}
-            onChange={(e) => setBatchInput(e.target.value)}
-            placeholder="Ej: 2026-A"
-          />
-        </FormField>
-        <FormField label="Año" htmlFor="connection-year">
-          <Input
-            id="connection-year"
-            type="number"
-            value={yearInput}
-            onChange={(e) => setYearInput(e.target.value)}
-            placeholder="Ej: 2026"
-          />
-        </FormField>
-      </FormDialog>
-
       <ConfirmationDialog
         open={!!disconnectTarget}
         onOpenChange={(open) => !open && setDisconnectTarget(null)}
@@ -861,7 +859,7 @@ export default function Connections() {
         description={
           <>
             ¿Eliminar la conexión con{" "}
-            <span className="text-foreground font-medium">{disconnectTarget?.counterpart_name}</span>? Esta acción
+            <span className="text-text font-medium">{disconnectTarget?.counterpart_name}</span>? Esta acción
             no se puede deshacer; si quieren reconectar, alguna de las dos partes deberá enviar una nueva
             solicitud.
           </>

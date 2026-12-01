@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { groupByUnit, seriesColor } from "@/lib/reportChartGroups";
 import { formatMetricValue } from "@/lib/metrics";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ds";
 
 // Gráficos de KPIs del reporte, opción A aprobada: un gráfico por unidad, para no
 // mezclar escalas. Los KPIs son chips que prenden y apagan su línea. Un período
@@ -21,13 +21,26 @@ type Props = {
   series: ChartSeries[];
   // Meses abreviados del eje X ("may", "jun", ...).
   months: string[];
+  // Qué hacer cuando no hay ningún valor (según quién mira) y, si puede, el botón.
+  emptyHint?: string;
+  emptyAction?: { label: string; onClick: () => void };
 };
+
+// Contraste en oscuro (BL-04: sin paleta nueva). El azul y el gris frío de la paleta compartida con el PDF no llegan a 3:1
+// sobre la tarjeta oscura (2,90 y 2,61). Solo en pantalla, esas dos posiciones usan los tokens --text y --text-muted
+// (16,7:1 y 6,9:1 en oscuro; 17,5:1 y 4,8:1 en claro). El PDF no cambia.
+function chartColor(index: number): string {
+  const i = index % 4;
+  if (i === 1) return "var(--text)";
+  if (i === 2) return "var(--text-muted)";
+  return seriesColor(index);
+}
 
 function axisValue(value: number, unit: string | null): string {
   return formatMetricValue(Math.round(value), unit);
 }
 
-export function UnitGroupCharts({ series, months }: Props) {
+export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Props) {
   // Series apagadas por nombre. Por defecto todas prendidas.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const toggle = (name: string) =>
@@ -45,37 +58,35 @@ export function UnitGroupCharts({ series, months }: Props) {
   const groups = groupByUnit(series).filter((g) => g.items.some((s) => s.spark.some((v) => v != null)));
   // Color estable por posición dentro del grupo, igual que en el PDF.
   const colorOf = new Map<string, string>();
-  for (const group of groups) group.items.forEach((s, i) => colorOf.set(s.name, seriesColor(i)));
+  for (const group of groups) group.items.forEach((s, i) => colorOf.set(s.name, chartColor(i)));
 
   return (
     <div className="mt-6 space-y-4">
       <div role="group" aria-label="KPIs del gráfico" className="flex flex-wrap gap-2">
         {series.map((s) => {
           const pressed = !hidden.has(s.name);
-          const color = colorOf.get(s.name) ?? seriesColor(0);
+          const color = colorOf.get(s.name) ?? chartColor(0);
           return (
-            <button
-              key={s.name}
-              type="button"
-              aria-pressed={pressed}
-              onClick={() => toggle(s.name)}
-              className={cn(
-                "flex items-center gap-2 h-9 px-3 rounded-lg border text-sm transition-colors",
-                pressed ? "border-border bg-card text-foreground" : "border-dashed border-border text-muted-foreground"
-              )}
-            >
-              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm" style={{ background: pressed ? color : "transparent", border: `1px solid ${color}` }} />
+            <Button key={s.name} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(s.name)}>
+              <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ background: pressed ? color : "transparent", border: `1px solid ${color}` }} />
               <span>{s.name}</span>
-              <span className="font-medium tabular-nums">
-                {s.current == null ? "Sin dato" : formatMetricValue(s.current, s.unit)}
-              </span>
-            </button>
+              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricValue(s.current, s.unit)}</span>
+            </Button>
           );
         })}
       </div>
 
       {groups.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">Sin serie para mostrar en estos meses.</p>
+        <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
+          <p>
+            Aquí verás cómo cambian estos KPIs en los últimos seis meses, para leer la tendencia. Todavía no tienen valores. {emptyHint}
+          </p>
+          {emptyAction && (
+            <Button size="sm" onClick={emptyAction.onClick}>
+              {emptyAction.label}
+            </Button>
+          )}
+        </div>
       ) : null}
 
       {groups.map((group) => {
@@ -88,22 +99,31 @@ export function UnitGroupCharts({ series, months }: Props) {
         });
         return (
           <section key={group.key} aria-label={`Gráfico en ${group.key}`}>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">{group.key}</p>
+            <p className="text-xs font-medium text-text-secondary">{group.key}</p>
             {visible.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">Sin serie para mostrar en estos meses.</p>
+              // Aquí el grupo sí tiene datos: está vacío porque se apagaron sus KPIs (filtro, no falta de datos).
+              <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
+                <p>Ocultaste los KPIs con datos de este gráfico. Muéstralos para volver a ver su tendencia.</p>
+                <Button
+                  size="sm"
+                  onClick={() => setHidden((prev) => new Set([...prev].filter((name) => !group.items.some((s) => s.name === name))))}
+                >
+                  Mostrar KPIs
+                </Button>
+              </div>
             ) : (
-              <div className="h-[200px] mt-2">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="mt-2">
+                <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                    <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-                    <XAxis dataKey="m" tick={{ fontSize: 12 }} tickLine={false} />
-                    <YAxis tick={{ fontSize: 12 }} width={96} tickLine={false} domain={["auto", "auto"]} tickFormatter={(v) => axisValue(Number(v), unit)} />
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis dataKey="m" tick={{ fontSize: "var(--text-xs)", fill: "var(--text-secondary)" }} stroke="var(--border-strong)" tickLine={false} />
+                    <YAxis tick={{ fontSize: "var(--text-xs)", fill: "var(--text-secondary)" }} stroke="var(--border-strong)" width={96} tickLine={false} domain={["auto", "auto"]} tickFormatter={(v) => axisValue(Number(v), unit)} />
                     {visible.map((s) => (
                       <Line
                         key={keyOf(s)}
                         type="linear"
                         dataKey={keyOf(s)}
-                        stroke={colorOf.get(s.name) ?? seriesColor(0)}
+                        stroke={colorOf.get(s.name) ?? chartColor(0)}
                         strokeWidth={2}
                         dot={false}
                         connectNulls={false}

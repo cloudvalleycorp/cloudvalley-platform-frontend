@@ -1,12 +1,17 @@
 import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { withBrand } from "@/components/brand/BrandName";
+import styles from "@/components/PageHeader.module.css";
 
-// "compact" = tipografía del mockup del Command Center (Dashboard/Roadmap/
-// Data Room del founder, refactor 2026-09-04): título 22px en vez de los
-// 30px de siempre. Variante, no un componente nuevo — el resto de la
-// plataforma sigue con "default" sin ningún cambio.
-const TITLE_SIZE = { default: "text-3xl", compact: "text-[1.375rem]" } as const;
-const SUBTITLE_SIZE = { default: "text-sm", compact: "text-sm" } as const;
+// El título de toda pantalla va en Instrument Serif cursiva (skill cloudvalley-brand, ADR-0003): un solo estilo para todos los roles,
+// en PageHeader.module.css y solo con tokens. `size` se conserva por compatibilidad; ya no cambia el tamaño del título.
+const TITLE_SIZE = { default: styles.title, compact: styles.title } as const;
+const SUBTITLE_SIZE = { default: "text-base", compact: "text-base" } as const;
+
+/** El h1 de una pantalla: unica copia del estilo del titulo (ADR-0028). Lo usa PageHeader y las cabeceras con una fila propia (Dashboard y editor de reportes). */
+export function PageTitle({ children, size = "default" }: { children: ReactNode; size?: keyof typeof TITLE_SIZE }) {
+  return <h1 className={TITLE_SIZE[size]}>{withBrand(children)}</h1>;
+}
 
 export function PageHeader({
   title,
@@ -28,8 +33,8 @@ export function PageHeader({
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8", className)}>
       <div className="min-w-0">
-        <h1 className={cn(TITLE_SIZE[size], "font-medium tracking-tight")}>{title}</h1>
-        {subtitle && <p className={cn(SUBTITLE_SIZE[size], "text-muted-foreground mt-1")}>{subtitle}</p>}
+        <PageTitle size={size}>{title}</PageTitle>
+        {subtitle && <p className={cn(SUBTITLE_SIZE[size], "text-text-secondary mt-1")}>{withBrand(subtitle)}</p>}
       </div>
       {action && (
         <div

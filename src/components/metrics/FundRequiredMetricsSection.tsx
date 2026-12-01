@@ -3,7 +3,7 @@ import { SectionCard } from "@/components/SectionCard";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ComplianceStatusPill } from "@/components/investor/ComplianceStatusPill";
@@ -48,28 +48,28 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onC
         description="Métricas que tus fondos conectados te piden. Tú decides cómo calcularlas con tus propios datos."
         className="mb-8"
       >
-        <div className="border border-border rounded-lg divide-y divide-border overflow-x-auto">
+        <div className="border border-border rounded-card divide-y divide-border overflow-x-auto">
           {rows.map((r) => {
             const linkedMetric = r.linked_own_metric_id ? metricById[r.linked_own_metric_id] : null;
             return (
               <div key={r.requirement_id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-foreground break-words min-w-0">{r.name}</span>
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <span className="text-base font-medium text-text break-words min-w-0">{r.name}</span>
+                    <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
                       <Landmark size={11} strokeWidth={1.5} aria-hidden="true" />
                       {r.source_fund_name}
                     </span>
                     {r.compliance_status !== "not_required_then" && <ComplianceStatusPill status={r.compliance_status} />}
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5 break-words">
+                  <p className="text-xs text-text-secondary mt-1 break-words">
                     {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
                     {r.description ? ` · ${r.description}` : ""}
                     {linkedMetric ? ` · Vinculada a "${linkedMetric.name}"` : ""}
                   </p>
                   {linkedMetric && (
                     // D96: vincular es el consentimiento para que el fondo vea el valor. Se dice sin vueltas.
-                    <p className="text-xs text-muted-foreground mt-1 break-words">
+                    <p className="text-xs text-text-secondary mt-1 break-words">
                       {r.source_fund_name} va a ver el valor en vivo de esta métrica, de todos los períodos, hasta que se desvincule.
                       {privacy[linkedMetric.id] === false && " La métrica está oculta por privacidad: no se le muestra al fondo mientras esté oculta."}
                     </p>
@@ -86,7 +86,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onC
                     </Button>
                   ) : (
                     <>
-                      <Button variant="outline" size="sm" onClick={() => setLinking(r)}>
+                      <Button variant="secondary" size="sm" onClick={() => setLinking(r)}>
                         Vincular métrica
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setMarkingNa(r)}>
@@ -218,32 +218,32 @@ function LinkMetricDialog({
       busy={busy}
     >
       {loadingCandidates ? (
-        <p className="text-xs text-muted-foreground">Buscando métricas parecidas…</p>
+        <p className="text-xs text-text-secondary">Buscando métricas parecidas…</p>
       ) : candidates.length > 0 ? (
         <FormField label="Sugeridas">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {candidates.map((c) => (
               <label
                 key={c.metric_id}
-                className="flex items-start gap-2 px-3 py-2 border border-border rounded-md text-sm cursor-pointer hover:bg-surface"
+                className="flex items-start gap-2 px-3 py-2 border border-border rounded-btn text-base cursor-pointer hover:bg-surface-sidebar"
               >
                 <input
                   type="radio"
                   name="candidate"
-                  className="mt-0.5"
+                  className="mt-1"
                   checked={selected === c.metric_id}
                   onChange={() => setSelected(c.metric_id)}
                 />
                 <span>
-                  <span className="block text-foreground">{c.name}</span>
-                  <span className="block text-xs text-muted-foreground">{c.reason}</span>
+                  <span className="block text-text">{c.name}</span>
+                  <span className="block text-xs text-text-secondary">{c.reason}</span>
                 </span>
               </label>
             ))}
           </div>
         </FormField>
       ) : (
-        <p className="text-xs text-muted-foreground">No encontramos ninguna métrica propia parecida.</p>
+        <p className="text-xs text-text-secondary">No encontramos ninguna métrica propia parecida. Elige una de tu catálogo o crea una nueva.</p>
       )}
       <FormField label="O elige de tu catálogo" helpText="La unidad y periodicidad tienen que coincidir con lo pedido.">
         <Select value={selected} onValueChange={setSelected}>
@@ -262,7 +262,7 @@ function LinkMetricDialog({
       <button
         type="button"
         onClick={onCreateNew}
-        className="text-xs text-primary-dark hover:underline"
+        className="text-xs text-text hover:underline"
       >
         Ninguna me sirve, crear una métrica nueva para esto
       </button>

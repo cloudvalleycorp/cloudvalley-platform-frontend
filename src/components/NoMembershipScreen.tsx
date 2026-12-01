@@ -2,10 +2,8 @@ import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useSessionPoll } from "@/hooks/useSessionPoll";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { ActionLink, Button, Card, TextField } from "@/components/ds";
 import { toast } from "sonner";
-import { Users, Clock, ArrowRight, Mail } from "lucide-react";
 import {
   REQUEST_MEMBERSHIP_URL,
   DECIDE_INVITATION_URL,
@@ -19,11 +17,11 @@ import {
 } from "@/lib/membership";
 import { MEMBERSHIP_INTENT_KEY } from "@/pages/Onboarding";
 import { useAuth } from "@/contexts/AuthContext";
-import { ContactAddress } from "@/components/plan/ContactAddress";
+import { AuthLinks, AuthTitle } from "@/components/brand/AuthShell";
 import { planContactMailto } from "@/lib/plans";
-import { CreateOwnOrganization, RegistrationClosedNote, useCanCreateOwn } from "@/components/onboarding/CreateOwnOrganization";
+import { CreateOwnOrganization, useCanCreateOwn } from "@/components/onboarding/CreateOwnOrganization";
 
-type Mode = "menu" | "join" | "later";
+type Mode = "menu" | "join";
 
 export function NoMembershipScreen({
   role,
@@ -284,211 +282,124 @@ export function NoMembershipScreen({
     }
   };
 
-  return (
-    <div className="max-w-2xl mx-auto px-6 sm:px-8 py-12 sm:py-16">
-      <div className="mb-8">
-        <div className="text-xs uppercase tracking-widest text-muted-foreground mb-2">
-          Configuración de {w.noun}
-        </div>
-        <h1 className="text-3xl font-medium tracking-tight">
-          Tu cuenta todavía no está asociada a {w.a} {w.noun}
-        </h1>
-        <p className="text-sm text-muted-foreground mt-2">
-          {email ? <>Estás conectado como <span className="text-foreground">{email}</span>. </> : null}
-          {canCreate
-            ? `Si ya te invitaron, usa el código o el enlace que recibiste. Si no, puedes crear ${w.a} ${w.noun} desde aquí o escribirnos y te ayudamos a empezar.`
-            : `Si ya te invitaron, usa el código o el enlace que recibiste. Si no, escríbenos y te ayudamos a empezar.`}
-        </p>
-      </div>
+  // Un solo botón lleno por vista. Con invitaciones por correo, la primera es la acción principal y el código pasa a enlace.
+  const hasInvitations = !loadingInvitations && invitations.length > 0;
+  const pending = joinSent;
 
-      {!loadingInvitations && invitations.length > 0 && (
-        <div className="mb-6 space-y-3">
-          <h2 className="text-sm font-medium text-foreground">
-            {invitations.length === 1 ? "Tienes una invitación pendiente" : `Tienes ${invitations.length} invitaciones pendientes`}
-          </h2>
-          {invitations.map((inv) => {
-            const invW = entityWords(inv.target_type === "fund");
-            const busy = decidingInvitationId === inv.invitation_id;
-            return (
-              <div
-                key={inv.invitation_id}
-                className="border border-border rounded-xl p-4 sm:p-5 bg-card shadow-sm flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <Mail size={18} strokeWidth={1.5} className="mt-0.5 text-foreground shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground truncate">
-                      {inv.invited_by_name} te invitó a unirte a {inv.target_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Vas a formar parte de {invW.demonstrative} {invW.noun} como miembro.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => decideInvitation(inv, "decline")}
-                  >
-                    Rechazar
-                  </Button>
-                  <Button size="sm" disabled={busy} onClick={() => decideInvitation(inv, "accept")}>
-                    {busy ? "Procesando…" : "Aceptar"}
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
+  return (
+    <div className="w-full max-w-surface-sm mx-auto px-6 pt-page-offset pb-12 animate-fade-in">
+
+      {pending ? (
+        <div role="status" aria-live="polite">
+          <AuthTitle long title="Tu solicitud está pendiente" subtitle={`Un miembro de ${w.a} ${w.noun} la tiene que aprobar. Te avisamos cuando te acepten. Esta pantalla se actualiza sola.`} />
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            onClick={async () => {
+              const ok = await refreshSession();
+              if (ok) {
+                forgetPendingMembership();
+                window.location.assign("/");
+              } else {
+                toast.info("Todavía no te aceptaron.");
+              }
+            }}
+          >
+            Actualizar estado
+          </Button>
         </div>
+      ) : mode === "join" ? (
+        <>
+          <AuthTitle long title="Unirme con un código" subtitle={`Escribe el código que te compartió tu ${w.noun}. Un miembro aprueba tu solicitud.`} />
+          <div className="space-y-4">
+            {(joinNote || retryLabel) && (
+              <p role="alert" aria-live="polite" className="text-base text-text">
+                {joinNote ?? "Ya has enviado esta solicitud."}
+                {retryLabel && <span className="block text-text-secondary">Puedes reintentar en {retryLabel}.</span>}
+              </p>
+            )}
+            <TextField
+              label="Código de acceso"
+              value={joinCode}
+              onChange={(e) => {
+                setJoinCode(extractJoinCode(e.target.value));
+                setJoinNote(null);
+              }}
+              autoFocus
+            />
+            <Button variant="primary" size="lg" className="w-full" onClick={submitJoin} disabled={submitting || !joinCode.trim() || retrySecondsLeft > 0}>
+              {submitting ? "Enviando…" : retryLabel ? `Reintentar en ${retryLabel}` : joinNote ? "Reintentar" : "Enviar solicitud"}
+            </Button>
+          </div>
+          <AuthLinks>
+            <ActionLink asChild>
+              <button
+                type="button"
+                onClick={() => {
+                  setJoinNote(null);
+                  setMode("menu");
+                }}
+              >
+                Atrás
+              </button>
+            </ActionLink>
+          </AuthLinks>
+        </>
+      ) : (
+        <>
+          <AuthTitle
+            long
+            title={`Aún no tienes ${w.a} ${w.noun}`}
+            subtitle={
+              canCreate
+                ? role === "investor"
+                  ? "Si te invitaron, únete con el código. Si no, puedes crear tu fondo: queda pendiente de plan hasta que el equipo lo active."
+                  : "Si te invitaron, únete con el código. Si no, puedes crear tu startup y empezar con el plan Basic."
+                : `Por eso todavía no ves datos. Únete con el código o el enlace que te enviaron. Si no tienes uno, escríbenos.`
+            }
+          />
+
+          {hasInvitations && (
+            <ul className="mb-4 space-y-3" aria-label="Invitaciones pendientes">
+              {invitations.map((inv, i) => {
+                const busy = decidingInvitationId === inv.invitation_id;
+                return (
+                  <li key={inv.invitation_id}>
+                    <Card>
+                      <p>
+                        {inv.invited_by_name} te invitó a unirte a <span className="font-medium">{inv.target_name}</span>.
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        <Button className="flex-1" variant={i === 0 ? "primary" : "secondary"} disabled={busy} onClick={() => decideInvitation(inv, "accept")}>
+                          {busy ? "Procesando…" : "Aceptar invitación"}
+                        </Button>
+                        <Button className="flex-1" variant="ghost" disabled={busy} onClick={() => decideInvitation(inv, "decline")}>
+                          Rechazar invitación
+                        </Button>
+                      </div>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {/* "Unirme" va primero (ADR-0040): evita que quien fue invitado cree por error una organización duplicada. */}
+          <Button size="lg" className="w-full" variant={hasInvitations ? "secondary" : "primary"} onClick={() => setMode("join")}>
+            Unirme con un código
+          </Button>
+          {canCreate && (
+            <div className="mt-3">
+              <CreateOwnOrganization role={role} />
+            </div>
+          )}
+        </>
       )}
 
-      <div className="border border-border rounded-xl p-6 sm:p-8 bg-card shadow-sm">
-        {mode === "menu" && (
-          <>
-            {/* Unirme a una organización existente va primero; crear una nueva, después (spec 6.4). */}
-            <div className="flex flex-wrap gap-2">
-              <Button className="min-h-11" onClick={() => setMode("join")}>
-                Unirme a {w.a} {w.noun}
-              </Button>
-              <CreateOwnOrganization role={role} />
-              <Button asChild variant="outline" className="min-h-11">
-                <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)}>Hablar con el equipo</a>
-              </Button>
-            </div>
-            {!canCreate && (
-              <div className="mt-3">
-                <RegistrationClosedNote role={role} />
-              </div>
-            )}
-            <div className="space-y-3 mt-6">
-              <button
-                onClick={() => (onDismiss ? onDismiss() : setMode("later"))}
-                className="w-full text-left p-4 rounded-lg border border-border hover:border-foreground/40 hover:bg-muted/30 transition-all flex items-start gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <div className="mt-0.5 text-muted-foreground group-hover:text-foreground transition-colors">
-                  <Clock size={18} strokeWidth={1.5} />
-                </div>
-                <div className="flex-1">
-                  <div className="font-medium">Decidir más tarde</div>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    Puedes volver a este flujo cuando quieras.
-                  </div>
-                </div>
-              </button>
-            </div>
-            <div className="mt-6 pt-6 border-t border-border text-center">
-              <button
-                onClick={async () => {
-                  const ok = await refreshSession();
-                  if (ok) {
-                    forgetPendingMembership();
-                    toast.success("Sesión actualizada");
-                    window.location.assign("/");
-                  } else {
-                    toast.error("No se pudo actualizar la sesión");
-                  }
-                }}
-                className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
-              >
-                Ya me aprobaron, actualizar sesión
-              </button>
-            </div>
-          </>
-        )}
-
-        {mode === "join" && (
-          <>
-            <h2 className="text-lg font-medium">Unirme con un código</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Ingresa el código que te compartió tu {w.noun}. Un miembro va a aprobar tu solicitud.
-            </p>
-            {joinSent ? (
-              <div className="mt-6 space-y-4">
-                <div className="rounded-lg border border-border bg-muted/40 p-4 flex items-start gap-3">
-                  <Mail size={18} strokeWidth={1.5} className="mt-0.5 text-foreground shrink-0" />
-                  <div className="text-sm">
-                    <div className="font-medium text-foreground">Solicitud enviada</div>
-                    <div className="text-muted-foreground mt-0.5">
-                      Un miembro {w.ofThe} {w.noun} la va a revisar. Vas a recibir acceso cuando te aprueben.
-                    </div>
-                    <div className="text-muted-foreground mt-1" role="status" aria-live="polite">
-                      Esperando que te acepten… Revisamos solos cada tanto: cuando te acepten, entras sin hacer nada.
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => { forgetPendingMembership(); setJoinSent(false); setMode("menu"); }}>
-                    Volver
-                  </Button>
-                  <Button
-                    onClick={async () => {
-                      const ok = await refreshSession();
-                      if (ok) { forgetPendingMembership(); toast.success("Sesión actualizada"); window.location.assign("/"); }
-                      else toast.error("Todavía no fuiste aprobado");
-                    }}
-                  >
-                    Actualizar sesión
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-3">
-                {(joinNote || retryLabel) && (
-                  <div className="rounded-lg border border-border bg-muted/40 p-4 flex items-start gap-3" aria-live="polite">
-                    <Mail size={18} strokeWidth={1.5} className="mt-0.5 text-foreground shrink-0" />
-                    <div className="text-sm">
-                      <div className="font-medium text-foreground">
-                        {joinNote ?? "Ya enviaste esta solicitud"}
-                      </div>
-                      {retryLabel && (
-                        <div className="text-muted-foreground mt-0.5">
-                          Para no volver a avisarle {w.toThe} {w.noun}, puedes reintentar en {retryLabel}.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                <Input
-                  placeholder="Código de acceso"
-                  aria-label="Código de acceso"
-                  value={joinCode}
-                  onChange={(e) => { setJoinCode(extractJoinCode(e.target.value)); setJoinNote(null); }}
-                  className="h-11 font-mono tracking-widest uppercase"
-                  autoFocus
-                />
-                <div className="flex gap-2 flex-wrap">
-                  <Button variant="ghost" onClick={() => { setJoinNote(null); setMode("menu"); }}>Atrás</Button>
-                  <Button onClick={submitJoin} disabled={submitting || !joinCode.trim() || retrySecondsLeft > 0}>
-                    {submitting
-                      ? "Enviando…"
-                      : retryLabel
-                        ? `Reintentar en ${retryLabel}`
-                        : joinNote
-                          ? "Reintentar"
-                          : "Enviar solicitud"}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      <div className="mt-6 flex flex-col items-center gap-1 text-center">
-        <p className="text-xs text-muted-foreground">
-          ¿Problemas para conectar tu cuenta?{" "}
-          <a
-            href={planContactMailto("Ayuda para conectar mi cuenta")}
-            className="text-foreground underline underline-offset-2 hover:no-underline"
-          >
-            Escríbenos
-          </a>{" "}
-          y te ayudamos.
-        </p>
-        <ContactAddress label="O a" />
-      </div>
+      <AuthLinks>
+        <ActionLink href={planContactMailto(`Ayuda para conectar mi cuenta`)}>Escríbenos</ActionLink>
+      </AuthLinks>
     </div>
   );
 }
@@ -496,16 +407,17 @@ export function NoMembershipScreen({
 export function NoMembershipBanner({ onOpen, role }: { onOpen: () => void; role: "user" | "investor" }) {
   const w = entityWords(role === "investor");
   return (
-    <div className="border border-border rounded-lg px-4 py-3 bg-muted/40 flex items-center justify-between gap-3 mb-6">
-      <span className="text-sm text-foreground">
-        Todavía no formas parte de {w.no} {w.noun}.
-      </span>
-      <button
-        onClick={onOpen}
-        className="text-sm text-foreground underline underline-offset-2 hover:no-underline"
-      >
-        Configurar ahora
-      </button>
-    </div>
+    <Card className="mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span>
+          Todavía no formas parte de {w.no} {w.noun}, por eso no ves datos.
+        </span>
+        <ActionLink asChild>
+          <button type="button" onClick={onOpen}>
+            Ver cómo unirme
+          </button>
+        </ActionLink>
+      </div>
+    </Card>
   );
 }

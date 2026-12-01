@@ -1,0 +1,24 @@
+/* Contenedor de página: el mismo margen y el mismo ancho en todas las pantallas. Los valores viven en tokens.css (--page-*).
+   page-container ocupa el ancho disponible hasta --page-max-w; page-container-narrow es para formularios y lectura: mismo margen
+   izquierdo, columna más angosta y alineada a la izquierda. */
+.page-container,
+.page-container-narrow {
+  width: 100%;
+  padding: var(--page-py) var(--page-px-mobile);
+}
+
+.page-container {
+  max-width: var(--page-max-w);
+  margin-inline: auto;
+}
+
+.page-container-narrow {
+  max-width: var(--page-narrow-w);
+}
+
+@media (min-width: 640px) {
+  .page-container,
+  .page-container-narrow {
+    padding-inline: var(--page-px);
+  }
+}

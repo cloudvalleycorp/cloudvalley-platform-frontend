@@ -1,0 +1,69 @@
+/* NavItem (components.md): va sobre --surface-sidebar. Activo sin línea lateral ni fondo de color. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--btn-h-lg);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--nav-radius);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.item svg {
+  flex-shrink: 0;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  stroke-width: var(--icon-stroke);
+  color: currentColor;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --btn-ghost-hover-bg vale lo mismo que --surface-sidebar en claro: el hover usa --border para distinguirse. */
+.item:where(:hover, [data-force="hover"]):not([aria-current="page"], [aria-disabled="true"]) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.item[aria-current="page"] {
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-border);
+  color: var(--text);
+}
+
+.item[aria-current="page"] svg {
+  color: var(--accent);
+}
+
+.item:focus-visible,
+.item[data-force="focus"] {
+  box-shadow: var(--focus-ring);
+}
+
+.item[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* Lista de ítems: el gap evita que las áreas táctiles de 44px se pisen (40px de alto visual). */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

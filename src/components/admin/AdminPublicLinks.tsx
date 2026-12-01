@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
@@ -41,18 +41,18 @@ function PublicLinkPanel({ kind, link, onFlow }: { kind: SignupKind; link: Admin
   const overview = useSignupOverview();
   const settings = overview.data?.signup[kind];
   return (
-    <div className="rounded-lg border border-border p-3 space-y-2" data-testid={`public-link-${kind}`}>
-      <h3 className="text-sm font-medium text-foreground">{KIND_LABEL[kind]}</h3>
+    <div className="rounded-btn border border-border p-3 space-y-2" data-testid={`public-link-${kind}`}>
+      <h3 className="text-base font-medium text-text">{KIND_LABEL[kind]}</h3>
       {link ? (
         <>
-          <p className="text-sm text-foreground">
+          <p className="text-base text-text">
             {LINK_STATUS_ADMIN[link.status] ?? link.status} · {link.uses} {link.uses === 1 ? "uso acumulado" : "usos acumulados"} · vence el {fmt(link.expires_at)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => onFlow({ mode: "rotate", kind, link })} aria-label={`Rotar el enlace público de ${KIND_LABEL[kind].toLowerCase()}`}>
+            <Button size="sm" variant="secondary" onClick={() => onFlow({ mode: "rotate", kind, link })} aria-label={`Rotar el enlace público de ${KIND_LABEL[kind].toLowerCase()}`}>
               Rotar
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => onFlow({ mode: "revoke", kind, link })} aria-label={`Revocar el enlace público de ${KIND_LABEL[kind].toLowerCase()}`}>
+            <Button size="sm" variant="danger" onClick={() => onFlow({ mode: "revoke", kind, link })} aria-label={`Revocar el enlace público de ${KIND_LABEL[kind].toLowerCase()}`}>
               Revocar
             </Button>
           </div>
@@ -61,13 +61,13 @@ function PublicLinkPanel({ kind, link, onFlow }: { kind: SignupKind; link: Admin
         <EmptyState
           icon={Globe}
           title="No hay un enlace público activo."
-          description="Sin enlace público, la landing no puede llevar al registro."
-          action={{ label: "Crear enlace público", onClick: () => onFlow({ mode: "create", kind, link: null }), className: "min-h-11" }}
+          description="Aquí verás el enlace que usa la landing, con sus usos y su vencimiento. Sin él, la landing no puede llevar al registro."
+          action={{ label: "Crear enlace público", onClick: () => onFlow({ mode: "create", kind, link: null }) }}
           bordered={false}
           className="p-4"
         />
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-text-secondary">
         Frenos: registro {settings ? (settings.open ? "abierto" : "cerrado") : "sin dato"}, tope diario {settings ? settings.daily_cap : "sin dato"} y Turnstile{" "}
         {overview.data ? (overview.data.turnstile.verified ? "verificado" : "sin verificar") : "sin dato"}.
       </p>
@@ -139,7 +139,7 @@ export function AdminPublicLinksCard() {
           }}
         >
           <FormField label="Vigencia (días)" htmlFor="public-ttl" helpText="Larga y editable. Cuando venza, rota el enlace y actualiza la landing.">
-            <Input id="public-ttl" type="number" inputMode="numeric" min={1} value={ttl} onChange={(e) => setTtl(e.target.value)} className="h-11" />
+            <Input id="public-ttl" type="number" inputMode="numeric" min={1} value={ttl} onChange={(e) => setTtl(e.target.value)} />
           </FormField>
         </ReasonDialog>
       )}

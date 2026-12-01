@@ -3,6 +3,7 @@ import type { ReportSection, ShareMode, ValuesSnapshot } from "@/lib/financialRe
 import type { NumberFormat } from "@/lib/companySettings";
 import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
 import { formatWhen } from "@/lib/recordHistory";
+import { Card } from "@/components/ds";
 
 // D55: la línea de frescura del reporte compartido. "Como lo enviaste" dice cuándo se envió y que quedó fija;
 // "Siempre al día" dice cuándo cambiaron los datos por última vez (sin fecha, no muestra nada).
@@ -20,11 +21,11 @@ export function SharedReportFreshness({
   if (mode === "fixed") {
     const when = publishedAt ? formatWhen(publishedAt, timezone) : "";
     if (!when) return null;
-    return <p className="text-xs text-muted-foreground">Enviado el {when}. Esta versión quedó fija.</p>;
+    return <p className="text-base text-text-secondary">Enviado el {when}. Esta versión quedó fija.</p>;
   }
   const when = dataUpdatedAt ? formatWhen(dataUpdatedAt, timezone) : "";
   if (!when) return null;
-  return <p className="text-xs text-muted-foreground">Actualizado el {when}</p>;
+  return <p className="text-base text-text-secondary">Actualizado el {when}</p>;
 }
 
 const isMoneyLike = (def: MetricDef) => def.value_type === "money" || (!!def.unit && /^[A-Z]{3}$/.test(def.unit));
@@ -76,36 +77,35 @@ export function SharedSnapshotSections({
 }) {
   const period = valuesSnapshot?.[periodStr] ?? {};
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {sections.map((section, i) => {
         const defs = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
         return (
           <div key={i} className="space-y-4">
             <div>
-              <h2 className="text-sm font-medium">{section.title}</h2>
-              {section.subtitle && <p className="text-xs text-muted-foreground mt-0.5">{section.subtitle}</p>}
+              <h2 className="text-md font-medium">{section.title}</h2>
+              {section.subtitle && <p className="text-base text-text-secondary mt-1">{section.subtitle}</p>}
             </div>
             {defs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin métricas en esta sección.</p>
+              <p className="text-base text-text-secondary">Sin métricas en esta sección.</p>
             ) : (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {defs.map((def) => {
                   const cells = snapshotCells(def, period[def.id], numberFormat);
                   return (
-                    <div key={def.id} className="rounded-lg border border-border bg-surface p-4">
-                      <div className="text-xs text-muted-foreground">{def.name}</div>
+                    <Card key={def.id} title={def.name} titleAs="h3">
                       {cells.length === 0 ? (
-                        <div className="mt-1 text-3xl font-medium tracking-tight text-muted-foreground">Sin dato</div>
+                        <div className="text-md font-medium text-text-muted">Sin dato</div>
                       ) : (
-                        <ul className="mt-1 space-y-0.5">
+                        <ul className="space-y-1">
                           {cells.map((c) => (
-                            <li key={c.key} className="text-3xl font-medium tracking-tight">
+                            <li key={c.key} className="font-display text-display-md font-normal tabular-nums tracking-heading leading-tight break-words">
                               {c.text}
                             </li>
                           ))}
                         </ul>
                       )}
-                    </div>
+                    </Card>
                   );
                 })}
               </div>

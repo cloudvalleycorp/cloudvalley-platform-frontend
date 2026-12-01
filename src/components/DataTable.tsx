@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { CheckboxBox } from "@/components/ds";
 
 export type DataTableColumn<T> = {
   header: ReactNode;
@@ -46,16 +47,15 @@ export function DataTable<T>({
   };
 
   return (
-    <div className={cn("border border-border rounded-lg bg-card overflow-x-auto", className)}>
-      <table className="w-full text-sm">
+    <div className={cn("border border-border rounded-btn bg-surface-card overflow-x-auto", className)}>
+      <table className="w-full text-base">
         <thead>
-          <tr className="text-xs text-muted-foreground border-b border-border">
+          <tr className="text-xs text-text-secondary border-b border-border">
             {selectable && (
-              <th className="px-5 py-3 w-10">
-                <input
-                  type="checkbox"
+              <th className="px-5 py-3 w-btn-lg">
+                <CheckboxBox
                   checked={allSelected}
-                  onChange={toggleAll}
+                  onCheckedChange={toggleAll}
                   aria-label={allSelected ? "Deseleccionar todo" : "Seleccionar todo"}
                 />
               </th>
@@ -92,7 +92,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               className={cn(
-                "border-b border-border/50 last:border-0 hover:bg-surface transition-all align-top",
+                "border-b border-border last:border-0 hover:bg-surface-sidebar transition-all align-top",
                 onRowClick && "cursor-pointer",
               )}
               onClick={() => onRowClick?.(row)}
@@ -111,10 +111,9 @@ export function DataTable<T>({
             >
               {selectable && (
                 <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
-                  <input
-                    type="checkbox"
+                  <CheckboxBox
                     checked={!!selectedKeys?.has(rowKey(row))}
-                    onChange={() => toggleRow(rowKey(row))}
+                    onCheckedChange={() => toggleRow(rowKey(row))}
                     aria-label="Seleccionar fila"
                   />
                 </td>
@@ -133,7 +132,7 @@ export function DataTable<T>({
             <tr>
               <td colSpan={columns.length + (selectable ? 1 : 0)} className="p-0">
                 {typeof emptyLabel === "string" ? (
-                  <div className="py-12 text-center text-muted-foreground">{emptyLabel}</div>
+                  <div className="py-12 text-center text-text-secondary">{emptyLabel}</div>
                 ) : (
                   emptyLabel
                 )}

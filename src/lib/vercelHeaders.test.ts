@@ -36,6 +36,11 @@ describe("vercel.json: headers de seguridad (F-10)", () => {
     const others = dirs.filter((d) => !/^(script-src|frame-src|connect-src) /.test(d));
     expect(others.join(";")).not.toContain("cloudflare");
   });
+  it("las fuentes son propias: style-src y font-src no abren Google Fonts", () => {
+    const csp = get("Content-Security-Policy-Report-Only") ?? "";
+    expect(csp).not.toContain("fonts.googleapis.com");
+    expect(csp).not.toContain("fonts.gstatic.com");
+  });
   it("conserva el rewrite de la SPA", () => {
     expect(cfg.rewrites).toHaveLength(1);
   });

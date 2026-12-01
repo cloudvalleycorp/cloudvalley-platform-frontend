@@ -53,7 +53,7 @@ function FundProfileContent({ hasCompany }: { hasCompany: boolean }) {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12">
+    <div className="page-container">
       <BackLink to="/conexiones" label="Volver a Conexiones" className="mb-6" />
       <PageHeader title="Perfil del fondo" subtitle="Lo que el fondo cargó sobre sí mismo. Lo ve únicamente quien está conectado con él." />
       {body}

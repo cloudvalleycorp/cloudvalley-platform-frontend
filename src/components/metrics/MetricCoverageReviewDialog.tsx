@@ -1,12 +1,10 @@
 import { backendMessage } from "@/lib/apiErrors";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Badge, Button } from "@/components/ds";
 import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
 import { handleMembershipError } from "@/lib/membership";
 import { normalizeCategory, slugify } from "@/hooks/useMetricPropertyForm";
@@ -89,10 +87,10 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
   const description = forceCreate
     ? "Se crea como una métrica propia, separada, en vez de tocar la que ya tenías."
     : item.kind === "connect"
-      ? "Esta métrica se cargaba a mano. A partir de ahora se va a calcular sola con la fuente que ya conectaste."
+      ? "Esta métrica se cargaba a mano. A partir de ahora se va a calcular sola con la fuente que ya has conectado."
       : item.kind === "enrich"
         ? "Esta métrica ya se calcula sola. Le vamos a sumar una fuente nueva que todavía no estaba usando."
-        : `Todavía no trackeabas ${item.row.label} como métrica propia. La podemos crear con lo que ya conectaste.`;
+        : `Todavía no trackeabas ${item.row.label} como métrica propia. La podemos crear con lo que ya has conectado.`;
 
   const handleConfirm = async (confirmDuplicate = false) => {
     if (!companyId) return;
@@ -210,9 +208,9 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
       busy={saving}
     >
       {duplicateMessage && (
-        <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-3 text-sm">
+        <div role="status" className="space-y-2 rounded-btn border border-border bg-surface-sidebar p-3 text-base">
           <p>{duplicateMessage}</p>
-          <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={() => handleConfirm(true)}>
+          <Button type="button" variant="secondary" disabled={saving} onClick={() => handleConfirm(true)}>
             Crear igual
           </Button>
         </div>
@@ -221,15 +219,15 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          className="h-7 text-xs -mt-1"
+          variant="secondary"
+          className="-mt-1"
           onClick={() => setForceCreate(true)}
         >
           ¿No es esta métrica? Crear como nueva en su lugar
         </Button>
       )}
       {item.kind !== "new_standard" && forceCreate && (
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-xs -mt-1 -mb-1" onClick={() => setForceCreate(false)}>
+        <Button type="button" size="sm" variant="ghost" className="-mt-1 -mb-1" onClick={() => setForceCreate(false)}>
           Cancelar, volver a conectar con "{target!.name}"
         </Button>
       )}
@@ -252,14 +250,13 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
         </div>
       )}
       {proposal.low_confidence && (
-        <Badge variant="warning" className="gap-1">
-          <AlertTriangle size={11} strokeWidth={1.5} aria-hidden="true" />
+        <Badge variant="warning">
           Confianza baja, revisa la consulta antes de confirmar
         </Badge>
       )}
       <div>
-        <p className="text-xs font-medium text-foreground mb-1.5">Consulta</p>
-        <div className="rounded-md bg-surface border border-border p-2.5">
+        <p className="text-xs font-medium text-text mb-2">Consulta</p>
+        <div className="rounded-btn bg-surface-sidebar border border-border p-3">
           <QuerySummary query={proposal.query} rawFields={rawFields} className="text-xs" />
         </div>
       </div>

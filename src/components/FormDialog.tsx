@@ -46,7 +46,7 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn("sm:max-w-md", contentClassName)}
+        className={cn("sm:max-w-surface-md", contentClassName)}
         onEscapeKeyDown={preventDismiss ? (e) => e.preventDefault() : undefined}
         onInteractOutside={preventDismiss ? (e) => e.preventDefault() : undefined}
       >
@@ -54,7 +54,7 @@ export function FormDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <div className="space-y-3 py-2 max-h-[70vh] overflow-y-auto pr-1">{children}</div>
+        <div className="space-y-3 py-2 max-h-scroll overflow-y-auto pr-1">{children}</div>
         <DialogFooter className={footerClassName}>
           {footer ?? (
             <>

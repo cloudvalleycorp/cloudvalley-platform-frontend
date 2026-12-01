@@ -1,5 +1,5 @@
 import { TurnstileWidget } from "@/components/TurnstileWidget";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import type { CaptchaChallenge as Challenge } from "@/hooks/useCaptchaChallenge";
 import { CAPTCHA_WIDGET_FAILED_MESSAGE } from "@/lib/captchaChallenge";
 
@@ -9,7 +9,7 @@ export function CaptchaChallenge({ challenge, action, disabled }: { challenge: C
   return (
     <div className="space-y-2" aria-busy={challenge.waiting && !challenge.widgetFailed ? true : undefined}>
       {challenge.notice ? (
-        <p role="alert" className="text-xs text-destructive-dark">
+        <p role="alert" className="text-xs text-danger">
           {challenge.notice}
         </p>
       ) : null}
@@ -27,8 +27,8 @@ export function CaptchaChallenge({ challenge, action, disabled }: { challenge: C
       ) : null}
       {challenge.widgetFailed ? (
         <div className="space-y-2" role="alert">
-          <p className="text-xs text-destructive-dark">{CAPTCHA_WIDGET_FAILED_MESSAGE}</p>
-          <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={challenge.renew}>
+          <p className="text-xs text-danger">{CAPTCHA_WIDGET_FAILED_MESSAGE}</p>
+          <Button size="sm" onClick={challenge.renew}>
             Reintentar verificación
           </Button>
         </div>

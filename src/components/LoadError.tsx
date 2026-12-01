@@ -32,7 +32,7 @@ export function LoadError({
             ? `Tu usuario no tiene permiso para verlo. ${forbiddenHint}`
             : "Puede ser un problema de conexión o del servidor. Prueba de nuevo en unos segundos."
         }
-        action={{ label: "Reintentar", onClick: onRetry, className: "min-h-11" }}
+        action={{ label: "Reintentar", onClick: onRetry, className: "min-h-control-touch" }}
         bordered={bordered}
         className={className}
       />

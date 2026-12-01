@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Button } from "@/components/ds";
 import {
   CartesianGrid,
   Line,
@@ -24,16 +25,16 @@ const SIZES = {
   lg: {
     heightClass: "h-96",
     margin: { top: 8, right: 16, left: 0, bottom: 0 },
-    fontSize: 11,
+    fontSize: "var(--text-xs)",
     axisWidth: 60,
     strokeWidth: 2,
     dotRadius: 3,
   },
   sm: {
     heightClass: "h-48",
-    margin: { top: 5, right: 8, left: -12, bottom: 0 },
-    fontSize: 10,
-    axisWidth: 48,
+    margin: { top: 5, right: 8, left: 0, bottom: 0 },
+    fontSize: "var(--text-xs)",
+    axisWidth: 56,
     strokeWidth: 1.5,
     dotRadius: 2,
   },
@@ -86,57 +87,46 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <h4 className="text-xs uppercase tracking-wide text-muted-foreground">Evolución</h4>
-        <div className="inline-flex border border-border rounded-md overflow-hidden h-7">
-          <button
-            onClick={() => setMode("change")}
-            aria-pressed={mode === "change"}
-            className={cn(
-              "px-2.5 text-xs transition-all",
-              mode === "change" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
+        <h4 className="text-xs text-text-secondary">Evolución</h4>
+        <div className="inline-flex gap-1">
+          <Button size="sm" variant={mode === "change" ? "secondary" : "ghost"} onClick={() => setMode("change")} aria-pressed={mode === "change"}>
             % cambio
-          </button>
-          <button
-            onClick={() => setMode("absolute")}
-            aria-pressed={mode === "absolute"}
-            className={cn(
-              "px-2.5 text-xs transition-all border-l border-border",
-              mode === "absolute" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
+          </Button>
+          <Button size="sm" variant={mode === "absolute" ? "secondary" : "ghost"} onClick={() => setMode("absolute")} aria-pressed={mode === "absolute"}>
             {absoluteLabel}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className={cn(s.heightClass, "border border-border rounded-md p-3 bg-card")}>
+      <div className={cn(s.heightClass, "border border-border rounded-btn p-3 bg-surface-card")}>
         {validPoints >= 1 ? (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={s.margin}>
-              <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="2 4" vertical={false} />
+              <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: s.fontSize, fill: "hsl(var(--muted-foreground))" }}
+                tick={{ fontSize: s.fontSize, fill: "var(--text-secondary)" }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
+                minTickGap={24}
+                tickMargin={8}
               />
               <YAxis
-                tick={{ fontSize: s.fontSize, fill: "hsl(var(--muted-foreground))" }}
+                tick={{ fontSize: s.fontSize, fill: "var(--text-secondary)" }}
                 tickLine={false}
                 axisLine={false}
                 width={s.axisWidth}
                 tickFormatter={(v) => formatValue(Number(v))}
               />
-              {mode === "change" && <ReferenceLine y={0} stroke="hsl(var(--border))" strokeDasharray="2 2" />}
+              {mode === "change" && <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />}
               <RTooltip
                 contentStyle={{
-                  background: "hsl(var(--background))",
-                  border: "1px solid hsl(var(--border))",
-                  borderRadius: 6,
-                  fontSize: 12,
+                  background: "var(--surface-card)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--btn-radius)",
+                  fontSize: "var(--text-xs)",
+                  color: "var(--text)",
                 }}
                 formatter={(v: unknown) =>
                   v === null || v === undefined
@@ -147,20 +137,20 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
               <Line
                 type="monotone"
                 dataKey="value"
-                stroke="hsl(var(--foreground))"
+                stroke="var(--text)"
                 strokeWidth={s.strokeWidth}
-                dot={{ r: s.dotRadius, fill: "hsl(var(--foreground))" }}
+                dot={{ r: s.dotRadius, fill: "var(--text)" }}
                 connectNulls
               />
             </LineChart>
           </ResponsiveContainer>
         ) : (
-          <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
-            No hay suficientes datos para calcular el % de cambio.
+          <div className="h-full flex items-center justify-center text-xs text-text-secondary">
+            {mode === "change" ? "Aquí verás cuánto cambia cada mes. Aparece cuando haya dos meses con dato para comparar." : "Aquí verás la evolución mes a mes. Todavía no hay valores."}
           </div>
         )}
       </div>
-      <p className="text-xs text-muted-foreground mt-2">
+      <p className="text-xs text-text-secondary mt-2">
         {mode === "change" ? "Variación porcentual respecto al mes anterior." : `Valor absoluto por mes (${absoluteLabel}).`}
       </p>
     </div>

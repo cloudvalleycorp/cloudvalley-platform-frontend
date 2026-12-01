@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Info, Upload, RefreshCw, FileBarChart, CheckCircle2, Circle, Pencil, Trash2, ChevronDown, RotateCcw } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { Upload, RefreshCw, FileBarChart, CheckCircle2, Circle, Pencil, Trash2, ChevronDown, RotateCcw } from "lucide-react";
+import { ActionLink, Badge, Button, Card, CardRow, CardRows, CheckboxBox, IconButton, TaskListEmpty } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import { CRITICALITY_LABELS, dueLabel, type RoadmapTask, type RoadmapTaskStatus } from "@/lib/roadmap";
 import { EVIDENCE_NOT_SHARED_MESSAGE, completionLabel, isDone, isFundTask, reopenedLabel, type TaskGroup } from "@/lib/tasks";
@@ -30,7 +29,33 @@ type RowActions = {
 
 const defaultCanManage = (t: RoadmapTask) => !!t.requested_by_user_id;
 
-function TaskRow({
+function UploadAction({ task, onUpload }: { task: RoadmapTask; onUpload?: (task: RoadmapTask, file: File) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const label = task.document_id ? "Reemplazar documento" : "Subir documento";
+  return (
+    <>
+      <Button
+        size="sm"
+        icon={task.document_id ? <RefreshCw aria-hidden="true" /> : <Upload aria-hidden="true" />}
+        onClick={() => inputRef.current?.click()}
+        aria-label={`${label}: ${task.title}`}
+      >
+        {label}
+      </Button>
+      <input
+        ref={inputRef}
+        type="file"
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => e.target.files?.[0] && onUpload?.(task, e.target.files[0])}
+      />
+    </>
+  );
+}
+
+// Fila de la sección: sigue las medidas de TaskRow del catálogo, que no admite línea de contexto ni acciones.
+function RoadmapRow({
   t,
   onOpenTask,
   readOnly = false,
@@ -49,170 +74,180 @@ function TaskRow({
   const completed = completionLabel(t) ?? reopenedLabel(t);
   const locked = isFundTask(t) && done;
   const manage = canManageTask(t);
+  // La startup elimina sus tareas; el fondo cancela lo que pidió.
+  const removeLabel = readOnly ? "Cancelar tarea" : "Eliminar tarea";
   return (
-    <li className="flex items-start gap-3 px-4 py-3 border-b border-border/50 last:border-0 group">
-      {readOnly ? (
-        done ? (
-          <CheckCircle2 size={16} strokeWidth={1.5} className="text-success-dark shrink-0 mt-0.5" aria-label="Cumplida" />
+    <CardRow className="flex-wrap">
+      <span className="flex shrink-0 self-start pt-1">
+        {readOnly ? (
+          done ? (
+            <CheckCircle2 className="h-5 w-5 text-text-secondary" strokeWidth={1.5} aria-label="Cumplida" />
+          ) : (
+            <Circle className="h-5 w-5 text-text-muted" strokeWidth={1.5} aria-label="Pendiente" />
+          )
         ) : (
-          <Circle size={16} strokeWidth={1.5} className="text-muted-foreground shrink-0 mt-0.5" aria-label="Pendiente" />
-        )
-      ) : (
-        <Checkbox
-          className="mt-0.5"
-          checked={done}
-          disabled={locked || busyIds?.has(t.startup_task_id)}
-          onCheckedChange={() => onToggleStatus?.(t, done ? "pending" : "done")}
-          aria-label={
-            locked
-              ? `"${t.title}" está cumplida. Solo el fondo puede reabrirla`
-              : `Marcar "${t.title}" como ${done ? "pendiente" : "cumplida"}`
-          }
-        />
-      )}
-      <div className="flex-1 min-w-0">
-        <span className={cn("text-sm", done && "text-muted-foreground line-through")}>{t.title}</span>
+          <CheckboxBox
+            checked={done}
+            disabled={locked || busyIds?.has(t.startup_task_id)}
+            onCheckedChange={() => onToggleStatus?.(t, done ? "pending" : "done")}
+            aria-label={
+              locked
+                ? `"${t.title}" está cumplida. Solo el fondo puede reabrirla`
+                : `Marcar "${t.title}" como ${done ? "pendiente" : "cumplida"}`
+            }
+          />
+        )}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <button
+          type="button"
+          onClick={() => onOpenTask(t)}
+          className={cn(
+            "hit-target rounded-btn text-left text-md leading-snug underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:ring-0 focus-visible:ring-offset-0",
+            done ? "text-text-muted line-through" : "text-text",
+          )}
+        >
+          {t.title}
+        </button>
         {(due || requester || completed) && (
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-text-secondary">
             {requester && <span>Pedida por {requester}</span>}
-            {requester && (due || completed) && <span className="mx-1.5 text-border">·</span>}
-            {due && <span className={cn(t.is_overdue && "text-destructive-dark font-medium")}>{due}</span>}
+            {due && (t.is_overdue ? <Badge variant="warning">{due}</Badge> : <span>{due}</span>)}
             {completed && <span>{completed}</span>}
           </p>
         )}
-        {done && t.evidence_not_shared && <p className="text-xs text-muted-foreground mt-0.5">{EVIDENCE_NOT_SHARED_MESSAGE}.</p>}
+        {done && t.evidence_not_shared && <p className="text-base text-text-secondary">{EVIDENCE_NOT_SHARED_MESSAGE}.</p>}
       </div>
-      <span
-        className={cn(
-          "text-[0.6875rem] font-medium uppercase tracking-wide px-2 py-[1.5px] rounded-full shrink-0 mt-[3px]",
-          t.criticality === "critical" ? "bg-destructive/10 text-destructive-dark" : "bg-secondary text-secondary-foreground",
+      {/* En teléfono baja a una segunda línea para que el título tenga todo el ancho. */}
+      <div className="flex w-full flex-wrap items-center gap-3 pl-8 sm:w-auto sm:justify-end sm:pl-0">
+        <Badge variant="neutral" className="mr-auto sm:mr-0">
+          {CRITICALITY_LABELS[t.criticality]}
+        </Badge>
+        {t.requires_report && !readOnly && !done && (
+          <ActionLink asChild>
+            <Link to="/reporting" title="Se completa creando y compartiendo un reporte" aria-label={`Ir a Reporting para completar ${t.title}`}>
+              <FileBarChart aria-hidden="true" />
+              Ir a Reporting
+            </Link>
+          </ActionLink>
         )}
-      >
-        {CRITICALITY_LABELS[t.criticality]}
-      </span>
-      {t.requires_report && !readOnly && !done && (
-        <Link
-          to="/reporting"
-          title="Se completa creando y compartiendo un reporte"
-          aria-label="Se completa creando y compartiendo un reporte"
-          className="text-muted-foreground hover:text-foreground transition-all mt-0.5"
-        >
-          <FileBarChart size={14} strokeWidth={1.5} aria-hidden="true" />
-        </Link>
-      )}
-      {t.requires_doc && !readOnly && !done && (
-        <label
-          className="cursor-pointer text-muted-foreground hover:text-foreground transition-all mt-0.5"
-          title={t.document_id ? "Reemplazar documento" : "Subir documento"}
-        >
-          {t.document_id ? <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" /> : <Upload size={14} strokeWidth={1.5} aria-hidden="true" />}
-          <input
-            type="file"
-            className="hidden"
-            aria-label={t.document_id ? "Reemplazar documento" : "Subir documento"}
-            onChange={(e) => e.target.files?.[0] && onUpload?.(t, e.target.files[0])}
+        {t.requires_doc && !readOnly && !done && <UploadAction task={t} onUpload={onUpload} />}
+        {onReopenTask && done && (
+          <Button size="sm" icon={<RotateCcw aria-hidden="true" />} onClick={() => onReopenTask(t)} aria-label={`Reabrir ${t.title}`}>
+            Reabrir
+          </Button>
+        )}
+        {onEditTask && manage && (
+          <IconButton variant="ghost" size="sm" icon={<Pencil aria-hidden="true" />} label={`Editar ${t.title}`} onClick={() => onEditTask(t)} />
+        )}
+        {onCancelTask && manage && (
+          <IconButton
+            variant="danger"
+            size="sm"
+            icon={<Trash2 aria-hidden="true" />}
+            label={`${removeLabel} ${t.title}`}
+            onClick={() => onCancelTask(t)}
           />
-        </label>
-      )}
-      {onReopenTask && done && (
-        <Button variant="outline" size="sm" className="shrink-0 -my-1.5" onClick={() => onReopenTask(t)} aria-label={`Reabrir ${t.title}`}>
-          <RotateCcw size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" /> Reabrir
-        </Button>
-      )}
-      {onEditTask && manage && (
-        <Button variant="ghost" size="icon" className="h-11 w-11 -m-3 shrink-0" onClick={() => onEditTask(t)} aria-label={`Editar ${t.title}`}>
-          <Pencil size={13} strokeWidth={1.5} />
-        </Button>
-      )}
-      {onCancelTask && manage && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 -m-3 shrink-0 text-muted-foreground hover:text-destructive-dark"
-          onClick={() => onCancelTask(t)}
-          aria-label={`Cancelar tarea ${t.title}`}
-        >
-          <Trash2 size={13} strokeWidth={1.5} />
-        </Button>
-      )}
-      <button
-        onClick={() => onOpenTask(t)}
-        className="inline-flex min-h-11 min-w-11 -m-3 items-center justify-center text-muted-foreground hover:text-foreground transition-all"
-        aria-label={`Info sobre ${t.title}`}
-      >
-        <Info size={14} strokeWidth={1.5} />
-      </button>
-    </li>
+        )}
+      </div>
+    </CardRow>
   );
 }
 
-// Overflow-x-auto, no overflow-hidden (regla CLAUDE.md): una fila con checkbox, título, badge y varias
-// acciones puede no entrar en 375 px.
+// Sin scroll horizontal: la fila baja las acciones de línea y no recorta el foco ni el área táctil.
 function Rows({ tasks, ...actions }: RowActions & { tasks: RoadmapTask[] }) {
   return (
-    <div className="overflow-x-auto">
-      <ul>
-        {tasks.map((t) => (
-          <TaskRow key={t.startup_task_id} t={t} {...actions} />
-        ))}
-      </ul>
-    </div>
+    <CardRows>
+      {tasks.map((t) => (
+        <RoadmapRow key={t.startup_task_id} t={t} {...actions} />
+      ))}
+    </CardRows>
   );
 }
 
 /** Lista simple (sin grupos) en una tarjeta: pestaña Tasks de la empresa del lado fondo. */
 export function RoadmapTaskList({ tasks, ...actions }: RowActions & { tasks: RoadmapTask[] }) {
   return (
-    <div className="border border-border rounded-lg bg-card">
+    <Card>
       <Rows tasks={tasks} {...actions} />
-    </div>
+    </Card>
   );
 }
+
+// Grupo sin pendientes: qué aparece ahí, para qué sirve y quién puede sumar tareas (ADR-0024).
+const EMPTY_GROUP_TEXT: Record<TaskGroup<RoadmapTask>["kind"], string> = {
+  fund: "Hoy no tienes pendientes con este fondo. Si te pide otra tarea, la verás aquí para saber qué espera de ti. Solo el fondo puede sumarla.",
+  mine: "Hoy no tienes tareas propias pendientes. Aquí verás las que agregues, para no perder de vista lo que te falta preparar.",
+  catalog:
+    "Hoy no tienes pendientes de CloudValley. Si el equipo de CloudValley suma una tarea, la verás aquí para seguir preparando tu startup.",
+  startup: "Aquí verás las tareas pendientes de esta startup, para saber qué le falta entregar.",
+};
 
 /**
  * Un grupo de la vista de la startup (un fondo, "Mis tareas" o "De CloudValley"): encabezado con conteos,
  * pendientes primero y cumplidas colapsadas debajo.
  */
-export function RoadmapTaskGroupSection({ group, ...actions }: RowActions & { group: TaskGroup<RoadmapTask> }) {
+export function RoadmapTaskGroupSection({
+  group,
+  onAddTask,
+  addBlockedReason,
+  ...actions
+}: RowActions & {
+  group: TaskGroup<RoadmapTask>;
+  // Solo para el vacío de "Mis tareas": el alta que ya ofrece la pantalla, o por qué quien mira no puede usarla.
+  onAddTask?: () => void;
+  addBlockedReason?: string | null;
+}) {
   const [showDone, setShowDone] = useState(false);
   const pending = group.tasks.filter((t) => !isDone(t));
   const done = group.tasks.filter(isDone);
-  const parts = [
-    `${group.pending} pendiente${group.pending === 1 ? "" : "s"}`,
-    group.overdue > 0 ? `${group.overdue} vencida${group.overdue === 1 ? "" : "s"}` : null,
-  ].filter(Boolean);
-  const headingId = `grupo-${group.key}`;
   return (
-    <section aria-labelledby={headingId} className="border border-border rounded-lg bg-card">
-      <div className="px-4 py-[13px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-surface/60 rounded-t-lg">
-        <h2 id={headingId} className="text-sm font-medium">
-          {group.name}
-        </h2>
-        <span className={cn("text-xs tabular-nums", group.overdue > 0 ? "text-destructive-dark font-medium" : "text-muted-foreground")}>
-          {parts.join(", ")}
-        </span>
-      </div>
-      <div className="border-t border-border">
-        {pending.length > 0 ? (
+    <Card title={group.name} aria-label={group.name}>
+      {pending.length > 0 ? (
+        <>
+          <p className="flex flex-wrap items-center gap-2 text-base tabular-nums text-text-secondary">
+            <span>
+              {group.pending} pendiente{group.pending === 1 ? "" : "s"}
+            </span>
+            {group.overdue > 0 && (
+              <Badge variant="warning">
+                {group.overdue} vencida{group.overdue === 1 ? "" : "s"}
+              </Badge>
+            )}
+          </p>
           <Rows tasks={pending} {...actions} />
-        ) : (
-          <p className="px-4 py-3 text-sm text-muted-foreground">No tienes tareas pendientes en este grupo.</p>
-        )}
-        {done.length > 0 && (
-          <div className="border-t border-border">
-            <button
-              type="button"
-              onClick={() => setShowDone((v) => !v)}
-              aria-expanded={showDone}
-              className="flex w-full min-h-11 items-center gap-1.5 px-4 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              <ChevronDown size={14} strokeWidth={1.5} className={cn("transition-transform", showDone && "rotate-180")} aria-hidden="true" />
-              Cumplidas ({done.length})
-            </button>
-            {showDone && <Rows tasks={done} {...actions} />}
-          </div>
-        )}
-      </div>
-    </section>
+        </>
+      ) : (
+        <div className="flex flex-col items-start gap-1">
+          <TaskListEmpty>
+            {EMPTY_GROUP_TEXT[group.kind]}
+            {group.kind === "mine" && addBlockedReason ? ` ${addBlockedReason}` : ""}
+          </TaskListEmpty>
+          {group.kind === "mine" && onAddTask && !addBlockedReason && (
+            <Button size="sm" onClick={onAddTask}>
+              Agregar tarea propia
+            </Button>
+          )}
+        </div>
+      )}
+      {done.length > 0 && (
+        <div className="flex flex-col items-start gap-1 border-t border-border pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ChevronDown className={cn(showDone && "rotate-180")} aria-hidden="true" />}
+            onClick={() => setShowDone((v) => !v)}
+            aria-expanded={showDone}
+          >
+            Cumplidas ({done.length})
+          </Button>
+          {showDone && (
+            <div className="w-full">
+              <Rows tasks={done} {...actions} />
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

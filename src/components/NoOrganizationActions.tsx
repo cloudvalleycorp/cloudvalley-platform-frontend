@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { ActionLink, Button } from "@/components/ds";
 import { entityWords } from "@/lib/membership";
 import { planContactMailto } from "@/lib/plans";
 
@@ -24,13 +24,9 @@ export function NoOrganizationActions({
     navigate(`${home}?unirme=1`);
   };
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button asChild>
-        <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)}>Hablar con el equipo</a>
-      </Button>
-      <Button variant="outline" onClick={join}>
-        Unirme con un código
-      </Button>
+    <div className="flex flex-col items-start gap-2">
+      <Button variant="primary" onClick={join}>Unirme con un código</Button>
+      <ActionLink href={planContactMailto(`Alta de ${w.noun} en CloudValley`)}>Escríbenos</ActionLink>
     </div>
   );
 }

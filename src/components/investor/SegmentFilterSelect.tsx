@@ -17,7 +17,7 @@ export function SegmentFilterSelect({
   if (segments.length === 0) return null;
   return (
     <Select value={value ?? "all"} onValueChange={(v) => onChange(v === "all" ? undefined : v)}>
-      <SelectTrigger className="w-full sm:w-52 h-11" aria-label="Filtrar por segmento">
+      <SelectTrigger className="w-full sm:w-auto sm:gap-2" aria-label="Filtrar por segmento">
         <SelectValue placeholder="Todos los segmentos" />
       </SelectTrigger>
       <SelectContent>

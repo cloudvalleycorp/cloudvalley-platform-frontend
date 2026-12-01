@@ -27,7 +27,7 @@ export function WrongRoleContent({ area = "fund" }: { area?: WrongRoleArea }) {
   const { role } = useAuth();
   const home = homeForRole(role);
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
+    <div className="page-container">
       <EmptyState
         icon={Compass}
         title={ACCESS_TITLE}

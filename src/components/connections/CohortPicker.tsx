@@ -1,16 +1,13 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormField } from "@/components/FormField";
+import { Button, SelectField, TextField } from "@/components/ds";
 import { COHORT_NAME_MAX, FUND_COHORTS_KEY, activeCohorts, cohortNameError, createFundCohort, type FundCohort } from "@/lib/fundCohorts";
 
-// Desplegable de cohortes ACTIVAS del fondo con "Sin cohorte" y, si `allowCreate`, "Crear cohorte" en línea.
+// Desplegable de batches ACTIVOS del fondo con "Sin batch" y, si `allowCreate`, "Crear batch" en línea.
 // Los nombres son texto de un tercero: se pintan siempre como texto de React.
 
 const CREATE_VALUE = "__create__";
-const SELECT_CLASS = "block w-full h-11 rounded-md border border-border bg-background px-3 text-sm";
 
 export function CohortPicker({
   id,
@@ -62,53 +59,52 @@ export function CohortPicker({
 
   return (
     <div className="space-y-2">
-      <FormField label={label} htmlFor={id} helpText={helpText}>
-        <select
-          id={id}
-          value={creating ? CREATE_VALUE : value}
-          disabled={disabled}
-          onChange={(e) => {
-            if (e.target.value === CREATE_VALUE) {
-              setCreating(true);
-              return;
-            }
-            setCreating(false);
-            onChange(e.target.value);
-          }}
-          className={SELECT_CLASS}
-        >
-          <option value="">Sin cohorte</option>
-          {options.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          {allowCreate && <option value={CREATE_VALUE}>Crear cohorte…</option>}
-        </select>
-      </FormField>
+      <SelectField
+        label={label}
+        hint={helpText}
+        id={id}
+        value={creating ? CREATE_VALUE : value}
+        disabled={disabled}
+        onChange={(e) => {
+          if (e.target.value === CREATE_VALUE) {
+            setCreating(true);
+            return;
+          }
+          setCreating(false);
+          onChange(e.target.value);
+        }}
+      >
+        <option value="">Sin batch</option>
+        {options.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+        {allowCreate && <option value={CREATE_VALUE}>Crear batch…</option>}
+      </SelectField>
       {allowCreate && creating && (
-        <div className="rounded-lg border border-border bg-surface p-3 space-y-2">
-          <FormField label="Nombre de la cohorte nueva" htmlFor={`${id}-new`} helpText="Hasta 40 caracteres. Cada nombre es único en tu fondo." error={error ?? undefined}>
-            <Input
-              id={`${id}-new`}
-              value={name}
-              maxLength={COHORT_NAME_MAX}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void create();
-                }
-              }}
-              className="h-11"
-            />
-          </FormField>
-          <div className="flex items-center justify-end gap-2">
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setCreating(false); setError(null); setName(""); }}>
+        <div className="rounded-card border border-border bg-surface-sidebar p-3 space-y-3">
+          <TextField
+            label="Nombre del batch nuevo"
+            hint={'Incluye el año en el nombre, por ejemplo "Batch 1 2026". Hasta 40 caracteres.'}
+            error={error ? <span role="alert">{error}</span> : undefined}
+            id={`${id}-new`}
+            value={name}
+            maxLength={COHORT_NAME_MAX}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void create();
+              }
+            }}
+          />
+          <div className="flex items-center justify-end gap-3">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setCreating(false); setError(null); setName(""); }}>
               Cancelar
             </Button>
-            <Button type="button" size="sm" disabled={busy} onClick={() => void create()}>
-              <Plus size={14} className="mr-1" aria-hidden="true" /> {busy ? "Creando…" : "Crear cohorte"}
+            <Button size="sm" icon={<Plus aria-hidden="true" />} disabled={busy} onClick={() => void create()}>
+              {busy ? "Creando…" : "Crear batch"}
             </Button>
           </div>
         </div>

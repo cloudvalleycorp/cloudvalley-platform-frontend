@@ -11,7 +11,7 @@ import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReadOnly } from "@/hooks/useReadOnly";
@@ -159,27 +159,33 @@ export default function Roadmap() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
+      <div className="page-container">
         <PageHeader
           size="compact"
-          title="Fundraising Roadmap"
+          title="Roadmap"
           subtitle={
-            <span className="inline-flex items-center gap-2">
+            <>
+              <span className="block">Las tareas que te preparan para tu próxima ronda.</span>
+              <span className="mt-2 inline-flex flex-wrap items-center gap-2">
               <StageBadge stage={startup?.stage} />
               {/* Readiness solo cuando el servidor dice que aplica (la empresa tiene tareas del catálogo de CloudValley). */}
-              {readinessApplicable !== false && <span>Readiness {readinessScore}/100</span>}
-            </span>
+              {readinessApplicable !== false && tasks.length > 0 && <span>Readiness {readinessScore}/100</span>}
+              </span>
+            </>
           }
           action={
-            <Button variant="outline" onClick={() => setAddingTask(true)} {...readOnly.writeProps}>
-              <Plus size={14} strokeWidth={1.5} className="mr-2" /> Agregar tarea propia
-            </Button>
+            // Sin tareas el vacío de abajo ya ofrece "Agregar tarea propia": la cabecera no lo repite.
+            tasks.length > 0 ? (
+              <Button icon={<Plus aria-hidden="true" />} onClick={() => setAddingTask(true)} {...readOnly.writeProps}>
+                Agregar tarea propia
+              </Button>
+            ) : undefined
           }
         />
 
         {deepLinkTaskId && openTask?.startup_task_id === deepLinkTaskId && (
-          <div className="flex items-center gap-2 rounded-lg border border-teal/30 bg-teal-subtle text-teal-dark text-sm px-4 py-2.5 mb-6" aria-live="polite">
-            <Compass size={14} strokeWidth={1.5} aria-hidden="true" />
+          <div className="mb-6 flex items-center gap-2 text-base text-text-secondary" aria-live="polite">
+            <Compass size={16} strokeWidth={1.5} aria-hidden="true" />
             Llegaste desde el Dashboard.
           </div>
         )}
@@ -189,11 +195,14 @@ export default function Roadmap() {
         ) : roadmapError ? (
           roadmapStatus === 401 ? null : <LoadError what="tu roadmap" status={roadmapStatus} onRetry={() => retryRoadmap()} />
         ) : tasks.length === 0 ? (
+          // En solo lectura no hay botón: se explica quién puede destrabarlo (ADR-0024).
           <EmptyState
             icon={Map}
-            title="Todavía no te pidieron tareas."
-            description="Cuando un fondo te pida una, la vas a ver aquí. Mientras tanto, puedes agregar una tarea propia."
-            action={{ label: "Agregar tarea propia", onClick: () => setAddingTask(true) }}
+            title="Todavía no te han pedido tareas."
+            description={`Aquí verás las tareas que te pida un fondo, con su vencimiento, para saber qué preparar primero. ${
+              readOnly.explanation ?? "Mientras tanto, puedes agregar una tarea propia."
+            }`}
+            action={readOnly.readOnly ? undefined : { label: "Agregar tarea propia", onClick: () => setAddingTask(true) }}
           />
         ) : (
           <div className="space-y-4">
@@ -201,6 +210,8 @@ export default function Roadmap() {
               <RoadmapTaskGroupSection
                 key={g.key}
                 group={g}
+                onAddTask={() => setAddingTask(true)}
+                addBlockedReason={readOnly.explanation}
                 onOpenTask={setOpenTask}
                 onToggleStatus={handleToggle}
                 onUpload={handleUpload}
@@ -288,7 +299,7 @@ export default function Roadmap() {
         onOpenChange={(o) => !o && setConfirmDeleteTask(null)}
         title="Eliminar tarea"
         description={confirmDeleteTask ? `Se elimina "${confirmDeleteTask.title}" de tus tareas. No se puede deshacer.` : ""}
-        confirmLabel="Eliminar"
+        confirmLabel="Eliminar tarea"
         variant="destructive"
         busy={deletingTask}
         onConfirm={handleDeleteTask}

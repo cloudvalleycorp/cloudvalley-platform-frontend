@@ -4,7 +4,7 @@ import { StorageNotice } from "@/components/plan/StorageNotice";
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, UploadCloud } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import type { MetricDef } from "@/lib/metrics";
 import type { ConfirmWorkbookResponse } from "@/lib/workbookAnalysis";
@@ -19,7 +19,7 @@ import { UndoImportDialog } from "@/components/ingest/UndoImportDialog";
 import type { UndoWorkbookResponse } from "@/lib/workbookAnalysis";
 
 const SELECT_CLASS =
-  "min-h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-btn-lg rounded-btn border border-border-control bg-bg px-3 text-base focus-visible:outline-none focus-visible:shadow-focus";
 
 type Props = {
   companyId: string;
@@ -48,16 +48,16 @@ function Stepper({ stage }: { stage: ConnectStage }) {
           <span
             className={cn(
               "flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold",
-              i < current && "bg-success text-success-foreground",
-              i === current && "bg-primary text-primary-foreground",
-              i > current && "border border-border text-muted-foreground"
+              i < current && "bg-success text-bg",
+              i === current && "bg-btn-primary-bg text-btn-primary-text",
+              i > current && "border border-border text-text-secondary"
             )}
           >
             {i < current ? "✓" : i + 1}
           </span>
           {i < current && <span className="sr-only">Completado: </span>}
-          <span className={cn("text-sm", i === current ? "font-medium" : "text-muted-foreground")}>{s.label}</span>
-          {i < STEPS.length - 1 && <span aria-hidden="true" className="mx-1 h-px w-8 bg-border" />}
+          <span className={cn("text-base", i === current ? "font-medium" : "text-text-secondary")}>{s.label}</span>
+          {i < STEPS.length - 1 && <span aria-hidden="true" className="mx-1 w-8 border-t border-border" />}
         </li>
       ))}
     </ol>
@@ -82,28 +82,28 @@ function BusyPanel({ busy, note, onCancel }: { busy: keyof typeof BUSY_COPY; not
   // Un guardado en curso no se puede cortar sin saber si ya se escribió: no hay Cancelar.
   const cancellable = busy !== "saving";
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-6" role="status" aria-live="polite">
+    <div className="space-y-4 rounded-card border border-border bg-surface-card p-6" role="status" aria-live="polite">
       <div>
-        <p className="text-base font-medium">{copy.title}</p>
-        <p className="text-sm text-muted-foreground">{copy.detail}</p>
-        {note && <p className="mt-1 text-sm text-muted-foreground">{note}</p>}
+        <p className="text-md font-medium">{copy.title}</p>
+        <p className="text-base text-text-secondary">{copy.detail}</p>
+        {note && <p className="mt-1 text-base text-text-secondary">{note}</p>}
         {busy === "analyzing" && seconds >= 10 && (
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-base text-text-secondary">
             Seguimos trabajando ({seconds} s). Los libros grandes pueden tardar hasta un par de minutos.
           </p>
         )}
       </div>
       <div className="space-y-2" aria-hidden="true">
-        <div className="h-3 w-3/4 animate-pulse rounded bg-secondary motion-reduce:animate-none" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-secondary motion-reduce:animate-none" />
-        <div className="h-3 w-2/3 animate-pulse rounded bg-secondary motion-reduce:animate-none" />
+        <div className="h-3 w-3/4 animate-pulse rounded-btn bg-pill-bg motion-reduce:animate-none" />
+        <div className="h-3 w-1/2 animate-pulse rounded-btn bg-pill-bg motion-reduce:animate-none" />
+        <div className="h-3 w-2/3 animate-pulse rounded-btn bg-pill-bg motion-reduce:animate-none" />
       </div>
       {cancellable ? (
-        <Button type="button" variant="outline" onClick={onCancel} className="min-h-11">
+        <Button type="button" variant="secondary" onClick={onCancel}>
           Cancelar
         </Button>
       ) : (
-        <p className="text-sm text-muted-foreground">No cierres esta pestaña hasta que termine.</p>
+        <p className="text-base text-text-secondary">No cierres esta pestaña hasta que termine.</p>
       )}
     </div>
   );
@@ -148,15 +148,15 @@ function ErrorPanel({
     return (
       <div ref={panelRef} tabIndex={-1} className="space-y-3 outline-none">
         <PremiumLockedNotice />
-        <Button type="button" variant="outline" onClick={onLeave} className="min-h-11">Volver a fuentes de datos</Button>
+        <Button type="button" variant="secondary" onClick={onLeave}>Volver a fuentes de datos</Button>
       </div>
     );
   }
   return (
-    <div ref={panelRef} tabIndex={-1} role="alert" className="space-y-3 rounded-lg border border-destructive bg-destructive/5 p-4 outline-none">
-      <p className="text-sm font-medium text-destructive-dark">{error.message}</p>
+    <div ref={panelRef} tabIndex={-1} role="alert" className="space-y-3 rounded-card border border-danger bg-danger-subtle p-4 outline-none">
+      <p className="text-base font-medium text-danger">{error.message}</p>
       {conflicts.length > 0 && (
-        <ul className="space-y-1 text-sm text-muted-foreground">
+        <ul className="space-y-1 text-base text-text-secondary">
           {conflicts.slice(0, 5).map((c, i) => (
             <li key={`${c.metric_id}-${c.period}-${i}`}>
               {c.metric_id ? nameOf(c.metric_id) : "Métrica"}, {c.period}: {(c.values ?? []).map((v) => v.toLocaleString("es-AR")).join(", ")} (celdas {(c.cells ?? []).join(", ")})
@@ -168,20 +168,20 @@ function ErrorPanel({
       <div className="flex flex-wrap gap-2">
         {error.forbidden ? (
           // Sin permiso, reintentar no cambia nada: la salida es volver a un lugar concreto.
-          <Button type="button" onClick={onLeave} className="min-h-11">Volver a fuentes de datos</Button>
+          <Button variant="primary" type="button" onClick={onLeave}>Volver a fuentes de datos</Button>
         ) : (
           <>
             {error.needsReanalysis ? (
-              <Button type="button" onClick={onReanalyze} className="min-h-11">Volver a analizar</Button>
+              <Button variant="primary" type="button" onClick={onReanalyze}>Volver a analizar</Button>
             ) : (
-              error.retryable && <Button type="button" onClick={onRetry} className="min-h-11">Probar de nuevo</Button>
+              error.retryable && <Button variant="primary" type="button" onClick={onRetry}>Probar de nuevo</Button>
             )}
             {onBackToReview ? (
-              <Button type="button" variant="outline" onClick={onBackToReview} className="min-h-11">Volver a revisar</Button>
+              <Button type="button" variant="secondary" onClick={onBackToReview}>Volver a revisar</Button>
             ) : hideRestart ? (
-              <p className="self-center text-sm text-muted-foreground">Elige otro archivo aquí abajo.</p>
+              <p className="self-center text-base text-text-secondary">Elige otro archivo aquí abajo.</p>
             ) : (
-              <Button type="button" variant="outline" onClick={onRestart} className="min-h-11">{restartLabel}</Button>
+              <Button type="button" variant="secondary" onClick={onRestart}>{restartLabel}</Button>
             )}
           </>
         )}
@@ -376,12 +376,12 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
   const failedDatasets = appliedDatasets.filter((d) => !!d.reason || (d.rows_rejected ?? 0) > 0);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-page-narrow space-y-5">
       <div className="space-y-1">
-        <h2 ref={headingRef} tabIndex={-1} className="break-words text-2xl font-medium tracking-tight outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="break-words text-lg font-medium tracking-heading outline-none">
           {head.title}
         </h2>
-        {head.text && <p className="break-words text-sm text-muted-foreground">{head.text}</p>}
+        {head.text && <p className="break-words text-base text-text-secondary">{head.text}</p>}
       </div>
       <Stepper stage={state.stage} />
 
@@ -435,13 +435,13 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
               pickFile(e.dataTransfer.files?.[0]);
             }}
             className={cn(
-              "flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed bg-card px-6 py-12 text-center transition-colors",
-              dragging ? "border-primary bg-primary/5" : "border-border"
+              "flex cursor-pointer flex-col items-center gap-3 rounded-card border-2 border-dashed bg-surface-card px-6 py-12 text-center transition-colors",
+              dragging ? "border-text bg-pill-bg" : "border-border"
             )}
           >
-            <UploadCloud size={36} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
-            <p className="text-base font-medium">Suelta tu planilla aquí</p>
-            <p className="text-sm text-muted-foreground">.xlsx o .csv, hasta 60 MB</p>
+            <UploadCloud size={36} strokeWidth={1.5} className="text-text-secondary" aria-hidden="true" />
+            <p className="text-md font-medium">Suelta tu planilla aquí</p>
+            <p className="text-base text-text-secondary">.xlsx o .csv, hasta 60 MB</p>
             <input
               ref={fileInput}
               type="file"
@@ -452,20 +452,20 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
                 e.target.value = "";
               }}
             />
-            <Button type="button" onClick={() => fileInput.current?.click()} className="min-h-11">
+            <Button variant="primary" type="button" onClick={() => fileInput.current?.click()}>
               Elegir archivo
             </Button>
           </div>
           {fileError && (
-            <p role="alert" className="rounded-lg border border-destructive bg-destructive/5 p-3 text-sm text-destructive-dark">
+            <p role="alert" className="rounded-btn border border-danger bg-danger-subtle p-3 text-base text-danger">
               {fileError}
             </p>
           )}
-          <ul className="space-y-1 text-sm text-muted-foreground">
+          <ul className="space-y-1 text-base text-text-secondary">
             <li>Los valores salen siempre de tus celdas, nunca los inventamos.</li>
             <li>Si algo no está claro, te lo preguntamos antes de guardar.</li>
           </ul>
-          <Button type="button" variant="ghost" onClick={cancelAll} className="min-h-11">
+          <Button type="button" variant="ghost" onClick={cancelAll}>
             Cancelar
           </Button>
         </div>
@@ -474,84 +474,87 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
       {!busy && state.stage === "sheets" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium" aria-live="polite">
+            <p className="text-base font-medium" aria-live="polite">
               Se van a analizar {state.selected.length} de {state.sheets.length} {state.sheets.length === 1 ? "hoja" : "hojas"}
             </p>
             <div className="flex gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => flow.setSelected(state.sheets.filter((s) => state.selected.includes(s.name) || shownSheets.some((v) => v.name === s.name)).map((s) => s.name))} className="min-h-11">
+              <Button type="button" variant="ghost" size="sm" onClick={() => flow.setSelected(state.sheets.filter((s) => state.selected.includes(s.name) || shownSheets.some((v) => v.name === s.name)).map((s) => s.name))}>
                 {query ? "Elegir las que se ven" : "Elegir todas"}
               </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => flow.setSelected(state.selected.filter((n) => !shownSheets.some((v) => v.name === n)))} className="min-h-11">
+              <Button type="button" variant="ghost" size="sm" onClick={() => flow.setSelected(state.selected.filter((n) => !shownSheets.some((v) => v.name === n)))}>
                 {query ? "Quitar las que se ven" : "Ninguna"}
               </Button>
             </div>
           </div>
           {state.sheets.length >= 30 && (
             <div className="space-y-1">
-              <label htmlFor="sheet-query" className="text-sm font-medium">Buscar hoja</label>
+              <label htmlFor="sheet-query" className="text-base font-medium">Buscar hoja</label>
               <input
                 id="sheet-query"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
-                className={cn(SELECT_CLASS, "block w-full sm:w-96")}
+                className={cn(SELECT_CLASS, "block w-full sm:w-surface-sm")}
               />
             </div>
           )}
           {state.sheets.length === 0 && (
-            <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+            <p className="rounded-card border border-border bg-surface-card p-4 text-base text-text-secondary">
               No encontramos hojas en este archivo. Prueba con otro archivo.
             </p>
           )}
           {state.sheets.length > 0 && shownSheets.length === 0 && (
-            <p role="status" className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-              Ninguna hoja se llama así. Limpia la búsqueda para ver todas.
+            <p role="status" className="rounded-card border border-border bg-surface-card p-4 text-base text-text-secondary">
+              Ninguna hoja se llama así. Limpia la búsqueda para ver todas.{" "}
+              <Button type="button" variant="ghost" size="sm" onClick={() => setQuery("")}>
+                Limpiar búsqueda
+              </Button>
             </p>
           )}
-          <div role="group" aria-label="Hojas del archivo" className="max-h-[28rem] divide-y divide-border overflow-y-auto rounded-lg border border-border bg-card empty:hidden">
+          <div role="group" aria-label="Hojas del archivo" className="max-h-list divide-y divide-border overflow-y-auto rounded-card border border-border bg-surface-card empty:hidden">
             {shownSheets.map((s) => {
               const checked = state.selected.includes(s.name);
               const hidden = s.state !== "visible";
               return (
-                <label key={s.name} className={cn("flex min-h-11 cursor-pointer items-center gap-4 px-4 py-3", hidden && "bg-surface")}>
+                <label key={s.name} className={cn("flex min-h-btn-lg cursor-pointer items-center gap-4 px-4 py-3", hidden && "bg-surface-sidebar")}>
                   <input
                     type="checkbox"
                     className="h-4 w-4 shrink-0"
                     checked={checked}
                     onChange={() => flow.setSelected(checked ? state.selected.filter((n) => n !== s.name) : [...state.selected, s.name])}
                   />
-                  <span className="min-w-0 flex-1 text-sm">
+                  <span className="min-w-0 flex-1 text-base">
                     <span className="break-words font-medium">{s.name}</span>
                     {s.rows != null && s.cols != null && (
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block text-xs text-text-secondary">
                         {s.rows.toLocaleString("es-AR")} {s.rows === 1 ? "fila" : "filas"}, {s.cols.toLocaleString("es-AR")} {s.cols === 1 ? "columna" : "columnas"}
                       </span>
                     )}
                   </span>
-                  {hidden && <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">Oculta</span>}
+                  {hidden && <span className="shrink-0 rounded-full bg-pill-bg px-3 py-1 text-xs font-medium text-pill-text">Oculta</span>}
                 </label>
               );
             })}
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-text-secondary">
             Las hojas ocultas vienen sin marcar. Si todos tus datos ya están en una sola lista, elige solo esa. Puedes sumar las otras cuando quieras.
           </p>
           <div className="space-y-1">
-            <label htmlFor="locale" className="text-sm font-medium">Formato de fechas y números</label>
+            <label htmlFor="locale" className="text-base font-medium">Formato de fechas y números</label>
             <select
               id="locale"
               value={state.locale}
               onChange={(e) => flow.setLocale(e.target.value as WorkbookLocale)}
-              className={cn(SELECT_CLASS, "block w-full sm:w-96")}
+              className={cn(SELECT_CLASS, "block w-full sm:w-surface-sm")}
             >
               <option value="es-AR">Argentina: día/mes y 1.000,50</option>
               <option value="en-US">Estados Unidos: mes/día y 1,000.50</option>
             </select>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <Button type="button" variant="outline" onClick={restart} className="min-h-11">{google ? "Elegir otra planilla" : "Cambiar archivo"}</Button>
-            <Button type="button" onClick={() => void flow.analyze()} disabled={state.selected.length === 0} className="min-h-11">
+            <Button type="button" variant="secondary" onClick={restart}>{google ? "Elegir otra planilla" : "Cambiar archivo"}</Button>
+            <Button variant="primary" type="button" onClick={() => void flow.analyze()} disabled={state.selected.length === 0}>
               {state.selected.length === 0 ? "Elige al menos una hoja" : `Analizar ${state.selected.length} ${state.selected.length === 1 ? "hoja" : "hojas"}`}
             </Button>
           </div>
@@ -587,7 +590,7 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
             />
           )}
           {!busy && state.previewing && (
-            <p role="status" className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+            <p role="status" className="rounded-card border border-border bg-surface-card p-4 text-base text-text-secondary">
               Preparando lo que se va a guardar. Todavía no se guarda nada.
             </p>
           )}
@@ -628,20 +631,20 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
       {!busy && state.stage === "done" && state.applied && (
         <div className="space-y-5">
           {state.applied.status === "applied_with_errors" && (
-            <p role="alert" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
+            <p role="alert" className="rounded-card border border-warning-border bg-warning-subtle p-4 text-base">
               Se guardó casi todo, pero un listado no se pudo cargar. Revisa abajo cuál fue.
             </p>
           )}
-          <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <h3 className="border-b border-border p-4 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Lo que se cargó</h3>
+          <section className="overflow-hidden rounded-card border border-border bg-surface-card">
+            <h3 className="border-b border-border p-4 text-base font-medium text-text-secondary">Lo que se cargó</h3>
             {connected.length === 0 && appliedDatasets.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">No se cargó ningún valor nuevo: todo ya estaba igual en tu cuenta.</p>
+              <p className="p-4 text-base text-text-secondary">No se cargó ningún valor nuevo: todo ya estaba igual en tu cuenta.</p>
             ) : (
-              <ul className="divide-y divide-border text-sm">
+              <ul className="divide-y divide-border text-base">
                 {connected.map((m) => (
                   <li key={m.metric_id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
                     <span className="min-w-0 break-words font-medium">{nameOf(m.metric_id)}</span>
-                    <span className="text-muted-foreground">
+                    <span className="text-text-secondary">
                       {periodRangeLabel(m.first_period, m.last_period)} · {m.periods_loaded} {m.periods_loaded === 1 ? "valor" : "valores"}
                     </span>
                   </li>
@@ -649,15 +652,15 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
                 {appliedDatasets.map((d) => (
                   <li key={d.finding_id} className="flex flex-wrap justify-between gap-2 px-4 py-3">
                     <span className="min-w-0 break-words font-medium">{d.sheet} (listado)</span>
-                    <span className="text-muted-foreground">{(d.rows_processed ?? d.rows ?? 0).toLocaleString("es-AR")} filas guardadas</span>
+                    <span className="text-text-secondary">{(d.rows_processed ?? d.rows ?? 0).toLocaleString("es-AR")} filas guardadas</span>
                   </li>
                 ))}
               </ul>
             )}
           </section>
           {(state.applied.metrics_created ?? []).length > 0 && (
-            <section className="rounded-lg border border-border bg-card p-4 text-sm">
-              <h3 className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Métricas nuevas</h3>
+            <section className="rounded-card border border-border bg-surface-card p-4 text-base">
+              <h3 className="text-base font-medium text-text-secondary">Métricas nuevas</h3>
               <ul className="mt-2 space-y-1">
                 {(state.applied.metrics_created ?? []).map((m) => (
                   <li key={m.metric_id} className="break-words">
@@ -665,47 +668,47 @@ export function WorkbookConnectFlow({ companyId, metrics: catalog, google, onDon
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-muted-foreground">Las creó esta carga. Las encuentras en Métricas.</p>
+              <p className="mt-2 text-text-secondary">Las creó esta carga. Las encuentras en Métricas.</p>
             </section>
           )}
           {state.applied.kpi_message && (
-            <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted-foreground">{state.applied.kpi_message}</p>
+            <p className="rounded-card border border-border bg-surface-sidebar p-4 text-base text-text-secondary">{state.applied.kpi_message}</p>
           )}
           {state.applied.idempotent && state.applied.undo_status === "partial" && (
-            <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
+            <p role="status" className="rounded-card border border-warning-border bg-warning-subtle p-4 text-base">
               Esta carga ya se había aplicado y se deshizo en parte. Revisa el historial de cargas para ver qué quedó.
             </p>
           )}
           {undone && (
-            <p role="status" className="rounded-lg border border-border bg-surface p-4 text-sm">
+            <p role="status" className="rounded-card border border-border bg-surface-sidebar p-4 text-base">
               {undone.status === "partial"
                 ? `Deshicimos la carga en parte: ${undone.restored + undone.deleted} valores revertidos, ${undone.skipped_total} se quedan como están.`
                 : `Carga deshecha: ${undone.restored + undone.deleted} valores revertidos.`}
             </p>
           )}
           {failedDatasets.length > 0 && (
-            <ul className="space-y-1 rounded-lg border border-destructive bg-destructive/5 p-4 text-sm text-destructive-dark">
+            <ul className="space-y-1 rounded-card border border-danger bg-danger-subtle p-4 text-base text-danger">
               {failedDatasets.map((d) => (
                 <li key={d.finding_id}>{d.sheet}: {d.reason ?? "no se pudo guardar"}</li>
               ))}
             </ul>
           )}
           {(state.applied.notes ?? []).length > 0 && (
-            <section className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+            <section className="rounded-card border border-border bg-surface-card p-4 text-base text-text-secondary">
               {(state.applied.notes ?? []).map((n) => <p key={n}>{n}</p>)}
             </section>
           )}
           <div className="flex flex-wrap justify-end gap-2">
             {state.applied.confirmation_id && state.applied.status !== "idempotent" && !state.applied.idempotent && (!undone || undone.status === "partial") && (
-              <Button type="button" variant="ghost" onClick={() => setUndoOpen(true)} className="min-h-11">
+              <Button type="button" variant="ghost" onClick={() => setUndoOpen(true)}>
                 Deshacer esta carga
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={restart} className="min-h-11">
-              <FileSpreadsheet size={14} className="mr-2" aria-hidden="true" />
+            <Button type="button" variant="secondary" onClick={restart}>
+              <FileSpreadsheet size={14} aria-hidden="true" />
               Conectar otra planilla
             </Button>
-            <Button type="button" onClick={() => onDone(state.applied!)} className="min-h-11">Ver fuentes de datos</Button>
+            <Button variant="primary" type="button" onClick={() => onDone(state.applied!)}>Ver fuentes de datos</Button>
           </div>
           {state.applied.confirmation_id && (
             <UndoImportDialog

@@ -33,6 +33,28 @@ const GET_MY_ORGANIZATION_URL = `${API_BASE_URL}/get-my-organization`;
 const INVITE_MEMBER_BY_EMAIL_URL = `${API_BASE_URL}/invite-member-by-email`;
 
 // Etapa y modelo de negocio los puede cambiar el dueño de la startup (D76); el fondo los ve en la ficha.
+import { BUSINESS_MODELS, INDUSTRIES, VERTICALS, businessModelLabel } from "@/lib/orgTaxonomy";
+
+/** Lista cerrada. Si la cuenta ya tenía un valor escrito a mano que no está en la lista, se conserva como opción hasta que elija otro. */
+function ListSelect({ id, value, onChange, options, placeholder }: { id: string; value: string; onChange: (v: string) => void; options: readonly { value: string; label: string }[]; placeholder: string }) {
+  const extra = value && !options.some((o) => o.value === value) ? [{ value, label: value }] : [];
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger id={id} className="h-control-touch">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {[...extra, ...options].map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+const asOptions = (list: readonly string[]) => list.map((v) => ({ value: v, label: v }));
+
 const STAGE_OPTIONS = [
   { value: "pre_seed", label: "Pre-Seed" },
   { value: "seed", label: "Seed" },
@@ -132,7 +154,7 @@ function DetailsView({
       ? []
       : [
           { label: "Etapa", value: startup?.stage ? STAGE_OPTIONS.find((o) => o.value === startup.stage)?.label ?? startup.stage : null },
-          { label: "Modelo de negocio", value: startup?.business_model },
+          { label: "Modelo de negocio", value: businessModelLabel(startup?.business_model) },
         ]),
     { label: isFund ? "Tesis de inversión" : "Vertical", value: isFund ? org.vertical : startup?.vertical },
     { label: "Sitio web", value: (isFund ? org.website_url : startup?.website_url) || org.website },
@@ -140,27 +162,23 @@ function DetailsView({
   ];
   if (!isFund) {
     rows.push({ label: "Objetivo de ronda", value: org.target_raise_usd != null ? `USD ${org.target_raise_usd.toLocaleString()}` : null });
-    rows.push({
-      label: "Cohort",
-      value: org.cohort_number != null ? `#${org.cohort_number}${org.cohort_year ? ` · ${org.cohort_year}` : ""}` : null,
-    });
   }
   const filled = rows.filter((r) => !!r.value);
   const hasEmpty = filled.length < rows.length;
   return (
     <div className="space-y-3">
       {filled.length > 0 && (
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-base">
           {filled.map((r) => (
             <div key={r.label}>
-              <dt className="text-xs text-muted-foreground">{r.label}</dt>
-              <dd className="text-foreground truncate">{r.value}</dd>
+              <dt className="text-xs text-text-secondary">{r.label}</dt>
+              <dd className="text-text truncate">{r.value}</dd>
             </div>
           ))}
         </dl>
       )}
       {hasEmpty && org.is_owner && (
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onComplete}>
+        <Button type="button" variant="outline" size="sm" className="min-h-control-touch" onClick={onComplete}>
           {isFund ? "Completar datos del fondo" : "Completar datos de la startup"}
         </Button>
       )}
@@ -206,8 +224,6 @@ export function MyOrganization() {
   const [industryDraft, setIndustryDraft] = useState("");
   const [websiteDraft, setWebsiteDraft] = useState("");
   const [targetDraft, setTargetDraft] = useState("");
-  const [cohortNumberDraft, setCohortNumberDraft] = useState("");
-  const [cohortYearDraft, setCohortYearDraft] = useState("");
   const [verticalDraft, setVerticalDraft] = useState("");
   const [linkedinDraft, setLinkedinDraft] = useState("");
   const [websiteUrlDraft, setWebsiteUrlDraft] = useState("");
@@ -285,8 +301,6 @@ export function MyOrganization() {
       setIndustryDraft(normalized.industry);
       setWebsiteDraft(normalized.website);
       setTargetDraft(normalized.target_raise_usd?.toString() ?? "");
-      setCohortNumberDraft(normalized.cohort_number?.toString() ?? "");
-      setCohortYearDraft(normalized.cohort_year?.toString() ?? "");
       setDescriptionDraft(normalized.description ?? "");
     } catch {
       toast.error(role === "user" ? "No se pudo cargar tu startup" : "No se pudo cargar tu organización");
@@ -450,8 +464,6 @@ export function MyOrganization() {
           industry: industryDraft.trim() || null,
           website: websiteDraft.trim() || null,
           target_raise_usd: targetDraft ? Number(targetDraft) : null,
-          cohort_number: cohortNumberDraft ? Number(cohortNumberDraft) : null,
-          cohort_year: cohortYearDraft ? Number(cohortYearDraft) : null,
           // Contrato confirmado por backend 2026-09-19: manage-funds ahora
           // acepta estos 3 campos igual que manage-companies ya hacía — se
           // mandan siempre, no solo para company.
@@ -484,11 +496,11 @@ export function MyOrganization() {
 
   return (
     <>
-    <section className="border border-border rounded-lg p-6 bg-card space-y-6">
+    <section className="border border-border rounded-btn p-6 bg-surface-card space-y-6">
       <div>
         <div className="flex items-center gap-2 mb-4">
-          <Building2 size={14} strokeWidth={1.5} className="text-muted-foreground" />
-          <h2 className="text-sm font-medium text-foreground">
+          <Building2 size={14} strokeWidth={1.5} className="text-text-secondary" />
+          <h2 className="text-base font-medium text-text">
             {org.type === "company" ? "Mi startup" : "Mi organización"}
           </h2>
         </div>
@@ -499,7 +511,7 @@ export function MyOrganization() {
             <Input
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
-              className="h-9"
+              className="h-btn-md"
               aria-label={org.type === "company" ? "Nombre de la startup" : "Nombre de la organización"}
               autoFocus
             />
@@ -514,11 +526,11 @@ export function MyOrganization() {
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="text-lg font-medium tracking-tight flex-1 min-w-0 truncate">
+            <div className="text-lg font-medium tracking-heading flex-1 min-w-0 truncate">
               {org.name}
             </div>
             {org.is_owner && nameLockedByAdmin && (
-              <p className="basis-full text-xs text-muted-foreground" data-testid="name-locked">
+              <p className="basis-full text-xs text-text-secondary" data-testid="name-locked">
                 {RENAME_BY_ADMIN_MESSAGE}
               </p>
             )}
@@ -526,7 +538,7 @@ export function MyOrganization() {
               <button
                 type="button"
                 onClick={() => setEditingName(true)}
-                className="inline-flex min-h-[1.5rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
                 title="Editar nombre"
                 aria-label="Editar nombre"
               >
@@ -543,19 +555,19 @@ export function MyOrganization() {
             <button
               type="button"
               onClick={copy}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-border bg-surface font-mono text-sm tracking-widest hover:border-foreground/40 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-btn border border-border bg-surface-sidebar font-mono text-base tracking-code hover:border-border-strong transition-all focus-visible:outline-none focus-visible:shadow-focus "
               title="Copiar código"
               aria-label={`Copiar código ${org.join_code}`}
             >
               <span>{org.join_code}</span>
               {copied ? (
-                <Check size={14} strokeWidth={1.5} className="text-foreground" />
+                <Check size={14} strokeWidth={1.5} className="text-text" />
               ) : (
-                <Copy size={14} strokeWidth={1.5} className="text-muted-foreground" />
+                <Copy size={14} strokeWidth={1.5} className="text-text-secondary" />
               )}
             </button>
           ) : (
-            <span className="inline-flex items-center px-3 py-1.5 rounded-md border border-border bg-muted text-xs text-muted-foreground">
+            <span className="inline-flex items-center px-3 py-2 rounded-btn border border-border bg-surface-sidebar text-xs text-text-secondary">
               Código no disponible
             </span>
           )}
@@ -564,7 +576,7 @@ export function MyOrganization() {
               type="button"
               onClick={() => setConfirmRegenerate(true)}
               disabled={regenerating}
-              className="inline-flex min-h-[1.5rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text disabled:opacity-50"
               title={org.join_code ? "Regenerar código" : "Generar código"}
             >
               <RefreshCw size={12} strokeWidth={1.5} />
@@ -577,7 +589,7 @@ export function MyOrganization() {
             <button
               type="button"
               onClick={copyInviteLink}
-              className="inline-flex min-h-[1.5rem] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
             >
               {copiedLink ? (
                 <Check size={12} strokeWidth={1.5} />
@@ -588,16 +600,16 @@ export function MyOrganization() {
             </button>
           </div>
         )}
-        <p className="text-xs text-muted-foreground mt-3">
+        <p className="text-xs text-text-secondary mt-3">
           Comparte este código con las personas de tu equipo para que puedan unirse.
         </p>
         {org.type === "company" && org.is_owner && memberPerms && (
-          <p className="text-xs text-muted-foreground mt-2">{memberPermissionsNotice(memberPerms)}</p>
+          <p className="text-xs text-text-secondary mt-2">{memberPermissionsNotice(memberPerms)}</p>
         )}
 
         {org.is_owner && (
           <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-muted-foreground mb-2">O invita directamente por correo:</p>
+            <p className="text-xs text-text-secondary mb-2">O invita directamente por correo:</p>
             <div className="flex flex-wrap gap-2">
               <Input
                 type="email"
@@ -608,7 +620,7 @@ export function MyOrganization() {
                   setInviteEmail(e.target.value);
                   setInviteEmailNote(null);
                 }}
-                className="h-9 flex-1 min-w-[180px]"
+                className="h-btn-md flex-1 min-w-field-lg"
               />
               <Button
                 size="sm"
@@ -616,7 +628,7 @@ export function MyOrganization() {
                 onClick={inviteByEmail}
                 disabled={invitingByEmail || !inviteEmail.trim() || inviteRetrySecondsLeft > 0}
               >
-                <Mail size={12} strokeWidth={1.5} className="mr-1.5" />
+                <Mail size={12} strokeWidth={1.5} className="mr-2" />
                 {invitingByEmail
                   ? "Enviando…"
                   : inviteRetrySecondsLeft > 0
@@ -625,7 +637,7 @@ export function MyOrganization() {
               </Button>
             </div>
             {inviteEmailNote && (
-              <p className="text-xs text-destructive-dark mt-2" aria-live="polite">{inviteEmailNote}</p>
+              <p className="text-xs text-danger mt-2" aria-live="polite">{inviteEmailNote}</p>
             )}
           </div>
         )}
@@ -638,8 +650,8 @@ export function MyOrganization() {
         <div className="border-t border-border pt-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Rocket size={14} strokeWidth={1.5} className="text-muted-foreground" />
-              <h3 className="text-sm font-medium text-foreground">
+              <Rocket size={14} strokeWidth={1.5} className="text-text-secondary" />
+              <h3 className="text-base font-medium text-text">
                 {org.type === "company" ? "Detalles de la startup" : "Detalles del fondo"}
               </h3>
             </div>
@@ -648,7 +660,7 @@ export function MyOrganization() {
                 type="button"
                 onClick={() => setEditingDetails(true)}
                 aria-label={org.type === "company" ? "Editar detalles de la startup" : "Editar detalles del fondo"}
-                className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                className="inline-flex min-h-control-touch items-center gap-2 text-xs text-text-secondary hover:text-text"
               >
                 <Pencil size={12} strokeWidth={1.5} />
                 Editar
@@ -688,24 +700,32 @@ export function MyOrganization() {
                   placeholder={org.type === "company" ? "Describe a qué se dedica la startup." : "Describe la tesis y el enfoque del fondo."}
                   aria-describedby="org-description-count"
                 />
-                <p id="org-description-count" className={`text-xs ${descriptionDraft.length >= DESCRIPTION_MAX ? "text-destructive-dark" : "text-muted-foreground"}`} aria-live="polite">
+                <p id="org-description-count" className={`text-xs ${descriptionDraft.length >= DESCRIPTION_MAX ? "text-danger" : "text-text-secondary"}`} aria-live="polite">
                   {descriptionDraft.length} de {DESCRIPTION_MAX} caracteres
                 </p>
               </FormField>
-              <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setPreviewOpen(true)}>
+              <Button type="button" variant="outline" size="sm" className="min-h-control-touch" onClick={() => setPreviewOpen(true)}>
                 {org.type === "company" ? "Ver cómo lo ve un fondo" : "Ver cómo lo ve una startup"}
               </Button>
               <FormField label="Industria" htmlFor="org-industry">
-                <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-9" />
+                {org.type === "company" ? (
+                  <ListSelect id="org-industry" value={industryDraft} onChange={setIndustryDraft} options={asOptions(INDUSTRIES)} placeholder="Elegir industria" />
+                ) : (
+                  <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-btn-md" />
+                )}
               </FormField>
               <FormField label={org.type === "fund" ? "Tesis de inversión" : "Vertical"} htmlFor="org-vertical">
-                <Input
-                  id="org-vertical"
-                  placeholder={org.type === "fund" ? "Ej: Seed · B2B SaaS Latam" : "Ej: Fintech B2B"}
-                  value={verticalDraft}
-                  onChange={(e) => setVerticalDraft(e.target.value)}
-                  className="h-9"
-                />
+                {org.type === "company" ? (
+                  <ListSelect id="org-vertical" value={verticalDraft} onChange={setVerticalDraft} options={asOptions(VERTICALS)} placeholder="Elegir vertical" />
+                ) : (
+                  <Input
+                    id="org-vertical"
+                    placeholder="Ej: Seed · B2B SaaS Latam"
+                    value={verticalDraft}
+                    onChange={(e) => setVerticalDraft(e.target.value)}
+                    className="h-btn-md"
+                  />
+                )}
               </FormField>
               <FormField label="Sitio web" htmlFor="org-website">
                 <Input
@@ -714,7 +734,7 @@ export function MyOrganization() {
                   placeholder="https://"
                   value={websiteDraft}
                   onChange={(e) => setWebsiteDraft(e.target.value)}
-                  className="h-9"
+                  className="h-btn-md"
                 />
               </FormField>
               <FormField label="Sitio web público" htmlFor="org-website-url">
@@ -724,7 +744,7 @@ export function MyOrganization() {
                   placeholder="https://tuempresa.com"
                   value={websiteUrlDraft}
                   onChange={(e) => setWebsiteUrlDraft(e.target.value)}
-                  className="h-9"
+                  className="h-btn-md"
                 />
               </FormField>
               <FormField label="LinkedIn" htmlFor="org-linkedin">
@@ -733,13 +753,13 @@ export function MyOrganization() {
                   placeholder="linkedin.com/company/tu-startup"
                   value={linkedinDraft}
                   onChange={(e) => setLinkedinDraft(e.target.value)}
-                  className="h-9"
+                  className="h-btn-md"
                 />
               </FormField>
               {org.type === "company" && (
                 <FormField label="Etapa" htmlFor="org-stage">
                   <Select value={stageDraft} onValueChange={setStageDraft}>
-                    <SelectTrigger id="org-stage" className="h-11">
+                    <SelectTrigger id="org-stage" className="h-control-touch">
                       <SelectValue placeholder="Elegir etapa" />
                     </SelectTrigger>
                     <SelectContent>
@@ -753,8 +773,8 @@ export function MyOrganization() {
                 </FormField>
               )}
               {org.type === "company" && (
-                <FormField label="Modelo de negocio" htmlFor="org-business-model" helpText="Por ejemplo: SaaS B2B. Los fondos conectados lo ven en la ficha de la startup.">
-                  <Input id="org-business-model" maxLength={120} value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} className="h-9" />
+                <FormField label="Modelo de negocio" htmlFor="org-business-model" helpText="Los fondos conectados lo ven en la ficha de la startup.">
+                  <ListSelect id="org-business-model" value={modelDraft} onChange={setModelDraft} options={BUSINESS_MODELS} placeholder="Elegir modelo" />
                 </FormField>
               )}
               {org.type === "company" && (
@@ -764,41 +784,16 @@ export function MyOrganization() {
                   type="number"
                   value={targetDraft}
                   onChange={(e) => setTargetDraft(e.target.value)}
-                  className="h-9"
+                  className="h-btn-md"
                 />
               </FormField>
               )}
-              {org.type === "company" && (
-              <div className="grid grid-cols-2 gap-3">
-                <FormField label="Número de cohort" htmlFor="org-cohort-number">
-                  <Input
-                    id="org-cohort-number"
-                    type="number"
-                    min="1"
-                    value={cohortNumberDraft}
-                    onChange={(e) => setCohortNumberDraft(e.target.value)}
-                    className="h-9"
-                  />
-                </FormField>
-                <FormField label="Año del cohort" htmlFor="org-cohort-year">
-                  <Input
-                    id="org-cohort-year"
-                    type="number"
-                    min="2000"
-                    max="2100"
-                    value={cohortYearDraft}
-                    onChange={(e) => setCohortYearDraft(e.target.value)}
-                    className="h-9"
-                  />
-                </FormField>
-              </div>
-              )}
               {profileConflict && (
-                <div role="alert" className="rounded-md border border-border bg-muted/40 p-3 space-y-2">
-                  <p className="text-sm text-foreground">
+                <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3 space-y-2">
+                  <p className="text-base text-text">
                     El perfil cambió desde que se abrió esta edición. Los cambios no se guardaron y siguen en el formulario.
                   </p>
-                  <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void reloadAfterConflict()}>
+                  <Button type="button" variant="outline" size="sm" className="min-h-control-touch" onClick={() => void reloadAfterConflict()}>
                     <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
                     Recargar los datos actuales
                   </Button>
@@ -814,8 +809,6 @@ export function MyOrganization() {
                   setDescriptionDraft(org.description ?? "");
                   setWebsiteDraft(org.website);
                   setTargetDraft(org.target_raise_usd?.toString() ?? "");
-                  setCohortNumberDraft(org.cohort_number?.toString() ?? "");
-                  setCohortYearDraft(org.cohort_year?.toString() ?? "");
                   if (org.type === "fund") {
                     setVerticalDraft(org.vertical ?? "");
                     setLinkedinDraft(org.linkedin_url ?? "");
@@ -838,7 +831,7 @@ export function MyOrganization() {
       )}
     </section>
     <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-      <DialogContent className="w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-full max-w-surface-lg max-h-dialog overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{org.type === "company" ? "Así lo ve un fondo conectado" : "Así lo ve una startup conectada"}</DialogTitle>
           <DialogDescription>Vista previa con lo que se está editando. Todavía no está guardado.</DialogDescription>
@@ -857,11 +850,9 @@ export function MyOrganization() {
             stage: org.type === "company" ? stageDraft || null : null,
             business_model: org.type === "company" ? modelDraft.trim() || null : null,
             target_raise_usd: org.type === "company" && targetDraft ? Number(targetDraft) : null,
-            cohort_number: org.type === "company" && cohortNumberDraft ? Number(cohortNumberDraft) : null,
-            cohort_year: org.type === "company" && cohortYearDraft ? Number(cohortYearDraft) : null,
           }}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           {org.type === "company" ? "La ven todos los fondos con los que esté conectada la startup." : "La ven todas las startups con las que esté conectado el fondo."}
         </p>
       </DialogContent>

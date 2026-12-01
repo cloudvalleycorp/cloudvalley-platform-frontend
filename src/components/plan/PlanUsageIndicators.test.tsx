@@ -28,14 +28,14 @@ describe("AiCreditsIndicator (Asistente y lectura de planillas)", () => {
     render(<AiCreditsIndicator />);
     const el = screen.getByTestId("ai-credits-indicator");
     expect(el).toHaveTextContent("Cerca del límite");
-    expect(within(el).getByRole("link", { name: "team@cloudvalley.vc" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+    expect(within(el).getByRole("link", { name: /escríbenos/i }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
   });
   it("agotado: mensaje claro con el contacto", () => {
     usage.data = credits({ state: "exhausted", used: 100, limit: 100, remaining: 0 });
     render(<AiCreditsIndicator />);
     const el = screen.getByTestId("ai-credits-indicator");
     expect(el).toHaveTextContent("Ya usaste tus consultas de IA de este mes. Se renuevan el 1 de diciembre de 2026");
-    expect(within(el).getByRole("link", { name: "team@cloudvalley.vc" })).toBeInTheDocument();
+    expect(within(el).getByRole("link", { name: /escríbenos/i }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
   });
   it("no configurado, falla y exento: no inventa nada", () => {
     for (const state of ["not_configured", "check_failed", "exempt"]) {
@@ -72,7 +72,7 @@ describe("Espacio para documentos: medidor y aviso del Data Room", () => {
     usage.data = plan(1024 ** 3);
     render(<StorageNotice />);
     const el = screen.getByTestId("storage-meter");
-    expect(el).toHaveTextContent("Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.");
+    expect(el).toHaveTextContent("Llegaste al espacio de tu plan. Todo lo que ya has cargado sigue disponible.");
     expect(el).not.toHaveTextContent("Esta subida supera");
   });
 });

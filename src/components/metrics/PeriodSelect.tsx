@@ -20,7 +20,7 @@ export function PeriodSelect({ period, onChange, className }: Props) {
         const [y, m] = e.target.value.split("-").map(Number);
         onChange({ month: m, year: y });
       }}
-      className={cn("border border-border rounded-md px-3 py-1.5 text-sm bg-background h-9", className)}
+      className={cn("border border-border-control rounded-btn px-3 text-base bg-surface-card text-text control-h focus-visible:outline-none focus-visible:shadow-focus", className)}
       aria-label="Seleccionar período"
     >
       {(() => {

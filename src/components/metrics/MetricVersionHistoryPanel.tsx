@@ -73,7 +73,7 @@ export function MetricVersionHistoryPanel({ metric, companyId }: Props) {
 
   return (
     <div>
-      <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2 flex items-center gap-1.5">
+      <h4 className="text-xs text-text-secondary mb-2 flex items-center gap-2">
         <History size={12} strokeWidth={1.5} /> Historial de cambios
       </h4>
       <div className="flex items-center gap-2 mb-2">
@@ -90,7 +90,7 @@ export function MetricVersionHistoryPanel({ metric, companyId }: Props) {
             ))}
           </SelectContent>
         </Select>
-        <span className="text-xs text-muted-foreground">vs.</span>
+        <span className="text-xs text-text-secondary">vs.</span>
         <Select value={toId} onValueChange={setToId}>
           <SelectTrigger className="h-8 text-xs flex-1">
             <SelectValue placeholder="Versión nueva…" />
@@ -106,16 +106,16 @@ export function MetricVersionHistoryPanel({ metric, companyId }: Props) {
         </Select>
       </div>
 
-      {diff === "loading" && <p className="text-xs text-muted-foreground">Comparando…</p>}
-      {diff === "error" && <p className="text-xs text-muted-foreground">No se pudo comparar esas dos versiones.</p>}
+      {diff === "loading" && <p className="text-xs text-text-secondary">Comparando…</p>}
+      {diff === "error" && <p className="text-xs text-text-secondary">No se pudo comparar esas dos versiones.</p>}
       {diff && diff !== "loading" && diff !== "error" && (
         Object.keys(diff.changed_fields).length === 0 ? (
-          <p className="text-xs text-muted-foreground">Sin cambios entre estas dos versiones.</p>
+          <p className="text-xs text-text-secondary">Sin cambios entre estas dos versiones.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-muted-foreground">
+                <tr className="text-left text-text-secondary">
                   <th className="pr-3 py-1">Campo</th>
                   <th className="pr-3 py-1">Antes</th>
                   <th className="pr-3 py-1">Después</th>
@@ -123,9 +123,9 @@ export function MetricVersionHistoryPanel({ metric, companyId }: Props) {
               </thead>
               <tbody>
                 {Object.entries(diff.changed_fields).map(([field, change]) => (
-                  <tr key={field} className="border-t border-border/50">
-                    <td className="pr-3 py-1 font-mono">{field}</td>
-                    <td className="pr-3 py-1 text-muted-foreground">{fmt(change.from)}</td>
+                  <tr key={field} className="border-t border-border">
+                    <td className="pr-3 py-1 tabular-nums">{field}</td>
+                    <td className="pr-3 py-1 text-text-secondary">{fmt(change.from)}</td>
                     <td className="pr-3 py-1">{fmt(change.to)}</td>
                   </tr>
                 ))}

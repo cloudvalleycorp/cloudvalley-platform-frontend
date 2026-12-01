@@ -28,5 +28,5 @@ export function QuerySummary({ query, rawFields = [], metricOptions = [], classN
     },
     metricLabel: (id) => metricOptions.find((m) => m.id === id)?.name ?? id,
   });
-  return <span className={cn("text-sm text-foreground", className)}>{text}</span>;
+  return <span className={cn("text-base text-text", className)}>{text}</span>;
 }

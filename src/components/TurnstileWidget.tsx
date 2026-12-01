@@ -61,5 +61,5 @@ export function TurnstileWidget({
     };
   }, [siteKey, action]);
 
-  return <div ref={container} data-testid="turnstile-widget" className="min-h-[65px]" />;
+  return <div ref={container} data-testid="turnstile-widget" className="min-h-captcha" />;
 }

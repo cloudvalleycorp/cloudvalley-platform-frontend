@@ -25,13 +25,13 @@ export function AssistantNoOrganizationPanel({
       aria-hidden={!open}
       {...(open ? {} : { inert: "" })}
       className={cn(
-        "fixed top-14 bottom-0 right-0 z-[70] flex w-full flex-col gap-0 border-l border-border bg-background shadow-2xl transition-transform duration-200 motion-reduce:transition-none sm:w-[380px] sm:max-w-[92vw]",
-        open ? "translate-x-0" : "translate-x-full pointer-events-none",
+        "fixed top-header bottom-0 right-0 z-assistant flex w-full flex-col gap-0 border-l border-border bg-bg transition-transform duration-200 motion-reduce:transition-none sm:w-assistant sm:max-w-assistant",
+        open ? "translate-x-0 shadow-float" : "translate-x-full pointer-events-none",
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Sparkles size={16} className="text-primary" aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <Sparkles size={16} className="text-text" aria-hidden="true" />
           Asistente
         </h2>
         <Button variant="ghost" size="sm" aria-label="Cerrar Asistente" onClick={() => onOpenChange(false)}>
@@ -39,7 +39,7 @@ export function AssistantNoOrganizationPanel({
         </Button>
       </div>
       <div className="space-y-4 px-6 py-5">
-        <p className="text-sm text-foreground">
+        <p className="text-base text-text">
           El Asistente trabaja con los datos de {w.a} {w.noun}. Para usarlo, únete a {w.a} {w.noun} con un código o, si tu
           cuenta lo permite, crea {w.a} {w.noun} {w.own}. Si necesitas ayuda, escríbenos.
         </p>

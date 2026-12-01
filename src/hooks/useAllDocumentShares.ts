@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_ALL_DOCUMENT_SHARES_URL, type AnyResourceShare } from "@/lib/dataRoom";
 
 export type ConnectionShareGroup = {
@@ -11,7 +12,7 @@ async function fetchAllShares(companyId: string): Promise<AnyResourceShare[]> {
   const res = await fetch(`${LIST_ALL_DOCUMENT_SHARES_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  assertOk(res); // un fallo no es "no hay nada compartido"
   const data = await res.json();
   return Array.isArray(data?.shares) ? data.shares : [];
 }
@@ -24,10 +25,11 @@ export function useAllDocumentShares(companyId: string | null, enabled = true) {
   const queryClient = useQueryClient();
   const queryKey = ["data-room-all-shares", companyId] as const;
 
-  const { data: shares = [], isLoading: loading } = useQuery({
+  const { data: shares = [], isLoading: loading, isError, error, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchAllShares(companyId!),
     enabled: !!companyId && enabled,
+    retry: retryUnlessClientError,
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
@@ -45,5 +47,5 @@ export function useAllDocumentShares(companyId: string | null, enabled = true) {
   }
   groups.sort((a, b) => a.counterpart_name.localeCompare(b.counterpart_name));
 
-  return { shares, groups, loading, reload };
+  return { shares, groups, loading, isError, errorStatus: isError ? errorStatus(error) : null, retry: () => void refetch(), reload };
 }

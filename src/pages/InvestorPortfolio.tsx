@@ -7,10 +7,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
+import { Button, Card, InteractiveCard } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
+import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
@@ -36,7 +36,7 @@ import {
 } from "@/lib/metricRequirements";
 import type { RelativeRange, Segment } from "@/lib/portfolioIntelligence";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
-import { Building2, Download, Plus, SlidersHorizontal, ArrowRight } from "lucide-react";
+import { Building2, Check, Download, Plus, SlidersHorizontal } from "lucide-react";
 
 type ViewMode = "list" | "compare";
 type CompareMode = "snapshot" | "trend" | "average";
@@ -81,7 +81,7 @@ export default function InvestorPortfolio() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
           <EmptyState
             icon={Building2}
@@ -131,36 +131,32 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
+      <div className="page-container space-y-6">
         <PageHeader
           title="Portfolio"
-          subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
+          subtitle={companies.length === 0 ? "Las startups conectadas con sus métricas, para compararlas." : `Las startups conectadas con sus métricas, para compararlas. ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`}
           action={
+            companies.length === 0 ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/requisitos">
-                  <SlidersHorizontal size={13} strokeWidth={1.5} className="mr-1.5" /> Gestionar métricas
-                </Link>
+              <Button variant="ghost" asChild icon={<SlidersHorizontal aria-hidden="true" />}>
+                <Link to="/requisitos">Gestionar métricas</Link>
               </Button>
               {companies.length > 0 && (
-                <Button variant="outline" onClick={() => setAddingRequirement(true)}>
-                  <Plus size={14} strokeWidth={1.5} className="mr-2" /> Pedir una tarea
+                <Button onClick={() => setAddingRequirement(true)} icon={<Plus aria-hidden="true" />}>
+                  Pedir una tarea
                 </Button>
               )}
             </div>
+            )
           }
         />
 
         {cohort.loadError && (
-          <LoadError what="el filtro de cohortes" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
+          <LoadError what="el filtro por batch" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
         )}
         {companies.length === 0 ? (
-          <EmptyState
-            icon={Building2}
-            title="Tu fondo todavía no tiene startups conectadas."
-            description="Las conexiones con startups se gestionan desde Conexiones. Cuando tu fondo conecte con una, va a aparecer aquí."
-          />
+          <NoStartupsEmpty icon={Building2} />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Building2}
@@ -211,25 +207,26 @@ export function PortfolioWithoutRequirements({ companies }: { companies: Portfol
         icon={SlidersHorizontal}
         title="Todavía no hay métricas obligatorias definidas."
         description="Abajo ves las startups conectadas. Define qué necesitas medir de tu portfolio y aquí vas a ver el valor y el estado de cada una."
-        action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos"), className: "min-h-11" }}
+        action={{ label: "Crear un requisito", onClick: () => navigate("/requisitos") }}
         bordered
       />
-      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Startups conectadas">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Startups conectadas">
         {companies.map((c) => (
           <li key={c.id}>
-            <Link
-              to={`/companies/${c.id}`}
-              className="border border-border rounded-lg bg-card p-3.5 flex items-center gap-2.5 min-h-11 hover:border-foreground/30 transition-colors"
-            >
-              <Avatar className="h-8 w-8 shrink-0">
-                <AvatarImage src={c.logo_url ?? undefined} alt="" />
-                <AvatarFallback className="text-xs font-medium">{c.name.trim().slice(0, 2).toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-foreground truncate">{c.name}</span>
-                <span className="block text-xs text-muted-foreground">Conectada. Sin métricas obligatorias para medir.</span>
-              </span>
-            </Link>
+            <InteractiveCard asChild>
+              <Link to={`/companies/${c.id}`}>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Avatar className="h-8 w-8 shrink-0">
+                    <AvatarImage src={c.logo_url ?? undefined} alt="" />
+                    <AvatarFallback className="text-xs font-medium">{c.name.trim().slice(0, 2).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0">
+                    <span className="block text-base font-medium truncate">{c.name}</span>
+                    <span className="block text-xs text-text-secondary">Conectada. Sin métricas obligatorias para medir.</span>
+                  </span>
+                </span>
+              </Link>
+            </InteractiveCard>
           </li>
         ))}
       </ul>
@@ -316,22 +313,22 @@ function PortfolioCatalogView({
         searchPlaceholder="Buscar startup…"
         filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
         actions={
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            <Download size={13} strokeWidth={1.5} className="mr-1.5" /> Exportar CSV
+          <Button size="sm" onClick={exportCsv} icon={<Download aria-hidden="true" />}>
+            Exportar CSV
           </Button>
         }
       />
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-text-secondary">
         Valores de {periodName(periodString, new Date().getFullYear())}, el último mes completo. "Al día" significa que hay dato de ese mes. El valor de cada requisito es el dato en vivo que la startup vinculó, y una métrica oculta por la startup no se muestra.
       </p>
 
       {loading ? (
-        <LoadingState variant="centered" className="py-16" />
+        <LoadingState variant="centered" className="py-12" />
       ) : visibleCompanies.length === 0 ? (
         <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibleCompanies.map((c) => {
             const applicable = mandatory.filter(
               (r) => !r.target_startup_ids || r.target_startup_ids.length === 0 || r.target_startup_ids.includes(c.id)
@@ -339,46 +336,44 @@ function PortfolioCatalogView({
             const shown = applicable.slice(0, 3);
             const extra = applicable.length - shown.length;
             return (
-              <Link
-                key={c.id}
-                to={`/companies/${c.id}`}
-                className="border border-border rounded-lg bg-card p-3.5 flex flex-col gap-2.5 hover:border-foreground/30 transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar className="h-8 w-8 shrink-0">
-                    <AvatarImage src={c.logo_url ?? undefined} alt="" />
-                    <AvatarFallback className="text-xs font-medium">
-                      {c.name.trim().slice(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm font-medium text-foreground truncate">{c.name}</span>
-                </div>
-                {applicable.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Sin requisitos asignados</p>
-                ) : (
-                  <div className="flex flex-col gap-1 pt-2 border-t border-border">
-                    {shown.map((r) => {
-                      const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
-                      const status = row?.compliance_status[periodString] ?? "unfulfilled";
-                      const hidden = status === "hidden";
-                      const value = hidden ? null : row?.values[periodString] ?? null;
-                      return (
-                        <div key={r.requirement_id} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-muted-foreground truncate">{r.name}</span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="tabular-nums text-foreground">
-                              {hidden ? "No visible" : formatRequirementValue(value, r)}
-                            </span>
-                            {row?.live && !hidden && <span className="text-muted-foreground">en vivo</span>}
-                            <ComplianceStatusPill status={status} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {extra > 0 && <span className="text-xs text-primary-dark font-medium">+{extra} más</span>}
+              <InteractiveCard key={c.id} asChild>
+                <Link to={`/companies/${c.id}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="h-8 w-8 shrink-0">
+                      <AvatarImage src={c.logo_url ?? undefined} alt="" />
+                      <AvatarFallback className="text-xs font-medium">
+                        {c.name.trim().slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-base font-medium truncate">{c.name}</span>
                   </div>
-                )}
-              </Link>
+                  {applicable.length === 0 ? (
+                    <p className="text-xs text-text-secondary">Sin requisitos asignados</p>
+                  ) : (
+                    <div className="flex flex-col gap-2 pt-3 border-t border-border">
+                      {shown.map((r) => {
+                        const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
+                        const status = row?.compliance_status[periodString] ?? "unfulfilled";
+                        const hidden = status === "hidden";
+                        const value = hidden ? null : row?.values[periodString] ?? null;
+                        return (
+                          <div key={r.requirement_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                            <span className="text-text-secondary truncate">{r.name}</span>
+                            <div className="flex items-center gap-2 ml-auto">
+                              <span className="tabular-nums">
+                                {hidden ? "No visible" : formatRequirementValue(value, r)}
+                              </span>
+                              {row?.live && !hidden && <span className="text-text-secondary">en vivo</span>}
+                              <ComplianceStatusPill status={status} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {extra > 0 && <span className="text-xs text-text-secondary font-medium">+{extra} más</span>}
+                    </div>
+                  )}
+                </Link>
+              </InteractiveCard>
             );
           })}
         </div>
@@ -492,23 +487,20 @@ function PortfolioCompareView({
       </div>
 
       {chartable.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {chartable.map((metric) => {
             const active = !excludedMetricIds.has(metric.requirement_id);
             return (
-              <button
+              <Button
                 key={metric.requirement_id}
-                type="button"
+                size="sm"
+                variant={active ? "secondary" : "ghost"}
+                icon={active ? <Check aria-hidden="true" /> : undefined}
                 onClick={() => toggleMetric(metric.requirement_id)}
                 aria-pressed={active}
-                className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
-                  active
-                    ? "bg-primary/10 border-primary/30 text-primary-dark font-medium"
-                    : "bg-transparent border-border text-muted-foreground hover:border-foreground/30"
-                }`}
               >
                 {metric.name}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -531,18 +523,16 @@ function PortfolioCompareView({
             const period = latestPeriod;
             const average = period ? portfolioAggregates[metric.requirement_id]?.[period]?.avg : undefined;
             return (
-              <SectionCard
-                key={metric.requirement_id}
-                title={metric.name}
-                action={
-                  <p className="text-xs text-muted-foreground tabular-nums">
+              <Card key={metric.requirement_id}>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <h2 className="text-md font-medium text-text-secondary">{metric.name}</h2>
+                  <p className="text-xs text-text-secondary tabular-nums">
                     {cov ? `${cov.ok_count}/${cov.target_count} al día` : "Sin dato"}
                     {" · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
                     {compareMode === "average" && average !== undefined && ` · promedio ${formatRequirementValue(average, metric)}`}
                   </p>
-                }
-              >
+                </div>
                 <PortfolioMetricBarChart
                   requirement={metric}
                   rows={pagedCompanies.map((c) => {
@@ -556,7 +546,7 @@ function PortfolioCompareView({
                     };
                   })}
                 />
-              </SectionCard>
+              </Card>
             );
           })}
         </div>
@@ -564,7 +554,7 @@ function PortfolioCompareView({
 
       {searchedCompanies.length > visibleCount && (
         <div className="flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
+          <Button size="sm" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
             Cargar {Math.min(PAGE_SIZE, searchedCompanies.length - visibleCount)} más
           </Button>
         </div>
@@ -592,11 +582,11 @@ function PortfolioTrendView({
   return (
     <div className="space-y-6">
       {metrics.map((metric) => (
-        <SectionCard key={metric.requirement_id} title={metric.name}>
+        <Card key={metric.requirement_id} title={metric.name}>
           <div className="overflow-x-auto">
             <table className="w-full text-xs tabular-nums">
               <thead>
-                <tr className="text-muted-foreground">
+                <tr className="text-text-secondary">
                   <th className="text-left font-normal py-1 pr-3">Startup</th>
                   {periods.map((p) => (
                     <th key={p} className="text-right font-normal py-1 px-2 whitespace-nowrap">{p}</th>
@@ -607,14 +597,14 @@ function PortfolioTrendView({
                 {companies.map((c) => {
                   const row = rowByKey.get(`${c.id}|${metric.requirement_id}`);
                   return (
-                    <tr key={c.id} className="border-t border-border/50">
-                      <td className="py-1.5 pr-3 text-foreground font-medium whitespace-nowrap">{c.name}</td>
+                    <tr key={c.id} className="border-t border-border">
+                      <td className="py-2 pr-3 font-medium whitespace-nowrap">{c.name}</td>
                       {periods.map((p) => {
                         // S-D4: oculta por la startup: no se lee el valor.
                         const hidden = row?.compliance_status[p] === "hidden";
                         const v = hidden ? undefined : row?.values[p];
                         return (
-                          <td key={p} className={`text-right py-1.5 px-2 ${hidden ? "text-muted-foreground" : "text-foreground"}`}>
+                          <td key={p} className={`text-right py-2 px-2 ${hidden ? "text-text-secondary" : ""}`}>
                             {hidden ? "No visible" : v !== null && v !== undefined ? formatRequirementValue(v, metric) : "Sin reportar"}
                           </td>
                         );
@@ -625,7 +615,7 @@ function PortfolioTrendView({
               </tbody>
             </table>
           </div>
-        </SectionCard>
+        </Card>
       ))}
     </div>
   );

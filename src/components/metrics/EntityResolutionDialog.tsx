@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LoadingState } from "@/components/LoadingState";
 import { handleMembershipError } from "@/lib/membership";
@@ -167,7 +167,7 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       onOpenChange={handleOpenChange}
       title="Resolver entidades"
       description="La IA agrupa valores que representan lo mismo o clasifica el tipo económico de cada transacción. Nada se aplica hasta que confirmes."
-      contentClassName="sm:max-w-xl"
+      contentClassName="sm:max-w-surface-xl"
       submitLabel={hasProposal ? "Confirmar" : "Proponer"}
       onSubmit={hasProposal ? confirm : propose}
       busy={proposing || confirming || !fieldKey}
@@ -221,10 +221,10 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       {mode === "entity" && clusters && (
         <div className="space-y-3">
           {clusters.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No se encontraron agrupaciones posibles.</p>
+            <p className="text-base text-text-secondary">No encontramos variantes de un mismo nombre en esta columna, así que no hay nada para unificar.</p>
           ) : (
             clusters.map((c, i) => (
-              <div key={i} className="border border-border rounded-md p-3">
+              <div key={i} className="border border-border rounded-btn p-3">
                 <Input
                   value={c.canonical_name}
                   onChange={(e) =>
@@ -233,9 +233,9 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
                   className="font-medium mb-2"
                   aria-label={`Nombre canónico del grupo ${i + 1}`}
                 />
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {c.aliases.map((alias, ai) => (
-                    <span key={ai} className="inline-flex items-center gap-1 text-xs bg-surface border border-border rounded px-1.5 py-0.5">
+                    <span key={ai} className="inline-flex items-center gap-1 text-xs bg-surface-sidebar border border-border rounded-btn px-2 py-1">
                       {alias}
                       <button
                         type="button"
@@ -260,18 +260,18 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
       {mode === "transaction_type" && mapping && (
         <div className="space-y-2">
           {mapping.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No se encontraron valores para clasificar.</p>
+            <p className="text-base text-text-secondary">No encontramos valores en esta columna, así que no hay nada para clasificar.</p>
           ) : (
             mapping.map((m, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="text-sm flex-1 min-w-0 truncate">{m.raw_value}</span>
+                <span className="text-base flex-1 min-w-0 truncate">{m.raw_value}</span>
                 <Select
                   value={m.transaction_type}
                   onValueChange={(v) =>
                     setMapping((prev) => prev!.map((row, idx) => (idx === i ? { ...row, transaction_type: v as TransactionType } : row)))
                   }
                 >
-                  <SelectTrigger className="h-8 w-44 text-xs shrink-0">
+                  <SelectTrigger className="h-8 w-field-md text-xs shrink-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Settings2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Card } from "@/components/ds";
 import { LoadError } from "@/components/LoadError";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { useStartup } from "@/hooks/useStartup";
@@ -24,7 +24,11 @@ export function CompleteSettingsCard({ isOwner }: { isOwner: boolean }) {
     const status = (error as { status?: number | null }).status ?? null;
     // Un 401 ya lleva a login y un 403 no es un caso del dueño: ninguno es "no falta nada" ni vale un aviso.
     if (status === 401 || status === 403) return null;
-    return <LoadError what="la configuración de tu startup" status={status} onRetry={() => void refetch()} />;
+    return (
+      <Card>
+        <LoadError what="la configuración de tu startup" status={status} onRetry={() => void refetch()} bordered={false} className="p-0" />
+      </Card>
+    );
   }
   if (!settings) return null;
   // Etapa y modelo solo se piden al dueño y solo cuando la ficha ya cargó (sin ficha no se sabe qué falta).
@@ -34,17 +38,21 @@ export function CompleteSettingsCard({ isOwner }: { isOwner: boolean }) {
   const faltan = [...profileMissing, ...settings.missing.map((m) => LABELS[m] ?? m)].join(", ");
   const paso = profileMissing.length > 0 ? 1 : 2;
   return (
-    <section className="border border-border rounded-lg bg-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Configuración pendiente">
-      <div className="flex items-start gap-3 min-w-0">
-        <Settings2 size={16} strokeWidth={1.5} className="mt-1 text-muted-foreground shrink-0" aria-hidden="true" />
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Completa la configuración de tu startup</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Falta: {faltan}. Así tu perfil y tus cifras se leen bien.</p>
+    <Card aria-label="Configuración pendiente">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 min-w-0">
+          <Settings2 size={16} strokeWidth={1.5} className="mt-1 text-text-secondary shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-base font-medium text-text">Completa la configuración de tu startup</p>
+            <p className="text-base text-text-secondary">Falta: {faltan}. Así tu perfil y tus cifras se leen bien.</p>
+          </div>
+        </div>
+        <div className="shrink-0">
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/onboarding?paso=${paso}&next=%2Fdashboard`}>Completar configuración</Link>
+          </Button>
         </div>
       </div>
-      <Button asChild size="sm" className="min-h-11 shrink-0">
-        <Link to={`/onboarding?paso=${paso}&next=%2Fdashboard`}>Completar configuración</Link>
-      </Button>
-    </section>
+    </Card>
   );
 }

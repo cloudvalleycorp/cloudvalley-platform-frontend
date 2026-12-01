@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
@@ -329,28 +329,16 @@ export function AnnualGrid({
     <div>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onYearChange(year - 1)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Año anterior"
-          >
-            <ChevronLeft size={14} strokeWidth={1.5} />
-          </button>
-          <span className="text-sm font-medium tabular-nums w-12 text-center">{year}</span>
-          <button
-            onClick={() => onYearChange(year + 1)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-surface text-muted-foreground hover:text-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Año siguiente"
-          >
-            <ChevronRight size={14} strokeWidth={1.5} />
-          </button>
+          <IconButton variant="ghost" onClick={() => onYearChange(year - 1)} label="Año anterior" icon={<ChevronLeft aria-hidden="true" />} />
+          <span className="text-base font-medium tabular-nums w-12 text-center">{year}</span>
+          <IconButton variant="ghost" onClick={() => onYearChange(year + 1)} label="Año siguiente" icon={<ChevronRight aria-hidden="true" />} />
         </div>
       </div>
 
       {evaluationError && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 mb-3 text-sm text-destructive-dark">
+        <div role="alert" className="flex flex-wrap items-center gap-3 mb-3 text-base text-danger">
           <span>No pudimos calcular las métricas.</span>
-          <Button variant="outline" size="sm" className="min-h-11" onClick={retryEvaluation}>
+          <Button variant="secondary" size="sm" onClick={retryEvaluation}>
             Reintentar
           </Button>
         </div>
@@ -358,17 +346,17 @@ export function AnnualGrid({
 
       <ScrollHint
         label="Tabla anual de métricas"
-        className="border border-border rounded-lg bg-card"
-        scrollClassName="scroll-pl-[180px] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
+        className="border border-border rounded-btn bg-surface-card"
+        scrollClassName="scroll-pl-field-lg rounded-btn focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border"
       >
-        <table className="w-full text-sm">
+        <table className="w-full text-base">
           <thead>
-            <tr className="text-xs text-muted-foreground border-b border-border">
-              <th className="text-left font-normal px-3 py-3 sticky left-0 bg-card z-10 min-w-[180px]">
+            <tr className="text-xs text-text-secondary border-b border-border">
+              <th className="text-left font-normal px-3 py-3 sticky left-0 bg-surface-card z-10 min-w-field-lg">
                 Métrica
               </th>
               {months.map((m, i) => (
-                <th key={i} className="text-right font-normal px-1.5 py-3 tabular-nums min-w-[4.5rem]">
+                <th key={i} className="text-right font-normal px-2 py-3 tabular-nums min-w-field-xs">
                   {m}
                 </th>
               ))}
@@ -378,7 +366,7 @@ export function AnnualGrid({
             {inputDefs.length > 0 && (
               <>
                 <tr>
-                  <td colSpan={13} className="px-4 py-2 text-[0.6875rem] uppercase tracking-wide text-muted-foreground bg-surface/40">
+                  <td colSpan={13} className="px-4 py-2 text-xs font-medium text-text-secondary bg-surface-sidebar">
                     Inputs
                   </td>
                 </tr>
@@ -386,8 +374,8 @@ export function AnnualGrid({
                   const syncedFrom = sourceLabel(def.source);
                   const settingsPath = sourceSettingsPath(def.source, def.source_connection_id);
                   return (
-                  <tr key={def.id} className="border-t border-border/40">
-                    <td className="px-3 py-2 sticky left-0 z-[1] bg-card">
+                  <tr key={def.id} className="border-t border-border">
+                    <td className="px-3 py-2 sticky left-0 z-10 bg-surface-card">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
@@ -395,9 +383,9 @@ export function AnnualGrid({
                             onChange={(next) => onTogglePrivacy(def.id, next)}
                           />
                         )}
-                        <span className="text-sm">
+                        <span className="text-base">
                           {def.name}
-                          {inputSuffix(def) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{inputSuffix(def)}</span>}
+                          {inputSuffix(def) && <span className="text-xs text-text-secondary whitespace-nowrap">{"\u00a0"}{inputSuffix(def)}</span>}
                         </span>
                         {/* La acción de conectar una fuente vive en el detalle de la métrica: acá solo
                             se escribe de dónde viene, sin pastilla (D49). */}
@@ -405,17 +393,17 @@ export function AnnualGrid({
                           (settingsPath ? (
                             <Link
                               to={settingsPath}
-                              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                              className="text-xs text-text-secondary underline underline-offset-2 hover:text-text"
                               title="Ir a la conexión"
                             >
                               Viene de la planilla {syncedFrom}
                             </Link>
                           ) : (
-                            <span className="text-xs text-muted-foreground">Viene de la planilla {syncedFrom}</span>
+                            <span className="text-xs text-text-secondary">Viene de la planilla {syncedFrom}</span>
                           ))}
                         <button
                           onClick={() => onInfo(def)}
-                          className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"
+                          className="hit-target p-2 -m-2 text-text-secondary hover:text-text"
                           aria-label={`Info sobre ${def.name}`}
                         >
                           <Info size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -432,21 +420,21 @@ export function AnnualGrid({
                         <td
                           key={month}
                           className={cn(
-                            "px-1 py-1 text-right tabular-nums min-w-[4.5rem]",
-                            isPending && "border border-foreground"
+                            "px-1 py-1 text-right tabular-nums whitespace-nowrap min-w-field-xs",
+                            isPending && "border border-text"
                           )}
                         >
                           {syncedFrom ? (
-                            <span className={cn("block px-1.5 py-1 text-muted-foreground", display === "Sin dato" && "text-tertiary")}>
+                            <span className={cn("block px-2 py-1 text-text-secondary", display === "Sin dato" && "text-text-secondary")}>
                               {display}
                             </span>
                           ) : multi ? (
                             <span
-                              className="block px-1.5 py-1 text-muted-foreground"
-                              title="Este mes tiene valores en varias monedas. Corregilos desde la vista mensual."
+                              className="block px-2 py-1 text-text-secondary"
+                              title="Este mes tiene valores en varias monedas. Corrígelos desde la vista mensual."
                             >
                               {display}
-                              <span className="sr-only">. Este mes tiene valores en varias monedas. Corregilos desde la vista mensual.</span>
+                              <span className="sr-only">. Este mes tiene valores en varias monedas. Corrígelos desde la vista mensual.</span>
                             </span>
                           ) : isEditing ? (
                             <input
@@ -457,21 +445,21 @@ export function AnnualGrid({
                               onChange={(e) => setDraft(e.target.value)}
                               onBlur={() => commit()}
                               onKeyDown={(e) => handleKey(e, def.id, month)}
-                              className="w-full bg-background border border-foreground rounded-sm px-1.5 py-1 text-right text-sm outline-none"
+                              className="w-full bg-bg border border-text rounded-btn px-2 py-1 text-right text-base outline-none"
                               aria-label={def.name}
                             />
                           ) : (
                             <button
                               onClick={() => startEdit(def.id, month, entries[def.id]?.[k(year, month)])}
                               className={cn(
-                                "w-full text-right px-1.5 py-1 rounded-sm hover:bg-surface transition-all inline-flex items-center justify-end gap-1",
-                                display === "Sin dato" && "text-tertiary"
+                                "hit-target w-full text-right px-2 py-1 rounded-btn hover:bg-surface-sidebar transition-all inline-flex items-center justify-end gap-1",
+                                display === "Sin dato" && "text-text-secondary"
                               )}
                               aria-label={isPending ? `${display}, cambio sin guardar` : annotated ? `${def.name}, ${display}` : undefined}
                             >
                               {display}
                               {isPending && (
-                                <span className="h-1 w-1 rounded-full bg-foreground" aria-hidden="true" />
+                                <span className="h-1 w-1 rounded-full bg-text" aria-hidden="true" />
                               )}
                             </button>
                           )}
@@ -487,13 +475,13 @@ export function AnnualGrid({
             {calcDefs.length > 0 && (
               <>
                 <tr>
-                  <td colSpan={13} className="px-4 py-2 text-[0.6875rem] uppercase tracking-wide text-muted-foreground bg-surface/40 border-t border-border">
+                  <td colSpan={13} className="px-4 py-2 text-xs font-medium text-text-secondary bg-surface-sidebar border-t border-border">
                     Calculadas
                   </td>
                 </tr>
                 {calcDefs.map((def) => (
-                  <tr key={def.id} className="border-t border-border/40">
-                    <td className="px-3 py-2 sticky left-0 z-[1] bg-card">
+                  <tr key={def.id} className="border-t border-border">
+                    <td className="px-3 py-2 sticky left-0 z-10 bg-surface-card">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
@@ -501,13 +489,13 @@ export function AnnualGrid({
                             onChange={(next) => onTogglePrivacy(def.id, next)}
                           />
                         )}
-                        <span className="text-sm">
+                        <span className="text-base">
                           {def.name}
-                          {calcSuffix(def.unit, def.name) && <span className="text-xs text-muted-foreground whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit, def.name)}</span>}
+                          {calcSuffix(def.unit, def.name) && <span className="text-xs text-text-secondary whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit, def.name)}</span>}
                         </span>
                         <button
                           onClick={() => onInfo(def)}
-                          className="p-1.5 -m-1.5 text-muted-foreground hover:text-foreground"
+                          className="hit-target p-2 -m-2 text-text-secondary hover:text-text"
                           aria-label={`Info sobre ${def.name}`}
                         >
                           <Info size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -521,9 +509,9 @@ export function AnnualGrid({
                       const pendingEval = v === null && evaluating && !!def.query && !def.formula_expression;
                       const isCarried = calcGrid.carried[def.id]?.[i] === true;
                       return (
-                        <td key={month} className="px-1.5 py-2 text-right tabular-nums min-w-[4.5rem] text-muted-foreground">
+                        <td key={month} className="px-2 py-2 text-right tabular-nums min-w-field-xs text-text-secondary">
                           {pendingEval ? (
-                            <span role="status" aria-label="Calculando" className="inline-block h-3 w-10 rounded bg-muted animate-pulse align-middle" />
+                            <span role="status" aria-label="Calculando" className="inline-block h-3 w-btn-lg rounded-btn bg-surface-sidebar animate-pulse align-middle" />
                           ) : isCarried ? (
                             <span
                               className="italic underline decoration-dotted underline-offset-4"
@@ -547,7 +535,7 @@ export function AnnualGrid({
       </ScrollHint>
 
       {anyCarried && (
-        <p className="text-xs text-muted-foreground mt-2">
+        <p className="text-xs text-text-secondary mt-2">
           {CARRIED_LEGEND} (cursiva y subrayado punteado).
         </p>
       )}
@@ -555,23 +543,15 @@ export function AnnualGrid({
       {pendingCount > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 bg-foreground text-background rounded-full pl-5 pr-2 py-2 shadow-lg"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 whitespace-nowrap bg-surface-card text-text border border-border-strong rounded-card pl-5 pr-3 py-2"
         >
-          <span className="text-sm">
+          <span className="text-base">
             {pendingCount} cambio{pendingCount === 1 ? "" : "s"} sin guardar
           </span>
-          <button
-            onClick={() => setPending({})}
-            className="text-xs px-3 py-1 rounded-full hover:bg-background/10 transition-all"
-          >
+          <Button size="sm" variant="ghost" onClick={() => setPending({})}>
             Descartar
-          </button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={save}
-            className="rounded-full bg-background text-foreground hover:bg-background/90"
-          >
+          </Button>
+          <Button size="sm" variant="secondary" onClick={save}>
             Guardar cambios
           </Button>
         </div>

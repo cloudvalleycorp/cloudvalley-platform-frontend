@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { type CalcDefLike } from "@/lib/formulaEngine";
 import type { ReportSection } from "@/lib/financialReports";
@@ -35,6 +35,11 @@ type Props = {
   numberFormat?: NumberFormat | null;
   // Moneda de cada valor cargado (período -> clave -> moneda). Con ella, un monto sin moneda se dice "(sin moneda)".
   currencies?: ValueCurrencies;
+  // Vacíos (ADR-0024). Sin estas props valen los textos neutros, que también lee el fondo: sin botón.
+  emptyDescription?: string;
+  emptyAction?: { label: string; onClick: () => void };
+  // Reemplaza el mensaje de una métrica sin valor, para ofrecer la acción según quién mira.
+  missingMessageFor?: (def: MetricDef) => ReactNode;
 };
 
 // A report block can be an input or a calculated metric — unlike Growth
@@ -56,6 +61,9 @@ export function ReportSectionView({
   onInfo,
   numberFormat,
   currencies = {},
+  emptyDescription = "Aquí verás las métricas que la startup incluya, con su valor del período. Si suma alguna en una versión nueva, aparecerá aquí.",
+  emptyAction,
+  missingMessageFor,
 }: Props) {
   const resolvedBlocks = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
 
@@ -77,12 +85,12 @@ export function ReportSectionView({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-sm font-medium">{section.title}</h2>
-        {section.subtitle && <p className="text-xs text-muted-foreground mt-0.5">{section.subtitle}</p>}
+      <div className="space-y-1">
+        <h2 className="text-md font-medium text-text">{section.title}</h2>
+        {section.subtitle && <p className="text-xs text-text-secondary">{section.subtitle}</p>}
       </div>
       {resolvedBlocks.length === 0 ? (
-        <EmptyState title="Sin métricas en esta sección." bordered={false} className="p-8" />
+        <EmptyState title="Esta sección todavía no tiene métricas." description={emptyDescription} action={emptyAction} bordered={false} className="p-8" />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {resolvedBlocks.map((def) => (
@@ -104,6 +112,7 @@ export function ReportSectionView({
               onInfo={onInfo}
               numberFormat={numberFormat}
               withoutCurrency={isWithoutCurrency(def, currencies, currentPeriodStr)}
+              missingNote={missingMessageFor?.(def)}
             />
           ))}
         </div>
@@ -129,9 +138,11 @@ function MetricBlockCard({
   onInfo,
   numberFormat,
   withoutCurrency = false,
+  missingNote,
 }: {
   def: MetricDef;
   withoutCurrency?: boolean;
+  missingNote?: ReactNode;
   currentInputs: InputsMap;
   prevInputs: InputsMap;
   historyInputs: InputsMap[];
@@ -195,8 +206,8 @@ function MetricBlockCard({
         resolved.missing.includes("__query_evaluating__")
           ? "Calculando…"
           : resolved.missing.includes("__query_no_data__")
-            ? "Sin datos suficientes para este período."
-            : undefined
+            ? (missingNote ?? "Sin datos suficientes para este período. El valor aparecerá cuando estén cargados.")
+            : (missingNote ?? "Sin dato en este período. El valor aparecerá cuando la startup cargue lo que falta.")
       }
       error={resolved.error}
       change={resolved.change}

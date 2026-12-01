@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { userText } from "@/lib/apiErrors";
 import { localHourToUtcHour, utcHourToLocalHour } from "@/lib/sheetsIntegration";
 import { FREQUENCY_OPTIONS, frequencyLabel, type SetSyncTargetSettingsRequest, type SyncFrequency, type SyncTarget } from "@/lib/workbookSync";
 
 const SELECT =
-  "min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-btn-lg w-full rounded-btn border border-border-control bg-bg px-3 text-base focus-visible:outline-none focus-visible:shadow-focus";
 
 type SaveResult = { ok: boolean; code?: string; message?: string };
 
@@ -88,19 +88,19 @@ export function ScheduleDialog({
         </FormField>
       )}
       {error?.code === "needs_review_pending" ? (
-        <div role="alert" className="space-y-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+        <div role="alert" className="space-y-2 rounded-btn border border-warning-border bg-warning-subtle p-3 text-base">
           <p>Antes de programar, revisa los cambios de la planilla.</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={onReview}>Revisar cambios</Button>
+          <Button type="button" variant="secondary" onClick={onReview}>Revisar cambios</Button>
         </div>
       ) : error?.code === "resync_not_available" && onReanalyze ? (
-        <div role="alert" className="space-y-2 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+        <div role="alert" className="space-y-2 rounded-btn border border-warning-border bg-warning-subtle p-3 text-base">
           <p>Para actualizar esta planilla, vuelve a analizarla y confírmala una vez.</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={onReanalyze}>Volver a analizar</Button>
+          <Button type="button" variant="secondary" onClick={onReanalyze}>Volver a analizar</Button>
         </div>
       ) : error ? (
-        <p role="alert" className="text-sm text-destructive-dark">{userText(error.message)}</p>
+        <p role="alert" className="text-base text-danger">{userText(error.message)}</p>
       ) : (
-        <p className="text-xs text-muted-foreground">Ahora: {frequencyLabel(target.sync_frequency).toLowerCase()}.</p>
+        <p className="text-xs text-text-secondary">Ahora: {frequencyLabel(target.sync_frequency).toLowerCase()}.</p>
       )}
     </FormDialog>
   );

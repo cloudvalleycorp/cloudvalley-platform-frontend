@@ -11,6 +11,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ds";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useRoadmap } from "@/hooks/useRoadmap";
 import { API_BASE_URL } from "@/lib/apiConfig";
@@ -157,7 +158,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
       <CommandList>
         <CommandEmpty>Sin resultados.</CommandEmpty>
         {tasksFailed && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+          <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-text-secondary">
             <span>
               {tasksStatus === 403
                 ? "No tienes permiso para ver las tareas."
@@ -166,16 +167,16 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
                   : "No pudimos cargar las tareas."}
             </span>
             {tasksStatus !== 401 && tasksStatus !== 403 && (
-              <button type="button" onClick={retryTasks} className="min-h-11 px-3 underline underline-offset-2 hover:text-foreground">
+              <Button variant="ghost" size="sm" onClick={retryTasks}>
                 Reintentar
-              </button>
+              </Button>
             )}
           </div>
         )}
         <CommandGroup heading="Ir a">
           {navShortcuts.map((s) => (
             <CommandItem key={s.to} value={s.label} onSelect={() => go(s.to)}>
-              <s.icon size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+              <s.icon size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
               {s.label}
             </CommandItem>
           ))}
@@ -184,7 +185,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           <CommandGroup heading="Startups">
             {companies.map((c) => (
               <CommandItem key={c.id} value={c.name} onSelect={() => go(`/companies/${c.id}`)}>
-                <Building2 size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <Building2 size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {c.name}
               </CommandItem>
             ))}
@@ -198,7 +199,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
                 value={`${t.title} ${t.company_name}`}
                 onSelect={() => go(`/companies/${t.company_id}?tab=tasks`)}
               >
-                <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 <span className="truncate">{t.title}</span>
                 <CommandShortcut>{t.company_name}</CommandShortcut>
               </CommandItem>
@@ -213,7 +214,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
                 value={t.title}
                 onSelect={() => go(`/roadmap?task=${encodeURIComponent(t.startup_task_id)}`)}
               >
-                <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 <span className="truncate">{t.title}</span>
               </CommandItem>
             ))}
@@ -223,7 +224,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           <CommandGroup heading="Startups">
             {adminCompanies.map((c) => (
               <CommandItem key={c.company_id} value={c.name} onSelect={() => go(`/admin/startup/${c.company_id}`)}>
-                <Building2 size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <Building2 size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {c.name}
               </CommandItem>
             ))}
@@ -233,7 +234,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           <CommandGroup heading="Fondos">
             {adminFunds.map((f) => (
               <CommandItem key={f.fund_id} value={f.name} onSelect={() => go("/admin/funds")}>
-                <Landmark size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <Landmark size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {f.name}
               </CommandItem>
             ))}
@@ -247,7 +248,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
                 value={`${u.full_name ?? ""} ${u.email}`}
                 onSelect={() => go("/admin/users")}
               >
-                <Users size={14} strokeWidth={1.5} className="mr-2 text-muted-foreground" aria-hidden="true" />
+                <Users size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 <span className="truncate">{u.full_name ?? u.email}</span>
                 <CommandShortcut>{u.email}</CommandShortcut>
               </CommandItem>

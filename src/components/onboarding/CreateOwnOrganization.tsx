@@ -1,10 +1,8 @@
 import { track } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, TextField } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { createOwnOrganization, describeCreateOwnError, isNameProblem, type CreateOwnKind } from "@/lib/ownSignup";
@@ -37,7 +35,7 @@ export function fallbackBasicText(name: string): string {
   return `El plan acordado ya no está disponible. Si continúas, creamos la startup ${name.trim()} con el plan Basic y se descarta el plan acordado; no podrás recuperarlo desde aquí. Si quieres conservarlo, escribe a team@cloudvalley.vc antes de continuar.`;
 }
 
-export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
+export function CreateOwnOrganization({ role, primary = false }: { role: "user" | "investor"; /** Botón lleno de ancho completo: es la acción principal de la pantalla. */ primary?: boolean }) {
   const kind = useCanCreateOwn(role);
   const { refreshSession, company_id, fund_id } = useAuth();
   const navigate = useNavigate();
@@ -135,7 +133,7 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
 
   return (
     <>
-      <Button variant="outline" className="min-h-11" onClick={() => setOpen(true)}>
+      <Button variant={primary ? "primary" : "secondary"} size="lg" className="w-full" onClick={() => setOpen(true)}>
         {label}
       </Button>
       <FormDialog
@@ -154,14 +152,13 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
           <>
             <Button
               variant="ghost"
-              className="min-h-11"
               disabled={busy}
               onClick={() => (phase === "name" ? close(false) : (setPhase("name"), setError(null)))}
             >
               {phase === "name" ? "Cancelar" : "Volver"}
             </Button>
             <Button
-              className="min-h-11"
+              variant="primary"
               disabled={busy || (phase === "name" && !!nameError)}
               onClick={() => (phase === "name" ? (setError(null), setPhase("confirm")) : void create())}
             >
@@ -171,26 +168,25 @@ export function CreateOwnOrganization({ role }: { role: "user" | "investor" }) {
         }
       >
         {phase === "name" && (
-          <FormField label={`Nombre ${w.ofThe} ${w.noun}`} htmlFor="create-own-name" error={name && nameError ? nameError : undefined}>
-            <Input
-              id="create-own-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="h-11"
-              autoFocus
-              autoComplete="organization"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !nameError) {
-                  e.preventDefault();
-                  setError(null);
-                  setPhase("confirm");
-                }
-              }}
-            />
-          </FormField>
+          <TextField
+            id="create-own-name"
+            label={`Nombre ${w.ofThe} ${w.noun}`}
+            error={name && nameError ? <span role="alert">{nameError}</span> : undefined}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+            autoComplete="organization"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !nameError) {
+                e.preventDefault();
+                setError(null);
+                setPhase("confirm");
+              }
+            }}
+          />
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive-dark">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}
@@ -205,10 +201,10 @@ export function RegistrationClosedNote({ role }: { role: "user" | "investor" }) 
   if (kind) return null;
   const w = entityWords(role === "investor");
   return (
-    <p className="text-sm text-muted-foreground" data-testid="registration-closed">
-      Registro cerrado por ahora. Para crear {w.a} {w.noun} escribe a{" "}
-      <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)} className="text-foreground underline underline-offset-2 hover:no-underline">
-        team@cloudvalley.vc
+    <p className="text-base text-text-secondary" data-testid="registration-closed">
+      Registro cerrado por ahora. Para crear {w.a} {w.noun},{" "}
+      <a href={planContactMailto(`Alta de ${w.noun} en CloudValley`)} className="text-text underline underline-offset-2 hover:no-underline">
+        escríbenos
       </a>
       .
     </p>

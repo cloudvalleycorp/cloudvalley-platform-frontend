@@ -1,9 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SectionCard } from "@/components/SectionCard";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Button, Switch } from "@/components/ds";
 import { useAuth } from "@/contexts/AuthContext";
 import { redirectToLogin } from "@/lib/navigation";
 import { setMarketing } from "@/lib/legal";
@@ -45,17 +43,12 @@ export function MarketingConsentSection({ headerAction }: { headerAction?: React
 
   return (
     <SectionCard title="Novedades por correo" action={headerAction}>
-      <div className="flex items-start justify-between gap-4">
-        <Label htmlFor="marketing-consent" className="text-sm font-normal leading-snug text-foreground">
-          {legal.marketing_label}
-        </Label>
-        <Switch id="marketing-consent" checked={on} disabled={busy} onCheckedChange={(v) => void save(v)} />
-      </div>
+      <Switch id="marketing-consent" label={legal.marketing_label} checked={on} disabled={busy} onCheckedChange={(v) => void save(v)} />
       {failed && (
         <div role="alert" className="mt-3 space-y-2">
-          <p className="text-sm text-destructive-dark">{failed.message}</p>
+          <p className="text-base text-danger">{failed.message}</p>
           {failed.message === SAVE_ERROR && (
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => void save(failed.value)} disabled={busy}>
+            <Button onClick={() => void save(failed.value)} disabled={busy}>
               Reintentar
             </Button>
           )}

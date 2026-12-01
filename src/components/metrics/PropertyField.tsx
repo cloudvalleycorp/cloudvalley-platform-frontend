@@ -38,7 +38,7 @@ export function PropertyField({
     if (field.type === "checkbox") {
       return (
         <FormField label={field.label}>
-          <p className="text-sm">{value ? "Sí" : "No"}</p>
+          <p className="text-base">{value ? "Sí" : "No"}</p>
         </FormField>
       );
     }
@@ -48,22 +48,22 @@ export function PropertyField({
         : String(value || "Sin dato");
     return (
       <FormField label={field.label}>
-        <p className="text-sm">{display}</p>
+        <p className="text-base">{display}</p>
       </FormField>
     );
   }
 
   if (field.type === "checkbox") {
     return (
-      <label className="flex items-start gap-2 text-sm cursor-pointer">
+      <label className="flex items-start gap-2 text-base cursor-pointer">
         <Checkbox
           checked={value === true}
           onCheckedChange={(c) => onChange(field.key, c === true)}
-          className="mt-0.5"
+          className="mt-1"
         />
         <span>
           {field.label}
-          {field.helpText && <span className="block text-xs text-muted-foreground">{field.helpText}</span>}
+          {field.helpText && <span className="block text-xs text-text-secondary">{field.helpText}</span>}
         </span>
       </label>
     );

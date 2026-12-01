@@ -22,11 +22,11 @@ export function ImageUploadField({ imageUrl, fallback, shape = "circle", size = 
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   return (
     <div className="flex items-center gap-4">
-      <Avatar style={{ width: size, height: size }} className={cn(shape === "square" && "rounded-lg")}>
+      <Avatar style={{ width: size, height: size }} className={cn(shape === "square" && "rounded-btn")}>
         <AvatarImage src={imageUrl ?? undefined} alt="" />
-        <AvatarFallback className={cn(shape === "square" && "rounded-lg", "text-sm font-medium")}>{fallback}</AvatarFallback>
+        <AvatarFallback className={cn(shape === "square" && "rounded-btn", "text-base font-medium")}>{fallback}</AvatarFallback>
       </Avatar>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <input
             ref={inputRef}
@@ -44,7 +44,7 @@ export function ImageUploadField({ imageUrl, fallback, shape = "circle", size = 
             {uploading ? "Subiendo…" : imageUrl ? "Cambiar" : "Subir imagen"}
           </Button>
         </div>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {hint && <p className="text-xs text-text-secondary">{hint}</p>}
       </div>
       <ImageCropDialog
         file={pickedFile}

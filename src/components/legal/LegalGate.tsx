@@ -1,22 +1,29 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { ActionLink, Button, Checkbox, TextField } from "@/components/ds";
+import { BrandHeader } from "@/components/brand/BrandHeader";
+import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
 import { LoadingState } from "@/components/LoadingState";
-import { DataRequestList } from "@/components/legal/DataRequests";
-import { RejectInvitation } from "@/components/legal/RejectInvitation";
-import { AaipLegend, ExternalLegalLink, LegalCheck } from "@/components/legal/LegalParts";
 import { useAuth } from "@/contexts/AuthContext";
 import { redirectToLogin } from "@/lib/navigation";
-import { LEGAL_CHANGED_MESSAGE, LEGAL_SAVE_ERROR, PRIVACY_NOTICE, acceptLegal, legalLinks, needsLegalGate, TERMS_REQUIRED_EVENT, type LegalKey, type SessionLegal } from "@/lib/legal";
+import { AcceptTermsLabel } from "@/components/legal/LegalParts";
+import { RestoreAccountScreen } from "@/components/legal/RestoreAccountScreen";
+import { saveOwnName } from "@/lib/ownName";
+import { LEGAL_CHANGED_MESSAGE, LEGAL_SAVE_ERROR, acceptLegal, legalLinks, needsLegalGate, TERMS_REQUIRED_EVENT, type LegalKey, type SessionLegal } from "@/lib/legal";
+import { BrandName } from "@/components/brand/BrandName";
 
 /**
  * Compuerta única de aceptación: solo con sesión, modo `required` y documentos pendientes. Al cargar con pendientes no se montan las rutas;
- * si aparecen a mitad de sesión se ocultan sin desmontarlas, para no perder lo escrito.
+ * si aparecen a mitad de sesión se ocultan sin desmontarlas, para no perder lo escrito. A una cuenta sin nombre se lo pide aquí mismo (D128):
+ * la persona completa sus datos y acepta en un solo paso, ya con el correo comprobado.
  */
 export function LegalGate({ children }: { children: ReactNode }) {
-  const { user, loading, legal, reloadLegal } = useAuth();
+  const { user, loading, legal, reloadLegal, role, user_id, full_name, deletedPending, sessionUnavailable } = useAuth();
   const [stateFailed, setStateFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const pendingGate = !loading && !!user && needsLegalGate(legal);
+  const termsPending = !loading && !!user && needsLegalGate(legal);
+  // Toda cuenta (salvo admin) sin nombre pasa primero por "Completa tu cuenta", tenga o no términos pendientes y con el modo legal que sea.
+  const needsName = !loading && !!user && !!user_id && role !== "admin" && !full_name?.trim();
+  const pendingGate = termsPending || needsName;
   // D122: el servidor rechazó una escritura por falta de aceptación. Se relee el estado; si no llega, se ofrece reintentar o salir.
   const reload = useRef(reloadLegal);
   reload.current = reloadLegal;
@@ -32,7 +39,8 @@ export function LegalGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(TERMS_REQUIRED_EVENT, onRequired);
   }, [refresh]);
   const unavailable = !loading && !!user && stateFailed && !pendingGate;
-  const blocked = pendingGate || unavailable;
+  const restoring = !loading && !!user && !!deletedPending;
+  const blocked = pendingGate || unavailable || restoring;
   const mounted = useRef(false);
   useEffect(() => {
     if (!loading && user && !blocked) mounted.current = true;
@@ -41,6 +49,8 @@ export function LegalGate({ children }: { children: ReactNode }) {
 
   // Mientras no se sabe si hay pendientes no se montan las rutas: así una página que lee un token del enlace no lo consume y luego se desmonta.
   if (loading) return <LoadingState variant="fullScreen" />;
+  // Sin saber si hay sesión no se montan las rutas: mandarían a ingresar y se volvería a lo mismo.
+  if (sessionUnavailable) return <SessionUnavailable />;
 
   const keep = !blocked || mounted.current;
   return (
@@ -50,45 +60,76 @@ export function LegalGate({ children }: { children: ReactNode }) {
           {children}
         </div>
       )}
-      {pendingGate && legal && <LegalScreen legal={legal} />}
-      {unavailable && <LegalUnavailable onRetry={() => void refresh()} busy={retrying} />}
+      {restoring && deletedPending && <RestoreAccountScreen pending={deletedPending} />}
+      {!restoring && pendingGate && <LegalScreen legal={termsPending ? legal : null} />}
+      {!restoring && unavailable && <LegalUnavailable onRetry={() => void refresh()} busy={retrying} />}
     </>
+  );
+}
+
+function SessionUnavailable() {
+  return (
+    <AuthShell>
+      <BrandHeader />
+      <div role="alert" className="space-y-4">
+        <AuthTitle long title="No pudimos comprobar tu sesión" subtitle="Puede ser un problema pasajero. Vuelve a intentarlo en unos segundos." />
+        <Button variant="primary" size="lg" className="w-full" onClick={() => window.location.reload()}>
+          Reintentar
+        </Button>
+        <AuthLinks>
+          <ActionLink asChild>
+            <a href="mailto:team@cloudvalley.vc">Escríbenos</a>
+          </ActionLink>
+        </AuthLinks>
+      </div>
+    </AuthShell>
   );
 }
 
 function LegalUnavailable({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
   const { signOut } = useAuth();
   return (
-    <main className="min-h-screen bg-background px-6 py-10 flex items-center justify-center">
-      <div role="alert" className="w-full max-w-md space-y-4 text-center">
-        <h1 className="text-2xl font-medium tracking-tight text-foreground">No pudimos cargar las condiciones</h1>
-        <p className="text-sm text-muted-foreground">Para seguir usando CloudValley tienes que aceptar los términos y no pudimos traerlos. Vuelve a intentarlo.</p>
-        <div className="flex flex-col sm:flex-row justify-center gap-2">
-          <Button type="button" className="min-h-11" onClick={onRetry} disabled={busy}>
-            {busy ? "Cargando…" : "Reintentar"}
-          </Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void signOut()}>
-            Cerrar sesión
-          </Button>
-        </div>
+    <AuthShell>
+      <BrandHeader />
+      <div role="alert" className="space-y-4">
+        <AuthTitle
+          long
+          title="No pudimos cargar las condiciones"
+          subtitle={<>Para seguir usando <BrandName /> tienes que aceptar los términos y no pudimos traerlos. Vuelve a intentarlo.</>}
+        />
+        <Button variant="primary" size="lg" className="w-full" onClick={onRetry} disabled={busy}>
+          {busy ? "Cargando…" : "Reintentar"}
+        </Button>
+        <AuthLinks>
+          <ActionLink asChild>
+            <button type="button" onClick={() => void signOut()}>
+              No soy yo
+            </button>
+          </ActionLink>
+        </AuthLinks>
       </div>
-    </main>
+    </AuthShell>
   );
 }
 
-function LegalScreen({ legal }: { legal: SessionLegal }) {
-  const { signOut, applyLegalAcceptance, reloadLegal } = useAuth();
+function LegalScreen({ legal }: { legal: SessionLegal | null | undefined }) {
+  const { applyLegalAcceptance, reloadLegal, user_id, full_name, email, refreshSession, signOut } = useAuth();
+  // Se decide al abrir la pantalla: no cambia mientras la persona escribe.
+  const [asksName] = useState(() => !full_name?.trim() && !!user_id);
+  const [name, setName] = useState("");
   const [checked, setChecked] = useState<Partial<Record<LegalKey, boolean>>>({});
+  // Novedades por correo: casilla aparte, opcional y sin marcar (D120). Sin ella no se puede escribir novedades a esa persona.
   const [marketing, setMarketing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showData, setShowData] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
   const inflight = useRef(false);
-  const links = legalLinks(legal);
+  // Sin términos pendientes la pantalla es solo el nombre.
+  const pending = legal?.pending ?? [];
+  const links = legalLinks(legal ?? {});
   const privacy = links[1];
-  // Quien ya aceptó recibir novedades no vuelve a ver la casilla: no se le cambia sin que lo pida.
-  const showMarketing = !!legal.marketing_label && legal.marketing_opt_in !== true;
-  const ready = legal.pending.every((p) => checked[p.key]);
+  const ready = pending.every((p) => checked[p.key]) && (!asksName || !!name.trim());
+  const showMarketing = pending.length > 0 && !!legal?.marketing_label && legal.marketing_opt_in !== true;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,17 +137,39 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
     inflight.current = true;
     setBusy(true);
     setError(null);
-    const versions: Record<string, string> = Object.fromEntries(legal.pending.map((p) => [p.key, p.version]));
+    setNameError(null);
+    if (!legal || pending.length === 0) {
+      // Sin términos: el nombre va por el camino de siempre (manage-users) y la sesión se refresca.
+      const saved = user_id ? await saveOwnName(user_id, name.trim()) : null;
+      inflight.current = false;
+      setBusy(false);
+      if (saved?.status === 401) return redirectToLogin();
+      if (saved?.ok === true) {
+        await refreshSession();
+        return;
+      }
+      setNameError(saved?.status === 400 ? "Escribe un nombre y apellido válidos." : null);
+      if (saved?.status !== 400) setError(LEGAL_SAVE_ERROR);
+      return;
+    }
+    const versions: Record<string, string> = Object.fromEntries(pending.map((p) => [p.key, p.version]));
     if (legal.privacy?.version) versions.privacy = legal.privacy.version;
-    const res = await acceptLegal({ accepted: legal.pending.map((p) => p.key), versions, ...(showMarketing ? { marketing } : {}) });
+    const res = await acceptLegal({ accepted: pending.map((p) => p.key), versions, ...(showMarketing ? { marketing } : {}), ...(asksName ? { full_name: name.trim() } : {}) });
     inflight.current = false;
     setBusy(false);
     if (res.ok === true) {
+      // El nombre viaja en el mismo POST; el JWT conserva el nombre viejo hasta refrescar la sesión.
       applyLegalAcceptance(res.pending, res.marketingOptIn);
+      if (asksName) await refreshSession();
       return;
     }
     if (res.reason === "session") {
       redirectToLogin();
+      return;
+    }
+    if (res.reason === "invalid_name") {
+      // Las marcas se conservan: solo se corrige el nombre.
+      setNameError("Escribe un nombre y apellido válidos.");
       return;
     }
     if (res.reason === "error") {
@@ -120,65 +183,53 @@ function LegalScreen({ legal }: { legal: SessionLegal }) {
       return;
     }
     setChecked({});
+    setMarketing(false);
     setError(res.reason === "changed" ? LEGAL_CHANGED_MESSAGE : null);
   };
 
+  const termsDoc = pending.find((p) => p.key === "terms");
+  const termsUrl = termsDoc?.url?.startsWith("https://") ? termsDoc.url : links[0].url;
   return (
-    <main className="min-h-screen bg-background px-6 py-10 flex items-start sm:items-center justify-center">
-      <div className="w-full max-w-md">
-      <form onSubmit={submit} className="space-y-5" aria-labelledby="legal-gate-title" noValidate>
-        <div className="space-y-2">
-          <h1 id="legal-gate-title" className="text-2xl font-medium tracking-tight text-foreground">
-            Antes de continuar
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {legal.privacy?.label || PRIVACY_NOTICE} <ExternalLegalLink link={privacy} />
-          </p>
-        </div>
-        <div className="space-y-4">
-          {legal.pending.map((p) => (
-            <LegalCheck
-              key={p.key}
-              id={`legal-${p.key}`}
-              label={p.label}
-              checked={!!checked[p.key]}
-              onChange={(v) => setChecked((c) => ({ ...c, [p.key]: v }))}
-              disabled={busy}
-              link={{ label: p.key === "terms" ? "Términos y condiciones" : "Acuerdo de tratamiento de datos", url: p.url?.startsWith("https://") ? p.url : links[0].url }}
-            />
-          ))}
-          {showMarketing && (
-            <div className="border-t border-border pt-4">
-              <LegalCheck id="legal-marketing" label={legal.marketing_label as string} checked={marketing} onChange={setMarketing} disabled={busy} />
-            </div>
-          )}
-        </div>
-        <AaipLegend />
+    <AuthShell>
+      <BrandHeader />
+      <AuthTitle
+        id="legal-gate-title"
+        title={asksName ? "Completa tu cuenta" : "Antes de continuar"}
+        subtitle={asksName ? <>Entraste con {email ?? "tu cuenta"}.</> : "Acepta los términos para seguir usando la plataforma."}
+      />
+      <form onSubmit={submit} className="space-y-4" aria-labelledby="legal-gate-title" noValidate>
+        {asksName && (
+          <TextField id="legal-name" label="Nombre y apellido" autoComplete="name" placeholder="Ana Pérez" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setNameError(null); }} error={nameError ? <span role="alert">{nameError}</span> : undefined} disabled={busy} autoFocus />
+        )}
+        {pending.map((p) => (
+          <Checkbox
+            key={p.key}
+            id={`legal-${p.key}`}
+            checked={!!checked[p.key]}
+            onCheckedChange={(v) => setChecked((c) => ({ ...c, [p.key]: v === true }))}
+            disabled={busy}
+            label={<AcceptTermsLabel termsUrl={termsUrl} privacyUrl={privacy.url} />}
+          />
+        ))}
+        {showMarketing && (
+          <Checkbox id="legal-marketing" checked={marketing} onCheckedChange={(v) => setMarketing(v === true)} disabled={busy} label={legal?.marketing_label} />
+        )}
         {error && (
-          <p role="alert" className="text-sm text-destructive-dark">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Button type="submit" className="min-h-11 flex-1" disabled={!ready || busy}>
-            {busy ? "Guardando…" : error === LEGAL_SAVE_ERROR ? "Reintentar" : "Aceptar y continuar"}
-          </Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void signOut()} disabled={busy}>
-            Cerrar sesión
-          </Button>
-        </div>
-        {legal.pending.some((x) => x.key === "terms") && <RejectInvitation />}
-        <p className="text-xs text-muted-foreground" data-testid="legal-decline">
-          Si no aceptas, cierra sesión: no podrás usar la plataforma hasta aceptar.
-        </p>
-      </form>
-      <div className="mt-2">
-        <Button type="button" variant="link" className="min-h-11 px-0" aria-expanded={showData} onClick={() => setShowData((v) => !v)}>
-          Tus datos: eliminar tu cuenta o pedir una copia
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!ready || busy}>
+          {busy ? "Guardando…" : error === LEGAL_SAVE_ERROR ? "Reintentar" : asksName && pending.length > 0 ? "Crear mi cuenta" : "Continuar"}
         </Button>
-        {showData && <DataRequestList />}
-      </div>
-      </div>
-    </main>
+      </form>
+      <AuthLinks>
+        <ActionLink asChild disabled={busy}>
+          <button type="button" onClick={() => void signOut()} disabled={busy}>
+            No soy yo
+          </button>
+        </ActionLink>
+      </AuthLinks>
+    </AuthShell>
   );
 }

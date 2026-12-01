@@ -54,37 +54,40 @@ describe("NoMembershipScreen: texto y orden de las opciones", () => {
     expect(document.body.textContent).not.toMatch(/se dan de alta con el equipo/);
   });
 
-  it("registro cerrado (can_create null): sin botón de crear, con 'Registro cerrado' y contacto; 'Unirme' primero", () => {
+  it("registro cerrado (can_create null): sin botón de crear, 'Unirme con un código' primero y un solo contacto", () => {
     renderIt("user");
     expect(screen.queryByRole("button", { name: /Crear mi/ })).toBeNull();
-    expect(screen.getByTestId("registration-closed")).toHaveTextContent("Registro cerrado por ahora");
-    expect(within(screen.getByTestId("registration-closed")).getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", expect.stringContaining("mailto:team@cloudvalley.vc"));
+    expect(screen.getByRole("heading", { name: "Aún no tienes una startup" })).toBeInTheDocument();
     const buttons = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(buttons[0]).toBe("Unirme a una startup");
-    expect(screen.getByRole("link", { name: "Hablar con el equipo" })).toBeInTheDocument();
+    expect(buttons[0]).toBe("Unirme con un código");
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent("Escríbenos");
+    expect(links[0]).toHaveAttribute("href", expect.stringContaining("mailto:team@cloudvalley.vc"));
   });
 
-  it("startup con can_create=startup: 'Unirme a una startup' va antes que 'Crear mi startup'", () => {
+  it("startup con can_create=startup: 'Unirme con un código' va antes que 'Crear mi startup'", () => {
     auth.v = { ...auth.v, can_create: "startup" };
     renderIt("user");
     const labels = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(labels.indexOf("Unirme a una startup")).toBeLessThan(labels.indexOf("Crear mi startup"));
+    expect(labels.indexOf("Unirme con un código")).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf("Unirme con un código")).toBeLessThan(labels.indexOf("Crear mi startup"));
     expect(screen.queryByTestId("registration-closed")).toBeNull();
   });
 
   it("el fondo ofrece 'Crear mi fondo' y nunca 'Crear mi startup'", () => {
     auth.v = { ...auth.v, can_create: "fund" };
     renderIt("investor");
-    expect(screen.getByRole("button", { name: "Unirme a un fondo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unirme con un código" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear mi fondo" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Crear mi startup" })).toBeNull();
   });
 
-  it("un can_create que no corresponde al rol (startup para un investor) no ofrece nada y dice registro cerrado", () => {
+  it("un can_create que no corresponde al rol (startup para un investor) no ofrece crear nada", () => {
     auth.v = { ...auth.v, can_create: "startup" };
     renderIt("investor");
     expect(screen.queryByRole("button", { name: /Crear mi/ })).toBeNull();
-    expect(screen.getByTestId("registration-closed")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Aún no tienes un fondo" })).toBeInTheDocument();
   });
 });
 

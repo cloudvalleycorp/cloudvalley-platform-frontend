@@ -1,0 +1,2 @@
+# Bash no ejecuta scripts con CRLF
+*.sh text eol=lf

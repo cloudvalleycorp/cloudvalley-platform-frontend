@@ -1,19 +1,19 @@
-import { useUrlState } from "@/hooks/useUrlState";
+import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
+import { ExportContactsDialog } from "@/components/admin/ExportContactsDialog";
+import { DeletedMembersSection } from "@/components/team/DeletedMembersSection";
 import { DataTable } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Badge, Button, IconButton, Switch, TextField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { FormDialog } from "@/components/FormDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Link2, Users as UsersIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Link2, Users as UsersIcon, Download } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { runBulkRequests } from "@/lib/bulkDelete";
@@ -34,6 +34,8 @@ import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { RESEND_USER_ACCESS_URL } from "@/lib/membership";
+import { LoadError } from "@/components/LoadError";
+import { errorStatus } from "@/lib/loadError";
 import { LoadingState } from "@/components/LoadingState";
 
 const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
@@ -68,7 +70,7 @@ export default function AdminUsers() {
   const { isAdmin, loading, email: currentEmail } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: users = [], isLoading: usersLoading } = useQuery({
+  const { data: users = [], isLoading: usersLoading, error: usersError, refetch: refetchUsers } = useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
       const res = await fetch(LIST_USERS_URL, { credentials: "include" });
@@ -81,13 +83,14 @@ export default function AdminUsers() {
 
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
+  const patchUrl = useUrlPatch();
   const visibleUsers = useMemo(
     () =>
       users.filter((u) => {
         if (roleFilter !== "all" && u.role !== roleFilter) return false;
         const q = search.trim().toLowerCase();
         if (!q) return true;
-        return (u.full_name ?? "").toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+        return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
       }),
     [users, search, roleFilter]
   );
@@ -124,6 +127,7 @@ export default function AdminUsers() {
   const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [form, setForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string; is_owner: boolean }>({
     email: "",
     full_name: "",
@@ -391,18 +395,27 @@ export default function AdminUsers() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader
           title="Usuarios"
           subtitle="Gestión de usuarios y roles."
           action={
             <>
-              <Button onClick={openCreate}>
-                <Plus size={14} className="mr-1" /> Nuevo usuario
+              <Button variant="secondary" onClick={() => setExportOpen(true)}>
+                <Download aria-hidden="true" /> Exportar contactos
+              </Button>
+              <Button variant="primary" onClick={openCreate}>
+                <Plus aria-hidden="true" /> Nuevo usuario
               </Button>
             </>
           }
+          wrapActions
         />
+        {exportOpen && <ExportContactsDialog selectedIds={[...selected]} onClose={() => setExportOpen(false)} />}
+
+        <div className="mb-6 empty:hidden">
+          <DeletedMembersSection audience="admin" />
+        </div>
 
         <DataTableToolbar
           search={search}
@@ -410,26 +423,26 @@ export default function AdminUsers() {
           searchPlaceholder="Buscar por nombre o correo…"
           filters={
             <Select value={roleFilter} onValueChange={(v: "all" | Role) => setRoleFilter(v)}>
-              <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-field-md" aria-label="Filtrar por rol"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos los roles</SelectItem>
                 <SelectItem value="admin">Admin</SelectItem>
                 <SelectItem value="user">Usuario</SelectItem>
-                <SelectItem value="investor">Inversor</SelectItem>
+                <SelectItem value="investor">Fondo</SelectItem>
               </SelectContent>
             </Select>
           }
         />
 
         {selected.size > 0 && (
-          <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary-subtle px-4 py-2.5 mb-3">
-            <span className="text-sm font-medium text-primary-dark flex-1">
+          <div className="flex items-center gap-3 rounded-btn border border-border-strong bg-pill-bg px-4 py-2 mb-3">
+            <span className="text-base font-medium text-text flex-1">
               {selected.size} usuario{selected.size === 1 ? "" : "s"} seleccionado{selected.size === 1 ? "" : "s"}
             </span>
-            <Button size="sm" variant="outline" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
+            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
               Desactivar
             </Button>
-            <Button size="sm" variant="destructive" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
+            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
               Eliminar
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
@@ -440,6 +453,8 @@ export default function AdminUsers() {
 
         {usersLoading ? (
           <SkeletonSection rows={6} columns={8} />
+        ) : usersError ? (
+          <LoadError what="los usuarios" status={errorStatus(usersError)} onRetry={() => void refetchUsers()} forbiddenHint="Solo un admin puede verlos." />
         ) : (
           <DataTable
             selectable
@@ -449,22 +464,20 @@ export default function AdminUsers() {
               {
                 header: "Nombre",
                 cell: (u) => (
-                  <span className="font-medium inline-flex items-center gap-1.5">
+                  <span className="font-medium inline-flex items-center gap-2">
                     {u.full_name ?? "Sin dato"}
                     {isDemoUser(u) && (
-                      <span className="text-[0.6875rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-teal-subtle text-teal-dark">
-                        Demo
-                      </span>
+                      <Badge>Demo</Badge>
                     )}
                   </span>
                 ),
               },
-              { header: "Correo", cell: (u) => <span className="text-muted-foreground">{u.email}</span> },
+              { header: "Correo", cell: (u) => <span className="text-text-secondary">{u.email}</span> },
               { header: "Rol", cell: (u) => <RoleBadge role={u.role} /> },
               {
                 header: "Startup / Fondo",
                 cell: (u) => (
-                  <span className="text-muted-foreground">
+                  <span className="text-text-secondary">
                     {u.role === "investor" ? (u.fund_name ?? "Sin dato") : (u.company_name ?? "Sin dato")}
                   </span>
                 ),
@@ -473,7 +486,7 @@ export default function AdminUsers() {
               {
                 header: "Se unió",
                 cell: (u) => (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-secondary">
                     {u.created_at ? new Date(u.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                   </span>
                 ),
@@ -481,7 +494,7 @@ export default function AdminUsers() {
               {
                 header: "Último acceso",
                 cell: (u) => (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-secondary">
                     {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString("es-AR") : "Aún no ingresó"}
                   </span>
                 ),
@@ -491,37 +504,42 @@ export default function AdminUsers() {
                 align: "right",
                 cellClassName: "whitespace-nowrap",
                 cell: (u) => (
-                  <>
-                    <Button
+                  <div className="flex items-center justify-end gap-2">
+                    <IconButton
                       size="sm"
                       variant="ghost"
                       onClick={() => setResendTarget(u)}
-                      aria-label={`Reenviar acceso a ${u.full_name ?? u.email}`}
+                      label={`Reenviar acceso a ${u.full_name ?? u.email}`}
                       title="Reenviar acceso"
-                    >
-                      <Link2 size={12} />
-                    </Button>
+                      icon={<Link2 aria-hidden="true" />}
+                    />
                     <Button size="sm" variant="ghost" onClick={() => openEdit(u)}>
-                      <Pencil size={12} className="mr-1" /> Editar
+                      <Pencil aria-hidden="true" /> Editar
                     </Button>
-                  </>
+                  </div>
                 ),
               },
             ]}
             rows={visibleUsers}
             rowKey={(u) => u.user_id}
             emptyLabel={
-              <EmptyState
-                bordered={false}
-                icon={UsersIcon}
-                title={search || roleFilter !== "all" ? "Ningún usuario coincide con el filtro." : "No hay usuarios todavía."}
-                description={
-                  search || roleFilter !== "all"
-                    ? "Prueba con otro nombre, correo o rol."
-                    : "Cuando se cree un usuario, va a aparecer aquí."
-                }
-                action={{ label: "Nuevo usuario", onClick: openCreate }}
-              />
+              users.length > 0 ? (
+                <EmptyState
+                  bordered={false}
+                  icon={UsersIcon}
+                  title="Ningún usuario coincide con el filtro."
+                  description="Prueba con otro nombre, correo o rol, o quita los filtros."
+                  action={{ label: "Quitar filtros", onClick: () => patchUrl({ q: null, rol: null }, { replace: true }) }}
+                />
+              ) : (
+                <EmptyState
+                  bordered={false}
+                  icon={UsersIcon}
+                  title="No hay usuarios todavía."
+                  description="Aquí verás quién entra a la plataforma, con su rol y su último acceso. Crea el primero para darle acceso."
+                  action={{ label: "Crear usuario", onClick: openCreate }}
+                />
+              )
             }
           />
         )}
@@ -536,46 +554,34 @@ export default function AdminUsers() {
         submitLabel="Crear"
         busy={busy}
       >
+        <TextField
+          id="create-user-email"
+          label="Correo"
+          type="email"
+          value={form.email}
+          onChange={(e) => {
+            setForm({ ...form, email: e.target.value });
+            setCreateEmailError(null);
+          }}
+          error={createEmailError ? <span role="alert">{createEmailError}</span> : undefined}
+        />
+        <TextField id="create-user-name" label="Nombre completo" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
         <div>
-          <Label htmlFor="create-user-email" className="text-xs">Correo</Label>
-          <Input
-            id="create-user-email"
-            type="email"
-            value={form.email}
-            onChange={(e) => {
-              setForm({ ...form, email: e.target.value });
-              setCreateEmailError(null);
-            }}
-            aria-invalid={createEmailError ? true : undefined}
-            aria-describedby={createEmailError ? "create-user-email-error" : undefined}
-            className="mt-1"
-          />
-          {createEmailError && (
-            <p id="create-user-email-error" role="alert" className="mt-1 text-xs text-destructive-dark">
-              {createEmailError}
-            </p>
-          )}
-        </div>
-        <div>
-          <Label htmlFor="create-user-name" className="text-xs">Nombre completo</Label>
-          <Input id="create-user-name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="mt-1" />
-        </div>
-        <div>
-          <Label className="text-xs">Rol</Label>
+          <Label htmlFor="create-user-rol">Rol</Label>
           <Select value={form.role} onValueChange={(v: Role) => setForm({ ...form, role: v })}>
-            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="create-user-rol" className="mt-2"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="admin">Admin</SelectItem>
               <SelectItem value="user">Usuario</SelectItem>
-              <SelectItem value="investor">Inversor</SelectItem>
+              <SelectItem value="investor">Fondo</SelectItem>
             </SelectContent>
           </Select>
         </div>
         {form.role === "user" && (
           <div>
-            <Label className="text-xs">Startup</Label>
+            <Label htmlFor="create-user-startup">Startup</Label>
             <Select value={form.company_id} onValueChange={(v) => setForm({ ...form, company_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
+              <SelectTrigger id="create-user-startup" className="mt-2"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
               <SelectContent>
                 {companies.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>{c.name}</SelectItem>
@@ -586,9 +592,9 @@ export default function AdminUsers() {
         )}
         {form.role === "investor" && (
           <div>
-            <Label className="text-xs">Fondo</Label>
+            <Label htmlFor="create-user-fondo">Fondo</Label>
             <Select value={form.fund_id} onValueChange={(v) => setForm({ ...form, fund_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar fondo" /></SelectTrigger>
+              <SelectTrigger id="create-user-fondo" className="mt-2"><SelectValue placeholder="Seleccionar fondo" /></SelectTrigger>
               <SelectContent>
                 {funds.map((f) => (
                   <SelectItem key={f.fund_id} value={f.fund_id}>{f.name}</SelectItem>
@@ -598,27 +604,19 @@ export default function AdminUsers() {
           </div>
         )}
         {form.role !== "admin" && (
-          <div className="flex items-start gap-3">
-            <Switch
-              id="form-owner"
-              checked={form.is_owner}
-              onCheckedChange={(v) => setForm({ ...form, is_owner: v })}
-              aria-label={form.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
-            />
-            <div>
-              <Label htmlFor="form-owner" className="text-sm">{form.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}</Label>
-              <p className="text-xs text-muted-foreground">
-                {form.role === "investor"
-                  ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
-                  : "Puede completar el perfil, invitar a su equipo y compartir con fondos."}
-              </p>
-            </div>
-          </div>
+          <Switch
+            id="form-owner"
+            label={form.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
+            hint={
+              form.role === "investor"
+                ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
+                : "Puede completar el perfil, invitar a su equipo y compartir con fondos."
+            }
+            checked={form.is_owner}
+            onCheckedChange={(v) => setForm({ ...form, is_owner: v })}
+          />
         )}
-        <div className="flex items-center gap-3">
-          <Switch id="create-send-access" checked={sendAccessNow} onCheckedChange={setSendAccessNow} aria-label="Enviar acceso por correo ahora" />
-          <Label htmlFor="create-send-access" className="text-sm">Enviar acceso por correo ahora</Label>
-        </div>
+        <Switch id="create-send-access" label="Enviar acceso por correo ahora" checked={sendAccessNow} onCheckedChange={setSendAccessNow} />
       </FormDialog>
 
       <FormDialog
@@ -631,56 +629,41 @@ export default function AdminUsers() {
           <>
             <div className="flex gap-2">
               {editing && editing.email !== currentEmail && (
-                <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
-                  <Trash2 size={14} className="mr-1" /> Eliminar
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+                  Eliminar
                 </Button>
               )}
               {editing?.is_active && (
-                <Button variant="outline" onClick={() => deactivate(editing)} disabled={busy}>
+                <Button variant="secondary" onClick={() => deactivate(editing)} disabled={busy}>
                   Desactivar
                 </Button>
               )}
             </div>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
-              <Button onClick={update} disabled={busy}>Guardar</Button>
+              <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
           </>
         }
       >
+        <TextField label="Correo" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+        <TextField label="Nombre completo" value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} />
         <div>
-          <Label className="text-xs">Correo</Label>
-          <Input
-            type="email"
-            value={editForm.email}
-            onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-            className="mt-1"
-          />
-        </div>
-        <div>
-          <Label className="text-xs">Nombre completo</Label>
-          <Input
-            value={editForm.full_name}
-            onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-            className="mt-1"
-          />
-        </div>
-        <div>
-          <Label className="text-xs">Rol</Label>
+          <Label htmlFor="edit-user-rol">Rol</Label>
           <Select value={editForm.role} onValueChange={(v: Role) => setEditForm({ ...editForm, role: v })}>
-            <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="edit-user-rol" className="mt-2"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="admin">Admin</SelectItem>
               <SelectItem value="user">Usuario</SelectItem>
-              <SelectItem value="investor">Inversor</SelectItem>
+              <SelectItem value="investor">Fondo</SelectItem>
             </SelectContent>
           </Select>
         </div>
         {editForm.role === "user" && (
           <div>
-            <Label className="text-xs">Startup</Label>
+            <Label htmlFor="edit-user-startup">Startup</Label>
             <Select value={editForm.company_id} onValueChange={(v) => setEditForm({ ...editForm, company_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
+              <SelectTrigger id="edit-user-startup" className="mt-2"><SelectValue placeholder="Seleccionar startup" /></SelectTrigger>
               <SelectContent>
                 {companies.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>{c.name}</SelectItem>
@@ -691,9 +674,9 @@ export default function AdminUsers() {
         )}
         {editForm.role === "investor" && (
           <div>
-            <Label className="text-xs">Fondo</Label>
+            <Label htmlFor="edit-user-fondo">Fondo</Label>
             <Select value={editForm.fund_id} onValueChange={(v) => setEditForm({ ...editForm, fund_id: v })}>
-              <SelectTrigger className="mt-1"><SelectValue placeholder="Seleccionar fondo" /></SelectTrigger>
+              <SelectTrigger id="edit-user-fondo" className="mt-2"><SelectValue placeholder="Seleccionar fondo" /></SelectTrigger>
               <SelectContent>
                 {funds.map((f) => (
                   <SelectItem key={f.fund_id} value={f.fund_id}>{f.name}</SelectItem>
@@ -703,28 +686,20 @@ export default function AdminUsers() {
           </div>
         )}
         {editForm.role !== "admin" && (
-          <div className="flex items-start gap-3">
-            <Switch
-              id="editForm-owner"
-              checked={editForm.is_owner}
-              onCheckedChange={(v) => setEditForm({ ...editForm, is_owner: v })}
-              aria-label={editForm.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
-            />
-            <div>
-              <Label htmlFor="editForm-owner" className="text-sm">{editForm.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}</Label>
-              <p className="text-xs text-muted-foreground">
-                {editForm.role === "investor"
-                  ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
-                  : "Puede completar el perfil, invitar a su equipo y compartir con fondos."}
-              </p>
-            </div>
-          </div>
+          <Switch
+            id="editForm-owner"
+            label={editForm.role === "investor" ? "Dueño del fondo" : "Dueño de la startup"}
+            hint={
+              editForm.role === "investor"
+                ? "Puede completar el perfil, invitar a su equipo y gestionar las conexiones del fondo."
+                : "Puede completar el perfil, invitar a su equipo y compartir con fondos."
+            }
+            checked={editForm.is_owner}
+            onCheckedChange={(v) => setEditForm({ ...editForm, is_owner: v })}
+          />
         )}
         {editing && !editing.is_active && (
-          <div className="flex items-center justify-between">
-            <Label className="text-sm">Reactivar</Label>
-            <Switch checked={editReactivate} onCheckedChange={setEditReactivate} aria-label="Reactivar usuario" />
-          </div>
+          <Switch label="Reactivar" checked={editReactivate} onCheckedChange={setEditReactivate} aria-label="Reactivar usuario" />
         )}
       </FormDialog>
 

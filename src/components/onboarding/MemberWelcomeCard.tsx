@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormField } from "@/components/FormField";
+import { Button, TextField } from "@/components/ds";
 import { SectionCard } from "@/components/SectionCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { dismissMemberWelcome, isMemberWelcomeDismissed } from "@/lib/onboardingState";
@@ -81,36 +79,34 @@ export function MemberWelcomeCard({ kind }: { kind: "startup" | "fund" }) {
     >
       <div className="space-y-4">
         <div>
-          <p className="text-xs font-medium text-foreground uppercase tracking-wide mb-1">Lo que ves</p>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <p className="text-base font-semibold text-text mb-1">Lo que ves</p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-base">
             {sees.map((i) => (
               <li key={i.to}>
-                <Link to={i.to} className="text-foreground underline underline-offset-2 hover:no-underline">
+                <Link to={i.to} className="text-text underline underline-offset-2 hover:no-underline">
                   {i.label}
                 </Link>
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-text-secondary">
           {OWNER_ONLY[kind]} El servidor valida cada acción según tus permisos.
         </p>
-        <div className="max-w-sm">
-          <FormField label="Tu nombre" htmlFor="member-name">
-            <Input id="member-name" value={name} onChange={(e) => setName(e.target.value)} className="h-11" autoComplete="name" />
-          </FormField>
+        <div className="sm:w-1/2">
+          <TextField id="member-name" label="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
         </div>
         {error && (
-          <p role="alert" className="flex items-start gap-2 text-sm text-destructive-dark">
-            <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+          <p role="alert" className="flex items-start gap-2 text-base text-danger">
+            <AlertCircle size={16} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden />
             <span>{error}</span>
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" className="min-h-11" onClick={save} disabled={busy || !name.trim()}>
+          <Button onClick={save} disabled={busy || !name.trim()}>
             {busy ? "Guardando…" : "Guardar nombre"}
           </Button>
-          <Button type="button" variant="ghost" className="min-h-11" onClick={close} disabled={busy}>
+          <Button variant="ghost" onClick={close} disabled={busy}>
             Descartar
           </Button>
         </div>

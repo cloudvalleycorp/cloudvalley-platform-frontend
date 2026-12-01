@@ -9,10 +9,11 @@ import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, Card, CardRow, CardRows, IconButton } from "@/components/ds";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
@@ -66,7 +67,7 @@ export default function InvestorTasks() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
           <EmptyState icon={ListTodo} title="Todavía no hay nada para mostrar." description="Vas a ver las tareas de tu portfolio apenas te unas a un fondo." />
         </div>
@@ -111,16 +112,21 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-6">
+      <div className="page-container space-y-6">
         <PageHeader
           title="Tasks"
-          subtitle={`${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} · ${overdueCount} vencida${overdueCount === 1 ? "" : "s"}`}
+          subtitle={
+            companies.length === 0 || tasks.length === 0
+              ? "Las tareas que le pides a tus startups y cómo avanzan."
+              : `Las tareas que le pides a tus startups y cómo avanzan. ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} · ${overdueCount} vencida${overdueCount === 1 ? "" : "s"}.`
+          }
           action={
             <div className="flex flex-wrap items-center gap-2">
               <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
-              {companies.length > 0 && (
-                <Button onClick={() => setCreating(true)}>
-                  <Plus size={14} strokeWidth={1.5} className="mr-2" /> Pedir una tarea
+              {/* Sin tareas pedidas el vacío de abajo ya ofrece "Pedir una tarea": no se repite en la cabecera. */}
+              {companies.length > 0 && tasks.length > 0 && (
+                <Button variant="primary" onClick={() => setCreating(true)} icon={<Plus aria-hidden="true" />}>
+                  Pedir una tarea
                 </Button>
               )}
             </div>
@@ -128,11 +134,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
         />
 
         {companies.length === 0 ? (
-          <EmptyState
-            icon={ListTodo}
-            title="Tu fondo todavía no tiene startups conectadas."
-            description="Cuando se conecte una startup, vas a poder pedirle tareas desde aquí. Las conexiones se gestionan desde Conexiones."
-          />
+          <NoStartupsEmpty icon={ListTodo} />
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-1 border-b border-border" role="group" aria-label="Filtrar por estado">
@@ -143,10 +145,10 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                   onClick={() => setFilter(t.key)}
                   aria-current={filter === t.key ? "true" : undefined}
                   className={cn(
-                    "px-3 min-h-11 text-sm border-b-2 -mb-px transition-colors",
+                    "hit-target px-3 h-btn-lg text-base border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:shadow-focus",
                     filter === t.key
-                      ? "border-foreground text-foreground font-medium"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
+                      ? "border-text text-text font-medium"
+                      : "border-transparent text-text-secondary hover:text-text"
                   )}
                 >
                   {t.label}
@@ -155,27 +157,27 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
             </div>
 
             {loading ? (
-              <LoadingState variant="centered" className="py-16" />
+              <LoadingState variant="centered" className="py-12" />
             ) : tasksFailed ? (
               tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pídele acceso a la startup." />
             ) : tasks.length === 0 ? (
               <EmptyState
                 icon={ListTodo}
-                title="Todavía no pediste tareas."
-                description="Pídele una tarea a una startup de tu portfolio y la va a ver en su Roadmap con el nombre de tu fondo. Le avisamos por correo."
+                title="Todavía no has pedido tareas."
+                description="Aquí verás cada tarea que pidas, quién la tiene y si va vencida, para no perderle el rastro a tu portfolio. La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
                 action={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
               />
             ) : groups.length === 0 ? (
               <EmptyState
                 icon={ListTodo}
                 title="Sin tareas aquí."
-                description="No hay tareas que coincidan con este filtro."
-                action={{ label: "Ver todas", onClick: () => setFilter("all") }}
+                description="Ninguna tarea coincide con este filtro. Prueba con otro estado o muéstralas todas."
+                secondaryAction={{ label: "Ver todas", onClick: () => setFilter("all") }}
               />
             ) : (
               <div className="space-y-4">
                 {hidden > 0 && (
-                  <p role="status" className="text-sm text-muted-foreground">
+                  <p role="status" className="text-base text-text-secondary">
                     Mostramos las primeras {tasks.length} de {total} tareas. Filtra por segmento para ver el resto.
                   </p>
                 )}
@@ -183,19 +185,24 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                   const companyId = g.key.replace(/^startup:/, "");
                   const headingId = `grupo-${g.key}`;
                   return (
-                    <section key={g.key} aria-labelledby={headingId} className="border border-border rounded-lg bg-card">
-                      <div className="px-4 py-[13px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-surface/60 rounded-t-lg">
-                        <h2 id={headingId} className="text-sm font-medium">
-                          <Link to={`/companies/${companyId}?tab=tasks`} className="hover:underline underline-offset-2">
+                    <Card
+                      key={g.key}
+                      aria-labelledby={headingId}
+                      title={
+                        <span id={headingId}>
+                          <Link to={`/companies/${companyId}?tab=tasks`} className="hit-target hover:underline underline-offset-2">
                             {g.name}
                           </Link>
-                        </h2>
-                        <span className={cn("text-xs tabular-nums", g.overdue > 0 ? "text-destructive-dark font-medium" : "text-muted-foreground")}>
+                        </span>
+                      }
+                    >
+                      <div>
+                        <Badge variant={g.overdue > 0 ? "warning" : "neutral"}>
                           {g.pending} pendiente{g.pending === 1 ? "" : "s"}
                           {g.overdue > 0 && `, ${g.overdue} vencida${g.overdue === 1 ? "" : "s"}`}
-                        </span>
+                        </Badge>
                       </div>
-                      <ul className="divide-y divide-border border-t border-border overflow-x-auto">
+                      <CardRows className="overflow-x-auto">
                         {g.tasks.map((task) => {
                           const done = isDone(task);
                           const due = done ? null : dueLabel(task.due_date, task.is_overdue);
@@ -206,56 +213,46 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                             done && task.evidence_not_shared ? EVIDENCE_NOT_SHARED_MESSAGE : null,
                           ].filter(Boolean).join(" · ");
                           return (
-                            <li key={task.startup_task_id} className="flex items-center gap-3 px-4 py-3">
-                              <button type="button" onClick={() => navigate(taskHref(task))} className="flex-1 min-w-0 text-left min-h-11">
-                                <span className={cn("block text-sm font-medium break-words", done ? "text-muted-foreground line-through" : "text-foreground")}>
+                            <CardRow key={task.startup_task_id} className="flex-wrap">
+                              <button type="button" onClick={() => navigate(taskHref(task))} className="hit-target flex-1 min-w-0 text-left rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                                <span className={cn("block text-base font-medium break-words", done ? "text-text-muted line-through" : "text-text")}>
                                   {task.title}
                                 </span>
-                                {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
+                                {sub && <span className="block text-xs text-text-secondary">{sub}</span>}
                               </button>
-                              <span className="text-xs text-muted-foreground shrink-0">{CRITICALITY_LABELS[task.criticality]}</span>
+                              <Badge variant="neutral" className="shrink-0">{CRITICALITY_LABELS[task.criticality]}</Badge>
                               {due && (
-                                <span className={cn("text-xs font-medium shrink-0 tabular-nums", task.is_overdue ? "text-destructive-dark" : "text-muted-foreground")}>
+                                <Badge variant={task.is_overdue ? "warning" : "neutral"} className="shrink-0 tabular-nums">
                                   {due}
-                                </span>
+                                </Badge>
                               )}
                               {done && (
                                 <Button
-                                  variant="outline"
                                   size="sm"
                                   className="shrink-0"
                                   disabled={reopening}
                                   aria-label={`Reabrir ${task.title}`}
+                                  icon={<RotateCcw aria-hidden="true" />}
                                   onClick={async () => {
                                     // Se refresca siempre: si el servidor dice 409 (ya no estaba cumplida), la lista queda al día.
                                     await reopenTask(task.company_id, task.startup_task_id);
                                     refresh();
                                   }}
                                 >
-                                  <RotateCcw size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" /> Reabrir
+                                  Reabrir
                                 </Button>
                               )}
                               {task.requested_by_user_id && (
-                                <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={`Editar ${task.title}`} onClick={() => setEditing(task)}>
-                                  <Pencil size={13} strokeWidth={1.5} />
-                                </Button>
+                                <IconButton variant="ghost" size="sm" label={`Editar ${task.title}`} icon={<Pencil aria-hidden="true" />} onClick={() => setEditing(task)} />
                               )}
                               {task.requested_by_user_id && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive-dark"
-                                  aria-label={`Cancelar tarea ${task.title}`}
-                                  onClick={() => setCanceling(task)}
-                                >
-                                  <Trash2 size={13} strokeWidth={1.5} />
-                                </Button>
+                                <IconButton variant="danger" size="sm" label={`Cancelar tarea ${task.title}`} icon={<Trash2 aria-hidden="true" />} onClick={() => setCanceling(task)} />
                               )}
-                            </li>
+                            </CardRow>
                           );
                         })}
-                      </ul>
-                    </section>
+                      </CardRows>
+                    </Card>
                   );
                 })}
               </div>
@@ -303,7 +300,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
         description={
           <>
             Se cancela <strong>{canceling?.title}</strong> para {canceling?.company_name ?? "esa startup"} y deja de verse para las
-            dos partes. Si le pediste la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
+            dos partes. Si le has pedido la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
           </>
         }
         confirmLabel="Cancelar tarea"

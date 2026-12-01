@@ -42,7 +42,7 @@ describe("Onboarding: enlaces retirados (?role= e ?invite=)", () => {
       expect(screen.getByText(/no es válido o ya venció/)).toBeInTheDocument();
       expect(screen.getByText("Pídele a quien te invitó que te comparta uno nuevo.")).toBeInTheDocument();
       expect(screen.queryByText("alta del dueño")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Recibir enlace" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Enviar enlace" })).toBeNull();
       expect(screen.queryByText(/Te unís como/)).toBeNull();
       await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/onboarding"));
       expect(fetchMock).not.toHaveBeenCalled();
@@ -55,9 +55,9 @@ describe("Onboarding: enlaces retirados (?role= e ?invite=)", () => {
     expect(screen.getByText(/no es válido o ya venció/)).toBeInTheDocument();
   });
 
-  it("ofrece una salida: Ir al inicio", () => {
+  it("ofrece una salida a la pantalla de ingreso", () => {
     renderAt("/onboarding?role=user");
-    expect(screen.getByRole("button", { name: "Ir al inicio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ir a Ingresar" })).toBeInTheDocument();
   });
 });
 
@@ -84,9 +84,9 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
   it("sin sesión pide el email y manda solo email y join_code (nunca role ni invite_token)", async () => {
     fetchMock.mockImplementation(async (url: string) => (String(url).includes("get-session") ? new Response("{}", { status: 401 }) : new Response("{}", { status: 200 })));
     renderAt("/onboarding?code=abc123");
-    expect(await screen.findByText("Te estás uniendo a una organización existente")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Únete a tu equipo" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Tu correo"), { target: { value: "a@b.co" } });
-    fireEvent.click(screen.getByRole("button", { name: "Recibir enlace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
     expect(await screen.findByText("Revisa tu correo")).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([url]) => String(url).includes("accept-invite"));
     expect(JSON.parse(post![1].body)).toEqual({ email: "a@b.co", join_code: "ABC123" });
@@ -112,7 +112,7 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
 
 describe("Onboarding: Turnstile del canje con código solo cuando el servidor lo exige (D117)", () => {
   const acceptBodies = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("accept-invite")).map(([, i]) => JSON.parse(i.body));
-  const btn = () => screen.getByRole("button", { name: "Recibir enlace" });
+  const btn = () => screen.getByRole("button", { name: "Enviar enlace" });
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const CONFIG_ON = { login_required: false, accept_invite_required: true, site_key: "0x4site" };
   /** get-session 401, GET público de configuración y POST de accept-invite. */
@@ -190,25 +190,25 @@ const stubObserver = () =>
     disconnect() {}
   });
 
-describe("Onboarding con código: aceptación obligatoria (D122)", () => {
-  it("exige los términos y ante missing_required no dice 'Revisa tu correo'", async () => {
+describe("Onboarding con código: sin casillas antes de comprobar el correo (D128)", () => {
+  it("con aceptación obligatoria solo informa y enlaza: envía sin casillas ni aceptación", async () => {
     stubObserver();
+    const sent: Record<string, unknown>[] = [];
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       const u = String(url);
       if (u.includes("get-session")) return new Response("{}", { status: 401 });
       if (u.endsWith("/legal")) return new Response(JSON.stringify(LEGAL_ON));
-      if (u.includes("accept-invite") && init?.method === "POST") return new Response(JSON.stringify({ code: "missing_required", missing: ["terms"] }), { status: 400 });
+      if (u.includes("accept-invite") && init?.method === "POST") sent.push(JSON.parse(String(init.body)));
       return new Response("{}");
     });
     renderAt("/onboarding?code=abc123");
     fireEvent.change(await screen.findByLabelText("Tu correo"), { target: { value: "a@b.co" } });
-    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
-    expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
-    const btn = screen.getByRole("button", { name: "Recibir enlace" });
-    expect(btn).toBeDisabled();
-    fireEvent.click(terms);
+    expect(await screen.findByTestId("form-legal")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const btn = screen.getByRole("button", { name: "Enviar enlace" });
+    expect(btn).toBeEnabled();
     fireEvent.click(btn);
-    expect(await screen.findByText("Marca esta casilla para continuar.")).toBeInTheDocument();
-    expect(screen.queryByText("Revisa tu correo")).toBeNull();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).not.toHaveProperty("legal");
   });
 });

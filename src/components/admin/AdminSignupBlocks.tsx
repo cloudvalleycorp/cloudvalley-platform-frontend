@@ -2,10 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Building2, Pencil, UserX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, SelectField, Switch } from "@/components/ds";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
@@ -50,10 +48,10 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 
 function Stat({ label, value, hint, testId }: { label: string; value: string; hint?: string; testId?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-3" data-testid={testId}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-lg font-medium text-foreground tabular-nums mt-1">{value}</dd>
-      {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
+    <div className="rounded-card border border-border bg-surface-card p-4" data-testid={testId}>
+      <dt className="text-xs text-text-secondary">{label}</dt>
+      <dd className="text-lg font-medium text-text tabular-nums mt-1">{value}</dd>
+      {hint && <p className="text-xs text-text-secondary mt-1">{hint}</p>}
     </div>
   );
 }
@@ -122,18 +120,18 @@ function KindSettings({ kind, data, turnstileVerified }: { kind: SignupKind; dat
   };
 
   return (
-    <div className="rounded-lg border border-border p-3 space-y-2" data-testid={`signup-${kind}`}>
+    <div className="rounded-btn border border-border p-3 space-y-2" data-testid={`signup-${kind}`}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <h3 className="text-sm font-medium text-foreground">{KIND_LABEL[kind]}</h3>
-        <Button size="sm" variant="outline" onClick={startEdit} aria-label={`Editar el registro de ${KIND_LABEL[kind].toLowerCase()}`}>
+        <h3 className="text-base font-medium text-text">{KIND_LABEL[kind]}</h3>
+        <Button size="sm" variant="secondary" onClick={startEdit} aria-label={`Editar el registro de ${KIND_LABEL[kind].toLowerCase()}`}>
           <Pencil size={14} aria-hidden="true" /> Editar
         </Button>
       </div>
-      <p className="text-sm text-foreground">
+      <p className="text-base text-text">
         Registro {data.open ? "abierto" : "cerrado"}. Tope diario: {data.daily_cap}
-        {!data.configured && " (valor por defecto del servidor: todavía no cargaste uno)"}. Hoy: {data.registered_today}.
+        {!data.configured && " (valor por defecto del servidor: todavía no has cargado uno)"}. Hoy: {data.registered_today}.
       </p>
-      {!data.open && !turnstileVerified && <p className="text-xs text-muted-foreground">Para abrirlo, primero verifica Turnstile.</p>}
+      {!data.open && !turnstileVerified && <p className="text-xs text-text-secondary">Para abrirlo, primero verifica Turnstile.</p>}
       {editing && (
         <ReasonDialog
           idPrefix={`signup-${kind}`}
@@ -152,23 +150,16 @@ function KindSettings({ kind, data, turnstileVerified }: { kind: SignupKind; dat
             return null;
           }}
         >
-          <FormField label="Estado" htmlFor={`signup-${kind}-state`}>
-            <select
-              id={`signup-${kind}-state`}
-              value={open}
-              onChange={(e) => setOpen(e.target.value as "open" | "closed")}
-              className="block w-full h-11 rounded-md border border-border bg-background px-3 text-sm"
-            >
-              <option value="closed">Cerrado</option>
-              <option value="open">Abierto</option>
-            </select>
-          </FormField>
+          <SelectField id={`signup-${kind}-state`} label="Estado" value={open} onChange={(e) => setOpen(e.target.value as "open" | "closed")}>
+            <option value="closed">Cerrado</option>
+            <option value="open">Abierto</option>
+          </SelectField>
           <FormField
             label="Tope diario"
             htmlFor={`signup-${kind}-cap`}
             helpText={`${DAILY_CAP_HELP[kind]} Sugerido: ${SUGGESTED_DAILY_CAP[kind]}. Entre ${DAILY_CAP_RANGE[0]} y ${DAILY_CAP_RANGE[1].toLocaleString("es-AR")}.`}
           >
-            <Input id={`signup-${kind}-cap`} type="number" inputMode="numeric" min={DAILY_CAP_RANGE[0]} max={DAILY_CAP_RANGE[1]} step={1} value={cap} onChange={(e) => setCap(e.target.value)} className="h-11" />
+            <Input id={`signup-${kind}-cap`} type="number" inputMode="numeric" min={DAILY_CAP_RANGE[0]} max={DAILY_CAP_RANGE[1]} step={1} value={cap} onChange={(e) => setCap(e.target.value)} />
           </FormField>
         </ReasonDialog>
       )}
@@ -217,10 +208,10 @@ export function TurnstileCard() {
       action={
         ts && (
           <>
-            <Button size="sm" variant="outline" onClick={() => { setSiteKey(ts.site_key ?? ""); setEditingKey(true); }} aria-label="Cambiar la clave del sitio de Turnstile">
+            <Button size="sm" variant="secondary" onClick={() => { setSiteKey(ts.site_key ?? ""); setEditingKey(true); }} aria-label="Cambiar la clave del sitio de Turnstile">
               <Pencil size={14} aria-hidden="true" /> {ts.site_key ? "Cambiar clave" : "Cargar clave"}
             </Button>
-            <Button size="sm" disabled={!ts.site_key} onClick={() => { setToken(null); setVerifying(true); }}>
+            <Button variant="secondary" size="sm" disabled={!ts.site_key} onClick={() => { setToken(null); setVerifying(true); }}>
               Verificar ahora
             </Button>
           </>
@@ -232,19 +223,19 @@ export function TurnstileCard() {
       ) : q.isError || !ts ? (
         <LoadError what="los ajustes de Turnstile" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : (
-        <dl className="text-sm space-y-1" data-testid="turnstile-values">
+        <dl className="text-base space-y-1" data-testid="turnstile-values">
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">Clave del sitio:</dt>
-            <dd className="text-foreground break-all">{ts.site_key ?? "sin cargar"}</dd>
+            <dt className="text-text-secondary">Clave del sitio:</dt>
+            <dd className="text-text break-all">{ts.site_key ?? "sin cargar"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">Estado:</dt>
-            <dd className="text-foreground">{ts.verified ? `Verificada el ${fmtDate(ts.verified_at)}` : "Sin verificar con la clave vigente"}</dd>
+            <dt className="text-text-secondary">Estado:</dt>
+            <dd className="text-text">{ts.verified ? `Verificada el ${fmtDate(ts.verified_at)}` : "Sin verificar con la clave vigente"}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">Secreto del servidor:</dt>
-            <dd className="text-foreground">
-              <code>{TURNSTILE_SECRET_NAME}</code> en Secret Manager (nombre por defecto). Se carga allí, nunca en esta pantalla.
+            <dt className="text-text-secondary">Secreto del servidor:</dt>
+            <dd className="text-text">
+              <span className="font-medium text-text">{TURNSTILE_SECRET_NAME}</span> en Secret Manager (nombre por defecto). Se carga allí, nunca en esta pantalla.
             </dd>
           </div>
         </dl>
@@ -257,17 +248,15 @@ export function TurnstileCard() {
             // Encender exige verificación vigente; apagar siempre se permite (salida de emergencia si Cloudflare falla).
             const blocked = !on && !ts.verified;
             return (
-              <div key={flag} className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <Label htmlFor={`ts-flag-${flag}`} className="text-sm font-medium text-foreground">
-                    {TURNSTILE_FLAG_LABEL[flag]}
-                  </Label>
-                  <p id={`ts-flag-${flag}-help`} className="text-xs text-muted-foreground mt-1">
-                    {on ? "Encendida." : "Apagada."} {blocked ? TURNSTILE_FLAG_NEEDS_VERIFICATION : ""}
-                  </p>
-                </div>
-                <Switch id={`ts-flag-${flag}`} checked={on} disabled={blocked} aria-describedby={`ts-flag-${flag}-help`} onCheckedChange={() => setFlagChange({ flag, next: !on })} />
-              </div>
+              <Switch
+                key={flag}
+                id={`ts-flag-${flag}`}
+                label={TURNSTILE_FLAG_LABEL[flag]}
+                hint={`${on ? "Encendida." : "Apagada."} ${blocked ? TURNSTILE_FLAG_NEEDS_VERIFICATION : ""}`}
+                checked={on}
+                disabled={blocked}
+                onCheckedChange={() => setFlagChange({ flag, next: !on })}
+              />
             );
           })}
         </div>
@@ -313,7 +302,7 @@ export function TurnstileCard() {
           }}
         >
           <FormField label="Clave del sitio" htmlFor="turnstile-site-key">
-            <Input id="turnstile-site-key" value={siteKey} onChange={(e) => setSiteKey(e.target.value)} autoComplete="off" spellCheck={false} className="h-11" />
+            <Input id="turnstile-site-key" value={siteKey} onChange={(e) => setSiteKey(e.target.value)} autoComplete="off" spellCheck={false} />
           </FormField>
         </ReasonDialog>
       )}
@@ -363,16 +352,16 @@ export function NewFundsWithoutPlanCard() {
       ) : q.isError || !q.data ? (
         <LoadError what="los fondos nuevos" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : pending.length === 0 ? (
-        <EmptyState icon={Building2} title="No hay fondos nuevos esperando plan." bordered={false} className="p-6" />
+        <EmptyState icon={Building2} title="No hay fondos nuevos esperando plan." description="Aquí verás los fondos que se registren por su cuenta, para cargarles el plan. Aparecerán cuando llegue un registro." bordered={false} className="p-6" />
       ) : (
         <div className="overflow-x-auto">
           {funds.isError && (
             <LoadError what="el plan de los fondos nuevos" status={errorStatus(funds.error)} onRetry={() => void funds.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
           )}
-          <table className="w-full text-sm">
+          <table className="w-full text-base">
             <caption className="sr-only">Fondos nuevos sin plan</caption>
             <thead>
-              <tr className="text-left text-xs text-muted-foreground">
+              <tr className="text-left text-xs text-text-secondary">
                 <th scope="col" className="py-2 pr-4 font-normal">Fondo</th>
                 <th scope="col" className="py-2 pr-4 font-normal">Origen</th>
                 <th scope="col" className="py-2 pr-4 font-normal">Creado</th>
@@ -382,13 +371,13 @@ export function NewFundsWithoutPlanCard() {
             <tbody>
               {pending.map((f) => (
                 <tr key={f.fund_id} className="border-t border-border align-top">
-                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground">{f.name ?? "Sin nombre"}</th>
-                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[f.signup_origin ?? ""] ?? f.signup_origin ?? "Sin dato"}</td>
-                  <td className="py-2.5 pr-4 text-foreground">{fmtDate(f.created_at)}</td>
-                  <td className="py-2.5 text-right">
+                  <th scope="row" className="py-2 pr-4 text-left font-medium text-text">{f.name ?? "Sin nombre"}</th>
+                  <td className="py-2 pr-4 text-text">{ORIGIN_LABEL[f.signup_origin ?? ""] ?? f.signup_origin ?? "Sin dato"}</td>
+                  <td className="py-2 pr-4 text-text">{fmtDate(f.created_at)}</td>
+                  <td className="py-2 text-right">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       disabled={!funds.data}
                       onClick={() => setLoading(funds.data?.items.find((x) => x.fund_id === f.fund_id) ?? { fund_id: f.fund_id, name: f.name ?? "", is_active: true, fund_plan: null, missing_plan: true })}
                       aria-label={`Cargar el plan de ${f.name ?? "este fondo"}`}
@@ -434,13 +423,13 @@ export function NewStartupsCard() {
       ) : q.isError || !q.data ? (
         <LoadError what="las startups nuevas" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : items.length === 0 ? (
-        <EmptyState icon={Building2} title="Todavía no hay startups nuevas." bordered={false} className="p-6" />
+        <EmptyState icon={Building2} title="Todavía no hay startups nuevas." description="Aquí verás las altas por registro, enlace o invitación, para seguir quién entra. Aparecerán cuando llegue la primera." bordered={false} className="p-6" />
       ) : (
         <ul className="divide-y divide-border" aria-label="Startups nuevas">
           {items.map((c) => (
-            <li key={c.company_id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm">
-              <span className="font-medium text-foreground truncate">{c.name ?? "Sin nombre"}</span>
-              <span className="text-xs text-muted-foreground">{ORIGIN_LABEL[c.signup_origin ?? ""] ?? c.signup_origin ?? "Sin dato"} · {fmtDate(c.created_at)}</span>
+            <li key={c.company_id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-base">
+              <span className="font-medium text-text truncate">{c.name ?? "Sin nombre"}</span>
+              <span className="text-xs text-text-secondary">{ORIGIN_LABEL[c.signup_origin ?? ""] ?? c.signup_origin ?? "Sin dato"} · {fmtDate(c.created_at)}</span>
             </li>
           ))}
         </ul>
@@ -459,13 +448,13 @@ export function PeopleWithoutOrganizationCard() {
       ) : q.isError || !q.data ? (
         <LoadError what="las personas sin organización" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : items.length === 0 ? (
-        <EmptyState icon={UserX} title="No hay personas esperando crear su organización." bordered={false} className="p-6" />
+        <EmptyState icon={UserX} title="No hay personas esperando crear su organización." description="Aquí verás quién verificó su correo y no terminó el alta, para ayudarle a completarla. Aparecerán cuando ocurra." bordered={false} className="p-6" />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-base">
             <caption className="sr-only">Personas sin organización</caption>
             <thead>
-              <tr className="text-left text-xs text-muted-foreground">
+              <tr className="text-left text-xs text-text-secondary">
                 <th scope="col" className="py-2 pr-4 font-normal">Correo</th>
                 <th scope="col" className="py-2 pr-4 font-normal">Tipo</th>
                 <th scope="col" className="py-2 pr-4 font-normal">Origen</th>
@@ -475,10 +464,10 @@ export function PeopleWithoutOrganizationCard() {
             <tbody>
               {items.map((p, i) => (
                 <tr key={`${p.email}-${i}`} className="border-t border-border">
-                  <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground break-all">{p.email ?? "Sin dato"}</th>
-                  <td className="py-2.5 pr-4 text-foreground">{p.kind === "fund" ? "Fondo" : p.kind === "startup" ? "Startup" : "Sin dato"}</td>
-                  <td className="py-2.5 pr-4 text-foreground">{ORIGIN_LABEL[p.via ?? ""] ?? p.via ?? "Sin dato"}</td>
-                  <td className="py-2.5 text-foreground">{fmtDate(p.created_at)}</td>
+                  <th scope="row" className="py-2 pr-4 text-left font-medium text-text break-all">{p.email ?? "Sin dato"}</th>
+                  <td className="py-2 pr-4 text-text">{p.kind === "fund" ? "Fondo" : p.kind === "startup" ? "Startup" : "Sin dato"}</td>
+                  <td className="py-2 pr-4 text-text">{ORIGIN_LABEL[p.via ?? ""] ?? p.via ?? "Sin dato"}</td>
+                  <td className="py-2 text-text">{fmtDate(p.created_at)}</td>
                 </tr>
               ))}
             </tbody>

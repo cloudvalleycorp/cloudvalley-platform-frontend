@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import type { ConfirmWorkbookResponse } from "@/lib/workbookAnalysis";
 import { formatNumber, periodLabel } from "@/lib/workbookDecisions";
@@ -20,9 +20,9 @@ const fmt = formatNumber;
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: "warn" }) {
   return (
-    <div className={cn("rounded-lg border bg-card p-4", tone === "warn" && value > 0 ? "border-warning bg-warning/10" : "border-border")}>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-medium tabular-nums">{value.toLocaleString("es-AR")}</p>
+    <div className={cn("rounded-card border bg-surface-card p-4", tone === "warn" && value > 0 ? "border-warning-border bg-warning-subtle" : "border-border")}>
+      <p className="text-base text-text-secondary">{label}</p>
+      <p className="mt-1 text-lg font-medium tabular-nums">{value.toLocaleString("es-AR")}</p>
     </div>
   );
 }
@@ -70,22 +70,22 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
       <div>
         <h3 ref={headingRef} tabIndex={-1} className="text-lg font-medium outline-none">Esto se va a guardar</h3>
-        <p className="text-sm text-muted-foreground">Todavía no guardamos nada. Si está bien, guarda la planilla.</p>
+        <p className="text-base text-text-secondary">Todavía no guardamos nada. Si está bien, guarda la planilla.</p>
       </div>
       {partials.length > 0 && (
-        <section role="alert" className="overflow-hidden rounded-lg border border-warning bg-card">
-          <div className="space-y-1 bg-warning/10 p-4">
-            <h3 className="text-base font-medium">
+        <section role="alert" className="overflow-hidden rounded-card border border-warning-border bg-surface-card">
+          <div className="space-y-1 bg-warning-subtle p-4">
+            <h3 className="text-md font-medium">
               {partials.length === 1 ? "Un mes incompleto reemplazaría un valor ya cargado" : `${partials.length} meses incompletos reemplazarían valores ya cargados`}
             </h3>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-base text-text-secondary">
               Estos meses tienen menos datos que los demás o todavía no terminaron. Elige si conservas lo que ya tenías o si los reemplazas.
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-base">
               <thead>
-                <tr className="text-left text-muted-foreground">
+                <tr className="text-left text-text-secondary">
                   <th scope="col" className="px-4 py-2 font-medium">Métrica y mes</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Ya cargado</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Planilla</th>
@@ -104,10 +104,10 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
           </div>
           {onResolvePartial && (
             <div className="flex flex-wrap gap-2 border-t border-border p-4">
-              <Button type="button" onClick={() => onResolvePartial("keep")} disabled={busy} className="min-h-11">
+              <Button variant="secondary" type="button" onClick={() => onResolvePartial("keep")} disabled={busy}>
                 Conservar lo que ya tenía
               </Button>
-              <Button type="button" variant="outline" onClick={() => onResolvePartial("replace")} disabled={busy} className="min-h-11">
+              <Button type="button" variant="secondary" onClick={() => onResolvePartial("replace")} disabled={busy}>
                 Reemplazar con la planilla
               </Button>
             </div>
@@ -125,13 +125,13 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
 
       {datasets.length > 0 && (
-        <section className="rounded-lg border border-border bg-card p-4">
-          <h3 className="text-base font-medium">Listados que se guardan</h3>
-          <ul className="mt-2 space-y-1 text-sm">
+        <section className="rounded-card border border-border bg-surface-card p-4">
+          <h3 className="text-md font-medium">Listados que se guardan</h3>
+          <ul className="mt-2 space-y-1 text-base">
             {datasets.map((d) => (
               <li key={d.finding_id} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">{d.sheet} ({d.range})</span>
-                <span className="text-muted-foreground tabular-nums">{(d.rows ?? 0).toLocaleString("es-AR")} filas</span>
+                <span className="text-text-secondary tabular-nums">{(d.rows ?? 0).toLocaleString("es-AR")} filas</span>
               </li>
             ))}
           </ul>
@@ -139,15 +139,15 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
 
       {overwrittenTotal > 0 && (
-        <section className="overflow-hidden rounded-lg border border-warning bg-card">
-          <div className="bg-warning/10 p-4">
-            <h3 className="text-base font-medium">Valores que se van a reemplazar</h3>
-            <p className="text-sm text-muted-foreground">Ya tenías estos datos cargados. Si sigues, quedan los de la planilla.</p>
+        <section className="overflow-hidden rounded-card border border-warning-border bg-surface-card">
+          <div className="bg-warning-subtle p-4">
+            <h3 className="text-md font-medium">Valores que se van a reemplazar</h3>
+            <p className="text-base text-text-secondary">Ya tenías estos datos cargados. Si sigues, quedan los de la planilla.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-base">
               <thead>
-                <tr className="text-left text-muted-foreground">
+                <tr className="text-left text-text-secondary">
                   <th scope="col" className="px-4 py-2 font-medium">Métrica y mes</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Antes</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Ahora</th>
@@ -158,16 +158,16 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
                 {overwritten.map((o, i) => (
                   <tr key={`${o.metric_id}-${o.period}-${i}`} className="border-t border-border">
                     <td className="break-words px-4 py-2">{nameOf(o.metric_id)}, {periodLabel(o.period)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{fmt(o.previous)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-text-secondary">{fmt(o.previous)}</td>
                     <td className="px-3 py-2 text-right font-medium tabular-nums">{fmt(o.new)}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{o.cell ?? ""}</td>
+                    <td className="px-4 py-2 text-text-secondary">{o.cell ?? ""}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           {overwrittenTotal > overwritten.length && (
-            <p className="border-t border-border p-3 text-sm text-muted-foreground">
+            <p className="border-t border-border p-3 text-base text-text-secondary">
               Mostramos {overwritten.length} de {overwrittenTotal.toLocaleString("es-AR")} valores que cambian.
             </p>
           )}
@@ -175,22 +175,22 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
 
       {skippedTotal > 0 && (
-        <section className="rounded-lg border border-border bg-card p-4">
-          <h3 className="text-base font-medium">No se cargan</h3>
-          <ul className="mt-2 space-y-1.5 text-sm">
+        <section className="rounded-card border border-border bg-surface-card p-4">
+          <h3 className="text-md font-medium">No se cargan</h3>
+          <ul className="mt-2 space-y-2 text-base">
             {skipped.map((s, i) => (
-              <li key={`${s.finding_id}-${s.label}-${i}`} className="flex justify-between gap-3 border-t border-border pt-1.5 first:border-t-0 first:pt-0">
+              <li key={`${s.finding_id}-${s.label}-${i}`} className="flex justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0">
                 <span className="min-w-0 break-words">{s.label ?? "Dato"}{s.period ? `, ${periodLabel(s.period)}` : ""}</span>
-                <span className="shrink-0 text-right text-muted-foreground">{skipReason(s.reason)}</span>
+                <span className="shrink-0 text-right text-text-secondary">{skipReason(s.reason)}</span>
               </li>
             ))}
           </ul>
-          {skippedTotal > skipped.length && <p className="mt-2 text-sm text-muted-foreground">Y {skippedTotal - skipped.length} más.</p>}
+          {skippedTotal > skipped.length && <p className="mt-2 text-base text-text-secondary">Y {skippedTotal - skipped.length} más.</p>}
         </section>
       )}
 
       {(result.notes ?? []).length > 0 && (
-        <section className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+        <section className="rounded-card border border-border bg-surface-card p-4 text-base text-text-secondary">
           {(result.notes ?? []).map((n) => (
             <p key={n}>{n}</p>
           ))}
@@ -198,20 +198,20 @@ export function SummaryStep({ result, nameOf, busy, onBack, onSave, onResolvePar
       )}
 
       {nothingToSave && (
-        <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
+        <p role="status" className="rounded-card border border-warning-border bg-warning-subtle p-4 text-base">
           Con estas decisiones no se guarda nada. Vuelve a revisar y asigna una métrica o elige un cálculo.
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {onBack ? (
-          <Button type="button" variant="outline" onClick={onBack} disabled={busy} className="min-h-11">
+          <Button type="button" variant="secondary" onClick={onBack} disabled={busy}>
             Volver a revisar
           </Button>
         ) : (
           <span />
         )}
-        <Button type="button" onClick={onSave} disabled={busy || nothingToSave || partials.length > 0} className="h-auto min-h-11 whitespace-normal py-2">
+        <Button variant="primary" type="button" onClick={onSave} disabled={busy || nothingToSave || partials.length > 0} className="h-auto whitespace-normal py-2">
           {busy ? "Guardando…" : overwrittenTotal > 0 ? `Guardar y reemplazar ${overwrittenTotal.toLocaleString("es-AR")} ${overwrittenTotal === 1 ? "valor" : "valores"}` : "Guardar planilla"}
         </Button>
       </div>

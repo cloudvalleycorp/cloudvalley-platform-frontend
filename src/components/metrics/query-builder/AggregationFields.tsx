@@ -36,7 +36,7 @@ export function AggregationFields({ value, onChange, rawFields }: Props) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <Label className="text-xs shrink-0 w-16">Función</Label>
+        <Label className="text-xs shrink-0 w-field-xs">Función</Label>
         <Select value={value.aggregation} onValueChange={(v) => setAggregation(v as AggregationFn)}>
           <SelectTrigger className="h-8 text-xs flex-1">
             <SelectValue />
@@ -53,13 +53,13 @@ export function AggregationFields({ value, onChange, rawFields }: Props) {
 
       {(value.aggregation === "sum" || value.aggregation === "average") && (
         <div className="flex items-center gap-2">
-          <Label className="text-xs shrink-0 w-16">Campo</Label>
+          <Label className="text-xs shrink-0 w-field-xs">Campo</Label>
           <RawFieldPicker value={value.field_key} onChange={(k) => onChange({ ...value, field_key: k })} rawFields={numericFields} />
         </div>
       )}
       {value.aggregation === "count_distinct" && (
         <div className="flex items-center gap-2">
-          <Label className="text-xs shrink-0 w-16">Campo</Label>
+          <Label className="text-xs shrink-0 w-field-xs">Campo</Label>
           <RawFieldPicker value={value.distinct_field_key} onChange={(k) => onChange({ ...value, distinct_field_key: k })} rawFields={rawFields} />
         </div>
       )}

@@ -10,7 +10,7 @@ export function StartupDescriptionSection({ companyId }: { companyId: string }) 
   const query = useCounterpartProfile(companyId);
   return (
     <section aria-labelledby="startup-description-title" aria-busy={query.isLoading}>
-      <h2 id="startup-description-title" className="text-sm font-medium text-foreground mb-3">Descripción</h2>
+      <h2 id="startup-description-title" className="text-base font-medium text-text mb-3">Descripción</h2>
       {query.isLoading ? (
         <LoadingCard lines={3} />
       ) : query.isError ? (

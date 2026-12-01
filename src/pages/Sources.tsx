@@ -3,7 +3,7 @@ import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { FileSpreadsheet, ChevronDown } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
@@ -45,6 +45,7 @@ const needsAttention = (t: SyncTarget, state: TargetState) => ATTENTION.includes
 export default function Sources() {
   const { user, loading, role, company_id, is_owner } = useAuth();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const range = useMemo(() => {
     const now = new Date();
     return periodRange({ month: now.getMonth() + 1, year: now.getFullYear() }, 1);
@@ -273,7 +274,7 @@ export default function Sources() {
       return;
     }
     if (outcome.result.status === "needs_review") {
-      setReviewNote("Todavía hay cambios para revisar. Corregilos en Google y prueba de nuevo, o vuelve a analizar la planilla.");
+      setReviewNote("Todavía hay cambios para revisar. Corrígelos en Google y prueba de nuevo, o vuelve a analizar la planilla.");
       return;
     }
     setParam("revisar", null);
@@ -300,7 +301,7 @@ export default function Sources() {
   if (flow) {
     return (
       <AppLayout>
-        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-8">
+        <div className="page-container">
           <BackLink to="/metrics" label="Volver a Métricas" className="mb-6" />
           <PageHeader size="compact" title="Fuentes" subtitle="Tus planillas, lo último que se cargó de cada una y cómo mantenerlas al día." />
           <WorkbookConnectFlow
@@ -322,10 +323,13 @@ export default function Sources() {
 
   const listingMenu = (conns: SheetConnection[]) => <ListingMenu connections={conns} onResolve={setResolveConn} onDuplicates={setDupConn} />;
   const nothing = targets.length === 0 && excel.length === 0 && legacy.length === 0;
+  // Vacío solo cuando la carga terminó bien: un fallo se avisa aparte y no se presenta como "no hay nada".
+  const ownerEmpty = !!is_owner && !s.loading && nothing && !s.ownerDataFailed && !s.importsFailed;
+  const memberEmpty = !is_owner && !s.loading && loadsForMember.length === 0 && !s.importsFailed;
 
   return (
     <AppLayout>
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-8">
+      <div className="page-container space-y-8">
         <div>
           <BackLink to="/metrics" label="Volver a Métricas" className="mb-6" />
           <PageHeader
@@ -334,26 +338,26 @@ export default function Sources() {
             subtitle="Tus planillas, lo último que se cargó de cada una y cómo mantenerlas al día."
             className="mb-0"
             action={
-              is_owner && s.sourceEnabled ? (
+              is_owner && s.sourceEnabled && !ownerEmpty ? (
                 <>
                   {(regionConns.length > 0 || legacy.length > 0) && (
-                    <Button type="button" variant="outline" onClick={() => setAliasesOpen(true)} className="min-h-11">Clientes y proveedores</Button>
+                    <Button type="button" variant="secondary" onClick={() => setAliasesOpen(true)}>Clientes y proveedores</Button>
                   )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button type="button" className="min-h-11">
+                      <Button variant="primary" type="button">
                         Agregar planilla
-                        <ChevronDown size={14} className="ml-2" aria-hidden="true" />
+                        <ChevronDown size={14} aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-80">
-                      <DropdownMenuItem onSelect={addGoogle} className="min-h-11 flex-col items-start gap-0.5">
+                    <DropdownMenuContent align="end" className="w-surface-sm">
+                      <DropdownMenuItem onSelect={addGoogle} className="min-h-btn-lg flex-col items-start gap-1">
                         <span className="font-medium">Desde Google Sheets</span>
-                        <span className="text-xs text-muted-foreground">Eliges la planilla y la mantenemos al día cuando quieras.</span>
+                        <span className="text-xs text-text-secondary">Eliges la planilla y la mantenemos al día cuando quieras.</span>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={addExcel} className="min-h-11 flex-col items-start gap-0.5">
+                      <DropdownMenuItem onSelect={addExcel} className="min-h-btn-lg flex-col items-start gap-1">
                         <span className="font-medium">Subir Excel o CSV</span>
-                        <span className="text-xs text-muted-foreground">Subes cada versión nueva cuando la tengas.</span>
+                        <span className="text-xs text-text-secondary">Subes cada versión nueva cuando la tengas.</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -361,8 +365,8 @@ export default function Sources() {
               ) : undefined
             }
           />
-          {!is_owner && (
-            <p className="mt-4 text-sm text-muted-foreground">
+          {!is_owner && !memberEmpty && (
+            <p className="mt-4 text-base text-text-secondary">
               Solo el dueño de la startup puede agregar y actualizar planillas. Aquí puedes ver lo que se cargó y cuándo.
             </p>
           )}
@@ -373,21 +377,29 @@ export default function Sources() {
         ) : (
           <>
             {is_owner && s.ownerDataFailed && (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive-dark">
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-danger-border bg-danger-subtle p-4 text-base text-danger">
                 <p>No pudimos cargar tus planillas. Revisa tu conexión y prueba de nuevo.</p>
-                <Button type="button" variant="outline" onClick={() => void s.refresh()} className="min-h-11">Probar de nuevo</Button>
+                <Button type="button" variant="secondary" onClick={() => void s.refresh()}>Probar de nuevo</Button>
               </div>
             )}
-            {is_owner && !s.sourceEnabled && <PremiumLockedNotice />}
-            {s.degradedWarning && <p role="status" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">{s.degradedWarning}</p>}
+            {is_owner && !s.sourceEnabled && (
+              <div className="space-y-3">
+                <PremiumLockedNotice />
+                {ownerEmpty && (
+                  <Button variant="primary" onClick={() => navigate("/metrics?tab=explorer")}>
+                    Cargar mis números
+                  </Button>
+                )}
+              </div>
+            )}
+            {s.degradedWarning && <p role="status" className="rounded-card border border-warning-border bg-warning-subtle p-4 text-base">{s.degradedWarning}</p>}
 
             {is_owner && attentionCount > 0 && (
-              <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning bg-warning/10 px-4 py-3">
-                <p className="text-sm font-medium">{attentionCount === 1 ? "1 planilla necesita tu atención." : `${attentionCount} planillas necesitan tu atención.`}</p>
+              <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-btn border border-warning-border bg-warning-subtle px-4 py-3">
+                <p className="text-base font-medium">{attentionCount === 1 ? "1 planilla necesita tu atención." : `${attentionCount} planillas necesitan tu atención.`}</p>
                 <Button
                   type="button"
-                  variant="outline"
-                  className="min-h-11"
+                  variant="secondary"
                   aria-label={attentionCount === 1 ? "Ver la planilla que necesita atención" : "Ver la primera planilla que necesita atención"}
                   onClick={() => {
                     const first = targets.find((x) => needsAttention(x.t, x.state));
@@ -401,25 +413,25 @@ export default function Sources() {
               </div>
             )}
 
-            {is_owner && nothing && !s.ownerDataFailed ? (
+            {ownerEmpty && s.sourceEnabled ? (
               <EmptyState
                 icon={FileSpreadsheet}
-                title="Todavía no agregaste planillas"
-                description={
-                  s.sourceEnabled
-                    ? "Sube un Excel o conecta una hoja de Google y armamos tus métricas a partir de tus datos."
-                    : "Todavía no hay planillas. Cuando tu startup tenga el plan premium vas a poder agregarlas desde aquí."
-                }
-                action={s.sourceEnabled ? { label: "Subir Excel o CSV", onClick: addExcel } : undefined}
-                secondaryAction={s.sourceEnabled ? { label: "Conectar Google Sheets", onClick: addGoogle } : undefined}
+                title="Aquí verás tus planillas"
+                description="Con ellas armamos tus métricas a partir de tus datos. Todavía no has agregado ninguna."
+                action={{ label: "Subir Excel o CSV", onClick: addExcel }}
+                secondaryAction={{ label: "Conectar Google Sheets", onClick: addGoogle }}
               />
-            ) : !is_owner && loadsForMember.length === 0 ? (
-              <EmptyState icon={FileSpreadsheet} title="Todavía no hay planillas cargadas" description="Solo el dueño de la startup puede agregarlas." />
+            ) : memberEmpty ? (
+              <EmptyState
+                icon={FileSpreadsheet}
+                title="Aquí verás las planillas cargadas"
+                description="Muestran de dónde salen los números de tu startup. Solo el dueño de la startup puede agregarlas."
+              />
             ) : null}
 
             {is_owner && (targets.length > 0 || excel.length > 0) && (
-              <section aria-labelledby="sheets-title" className="space-y-3.5">
-                <h2 id="sheets-title" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Planillas</h2>
+              <section aria-labelledby="sheets-title" className="space-y-4">
+                <h2 id="sheets-title" className="text-base font-medium text-text-secondary">Planillas</h2>
                 {targets.map(({ t, state }) => (
                   <GoogleTargetCard
                     key={t.target_id}
@@ -459,13 +471,13 @@ export default function Sources() {
 
             {!is_owner && loadsForMember.length > 0 && (
               <section aria-labelledby="loads-title" className="space-y-3">
-                <h2 id="loads-title" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Planillas cargadas</h2>
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                <h2 id="loads-title" className="text-base font-medium text-text-secondary">Planillas cargadas</h2>
+                <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface-card">
                   {loadsForMember.map((l) => (
-                    <li key={l.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="break-words text-sm font-medium">{l.fileName}</p>
-                        <p className="text-xs text-muted-foreground">Última carga: {new Date(l.lastImport.finished_at ?? Date.now()).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })}</p>
+                    <li key={l.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+                      <div className="min-w-0 space-y-1">
+                        <p className="break-words text-base font-medium">{l.fileName}</p>
+                        <p className="text-xs text-text-secondary">Última carga: {new Date(l.lastImport.finished_at ?? Date.now()).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })}</p>
                       </div>
                       <KindLine>Cargada una vez</KindLine>
                     </li>
@@ -475,11 +487,11 @@ export default function Sources() {
             )}
 
             {is_owner && legacy.length > 0 && (
-              <section aria-labelledby="legacy-title" className="space-y-3.5">
+              <section aria-labelledby="legacy-title" className="space-y-4">
                 <div className="space-y-1">
-                  <h2 id="legacy-title" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Conexiones anteriores</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Hojas que conectaste antes. Puedes actualizarlas ahora, o eliminarlas y volver a conectarlas para elegir cada cuánto se actualizan.
+                  <h2 id="legacy-title" className="text-base font-medium text-text-secondary">Conexiones anteriores</h2>
+                  <p className="text-base text-text-secondary">
+                    Hojas que has conectado antes. Puedes actualizarlas ahora, o eliminarlas y volver a conectarlas para elegir cada cuánto se actualizan.
                   </p>
                 </div>
                 {legacy.map((c) => (
@@ -505,17 +517,17 @@ export default function Sources() {
 
             {is_owner && s.accounts.length > 0 && (
               <section aria-labelledby="accounts-title" className="space-y-3">
-                <h2 id="accounts-title" className="text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground">Cuentas de Google</h2>
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                <h2 id="accounts-title" className="text-base font-medium text-text-secondary">Cuentas de Google</h2>
+                <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface-card">
                   {s.accounts.map((a) => (
                     <li key={a.account_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                        <span className="break-all text-sm font-medium">{a.google_account_email}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-3">
+                        <span className="break-all text-base font-medium">{a.google_account_email}</span>
                         {a.reconnect_required ? <StatusPill tone="bad">Reconecta tu cuenta de Google</StatusPill> : null}
                       </div>
                       <div className="flex gap-2">
-                        {a.reconnect_required && <Button type="button" onClick={() => startGoogle(false)} disabled={s.connectingGoogle} className="min-h-11" aria-label={`Reconectar cuenta: ${a.google_account_email}`}>Reconectar cuenta</Button>}
-                        <Button type="button" variant="ghost" onClick={() => setDisconnecting(a)} className="min-h-11" aria-label={`Desconectar: ${a.google_account_email}`}>Desconectar</Button>
+                        {a.reconnect_required && <Button variant="secondary" type="button" onClick={() => startGoogle(false)} disabled={s.connectingGoogle} aria-label={`Reconectar cuenta: ${a.google_account_email}`}>Reconectar cuenta</Button>}
+                        <Button type="button" variant="danger" onClick={() => setDisconnecting(a)} aria-label={`Desconectar: ${a.google_account_email}`}>Desconectar</Button>
                       </div>
                     </li>
                   ))}
@@ -524,19 +536,20 @@ export default function Sources() {
             )}
 
             {s.manualLogsFailed && (
-              <p role="status" className="rounded-lg border border-border bg-surface p-4 text-sm">
+              <p role="status" className="rounded-card border border-border bg-surface-sidebar p-4 text-base">
                 No pudimos cargar las cargas a mano, así que el historial no las incluye por ahora. Recarga la página para volver a intentarlo.
               </p>
             )}
             {s.importsFailed ? (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive-dark">
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-danger-border bg-danger-subtle p-4 text-base text-danger">
                 <p>No pudimos cargar el historial. Prueba de nuevo.</p>
-                <Button type="button" variant="outline" onClick={() => void s.refresh()} className="min-h-11">Probar de nuevo</Button>
+                <Button type="button" variant="secondary" onClick={() => void s.refresh()}>Probar de nuevo</Button>
               </div>
             ) : (
               <SourcesHistory
                 imports={importRows}
                 manual={manual}
+                onLoadValues={ownerEmpty && !s.sourceEnabled ? undefined : () => navigate("/metrics?tab=explorer")}
                 workbooks={workbookNames}
                 filter={filter}
                 workbook={workbook}
@@ -652,7 +665,7 @@ export default function Sources() {
         open={!!disconnecting}
         onOpenChange={(o) => !o && setDisconnecting(null)}
         title="Desconectar cuenta de Google"
-        description={`Se revoca el acceso de CloudValley a ${disconnecting?.google_account_email ?? "esta cuenta"}. Las planillas que cargaste desde ahí dejan de actualizarse hasta que la reconectes, y tus valores cargados siguen en Métricas.`}
+        description={`Se revoca el acceso de CloudValley a ${disconnecting?.google_account_email ?? "esta cuenta"}. Las planillas que has cargado desde ahí dejan de actualizarse hasta que la reconectes, y tus valores cargados siguen en Métricas.`}
         confirmLabel="Desconectar cuenta"
         variant="destructive"
         onConfirm={async () => {

@@ -15,7 +15,7 @@ describe("UploadDialog: validación antes de subir (M19)", () => {
     fireEvent.change(screen.getByPlaceholderText("Nombre del documento"), { target: { value: "Doc" } });
     pick(new File(["x"], "virus.exe"));
     expect(screen.getByRole("alert")).toHaveTextContent("Ese tipo de archivo no se puede subir.");
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar documento" }));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -32,7 +32,7 @@ describe("UploadDialog: validación antes de subir (M19)", () => {
     fireEvent.change(screen.getByPlaceholderText("Nombre del documento"), { target: { value: "Doc" } });
     pick(new File(["x"], "ok.pdf"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar documento" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: "Doc", isPublic: true }));
   });
 
@@ -41,7 +41,7 @@ describe("UploadDialog: validación antes de subir (M19)", () => {
     expect(screen.queryByText("Privacidad")).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText("Nombre del documento"), { target: { value: "Doc" } });
     pick(new File(["x"], "ok.pdf"));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar documento" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isPublic: false }));
   });
 });

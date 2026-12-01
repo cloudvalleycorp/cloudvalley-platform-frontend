@@ -11,7 +11,7 @@ type Props = {
   label?: string;
 };
 
-// Región con scroll horizontal: si hay contenido fuera de vista a la derecha, el borde se desvanece
+// Región con scroll horizontal: si hay contenido fuera de vista a la derecha, se marca el borde
 // y queda visible que hay más. Los listeners se registran una vez; el contenido se vuelve a medir
 // en cada render y cuando cambia el tamaño de la región o de su contenido.
 export function ScrollHint({ children, className, scrollClassName, label }: Props) {
@@ -57,7 +57,7 @@ export function ScrollHint({ children, className, scrollClassName, label }: Prop
         <div
           data-testid="scroll-hint"
           aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 h-full w-10 rounded-r-lg bg-gradient-to-l from-background to-transparent"
+          className="pointer-events-none absolute right-0 top-0 h-full w-1 bg-border-strong"
         />
       )}
     </div>

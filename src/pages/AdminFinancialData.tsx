@@ -1,7 +1,7 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
@@ -14,11 +14,8 @@ import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { ImportLogTable } from "@/components/financial/ImportLogTable";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Badge, Button, IconButton, Switch, TextField, type BadgeVariant } from "@/components/ds";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -69,14 +66,15 @@ const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off
 // Revisado 2026-09-21 (Fase 5): antes texto de color plano — el estado
 // "reportado" usaba text-foreground, indistinguible de una etiqueta neutra.
 // Ahora siempre Badge, mismo criterio que StatusBadge en el resto de admin.
-const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: "success" | "secondary" | "destructive" }> = {
+const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: BadgeVariant }> = {
   reportado: { label: "Reportado", variant: "success" },
-  pendiente: { label: "Pendiente", variant: "secondary" },
-  con_errores: { label: "Con errores", variant: "destructive" },
+  pendiente: { label: "Pendiente", variant: "neutral" },
+  con_errores: { label: "Con errores", variant: "danger" },
 };
 
 export default function AdminFinancialData() {
   const { isAdmin, loading } = useAuth();
+  const navigate = useNavigate();
 
   const [period, setPeriod] = useUrlState<string>("periodo", currentPeriod(), { replace: true });
   const [companyFilter, setCompanyFilter] = useUrlState<string>("empresa", "all", { replace: true });
@@ -87,7 +85,7 @@ export default function AdminFinancialData() {
   const [sourcesError, setSourcesError] = useState<number | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
 
-  const { data: companies = [] } = useQuery({
+  const { data: companies = [], error: companiesError, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
@@ -357,7 +355,7 @@ export default function AdminFinancialData() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
         <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup, sus fuentes y el seguimiento de sus reportes mensuales." />
 
@@ -365,13 +363,12 @@ export default function AdminFinancialData() {
           filters={
             <>
               <div>
-                <Label className="text-xs">Período</Label>
-                <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="mt-1 h-9 w-40" />
+                <TextField label="Período" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-field-md" />
               </div>
               <div>
-                <Label className="text-xs">Startup</Label>
+                <Label htmlFor="financial-company">Startup</Label>
                 <Select value={companyFilter} onValueChange={setCompanyFilter}>
-                  <SelectTrigger className="mt-1 w-56 h-9"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="financial-company" className="mt-2 w-field-lg"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Todas</SelectItem>
                     {companies.map((c) => (
@@ -392,11 +389,13 @@ export default function AdminFinancialData() {
           <LoadError what="el plan efectivo de cada startup" status={errorStatus(planQuery.error)} onRetry={() => void planQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {planQuery.data?.truncated && (
-          <p role="status" className="mb-4 text-xs text-muted-foreground">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abre su ficha.</p>
+          <p role="status" className="mb-4 text-xs text-text-secondary">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abre su ficha.</p>
         )}
 
         {loadingStatuses ? (
           <SkeletonSection rows={5} columns={4} />
+        ) : companiesError ? (
+          <LoadError what="las startups" status={errorStatus(companiesError)} onRetry={() => void refetchCompanies()} forbiddenHint="Solo un admin puede verlas." />
         ) : (
           <DataTable
             columns={[
@@ -405,13 +404,13 @@ export default function AdminFinancialData() {
                 header: `Estado (${period})`,
                 cell: (c: Company) => {
                   const entry = statuses[c.company_id];
-                  if (!entry) return <span className="text-xs text-muted-foreground">Sin datos</span>;
+                  if (!entry) return <span className="text-xs text-text-secondary">Sin datos</span>;
                   const cfg = STATUS_CONFIG[entry.status];
                   return (
                     <button
                       type="button"
                       onClick={() => openHistory(c)}
-                      className="inline-flex"
+                      className="hit-target inline-flex rounded-pill"
                       title={entry.status === "con_errores" ? "Ver el motivo en el historial" : undefined}
                     >
                       <Badge variant={cfg.variant}>{cfg.label}</Badge>
@@ -430,23 +429,23 @@ export default function AdminFinancialData() {
                         {planQuery.isLoading ? (
                           <LoadingState variant="inline" className="text-xs" />
                         ) : planQuery.isError ? (
-                          <span className="text-muted-foreground">Sin datos del plan</span>
+                          <span className="text-text-secondary">Sin datos del plan</span>
                         ) : !eff || !eff.tier ? (
-                          <span className="text-muted-foreground">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "Sin datos del plan"}</span>
+                          <span className="text-text-secondary">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "Sin datos del plan"}</span>
                         ) : (
                           <>
-                            <span className="block text-foreground font-medium">
+                            <span className="block text-text font-medium">
                               {PLAN_LABELS[eff.tier]}
                               {eff.state ? `, ${PLAN_STATE_LABELS[eff.state].toLowerCase()}` : ""}
                             </span>
-                            <span className="block text-muted-foreground">
+                            <span className="block text-text-secondary">
                               {formatPlanDate(eff.valid_until) ? `Hasta el ${formatPlanDate(eff.valid_until)}` : "Sin vencimiento"}
                               {entry && entry.sources.length > 0 ? ` · ${entry.sources.length} fuente${entry.sources.length === 1 ? "" : "s"}` : ""}
                             </span>
                           </>
                         )}
                       </div>
-                      <Button size="sm" variant="outline" className="self-start" onClick={() => setManagingPlan(c)} aria-label={`Gestionar el plan de ${c.name}`}>
+                      <Button size="sm" variant="secondary" className="self-start" onClick={() => setManagingPlan(c)} aria-label={`Gestionar el plan de ${c.name}`}>
                         Gestionar plan
                       </Button>
                       {loadingSources ? (
@@ -454,18 +453,15 @@ export default function AdminFinancialData() {
                       ) : (
                         plans[c.company_id] &&
                         PLAN_OPTIONS.map((opt) => (
-                          <label key={opt.id} className="flex items-start gap-2 text-xs cursor-pointer">
                             <Switch
+                              key={opt.id}
+                              label={opt.label}
+                              hint={opt.help}
                               checked={plans[c.company_id][opt.id]}
                               disabled={assigningId === c.company_id}
                               onCheckedChange={(checked) => assignSource(c.company_id, opt.id, checked)}
                               aria-label={`${opt.label} de ${c.name}`}
                             />
-                            <span>
-                              <span className="block text-foreground">{opt.label}</span>
-                              <span className="block text-muted-foreground">{opt.help}</span>
-                            </span>
-                          </label>
                         ))
                       )}
                     </div>
@@ -477,7 +473,7 @@ export default function AdminFinancialData() {
                 align: "right",
                 cell: (c: Company) => (
                   <Button size="sm" variant="ghost" onClick={() => openHistory(c)}>
-                    <History size={12} className="mr-1" /> Historial
+                    <History aria-hidden="true" /> Historial
                   </Button>
                 ),
               },
@@ -485,7 +481,23 @@ export default function AdminFinancialData() {
             rows={visibleCompanies}
             rowKey={(c) => c.company_id}
             emptyLabel={
-              <EmptyState bordered={false} icon={Building2} title="No hay startups todavía." />
+              companies.length > 0 ? (
+                <EmptyState
+                  bordered={false}
+                  icon={Building2}
+                  title="Ninguna startup coincide."
+                  description="La startup del filtro no está en la lista. Quita el filtro para ver todas."
+                  action={{ label: "Quitar filtro", onClick: () => setCompanyFilter("all") }}
+                />
+              ) : (
+                <EmptyState
+                  bordered={false}
+                  icon={Building2}
+                  title="No hay startups todavía."
+                  description="Aquí verás el plan, las fuentes y el reporte mensual de cada startup. Crea la primera desde Startups."
+                  action={{ label: "Abrir Startups", onClick: () => navigate("/admin/companies") }}
+                />
+              )
             }
           />
         )}
@@ -511,7 +523,7 @@ export default function AdminFinancialData() {
         onOpenChange={(o) => !o && setHistoryCompany(null)}
         title={`Historial de ${historyCompany?.name}`}
         description="Valores reportados por período e intentos de carga, incluidos los que fallaron."
-        contentClassName="sm:max-w-3xl"
+        contentClassName="sm:max-w-page-narrow"
         footer={
           <Button variant="ghost" onClick={() => setHistoryCompany(null)}>
             Cerrar
@@ -523,17 +535,18 @@ export default function AdminFinancialData() {
         ) : (
           <div className="space-y-6">
             <div>
-              <h3 className="text-sm font-medium text-foreground mb-3">Valores reportados</h3>
+              <h3 className="text-base font-medium text-text mb-3">Valores reportados</h3>
               {historyErrors.records ? (
                 <EmptyState
                   bordered={false}
                   icon={AlertTriangle}
                   title="No se pudieron cargar los valores reportados."
-                  description="Hubo un error consultando el servidor. No significa que no haya datos. Reintenta cerrando y abriendo el historial de nuevo."
+                  description="Hubo un error consultando el servidor. No significa que no haya datos."
+                  action={{ label: "Reintentar carga", onClick: () => historyCompany && void loadHistory(historyCompany) }}
                   className="p-6"
                 />
               ) : historyRecords.length === 0 ? (
-                <EmptyState bordered={false} icon={Building2} title="Todavía no hay ningún valor cargado." className="p-6" />
+                <EmptyState bordered={false} icon={History} title="Todavía no hay ningún valor cargado." description="Aquí verás los valores por período, para corregirlos o eliminarlos. Aparecerán cuando la startup cargue su primer dato." className="p-6" />
               ) : (
                 <DataTable
                   columns={[
@@ -543,28 +556,24 @@ export default function AdminFinancialData() {
                       align: "right" as const,
                       cell: (r: FinancialRecordRow) => {
                         const value = r[col.key];
-                        if (value == null) return <span className="text-muted-foreground">Sin dato</span>;
+                        if (value == null) return <span className="text-text-secondary">Sin dato</span>;
                         return (
-                          <div className="flex items-center justify-end gap-0.5">
+                          <div className="flex items-center justify-end gap-2">
                             <span className="tabular-nums">{value.toLocaleString()}</span>
-                            <Button
+                            <IconButton
                               size="sm"
                               variant="ghost"
-                              className="h-6 w-6 p-0"
-                              aria-label={`Editar ${col.label} de ${r.period}`}
+                              label={`Editar ${col.label} de ${r.period}`}
+                              icon={<Pencil aria-hidden="true" />}
                               onClick={() => openEditRecord(r.period, col.key, col.label, value)}
-                            >
-                              <Pencil size={11} />
-                            </Button>
-                            <Button
+                            />
+                            <IconButton
                               size="sm"
-                              variant="ghost"
-                              className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive-dark"
-                              aria-label={`Eliminar ${col.label} de ${r.period}`}
+                              variant="danger"
+                              label={`Eliminar ${col.label} de ${r.period}`}
+                              icon={<Trash2 aria-hidden="true" />}
                               onClick={() => setDeletingRecord({ period: r.period, metric: col.key, label: col.label })}
-                            >
-                              <Trash2 size={11} />
-                            </Button>
+                            />
                           </div>
                         );
                       },
@@ -577,13 +586,13 @@ export default function AdminFinancialData() {
               )}
             </div>
             <div>
-              <h3 className="text-sm font-medium text-foreground mb-3">Intentos de carga</h3>
+              <h3 className="text-base font-medium text-text mb-3">Intentos de carga</h3>
               <ImportLogTable
                 logs={historyLogs}
                 emptyLabel={
                   historyErrors.logs
                     ? "No se pudo cargar el historial de importaciones: hubo un error del servidor, reintenta en unos minutos."
-                    : "Todavía no reportó ningún dato."
+                    : "Todavía no hay intentos de carga. Aparecerán aquí, también los que fallen, cuando la startup cargue datos."
                 }
               />
             </div>
@@ -600,12 +609,11 @@ export default function AdminFinancialData() {
         submitLabel="Guardar"
         busy={savingRecord}
       >
-        <Label className="text-xs">Valor</Label>
-        <Input type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} className="mt-1" autoFocus />
+        <TextField label="Valor" type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus />
         {recordErrors.length > 0 && (
           <ul className="mt-2 space-y-1">
             {recordErrors.map((e, i) => (
-              <li key={i} className="text-xs text-destructive-dark">
+              <li key={i} className="text-xs text-danger">
                 <span className="font-medium">{e.field}</span>: {e.reason}
               </li>
             ))}

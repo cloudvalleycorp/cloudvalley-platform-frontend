@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Badge, Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,7 +12,6 @@ import { PlanSourceFields, ReasonField, type FundOption } from "@/components/adm
 import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
-import { Badge } from "@/components/ui/badge";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import {
@@ -102,37 +101,40 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
     <section aria-labelledby={`plan-${companyId}`} className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`plan-${companyId}`} className="text-sm font-medium text-foreground">Plan efectivo</h2>
+          <h2 id={`plan-${companyId}`} className="text-base font-medium text-text">Plan efectivo</h2>
           {eff && eff.tier ? (
-            <p className="mt-1 text-sm text-foreground">
+            <p className="mt-1 text-base text-text">
               {PLAN_LABELS[eff.tier]}
               {eff.state ? `, ${PLAN_STATE_LABELS[eff.state].toLowerCase()}` : ""}
               {eff.payer_type ? `. Paga: ${eff.payer_type === "fund" ? fundName(eff.payer_fund_id) ?? "un fondo" : PAYER_LABELS[eff.payer_type].toLowerCase()}` : ""}
               {eff.valid_until ? `. ${sourceValidityText(eff.valid_until)}` : ""}.
             </p>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">No se pudo calcular el plan efectivo ahora.</p>
+            <p className="mt-1 text-base text-text-secondary">No se pudo calcular el plan efectivo ahora.</p>
           )}
         </div>
-        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "grant" })}>
+        <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "grant" })}>
           <Plus size={14} aria-hidden="true" /> Conceder fuente
         </Button>
       </div>
 
       {data.missing_plan && (
-        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           Esta startup no tiene un plan cargado. Se trata como Basic hasta que concedas una fuente.
         </p>
       )}
 
       {data.sources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no hay fuentes de plan para esta startup.</p>
+        <div className="text-base text-text-secondary">
+          <p>Todavía no hay fuentes de plan para esta startup.</p>
+          <p>Aquí verás qué plan tiene, quién paga y hasta cuándo. Usa Conceder fuente para cargar la primera.</p>
+        </div>
       ) : (
-        <div className="overflow-x-auto border border-border rounded-lg">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto border border-border rounded-btn">
+          <table className="w-full text-base">
             <caption className="sr-only">Fuentes del plan de {companyName}</caption>
             <thead>
-              <tr className="text-xs text-muted-foreground border-b border-border">
+              <tr className="text-xs text-text-secondary border-b border-border">
                 {["Plan", "Quién paga", "Vigencia", "Revisión", "Estado", "Motivo", "Acciones"].map((h) => (
                   <th key={h} scope="col" className="px-4 py-3 text-left font-normal whitespace-nowrap">{h}</th>
                 ))}
@@ -141,14 +143,14 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
             <tbody>
               {data.sources.map((s) => (
                 <tr key={s.source_id} className="border-b border-border last:border-0 align-top">
-                  <th scope="row" className="px-4 py-3 text-left font-medium text-foreground whitespace-nowrap">{PLAN_LABELS[s.plan]}</th>
-                  <td className="px-4 py-3 text-foreground">{s.payer_type === "fund" ? fundName(s.payer_fund_id) ?? "Un fondo" : PAYER_LABELS[s.payer_type]}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">{sourceValidityText(s.valid_until)}</td>
-                  <td className="px-4 py-3 text-foreground whitespace-nowrap">{formatPlanDate(s.review_at) ?? "Sin dato"}</td>
+                  <th scope="row" className="px-4 py-3 text-left font-medium text-text whitespace-nowrap">{PLAN_LABELS[s.plan]}</th>
+                  <td className="px-4 py-3 text-text">{s.payer_type === "fund" ? fundName(s.payer_fund_id) ?? "Un fondo" : PAYER_LABELS[s.payer_type]}</td>
+                  <td className="px-4 py-3 text-text whitespace-nowrap">{sourceValidityText(s.valid_until)}</td>
+                  <td className="px-4 py-3 text-text whitespace-nowrap">{formatPlanDate(s.review_at) ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
-                    <Badge variant={s.status === "active" ? "success" : "secondary"}>{s.status === "active" ? "Activa" : "Suspendida"}</Badge>
+                    <Badge variant={s.status === "active" ? "success" : "neutral"}>{s.status === "active" ? "Activa" : "Suspendida"}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground max-w-xs break-words">{s.reason ?? "Sin dato"}</td>
+                  <td className="px-4 py-3 text-text-secondary max-w-surface-xs break-words">{s.reason ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "update", source: s })} aria-label={`Actualizar la fuente ${PLAN_LABELS[s.plan]} de ${companyName}`}>
@@ -259,15 +261,15 @@ function SourceDialog({
       onSubmit={submit}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
-      contentClassName="sm:max-w-lg"
+      contentClassName="sm:max-w-surface-lg"
     >
       <PlanSourceFields form={form} set={set} errors={errors} showErrors={showErrors} minDate={source ? undefined : todayIso()} />
 
-      <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+      <p className="rounded-btn border border-border bg-surface-sidebar px-3 py-2 text-xs text-text-secondary">
         Vas a guardar: {companyName}, plan {PLAN_LABELS[form.plan]}, paga {payerText}, {validityText}.
       </p>
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}
@@ -328,7 +330,7 @@ function StatusDialog({
     >
       <ReasonField value={reason} onChange={setReason} error={submitted && !valid ? `El motivo es obligatorio: entre 10 y ${REASON_MAX} caracteres.` : undefined} />
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}

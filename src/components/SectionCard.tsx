@@ -23,17 +23,17 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("border border-border rounded-lg bg-card", PADDING[padding], className)}>
+    <section className={cn("border border-border rounded-btn bg-surface-card", PADDING[padding], className)}>
       {(title || action) && (
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-medium text-foreground">{title}</h2>}
-            {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
+            {title && <h2 className="text-base font-medium text-text">{title}</h2>}
+            {description && <p className="text-xs text-text-secondary mt-1">{description}</p>}
           </div>
           {action && <div className="flex items-center gap-2 sm:shrink-0">{action}</div>}
         </div>
       )}
-      {!title && description && <p className="text-xs text-muted-foreground mb-4">{description}</p>}
+      {!title && description && <p className="text-xs text-text-secondary mb-4">{description}</p>}
       {children}
     </section>
   );

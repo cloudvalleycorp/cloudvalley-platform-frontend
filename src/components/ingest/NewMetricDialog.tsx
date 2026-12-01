@@ -3,7 +3,7 @@ import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { Input } from "@/components/ui/input";
 import type { ValueType } from "@/lib/metrics";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import {
   CreateMetricError,
   NEW_METRIC_VALUE_TYPES,
@@ -26,7 +26,7 @@ type Props = {
 };
 
 const SELECT_CLASS =
-  "min-h-11 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-btn-lg w-full rounded-btn border border-border-control bg-bg px-3 text-base focus-visible:outline-none focus-visible:shadow-focus";
 
 // Crear una métrica de carga manual sin salir de la conexión de la planilla.
 export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCreate, canUseExisting, onUseExisting }: Props) {
@@ -87,14 +87,13 @@ export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCre
         />
       </FormField>
       {duplicate && (
-        <div role="status" className="space-y-2 rounded-lg border border-border bg-surface p-3">
-          <p className="text-sm font-medium">Ya tienes una métrica parecida{duplicate.name ? `: ${duplicate.name}` : ""}.</p>
+        <div role="status" className="space-y-2 rounded-btn border border-border bg-surface-sidebar p-3">
+          <p className="text-base font-medium">Ya tienes una métrica parecida{duplicate.name ? `: ${duplicate.name}` : ""}.</p>
           <div className="flex flex-wrap gap-2">
             {onUseExisting && (!canUseExisting || canUseExisting(duplicate.metricId)) && (
               <Button
                 type="button"
-                variant="outline"
-                className="min-h-11"
+                variant="secondary"
                 disabled={busy}
                 onClick={() => {
                   onUseExisting(duplicate.metricId);
@@ -104,7 +103,7 @@ export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCre
                 {duplicate.name ? `Usar ${duplicate.name}` : "Usar la existente"}
               </Button>
             )}
-            <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => submit(true)}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => submit(true)}>
               Crear igual
             </Button>
           </div>

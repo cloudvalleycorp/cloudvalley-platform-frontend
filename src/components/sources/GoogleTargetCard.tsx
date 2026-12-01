@@ -1,6 +1,6 @@
 import { googleSheetUrl } from "@/lib/safeUrl";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import {
   PRESERVED_REASON_LABEL,
   REVIEW_REASON_LABEL,
@@ -18,9 +18,9 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("es
 export function ResyncResultPanel({ result, nameOf, onDismiss, onReanalyze }: { result: ResyncResponse; nameOf: (id: string) => string; onDismiss: () => void; onReanalyze?: () => void }) {
   if (result.status === "unchanged") {
     return (
-      <div role="status" className="space-y-2 rounded-lg bg-surface p-3.5 text-sm">
+      <div role="status" className="space-y-2 rounded-btn bg-surface-sidebar p-4 text-base">
         <p>La planilla no cambió desde la última revisión.</p>
-        <Button type="button" variant="ghost" onClick={onDismiss} className="min-h-11 px-2">Cerrar</Button>
+        <Button type="button" variant="ghost" onClick={onDismiss}>Cerrar</Button>
       </div>
     );
   }
@@ -63,12 +63,12 @@ export function ResyncResultPanel({ result, nameOf, onDismiss, onReanalyze }: { 
       title: `${plural(n, "bloque de la planilla no se incluye", "bloques de la planilla no se incluyen")} en las actualizaciones`,
       lines: ["Vuelve a analizar la planilla para sumarlos."],
       action: onReanalyze ? (
-        <Button type="button" variant="outline" onClick={onReanalyze} className="mt-1.5 min-h-11 self-start">Volver a analizar</Button>
+        <Button type="button" variant="secondary" onClick={onReanalyze} className="mt-2 self-start">Volver a analizar</Button>
       ) : undefined,
     });
   }
   return (
-    <div role="status" className="space-y-3 rounded-lg bg-surface p-4 text-sm">
+    <div role="status" className="space-y-3 rounded-card bg-surface-sidebar p-4 text-base">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-medium">Qué pasó en esta actualización</p>
@@ -78,13 +78,13 @@ export function ResyncResultPanel({ result, nameOf, onDismiss, onReanalyze }: { 
             {s.unchanged > 0 && `. ${plural(s.unchanged, "sin cambios", "sin cambios")}`}.
           </p>
         </div>
-        <Button type="button" variant="ghost" onClick={onDismiss} className="min-h-11 shrink-0 px-2">Cerrar</Button>
+        <Button type="button" variant="ghost" onClick={onDismiss} className="shrink-0">Cerrar</Button>
       </div>
       {blocks.map((b) => (
-        <div key={b.key} className="flex flex-col gap-1 border-t border-border/60 pt-3">
+        <div key={b.key} className="flex flex-col gap-1 border-t border-border pt-3">
           <p className="font-medium">{b.title}</p>
           {b.lines?.map((l) => (
-            <p key={l} className="break-words text-muted-foreground">{l}</p>
+            <p key={l} className="break-words text-text-secondary">{l}</p>
           ))}
           {b.action}
         </div>
@@ -131,52 +131,52 @@ export function GoogleTargetCard(p: Props) {
   let body: ReactNode;
   if (state === "needs_review") {
     body = (
-      <div className="space-y-1 text-sm">
+      <div className="space-y-1 text-base">
         <p>Cambió la estructura de esta planilla. No actualizamos nada hasta que lo revises; tus valores actuales quedan como están.</p>
-        {t.review?.reason && <p className="text-muted-foreground">{REVIEW_REASON_LABEL[t.review.reason] ?? t.review.message}.</p>}
+        {t.review?.reason && <p className="text-text-secondary">{REVIEW_REASON_LABEL[t.review.reason] ?? t.review.message}.</p>}
       </div>
     );
   } else if (state === "reconnect") {
-    body = <p className="text-sm">Perdimos el acceso a esta planilla. Reconecta la cuenta y la actualización sigue.</p>;
+    body = <p className="text-base">Perdimos el acceso a esta planilla. Reconecta la cuenta y la actualización sigue.</p>;
   } else if (state === "reanalyze") {
-    body = <p className="text-sm">Para mantener esta planilla al día, vuelve a analizarla y confírmala una vez.</p>;
+    body = <p className="text-base">Para mantener esta planilla al día, vuelve a analizarla y confírmala una vez.</p>;
   } else if (state === "paused") {
-    body = <p className="text-sm">{backendError ?? "Pausaste la actualización automática."} Tus valores cargados siguen en Métricas.</p>;
+    body = <p className="text-base">{backendError ?? "Pausaste la actualización automática."} Tus valores cargados siguen en Métricas.</p>;
   } else if (state === "error") {
-    body = <p className="text-sm">{backendError ?? "No pudimos leer la planilla."}</p>;
+    body = <p className="text-base">{backendError ?? "No pudimos leer la planilla."}</p>;
   } else if (state === "unscheduled") {
     body = (
-      <div className="space-y-1 text-sm">
-        <p className="text-muted-foreground">{lastResultLine(t)}</p>
+      <div className="space-y-1 text-base">
+        <p className="text-text-secondary">{lastResultLine(t)}</p>
         <p>La actualización automática está activa pero no tiene próxima fecha. Guarda la frecuencia otra vez para activarla.</p>
       </div>
     );
   } else if (state === "stale") {
     body = (
-      <div className="space-y-1 text-sm">
+      <div className="space-y-1 text-base">
         <p>{lastResultLine(t)} Hace más de una semana que no se lee.</p>
-        <p className="text-muted-foreground">{scheduleLine(t)}</p>
+        <p className="text-text-secondary">{scheduleLine(t)}</p>
       </div>
     );
   } else {
     body = (
-      <div className="space-y-1 text-sm">
-        <p className="text-muted-foreground">{lastResultLine(t)}</p>
+      <div className="space-y-1 text-base">
+        <p className="text-text-secondary">{lastResultLine(t)}</p>
         <p>{scheduleLine(t)}</p>
       </div>
     );
   }
 
   const resyncBtn = (
-    <Button type="button" variant="outline" onClick={p.onResync} disabled={p.busy} className="min-h-11" aria-label={lbl(p.busy ? "Actualizando" : "Actualizar ahora")}>
+    <Button type="button" variant="secondary" onClick={p.onResync} disabled={p.busy} aria-label={lbl(p.busy ? "Actualizando" : "Actualizar ahora")}>
       {p.busy ? "Actualizando…" : "Actualizar ahora"}
     </Button>
   );
   const historyBtn = (
-    <Button type="button" variant="ghost" onClick={p.onHistory} className="min-h-11" aria-label={lbl("Ver historial")}>Ver historial</Button>
+    <Button type="button" variant="ghost" onClick={p.onHistory} aria-label={lbl("Ver historial")}>Ver historial</Button>
   );
   const scheduleBtn = (
-    <Button type="button" variant="ghost" onClick={p.onSchedule} className="min-h-11" aria-label={lbl(t.sync_frequency === "manual" ? "Programar" : "Cambiar frecuencia")}>
+    <Button type="button" variant="ghost" onClick={p.onSchedule} aria-label={lbl(t.sync_frequency === "manual" ? "Programar" : "Cambiar frecuencia")}>
       {t.sync_frequency === "manual" ? "Programar" : "Cambiar frecuencia"}
     </Button>
   );
@@ -185,8 +185,8 @@ export function GoogleTargetCard(p: Props) {
     if (state === "needs_review") {
       actions = (
         <>
-          <Button type="button" onClick={p.onReview} className="min-h-11" aria-label={lbl("Revisar cambios")}>Revisar cambios</Button>
-          <Button type="button" variant="ghost" asChild className="min-h-11">
+          <Button variant="secondary" type="button" onClick={p.onReview} aria-label={lbl("Revisar cambios")}>Revisar cambios</Button>
+          <Button type="button" variant="ghost" asChild>
             <a href={googleSheetUrl(t.spreadsheet_id)} target="_blank" rel="noopener noreferrer" aria-label={lbl("Abrir en Google")}>Abrir en Google</a>
           </Button>
         </>
@@ -194,21 +194,21 @@ export function GoogleTargetCard(p: Props) {
     } else if (state === "reconnect") {
       actions = (
         <>
-          <Button type="button" onClick={p.onReconnect} className="min-h-11" aria-label={lbl("Reconectar cuenta")}>Reconectar cuenta</Button>
+          <Button variant="secondary" type="button" onClick={p.onReconnect} aria-label={lbl("Reconectar cuenta")}>Reconectar cuenta</Button>
           {historyBtn}
         </>
       );
     } else if (state === "reanalyze") {
       actions = (
         <>
-          <Button type="button" onClick={p.onReanalyze} className="min-h-11" aria-label={lbl("Volver a analizar")}>Volver a analizar</Button>
+          <Button variant="secondary" type="button" onClick={p.onReanalyze} aria-label={lbl("Volver a analizar")}>Volver a analizar</Button>
           {historyBtn}
         </>
       );
     } else if (state === "paused") {
       actions = (
         <>
-          <Button type="button" onClick={p.onResume} disabled={p.busy} className="min-h-11" aria-label={lbl("Reanudar")}>Reanudar</Button>
+          <Button variant="secondary" type="button" onClick={p.onResume} disabled={p.busy} aria-label={lbl("Reanudar")}>Reanudar</Button>
           {resyncBtn}
           {historyBtn}
         </>
@@ -216,7 +216,7 @@ export function GoogleTargetCard(p: Props) {
     } else if (state === "unscheduled") {
       actions = (
         <>
-          <Button type="button" onClick={p.onSchedule} className="min-h-11" aria-label={lbl("Reactivar la actualización")}>Reactivar la actualización</Button>
+          <Button variant="secondary" type="button" onClick={p.onSchedule} aria-label={lbl("Reactivar la actualización")}>Reactivar la actualización</Button>
           {resyncBtn}
           {historyBtn}
         </>
@@ -227,7 +227,7 @@ export function GoogleTargetCard(p: Props) {
           {resyncBtn}
           {scheduleBtn}
           {state === "scheduled" && (
-            <Button type="button" variant="ghost" onClick={p.onPause} disabled={p.busy} className="min-h-11" aria-label={lbl("Pausar")}>Pausar</Button>
+            <Button type="button" variant="ghost" onClick={p.onPause} disabled={p.busy} aria-label={lbl("Pausar")}>Pausar</Button>
           )}
           {historyBtn}
         </>
@@ -255,15 +255,15 @@ export function GoogleTargetCard(p: Props) {
     >
       {body}
       {errorOutcome && (
-        <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive-dark">
+        <div role="alert" className="space-y-2 rounded-btn border border-danger-border bg-danger-subtle p-3 text-base text-danger">
           <p>{OUTCOME_EXTRA[errorOutcome.code] ?? userText(errorOutcome.message)}</p>
           <div className="flex flex-wrap gap-2">
             {errorOutcome.code === "resync_not_available" ? (
-              <Button type="button" variant="outline" onClick={p.onReanalyze} className="min-h-11">Volver a analizar</Button>
+              <Button type="button" variant="secondary" onClick={p.onReanalyze}>Volver a analizar</Button>
             ) : (
-              <Button type="button" variant="outline" onClick={p.onResync} disabled={p.busy} className="min-h-11">Probar de nuevo</Button>
+              <Button type="button" variant="secondary" onClick={p.onResync} disabled={p.busy}>Probar de nuevo</Button>
             )}
-            <Button type="button" variant="ghost" onClick={p.onDismissOutcome} className="min-h-11">Cerrar</Button>
+            <Button type="button" variant="ghost" onClick={p.onDismissOutcome}>Cerrar</Button>
           </div>
         </div>
       )}

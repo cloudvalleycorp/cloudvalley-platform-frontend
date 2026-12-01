@@ -4,19 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-full border px-2 py-1 text-xs font-semibold transition-colors focus:outline-none focus:shadow-focus ",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-        secondary: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive: "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        success: "border-transparent bg-success text-success-foreground hover:bg-success/80",
-        warning: "border-transparent bg-warning text-warning-foreground hover:bg-warning/80",
-        // Acento de marca (oportunidad, no severidad) — ver src/index.css,
-        // distinto de secondary (ese es neutro estructural de shadcn).
-        teal: "border-transparent bg-teal text-teal-foreground hover:bg-teal/80",
-        outline: "text-foreground",
+        default: "border-transparent bg-btn-primary-bg text-btn-primary-text hover:bg-btn-primary-hover",
+        secondary: "border-transparent bg-pill-bg text-pill-text hover:bg-btn-ghost-hover-bg",
+        destructive: "border-transparent bg-danger text-on-danger hover:bg-danger-hover",
+        success: "border-transparent bg-success-subtle text-success",
+        warning: "border-transparent bg-warning-subtle text-warning",
+        // Sin uso en la app. El turquesa salió del sistema (skill cloudvalley-brand): queda como badge de contexto.
+        teal: "border-transparent bg-accent-subtle text-accent-text",
+        outline: "text-text",
       },
     },
     defaultVariants: {

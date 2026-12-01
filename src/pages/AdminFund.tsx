@@ -1,10 +1,10 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
+import { Badge, Button, Card, CardMessage, CardRow, CardRows } from "@/components/ds";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useAuth } from "@/contexts/AuthContext";
@@ -53,14 +53,26 @@ export default function AdminFund() {
       .finally(() => setLoadingFund(false));
   }, [id, isAdmin]);
 
-  const [connections, setConnections] = useState<PendingConnection[]>([]);
+  // null = no cargó: no se muestra como cero.
+  const [loadedConnections, setConnections] = useState<PendingConnection[] | null>(null);
+  const [connectionsFailed, setConnectionsFailed] = useState(false);
   useEffect(() => {
     if (!id || !isAdmin) return;
     fetch(`${LIST_ALL_CONNECTIONS_URL}?fund_id=${encodeURIComponent(id)}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { connections: [] }))
-      .then((data) => setConnections(Array.isArray(data?.connections) ? data.connections : []))
-      .catch(() => setConnections([]));
+      .then((res) => {
+        if (!res.ok) throw new Error("connections");
+        return res.json();
+      })
+      .then((data) => {
+        setConnectionsFailed(false);
+        setConnections(Array.isArray(data?.connections) ? data.connections : []);
+      })
+      .catch(() => {
+        setConnections(null);
+        setConnectionsFailed(true);
+      });
   }, [id, isAdmin]);
+  const connections = loadedConnections ?? [];
   const activePortfolio = connections.filter((c) => c.status === "connected");
   const pendingCount = connections.filter((c) => c.status === "pending").length;
 
@@ -69,7 +81,7 @@ export default function AdminFund() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <BackLink to="/admin/funds" label="Volver a Fondos" className="mb-6" />
 
         {loadingFund ? (
@@ -78,7 +90,7 @@ export default function AdminFund() {
           <EmptyState
             icon={Building2}
             title="No se pudo cargar este fondo."
-            description="El id no existe o no corresponde a ningún fondo del ecosistema."
+            description="Puede que ya no exista o que el enlace esté mal escrito. Vuelve a Fondos y ábrelo desde la lista."
           />
         ) : (
           <>
@@ -87,9 +99,7 @@ export default function AdminFund() {
                 <span className="inline-flex items-center gap-2">
                   {fund.name}
                   {fund.is_demo && (
-                    <span className="text-[0.6875rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-teal-subtle text-teal-dark">
-                      Demo
-                    </span>
+                    <Badge>Demo</Badge>
                   )}
                 </span>
               }
@@ -98,46 +108,55 @@ export default function AdminFund() {
 
             <div className="space-y-5">
               <div className="space-y-5">
-                <SectionCard title="Salud del fondo" padding="sm">
-                  <div className="grid grid-cols-3 gap-4">
+                <Card title="Salud del fondo">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <p className="text-xs text-muted-foreground">Portfolio</p>
-                      <p className="text-xl font-medium mt-1">{activePortfolio.length}</p>
+                      <p className="text-xs text-text-secondary">Portfolio</p>
+                      <p className={loadedConnections ? "font-display text-display-md leading-tight tabular-nums mt-2" : "text-base mt-2 text-text-secondary"}>{loadedConnections ? activePortfolio.length : "Sin dato"}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Conexiones pendientes</p>
-                      <p className="text-xl font-medium mt-1">{pendingCount}</p>
+                      <p className="text-xs text-text-secondary">Conexiones pendientes</p>
+                      <p className={loadedConnections ? "font-display text-display-md leading-tight tabular-nums mt-2" : "text-base mt-2 text-text-secondary"}>{loadedConnections ? pendingCount : "Sin dato"}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Se unió</p>
-                      <p className="text-sm font-medium mt-1.5">
+                      <p className="text-xs text-text-secondary">Se unió</p>
+                      <p className="text-base mt-2">
                         {fund.created_at ? new Date(fund.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                       </p>
                     </div>
                   </div>
-                </SectionCard>
+                </Card>
 
-                <SectionCard padding="sm">
+                <Card>
                   <FundPlanPanel fundId={fund.fund_id} fundName={fund.name} />
-                </SectionCard>
+                </Card>
 
-                <SectionCard title={`Portfolio (${activePortfolio.length})`} padding="sm">
-                  {activePortfolio.length === 0 ? (
-                    <EmptyState bordered={false} icon={Building2} title="Sin startups conectadas." className="p-4" />
+                <Card title={loadedConnections ? `Portfolio (${activePortfolio.length})` : "Portfolio"}>
+                  {connectionsFailed ? (
+                    <CardMessage tone="error">No pudimos cargar las conexiones de este fondo. Recarga la página.</CardMessage>
+                  ) : !loadedConnections ? (
+                    <LoadingState variant="inline" />
+                  ) : activePortfolio.length === 0 ? (
+                    <>
+                      <CardMessage tone="empty">
+                        Todavía no hay startups conectadas. Aquí verás las que este fondo puede consultar. Para conectar una, edita el fondo desde Fondos.
+                      </CardMessage>
+                      <Button asChild variant="secondary" size="sm" className="self-start">
+                        <Link to="/admin/funds">Abrir Fondos</Link>
+                      </Button>
+                    </>
                   ) : (
-                    <div className="space-y-1">
+                    <CardRows>
                       {activePortfolio.map((c) => (
-                        <Link
-                          key={c.connection_id}
-                          to={`/admin/startup/${c.company_id}`}
-                          className="flex items-center justify-between gap-2 py-2 border-b border-border/60 last:border-0 hover:text-primary-dark"
-                        >
-                          <span className="text-sm">{c.company_name}</span>
-                        </Link>
+                        <CardRow key={c.connection_id}>
+                          <Link to={`/admin/startup/${c.company_id}`} className="hit-target w-full text-base hover:underline">
+                            {c.company_name}
+                          </Link>
+                        </CardRow>
                       ))}
-                    </div>
+                    </CardRows>
                   )}
-                </SectionCard>
+                </Card>
               </div>
 
             </div>

@@ -5,7 +5,7 @@ import { ShareModeField } from "@/components/reporting/ShareModeField";
 describe("ShareModeField", () => {
   it("muestra las dos opciones con su ayuda y marca la elegida", () => {
     render(<ShareModeField value="live" onChange={() => {}} />);
-    expect(screen.getByRole("radio", { name: /Siempre al día/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Con datos actualizados/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Como lo enviaste/ })).not.toBeChecked();
     expect(screen.getByText("El fondo ve tus números más recientes. Si cargas o corriges un dato, lo ve corregido.")).toBeInTheDocument();
     expect(screen.getByText("El fondo ve los números tal cual estaban al enviar. Para mostrar un cambio, envías una versión nueva.")).toBeInTheDocument();
@@ -20,7 +20,7 @@ describe("ShareModeField", () => {
 
   it("sin valor elegido no marca ninguna opción", () => {
     render(<ShareModeField value={null} onChange={() => {}} />);
-    expect(screen.getByRole("radio", { name: /Siempre al día/ })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /Con datos actualizados/ })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: /Como lo enviaste/ })).not.toBeChecked();
   });
 
@@ -34,7 +34,7 @@ describe("ShareModeField", () => {
     render(<ShareModeField value="fixed" onChange={onChange} readOnly />);
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText("Como lo enviaste")).toBeInTheDocument();
-    expect(screen.queryByText("Siempre al día")).not.toBeInTheDocument();
+    expect(screen.queryByText("Con datos actualizados")).not.toBeInTheDocument();
   });
 
   it("nunca usa los nombres internos en el texto visible", () => {

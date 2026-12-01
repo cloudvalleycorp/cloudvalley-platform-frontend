@@ -30,26 +30,24 @@ describe("Mi startup: etapa y modelo de negocio (D76, D96)", () => {
     render(<MyOrganization />);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
-    fireEvent.change(screen.getByLabelText("Modelo de negocio"), { target: { value: "Marketplace" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Modelo de negocio" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Marketplace" }));
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Etapa" }), { key: "Enter" });
     fireEvent.click(screen.getByRole("option", { name: "Serie A" }));
     fetchMock.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")).toBe(true));
     const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
-    expect(JSON.parse(String((patch[1] as RequestInit).body))).toMatchObject({ company_id: "c1", stage: "series_a", business_model: "Marketplace" });
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toMatchObject({ company_id: "c1", stage: "series_a", business_model: "marketplace" });
   });
 
-  it("un modelo vacío no se manda (el servidor no admite vacío)", async () => {
+  it("el modelo es una lista cerrada y conserva un valor anterior escrito a mano hasta que se elija otro", async () => {
     render(<MyOrganization />);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
-    fireEvent.change(screen.getByLabelText("Modelo de negocio"), { target: { value: "  " } });
-    fetchMock.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
-    await waitFor(() => expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")).toBe(true));
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
-    expect(JSON.parse(String((patch[1] as RequestInit).body))).not.toHaveProperty("business_model");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Modelo de negocio" }), { key: "Enter" });
+    expect(screen.getByRole("option", { name: "SaaS B2B" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Marketplace" })).toBeInTheDocument();
   });
 });
 

@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { QueryNodeEditor } from "@/components/metrics/query-builder/QueryNodeEditor";
 import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
 import type { MetricOption } from "@/components/metrics/query-builder/MetricRefPicker";
@@ -22,15 +22,15 @@ export function QueryBuilder({ value, onChange, rawFields, metricOptions }: Prop
   if (!value) {
     return (
       <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">Elige cómo empieza la consulta:</p>
+        <p className="text-xs text-text-secondary">Elige cómo empieza la consulta:</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange(blankAggregationNode())}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankAggregationNode())}>
             Agregación de datos
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange(blankMetricRefNode())}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankMetricRefNode())}>
             Otra métrica
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange(blankConstantNode())}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankConstantNode())}>
             Número fijo
           </Button>
         </div>
@@ -48,8 +48,8 @@ export function QueryBuilder({ value, onChange, rawFields, metricOptions }: Prop
         metricOptions={metricOptions}
         depth={0}
       />
-      <div className="rounded-md border border-border bg-surface px-3 py-2">
-        <span className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mr-1.5">Vista previa:</span>
+      <div className="rounded-btn border border-border bg-surface-sidebar px-3 py-2">
+        <span className="text-xs font-medium text-text-secondary mr-2">Vista previa:</span>
         <QuerySummary query={value} rawFields={rawFields} metricOptions={metricOptions} className="text-xs" />
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,7 +26,7 @@ function KpiOptionGroup({ title, list, draft, full, onToggle }: OptionGroupProps
   if (list.length === 0) return null;
   return (
     <div className="space-y-1">
-      <p className="pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
+      <p className="pt-2 text-xs font-medium text-text-secondary">{title}</p>
       {list.map((m) => {
         const checked = draft.includes(m.id);
         const disabled = !checked && full;
@@ -34,13 +34,13 @@ function KpiOptionGroup({ title, list, draft, full, onToggle }: OptionGroupProps
           <label
             key={m.id}
             className={cn(
-              "flex items-center gap-3 rounded-md px-2 py-2 text-sm",
-              disabled ? "opacity-50" : "cursor-pointer hover:bg-surface"
+              "flex items-center gap-3 rounded-btn px-2 py-2 text-base",
+              disabled ? "opacity-50" : "cursor-pointer hover:bg-surface-sidebar"
             )}
           >
             <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(m.id, v === true)} />
             <span className="min-w-0 truncate">{m.name}</span>
-            {m.unit && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{m.unit}</span>}
+            {m.unit && <span className="ml-auto shrink-0 text-xs text-text-secondary">{m.unit}</span>}
           </label>
         );
       })}
@@ -110,7 +110,7 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-surface-md">
         <DialogHeader>
           <DialogTitle>Elige los KPIs de tu startup</DialogTitle>
           <DialogDescription>
@@ -118,17 +118,24 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
           </DialogDescription>
         </DialogHeader>
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar métrica" aria-label="Buscar métrica" />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-secondary">
           Elegiste {draft.length} de {DASHBOARD_KPI_MAX}.
         </p>
-        <p aria-live="polite" className="text-sm text-destructive-dark empty:hidden">
+        <p aria-live="polite" className="text-base text-danger empty:hidden">
           {error}
         </p>
-        <div className="max-h-[50vh] overflow-y-auto pr-1">
+        <div className="max-h-scroll overflow-y-auto pr-1">
           <KpiOptionGroup title="Estándar" list={standard} draft={draft} full={full} onToggle={toggle} />
           <KpiOptionGroup title="Propias" list={custom} draft={draft} full={full} onToggle={toggle} />
           {filtered.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">Ninguna métrica coincide con la búsqueda.</p>
+            <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
+              <p>{query ? "Ninguna métrica coincide con la búsqueda." : "Todavía no hay métricas para elegir. Aparecen aquí cuando se agreguen."}</p>
+              {query && (
+                <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
+                  Limpiar búsqueda
+                </Button>
+              )}
+            </div>
           )}
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
@@ -136,10 +143,10 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
             Restablecer
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={draft.length === 0 || saving}>
+            <Button variant="primary" onClick={handleSave} disabled={draft.length === 0 || saving}>
               {saving ? "Guardando…" : "Guardar"}
             </Button>
           </div>

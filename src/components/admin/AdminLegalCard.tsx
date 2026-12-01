@@ -2,10 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil, ScrollText } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button, Checkbox } from "@/components/ds";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
@@ -17,6 +15,7 @@ import { redirectToLogin } from "@/lib/navigation";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { getManagePlans, postManagePlans } from "@/lib/plans";
 import type { LegalMode } from "@/lib/legal";
+import { withBrand } from "@/components/brand/BrandName";
 
 // "Textos legales" en /admin/plans (D119). Solo admin; el servidor valida modo, versiones y URL y audita con el motivo.
 // Contrato: manage-plans GET entity=legal y POST set_legal_settings (docs/despliegue/contrato-aceptacion.md, sección 6).
@@ -30,7 +29,7 @@ export type LegalCounts = { accounts: number; truncated: boolean; terms?: DocCou
 type DocForm = Record<DocKey, { version: string; url: string }>;
 
 const DOC_LABEL: Record<DocKey, string> = { terms: "Términos y condiciones", privacy: "Política de privacidad", dpa: "Acuerdo de tratamiento de datos" };
-const DOC_KEYS: DocKey[] = ["terms", "privacy", "dpa"];
+const DOC_KEYS: DocKey[] = ["terms", "privacy"];
 const MODE_LABEL: Record<LegalMode, string> = {
   off: "Apagado: no se muestra nada",
   published: "Publicado: enlaces sin bloqueo",
@@ -65,10 +64,10 @@ export function AdminLegalCard() {
     <SectionCard
       padding="sm"
       title="Textos legales"
-      description="Modo de aceptación, versión y enlace de cada documento. Subir la versión de los Términos o del Acuerdo de tratamiento vuelve a pedir la aceptación."
+      description="Modo de aceptación, versión y enlace de cada documento. Subir la versión de los Términos vuelve a pedir la aceptación."
       action={
         data && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label="Editar los textos legales">
+          <Button size="sm" variant="secondary" onClick={() => setEditing(true)} aria-label="Editar los textos legales">
             <Pencil size={14} aria-hidden="true" /> Editar
           </Button>
         )
@@ -79,17 +78,17 @@ export function AdminLegalCard() {
       ) : q.isError ? (
         <LoadError what="los textos legales" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : !data ? (
-        <EmptyState icon={ScrollText} title="El servidor todavía no ofrece los textos legales." bordered={false} className="p-6" />
+        <EmptyState icon={ScrollText} title="El servidor todavía no ofrece los textos legales." description="Aquí verás el modo, la versión y el enlace de cada documento. Aparecerán cuando el servidor tenga esta función." bordered={false} className="p-6" />
       ) : (
-        <dl className="text-sm space-y-1" data-testid="legal-values">
+        <dl className="text-base space-y-1" data-testid="legal-values">
           <div className="flex gap-2">
-            <dt className="text-muted-foreground">Modo:</dt>
-            <dd className="text-foreground">{MODE_LABEL[data.mode] ?? data.mode}</dd>
+            <dt className="text-text-secondary">Modo:</dt>
+            <dd className="text-text">{MODE_LABEL[data.mode] ?? data.mode}</dd>
           </div>
           {DOC_KEYS.map((k) => (
             <div key={k} className="flex flex-wrap gap-x-2">
-              <dt className="text-muted-foreground">{DOC_LABEL[k]}:</dt>
-              <dd className="text-foreground break-all">
+              <dt className="text-text-secondary">{DOC_LABEL[k]}:</dt>
+              <dd className="text-text break-all">
                 {data[k]?.version ? `versión ${data[k]?.version}` : "sin versión"}
                 {data[k]?.url ? ` · ${data[k]?.url}` : ""}
               </dd>
@@ -105,25 +104,25 @@ export function AdminLegalCard() {
 
 function Counts({ counts, mode }: { counts: LegalCounts; mode: LegalMode }) {
   return (
-    <div className="mt-4 border-t border-border pt-3 text-sm" data-testid="legal-counts">
-      <p className="text-foreground">
+    <div className="mt-4 border-t border-border pt-3 text-base" data-testid="legal-counts">
+      <p className="text-text">
         Cuentas activas: {counts.accounts}
         {counts.truncated ? " o más (el conteo está recortado)" : ""}
       </p>
       <ul className="mt-1 space-y-1">
-        {(["terms", "dpa"] as const).map((k) => {
+        {(["terms"] as const).map((k) => {
           const c = counts[k];
           return (
-            <li key={k} className="text-muted-foreground">
+            <li key={k} className="text-text-secondary">
               {DOC_LABEL[k]}:{" "}
-              <span className="text-foreground">
+              <span className="text-text">
                 {c ? `${c.accepted} aceptaron la versión ${c.version}, ${c.pending} pendientes` : "sin versión cargada"}
               </span>
             </li>
           );
         })}
       </ul>
-      {mode === "off" && <p className="mt-1 text-xs text-muted-foreground">Con el modo apagado, los pendientes indican a quién se le pediría al activarlo.</p>}
+      {mode === "off" && <p className="mt-1 text-xs text-text-secondary">Con el modo apagado, los pendientes indican a quién se le pediría al activarlo.</p>}
     </div>
   );
 }
@@ -158,7 +157,7 @@ function LegalDialog({ current, onClose }: { current: AdminLegal; onClose: () =>
     >
       <FormField label="Modo" htmlFor="legal-mode">
         <Select value={mode} onValueChange={(v) => setMode(v as LegalMode)}>
-          <SelectTrigger id="legal-mode" className="h-11">
+          <SelectTrigger id="legal-mode">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -172,22 +171,17 @@ function LegalDialog({ current, onClose }: { current: AdminLegal; onClose: () =>
       </FormField>
       {DOC_KEYS.map((k) => (
         <fieldset key={k} className="space-y-2">
-          <legend className="text-sm font-medium text-foreground">{DOC_LABEL[k]}</legend>
+          <legend className="text-base font-medium text-text">{DOC_LABEL[k]}</legend>
           <FormField label={`Versión de ${DOC_LABEL[k]}`} htmlFor={`legal-${k}-version`}>
-            <Input id={`legal-${k}-version`} value={docs[k].version} maxLength={40} onChange={(e) => setDocs((d) => ({ ...d, [k]: { ...d[k], version: e.target.value } }))} className="h-11" />
+            <Input id={`legal-${k}-version`} value={docs[k].version} maxLength={40} onChange={(e) => setDocs((d) => ({ ...d, [k]: { ...d[k], version: e.target.value } }))} />
           </FormField>
           <FormField label={`Enlace de ${DOC_LABEL[k]}`} htmlFor={`legal-${k}-url`} helpText="Empieza con https y es de cloudvalley.vc.">
-            <Input id={`legal-${k}-url`} type="url" value={docs[k].url} onChange={(e) => setDocs((d) => ({ ...d, [k]: { ...d[k], url: e.target.value } }))} className="h-11" />
+            <Input id={`legal-${k}-url`} type="url" value={docs[k].url} onChange={(e) => setDocs((d) => ({ ...d, [k]: { ...d[k], url: e.target.value } }))} />
           </FormField>
         </fieldset>
       ))}
       {mode === "required" && (
-        <div className="flex items-start gap-3">
-          <Checkbox id="legal-confirm" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} className="mt-0.5" />
-          <Label htmlFor="legal-confirm" className="text-sm font-normal leading-snug">
-            {LEGAL_CONFIRM_LABEL}
-          </Label>
-        </div>
+        <Checkbox id="legal-confirm" label={withBrand(LEGAL_CONFIRM_LABEL)} checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
       )}
     </ReasonDialog>
   );

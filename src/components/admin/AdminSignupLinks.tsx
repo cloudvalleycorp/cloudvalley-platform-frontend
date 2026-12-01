@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, Link2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Checkbox, SelectField } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/EmptyState";
 import { FormDialog } from "@/components/FormDialog";
@@ -37,7 +37,6 @@ import { formatPlanDate } from "@/lib/plans";
 // (con "Enviar por correo" no se devuelve: la lleva el correo). La lista nunca trae token ni correo en claro.
 
 export const LINKS_KEY = ["admin-signup-links"] as const;
-const SELECT = "block w-full h-11 rounded-md border border-border bg-background px-3 text-sm";
 const NOTE_STARTUP = "Este enlace es para una persona que aún no se registró. Si ya se registró, asígnale el plan desde la ficha de la startup.";
 const NOTE_FUND = "Este enlace es para una persona que aún no se registró. Si ya se registró, asígnale el plan desde la ficha del fondo.";
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-AR") : "Sin dato");
@@ -60,8 +59,8 @@ export function AdminSignupLinksCard() {
       title="Enlaces de registro"
       description="Enlaces del admin con o sin plan acordado, y los que crearon los fondos. Cada enlace sirve para una persona que aún no se registró."
       action={
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <Link2 size={14} className="mr-1" aria-hidden="true" /> Crear enlace
+        <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+          <Link2 size={14} aria-hidden="true" /> Crear enlace
         </Button>
       }
     >
@@ -70,15 +69,16 @@ export function AdminSignupLinksCard() {
       ) : q.isError || !q.data ? (
         <LoadError what="los enlaces" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlos." bordered={false} className="p-4" />
       ) : links.length === 0 ? (
-        <EmptyState icon={Link2} title="Todavía no hay enlaces de registro." description="Crea uno para invitar a una startup o a un fondo, con el plan ya cargado si corresponde." bordered={false} className="p-8" />
+        <EmptyState icon={Link2} title="Todavía no hay enlaces de registro." description="Aquí verás cada enlace con su estado y sus canjes. Crea uno para invitar a una startup o a un fondo, con el plan ya cargado si corresponde."
+          action={{ label: "Crear primer enlace", onClick: () => setCreating(true) }} bordered={false} className="p-8" />
       ) : (
         <>
-          {q.data.hasMore && <p role="status" className="mb-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">Se muestran los primeros 100 enlaces.</p>}
+          {q.data.hasMore && <p role="status" className="mb-3 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">Se muestran los primeros 100 enlaces.</p>}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-base">
               <caption className="sr-only">Enlaces de registro</caption>
               <thead>
-                <tr className="text-left text-xs text-muted-foreground">
+                <tr className="text-left text-xs text-text-secondary">
                   <th scope="col" className="py-2 pr-4 font-normal">Enlace</th>
                   <th scope="col" className="py-2 pr-4 font-normal">Estado</th>
                   <th scope="col" className="py-2 pr-4 font-normal">Usos</th>
@@ -92,22 +92,22 @@ export function AdminSignupLinksCard() {
                   const canResend = l.class !== "fund" && l.bound_to_email && l.status === "active" && l.uses === 0;
                   return (
                     <tr key={l.link_id} className="border-t border-border align-top">
-                      <th scope="row" className="py-2.5 pr-4 text-left font-medium text-foreground">
+                      <th scope="row" className="py-2 pr-4 text-left font-medium text-text">
                         {l.label || "Sin nombre"}
-                        <span className="block text-xs font-normal text-muted-foreground">
+                        <span className="block text-xs font-normal text-text-secondary">
                           {KIND_LABEL[l.kind] ?? l.kind} · {LINK_CLASS_LABEL[l.class] ?? l.class}
                           {l.class === "fund" ? "" : ` · vence el ${fmt(l.expires_at)}`}
                         </span>
-                        {grant && <span className="block text-xs font-normal text-muted-foreground">Plan: {grant}</span>}
+                        {grant && <span className="block text-xs font-normal text-text-secondary">Plan: {grant}</span>}
                         {l.bound_to_email && (
-                          <span className="block text-xs font-normal text-muted-foreground">
+                          <span className="block text-xs font-normal text-text-secondary">
                             Atado a {l.email_hint ?? "un correo"} · {l.send_count} {l.send_count === 1 ? "envío" : "envíos"}
                           </span>
                         )}
                       </th>
-                      <td className="py-2.5 pr-4 text-foreground">{LINK_STATUS_ADMIN[l.status] ?? l.status}</td>
-                      <td className="py-2.5 pr-4 text-foreground">{l.uses} de {l.max_uses ?? "sin tope"}</td>
-                      <td className="py-2.5 pr-4 text-foreground">
+                      <td className="py-2 pr-4 text-text">{LINK_STATUS_ADMIN[l.status] ?? l.status}</td>
+                      <td className="py-2 pr-4 text-text">{l.uses} de {l.max_uses ?? "sin tope"}</td>
+                      <td className="py-2 pr-4 text-text">
                         {(l.redeemed_by ?? []).length === 0 ? (
                           "Sin dato"
                         ) : (
@@ -115,21 +115,21 @@ export function AdminSignupLinksCard() {
                             {(l.redeemed_by ?? []).map((r, i) => (
                               <li key={i} className="break-all">
                                 {r.email === "" ? DELETED_PERSON : r.email ?? "Sin correo"}
-                                <span className="text-xs text-muted-foreground">{r.discarded ? " · plan acordado descartado, creó su startup con Basic" : r.consumed ? " · creó su organización" : " · pendiente de crearla"}</span>
+                                <span className="text-xs text-text-secondary">{r.discarded ? " · plan acordado descartado, creó su startup con Basic" : r.consumed ? " · creó su organización" : " · pendiente de crearla"}</span>
                               </li>
                             ))}
                           </ul>
                         )}
                       </td>
-                      <td className="py-2.5">
+                      <td className="py-2">
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           {canResend && (
-                            <Button size="sm" variant="outline" onClick={() => setResending(l)} aria-label={`Reenviar el enlace ${l.label || "sin nombre"}`}>
+                            <Button size="sm" variant="secondary" onClick={() => setResending(l)} aria-label={`Reenviar el enlace ${l.label || "sin nombre"}`}>
                               Reenviar
                             </Button>
                           )}
                           {l.status !== "revoked" && (
-                            <Button size="sm" variant="ghost" onClick={() => setRevoking(l)} aria-label={`Revocar el enlace ${l.label || "sin nombre"}`}>
+                            <Button size="sm" variant="danger" onClick={() => setRevoking(l)} aria-label={`Revocar el enlace ${l.label || "sin nombre"}`}>
                               Revocar
                             </Button>
                           )}
@@ -215,93 +215,85 @@ function CreateLinkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         return null;
       }}
     >
-      <FormField label="Tipo" htmlFor="link-kind">
-        <select
-          id="link-kind"
+      <SelectField id="link-kind" label="Tipo"
           value={f.kind}
-          onChange={(e) => set({ kind: e.target.value as SignupKind })}
-          className={SELECT}
-        >
+          onChange={(e) => set({ kind: e.target.value as SignupKind })}>
           <option value="startup">Startup</option>
           <option value="fund">Fondo</option>
-        </select>
-      </FormField>
+        </SelectField>
       <FormField label="Nombre del enlace (opcional)" htmlFor="link-label-admin" helpText="Para reconocerlo en la lista. Hasta 60 caracteres.">
-        <Input id="link-label-admin" value={f.label} maxLength={60} onChange={(e) => set({ label: e.target.value })} className="h-11" />
+        <Input id="link-label-admin" value={f.label} maxLength={60} onChange={(e) => set({ label: e.target.value })} />
       </FormField>
-      <div className="flex items-start gap-3 rounded-lg border border-border p-3">
-        <input id="link-with-plan" type="checkbox" checked={f.withPlan} onChange={(e) => set({ withPlan: e.target.checked, ttlDays: e.target.checked ? "7" : "30", maxUses: e.target.checked ? "1" : "10" })} className="mt-1 h-5 w-5" />
-        <div>
-          <label htmlFor="link-with-plan" className="text-sm font-medium text-foreground">Con plan acordado</label>
-          <p className="text-xs text-muted-foreground mt-0.5">La persona crea su {f.kind === "fund" ? "fondo" : "startup"} con el plan ya cargado, por un pago acordado fuera de la plataforma.</p>
-        </div>
-      </div>
+      <Checkbox
+        id="link-with-plan"
+        className="rounded-btn border border-border p-3"
+        label="Con plan acordado"
+        hint={`La persona crea su ${f.kind === "fund" ? "fondo" : "startup"} con el plan ya cargado, por un pago acordado fuera de la plataforma.`}
+        checked={f.withPlan}
+        onCheckedChange={(v) => set({ withPlan: v === true, ttlDays: v === true ? "7" : "30", maxUses: v === true ? "1" : "10" })}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label="Vigencia del enlace (días)" htmlFor="link-ttl-admin" helpText={`De ${ttlRange.min} a ${ttlRange.max}.`}>
-          <Input id="link-ttl-admin" type="number" inputMode="numeric" min={ttlRange.min} max={ttlRange.max} value={f.ttlDays} onChange={(e) => set({ ttlDays: e.target.value })} className="h-11" />
+          <Input id="link-ttl-admin" type="number" inputMode="numeric" min={ttlRange.min} max={ttlRange.max} value={f.ttlDays} onChange={(e) => set({ ttlDays: e.target.value })} />
         </FormField>
         <FormField label="Usos máximos" htmlFor="link-uses-admin" helpText={f.withPlan ? "Los enlaces con plan tienen un techo bajo." : undefined}>
-          <Input id="link-uses-admin" type="number" inputMode="numeric" min={1} value={f.maxUses} onChange={(e) => set({ maxUses: e.target.value })} className="h-11" />
+          <Input id="link-uses-admin" type="number" inputMode="numeric" min={1} value={f.maxUses} onChange={(e) => set({ maxUses: e.target.value })} />
         </FormField>
       </div>
 
       {f.withPlan && (
-        <div className="space-y-3 rounded-lg border border-border p-3">
+        <div className="space-y-3 rounded-btn border border-border p-3">
           {f.kind === "startup" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label="Plan" htmlFor="grant-plan">
-                <select id="grant-plan" value={f.plan} onChange={(e) => set({ plan: e.target.value as "basic" | "premium" })} className={SELECT}>
+              <SelectField id="grant-plan" label="Plan" value={f.plan} onChange={(e) => set({ plan: e.target.value as "basic" | "premium" })}>
                   <option value="basic">Basic</option>
                   <option value="premium">Premium</option>
-                </select>
-              </FormField>
+                </SelectField>
               <FormField label="Consultas de IA (opcional)" htmlFor="grant-credits" helpText="Vacío usa las consultas del plan.">
-                <Input id="grant-credits" type="number" inputMode="numeric" min={0} value={f.aiCredits} onChange={(e) => set({ aiCredits: e.target.value })} className="h-11" />
+                <Input id="grant-credits" type="number" inputMode="numeric" min={0} value={f.aiCredits} onChange={(e) => set({ aiCredits: e.target.value })} />
               </FormField>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label="Tope de startups conectadas" htmlFor="grant-cap" helpText={`De 1 a ${MAX_FUND_CAP_IN_LINK}.`}>
-                <Input id="grant-cap" type="number" inputMode="numeric" min={1} max={MAX_FUND_CAP_IN_LINK} value={f.connectionCap} onChange={(e) => set({ connectionCap: e.target.value })} className="h-11" />
+                <Input id="grant-cap" type="number" inputMode="numeric" min={1} max={MAX_FUND_CAP_IN_LINK} value={f.connectionCap} onChange={(e) => set({ connectionCap: e.target.value })} />
               </FormField>
               <FormField label="Seats disponibles" htmlFor="grant-seats" helpText="De 0 hasta el tope.">
-                <Input id="grant-seats" type="number" inputMode="numeric" min={0} value={f.seatQuota} onChange={(e) => set({ seatQuota: e.target.value })} className="h-11" />
+                <Input id="grant-seats" type="number" inputMode="numeric" min={0} value={f.seatQuota} onChange={(e) => set({ seatQuota: e.target.value })} />
               </FormField>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label="Vigencia del plan" htmlFor="grant-validity">
-              <select id="grant-validity" value={f.validity} onChange={(e) => set({ validity: e.target.value as "months" | "date" })} className={SELECT}>
+            <SelectField id="grant-validity" label="Vigencia del plan" value={f.validity} onChange={(e) => set({ validity: e.target.value as "months" | "date" })}>
                 <option value="months">En meses desde que se crea</option>
                 <option value="date">Hasta una fecha</option>
-              </select>
-            </FormField>
+              </SelectField>
             {f.validity === "months" ? (
               <FormField label="Meses" htmlFor="grant-months" helpText="De 1 a 24.">
-                <Input id="grant-months" type="number" inputMode="numeric" min={1} max={24} value={f.months} onChange={(e) => set({ months: e.target.value })} className="h-11" />
+                <Input id="grant-months" type="number" inputMode="numeric" min={1} max={24} value={f.months} onChange={(e) => set({ months: e.target.value })} />
               </FormField>
             ) : (
               <FormField label="Fecha de fin" htmlFor="grant-date" helpText={f.validUntil ? `Hasta el ${formatPlanDate(f.validUntil) ?? f.validUntil} (UTC).` : "Una fecha futura de hasta 24 meses."}>
-                <Input id="grant-date" type="date" value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="h-11" />
+                <Input id="grant-date" type="date" value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
               </FormField>
             )}
           </div>
           <FormField label="Referencia del pago" htmlFor="grant-ref" helpText="Entre 3 y 200 caracteres. Por ejemplo, el número de la factura o la transferencia.">
-            <Input id="grant-ref" value={f.paymentRef} maxLength={200} onChange={(e) => set({ paymentRef: e.target.value })} className="h-11" />
+            <Input id="grant-ref" value={f.paymentRef} maxLength={200} onChange={(e) => set({ paymentRef: e.target.value })} />
           </FormField>
         </div>
       )}
 
       <FormField label="Correo de la persona (opcional)" htmlFor="link-email" helpText="Si lo escribes, el enlace queda atado a ese correo y solo esa persona puede usarlo.">
-        <Input id="link-email" type="email" autoComplete="off" value={f.email} onChange={(e) => set({ email: e.target.value })} className="h-11" />
+        <Input id="link-email" type="email" autoComplete="off" value={f.email} onChange={(e) => set({ email: e.target.value })} />
       </FormField>
-      <div className="flex items-start gap-3">
-        <input id="link-send" type="checkbox" checked={f.sendEmail} onChange={(e) => set({ sendEmail: e.target.checked })} className="mt-1 h-5 w-5" />
-        <div>
-          <label htmlFor="link-send" className="text-sm text-foreground">Enviar por correo</label>
-          <p className="text-xs text-muted-foreground">El correo lleva el enlace y no lo mostramos aquí. Hay una cuota diaria de envíos.</p>
-        </div>
-      </div>
+      <Checkbox
+        id="link-send"
+        label="Enviar por correo"
+        hint="El correo lleva el enlace y no lo mostramos aquí. Hay una cuota diaria de envíos."
+        checked={f.sendEmail}
+        onCheckedChange={(v) => set({ sendEmail: v === true })}
+      />
     </ReasonDialog>
   );
 }
@@ -325,7 +317,7 @@ function ResendDialog({ link, onClose, onDone }: { link: AdminLink; onClose: () 
       }}
     >
       <FormField label="Correo" htmlFor="resend-email">
-        <Input id="resend-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
+        <Input id="resend-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
       </FormField>
     </ReasonDialog>
   );
@@ -355,19 +347,19 @@ export function LinkCreatedDialog({ url, sent, onClose, notice }: { url: string 
             ? "El correo salió a la persona indicada. El enlace no se muestra aquí. Puedes reenviarlo desde la lista, con una espera de un minuto entre envíos."
             : "El enlace quedó activo, pero no pudimos enviar el correo. Reenvíalo desde la lista o revócalo."
       }
-      footer={<Button onClick={onClose}>Cerrar</Button>}
+      footer={<Button variant="primary" onClick={onClose}>Cerrar</Button>}
     >
       {url && (
         <FormField label="Enlace" htmlFor="admin-created-link">
           <div className="flex flex-col sm:flex-row gap-2">
-            <Input id="admin-created-link" readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="h-11" />
-            <Button type="button" variant="outline" onClick={() => void copyUrl(url)}>
-              <Copy size={14} className="mr-1" aria-hidden="true" /> Copiar enlace
+            <Input id="admin-created-link" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+            <Button type="button" variant="secondary" onClick={() => void copyUrl(url)}>
+              <Copy size={14} aria-hidden="true" /> Copiar enlace
             </Button>
           </div>
         </FormField>
       )}
-      {notice && <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">{notice}</p>}
+      {notice && <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">{notice}</p>}
     </FormDialog>
   );
 }

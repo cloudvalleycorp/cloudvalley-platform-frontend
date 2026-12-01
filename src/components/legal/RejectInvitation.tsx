@@ -1,7 +1,5 @@
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Button, Checkbox } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { redirectToLogin } from "@/lib/navigation";
@@ -26,7 +24,7 @@ export function RejectInvitation() {
   if (role === "admin" || company_id || fund_id) return null;
   if (notAllowed) {
     return (
-      <p role="alert" className="text-sm text-foreground">
+      <p role="alert" className="text-base text-text">
         {REJECT_NOT_ALLOWED}
       </p>
     );
@@ -51,7 +49,7 @@ export function RejectInvitation() {
 
   return (
     <>
-      <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={() => setOpen(true)}>
+      <Button variant="danger" className="w-full" onClick={() => setOpen(true)}>
         No acepto la invitación
       </Button>
       <FormDialog
@@ -65,23 +63,18 @@ export function RejectInvitation() {
         description="Se rechazan las invitaciones pendientes a este correo y se cierra tu sesión."
         footer={
           <>
-            <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOpen(false)} disabled={busy}>
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               Volver
             </Button>
-            <Button type="button" variant="destructive" className="min-h-11" onClick={() => void confirm()} disabled={busy}>
+            <Button variant="danger-solid" onClick={() => void confirm()} disabled={busy}>
               {busy ? "Guardando…" : "Rechazar y salir"}
             </Button>
           </>
         }
       >
-        <div className="flex items-start gap-3">
-          <Checkbox id="reject-suppress" checked={suppress} onCheckedChange={(v) => setSuppress(v === true)} disabled={busy} className="mt-0.5" />
-          <Label htmlFor="reject-suppress" className="text-sm font-normal leading-snug">
-            No volver a escribirme
-          </Label>
-        </div>
+        <Checkbox id="reject-suppress" label="No volver a escribirme" checked={suppress} onCheckedChange={(v) => setSuppress(v === true)} disabled={busy} />
         {error && (
-          <p role="alert" className="text-sm text-destructive-dark">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}

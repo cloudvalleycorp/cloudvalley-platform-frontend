@@ -98,8 +98,14 @@ export function isValidSeatReason(reason: string): boolean {
 export const NO_SEATS_TEXT = "Tu fondo todavía no tiene seats. Escribe a team@cloudvalley.vc.";
 export const SEATS_FULL_TEXT = "Usaste todos los seats de tu fondo. Para ampliarlos, escribe a team@cloudvalley.vc.";
 
+/** Cupo en 0 con seats ya asignados (el equipo lo bajó): no es "todavía no tiene seats". */
+export function noQuotaWithSeatsText(used: number): string {
+  const assigned = used === 1 ? "tiene 1 seat asignado" : `tiene ${used} seats asignados`;
+  return `Tu fondo ya no tiene cupo de seats y ${assigned}. Para asignar nuevos, escribe a team@cloudvalley.vc.`;
+}
+
 export function seatsSummary(q: SeatQuota): string {
-  if (q.total === 0) return NO_SEATS_TEXT;
+  if (q.total === 0) return q.used > 0 ? noQuotaWithSeatsText(q.used) : NO_SEATS_TEXT;
   const left = q.free === 1 ? "Queda 1." : `Quedan ${q.free}.`;
   return `${q.used} de ${q.total} seats usados. ${left}`;
 }

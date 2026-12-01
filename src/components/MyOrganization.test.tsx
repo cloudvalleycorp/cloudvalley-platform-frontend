@@ -47,15 +47,14 @@ describe("MyOrganization", () => {
     expect(screen.getByRole("button", { name: /Copiar código ABC123/ })).toBeInTheDocument();
   });
 
-  it("la edición conserva las etiquetas normalizadas: Sitio web, Sitio web público, LinkedIn, Número de cohort", async () => {
+  it("la edición conserva las etiquetas normalizadas: Sitio web, Sitio web público, LinkedIn", async () => {
     render(<MyOrganization />);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     expect(screen.getByLabelText("Sitio web")).toBeInTheDocument();
     expect(screen.getByLabelText("Sitio web público")).toBeInTheDocument();
     expect(screen.getByLabelText("LinkedIn")).toBeInTheDocument();
-    expect(screen.getByLabelText("Número de cohort")).toBeInTheDocument();
-    expect(screen.getByLabelText("Año del cohort")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Número de cohort")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Nº de cohort/)).not.toBeInTheDocument();
   });
 
@@ -99,7 +98,7 @@ describe("MyOrganization", () => {
     });
     render(<MyOrganization />);
     await screen.findByText("Fintech");
-    expect(screen.getByText("#3 · 2026")).toBeInTheDocument();
+    expect(screen.queryByText("#3 · 2026")).not.toBeInTheDocument();
   });
 
   it("el texto no usa guiones largos", async () => {

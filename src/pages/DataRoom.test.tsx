@@ -69,7 +69,7 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     state.docs.errorStatus = 500;
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar el Data Room");
-    expect(screen.queryByText(/Todavía no creaste ninguna carpeta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no has creado ninguna carpeta/)).not.toBeInTheDocument();
     expect(screen.queryByText(/documentos cargados/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(state.docs.retry).toHaveBeenCalledTimes(1);
@@ -93,7 +93,7 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
 
   it("sin error y sin carpetas sigue mostrando el estado vacío", () => {
     renderPage();
-    expect(screen.getByText(/Todavía no creaste ninguna carpeta/)).toBeInTheDocument();
+    expect(screen.getByText(/Todavía no has creado ninguna carpeta/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -128,7 +128,8 @@ const renderAt = (url: string) =>
 describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   beforeEach(() => {
     state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
-    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    // Con el Data Room vacío no hay pestañas: se parte de una carpeta existente.
+    state.folders = { folders: [{ id: "f1" }], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
   });
 
   it("?tab=accesos abre Accesos y marca la pestaña activa", () => {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
-import { Input } from "@/components/ui/input";
+import { TextField } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 
 type Props = {
   open: boolean;
@@ -37,18 +38,18 @@ export function FolderNameDialog({ open, onOpenChange, mode, initialName = "", b
       title={mode === "create" ? "Nueva carpeta" : "Renombrar carpeta"}
       description={mode === "create" ? "Elige un nombre para organizar tus documentos." : "Cambia el nombre de esta carpeta."}
       onSubmit={handleSubmit}
-      submitLabel={mode === "create" ? "Crear" : "Guardar"}
+      submitLabel={mode === "create" ? "Crear carpeta" : "Guardar nombre"}
       busy={busy}
+      contentClassName={cn(styles.modal, "shadow-none")}
     >
-      <FormField label="Nombre">
-        <Input
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
-          placeholder="Ej: Contratos 2026"
-        />
-      </FormField>
+      <TextField
+        label="Nombre"
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+        placeholder="Ej: Contratos 2026"
+      />
     </FormDialog>
   );
 }

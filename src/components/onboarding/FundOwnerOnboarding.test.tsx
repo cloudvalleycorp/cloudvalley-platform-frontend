@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FundOwnerOnboarding } from "@/components/onboarding/FundOwnerOnboarding";
@@ -68,7 +68,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   it("pide solo los campos que existen y no inventa tesis ni ticket", async () => {
     renderAt("/onboarding?paso=1");
     expect(await screen.findByRole("heading", { name: "Completa el perfil de Fondo Norte" })).toBeInTheDocument();
-    for (const l of ["Vertical", "Sitio web", "LinkedIn", "Descripción", "Tu nombre (opcional)"]) expect(screen.getByLabelText(l)).toBeInTheDocument();
+    for (const l of ["Vertical", "Sitio web", "LinkedIn", "Descripción"]) expect(screen.getByLabelText(l)).toBeInTheDocument();
     expect(screen.getByLabelText("Subir logo")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/tesis|ticket|etapa objetivo/i);
   });
@@ -125,14 +125,13 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
     expect(localStorage.getItem("cv_onboarding_skipped:f1")).toBeNull();
   });
 
-  it("el nombre de la cuenta se guarda con manage-users si cambia", async () => {
-    auth.v = { ...auth.v, full_name: null };
+  it("D128: no vuelve a pedir el nombre de la persona ni escribe la cuenta", async () => {
     renderAt("/onboarding?paso=1");
-    fireEvent.change(await screen.findByLabelText("Tu nombre (opcional)"), { target: { value: "Ana Pérez" } });
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    expect(screen.queryByLabelText(/Tu nombre|Nombre y apellido/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     await screen.findByText("Paso 2 de 3");
-    const named = calls.find((c) => c.method === "PATCH" && c.url.includes("manage-users"));
-    expect(named?.body).toEqual({ user_id: "u1", full_name: "Ana Pérez" });
+    expect(calls.some((c) => c.method === "PATCH" && c.url.includes("manage-users"))).toBe(false);
   });
 });
 
@@ -179,9 +178,9 @@ describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
 });
 
 describe("FundOwnerOnboarding: paso 2 (criterios)", () => {
-  it("lleva a /requisitos con 'Definir ahora' u 'Omitir'", async () => {
+  it("lleva a /requisitos con 'Definir requisitos' u 'Omitir'", async () => {
     renderAt("/onboarding?paso=2");
-    expect(await screen.findByRole("link", { name: "Definir ahora" })).toHaveAttribute("href", "/requisitos");
+    expect(await screen.findByRole("link", { name: "Definir requisitos" })).toHaveAttribute("href", "/requisitos");
     fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
     expect(await screen.findByText("Paso 3 de 3")).toBeInTheDocument();
   });
@@ -191,7 +190,7 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
   it("con plan muestra 'N de M', los seats y las vías reales, y nombra las secciones del rol", async () => {
     renderAt("/onboarding?paso=3");
     const ways = await screen.findByTestId("fund-connect-ways");
-    expect(ways).toHaveTextContent("3 de 10 conectadas, 1 reservada por invitaciones");
+    expect(ways).toHaveTextContent("3 de 10.");
     expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
     expect(ways).toHaveTextContent("Invita a una startup por correo.");
     expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
@@ -210,10 +209,9 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
     renderAt("/onboarding?paso=3");
     const pending = await screen.findByTestId("fund-plan-pending");
     expect(pending).toHaveTextContent("Tu fondo está pendiente de plan");
-    expect(pending).toHaveTextContent("team@cloudvalley.vc");
     expect(screen.queryByRole("link", { name: "Ir a Conexiones" })).toBeNull();
     expect(screen.queryByTestId("fund-connect-ways")).toBeNull();
-    expect(screen.getByRole("link", { name: /Escribir al equipo/ })).toHaveAttribute(
+    expect(within(pending).getByRole("link", { name: /Escribir al equipo/ })).toHaveAttribute(
       "href",
       `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Fondo pendiente de plan: Fondo Norte")}`,
     );

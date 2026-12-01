@@ -1,3 +1,4 @@
+import { WORDMARK_PNG_DATA_URL } from "@/lib/brandWordmarkPng";
 // Builder del PDF de un reporte, formato horizontal 16:9 aprobado en el mockup
 // reporting-founder (PDF 16:9): portada + una slide por sección, con sus KPIs.
 // Si una sección no entra en seis tarjetas, sigue en slides de continuación.
@@ -153,7 +154,7 @@ function sectionSlides(section: ReportPdfSection): SectionSlide[] {
 }
 
 function footerHtml(page: number, total: number): string {
-  return `<footer class="footer"><span>CloudValley</span><span>Página ${page} de ${total}</span></footer>`;
+  return `<footer class="footer"><span><img class="wordmark" src="${WORDMARK_PNG_DATA_URL}" alt="CloudValley"></span><span>Página ${page} de ${total}</span></footer>`;
 }
 
 function coverHtml(input: ReportPdfInput, page: number, total: number): string {
@@ -230,7 +231,8 @@ p { margin: 0; }
 .empty { font-size: 14px; color: ${MUTED}; }
 .note { border-top: 1px solid ${LINE}; padding-top: 12px; }
 .note-text { font-size: 14px; line-height: 1.5; margin-top: 6px; white-space: pre-line; }
-.footer { display: flex; justify-content: space-between; font-size: 12px; color: ${MUTED}; }
+.footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: ${MUTED}; }
+.wordmark { display: block; height: 18px; width: auto; }
 `;
 
 export function buildReportPdfHtml(input: ReportPdfInput): string {

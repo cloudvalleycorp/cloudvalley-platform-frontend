@@ -23,20 +23,20 @@ export function ImportLogTable({ logs, emptyLabel }: { logs: ImportLogEntry[]; e
         return (
           <div
             key={log.import_log_id}
-            className={`border rounded-lg p-4 bg-card ${failed ? "border-destructive/40" : "border-border"}`}
+            className={`border rounded-btn p-4 bg-surface-card ${failed ? "border-danger-border" : "border-border"}`}
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-medium">{log.period}</span>
-                  <span className="text-xs text-muted-foreground uppercase tracking-wide">{log.source_type}</span>
+                  <span className="text-xs text-text-secondary uppercase tracking-normal">{log.source_type}</span>
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">
+                <div className="text-xs text-text-secondary mt-1">
                   {new Date(log.started_at).toLocaleString("es-AR")} · {log.triggered_by}
                 </div>
               </div>
               <span
-                className={`inline-flex items-center gap-1 text-xs shrink-0 ${hasErrors ? "text-destructive-dark" : "text-muted-foreground"}`}
+                className={`inline-flex items-center gap-1 text-xs shrink-0 ${hasErrors ? "text-danger" : "text-text-secondary"}`}
               >
                 {hasErrors ? <AlertCircle size={12} strokeWidth={1.5} /> : <CheckCircle2 size={12} strokeWidth={1.5} />}
                 {failed
@@ -46,19 +46,19 @@ export function ImportLogTable({ logs, emptyLabel }: { logs: ImportLogEntry[]; e
               </span>
             </div>
             {grouped.length > 0 && (
-              <ul className="mt-3 pt-3 border-t border-border/50 space-y-1.5">
+              <ul className="mt-3 pt-3 border-t border-border space-y-2">
                 {grouped.map((g, i) => (
-                  <li key={i} className="text-xs text-destructive-dark">
+                  <li key={i} className="text-xs text-danger">
                     <span className="font-medium">{g.field}</span>: {g.reason}
                     {g.count > 1 && (
-                      <span className="text-muted-foreground">
+                      <span className="text-text-secondary">
                         {" "}
                         (afecta {g.count} fila{g.count === 1 ? "" : "s"}
                         {g.rows.length > 0 && `, ej. ${g.rows.join(", ")}${g.count > g.rows.length ? "…" : ""}`})
                       </span>
                     )}
                     {g.count === 1 && g.rows.length > 0 && (
-                      <span className="text-muted-foreground"> (fila {g.rows[0]})</span>
+                      <span className="text-text-secondary"> (fila {g.rows[0]})</span>
                     )}
                   </li>
                 ))}
@@ -71,7 +71,7 @@ export function ImportLogTable({ logs, emptyLabel }: { logs: ImportLogEntry[]; e
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="inline-flex min-h-[1.5rem] items-center text-xs text-primary-dark hover:underline"
+          className="inline-flex min-h-6 items-center text-xs text-text hover:underline"
         >
           {expanded ? "Ver menos" : `Ver los ${logs.length - MAX_VISIBLE} restantes`}
         </button>

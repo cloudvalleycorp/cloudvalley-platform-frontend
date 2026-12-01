@@ -1,8 +1,8 @@
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeVariant } from "@/components/ds";
 import type { DocumentStatus } from "@/lib/dataRoom";
 
-const CONFIG: Record<DocumentStatus, { label: string; variant: "secondary" | "warning" | "success" }> = {
-  missing: { label: "Falta", variant: "secondary" },
+const CONFIG: Record<DocumentStatus, { label: string; variant: BadgeVariant }> = {
+  missing: { label: "Falta", variant: "neutral" },
   uploaded: { label: "Subido", variant: "warning" },
   verified: { label: "Verificado", variant: "success" },
 };

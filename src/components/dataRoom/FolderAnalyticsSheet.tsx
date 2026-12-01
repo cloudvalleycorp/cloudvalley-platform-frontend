@@ -1,7 +1,12 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { EmptyState } from "@/components/EmptyState";
 import { BarChart3 } from "lucide-react";
+import { Card, CardRow, CardRows, StatTile } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { useFolderAnalytics } from "@/hooks/useFolderAnalytics";
 
 type Props = {
@@ -14,47 +19,45 @@ type Props = {
 
 /** Igual que DocumentAnalyticsSheet, pero sumando todos los documentos de una carpeta (y sus subcarpetas) — ver useFolderAnalytics.ts. */
 export function FolderAnalyticsSheet({ open, onOpenChange, companyId, folderName, documentIds }: Props) {
-  const { data, loading } = useFolderAnalytics(companyId, documentIds, open);
+  const { data, loading, isError, errorStatus, retry } = useFolderAnalytics(companyId, documentIds, open);
+  useUnauthorizedRedirect(errorStatus);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className={cn(styles.panel, "shadow-none")}>
         <SheetHeader className="text-left">
           <SheetTitle>Actividad de "{folderName}"</SheetTitle>
           <SheetDescription>Suma de todos los documentos de esta carpeta, incluidas sus subcarpetas.</SheetDescription>
         </SheetHeader>
-        <div className="mt-5 space-y-6">
+        <div className={styles.panelBody}>
           {loading ? (
             <LoadingState />
+          ) : isError ? (
+            errorStatus === 401 ? null : <LoadError what="la actividad de esta carpeta" status={errorStatus} onRetry={retry} bordered={false} />
           ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0) ? (
-            <EmptyState icon={BarChart3} title="Todavía no abrieron nada aquí." description="En cuanto un inversor abra un documento de esta carpeta vas a ver su actividad." />
+            <EmptyState icon={BarChart3} title="Todavía no abrieron nada aquí." description="Aquí vas a ver quién abre y quién descarga los documentos de esta carpeta, para saber si tu fondo ya los revisó. Se llena cuando un fondo conectado abra alguno." />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Aperturas totales</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{data.total_opens}</div>
-                </div>
-                <div className="border border-border rounded-lg p-3">
-                  <div className="text-xs text-muted-foreground">Descargas totales</div>
-                  <div className="text-xl font-medium tabular-nums mt-1">{data.total_downloads}</div>
-                </div>
+              <div className={styles.stats}>
+                <StatTile label="Aperturas totales" value={String(data.total_opens)} />
+                <StatTile label="Descargas totales" value={String(data.total_downloads)} />
               </div>
 
               {data.by_person.length > 0 && (
-                <div>
-                  <div className="text-xs font-medium text-muted-foreground mb-2">Por persona</div>
-                  <div className="border border-border rounded-lg divide-y divide-border">
+                <Card title="Por persona" titleAs="h3">
+                  <CardRows>
                     {data.by_person.map((p) => (
-                      <div key={p.viewer_user_id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
-                        <span className="truncate">{p.viewer_name}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-                          {p.opens} apertura{p.opens === 1 ? "" : "s"} · {p.downloads} descarga{p.downloads === 1 ? "" : "s"}
+                      <CardRow key={p.viewer_user_id}>
+                        <span className={styles.text}>
+                          <span className={styles.name}>{p.viewer_name}</span>
+                          <span className={styles.meta}>
+                            {p.opens} apertura{p.opens === 1 ? "" : "s"} · {p.downloads} descarga{p.downloads === 1 ? "" : "s"}
+                          </span>
                         </span>
-                      </div>
+                      </CardRow>
                     ))}
-                  </div>
-                </div>
+                  </CardRows>
+                </Card>
               )}
             </>
           )}

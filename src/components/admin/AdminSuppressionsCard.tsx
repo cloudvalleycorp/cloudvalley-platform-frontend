@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MailX, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
@@ -76,7 +76,7 @@ export function AdminSuppressionsCard() {
       description="Correos que no reciben invitaciones. Los correos de acceso siguen saliendo. No se muestran las direcciones: consulta una por su correo."
       action={
         supported && (
-          <Button size="sm" variant="outline" onClick={() => { setEmail(""); setAdding(true); }}>
+          <Button size="sm" variant="secondary" onClick={() => { setEmail(""); setAdding(true); }}>
             <Plus size={14} aria-hidden="true" /> Agregar correo
           </Button>
         )
@@ -87,43 +87,43 @@ export function AdminSuppressionsCard() {
       ) : q.isError && !supported ? (
         <LoadError what="la lista de no volver a escribir" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : !supported ? (
-        <EmptyState icon={MailX} title="El servidor todavía no ofrece esta lista." bordered={false} className="p-6" />
+        <EmptyState icon={MailX} title="El servidor todavía no ofrece esta lista." description="Aquí verás los correos que no reciben invitaciones. Aparecerán cuando el servidor tenga esta función." bordered={false} className="p-6" />
       ) : (
         <div className="space-y-4">
           <form onSubmit={check} noValidate className="flex flex-col sm:flex-row sm:items-end gap-2">
             <div className="flex-1">
               <FormField label="Consultar un correo" htmlFor="suppression-lookup">
-                <Input id="suppression-lookup" type="email" autoComplete="off" value={lookup} onChange={(e) => { setLookup(e.target.value); setLookupResult(null); }} className="h-11" />
+                <Input id="suppression-lookup" type="email" autoComplete="off" value={lookup} onChange={(e) => { setLookup(e.target.value); setLookupResult(null); }} />
               </FormField>
             </div>
-            <Button type="submit" variant="outline" className="min-h-11" disabled={checking || !lookup.trim()}>
+            <Button type="submit" variant="secondary" disabled={checking || !lookup.trim()}>
               {checking ? "Consultando…" : "Consultar"}
             </Button>
           </form>
           {lookupResult && (
-            <div role={lookupResult.error ? "alert" : "status"} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className={lookupResult.error ? "text-destructive-dark" : "text-foreground"}>{lookupResult.text}</span>
+            <div role={lookupResult.error ? "alert" : "status"} className="flex flex-wrap items-center gap-2 text-base">
+              <span className={lookupResult.error ? "text-danger" : "text-text"}>{lookupResult.text}</span>
               {lookupResult.found && (
-                <Button size="sm" variant="ghost" onClick={() => setRemoving(lookupResult.found)}>
+                <Button size="sm" variant="danger" onClick={() => setRemoving(lookupResult.found)}>
                   Quitar de la lista
                 </Button>
               )}
             </div>
           )}
-          <p className="text-sm text-muted-foreground" data-testid="suppression-total">Total: {pages[0].total ?? items.length}</p>
+          <p className="text-base text-text-secondary" data-testid="suppression-total">Total: {pages[0].total ?? items.length}</p>
           {items.length === 0 ? (
-            <EmptyState icon={MailX} title="La lista está vacía." bordered={false} className="p-6" />
+            <EmptyState icon={MailX} title="La lista está vacía." description="Aquí verás los correos que no reciben invitaciones, para respetar a quien no quiere recibirlas." action={{ label: "Agregar el primer correo", onClick: () => { setEmail(""); setAdding(true); } }} bordered={false} className="p-6" />
           ) : (
             <ul className="divide-y divide-border" aria-label="Correos en la lista">
               {items.map((s) => (
-                <li key={s.suppression_id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm">
+                <li key={s.suppression_id} className="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-base">
                   <div className="min-w-0">
-                    <p className="text-foreground break-words">{s.reason || "Sin motivo"}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-text break-words">{s.reason || "Sin motivo"}</p>
+                    <p className="text-xs text-text-secondary">
                       {SOURCE_LABEL[s.source ?? ""] ?? s.source ?? "Sin dato"} · {fmt(s.created_at)} · {s.suppression_id.slice(0, 8)}
                     </p>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(s)} aria-label={`Quitar ${s.suppression_id.slice(0, 8)} de la lista`}>
+                  <Button size="sm" variant="danger" onClick={() => setRemoving(s)} aria-label={`Quitar ${s.suppression_id.slice(0, 8)} de la lista`}>
                     Quitar
                   </Button>
                 </li>
@@ -132,7 +132,7 @@ export function AdminSuppressionsCard() {
           )}
           {q.isError && <LoadError what="más correos" status={errorStatus(q.error)} onRetry={() => void q.fetchNextPage()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />}
           {q.hasNextPage && (
-            <Button variant="outline" className="min-h-11" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+            <Button variant="secondary" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
               {q.isFetchingNextPage ? "Cargando…" : "Ver más"}
             </Button>
           )}
@@ -159,7 +159,7 @@ export function AdminSuppressionsCard() {
           }}
         >
           <FormField label="Correo" htmlFor="suppression-add-email">
-            <Input id="suppression-add-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
+            <Input id="suppression-add-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           </FormField>
         </ReasonDialog>
       )}

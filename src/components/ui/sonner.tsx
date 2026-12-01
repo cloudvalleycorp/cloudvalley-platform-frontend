@@ -9,14 +9,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      className="toaster group"
+      className="group"
       toastOptions={{
         classNames: {
+          // group-data-[sonner-toaster]: misma especificidad que el gancho .toaster de shadcn, para ganarle al estilo de sonner.
           toast:
-            "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-          description: "group-[.toast]:text-muted-foreground",
-          actionButton: "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-          cancelButton: "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+            "group toast group-data-[sonner-toaster]:bg-bg group-data-[sonner-toaster]:text-text group-data-[sonner-toaster]:border-border group-data-[sonner-toaster]:shadow-float",
+          description: "group-[.toast]:text-text-secondary",
+          actionButton: "group-[.toast]:bg-btn-primary-bg group-[.toast]:text-btn-primary-text",
+          cancelButton: "group-[.toast]:bg-surface-sidebar group-[.toast]:text-text-secondary",
         },
       }}
       {...props}

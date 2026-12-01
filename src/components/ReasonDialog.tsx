@@ -72,7 +72,7 @@ export function ReasonDialog({
         <Textarea id={`${idPrefix}-reason`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={submitted && invalid ? true : undefined} />
       </FormField>
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}

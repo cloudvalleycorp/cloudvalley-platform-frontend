@@ -149,11 +149,11 @@ describe("Metrics: la puerta de la primera planilla", () => {
     owner.is_owner = true;
   });
 
-  it("sin plan premium muestra el aviso en lugar de la acción", () => {
+  it("sin plan premium no ofrece la acción ni menciona Premium (D125)", () => {
     sheets.connections = [];
     premium.locked = true;
     abrir("/metrics?tab=explorer");
-    expect(screen.getByText("Esta función es parte de Premium.")).toBeInTheDocument();
+    expect(screen.queryByText(/parte de Premium/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();
     premium.locked = false;
   });

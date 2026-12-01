@@ -17,15 +17,15 @@ export function CohortFilterSelect({
   if (cohorts.length === 0) return null;
   return (
     <Select value={value ?? "all"} onValueChange={(v) => onChange(v === "all" ? undefined : v)}>
-      <SelectTrigger className={className ?? "h-11 w-full sm:w-56"} aria-label="Filtrar por cohorte del fondo">
-        <SelectValue placeholder="Todas las cohortes" />
+      <SelectTrigger className={className ?? "w-full sm:w-auto sm:gap-2"} aria-label="Filtrar por batch del fondo">
+        <SelectValue placeholder="Todos los batches" />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">Todas las cohortes</SelectItem>
-        <SelectItem value={COHORT_NONE}>Sin cohorte</SelectItem>
+        <SelectItem value="all">Todos los batches</SelectItem>
+        <SelectItem value={COHORT_NONE}>Sin batch</SelectItem>
         {cohorts.map((c) => (
           <SelectItem key={c.id} value={c.id}>
-            {c.archived ? `${c.name} (archivada)` : c.name}
+            {c.archived ? `${c.name} (archivado)` : c.name}
           </SelectItem>
         ))}
       </SelectContent>

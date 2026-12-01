@@ -2,53 +2,15 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { groupStartupTasks, isFundTask } from "@/lib/tasks";
-import { ListTodo } from "lucide-react";
-import { SectionCard } from "@/components/SectionCard";
-import { EmptyState } from "@/components/EmptyState";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ActionLink, Button, Card, TaskList, TaskRow } from "@/components/ds";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { dueLabel, type RoadmapTask } from "@/lib/roadmap";
-import { cn } from "@/lib/utils";
 
 type Props = {
   tasks: RoadmapTask[];
   loading: boolean;
   onToggleDone: (task: RoadmapTask) => void | Promise<unknown>;
 };
-
-// showRequester=false en el grupo "Tareas propias" — ahí requested_by_name
-// es siempre el propio founder mirando la pantalla, "Pedida por vos mismo"
-// no aporta nada (bug de UX real encontrado en vivo 2026-09-08, recién
-// visible ahora que requested_by_user_id llega poblado de verdad).
-function TaskRow({
-  task,
-  onToggleDone,
-  busy = false,
-  showRequester = true,
-}: {
-  task: RoadmapTask;
-  onToggleDone: (task: RoadmapTask) => void;
-  busy?: boolean;
-  showRequester?: boolean;
-}) {
-  const due = dueLabel(task.due_date, task.is_overdue);
-  const requester = showRequester ? task.requested_by_name : null;
-  return (
-    <div className="flex items-start gap-3 py-2.5 border-t border-border first:border-t-0">
-      <Checkbox className="mt-0.5" checked={false} disabled={busy} onCheckedChange={() => onToggleDone(task)} aria-label={`Marcar "${task.title}" como hecha`} />
-      <Link to={`/roadmap?task=${encodeURIComponent(task.startup_task_id)}`} className="flex-1 min-w-0 hover:underline underline-offset-2">
-        <p className="text-sm">{task.title}</p>
-        {(due || requester) && (
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {requester && <span>Pedida por {requester}</span>}
-            {requester && due && <span className="mx-1.5 text-border">·</span>}
-            {due && <span className={cn(task.is_overdue && "text-destructive-dark font-medium")}>{due}</span>}
-          </p>
-        )}
-      </Link>
-    </div>
-  );
-}
 
 // Qué tengo pendiente (D83): las pendientes agrupadas como en Roadmap, un grupo por fondo (con su nombre),
 // luego "Mis tareas" y "De CloudValley". Se muestran hasta MAX_VISIBLE; el resto está en Roadmap.
@@ -86,38 +48,56 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
     .filter((v) => v.rows.length > 0);
   const hiddenCount = pendingAll.length - visible.reduce((n, v) => n + v.rows.length, 0);
 
+  // Sin tareas pendientes la tarjeta sigue a la vista: explica qué se verá aquí y lleva a Roadmap (antes desaparecía sin avisar).
+  if (!loading && pendingAll.length === 0) {
+    return (
+      <Card title="Qué tengo pendiente">
+        <p className="text-base text-text">No tienes tareas pendientes.</p>
+        <p className="text-base text-text-secondary">Aquí verás las tareas que te pida un fondo y las que crees en tu Roadmap, para saber qué hacer ahora.</p>
+        <div>
+          <Button asChild variant="secondary" size="sm">
+            <Link to="/roadmap">Ir a Roadmap</Link>
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
   return (
-    <SectionCard
-      padding="sm"
-      title="Qué tengo pendiente"
-      description={pendingAll.length > 0 ? `${pendingAll.length} tarea${pendingAll.length === 1 ? "" : "s"}` : undefined}
-    >
+    <Card title="Qué tengo pendiente">
       {loading ? (
         <SkeletonSection rows={3} columns={1} />
-      ) : pendingAll.length === 0 ? (
-        <EmptyState
-          bordered={false}
-          icon={ListTodo}
-          title="No tienes tareas pendientes."
-          description="Cuando un fondo te pida una tarea, la vas a ver aquí. El resto está en tu Roadmap."
-          action={{ label: "Ver Roadmap", onClick: () => navigate("/roadmap") }}
-        />
       ) : (
-        <div className="space-y-5">
+        <>
+          <p className="text-xs text-text-secondary">
+            {pendingAll.length} tarea{pendingAll.length === 1 ? "" : "s"}
+          </p>
           {visible.map(({ g, rows }) => (
             <div key={g.key}>
-              <p className="text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground mb-1">{g.name}</p>
-              {rows.map((t) => (
-                <TaskRow key={t.startup_task_id} task={t} onToggleDone={request} busy={busy.has(t.startup_task_id)} showRequester={g.kind === "fund"} />
-              ))}
+              <h3 className="text-xs font-medium text-text-secondary">{g.name}</h3>
+              <TaskList>
+                {rows.map((t) => (
+                  <TaskRow
+                    key={t.startup_task_id}
+                    label={t.title}
+                    area={dueLabel(t.due_date, t.is_overdue) ?? undefined}
+                    done={false}
+                    disabled={busy.has(t.startup_task_id)}
+                    onDoneChange={() => request(t)}
+                    onOpen={() => navigate(`/roadmap?task=${encodeURIComponent(t.startup_task_id)}`)}
+                  />
+                ))}
+              </TaskList>
             </div>
           ))}
           {hiddenCount > 0 && (
-            <Link to="/roadmap" className="text-xs font-medium text-primary-dark hover:underline inline-flex min-h-[1.5rem] items-center">
-              Ver las {hiddenCount} restantes en Roadmap →
-            </Link>
+            <div>
+              <ActionLink asChild>
+                <Link to="/roadmap">Ver las {hiddenCount} restantes en Roadmap</Link>
+              </ActionLink>
+            </div>
           )}
-        </div>
+        </>
       )}
       <ConfirmationDialog
         open={!!confirming}
@@ -135,6 +115,6 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
           if (t) void complete(t);
         }}
       />
-    </SectionCard>
+    </Card>
   );
 }

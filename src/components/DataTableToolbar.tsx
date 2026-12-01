@@ -21,18 +21,18 @@ export function DataTableToolbar({
   return (
     <div className={cn("flex flex-wrap items-center gap-2 mb-4", className)}>
       {onSearchChange && (
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 min-w-field-lg">
           <Search
             size={14}
             strokeWidth={1.5}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
           />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="pl-9 h-9"
+            className="pl-8 h-btn-md"
           />
         </div>
       )}

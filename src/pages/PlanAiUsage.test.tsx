@@ -63,30 +63,27 @@ describe("Tu plan: consumo de IA del mes", () => {
     expect(within(meter).queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  it("agotado: lo dice con la fecha y la salida por correo, con la barra llena y el estado en texto", async () => {
+  it("agotado: lo dice con la fecha, con la barra llena y el estado en texto; el contacto es el único botón de la pantalla", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "exhausted", used: 150, limit: 150, remaining: 0, renews_at: "2026-12-01T00:00:00+00:00" } });
     renderUi(<Plan />);
     const meter = await screen.findByTestId("ai-usage");
-    expect(meter).toHaveTextContent(`Ya usaste tus consultas de IA de este mes. Se renuevan el ${RENEWS}, o escríbenos a team@cloudvalley.vc para ampliar.`);
+    expect(meter).toHaveTextContent(`Ya usaste tus consultas de IA de este mes. Se renuevan el ${RENEWS}.`);
     expect(meter).toHaveTextContent("Agotado");
     expect(within(meter).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
-    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+    expect(meter.textContent).not.toMatch(/team@/);
   });
 
-  it("no configurado y falla de verificación: sin barra, sin cifras y sin la palabra configurado", async () => {
-    const message = "La IA no está disponible en tu cuenta por ahora. Escríbenos a team@cloudvalley.vc.";
+  it("no configurado o sin verificar: no se lista ni se ofrece el Asistente y no hay barra", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "not_configured", used: 0, limit: null, remaining: null, renews_at: null } });
     const first = renderUi(<Plan />);
-    const meter = await screen.findByTestId("ai-usage");
-    expect(meter).toHaveTextContent(message);
-    expect(within(meter).queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(meter.textContent).not.toMatch(/configurad/i);
+    expect(await screen.findByText("El Asistente no está disponible en tu cuenta por ahora.")).toBeInTheDocument();
+    expect(screen.queryByTestId("ai-usage")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/configurad/i);
     first.unmount();
-    body = () => ({ plan: plan(), ai_credits: { state: "check_failed", used: null, limit: null, remaining: null, renews_at: "2026-12-01T00:00:00+00:00" } });
+    body = () => ({ plan: plan(), ai_credits: { state: "check_failed", used: null, limit: null, remaining: null, renews_at: null } });
     renderUi(<Plan />);
-    const second = await screen.findByTestId("ai-usage");
-    expect(second).toHaveTextContent(message);
-    expect(within(second).queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(await screen.findByText("No pudimos verificar tus consultas de IA en este momento.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
   it("si el servidor no manda ai_credits no se muestra el medidor", async () => {
@@ -104,9 +101,7 @@ describe("Tu plan: aviso al 80% de las consultas", () => {
     const meter = await screen.findByTestId("ai-usage");
     expect(meter).toHaveTextContent(`Te quedan pocas consultas de IA este mes (30). Se renuevan el ${RENEWS}.`);
     expect(meter).toHaveTextContent("Cerca del límite");
-    expect(meter).toHaveTextContent("Si necesitas más, escríbenos a team@cloudvalley.vc.");
     expect(meter).toHaveAttribute("data-level", "near");
-    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
   });
   it("por debajo del 80% o con tope 0 no hay aviso de cerca del límite", () => {
     expect(describeAiUsage(ok(119, 150) as never, true)).not.toMatch(/pocas/);

@@ -55,14 +55,14 @@ describe("AppLayout: entrada 'Tu plan'", () => {
     renderIt();
     const link = screen.getByRole("link", { name: "Tu plan" });
     expect(link).toHaveAttribute("href", "/plan");
-    expect(link).toHaveClass("hidden", "md:inline-flex");
+    expect(link.parentElement).toHaveClass("hidden", "md:block");
   });
 
   it("en pantallas chicas va dentro del menú de usuario, no en la barra", async () => {
     renderIt();
     openUserMenu();
     const item = await screen.findByRole("menuitem", { name: "Tu plan" });
-    expect(item).toHaveClass("md:hidden", "min-h-11");
+    expect(item).toHaveClass("md:hidden", "min-h-control-touch");
   });
 
   it("D101: el fondo (dueño o miembro) también la ve, en el encabezado y en el menú móvil", async () => {
@@ -70,9 +70,9 @@ describe("AppLayout: entrada 'Tu plan'", () => {
     renderIt();
     const link = screen.getByRole("link", { name: "Tu plan" });
     expect(link).toHaveAttribute("href", "/plan");
-    expect(link).toHaveClass("hidden", "md:inline-flex");
+    expect(link.parentElement).toHaveClass("hidden", "md:block");
     openUserMenu();
-    expect(await screen.findByRole("menuitem", { name: "Tu plan" })).toHaveClass("md:hidden", "min-h-11");
+    expect(await screen.findByRole("menuitem", { name: "Tu plan" })).toHaveClass("md:hidden", "min-h-control-touch");
   });
 
   it("D101: el fondo no ve el aviso de pantalla ajena en /plan", () => {

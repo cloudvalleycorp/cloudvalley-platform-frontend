@@ -38,14 +38,20 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const renderIt = (isOwner: boolean) =>
+const renderIt = (isOwner: boolean, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <FundSeatsSection isOwner={isOwner} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+/** Como la sección vacía no pinta nada, se espera a que la consulta termine antes de afirmar que no está. */
+const renderSettled = async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderIt(true, client);
+  await waitFor(() => expect(client.getQueryState(["fund-seats", "list"])?.status).toBe("success"));
+};
 const expiredPlan = () => json({ fund_plan: { plan: "basic", plan_valid_until: "2026-10-31", state: "expired", can_manage: true } });
 const posts = () => calls.filter((c) => c.method === "POST");
 const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
@@ -59,16 +65,17 @@ describe("FundSeatsSection: lectura", () => {
     expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeEnabled();
   });
 
-  it("carga: muestra el esqueleto y no la lista", () => {
-    list = () => new Response(null, { status: 200 });
+  it("carga: la sección no se muestra hasta tener datos", async () => {
     renderIt(true);
-    expect(screen.getByLabelText("Cargando seats")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Seats Premium" })).toBeInTheDocument();
   });
 
-  it("vacío: dice que no hay startups conectadas", async () => {
+  it("vacío: sin startups conectadas la sección no se muestra", async () => {
     list = () => json(body([]));
-    renderIt(true);
-    expect(await screen.findByText("Todavía no tienes startups conectadas a las que asignar un seat.")).toBeInTheDocument();
+    await renderSettled();
+    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /seat/i })).toBeNull();
   });
 
   it("error 503: aviso con Reintentar, sin cupo inventado", async () => {
@@ -96,14 +103,26 @@ describe("FundSeatsSection: lectura", () => {
 });
 
 describe("FundSeatsSection: cupo 0 y cupo lleno", () => {
-  it("cupo 0: estado explícito, Asignar deshabilitado y con su motivo", async () => {
+  it("cupo 0: la sección no se muestra y no hay forma de asignar", async () => {
     list = () => json(body([startup()], { total: 0, used: 0, free: 0 }));
+    await renderSettled();
+    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /seat/i })).toBeNull();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("cupo 0 con seats ya asignados: el dueño los ve, puede liberarlos y no puede asignar nuevos", async () => {
+    list = () =>
+      json(
+        body(
+          [startup({ seat: seat({ can_release: true }) }), startup({ company_id: "c2", company_name: "Beta" })],
+          { total: 0, used: 1, free: 0 },
+        ),
+      );
     renderIt(true);
-    expect((await screen.findAllByText("Tu fondo todavía no tiene seats. Escribe a team@cloudvalley.vc.")).length).toBeGreaterThan(0);
-    const btn = screen.getByRole("button", { name: "Asignar un seat a Acme" });
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute("aria-describedby", "seat-hint-c1");
-    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("todavía no tiene seats");
+    expect(await screen.findByRole("heading", { name: "Seats Premium" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Liberar el seat de Acme" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Asignar un seat a Beta" })).toBeDisabled();
   });
 
   it("cupo lleno: Asignar deshabilitado con el motivo", async () => {

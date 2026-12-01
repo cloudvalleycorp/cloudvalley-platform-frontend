@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useNavigate } from "react-router-dom";
+import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { FundOnboardingRow } from "@/components/onboarding/FundOnboardingRow";
 import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
@@ -12,7 +13,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { SectionCard } from "@/components/SectionCard";
+import { Badge, Button, Card, CardRow, CardRows, StatTile } from "@/components/ds";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
@@ -26,7 +27,7 @@ import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { formatRequirementValue } from "@/lib/metricRequirements";
 import { toPeriodString } from "@/lib/metricPeriod";
 import { CRITICALITY_LABELS } from "@/lib/roadmap";
-import { Compass, AlertTriangle, ListTodo, FileBarChart } from "lucide-react";
+import { Compass } from "lucide-react";
 
 // Briefing ejecutivo del portfolio — responde "¿qué está pasando?" en
 // segundos, sin entrar pantalla por pantalla. No hay endpoint dedicado de
@@ -34,7 +35,7 @@ import { Compass, AlertTriangle, ListTodo, FileBarChart } from "lucide-react";
 // datos = atención) y tareas vencidas, ambos ya confirmados por backend —
 // nunca se inventa un número que no salga de un endpoint real.
 export default function InvestorOverview() {
-  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email, is_owner } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
@@ -53,7 +54,7 @@ export default function InvestorOverview() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
           <EmptyState icon={Compass} title="Todavía no hay nada para mostrar." description="Vas a ver el resumen de tu portfolio apenas te unas a un fondo." />
         </div>
@@ -62,11 +63,12 @@ export default function InvestorOverview() {
   }
 
   const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
-  return <InvestorOverviewContent companies={companies} />;
+  return <InvestorOverviewContent companies={companies} isOwner={!!is_owner} />;
 }
 
-function InvestorOverviewContent({ companies }: { companies: { id: string; name: string }[] }) {
+function InvestorOverviewContent({ companies, isOwner }: { companies: { id: string; name: string }[]; isOwner: boolean }) {
   const navigate = useNavigate();
+  const noStartups = companies.length === 0;
   const now = new Date();
   const currentPeriod = toPeriodString(now.getMonth() + 1, now.getFullYear());
 
@@ -123,25 +125,28 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-12 space-y-8">
+      <div className="page-container space-y-8">
         <PageHeader
           title="Overview"
-          subtitle={`${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}`}
+          subtitle={noStartups ? "Cómo van las startups de tu portfolio y qué necesita tu atención." : `Cómo van las startups de tu portfolio y qué necesita tu atención. ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`}
           action={
+            noStartups ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
               <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
             </div>
+            )
           }
         />
-        <FundOnboardingRow />
+        {/* Sin startups conectadas la primera pantalla es solo el vacío: el aviso de perfil vuelve cuando hay contenido. */}
+        {!noStartups && <FundOnboardingRow />}
         <MemberWelcomeCard kind="fund" />
 
         {cohort.loadError && (
-          <LoadError what="el filtro de cohortes" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
+          <LoadError what="el filtro por batch" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
         )}
         {companies.length === 0 ? (
-          <EmptyState icon={Compass} title="Tu fondo todavía no tiene startups conectadas." description="Las conexiones con startups se gestionan desde Conexiones." />
+          <NoStartupsEmpty icon={Compass} />
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Compass}
@@ -149,129 +154,126 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
             action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
           />
         ) : loading ? (
-          <LoadingState variant="centered" className="py-16" />
+          <LoadingState variant="centered" className="py-12" />
         ) : (
           <>
             {standardMandatory.length === 0 ? (
               <EmptyState
                 icon={Compass}
                 title="Todavía no tienes métricas estándar marcadas como obligatorias."
-                description='Define una métrica estándar en Requisitos y márcala como obligatoria para que aparezca aquí agregada.'
-                action={{ label: "Ir a Requisitos", onClick: () => navigate("/requisitos") }}
+                description={
+                  isOwner
+                    ? "Aquí verás el total de cada métrica de tu portfolio, para saber cómo va en conjunto. Márcalas como obligatorias en Requisitos."
+                    : "Aquí verás el total de cada métrica de tu portfolio. El dueño de tu fondo las marca como obligatorias en Requisitos."
+                }
+                compact
+                secondaryAction={isOwner ? { label: "Ir a Requisitos", onClick: () => navigate("/requisitos") } : undefined}
               />
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {standardMandatory.map((r) => {
                   const agg = latestPeriod ? portfolioAggregates[r.requirement_id]?.[latestPeriod] : undefined;
                   const value = agg ? (r.value_type === "percentage" ? agg.avg : agg.sum) ?? null : null;
                   return (
-                    <div key={r.requirement_id} className="border border-border rounded-lg bg-card p-3">
-                      <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide truncate">{r.name}</p>
-                      <p className="text-lg font-medium text-foreground tabular-nums mt-1">
-                        {value !== null && value !== undefined ? formatRequirementValue(value, r) : "Sin reportar"}
-                      </p>
-                    </div>
+                    <StatTile
+                      key={r.requirement_id}
+                      label={r.name}
+                      value={value !== null && value !== undefined ? formatRequirementValue(value, r) : null}
+                    />
                   );
                 })}
-                <div className="border border-border rounded-lg bg-card p-3">
-                  <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide">Startups</p>
-                  <p className="text-lg font-medium text-foreground tabular-nums mt-1">{filteredCompanies.length}</p>
-                </div>
+                <StatTile label="Startups" value={String(filteredCompanies.length)} />
               </div>
             )}
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <SectionCard
-                padding="sm"
-                title={
-                  <span className="flex items-center gap-1.5">
-                    <AlertTriangle size={13} strokeWidth={1.5} aria-hidden="true" /> Necesitan atención
-                  </span>
-                }
-              >
+            <div className="grid lg:grid-cols-2 gap-4 items-start">
+              <Card title="Necesitan atención">
                 {attention.length === 0 && tasksFailed ? (
                   // Sin las tareas no se sabe si hay vencidas: no se afirma que nada necesita atención.
-                  <p className="text-sm text-muted-foreground">No pudimos revisar las tareas vencidas. Reintenta desde Tareas pendientes.</p>
+                  <p className="text-base text-text-secondary">No pudimos revisar las tareas vencidas. Reintenta desde Tareas pendientes.</p>
                 ) : attention.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Ninguna startup necesita atención ahora.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {attention.slice(0, 6).map((a, i) => (
-                      <button
-                        key={`${a.company_id}-${i}`}
-                        type="button"
-                        onClick={() => navigate(`/companies/${a.company_id}`)}
-                        className="w-full flex items-center justify-between gap-2 py-1.5 text-sm text-left hover:underline"
-                      >
-                        <span className="truncate">{a.company_name}</span>
-                        <span className="text-xs text-destructive-dark shrink-0">{a.reason}</span>
-                      </button>
-                    ))}
+                  <div className="text-base text-text-secondary">
+                    <p>Ninguna startup necesita atención ahora.</p>
+                    <p>Aquí verás las que no reportaron el mes o tienen tareas vencidas.</p>
                   </div>
+                ) : (
+                  <CardRows>
+                    {attention.slice(0, 6).map((a, i) => (
+                      <CardRow key={`${a.company_id}-${i}`}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/companies/${a.company_id}`)}
+                          className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                        >
+                          <span className="truncate">{a.company_name}</span>
+                          <Badge variant="warning" className="shrink-0">{a.reason}</Badge>
+                        </button>
+                      </CardRow>
+                    ))}
+                  </CardRows>
                 )}
-              </SectionCard>
+              </Card>
 
-              <SectionCard
-                padding="sm"
-                title={
-                  <span className="flex items-center gap-1.5">
-                    <ListTodo size={13} strokeWidth={1.5} aria-hidden="true" /> Tareas pendientes
-                  </span>
-                }
-              >
+              <Card title="Tareas pendientes">
                 {tasksFailed ? (
                   tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si crees que es un error, pídele acceso al dueño de tu fondo." bordered={false} className="p-4" />
                 ) : pendingTasks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Sin tareas pendientes.</p>
+                  <>
+                    <div className="text-base text-text-secondary">
+                      <p>Sin tareas pendientes.</p>
+                      <p>Aquí verás las tareas que pediste a tus startups y siguen abiertas.</p>
+                    </div>
+                    <div>
+                      <Button onClick={() => navigate("/tasks")}>Ir a Tasks</Button>
+                    </div>
+                  </>
                 ) : (
-                  <div className="space-y-1">
+                  <CardRows>
                     {pendingTasks.map((t) => (
-                      <button
-                        key={t.startup_task_id}
-                        type="button"
-                        onClick={() => navigate(`/companies/${t.company_id}?tab=tasks`)}
-                        className="w-full flex items-center justify-between gap-2 py-1.5 text-sm text-left hover:underline"
-                      >
-                        <span className="truncate">{t.title}</span>
-                        <span className={`text-xs shrink-0 ${t.is_overdue ? "text-destructive-dark" : "text-muted-foreground"}`}>
-                          {t.is_overdue ? "Vencida" : CRITICALITY_LABELS[t.criticality]}
-                        </span>
-                      </button>
+                      <CardRow key={t.startup_task_id}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/companies/${t.company_id}?tab=tasks`)}
+                          className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                        >
+                          <span className="truncate">{t.title}</span>
+                          <Badge variant={t.is_overdue ? "warning" : "neutral"} className="shrink-0">
+                            {t.is_overdue ? "Vencida" : CRITICALITY_LABELS[t.criticality]}
+                          </Badge>
+                        </button>
+                      </CardRow>
                     ))}
-                  </div>
+                  </CardRows>
                 )}
-              </SectionCard>
+              </Card>
 
-              <SectionCard
-                padding="sm"
-                title={
-                  <span className="flex items-center gap-1.5">
-                    <FileBarChart size={13} strokeWidth={1.5} aria-hidden="true" /> Updates recientes
-                  </span>
-                }
-              >
+              <Card title="Updates recientes">
                 {activityLoading ? (
                   <LoadingState variant="inline" />
                 ) : recentUpdates.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Sin updates recientes.</p>
-                ) : (
-                  <div className="space-y-1">
-                    {recentUpdates.map((e, i) => (
-                      <button
-                        key={`${e.related_id}-${i}`}
-                        type="button"
-                        onClick={() => navigate(`/companies/${e.company_id}?tab=updates`)}
-                        className="w-full flex items-center justify-between gap-2 py-1.5 text-sm text-left hover:underline"
-                      >
-                        <span className="truncate">{e.summary}</span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
-                        </span>
-                      </button>
-                    ))}
+                  <div className="text-base text-text-secondary">
+                    <p>Todavía no hay updates.</p>
+                    <p>Aquí verás los updates que tus startups te envíen, para leerlos sin entrar a cada una.</p>
                   </div>
+                ) : (
+                  <CardRows>
+                    {recentUpdates.map((e, i) => (
+                      <CardRow key={`${e.related_id}-${i}`}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/companies/${e.company_id}?tab=updates`)}
+                          className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                        >
+                          <span className="truncate">{e.summary}</span>
+                          <span className="text-xs text-text-secondary shrink-0">
+                            {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
+                          </span>
+                        </button>
+                      </CardRow>
+                    ))}
+                  </CardRows>
                 )}
-              </SectionCard>
+              </Card>
             </div>
           </>
         )}

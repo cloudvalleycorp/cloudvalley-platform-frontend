@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { undoWorkbookImport, WorkbookApiError, type UndoNotReverted, type UndoSkipped, type UndoWorkbookResponse } from "@/lib/workbookAnalysis";
 import { formatNumber } from "@/lib/workbookDecisions";
@@ -45,11 +45,11 @@ function keptLines(items: UndoNotReverted[]): string[] {
 function SkippedList({ items, total, nameOf }: { items: UndoSkipped[]; total: number; nameOf?: (id: string) => string }) {
   if (items.length === 0) return null;
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-surface p-3">
-      <p className="text-sm font-medium">
+    <div className="space-y-2 rounded-btn border border-border bg-surface-sidebar p-3">
+      <p className="text-base font-medium">
         {plural(total, "valor se queda", "valores se quedan")} {total === 1 ? "como está" : "como están"}
       </p>
-      <ul className="space-y-1 text-sm text-muted-foreground">
+      <ul className="space-y-1 text-base text-text-secondary">
         {items.map((s, i) => (
           <li key={`${s.metric_id}-${s.period}-${i}`} className="break-words">
             {s.metric_id ? (nameOf?.(s.metric_id) ?? s.metric_id) : "Valor"}
@@ -58,7 +58,7 @@ function SkippedList({ items, total, nameOf }: { items: UndoSkipped[]; total: nu
           </li>
         ))}
       </ul>
-      {total > items.length && <p className="text-xs text-muted-foreground">Y {(total - items.length).toLocaleString("es-AR")} más.</p>}
+      {total > items.length && <p className="text-xs text-text-secondary">Y {(total - items.length).toLocaleString("es-AR")} más.</p>}
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="max-h-dialog overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {phase.name === "done"
@@ -130,10 +130,10 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
           </DialogDescription>
         </DialogHeader>
 
-        <div aria-live="polite" className="space-y-3 text-sm">
-          {phase.name === "loading" && <p className="text-muted-foreground">Calculando qué vuelve atrás…</p>}
+        <div aria-live="polite" className="space-y-3 text-base">
+          {phase.name === "loading" && <p className="text-text-secondary">Calculando qué vuelve atrás…</p>}
           {phase.name === "error" && (
-            <p role="alert" className="rounded-lg border border-destructive bg-destructive/5 p-3 text-destructive-dark">
+            <p role="alert" className="rounded-btn border border-danger bg-danger-subtle p-3 text-danger">
               {phase.message}
             </p>
           )}
@@ -148,7 +148,7 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
               {kept.length > 0 && (
                 <div className="space-y-1">
                   <p className="font-medium">No cambia</p>
-                  <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
+                  <ul className="list-disc space-y-1 pl-5 text-text-secondary">
                     {kept.map((l) => (
                       <li key={l}>{l}</li>
                     ))}
@@ -156,12 +156,12 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
                 </div>
               )}
               {update && phase.name !== "done" && (
-                <p className="rounded-lg border border-border bg-surface p-3 text-muted-foreground">
+                <p className="rounded-btn border border-border bg-surface-sidebar p-3 text-text-secondary">
                   La próxima actualización de esta planilla puede volver a traer estos valores. Si no quieres que pase, pausa la actualización automática de la planilla.
                 </p>
               )}
               {phase.name === "done" && phase.result.remaining_total > 0 && (
-                <p role="status" className="rounded-lg border border-warning bg-warning/10 p-3">
+                <p role="status" className="rounded-btn border border-warning-border bg-warning-subtle p-3">
                   Quedan {plural(phase.result.remaining_total, "valor", "valores")} por revertir. Vuelve a deshacer la carga para completarlos.
                 </p>
               )}
@@ -173,30 +173,29 @@ export function UndoImportDialog({ companyId, importLogId, open, onOpenChange, o
           {phase.name === "done" ? (
             <>
               {phase.result.remaining_total > 0 && (
-                <Button type="button" variant="outline" onClick={() => void loadPreview()} className="min-h-11">
+                <Button type="button" variant="secondary" onClick={() => void loadPreview()}>
                   Seguir deshaciendo
                 </Button>
               )}
-              <Button type="button" onClick={() => onOpenChange(false)} className="min-h-11">
+              <Button variant="primary" type="button" onClick={() => onOpenChange(false)}>
                 Cerrar
               </Button>
             </>
           ) : (
             <>
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy} className="min-h-11">
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
                 Cancelar
               </Button>
               {phase.name === "error" ? (
-                <Button type="button" onClick={() => (phase.retry === "undo" && phase.preview ? void confirm(phase.preview) : void loadPreview())} className="min-h-11">
+                <Button variant="primary" type="button" onClick={() => (phase.retry === "undo" && phase.preview ? void confirm(phase.preview) : void loadPreview())}>
                   Probar de nuevo
                 </Button>
               ) : (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="danger-solid"
                   disabled={phase.name !== "preview"}
                   onClick={() => (phase.name === "preview" ? void confirm(phase.preview) : undefined)}
-                  className="min-h-11"
                 >
                   {phase.name === "undoing" ? "Deshaciendo…" : update ? "Deshacer actualización" : "Deshacer carga"}
                 </Button>

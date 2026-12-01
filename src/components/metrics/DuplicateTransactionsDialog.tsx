@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CopyCheck } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { handleMembershipError } from "@/lib/membership";
@@ -68,19 +68,19 @@ export function DuplicateTransactionsDialog({ open, onOpenChange, companyId, con
           bordered={false}
           icon={CopyCheck}
           title="Sin duplicados detectados."
-          description="Puede ser porque no hay ninguno, o porque esta conexión todavía no tiene el tipo de transacción clasificado (hace falta 'Resolver entidades' primero)."
+          description="Aquí verás las filas repetidas, que pueden inflar tus totales. Si todavía no clasificaste el tipo de transacción, usa primero «Resolver entidades» en el menú de la planilla."
         />
       ) : (
         <div className="space-y-4">
           {groups.map((g, gi) => (
-            <div key={gi} className="border border-warning/40 bg-warning/5 rounded-md p-3">
-              <p className="text-xs text-muted-foreground mb-2">
+            <div key={gi} className="border border-warning-border bg-warning-subtle rounded-btn p-3">
+              <p className="text-xs text-text-secondary mb-2">
                 {g.period} · {Object.values(g.entities).join(", ") || "sin entidad"} · {g.rows.length} filas iguales
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-muted-foreground">
+                    <tr className="text-left text-text-secondary">
                       <th className="pr-3 py-1">Fila</th>
                       {g.rows[0] &&
                         Object.keys(g.rows[0].fields).map((k) => (
@@ -92,8 +92,8 @@ export function DuplicateTransactionsDialog({ open, onOpenChange, companyId, con
                   </thead>
                   <tbody>
                     {g.rows.map((r) => (
-                      <tr key={r.row_number} className="border-t border-border/50">
-                        <td className="pr-3 py-1 font-mono">{r.row_number}</td>
+                      <tr key={r.row_number} className="border-t border-border">
+                        <td className="pr-3 py-1 tabular-nums">{r.row_number}</td>
                         {Object.values(r.fields).map((v, vi) => (
                           <td key={vi} className="pr-3 py-1">
                             {String(v)}

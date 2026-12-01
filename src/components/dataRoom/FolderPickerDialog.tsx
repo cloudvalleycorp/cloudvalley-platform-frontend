@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ChevronRight, ChevronDown, Folder, FolderPlus, FolderClosed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { EmptyState } from "@/components/EmptyState";
 import { cn } from "@/lib/utils";
 import { FolderNameDialog } from "@/components/dataRoom/FolderNameDialog";
@@ -26,55 +27,38 @@ function PickerRow({
   const disabled = excludeIds?.has(node.id) ?? false;
   return (
     <div>
-      <div
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
-        className={cn(
-          "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm",
-          disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:bg-surface",
-          selectedId === node.id && !disabled && "bg-primary/10 text-primary-dark"
-        )}
-        style={{ paddingLeft: 8 + depth * 18 }}
-        onClick={() => !disabled && onSelect(node.id)}
-        onKeyDown={(e) => {
-          if (!disabled && (e.key === "Enter" || e.key === " ")) {
-            e.preventDefault();
-            onSelect(node.id);
-          }
-        }}
-      >
+      <div className={styles.treeRow} style={{ paddingLeft: `calc(var(--space-4) * ${depth})` }}>
         {node.children.length > 0 ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((o) => !o);
-            }}
-            aria-label={open ? `Colapsar ${node.name}` : `Expandir ${node.name}`}
+          <IconButton
+            variant="ghost"
+            size="sm"
+            onClick={() => setOpen((o) => !o)}
+            label={open ? `Colapsar ${node.name}` : `Expandir ${node.name}`}
             aria-expanded={open}
-            className="text-muted-foreground shrink-0"
-          >
-            {open ? <ChevronDown size={13} strokeWidth={1.5} /> : <ChevronRight size={13} strokeWidth={1.5} />}
-          </button>
+            icon={open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
+          />
         ) : (
-          <span className="w-[13px] shrink-0" />
+          <span className={styles.treeSpacer} />
         )}
-        <Folder size={14} strokeWidth={1.5} className="shrink-0 text-muted-foreground" />
-        <span className="flex-1 truncate">{node.name}</span>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={selectedId === node.id && !disabled}
+          className={cn(styles.rowMain, styles.treeSelect)}
+          onClick={() => onSelect(node.id)}
+        >
+          <Folder className={styles.icon} aria-hidden="true" />
+          <span className={styles.groupName}>{node.name}</span>
+        </button>
         {!disabled && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCreateChild(node.id);
-            }}
-            className="p-1 -m-1 text-muted-foreground hover:text-foreground shrink-0"
+          <IconButton
+            variant="ghost"
+            size="sm"
+            onClick={() => onCreateChild(node.id)}
+            label={`Crear subcarpeta dentro de ${node.name}`}
             title="Crear subcarpeta aquí"
-            aria-label={`Crear subcarpeta dentro de ${node.name}`}
-          >
-            <FolderPlus size={13} strokeWidth={1.5} />
-          </button>
+            icon={<FolderPlus aria-hidden="true" />}
+          />
         )}
       </div>
       {open &&
@@ -144,40 +128,33 @@ export function FolderPickerDialog({
           onOpenChange(o);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className={cn(styles.modal, "shadow-none")}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+            <DialogTitle className={styles.modalTitle}>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
 
-          <div className="max-h-[50vh] overflow-y-auto -mx-1 px-1">
+          <div className={styles.tree}>
             {allowRoot && (
-              <div
-                role="button"
-                tabIndex={0}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm cursor-pointer hover:bg-surface",
-                  selectedId === null && "bg-primary/10 text-primary-dark"
-                )}
-                onClick={() => setSelectedId(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedId(null);
-                  }
-                }}
-              >
-                <span className="w-[13px] shrink-0" />
-                <FolderClosed size={14} strokeWidth={1.5} className="shrink-0 text-muted-foreground" />
-                <span className="flex-1">Raíz de Data Room</span>
+              <div className={styles.treeRow}>
+                <span className={styles.treeSpacer} />
+                <button
+                  type="button"
+                  aria-pressed={selectedId === null}
+                  className={cn(styles.rowMain, styles.treeSelect)}
+                  onClick={() => setSelectedId(null)}
+                >
+                  <FolderClosed className={styles.icon} aria-hidden="true" />
+                  <span className={styles.groupName}>Raíz de Data Room</span>
+                </button>
               </div>
             )}
             {tree.length === 0 ? (
               <EmptyState
                 bordered={false}
                 icon={Folder}
-                title="Todavía no creaste ninguna carpeta."
-                description="Crea la primera carpeta para poder elegirla aquí."
+                title="Todavía no has creado ninguna carpeta."
+                description="Aquí vas a ver tus carpetas para elegir un destino. Crea la primera con Nueva carpeta en la raíz."
               />
             ) : (
               tree.map((node) => (
@@ -194,15 +171,15 @@ export function FolderPickerDialog({
             )}
           </div>
 
-          <Button variant="outline" size="sm" className="w-fit" onClick={() => setCreatingUnder(null)}>
-            <FolderPlus size={13} strokeWidth={1.5} className="mr-1.5" /> Nueva carpeta en la raíz
+          <Button size="sm" className={styles.treeNewRoot} icon={<FolderPlus aria-hidden="true" />} onClick={() => setCreatingUnder(null)}>
+            Nueva carpeta en la raíz
           </Button>
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button disabled={selectedId === null && !allowRoot} onClick={() => onConfirm(selectedId)}>
+            <Button variant="primary" disabled={selectedId === null && !allowRoot} onClick={() => onConfirm(selectedId)}>
               {confirmLabel}
             </Button>
           </DialogFooter>

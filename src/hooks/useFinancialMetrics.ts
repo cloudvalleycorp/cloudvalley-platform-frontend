@@ -293,7 +293,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
           toast.error(CURRENCY_REQUIRED_MESSAGE);
           return false;
         }
-        toast.error(data?.error || "No pudimos guardar los datos. Revisa lo que cargaste y prueba de nuevo.");
+        toast.error(data?.error || "No pudimos guardar los datos. Revisa lo que has cargado y prueba de nuevo.");
         return false;
       }
       if (await handleMembershipError(res)) return false;

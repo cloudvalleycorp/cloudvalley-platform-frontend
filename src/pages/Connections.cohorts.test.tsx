@@ -65,11 +65,11 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
-    const select = await screen.findByLabelText("Cohorte del fondo de Acme");
+    const select = await screen.findByLabelText("Batch de Acme");
     await waitFor(() => expect(within(select).getByRole("option", { name: "Q1 2026" })).toBeInTheDocument());
     fireEvent.change(select, { target: { value: "a1" } });
     await waitFor(() => expect(posts().find((c) => c.body?.action === "set_connection_cohort")?.body).toEqual({ action: "set_connection_cohort", company_id: "c1", cohort_id: "a1" }));
-    expect(toast.success).toHaveBeenCalledWith("Cohorte actualizada.");
+    expect(toast.success).toHaveBeenCalledWith("Batch actualizado.");
   });
 
   it("el miembro la ve sin poder editarla y se avisa si la cambió la startup", async () => {
@@ -78,9 +78,27 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     asFund(false);
     renderIt();
     const cell = await screen.findByTestId("cohort-c1");
-    expect(cell).toHaveTextContent("Cohorte del fondo: Q1 2026");
+    expect(cell).toHaveTextContent("Batch: Q1 2026");
     expect(within(cell).queryByRole("combobox")).toBeNull();
-    expect(within(cell).getByText("Cambiada por la startup")).toBeInTheDocument();
+    expect(within(cell).getByText("Cambiado por la startup")).toBeInTheDocument();
+  });
+
+  it("sin batches creados, el dueño ve 'Sin asignar' y un botón que abre la lista; el miembro solo lee", async () => {
+    connections = [conn({ fund_cohort: null })];
+    asFund(true);
+    renderIt();
+    const cell = await screen.findByTestId("cohort-c1");
+    expect(within(cell).getByRole("option", { name: "Sin asignar" })).toBeInTheDocument();
+    fireEvent.click(await within(cell).findByRole("button", { name: "Gestionar batches" }));
+    expect(await screen.findByLabelText("Batch nuevo")).toBeInTheDocument();
+  });
+
+  it("el miembro sin batch asignado lee 'Sin asignar' y ya no hay 'Lote y año'", async () => {
+    connections = [conn({ fund_cohort: null, batch: "2026-A", year: 2026 })];
+    asFund(false);
+    renderIt();
+    expect(await screen.findByTestId("cohort-c1")).toHaveTextContent("Batch: Sin asignar");
+    expect(screen.queryByText(/Lote y año|2026-A/)).toBeNull();
   });
 
   it("un nombre con HTML se muestra como texto, nunca como marcado", async () => {
@@ -99,16 +117,16 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     ];
     asFund(true);
     renderIt();
-    const filter = await screen.findByRole("combobox", { name: "Filtrar por cohorte del fondo" });
-    expect(filter).toHaveClass("h-11");
+    const filter = await screen.findByRole("combobox", { name: "Filtrar por batch del fondo" });
+    expect(filter).toHaveClass("control-h");
     const choose = (name: string) => {
-      fireEvent.keyDown(screen.getByRole("combobox", { name: "Filtrar por cohorte del fondo" }), { key: "Enter" });
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Filtrar por batch del fondo" }), { key: "Enter" });
       fireEvent.click(screen.getByRole("option", { name }));
     };
     choose("Q1");
     expect(screen.getByRole("link", { name: "Acme" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Beta" })).toBeNull();
-    choose("Sin cohorte");
+    choose("Sin batch");
     expect(screen.getByRole("link", { name: "Beta" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
   });
@@ -119,16 +137,16 @@ describe("Conexiones: administrar cohortes", () => {
     cohorts = [{ id: "a1", name: "Q1", archived: false }];
     asFund(true);
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Administrar cohortes" }));
-    const input = await screen.findByLabelText("Cohorte nueva");
+    fireEvent.click(await screen.findByRole("button", { name: "Administrar batches" }));
+    const input = await screen.findByLabelText("Batch nuevo");
     post = () => json({ error: "x", code: "cohort_name_taken" }, 409);
     fireEvent.change(input, { target: { value: "q1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Crear cohorte" }));
-    expect(await screen.findByText("Ya existe una cohorte con ese nombre. Elige otro.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Crear batch" }));
+    expect(await screen.findByText("Ya existe un batch con ese nombre. Elige otro.")).toBeInTheDocument();
     post = () => json({ id: "b2", name: "Q2", archived: false }, 201);
     fireEvent.change(input, { target: { value: "Q2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Crear cohorte" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cohorte creada."));
+    fireEvent.click(screen.getByRole("button", { name: "Crear batch" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Batch creado."));
     expect(posts().at(-1)?.body).toEqual({ action: "create_cohort", name: "Q2" });
   });
 
@@ -136,31 +154,32 @@ describe("Conexiones: administrar cohortes", () => {
     cohorts = [{ id: "a1", name: "Q1", archived: false }];
     asFund(true);
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Administrar cohortes" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Eliminar la cohorte Q1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Administrar batches" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar el batch Q1" }));
     post = () => json({ error: "x", code: "cohort_in_use" }, 409);
-    fireEvent.click(await screen.findByRole("button", { name: "Eliminar cohorte" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Esta cohorte está en uso. Archívala en lugar de eliminarla."));
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar batch" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Este batch está en uso. Archívalo en lugar de eliminarlo."));
   });
 
   it("el miembro ve la lista sin acciones de escritura", async () => {
     cohorts = [{ id: "a1", name: "Q1", archived: true }];
     asFund(false);
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Ver cohortes" }));
-    expect(await screen.findByText("Archivada")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Ver batches" }));
+    expect(await screen.findByText("Archivado")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Renombrar/ })).toBeNull();
-    expect(screen.queryByLabelText("Cohorte nueva")).toBeNull();
+    expect(screen.queryByLabelText("Batch nuevo")).toBeNull();
   });
 });
 
-describe("Conexiones: invitar con cohorte", () => {
-  it("elige una cohorte y la manda en la invitación; también crea una en línea", async () => {
+describe("Conexiones: invitar con batch", () => {
+  it("elige un batch y lo manda en la invitación; también crea uno en línea", async () => {
     cohorts = [{ id: "a1", name: "Q1", archived: false }, { id: "a9", name: "Vieja", archived: true }];
+    connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
     fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups nuevas" }))[0]);
-    const picker = await screen.findByLabelText("Cohorte (opcional)");
+    const picker = await screen.findByLabelText("Batch (opcional)");
     await waitFor(() => expect(within(picker).getByRole("option", { name: "Q1" })).toBeInTheDocument());
     expect(within(picker).queryByRole("option", { name: "Vieja" })).toBeNull(); // solo las activas
     fireEvent.change(picker, { target: { value: "a1" } });
@@ -170,17 +189,18 @@ describe("Conexiones: invitar con cohorte", () => {
     await waitFor(() => expect(posts().find((c) => c.body?.action === "create")?.body).toEqual({ action: "create", emails: ["n@s.com"], cohort_id: "a1" }));
   });
 
-  it("'Crear cohorte' en línea crea y deja seleccionada la nueva", async () => {
+  it("'Crear batch' en línea crea y deja seleccionado el nuevo", async () => {
+    connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
     fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups nuevas" }))[0]);
-    const picker = await screen.findByLabelText("Cohorte (opcional)");
+    const picker = await screen.findByLabelText("Batch (opcional)");
     fireEvent.change(picker, { target: { value: "__create__" } });
     post = () => json({ id: "n1", name: "Nueva", archived: false }, 201);
     cohorts = [{ id: "n1", name: "Nueva", archived: false }];
-    fireEvent.change(screen.getByLabelText("Nombre de la cohorte nueva"), { target: { value: "Nueva" } });
-    fireEvent.click(screen.getByRole("button", { name: "Crear cohorte" }));
-    await waitFor(() => expect((screen.getByLabelText("Cohorte (opcional)") as HTMLSelectElement).value).toBe("n1"));
+    fireEvent.change(screen.getByLabelText("Nombre del batch nuevo"), { target: { value: "Nueva" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear batch" }));
+    await waitFor(() => expect((screen.getByLabelText("Batch (opcional)") as HTMLSelectElement).value).toBe("n1"));
   });
 });
 
@@ -195,44 +215,25 @@ describe("Conexiones: sin enlace reutilizable del fondo", () => {
   });
 });
 
-describe("Conexiones: cohorte en la vista de la startup", () => {
+describe("Conexiones: batch en la vista de la startup (solo lectura)", () => {
   const startupConn = (over: Record<string, unknown> = {}) =>
     conn({ connection_id: "c1_f1", direction: "sent", counterpart_id: "f1", counterpart_name: "Fondo Norte", counterpart_type: "fund", my_cohort: { id: "a1", name: "Q1" }, cohort_options: [{ id: "a1", name: "Q1" }, { id: "a2", name: "Q2" }], ...over });
 
-  it("el dueño cambia su cohorte con set_my_cohort", async () => {
+  it.each([true, false])("dueño=%s: lee el batch sin poder cambiarlo", async (isOwner) => {
     connections = [startupConn()];
-    asStartup(true);
-    renderIt();
-    const select = await screen.findByLabelText("Tu cohorte en este fondo de Fondo Norte");
-    expect((select as HTMLSelectElement).value).toBe("a1");
-    fireEvent.change(select, { target: { value: "a2" } });
-    await waitFor(() => expect(posts().find((c) => c.body?.action === "set_my_cohort")?.body).toEqual({ action: "set_my_cohort", fund_id: "f1", cohort_id: "a2" }));
-  });
-
-  it("el miembro la lee sin poder cambiarla", async () => {
-    connections = [startupConn()];
-    asStartup(false);
+    asStartup(isOwner);
     renderIt();
     const cell = await screen.findByTestId("cohort-f1");
-    expect(cell).toHaveTextContent("Tu cohorte en este fondo: Q1");
+    expect(cell).toHaveTextContent("Batch: Q1");
     expect(within(cell).queryByRole("combobox")).toBeNull();
+    expect(within(cell).queryByRole("button")).toBeNull();
+    expect(posts()).toEqual([]);
   });
 
-  it("si el fondo no tiene cohortes y no hay etiqueta, no muestra nada", async () => {
+  it("sin batch asignado y sin opciones, la línea dice 'Sin asignar'", async () => {
     connections = [startupConn({ my_cohort: null, cohort_options: [] })];
     asStartup(true);
     renderIt();
-    await screen.findByText("Fondo Norte");
-    expect(screen.queryByTestId("cohort-f1")).toBeNull();
-  });
-
-  it("un 404 uniforme del servidor se explica sin romper la pantalla", async () => {
-    connections = [startupConn()];
-    asStartup(true);
-    renderIt();
-    const select = await screen.findByLabelText("Tu cohorte en este fondo de Fondo Norte");
-    post = () => json({ error: "x", code: "connection_not_found" }, 404);
-    fireEvent.change(select, { target: { value: "a2" } });
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No encontramos esa conexión. Recarga la pantalla."));
+    expect(await screen.findByTestId("cohort-f1")).toHaveTextContent("Batch: Sin asignar");
   });
 });

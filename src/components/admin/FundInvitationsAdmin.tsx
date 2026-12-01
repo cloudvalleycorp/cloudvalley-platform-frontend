@@ -4,9 +4,8 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Mail, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Switch } from "@/components/ds";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ReasonDialog } from "@/components/ReasonDialog";
 import { FormDialog } from "@/components/FormDialog";
@@ -46,11 +45,11 @@ export function FundInvitationsAdmin({ fundId, fundName, plan }: { fundId: strin
       <section aria-labelledby={`fund-invites-${fundId}`} className="space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
-            <h3 id={`fund-invites-${fundId}`} className="text-sm font-medium text-foreground">Invitar startups nuevas</h3>
-            <p className="text-sm text-muted-foreground mt-1">{inviteStateText(plan)}</p>
+            <h3 id={`fund-invites-${fundId}`} className="text-base font-medium text-text">Invitar startups nuevas</h3>
+            <p className="text-base text-text-secondary mt-1">{inviteStateText(plan)}</p>
           </div>
           {plan && (
-            <Button size="sm" variant="outline" onClick={() => setConfiguring(true)}>
+            <Button size="sm" variant="secondary" onClick={() => setConfiguring(true)}>
               <Pencil size={14} aria-hidden="true" /> Configurar invitaciones
             </Button>
           )}
@@ -120,19 +119,16 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
     >
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-        <label htmlFor="invites-enabled" className="text-sm text-foreground">Invitaciones activadas</label>
-        <Switch id="invites-enabled" checked={enabled} onCheckedChange={setEnabled} aria-label="Invitaciones activadas" />
-      </div>
-      <p role="status" className="text-sm text-muted-foreground">{summary}</p>
+      <Switch id="invites-enabled" className="rounded-btn border border-border px-3 py-3" label="Invitaciones activadas" checked={enabled} onCheckedChange={setEnabled} />
+      <p role="status" className="text-base text-text-secondary">{summary}</p>
       <FormField label="Tope diario de invitaciones" htmlFor="invite-daily-max" helpText={DEFAULT_DAILY_MAX_HINT} error={submitted ? errors.dailyMax : undefined}>
-        <Input id="invite-daily-max" type="number" inputMode="numeric" min={1} step={1} value={dailyMax} onChange={(e) => setDailyMax(e.target.value)} className="h-11" />
+        <Input id="invite-daily-max" type="number" inputMode="numeric" min={1} step={1} value={dailyMax} onChange={(e) => setDailyMax(e.target.value)} />
       </FormField>
       <FormField label="Motivo" htmlFor="invite-switch-reason" helpText={`${REASON_HELP} ${reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="invite-switch-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
           {serverError.includes("Planes y cobros") && (
             <>
@@ -169,41 +165,41 @@ function InvitationsList({ fundId }: { fundId: string }) {
           <SkeletonSection rows={3} columns={3} />
         </div>
       ) : list.isError ? (
-        <div className="rounded-lg border border-border p-4 text-sm flex items-center justify-between gap-3" aria-live="polite">
-          <span className="text-destructive-dark">No pudimos cargar las invitaciones. {list.error instanceof Error ? list.error.message : ""}</span>
-          <Button size="sm" variant="outline" onClick={() => void list.refetch()}>
+        <div className="rounded-btn border border-border p-4 text-base flex items-center justify-between gap-3" aria-live="polite">
+          <span className="text-danger">No pudimos cargar las invitaciones. {list.error instanceof Error ? list.error.message : ""}</span>
+          <Button size="sm" variant="secondary" onClick={() => void list.refetch()}>
             Reintentar
           </Button>
         </div>
       ) : invitations.length === 0 ? (
-        <EmptyState icon={Mail} title="Este fondo todavía no envió invitaciones." className="p-6" />
+        <EmptyState icon={Mail} title="Este fondo todavía no envió invitaciones." description="Aquí verás los enlaces que envíe para sumar startups, con su estado y la opción de revocarlos. Aparecerán cuando el fondo envíe el primero." className="p-6" />
       ) : (
         <>
           <ul className="space-y-2" aria-label="Invitaciones a startups nuevas">
             {invitations.map((inv) => (
-              <li key={inv.invitation_id} className="border border-border rounded-lg p-3 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <li key={inv.invitation_id} className="border border-border rounded-btn p-3 bg-surface-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-medium truncate">{personLabel(inv.email)}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">
+                  <div className="text-xs text-text-secondary mt-1">
                     {STATUS_LABEL[inv.status] ?? inv.status}
                     {fmt(inv.created_at) && ` · Enviada el ${fmt(inv.created_at)}`}
                     {inv.status === "pending" && fmt(inv.expires_at) && ` · Vence el ${fmt(inv.expires_at)}`}
                     {inv.company_name && ` · ${inv.company_name}`}
                   </div>
-                  {inv.admin_blocked_reason && <div className="text-xs text-foreground mt-1">Motivo del bloqueo: {blockedReasonText(inv.admin_blocked_reason)}</div>}
+                  {inv.admin_blocked_reason && <div className="text-xs text-text mt-1">Motivo del bloqueo: {blockedReasonText(inv.admin_blocked_reason)}</div>}
                   {inv.status === "redeemed" && (
-                    <div className="text-xs text-muted-foreground mt-1">Ya fue aceptada y no se revoca. Para quitar la conexión, desconecta la startup.</div>
+                    <div className="text-xs text-text-secondary mt-1">Ya fue aceptada y no se revoca. Para quitar la conexión, desconecta la startup.</div>
                   )}
                 </div>
                 {(inv.status === "pending" || inv.status === "expired") && (
-                  <Button size="sm" variant="ghost" className="shrink-0" aria-label={`Revocar invitación a ${personLabel(inv.email)}`} onClick={() => setTarget(inv)}>
+                  <Button size="sm" variant="danger" className="shrink-0" aria-label={`Revocar invitación a ${personLabel(inv.email)}`} onClick={() => setTarget(inv)}>
                     Revocar
                   </Button>
                 )}
               </li>
             ))}
           </ul>
-          {list.data?.next_cursor && <p className="text-xs text-muted-foreground">Se muestran las primeras 100 invitaciones.</p>}
+          {list.data?.next_cursor && <p className="text-xs text-text-secondary">Se muestran las primeras 100 invitaciones.</p>}
         </>
       )}
       {target && (

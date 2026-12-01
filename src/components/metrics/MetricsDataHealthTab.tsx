@@ -31,9 +31,9 @@ const SEVERITY_ICON: Record<HealthIssueSeverity, typeof AlertCircle> = {
 // fila; el resumen de arriba en cambio es texto chico sobre blanco, ahí sí
 // hace falta la variante -dark (6.11:1/4.81:1, el token base no pasa AA).
 const SEVERITY_CHIP: Record<HealthIssueSeverity, string> = {
-  critical: "bg-destructive/10 text-destructive-dark",
-  warning: "bg-warning/10 text-warning-dark",
-  info: "bg-muted text-muted-foreground",
+  critical: "bg-danger-subtle text-danger",
+  warning: "bg-warning-subtle text-text",
+  info: "bg-surface-sidebar text-text-secondary",
 };
 
 // Salud de datos — combina señales 100% determinísticas ya calculables en
@@ -55,37 +55,37 @@ export function MetricsDataHealthTab({ companyId, metrics, warnings, rawFields, 
       .finally(() => setLoadingBackend(false));
   }, [companyId]);
 
-  if (loading) return <LoadingState variant="centered" className="py-16" />;
+  if (loading) return <LoadingState variant="centered" className="py-12" />;
 
   const issues = collectDataHealthIssues({ accounts, connections, metrics, importLogs, rawFields, warnings, backendIssues });
 
   return (
     <div className="space-y-6">
       {/* Un solo número: cuántas cosas hay para revisar. La severidad se ve en el ícono de cada fila (D49). */}
-      <div className="flex items-center gap-4 text-sm">
-        <span className={cn("font-medium", issues.length > 0 ? "text-foreground" : "text-muted-foreground")}>
+      <div className="flex items-center gap-4 text-base">
+        <span className={cn("font-medium", issues.length > 0 ? "text-text" : "text-text-secondary")}>
           {issues.length === 0 ? "Nada para revisar" : `${issues.length} ${issues.length === 1 ? "cosa" : "cosas"} para revisar`}
         </span>
-        {loadingBackend && <span className="text-xs text-muted-foreground ml-auto">Cargando señales adicionales…</span>}
+        {loadingBackend && <span className="text-xs text-text-secondary ml-auto">Cargando señales adicionales…</span>}
       </div>
 
       {issues.length === 0 ? (
-        <EmptyState icon={CheckCircle2} title="Todo en orden." description="No detectamos problemas de datos en este momento." />
+        <EmptyState icon={CheckCircle2} title="Todo en orden." description="Aquí verás los problemas de datos que puedan afectar tus métricas. Hoy no detectamos ninguno." />
       ) : (
         <div className="space-y-2">
           {issues.map((issue) => {
             const Icon = SEVERITY_ICON[issue.severity];
             const content = (
               <>
-                <span className={cn("flex items-center justify-center w-7 h-7 rounded-md shrink-0", SEVERITY_CHIP[issue.severity])}>
+                <span className={cn("flex items-center justify-center w-8 h-8 rounded-btn shrink-0", SEVERITY_CHIP[issue.severity])}>
                   <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{issue.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{issue.description}</p>
+                  <p className="text-base font-medium">{issue.title}</p>
+                  <p className="text-xs text-text-secondary mt-1">{issue.description}</p>
                 </div>
                 {issue.targetPath && (
-                  <ChevronRight size={15} strokeWidth={1.5} className="shrink-0 mt-1.5 text-muted-foreground" aria-hidden="true" />
+                  <ChevronRight size={15} strokeWidth={1.5} className="shrink-0 mt-2 text-text-secondary" aria-hidden="true" />
                 )}
               </>
             );
@@ -97,12 +97,12 @@ export function MetricsDataHealthTab({ companyId, metrics, warnings, rawFields, 
               <Link
                 key={issue.id}
                 to={issue.targetPath}
-                className="border border-border rounded-lg p-3 flex items-start gap-3 hover:border-tertiary hover:bg-surface/60 transition-colors"
+                className="border border-border rounded-btn p-3 flex items-start gap-3 hover:border-border-strong hover:bg-surface-sidebar transition-colors"
               >
                 {content}
               </Link>
             ) : (
-              <div key={issue.id} className="border border-border rounded-lg p-3 flex items-start gap-3">
+              <div key={issue.id} className="border border-border rounded-btn p-3 flex items-start gap-3">
                 {content}
               </div>
             );

@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Tag } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { CHANGED_BY_STARTUP_LABEL, activeCohorts, setConnectionCohort, setMyCohort, type FundCohort } from "@/lib/fundCohorts";
+import { Tags } from "lucide-react";
+import { Badge, Button, SelectField } from "@/components/ds";
+import { CHANGED_BY_STARTUP_LABEL, activeCohorts, setConnectionCohort, type FundCohort } from "@/lib/fundCohorts";
 import type { Connection } from "@/lib/connections";
 
-// Cohorte de una conexión activa.
-// - Lado fondo: "Cohorte del fondo". El dueño la edita en línea; el miembro la ve. Si la última edición la hizo la startup, se avisa.
-// - Lado startup: su cohorte en ese fondo. Solo el dueño de la startup la cambia, entre las cohortes activas de ESE fondo (las manda el servidor).
+// Batch de una conexión activa. La línea se muestra siempre, con o sin batch asignado.
+// - Lado fondo: el dueño lo asigna en la tarjeta; el miembro lo lee. Si el servidor informa que la última edición la hizo la startup, se avisa.
+// - Lado startup: solo lectura (dueño y miembro). La autorización real es del servidor.
 // El nombre es texto de un tercero: se muestra siempre como texto de React, nunca como HTML. La etiqueta no sale de este par fondo-startup.
 
-const SELECT_CLASS = "h-11 w-full sm:w-56 rounded-md border border-border bg-background px-3 text-sm";
+const UNASSIGNED = "Sin asignar";
 
 export function ConnectionCohort({
   connection,
@@ -18,6 +18,7 @@ export function ConnectionCohort({
   isOwner,
   fundCohorts,
   onChanged,
+  onManage,
 }: {
   connection: Connection;
   isFundSide: boolean;
@@ -25,17 +26,16 @@ export function ConnectionCohort({
   /** Lista del propio fondo (solo lado fondo). */
   fundCohorts: FundCohort[] | undefined;
   onChanged: () => void;
+  /** Abre la lista de batches del fondo (crear y gestionar). */
+  onManage: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
 
   const current = isFundSide ? connection.fund_cohort ?? null : connection.my_cohort ?? null;
-  const options = isFundSide ? activeCohorts(fundCohorts).map((c) => ({ id: c.id, name: c.name })) : connection.cohort_options ?? [];
-  // La cohorte archivada que ya tiene la conexión sigue visible, aunque ya no se pueda elegir para otra.
+  const options = activeCohorts(fundCohorts).map((c) => ({ id: c.id, name: c.name }));
+  // El batch archivado que ya tiene la conexión sigue visible, aunque ya no se pueda elegir para otra.
   const withCurrent = current && !options.some((o) => o.id === current.id) ? [...options, { id: current.id, name: current.name }] : options;
-
-  // Sin cohortes en el fondo y sin etiqueta puesta: no hay nada que mostrar ni elegir.
-  if (!current && options.length === 0 && !(isFundSide && isOwner)) return null;
 
   const change = async (cohortId: string) => {
     if (inflight.current) return;
@@ -43,12 +43,12 @@ export function ConnectionCohort({
     setBusy(true);
     try {
       const value = cohortId || null;
-      const res = isFundSide ? await setConnectionCohort(connection.counterpart_id, value) : await setMyCohort(connection.counterpart_id, value);
+      const res = await setConnectionCohort(connection.counterpart_id, value);
       if (!res.ok) {
         toast.error(res.message);
         return;
       }
-      toast.success(value ? "Cohorte actualizada." : "Cohorte quitada.");
+      toast.success(value ? "Batch actualizado." : "Batch quitado.");
       onChanged();
     } finally {
       inflight.current = false;
@@ -56,38 +56,43 @@ export function ConnectionCohort({
     }
   };
 
-  const label = isFundSide ? "Cohorte del fondo" : "Tu cohorte en este fondo";
-  const selectId = `cohort-${connection.connection_id}`;
   const changedByStartup = isFundSide && !!connection.fund_cohort?.changed_by;
+  const editable = isFundSide && isOwner;
 
   return (
-    <div className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" data-testid={`cohort-${connection.counterpart_id}`}>
-      <Tag size={11} strokeWidth={1.5} aria-hidden="true" />
-      {isOwner && (isFundSide || options.length > 0) ? (
+    <div className="text-xs text-text-secondary mt-2 flex flex-wrap items-end gap-3" data-testid={`cohort-${connection.counterpart_id}`}>
+      {editable ? (
         <>
-          <span>{label}</span>
-          <select
-            id={selectId}
+          <SelectField
+            label="Batch"
+            id={`cohort-${connection.connection_id}`}
             value={current?.id ?? ""}
             disabled={busy}
             onChange={(e) => void change(e.target.value)}
-            aria-label={`${label} de ${connection.counterpart_name}`}
-            className={SELECT_CLASS}
+            aria-label={`Batch de ${connection.counterpart_name}`}
           >
-            <option value="">Sin cohorte</option>
+            <option value="">{UNASSIGNED}</option>
             {withCurrent.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
               </option>
             ))}
-          </select>
+          </SelectField>
+          {fundCohorts && options.length === 0 && (
+            <Button size="sm" variant="ghost" icon={<Tags aria-hidden="true" />} onClick={onManage}>
+              Gestionar batches
+            </Button>
+          )}
         </>
       ) : (
-        <span>
-          {label}: <span className="text-foreground">{current?.name ?? "Sin cohorte"}</span>
+        <span className="flex items-start gap-1">
+          <Tags size={12} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+          <span>
+            Batch: <span className="text-text">{current?.name ?? UNASSIGNED}</span>
+          </span>
         </span>
       )}
-      {changedByStartup && <Badge variant="outline">{CHANGED_BY_STARTUP_LABEL}</Badge>}
+      {changedByStartup && <Badge>{CHANGED_BY_STARTUP_LABEL}</Badge>}
     </div>
   );
 }

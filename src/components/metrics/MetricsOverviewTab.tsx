@@ -1,12 +1,11 @@
 import { aiCreditFailureFromBody, creditAudience } from "@/lib/aiCredits";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useMemo, useState } from "react";
-import { AlertTriangle, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, BarChart3, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Badge, Button } from "@/components/ds";
 import { FundRequiredMetricsSection } from "@/components/metrics/FundRequiredMetricsSection";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
 import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
@@ -104,6 +103,8 @@ function lastNPeriodSpec(months: number) {
 // como string, lista para mostrar.
 export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
   const auth = useOptionalAuth();
+  // Crear métricas y buscar mejoras los autoriza el servidor solo a quien administra la startup: al miembro no se le ofrece.
+  const isMember = auth?.role === "user" && !auth.is_owner;
   const companySettings = useCompanySettings();
   const numberFormat = companySettings.settings?.number_format ?? null;
   const standardMetrics = useMemo(() => metrics.filter((m) => m.metric_class === "standard"), [metrics]);
@@ -222,7 +223,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   // encontrada en vivo 2026-10-07, se unifica acá.
   const [kpiPickerOpen, setKpiPickerOpen] = useState(false);
   const defaultKpiIds = useMemo(() => defaultDashboardKpiIds(metrics), [metrics]);
-  const { kpiIds, saving: kpisSaving, saveKpis } = useDashboardKpis(companyId, defaultKpiIds);
+  const { kpiIds, loading: kpisLoading, saving: kpisSaving, saveKpis } = useDashboardKpis(companyId, defaultKpiIds);
   const standardIdByKey = useMemo(
     () => new Map(metrics.filter((m) => m.metric_class === "standard" && m.standard_key).map((m) => [m.standard_key as string, m.id])),
     [metrics]
@@ -344,7 +345,12 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   };
   const shownHighlights = highlights ? visibleHighlights(highlights) : [];
 
-  if (loading) return <LoadingState variant="centered" className="py-16" />;
+  if (loading) return <LoadingState variant="centered" className="py-12" />;
+
+  const noKpisShown = visibleKpiOrder.length === 0 && customKpiMetrics.length === 0;
+  // Tarjetas de una sola métrica sin valor en el período: se dicen una vez, con un solo botón (no en cada tarjeta).
+  const singleKpis = [...visibleKpiOrder.map((k) => byKey.get(k)).filter((g): g is MetricDef[] => g?.length === 1).map((g) => g[0]), ...customKpiMetrics];
+  const kpiCardsWithoutData = singleKpis.filter((mm) => currentValueOf(mm, values) == null).length;
 
   // Requisitos de los fondos: abajo de los KPIs, y arriba solo si hay alguno sin vincular (pide una acción).
   const hasUnlinkedRequirement = fundRequired.some((r) => !r.linked_own_metric_id && r.compliance_status !== "not_applicable");
@@ -358,6 +364,19 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     />
   );
 
+  // Sin ningún valor cargado no hay KPIs ni mejoras que mostrar: el vacío manda primero a cargar métricas.
+  const hasAnyValue = Object.values(entries).some((byPeriod) => Object.keys(byPeriod).length > 0);
+  if (!hasAnyValue && !hasUnlinkedRequirement) {
+    return (
+      <EmptyState
+        icon={BarChart3}
+        title="Primero carga tus métricas."
+        description="Aquí verás tus KPIs y su tendencia. Con un mes de datos ya sabes cómo va tu startup."
+        action={{ label: "Cargar mis métricas", onClick: () => onGoToExplorer() }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-8">
       {hasUnlinkedRequirement && requirements}
@@ -365,15 +384,42 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       <SectionCard
         title="KPIs principales"
         action={
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="outline" size="sm" className="min-h-11 text-xs px-3" onClick={() => setKpiPickerOpen(true)}>
-              <SlidersHorizontal size={12} className="mr-1.5" aria-hidden="true" />
-              Elegir KPIs
-            </Button>
-          </div>
+          !noKpisShown ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="secondary" size="sm" onClick={() => setKpiPickerOpen(true)}>
+                <SlidersHorizontal size={12} aria-hidden="true" />
+                Elegir KPIs
+              </Button>
+            </div>
+          ) : undefined
         }
       >
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {noKpisShown &&
+          (kpisLoading ? (
+            <LoadingState variant="inline" label="Cargando tus KPIs…" />
+          ) : metrics.length === 0 ? (
+            <EmptyState
+              bordered={false}
+              icon={BarChart3}
+              title="Aquí verás tus KPIs principales"
+              description={
+                isMember
+                  ? "Te muestran de un vistazo cómo va tu startup. Aparecen cuando quien administra tu startup agregue métricas."
+                  : "Te muestran de un vistazo cómo va tu startup. Para elegirlos, primero agrega una métrica."
+              }
+              action={isMember ? undefined : { label: "Ver mis métricas", onClick: () => onGoToExplorer() }}
+            />
+          ) : (
+            <EmptyState
+              bordered={false}
+              icon={BarChart3}
+              title="Aquí verás tus KPIs principales"
+              description="Te muestran de un vistazo el último valor y su cambio. Todavía no hay ninguno para mostrar."
+              action={{ label: "Elegir KPIs", onClick: () => setKpiPickerOpen(true) }}
+            />
+          ))}
+        {!noKpisShown && loadingValues && <LoadingState variant="inline" label="Cargando tus KPIs…" />}
+        <div className={loadingValues ? "hidden" : "grid sm:grid-cols-2 lg:grid-cols-4 gap-4 empty:hidden"}>
           {visibleKpiOrder.map((key) => {
             const group = byKey.get(key) ?? [];
             if (group.length === 0) {
@@ -388,20 +434,19 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               // esta capa de IA, ver botón "Buscar mejoras" más abajo.
               if (derivable?.status === "derivable" && derivable.proposal) {
                 return (
-                  <div key={key} className="border border-dashed border-primary/40 bg-primary/5 rounded-lg p-5 flex flex-col items-start justify-between min-h-[140px]">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles size={13} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
-                      <h3 className="text-sm font-medium">{STANDARD_KEY_LABELS[key]}</h3>
+                  <div key={key} className="border border-dashed border-border-strong bg-pill-bg rounded-card p-5 flex flex-col items-start justify-between min-h-tile">
+                    <div className="flex items-center gap-2">
+                      <Sparkles size={13} strokeWidth={1.5} className="text-text" aria-hidden="true" />
+                      <h3 className="text-base font-medium">{STANDARD_KEY_LABELS[key]}</h3>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground mb-2">Lo podemos calcular con lo que ya conectaste.</p>
+                      <p className="text-xs text-text-secondary mb-2">Lo podemos calcular con lo que ya has conectado.</p>
                       {derivable.proposal.low_confidence && (
-                        <Badge variant="warning" className="mb-2 gap-1">
-                          <AlertTriangle size={10} strokeWidth={1.5} aria-hidden="true" />
+                        <Badge variant="warning" className="mb-2">
                           Confianza baja
                         </Badge>
                       )}
-                      <Button variant="outline" size="sm" onClick={() => setReviewItem({ kind: "new_standard", row: derivable })}>
+                      <Button variant="secondary" size="sm" onClick={() => setReviewItem({ kind: "new_standard", row: derivable })}>
                         Revisar y confirmar
                       </Button>
                     </div>
@@ -409,15 +454,15 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                 );
               }
               return (
-                <div key={key} className="border border-dashed border-border rounded-lg p-5 flex flex-col items-start justify-between min-h-[140px]">
-                  <h3 className="text-sm font-medium text-muted-foreground">{STANDARD_KEY_LABELS[key]}</h3>
+                <div key={key} className="border border-dashed border-border rounded-card p-5 flex flex-col items-start justify-between min-h-tile">
+                  <h3 className="text-base font-medium text-text-secondary">{STANDARD_KEY_LABELS[key]}</h3>
                   <div>
-                    <p className="text-xs text-muted-foreground mb-2">
+                    <p className="text-xs text-text-secondary mb-2">
                       {derivable?.status === "missing" && derivable.missing_data_description
                         ? derivable.missing_data_description
                         : "Todavía no la sigues."}
                     </p>
-                    <Button variant="outline" size="sm" onClick={() => onGoToExplorer()}>
+                    <Button variant="secondary" size="sm" onClick={() => onGoToExplorer()}>
                       Crear métrica
                     </Button>
                   </div>
@@ -428,10 +473,10 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               const warning = warnings.find((w) => w.standard_key === key);
               const result = discrepancy[key];
               return (
-                <div key={key} className="border border-warning/40 bg-warning/5 rounded-lg p-5 sm:col-span-2">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <AlertTriangle size={13} strokeWidth={1.5} className="text-muted-foreground" />
-                    <h3 className="text-sm font-medium">{STANDARD_KEY_LABELS[key]}: {group.length} métricas en conflicto</h3>
+                <div key={key} className="border border-warning-border bg-warning-subtle rounded-card p-5 sm:col-span-2">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertTriangle size={13} strokeWidth={1.5} className="text-text-secondary" />
+                    <h3 className="text-base font-medium">{STANDARD_KEY_LABELS[key]}: {group.length} métricas en conflicto</h3>
                   </div>
                   <div className="space-y-1 mb-3">
                     {group.map((m) => {
@@ -443,7 +488,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                           onClick={() => onOpenMetric(m.id)}
                           className="flex items-center justify-between gap-3 w-full text-left hover:underline underline-offset-2"
                         >
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-text-secondary">
                             {m.name}
                           </span>
                           <span className="text-xs font-medium shrink-0">{gCurrent == null ? "Sin dato" : formatMetricUnit(gCurrent, m.unit, numberFormat, true)}</span>
@@ -452,15 +497,15 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                     })}
                   </div>
                   {!result && (
-                    <Button variant="outline" size="sm" onClick={() => explainDiscrepancy(key)}>
+                    <Button variant="secondary" size="sm" onClick={() => explainDiscrepancy(key)}>
                       ¿Por qué difieren?{diffPctLabel(group, values) ? ` (${diffPctLabel(group, values)})` : ""}
                     </Button>
                   )}
                   <div aria-live="polite">
-                    {result === "loading" && <p className="text-xs text-muted-foreground">Investigando…</p>}
-                    {result === "error" && <p className="text-xs text-muted-foreground">No se pudo investigar la diferencia ahora.</p>}
+                    {result === "loading" && <p className="text-xs text-text-secondary">Investigando…</p>}
+                    {result === "error" && <p className="text-xs text-text-secondary">No se pudo investigar la diferencia ahora.</p>}
                     {result && result !== "loading" && result !== "error" && (
-                      <div className="text-xs text-muted-foreground space-y-1">
+                      <div className="text-xs text-text-secondary space-y-1">
                         {result.structural_diff.length === 0 ? (
                           <p>Calculan exactamente lo mismo. La diferencia no se explica por su definición.</p>
                         ) : (
@@ -471,7 +516,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                     )}
                   </div>
                   {warning?.suggested_source_roles && Object.keys(warning.suggested_source_roles).length > 0 && (
-                    <p className="text-xs text-muted-foreground mt-2">
+                    <p className="text-xs text-text-secondary mt-2">
                       IA sugiere un rol de fuente. Asígnalo desde el Explorador para elegir cuál mostrar aquí.
                     </p>
                   )}
@@ -482,6 +527,16 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           })}
           {customKpiMetrics.map((m) => metricCard(m, m.name))}
         </div>
+        {!noKpisShown && !loadingValues && kpiCardsWithoutData > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <p className="text-base text-text-secondary">
+              {kpiCardsWithoutData === 1 ? "1 KPI no tiene dato en este período." : `${kpiCardsWithoutData} KPIs no tienen dato en este período.`} Su valor aparece cuando cargues los datos que usa.
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => onGoToExplorer()}>
+              Cargar valores
+            </Button>
+          </div>
+        )}
       </SectionCard>
 
       {!hasUnlinkedRequirement && requirements}
@@ -498,18 +553,22 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
 
       <SectionCard
         title="Qué podemos mejorar"
-        description="Revisamos tus métricas y tus fuentes conectadas, y te mostramos qué mejorar y qué cambió más en el período."
+        description={
+          isMember
+            ? "Aquí aparecen las mejoras y los cambios más grandes del período. La búsqueda la hace quien administra tu startup."
+            : "Aquí verás qué mejorar y qué cambió más en el período, para decidir dónde poner atención."
+        }
         action={
-          !loadingCoverage && !loadingHighlights ? (
-            <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={searchImprovements}>
-              <Wand2 size={13} className="mr-1.5" aria-hidden="true" /> {coverage || highlights ? "Volver a buscar" : "Buscar mejoras"}
+          !isMember && !loadingCoverage && !loadingHighlights && coverageError !== "premium_locked" ? (
+            <Button variant="secondary" size="sm" onClick={searchImprovements}>
+              <Wand2 size={13} aria-hidden="true" /> {coverage || highlights ? "Volver a buscar" : "Buscar mejoras"}
             </Button>
           ) : undefined
         }
       >
         <div aria-live="polite">
           {(loadingCoverage || loadingHighlights) && (
-            <p className="text-sm text-muted-foreground">Revisando tus fuentes conectadas y los cambios del período…</p>
+            <p className="text-base text-text-secondary">Revisando tus métricas y los cambios del período…</p>
           )}
           {!loadingCoverage && coverageError === "premium_locked" && <PremiumLockedNotice />}
           {!loadingCoverage && !loadingHighlights && coverageError !== "premium_locked" && (coverageError || highlightsError) && (
@@ -524,32 +583,31 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           {!loadingCoverage && !loadingHighlights && !coverageError && !highlightsError && (coverage || highlights) && (
             <div className="space-y-4">
               {improvableMetrics.length === 0 && shownHighlights.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  No encontramos mejoras nuevas ni cambios destacados. Vuelve a buscar cuando conectes una fuente nueva.
+                <p className="text-base text-text-secondary">
+                  No encontramos mejoras ni cambios destacados en este período. Vuelve a buscar cuando cargues más valores.
                 </p>
               )}
               {improvableMetrics.length > 0 && (
                 <div className="space-y-3">
                   {improvableMetrics.map((m) => (
-                    <div key={m.metric_id} className="border border-border rounded-md p-3 flex items-center justify-between gap-3 flex-wrap">
+                    <div key={m.metric_id} className="border border-border rounded-btn p-3 flex items-center justify-between gap-3 flex-wrap">
                       <div>
-                        <p className="text-sm font-medium">{m.name}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                        <p className="text-base font-medium">{m.name}</p>
+                        <p className="text-xs text-text-secondary mt-1">
                           {m.status === "proposal_connect"
-                            ? "Se carga a mano. La podemos calcular sola con lo que ya conectaste."
+                            ? "Se carga a mano. La podemos calcular sola con lo que ya has conectado."
                             : "Ya se calcula sola. Hay una fuente nueva conectada para sumarle."}
                         </p>
                         {m.proposal?.low_confidence && (
-                          <Badge variant="warning" className="mt-1.5 gap-1">
-                            <AlertTriangle size={10} strokeWidth={1.5} aria-hidden="true" />
+                          <Badge variant="warning" className="mt-2">
                             Confianza baja
                           </Badge>
                         )}
                       </div>
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
-                        className="min-h-11 sm:min-h-0"
+                       
                         onClick={() => setReviewItem({ kind: m.status === "proposal_connect" ? "connect" : "enrich", row: m })}
                       >
                         Revisar y confirmar
@@ -561,15 +619,15 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               {shownHighlights.length > 0 && (
                 <div className="space-y-3">
                   {shownHighlights.map((h) => (
-                    <div key={h.metric_id + h.title} className="border border-border rounded-md p-3">
-                      <p className="text-sm font-medium">{h.title}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{h.description}</p>
+                    <div key={h.metric_id + h.title} className="border border-border rounded-btn p-3">
+                      <p className="text-base font-medium">{h.title}</p>
+                      <p className="text-xs text-text-secondary mt-1">{h.description}</p>
                     </div>
                   ))}
                 </div>
               )}
               {coverage && coverage.truncated_metric_ids.length > 0 && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-secondary">
                   Todavía no revisamos {coverage.truncated_metric_ids.length} métrica{coverage.truncated_metric_ids.length === 1 ? "" : "s"} más.
                   Vuelve a buscar en un rato para cubrirlas.
                 </p>

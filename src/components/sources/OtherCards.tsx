@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { fieldCountLabel, type SheetConnection } from "@/lib/sheetsIntegration";
@@ -25,21 +25,19 @@ export function ListingMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" className="min-h-11 min-w-11 px-2" aria-label="Más acciones sobre los listados">
-          <MoreHorizontal size={16} aria-hidden="true" />
-        </Button>
+        <IconButton type="button" variant="ghost" label="Más acciones sobre los listados" icon={<MoreHorizontal aria-hidden="true" />} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {connections.map((c, i) => (
           <div key={c.connection_id}>
             {i > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
+            <DropdownMenuLabel className="text-xs text-text-secondary">
               {c.sheet_name}
               {c.region_range ? ` · ${c.region_range}` : ""}
             </DropdownMenuLabel>
-            <DropdownMenuItem className="min-h-11" onSelect={() => onResolve(c)}>Resolver entidades</DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11" onSelect={() => onDuplicates(c)}>Ver duplicados</DropdownMenuItem>
-            {onOriginal && <DropdownMenuItem className="min-h-11" onSelect={() => onOriginal(c)}>Ver archivo original</DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-btn-lg" onSelect={() => onResolve(c)}>Resolver entidades</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-btn-lg" onSelect={() => onDuplicates(c)}>Ver duplicados</DropdownMenuItem>
+            {onOriginal && <DropdownMenuItem className="min-h-btn-lg" onSelect={() => onOriginal(c)}>Ver archivo original</DropdownMenuItem>}
           </div>
         ))}
       </DropdownMenuContent>
@@ -72,14 +70,14 @@ export function ExcelCard({
       highlighted={highlighted}
       actions={
         <>
-          {canAct && <Button type="button" variant="outline" onClick={onUpload} className="min-h-11" aria-label={`Subir nueva versión: ${load.fileName}`}>Subir nueva versión</Button>}
-          <Button type="button" variant="ghost" onClick={onHistory} className="min-h-11" aria-label={`Ver historial: ${load.fileName}`}>Ver historial</Button>
-          {canAct && onRemove && <Button type="button" variant="ghost" onClick={onRemove} className="min-h-11" aria-label={`Eliminar: ${load.fileName}`}>Eliminar</Button>}
+          {canAct && <Button type="button" variant="secondary" onClick={onUpload} aria-label={`Subir nueva versión: ${load.fileName}`}>Subir nueva versión</Button>}
+          <Button type="button" variant="ghost" onClick={onHistory} aria-label={`Ver historial: ${load.fileName}`}>Ver historial</Button>
+          {canAct && onRemove && <Button type="button" variant="danger" onClick={onRemove} aria-label={`Eliminar: ${load.fileName}`}>Eliminar</Button>}
           {canAct && extraActions}
         </>
       }
     >
-      <p className="text-sm text-muted-foreground">{excelLine(load)}</p>
+      <p className="text-base text-text-secondary">{excelLine(load)}</p>
     </SourceCard>
   );
 }
@@ -133,16 +131,16 @@ export function LegacyConnectionCard({
         actions={
           <>
             {!isExcel && (
-              <Button type="button" variant="outline" onClick={onSync} disabled={busy} className="min-h-11" aria-label={`${busy ? "Actualizando" : "Actualizar ahora"}: ${label}`}>
+              <Button type="button" variant="secondary" onClick={onSync} disabled={busy} aria-label={`${busy ? "Actualizando" : "Actualizar ahora"}: ${label}`}>
                 {busy ? "Actualizando…" : "Actualizar ahora"}
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={() => setConfirm(true)} className="min-h-11" aria-label={`Eliminar y volver a conectar: ${label}`}>Eliminar y volver a conectar</Button>
+            <Button type="button" variant="danger" onClick={() => setConfirm(true)} aria-label={`Eliminar y volver a conectar: ${label}`}>Eliminar y volver a conectar</Button>
             {extraActions}
           </>
         }
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-text-secondary">
           {isExcel ? `Subida ${relativeTime(c.last_synced_at ?? c.created_at)}` : `Última lectura ${relativeTime(c.last_synced_at)}`} · {fieldCountLabel(c.field_mappings)}.
         </p>
       </SourceCard>

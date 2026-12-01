@@ -82,7 +82,7 @@ function renderOverview(opts: { fundRequired?: FundRequiredMetricRow[]; entries?
           loading={false}
           onChanged={() => {}}
           onGoToExplorer={() => {}}
-          entries={opts.entries ?? {}}
+          entries={opts.entries ?? { m_cac: { "2026-1": 1 } }}
           onGoToInput={opts.onGoToInput}
           onOpenMetric={() => {}}
         />
@@ -194,7 +194,7 @@ describe("Overview: período del dato y objetivos táctiles", () => {
 
   it("Elegir KPIs mide al menos 44 px y no hay rangos de 3, 6 y 12 meses que no cambian nada", () => {
     renderOverview();
-    expect(screen.getByRole("button", { name: "Elegir KPIs" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "Elegir KPIs" })).toHaveClass("hit-target");
     for (const name of ["3 meses", "6 meses", "12 meses"]) {
       expect(screen.queryByRole("radio", { name })).not.toBeInTheDocument();
     }
@@ -209,10 +209,11 @@ describe("crédito agotado en Qué podemos mejorar: audiencia real (D109)", () =
     fireEvent.click(screen.getByRole("button", { name: /Buscar mejoras/ }));
     return waitFor(() => expect(screen.getByText(/Ya usaste tus consultas de IA de este mes/)).toBeInTheDocument()).then(() => document.body.textContent ?? "");
   };
-  it("el miembro no ve 'escríbenos'; ve quién gestiona el cupo", async () => {
-    const text = await run({ role: "user", is_owner: false });
-    expect(text).toMatch(/lo gestiona el dueño de la startup/i);
-    expect(text).not.toMatch(/escríbenos/);
+  it("al miembro no se le ofrece buscar mejoras (el servidor solo lo permite a quien administra)", () => {
+    authState.value = { role: "user", is_owner: false };
+    renderOverview();
+    expect(screen.queryByRole("button", { name: /Buscar mejoras/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/La búsqueda la hace quien administra tu startup/)).toBeInTheDocument();
   });
   it("el dueño sí ve cómo ampliar el cupo", async () => {
     const text = await run({ role: "user", is_owner: true });

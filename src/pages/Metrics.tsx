@@ -10,9 +10,8 @@ import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { periodRange } from "@/lib/metricPeriod";
 import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
-import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { usePremiumStatus } from "@/lib/features";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
 import { MetricsDataSourcesTab } from "@/components/metrics/MetricsDataSourcesTab";
 import { MetricsDataHealthTab } from "@/components/metrics/MetricsDataHealthTab";
@@ -84,22 +83,21 @@ export default function Metrics() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader size="compact" title={TAB_HEADER[activeTab].title} subtitle={TAB_HEADER[activeTab].subtitle} />
 
         {sectionUnavailable && (
-          <p role="status" className="mb-6 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted-foreground">
+          <p role="status" className="mb-6 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base text-text-secondary">
             Esa sección no está disponible para tu startup todavía. Te mostramos el Explorador.
           </p>
         )}
 
+        {/* Premium no otorgado no se ofrece ni se menciona (D125): el aviso solo aparece si la función está disponible. */}
         {showConnectPrompt &&
-          (premium.locked ? (
-            <PremiumLockedNotice className="mb-6" />
-          ) : (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
-              <p className="text-sm text-muted-foreground">Si tus números están en una planilla, conéctala y armamos tus métricas a partir de ella.</p>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(CONNECT_SHEET_URL)}>
+          (premium.locked ? null : (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-btn border border-border bg-surface-sidebar px-4 py-3">
+              <p className="text-base text-text-secondary">Si tus números están en una planilla, conéctala y armamos tus métricas a partir de ella.</p>
+              <Button type="button" variant="secondary" onClick={() => navigate(CONNECT_SHEET_URL)}>
                 Conectar una planilla
               </Button>
             </div>
@@ -157,6 +155,7 @@ export default function Metrics() {
           <MetricsExplorerTab
             companyId={company_id}
             isOwner={is_owner}
+            canConnectSource={!!is_owner && !premium.locked}
             metricId={metricId}
             navigate={navigate}
             rawFields={rawFields}

@@ -1,0 +1,54 @@
+/* Badge (components.md): radio completo, --text-xs, una línea. No es interactivo. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pill-radius);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+  white-space: nowrap;
+}
+
+.badge svg {
+  flex-shrink: 0;
+  width: var(--text-xs);
+  height: var(--text-xs);
+  stroke-width: var(--icon-stroke);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Borde para que la pill se vea también sobre --surface-sidebar, que tiene el mismo valor que --pill-bg en claro. */
+.neutral {
+  border-color: var(--border);
+  background: var(--pill-bg);
+  color: var(--pill-text);
+}
+
+.context {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.success {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+
+.warning {
+  background: var(--warning-subtle);
+  color: var(--warning);
+}
+
+.danger {
+  background: var(--danger-subtle);
+  color: var(--danger);
+}

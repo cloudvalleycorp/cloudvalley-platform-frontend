@@ -273,7 +273,7 @@ describe("SourcesHistory", () => {
 
   it("sin cargas explica qué va a aparecer y con filtros sin resultados ofrece limpiarlos", () => {
     const { rerender } = render(<SourcesHistory {...base} imports={[]} workbooks={[]} canUndo />);
-    expect(screen.getByText("Todavía no hay cargas")).toBeTruthy();
+    expect(screen.getByText("Aquí verás cada carga de datos")).toBeTruthy();
     const onFilter = vi.fn();
     rerender(<SourcesHistory {...base} imports={[row({})]} filter="manual" onFilter={onFilter} canUndo />);
     expect(screen.getByText("No hay movimientos con estos filtros.")).toBeTruthy();

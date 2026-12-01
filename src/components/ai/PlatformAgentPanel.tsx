@@ -254,21 +254,21 @@ function ReportProposalCard({
   onRevise: () => void;
 }) {
   return (
-    <div className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-2">
-      <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Reporte propuesto</p>
-      <p className="text-sm font-medium text-foreground">{proposal.name}</p>
-      <p className="text-xs text-muted-foreground">Período: {periodLabel(proposal.period)}</p>
-      <ul className="divide-y divide-border/60 border-t border-border/60">
+    <div className="w-full max-w-bubble rounded-btn border border-border-strong bg-surface-sidebar p-3 space-y-2">
+      <p className="text-xs uppercase tracking-normal text-text-secondary">Reporte propuesto</p>
+      <p className="text-base font-medium text-text">{proposal.name}</p>
+      <p className="text-xs text-text-secondary">Período: {periodLabel(proposal.period)}</p>
+      <ul className="divide-y divide-border border-t border-border">
         {proposal.sections.map((section, i) => (
-          <li key={i} className="flex items-center justify-between gap-3 py-1.5 text-xs">
-            <span className="text-foreground">{section.title || "Sección sin título"}</span>
-            <span className="text-muted-foreground tabular-nums shrink-0">
+          <li key={i} className="flex items-center justify-between gap-3 py-2 text-xs">
+            <span className="text-text">{section.title || "Sección sin título"}</span>
+            <span className="text-text-secondary tabular-nums shrink-0">
               {section.metric_ids.length} {section.metric_ids.length === 1 ? "métrica" : "métricas"}
             </span>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Se crea como borrador. Puedes editarlo después.</p>
+      <p className="text-xs text-text-secondary">Se crea como borrador. Puedes editarlo después.</p>
       <div className="flex items-center gap-2 pt-1">
         <Button size="sm" onClick={onCreate}>
           Crear reporte
@@ -809,18 +809,18 @@ export function PlatformAgentPanel({
       aria-hidden={!open}
       {...(open ? {} : { inert: "" })}
       className={cn(
-        // top-14 (no inset-y-0) para no taparle al header sus propios
+        // top-header (no inset-y-0) para no taparle al header sus propios
         // botones (Buscar/tema/avatar) — el header es sticky z-40, este
-        // panel es z-[70] y antes arrancaba en y=0, tapándolo por completo
+        // panel es z-assistant y antes arrancaba en y=0, tapándolo por completo
         // en cualquier ancho de pantalla, no solo mobile.
-        "fixed top-14 bottom-0 right-0 z-[70] flex w-full flex-col gap-0 border-l border-border bg-background shadow-2xl transition-transform duration-200 motion-reduce:transition-none sm:w-[380px] sm:max-w-[92vw]",
-        open ? "translate-x-0" : "translate-x-full pointer-events-none"
+        "fixed top-header bottom-0 right-0 z-assistant flex w-full flex-col gap-0 border-l border-border bg-bg transition-transform duration-200 motion-reduce:transition-none sm:w-assistant sm:max-w-assistant",
+        open ? "translate-x-0 shadow-float" : "translate-x-full pointer-events-none"
       )}
     >
-        <div className="px-4 py-3.5 border-b border-border shrink-0 text-left">
+        <div className="px-4 py-3 border-b border-border shrink-0 text-left">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Sparkles size={16} className="text-primary" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Sparkles size={16} className="text-text" aria-hidden="true" />
               Asistente
             </h2>
             <div className="flex items-center gap-1">
@@ -830,17 +830,17 @@ export function PlatformAgentPanel({
                     <History size={14} aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72 max-h-80 overflow-y-auto p-1.5">
-                  <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Chats recientes</p>
+                <DropdownMenuContent align="end" className="w-surface-xs max-h-list overflow-y-auto p-2">
+                  <p className="text-xs font-medium text-text-secondary px-2 py-2">Chats recientes</p>
                   {loadingConversations ? (
-                    <p className="text-xs text-muted-foreground px-2 py-2">Cargando…</p>
+                    <p className="text-xs text-text-secondary px-2 py-2">Cargando…</p>
                   ) : conversationsError ? (
                     <div role="alert" className="px-2 py-2 space-y-2">
-                      <p className="text-xs text-foreground">No pudimos cargar tus conversaciones.</p>
+                      <p className="text-xs text-text">No pudimos cargar tus conversaciones.</p>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="min-h-11"
+                        className="min-h-control-touch"
                         onClick={(e) => {
                           e.preventDefault();
                           void loadConversations();
@@ -850,10 +850,10 @@ export function PlatformAgentPanel({
                       </Button>
                     </div>
                   ) : conversations.length === 0 ? (
-                    <p className="text-xs text-muted-foreground px-2 py-2">Todavía no tuviste ninguna conversación.</p>
+                    <p className="text-xs text-text-secondary px-2 py-2">Todavía no tuviste ninguna conversación.</p>
                   ) : (
                     conversations.map((c) => (
-                      <div key={c.conversation_id} className="group flex items-center gap-1 rounded-md hover:bg-surface px-1">
+                      <div key={c.conversation_id} className="group flex items-center gap-1 rounded-btn hover:bg-surface-sidebar px-1">
                         {renamingId === c.conversation_id ? (
                           <input
                             autoFocus
@@ -873,16 +873,16 @@ export function PlatformAgentPanel({
                           <button
                             type="button"
                             onClick={() => void loadConversation(c.conversation_id)}
-                            className="flex-1 min-w-0 flex items-center gap-1.5 text-left text-xs px-2 py-2"
+                            className="flex-1 min-w-0 flex items-center gap-2 text-left text-xs px-2 py-2"
                           >
-                            <MessageSquare size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <MessageSquare size={12} className="shrink-0 text-text-secondary" aria-hidden="true" />
                             <span className="truncate">{c.title}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           aria-label={`Renombrar "${c.title}"`}
-                          className="shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground"
+                          className="shrink-0 p-1 rounded-btn opacity-0 group-hover:opacity-100 text-text-secondary hover:text-text"
                           onClick={() => startRename(c)}
                         >
                           <Pencil size={11} aria-hidden="true" />
@@ -890,7 +890,7 @@ export function PlatformAgentPanel({
                         <button
                           type="button"
                           aria-label={`Eliminar "${c.title}"`}
-                          className="shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive-dark"
+                          className="shrink-0 p-1 rounded-btn opacity-0 group-hover:opacity-100 text-text-secondary hover:text-danger"
                           onClick={() => {
                             setHistoryOpen(false);
                             setDeleteTarget(c);
@@ -905,7 +905,7 @@ export function PlatformAgentPanel({
               </DropdownMenu>
               {exchanges.length > 0 && (
                 <Button variant="ghost" size="sm" onClick={handleNewConversation}>
-                  <RotateCcw size={12} className="mr-1.5" aria-hidden="true" /> Nueva conversación
+                  <RotateCcw size={12} className="mr-2" aria-hidden="true" /> Nueva conversación
                 </Button>
               )}
               <Button ref={closeBtnRef} variant="ghost" size="sm" aria-label="Cerrar Asistente" title="Cerrar (Esc)" onClick={() => handleOpenChange(false)}>
@@ -913,16 +913,16 @@ export function PlatformAgentPanel({
               </Button>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground mt-1.5">{surfaceDescription(surface)}</p>
+          <p className="text-xs text-text-secondary mt-2">{surfaceDescription(surface)}</p>
           {/* D120: aviso fijo, siempre visible antes del primer mensaje y sin interruptor. */}
-          <p className="text-xs text-muted-foreground mt-1" data-testid="ai-notice">{AI_NOTICE}</p>
+          <p className="text-xs text-text-secondary mt-1" data-testid="ai-notice">{AI_NOTICE}</p>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-          {loadingConversation && <p className="text-sm text-muted-foreground">Cargando conversación…</p>}
+          {loadingConversation && <p className="text-base text-text-secondary">Cargando conversación…</p>}
 
           {!loadingConversation && exchanges.length === 0 && !pendingQuestion && (
-            <p className="text-sm text-muted-foreground">{surfaceExample(surface, companyIds)}</p>
+            <p className="text-base text-text-secondary">{surfaceExample(surface, companyIds)}</p>
           )}
 
           {exchanges.map((ex, exchangeIdx) => {
@@ -938,19 +938,19 @@ export function PlatformAgentPanel({
             return (
               <div key={exchangeIdx} className="space-y-2">
                 <div className="flex justify-end">
-                  <p className="max-w-[85%] rounded-lg rounded-br-sm bg-primary text-primary-foreground px-4 py-2.5 text-sm">
+                  <p className="max-w-bubble rounded-btn rounded-br-btn bg-btn-primary-bg text-btn-primary-text px-4 py-2 text-base">
                     {ex.question}
                   </p>
                 </div>
                 <div className="flex flex-col items-start gap-2">
-                  <div className="max-w-[85%] rounded-lg rounded-bl-sm bg-surface border border-border px-4 py-2.5 text-sm text-foreground">
+                  <div className="max-w-bubble rounded-btn rounded-bl-btn bg-surface-sidebar border border-border px-4 py-2 text-base text-text">
                     {ex.response.answer}
                   </div>
 
                   {ex.response.pending_clarifications.map((text, i) => (
                     <div
                       key={`cl-${i}`}
-                      className="max-w-[85%] rounded-lg rounded-bl-sm bg-warning/10 border border-warning/40 px-4 py-2.5 text-sm text-foreground"
+                      className="max-w-bubble rounded-btn rounded-bl-btn bg-warning-subtle border border-warning-border px-4 py-2 text-base text-text"
                     >
                       {text}
                     </div>
@@ -959,11 +959,11 @@ export function PlatformAgentPanel({
                   {duplicates.map(({ index, existingMetricId, proposedQuery }) => (
                     <div
                       key={`d-${index}`}
-                      className="w-full max-w-[85%] rounded-md border border-warning/40 bg-warning/5 p-3 space-y-2"
+                      className="w-full max-w-bubble rounded-btn border border-warning-border bg-warning-subtle p-3 space-y-2"
                     >
                       {proposedQuery && (
-                        <div className="pb-1.5 mb-1 border-b border-border/60">
-                          <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-0.5">
+                        <div className="pb-2 mb-1 border-b border-border">
+                          <p className="text-xs uppercase tracking-normal text-text-secondary mb-1">
                             Consulta que se iba a proponer
                           </p>
                           <QuerySummary query={proposedQuery} className="text-xs" />
@@ -985,18 +985,18 @@ export function PlatformAgentPanel({
                   ))}
 
                   {previews.map(({ index, formula, value }) => (
-                    <div key={`f-${index}`} className="w-full max-w-[85%] rounded-md bg-surface border border-border p-3">
-                      <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-1">Fórmula propuesta</p>
-                      <code className="block font-mono text-xs text-foreground break-all">{formula}</code>
+                    <div key={`f-${index}`} className="w-full max-w-bubble rounded-btn bg-surface-sidebar border border-border p-3">
+                      <p className="text-xs uppercase tracking-normal text-text-secondary mb-1">Fórmula propuesta</p>
+                      <code className="block font-mono text-xs text-text break-all">{formula}</code>
                       {typeof value === "number" && (
-                        <p className="text-xs text-muted-foreground mt-1.5">Con los datos actuales da {value}.</p>
+                        <p className="text-xs text-text-secondary mt-2">Con los datos actuales da {value}.</p>
                       )}
                     </div>
                   ))}
 
                   {queries.map(({ index, query }) => (
-                    <div key={`q-${index}`} className="w-full max-w-[85%] rounded-md bg-surface border border-border p-3">
-                      <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-1">Consulta propuesta</p>
+                    <div key={`q-${index}`} className="w-full max-w-bubble rounded-btn bg-surface-sidebar border border-border p-3">
+                      <p className="text-xs uppercase tracking-normal text-text-secondary mb-1">Consulta propuesta</p>
                       <QuerySummary query={query} className="text-xs" />
                     </div>
                   ))}
@@ -1015,7 +1015,7 @@ export function PlatformAgentPanel({
                   {reportNotes(trace).map((text, i) => (
                     <div
                       key={`rn-${i}`}
-                      className="w-full max-w-[85%] rounded-md border border-warning/40 bg-warning/5 p-3 text-xs text-foreground"
+                      className="w-full max-w-bubble rounded-btn border border-warning-border bg-warning-subtle p-3 text-xs text-text"
                     >
                       {text}
                     </div>
@@ -1024,13 +1024,13 @@ export function PlatformAgentPanel({
                   {notes.map(({ index, fields }) => (
                     <div
                       key={`n-${index}`}
-                      className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1"
+                      className="w-full max-w-bubble rounded-btn border border-border-strong bg-surface-sidebar p-3 space-y-1"
                     >
-                      <p className="text-xs font-medium text-primary-dark mb-1">Revisa la propuesta antes de guardar</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs font-medium text-text mb-1">Revisa la propuesta antes de guardar</p>
+                      <p className="text-xs text-text-secondary">
                         Sección: {fields.section_title?.trim() || `${fields.section_index + 1}`}
                       </p>
-                      <p className="text-sm whitespace-pre-line">{fields.notes ?? "Sin nota"}</p>
+                      <p className="text-base whitespace-pre-line">{fields.notes ?? "Sin nota"}</p>
                       <div className="flex items-center gap-2 pt-2">
                         <Button size="sm" onClick={() => handleConfirmNotes(exchangeIdx, index, fields, proposalAt(trace, index))}>
                           Guardar nota
@@ -1047,16 +1047,16 @@ export function PlatformAgentPanel({
                     return (
                     <div
                       key={`p-${index}`}
-                      className="w-full max-w-[85%] rounded-md border border-primary/40 bg-primary/5 p-3 space-y-1"
+                      className="w-full max-w-bubble rounded-btn border border-border-strong bg-surface-sidebar p-3 space-y-1"
                     >
-                      <p className="text-xs font-medium text-primary-dark mb-1">Propuesta, revisa antes de confirmar</p>
+                      <p className="text-xs font-medium text-text mb-1">Propuesta, revisa antes de confirmar</p>
                       {proposedQuery && (
-                        <div className="pb-1.5 mb-1 border-b border-border/60">
-                          <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground mb-0.5">Consulta</p>
+                        <div className="pb-2 mb-1 border-b border-border">
+                          <p className="text-xs uppercase tracking-normal text-text-secondary mb-1">Consulta</p>
                           <QuerySummary query={proposedQuery} className="text-xs" />
                         </div>
                       )}
-                      <div className="divide-y divide-border/60">
+                      <div className="divide-y divide-border">
                         {Object.entries(proposed)
                           .filter(([k, v]) => k !== "query" && asString(v) !== undefined)
                           .map(([key, v]) => (
@@ -1088,9 +1088,9 @@ export function PlatformAgentPanel({
                   {unexpectedReports.map(({ index, reportId }) => (
                     <div
                       key={`w-${index}`}
-                      className="w-full max-w-[85%] rounded-md border border-warning/40 bg-warning/10 p-3 space-y-2"
+                      className="w-full max-w-bubble rounded-btn border border-warning-border bg-warning-subtle p-3 space-y-2"
                     >
-                      <p className="text-xs text-foreground">
+                      <p className="text-xs text-text">
                         Esto creó un reporte nuevo en vez de agregarlo al que tenías abierto: el asistente todavía
                         no puede editar un reporte existente. Puede que sea un duplicado, revísalo antes de
                         compartirlo. Para agregar una métrica a este reporte usa el selector "Agregar métrica a esta
@@ -1118,12 +1118,12 @@ export function PlatformAgentPanel({
                   )}
 
                   {ex.response.action_requests.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {ex.response.action_requests.map((label, i) => (
                         <Badge
                           key={i}
                           variant="outline"
-                          className="cursor-pointer hover:bg-surface font-normal"
+                          className="cursor-pointer hover:bg-surface-sidebar font-normal"
                           onClick={() => send(label)}
                         >
                           {label}
@@ -1139,27 +1139,27 @@ export function PlatformAgentPanel({
           {pendingQuestion && (
             <div className="space-y-2 animate-fade-in">
               <div className="flex justify-end">
-                <p className="max-w-[85%] rounded-lg rounded-br-sm bg-primary text-primary-foreground px-4 py-2.5 text-sm">
+                <p className="max-w-bubble rounded-btn rounded-br-btn bg-btn-primary-bg text-btn-primary-text px-4 py-2 text-base">
                   {pendingQuestion}
                 </p>
               </div>
               <div
                 role="status"
-                className="flex items-center gap-1 rounded-lg rounded-bl-sm bg-surface border border-border px-4 py-3 w-fit"
+                className="flex items-center gap-1 rounded-btn rounded-bl-btn bg-surface-sidebar border border-border px-4 py-3 w-fit"
               >
                 <span className="sr-only">Pensando…</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-pulse [animation-delay:-0.3s]" aria-hidden="true" />
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-pulse [animation-delay:-0.15s]" aria-hidden="true" />
-                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50 animate-pulse" aria-hidden="true" />
+                <span className="w-2 h-2 rounded-full bg-text-muted animate-pulse" aria-hidden="true" />
+                <span className="w-2 h-2 rounded-full bg-text-muted animate-pulse delay-150" aria-hidden="true" />
+                <span className="w-2 h-2 rounded-full bg-text-muted animate-pulse delay-300" aria-hidden="true" />
               </div>
             </div>
           )}
 
           {failure && !pendingQuestion && (
-            <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 space-y-2">
-              <p className="text-sm text-foreground">{failure.message}</p>
+            <div role="alert" className="rounded-btn border border-danger-border bg-danger-subtle p-3 space-y-2">
+              <p className="text-base text-text">{failure.message}</p>
               {failure.retry && (
-                <Button size="sm" variant="outline" className="min-h-11" onClick={failure.retry}>
+                <Button size="sm" variant="outline" className="min-h-control-touch" onClick={failure.retry}>
                   Reintentar
                 </Button>
               )}

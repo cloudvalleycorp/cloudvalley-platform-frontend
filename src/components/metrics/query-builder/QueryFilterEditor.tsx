@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -69,16 +69,16 @@ export function QueryFilterEditor({ filters, onChange, rawFields }: Props) {
   const rangeFieldsInUse = filters.filter((f) => RANGE_OPERATORS.includes(f.operator)).map((f) => f.field_key || "(sin campo)");
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label className="text-xs">Filtros (opcional)</Label>
       {filters.map((f, i) => {
         const betweenValue = f.operator === "between" && Array.isArray(f.value) ? f.value : ["", ""];
         const scalarValue = f.operator !== "in" && f.operator !== "between" && !Array.isArray(f.value) ? (f.value ?? "") : "";
         return (
-          <div key={i} className="flex items-center gap-1.5">
+          <div key={i} className="flex items-center gap-2">
             <RawFieldPicker value={f.field_key || null} onChange={(k) => updateFilter(i, { field_key: k })} rawFields={rawFields} placeholder="Campo…" />
             <Select value={f.operator} onValueChange={(op) => setOperator(i, op as FilterOperator)}>
-              <SelectTrigger className="h-8 w-20 text-xs shrink-0">
+              <SelectTrigger className="h-8 w-field-sm text-xs shrink-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -107,7 +107,7 @@ export function QueryFilterEditor({ filters, onChange, rawFields }: Props) {
                   onChange={(e) => updateFilter(i, { value: [toTyped(f.field_key, e.target.value), betweenValue[1]] })}
                   aria-label={`Valor mínimo del filtro ${i + 1}`}
                 />
-                <span className="text-xs text-muted-foreground shrink-0">y</span>
+                <span className="text-xs text-text-secondary shrink-0">y</span>
                 <Input
                   className="h-8 text-xs flex-1 min-w-0"
                   placeholder="máximo"
@@ -126,17 +126,15 @@ export function QueryFilterEditor({ filters, onChange, rawFields }: Props) {
                 aria-label={`Valor del filtro ${i + 1}`}
               />
             )}
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => removeFilter(i)} aria-label="Quitar filtro">
-              <X size={12} aria-hidden="true" />
-            </Button>
+            <IconButton type="button" variant="ghost" size="sm" onClick={() => removeFilter(i)} label="Quitar filtro" icon={<X aria-hidden="true" />} />
           </div>
         );
       })}
-      <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={addFilter}>
-        <Plus size={12} className="mr-1" aria-hidden="true" /> Agregar filtro
+      <Button type="button" variant="ghost" size="sm" onClick={addFilter}>
+        <Plus size={12} aria-hidden="true" /> Agregar filtro
       </Button>
       {rangeFieldsInUse.length > 1 && (
-        <Alert variant="destructive" className="p-2.5">
+        <Alert variant="destructive" className="p-3">
           <AlertDescription className="text-xs">
             Solo se puede usar un filtro de rango/desigualdad (&lt;, ≤, &gt;, ≥, entre) por consulta. Elige uno solo
             entre: {rangeFieldsInUse.join(", ")}.

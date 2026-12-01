@@ -1,3 +1,4 @@
+import { TextField } from "@/components/ds";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { RELATIVE_RANGE_LABELS, type RelativeRange, type RelativeRangeKind } from "@/lib/portfolioIntelligence";
 import { cn } from "@/lib/utils";
@@ -37,27 +38,24 @@ export function RangeSelect({ value, onChange, className }: Props) {
         className="justify-start flex-wrap"
       >
         {PRESET_KINDS.map((kind) => (
-          <ToggleGroupItem key={kind} value={kind} size="sm" aria-label={RELATIVE_RANGE_LABELS[kind]} className="text-xs px-3">
+          <ToggleGroupItem key={kind} value={kind} size="sm" aria-label={RELATIVE_RANGE_LABELS[kind]} className="text-xs px-3 hit-target">
             {RELATIVE_RANGE_LABELS[kind]}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {value.kind === "custom" && (
-        <div className="flex items-center gap-1.5">
-          <input
+        <div className="flex items-end gap-3">
+          <TextField
+            label="Desde"
             type="month"
             value={value.from ?? ""}
             onChange={(e) => onChange({ kind: "custom", from: e.target.value, to: value.to ?? currentMonthString() })}
-            aria-label="Desde"
-            className="border border-border rounded-md px-2 py-1.5 text-xs bg-background h-9"
           />
-          <span className="text-xs text-muted-foreground">a</span>
-          <input
+          <TextField
+            label="Hasta"
             type="month"
             value={value.to ?? ""}
             onChange={(e) => onChange({ kind: "custom", from: value.from ?? currentMonthString(), to: e.target.value })}
-            aria-label="Hasta"
-            className="border border-border rounded-md px-2 py-1.5 text-xs bg-background h-9"
           />
         </div>
       )}

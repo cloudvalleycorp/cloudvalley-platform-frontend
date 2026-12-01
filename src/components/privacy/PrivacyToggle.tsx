@@ -29,10 +29,10 @@ export function PrivacyToggle({
             onChange(!isPublic);
           }}
           className={cn(
-            "inline-flex items-center justify-center p-1 rounded-md transition-all duration-150",
+            "hit-target inline-flex items-center justify-center p-1 rounded-btn transition-all duration-150",
             isPublic
-              ? "text-foreground hover:bg-surface"
-              : "text-muted-foreground hover:text-muted-foreground hover:bg-surface",
+              ? "text-text hover:bg-surface-sidebar"
+              : "text-text-secondary hover:text-text-secondary hover:bg-surface-sidebar",
             className
           )}
           aria-label={isPublic ? publicLabel : privateLabel}

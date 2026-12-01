@@ -51,7 +51,7 @@ export function ConnectAnywayDialog({
         <Textarea id="override-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={invalid ? true : undefined} />
       </FormField>
       {error && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {error}
         </p>
       )}

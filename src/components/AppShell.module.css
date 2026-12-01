@@ -1,0 +1,8 @@
+/* Anchos del armazón (encabezado y menús de usuario). Solo múltiplos de la escala de tokens. */
+.userName {
+  max-width: calc(var(--space-12) * 4);
+}
+
+.userMenu {
+  width: calc(var(--space-12) * 5);
+}

@@ -8,6 +8,10 @@ import FundInvitation from "@/pages/FundInvitation";
 import { FUND_INVITATION_URL } from "@/lib/fundInvitations";
 import { GET_SESSION_URL } from "@/contexts/AuthContext";
 
+// El nombre de la marca va en su propio elemento: se compara el texto completo del contenedor.
+const hasText = (text: string) => (_: string, element: Element | null) =>
+  element?.textContent === text && !Array.from(element?.children ?? []).some((child) => child.textContent === text);
+
 // Página pública /invitacion-fondo (spec 3.5, 8.1, 8.2 y 8.3).
 
 const TOKEN = "Ab_9-".repeat(8) + "xyz"; // 43 caracteres urlsafe
@@ -73,9 +77,9 @@ const renderPage = () =>
 
 async function fillForm(startup = "Acme", name = "Ana Gómez") {
   fireEvent.change(await screen.findByLabelText("Nombre de tu startup"), { target: { value: startup } });
-  fireEvent.change(screen.getByLabelText("Tu nombre"), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText("Nombre y apellido"), { target: { value: name } });
 }
-const submitButton = () => screen.getByRole("button", { name: "Crear mi startup y conectarla" });
+const submitButton = () => screen.getByRole("button", { name: "Crear mi cuenta" });
 
 beforeEach(() => {
   auth = { loading: false, user: null, email: null };
@@ -100,7 +104,7 @@ describe("FundInvitation: token y URL", () => {
   it("quita el fragmento de la URL antes del POST", async () => {
     routes({});
     renderPage();
-    await screen.findByText("Fondo Austral");
+    await screen.findByText(/Fondo Austral.*te invitó/);
     expect(replaceSpy).toHaveBeenCalled();
     const [, , url] = replaceSpy.mock.calls[0];
     expect(String(url)).toBe("/invitacion-fondo");
@@ -139,15 +143,15 @@ describe("FundInvitation: vista previa", () => {
         json(200, { ...PREVIEW, connection_cap: 37, plan_valid_until: "2031-05-05T00:00:00Z", available: 29 }),
     });
     renderPage();
-    expect(await screen.findByRole("heading", { name: "Te invitaron a unirte a CloudValley" })).toBeInTheDocument();
-    expect(screen.getByText("Fondo Austral")).toBeInTheDocument();
-    expect(screen.getByText("Laura Pérez")).toBeInTheDocument();
-    expect(screen.getByText(EMAIL)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Crea tu cuenta" })).toBeInTheDocument();
+    expect(screen.getByText(/Fondo Austral.*te invitó/)).toBeInTheDocument();
+    expect(screen.getByText(/Laura Pérez/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(EMAIL))).toBeInTheDocument();
     // El correo no es editable: no hay un campo con ese valor.
     expect(screen.queryByDisplayValue(EMAIL)).toBeNull();
-    expect(screen.getByText(new Date(PREVIEW.expires_at).toLocaleDateString("es-AR"))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(new Date(PREVIEW.expires_at).toLocaleDateString("es-AR")))).toBeInTheDocument();
     expect(
-      screen.getByText("Al continuar se crea tu cuenta con este correo. Fondo Austral podrá ver lo que decidas compartir.")
+      screen.getByText("Al continuar se crea tu cuenta con este correo y tu startup queda conectada. Fondo Austral podrá ver lo que decidas compartir.")
     ).toBeInTheDocument();
     const text = document.body.textContent ?? "";
     expect(text).not.toContain("37");
@@ -159,7 +163,7 @@ describe("FundInvitation: vista previa", () => {
   it("aunque el servidor mande plan, la vista previa no nombra Basic ni Premium", async () => {
     routes({ preview: () => json(200, { ...PREVIEW, plan: "premium" }) });
     renderPage();
-    await screen.findByText("Fondo Austral");
+    await screen.findByText(/Fondo Austral.*te invitó/);
     expect(screen.queryByText(/El fondo cubre tu plan/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/Basic|Premium/);
   });
@@ -180,7 +184,7 @@ describe("FundInvitation: errores", () => {
     routes({ preview: () => json(404, { code: "invitation_unavailable" }) });
     renderPage();
     expect(await screen.findByText("No pudimos abrir esta invitación. Escríbele a quien te la envió.")).toBeInTheDocument();
-    expect(screen.getByText("Si necesitas ayuda, escribe a team@cloudvalley.vc.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Escríbenos" })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/nuevo enlace|enlace nuevo|pide uno|pídele/i);
   });
 
@@ -188,9 +192,9 @@ describe("FundInvitation: errores", () => {
     routes({ preview: () => json(404, { code: "invitation_unavailable" }) });
     renderPage();
     expect(
-      await screen.findByText("Si ya usas CloudValley con otra cuenta, entra a Conexiones y solicita la conexión con el fondo."),
+      await screen.findByText(hasText("Si ya usas CloudValley con otra cuenta, entra a Conexiones y solicita la conexión con el fondo.")),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
+    expect(screen.getByRole("link", { name: "Ir a Ingresar" })).toHaveAttribute("href", "/login");
     expect(document.body.textContent).not.toMatch(/venci|revoc|cupo|agotad|plan/i);
   });
 
@@ -207,7 +211,7 @@ describe("FundInvitation: errores", () => {
     renderPage();
     expect(await screen.findByText("No pudimos completar la operación ahora. Vuelve a intentarlo.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Fondo Austral")).toBeInTheDocument();
+    expect(await screen.findByText(/Fondo Austral.*te invitó/)).toBeInTheDocument();
     // El reintento usa el token en memoria.
     expect(JSON.parse(calls("preview")[1][1].body).token).toBe(TOKEN);
   });
@@ -305,11 +309,11 @@ describe("FundInvitation: sesión", () => {
     renderPage();
     await fillForm();
     fireEvent.click(submitButton());
-    expect(await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute("href", "/login");
+    expect(await screen.findByText("Tu cuenta quedó creada. Ingresa con este correo.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ingresar" })).toHaveAttribute("href", "/login");
     expect(assign).not.toHaveBeenCalled();
     expect(calls("redeem")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Crear mi startup y conectarla" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crear mi cuenta" })).toBeNull();
   });
 
   it("fallback si get-session ve otra cuenta", async () => {
@@ -317,7 +321,7 @@ describe("FundInvitation: sesión", () => {
     renderPage();
     await fillForm();
     fireEvent.click(submitButton());
-    expect(await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu cuenta quedó creada. Ingresa con este correo.")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
 });
@@ -339,7 +343,7 @@ describe("FundInvitation: resultado incierto (spec 4.5)", () => {
     routes({ redeem: sequence(network, () => json(404, { code: "invitation_unavailable" })) });
     renderPage();
     await twoAttempts();
-    expect(await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.")).toBeInTheDocument();
+    expect(await screen.findByText("Tu cuenta quedó creada. Ingresa con este correo.")).toBeInTheDocument();
   });
 
   it("503 seguido de 404 no muestra el fallback", async () => {
@@ -382,7 +386,7 @@ describe("FundInvitation: location del router", () => {
         <HashProbe />
       </MemoryRouter>
     );
-    await screen.findByText("Fondo Austral");
+    await screen.findByText(/Fondo Austral.*te invitó/);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByTestId("router-hash").textContent).toBe("");
     expect(calls("preview")).toHaveLength(1);
@@ -398,7 +402,7 @@ describe("FundInvitation: location del router", () => {
         </MemoryRouter>
       </StrictMode>
     );
-    await screen.findByText("Fondo Austral");
+    await screen.findByText(/Fondo Austral.*te invitó/);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByTestId("router-hash").textContent).toBe("");
     // StrictMode monta el efecto dos veces (solo en desarrollo); la primera vista previa se descarta.
@@ -448,7 +452,7 @@ describe("FundInvitation: un solo canje", () => {
     renderPage();
     await fillForm();
     fireEvent.click(submitButton());
-    await screen.findByText("Tu cuenta quedó creada. Entra desde Iniciar sesión con este correo.");
+    await screen.findByText("Tu cuenta quedó creada. Ingresa con este correo.");
     await new Promise((r) => setTimeout(r, 20));
     expect(calls("redeem")).toHaveLength(1);
   });
@@ -487,9 +491,9 @@ describe("FundInvitation: textos", () => {
 
 const LEGAL_ON = {
   mode: "required",
-  terms: { version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los Términos." },
+  terms: { version: "1.0", url: "https://www.cloudvalley.vc/t", label: "Acepto los términos y condiciones y la política de privacidad." },
   privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p", label: "Lee la Política de privacidad." },
-  dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d", label: "Declaro actuar por {org}." },
+  dpa: null, // D129: el tratamiento de datos va dentro de los Términos
   marketing_label: "Quiero recibir novedades.",
 };
 const stubObserver = () =>
@@ -502,19 +506,18 @@ const stubObserver = () =>
 describe("FundInvitation: aceptación obligatoria (D122)", () => {
   it("no deja enviar sin las obligatorias; ante missing_required señala las casillas y no declara éxito", async () => {
     stubObserver();
-    routes({ redeem: () => json(400, { code: "missing_required", missing: ["dpa"] }) });
+    routes({ redeem: () => json(400, { code: "missing_required", missing: ["terms"] }) });
     const base = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation((url: string, init?: RequestInit) => (String(url).endsWith("/legal") ? json(200, LEGAL_ON) : base(url, init)));
     renderPage();
     await fillForm();
-    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
+    const terms = await screen.findByRole("checkbox", { name: /Acepto los\s+términos y condiciones\s+y la\s+política de privacidad\s*\./ });
     expect(submitButton()).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: /Declaro actuar/ })).toBeNull();
     fireEvent.click(terms);
-    expect(submitButton()).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Declaro actuar por Acme." }));
     expect(submitButton()).toBeEnabled(); // marketing es opcional
     fireEvent.click(submitButton());
-    expect(await screen.findAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
+    expect(await screen.findAllByText("Marca esta casilla para continuar.")).toHaveLength(1);
     expect(assign).not.toHaveBeenCalled();
     expect(calls("redeem")).toHaveLength(1);
   });

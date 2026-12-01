@@ -27,19 +27,19 @@ export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
     <div className="space-y-4">
       {how && (
         <section aria-labelledby={`como-${metric.id}`}>
-          <h4 id={`como-${metric.id}`} className="text-xs uppercase tracking-wide text-muted-foreground mb-2">
+          <h4 id={`como-${metric.id}`} className="text-xs text-text-secondary mb-2">
             Cómo se calcula
           </h4>
-          <p className="text-sm bg-surface p-3 rounded-md break-words">{how}</p>
+          <p className="text-base bg-surface-sidebar p-3 rounded-btn break-words">{how}</p>
         </section>
       )}
       {usage && (
         <section aria-labelledby={`donde-${metric.id}`}>
-          <h4 id={`donde-${metric.id}`} className="text-xs uppercase tracking-wide text-muted-foreground mb-2">
+          <h4 id={`donde-${metric.id}`} className="text-xs text-text-secondary mb-2">
             Dónde se usa
           </h4>
           {hasUsage ? (
-            <ul className="space-y-1 text-sm">
+            <ul className="space-y-1 text-base">
               {usage.calculatedBy.map((m, i) => (
                 <li key={`calc-${m.id}-${i}`}>Cálculo de {m.name}</li>
               ))}
@@ -50,7 +50,7 @@ export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">{NO_USAGE}</p>
+            <p className="text-base text-text-secondary">{NO_USAGE}</p>
           )}
         </section>
       )}

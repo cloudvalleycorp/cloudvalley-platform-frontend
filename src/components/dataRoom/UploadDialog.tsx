@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
-import { FormField } from "@/components/FormField";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectField, TextField } from "@/components/ds";
+import { cn } from "@/lib/utils";
+import styles from "@/components/dataRoom/dataRoom.module.css";
 import { TaskSelector } from "@/components/dataRoom/TaskSelector";
 import type { DataRoomTask } from "@/lib/dataRoom";
 import { validateUploadFile } from "@/lib/uploadValidation";
@@ -66,68 +66,47 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       title="Agregar documento"
       description={`Carpeta: ${folderLabel}`}
       onSubmit={handleSubmit}
-      submitLabel="Guardar"
+      submitLabel="Guardar documento"
       busy={busy}
+      contentClassName={cn(styles.modal, "shadow-none")}
     >
       {notice}
-      <FormField label="Tarea del Roadmap (opcional)">
-        <TaskSelector
-          tasks={tasks}
-          value={taskId}
-          onChange={(v) => {
-            setTaskId(v);
-            if (v) setName(tasks.find((t) => t.id === v)?.title ?? "");
-          }}
-          placeholder="Elige qué documento estás cargando"
-          noneLabel="Otro documento (sin vincular)"
-          showDoneSuffix
-          className="w-full"
-        />
-      </FormField>
+      <TaskSelector
+        label="Tarea del Roadmap (opcional)"
+        hint="Elige qué documento estás cargando."
+        tasks={tasks}
+        value={taskId}
+        onChange={(v) => {
+          setTaskId(v);
+          if (v) setName(tasks.find((t) => t.id === v)?.title ?? "");
+        }}
+        noneLabel="Otro documento (sin vincular)"
+        showDoneSuffix
+      />
 
       {isOther && (
-        <FormField label="Nombre">
-          <Input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre del documento"
-          />
-        </FormField>
+        <TextField label="Nombre" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" />
       )}
 
-      <FormField label="Archivo">
-        <Input
-          type="file"
-          aria-invalid={fileError ? true : undefined}
-          aria-describedby={fileError ? "upload-file-error" : undefined}
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            setFile(f);
-            setFileError(f ? validateUploadFile(f) : null);
-          }}
-        />
-        {fileError && (
-          <p id="upload-file-error" role="alert" className="text-sm text-destructive-dark mt-1.5">
-            {fileError}
-          </p>
-        )}
-      </FormField>
+      <TextField
+        label="Archivo"
+        type="file"
+        className={styles.fileField}
+        error={fileError ? <span role="alert">{fileError}</span> : undefined}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          setFile(f);
+          setFileError(f ? validateUploadFile(f) : null);
+        }}
+      />
 
       {isOwner ? (
-      <FormField label="Privacidad">
-        <Select value={isPublic ? "public" : "private"} onValueChange={(v) => setIsPublic(v === "public")}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="public">Visible para inversores conectados</SelectItem>
-            <SelectItem value="private">Privado · solo tú</SelectItem>
-          </SelectContent>
-        </Select>
-      </FormField>
+        <SelectField label="Privacidad" value={isPublic ? "public" : "private"} onChange={(e) => setIsPublic(e.target.value === "public")}>
+          <option value="public">Visible para inversores conectados</option>
+          <option value="private">Privado · solo tú</option>
+        </SelectField>
       ) : (
-        <p className="text-sm text-muted-foreground">El documento queda privado. Lo que ve el fondo lo define quien administra tu startup.</p>
+        <p className={styles.help}>El documento queda privado. Lo que ve el fondo lo define quien administra tu startup.</p>
       )}
     </FormDialog>
   );

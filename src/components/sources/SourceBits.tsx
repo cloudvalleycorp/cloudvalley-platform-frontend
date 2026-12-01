@@ -1,30 +1,27 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { Badge, type BadgeVariant } from "@/components/ds";
 
-// Piezas compartidas de la pantalla Fuentes: píldora de estado y tarjeta base. Colores solo con tokens (texto en `-dark`).
+// Piezas compartidas de la pantalla Fuentes: píldora de estado y tarjeta base. Colores solo con tokens (Badge base).
 
 export type Tone = "ok" | "warn" | "bad" | "neutral" | "teal";
 
-const TONE: Record<Tone, string> = {
-  ok: "bg-success/10 text-success-dark",
-  warn: "bg-warning/20 text-warning-dark",
-  bad: "bg-destructive/10 text-destructive-dark",
-  neutral: "bg-secondary text-muted-foreground",
-  teal: "bg-teal-subtle text-teal-dark",
+// Etiquetas con el Badge base: éxito, aviso y error llevan ícono; lo neutro usa el par de la pill (contraste AA).
+const TONE: Record<Tone, BadgeVariant> = {
+  ok: "success",
+  warn: "warning",
+  bad: "danger",
+  neutral: "neutral",
+  teal: "neutral",
 };
 
-export function StatusPill({ tone, children, dot = true }: { tone: Tone; children: ReactNode; dot?: boolean }) {
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[tone])}>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
-      {children}
-    </span>
-  );
+export function StatusPill({ tone, children }: { tone: Tone; children: ReactNode; dot?: boolean }) {
+  return <Badge variant={TONE[tone]}>{children}</Badge>;
 }
 
 // Cómo se mantiene la fuente ("Se actualiza sola", "Subida una vez"), dicho con palabras y sin pastilla (D49).
 export function KindLine({ children }: { children: ReactNode }) {
-  return <span className="text-xs text-muted-foreground">{children}</span>;
+  return <span className="text-xs text-text-secondary">{children}</span>;
 }
 
 export function SourceCard({
@@ -50,22 +47,22 @@ export function SourceCard({
     <article
       id={id}
       className={cn(
-        "flex flex-col gap-3 rounded-lg border bg-card p-5 transition-colors",
-        attention === "warn" ? "border-warning" : attention === "bad" ? "border-destructive/40" : "border-border",
-        highlighted && "ring-2 ring-ring"
+        "flex flex-col gap-3 rounded-card border bg-surface-card p-5 transition-colors",
+        attention === "warn" ? "border-warning-border" : attention === "bad" ? "border-danger-border" : "border-border",
+        highlighted && "shadow-focus"
       )}
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="min-w-0 break-words text-base font-medium">{title}</h3>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h3 className="min-w-0 break-words text-md font-medium">{title}</h3>
             {badges}
           </div>
         </div>
         {pill}
       </div>
       {children}
-      {actions && <div className="flex flex-wrap gap-2 border-t border-border/60 pt-3.5">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 border-t border-border pt-4">{actions}</div>}
     </article>
   );
 }

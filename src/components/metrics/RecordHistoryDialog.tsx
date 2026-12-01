@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { LoadingState } from "@/components/LoadingState";
@@ -134,23 +134,26 @@ export function RecordHistoryDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-        <DialogContent className="max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:overflow-y-auto sm:max-h-[85vh] sm:overflow-y-auto">
+        <DialogContent className="max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:overflow-y-auto sm:max-h-dialog sm:overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{`Historial de ${label}`}</DialogTitle>
             <DialogDescription>Cada cambio de este valor, del más nuevo al más viejo.</DialogDescription>
           </DialogHeader>
 
           {loadError ? (
-            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
-              <p className="text-sm">{loadError}</p>
-              <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void load()}>
+            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+              <p className="text-base">{loadError}</p>
+              <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load()}>
                 Reintentar
               </Button>
             </div>
           ) : entries === null ? (
             <LoadingState variant="inline" label="Cargando el historial…" />
           ) : entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Este valor no tiene cambios</p>
+            <div className="space-y-1 text-base text-text-secondary">
+              <p>Este valor no tiene cambios</p>
+              <p>Aquí verás cada corrección, quién la hizo y cuándo.</p>
+            </div>
           ) : (
             <ol className="divide-y divide-border">
               {entries.map((e) => {
@@ -158,8 +161,8 @@ export function RecordHistoryDialog({
                 const when = formatWhen(e.at, timezone, true);
                 return (
                   <li key={e.audit_id} className="py-3 first:pt-0">
-                    <h3 className="text-sm font-medium">{ACTION_LABEL[e.action]}</h3>
-                    <p className="text-xs text-muted-foreground">
+                    <h3 className="text-base font-medium">{ACTION_LABEL[e.action]}</h3>
+                    <p className="text-xs text-text-secondary">
                       {`Por ${who}`}
                       {when ? (
                         <>
@@ -168,9 +171,9 @@ export function RecordHistoryDialog({
                         </>
                       ) : null}
                     </p>
-                    <p className="mt-1 text-sm">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
-                    <p className="text-sm">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
-                    {e.reason && <p className="text-xs text-muted-foreground">{`Motivo: ${e.reason}`}</p>}
+                    <p className="mt-1 text-base">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
+                    <p className="text-base">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
+                    {e.reason && <p className="text-xs text-text-secondary">{`Motivo: ${e.reason}`}</p>}
                   </li>
                 );
               })}
@@ -182,35 +185,35 @@ export function RecordHistoryDialog({
             const allowed = canUndo && !notMine;
             return (
               <div className="flex flex-col gap-1">
-                <Button type="button" variant="outline" className="min-h-11 self-start" disabled={!allowed || busy} onClick={() => setConfirming(true)}>
+                <Button type="button" variant="secondary" className="self-start" disabled={!allowed || busy} onClick={() => setConfirming(true)}>
                   Deshacer
                 </Button>
-                {!canUndo && <p className="text-xs text-muted-foreground">{NO_OWNER_REASON}</p>}
-                {notMine && <p className="text-xs text-muted-foreground">Solo puedes deshacer tus propias correcciones.</p>}
+                {!canUndo && <p className="text-xs text-text-secondary">{NO_OWNER_REASON}</p>}
+                {notMine && <p className="text-xs text-text-secondary">Solo puedes deshacer tus propias correcciones.</p>}
               </div>
             );
           })()}
 
           {undoError && (
-            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
-              <p className="text-sm">{undoError.message}</p>
+            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+              <p className="text-base">{undoError.message}</p>
               {undoError.stale && (
-                <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void reloadAll()}>
+                <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void reloadAll()}>
                   Recargar
                 </Button>
               )}
             </div>
           )}
           {reloadError && (
-            <div role="alert" className="rounded-lg border border-border bg-surface p-3">
-              <p className="text-sm">{`No pudimos actualizar el historial. ${reloadError}`}</p>
-              <Button type="button" variant="outline" size="sm" className="mt-2 min-h-11" onClick={() => void load(true)}>
+            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+              <p className="text-base">{`No pudimos actualizar el historial. ${reloadError}`}</p>
+              <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load(true)}>
                 Reintentar
               </Button>
             </div>
           )}
           {result && (
-            <p role="status" className="text-sm text-success-dark">
+            <p role="status" className="text-base text-success">
               {result}
             </p>
           )}

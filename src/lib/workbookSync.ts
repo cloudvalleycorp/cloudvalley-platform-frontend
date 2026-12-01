@@ -220,7 +220,7 @@ export const REVIEW_REASON_LABEL: Record<string, string> = {
 };
 
 export const PRESERVED_REASON_LABEL: Record<string, string> = {
-  carga_manual: "lo cargaste a mano",
+  carga_manual: "lo has cargado a mano",
   editado_a_mano: "lo corregiste a mano",
   otra_fuente: "viene de otra fuente",
   borrado_a_mano: "lo eliminaste a mano",

@@ -47,17 +47,18 @@ describe("Login: formato de email (A-12)", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("ofrece hablar con el equipo y explica un código de invitación inválido sin revelar cuentas", () => {
+  it("ofrece un contacto y explica un código de invitación inválido sin revelar cuentas", () => {
     render(<MemoryRouter initialEntries={["/login?error=invite_code_invalid"]}><Login /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Hablar con el equipo" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
+    expect(screen.getByRole("link", { name: "Contacto" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
     expect(screen.getByText(/El código de invitación no es válido/)).toBeInTheDocument();
   });
 
-  it("tras enviar, ofrece escribir a team@cloudvalley.vc si no llega nada", async () => {
+  it("tras enviar, ofrece escribir al equipo si no llega nada", async () => {
     render(<MemoryRouter><Login /></MemoryRouter>);
     type("ana@empresa.com");
     submit();
-    expect(await screen.findByText(/Si aún no tienes cuenta o no recibes el enlace, escríbenos a/)).toBeInTheDocument();
+    expect(await screen.findByText(/Si aún no tienes cuenta o no recibes el enlace,/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "escríbenos" }).getAttribute("href")).toMatch(/^mailto:team@cloudvalley\.vc/);
   });
 });
 

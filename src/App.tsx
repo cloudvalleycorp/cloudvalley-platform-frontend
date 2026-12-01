@@ -50,6 +50,9 @@ const InvestorPortfolio = lazy(() => import("./pages/InvestorPortfolio"));
 const InvestorCompany = lazy(() => import("./pages/InvestorCompany"));
 const FundMetricRequirements = lazy(() => import("./pages/FundMetricRequirements"));
 const InvestorTasks = lazy(() => import("./pages/InvestorTasks"));
+// Catálogo interno del sistema de diseño: solo en desarrollo. En producción import.meta.env.DEV es false, la rama
+// se elimina y el build no incluye la página.
+const DesignSystem = import.meta.env.DEV ? lazy(() => import("./pages/DesignSystem")) : null;
 // Entorno aislado para validar la dirección de producto antes de migrar la UI
 // productiva. No consume APIs ni sustituye rutas existentes.
 
@@ -124,6 +127,7 @@ const App = () => (
                 404, por si algún admin tiene el link viejo guardado. */}
             <Route path="/admin/organizations" element={<Navigate to="/admin/funds" replace />} />
             <Route path="/conexiones" element={<Connections />} />
+            {DesignSystem ? <Route path="/design-system" element={<DesignSystem />} /> : null}
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>

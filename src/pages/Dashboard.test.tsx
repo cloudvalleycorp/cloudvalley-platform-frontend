@@ -10,6 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/hooks/useFinancialMetrics", () => ({
   useFinancialMetrics: () => ({ metrics: [], logs: [], warnings: [], loading: false, loadingLogs: false, reload: vi.fn() }),
 }));
+vi.mock("@/hooks/useFirstUseProgress", () => ({ useFirstUseProgress: () => ({ hasValue: true }) }));
 vi.mock("@/hooks/useSheetsSources", () => ({ useSheetsSources: () => ({ accounts: [], connections: [], rawFields: [], loading: false }) }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({ useEvaluatedMetrics: () => ({ values: {}, loading: false }) }));
 vi.mock("@/hooks/useDashboardKpis", () => ({ useDashboardKpis: () => ({ kpiIds: [], loading: false, saving: false, saveKpis: vi.fn() }) }));

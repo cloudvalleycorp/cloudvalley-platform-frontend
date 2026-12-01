@@ -46,7 +46,7 @@ export function PlanSourceFields({
         {!hidePlanChoice && (
           <FormField label="Plan" htmlFor={id("tier")}>
             <Select value={form.plan} onValueChange={(v: PlanTier) => set({ plan: v })}>
-              <SelectTrigger id={id("tier")} className="h-11"><SelectValue /></SelectTrigger>
+              <SelectTrigger id={id("tier")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="basic">Basic</SelectItem>
                 <SelectItem value="premium">Premium</SelectItem>
@@ -56,7 +56,7 @@ export function PlanSourceFields({
         )}
         <FormField label="Quién paga" htmlFor={id("payer")} error={showErrors ? errors.payer : undefined}>
           <Select value={form.plan === "premium" && form.payer === "none" ? "" : form.payer} onValueChange={(v: PlanPayer) => set({ payer: v, fundId: "" })}>
-            <SelectTrigger id={id("payer")} className="h-11"><SelectValue placeholder="Elegir…" /></SelectTrigger>
+            <SelectTrigger id={id("payer")}><SelectValue placeholder="Elegir…" /></SelectTrigger>
             <SelectContent>
               {payerOptions.map((p) => (
                 <SelectItem key={p} value={p}>{PAYER_LABELS[p]}</SelectItem>
@@ -68,7 +68,7 @@ export function PlanSourceFields({
 
       <FormField label="Vigencia" htmlFor={id("validity")} error={showErrors ? errors.validUntil : undefined}>
         <Select value={form.validity} onValueChange={(v: "date" | "none") => set({ validity: v })}>
-          <SelectTrigger id={id("validity")} className="h-11"><SelectValue placeholder="Elegir…" /></SelectTrigger>
+          <SelectTrigger id={id("validity")}><SelectValue placeholder="Elegir…" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="date">Hasta una fecha</SelectItem>
             <SelectItem value="none">Sin vencimiento</SelectItem>
@@ -77,7 +77,7 @@ export function PlanSourceFields({
       </FormField>
       {form.validity === "date" && (
         <FormField label="Vigente hasta (inclusive)" htmlFor={id("valid-until")}>
-          <Input id={id("valid-until")} type="date" min={minDate} value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="h-11" />
+          <Input id={id("valid-until")} type="date" min={minDate} value={form.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />
         </FormField>
       )}
 
@@ -87,7 +87,7 @@ export function PlanSourceFields({
         helpText="Cuándo volver a mirar esta fuente. Entra en la lista de revisión."
         error={showErrors ? errors.reviewAt : undefined}
       >
-        <Input id={id("review-at")} type="date" value={form.reviewAt} onChange={(e) => set({ reviewAt: e.target.value })} className="h-11" />
+        <Input id={id("review-at")} type="date" value={form.reviewAt} onChange={(e) => set({ reviewAt: e.target.value })} />
       </FormField>
 
       <ReasonField value={form.reason} onChange={(v) => set({ reason: v })} error={showErrors ? errors.reason : undefined} />

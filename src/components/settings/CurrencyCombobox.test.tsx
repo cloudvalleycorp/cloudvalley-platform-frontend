@@ -34,7 +34,7 @@ describe("CurrencyCombobox", () => {
 
   it("botón de 44 px y ancho completo, como el selector de huso", () => {
     renderIt();
-    expect(screen.getByRole("combobox").className).toMatch(/min-h-11/);
+    expect(screen.getByRole("combobox").className).toMatch(/min-h-control-touch/);
     expect(screen.getByRole("combobox").className).toMatch(/w-full/);
   });
 

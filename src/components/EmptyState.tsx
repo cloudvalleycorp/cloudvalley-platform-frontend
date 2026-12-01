@@ -1,6 +1,7 @@
 import { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { withBrand } from "@/components/brand/BrandName";
 
 type EmptyStateAction = {
   label: string;
@@ -15,6 +16,7 @@ export function EmptyState({
   action,
   secondaryAction,
   bordered = true,
+  compact = false,
   className,
 }: {
   icon?: LucideIcon;
@@ -24,33 +26,42 @@ export function EmptyState({
   secondaryAction?: EmptyStateAction;
   /** Set to false when nesting inside a container that already has its own border/card (e.g. DataTable). */
   bordered?: boolean;
+  /** p-6 en vez de p-12. Siempre compacto cuando no tiene borde (vive dentro de una tarjeta). */
+  compact?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "p-12 text-center animate-fade-in",
-        bordered && "border border-border rounded-lg bg-card",
+        "text-center animate-fade-in",
+        compact || !bordered ? "p-6" : "p-12",
+        bordered && "border border-border rounded-btn bg-surface-card",
         className,
       )}
     >
       {Icon && (
-        <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-          <Icon size={18} strokeWidth={1.5} className="text-muted-foreground" />
+        <div className="mx-auto mb-4 flex h-btn-lg w-btn-lg items-center justify-center rounded-full bg-surface-sidebar">
+          <Icon size={18} strokeWidth={1.5} className="text-text-secondary" />
         </div>
       )}
-      <div className="text-sm font-medium text-foreground">{title}</div>
+      <div className="text-base font-medium text-text">{withBrand(title)}</div>
       {description && (
-        <p className="mt-1 text-sm text-muted-foreground max-w-sm mx-auto">{description}</p>
+        <p className="mt-1 text-base text-text-secondary max-w-surface-sm mx-auto">{withBrand(description)}</p>
       )}
+      {/* Regla única: un solo botón lleno y, como mucho, un enlace. */}
       {(action || secondaryAction) && (
-        <div className="mt-5 flex items-center justify-center gap-2">
+        <div className="mt-5 flex flex-col items-center justify-center gap-1">
+          {action && (
+            // Dentro de una tarjeta (sin borde) nunca es lleno: la tarjeta ya tiene su propio acento.
+            <Button size="sm" variant={bordered ? "default" : "outline"} className={action.className} onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
           {secondaryAction && (
-            <Button variant="outline" className={secondaryAction.className} onClick={secondaryAction.onClick}>
+            <Button size="sm" variant="link" className={secondaryAction.className} onClick={secondaryAction.onClick}>
               {secondaryAction.label}
             </Button>
           )}
-          {action && <Button className={action.className} onClick={action.onClick}>{action.label}</Button>}
         </div>
       )}
     </div>

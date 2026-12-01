@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -24,7 +24,7 @@ export function InvitationSettingsCard() {
       description="Reglas que valen para todos los fondos: si la función está activa, cuántas invitaciones puede enviar cada fondo por día, cuántas puede recibir un mismo correo por semana y cuánto se espera para reenviar. Cada fondo se activa aparte, en su ficha."
       className="mb-6"
     >
-      <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label="Editar ajustes de invitación">
+      <Button size="sm" variant="secondary" onClick={() => setEditing(true)} aria-label="Editar ajustes de invitación">
         <Pencil size={14} aria-hidden="true" /> Editar ajustes
       </Button>
       {editing && <SettingsDialog onClose={() => setEditing(false)} />}
@@ -84,29 +84,29 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
     >
       <FormField label="Función" htmlFor="inv-enabled-on" error={submitted ? errors.enabled : undefined}>
         <RadioGroup value={form.enabled} onValueChange={(v) => set({ enabled: v as "on" | "off" })} className="flex gap-4">
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-base">
             <RadioGroupItem id="inv-enabled-on" value="on" aria-label="Activadas" /> Activadas
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-base">
             <RadioGroupItem id="inv-enabled-off" value="off" aria-label="Apagadas" /> Apagadas
           </label>
         </RadioGroup>
       </FormField>
       <FormField label="Tope diario por fondo" htmlFor="inv-fund-daily" helpText="Entre 1 y 200 invitaciones por día." error={submitted ? errors.fundDailyMax : undefined}>
-        <Input id="inv-fund-daily" type="number" inputMode="numeric" min={1} max={200} step={1} value={form.fundDailyMax} onChange={(e) => set({ fundDailyMax: e.target.value })} className="h-11" />
+        <Input id="inv-fund-daily" type="number" inputMode="numeric" min={1} max={200} step={1} value={form.fundDailyMax} onChange={(e) => set({ fundDailyMax: e.target.value })} />
       </FormField>
       <FormField label="Tope semanal por correo" htmlFor="inv-recipient-weekly" helpText="Entre 1 y 50 invitaciones por semana a un mismo correo." error={submitted ? errors.recipientWeeklyMax : undefined}>
-        <Input id="inv-recipient-weekly" type="number" inputMode="numeric" min={1} max={50} step={1} value={form.recipientWeeklyMax} onChange={(e) => set({ recipientWeeklyMax: e.target.value })} className="h-11" />
+        <Input id="inv-recipient-weekly" type="number" inputMode="numeric" min={1} max={50} step={1} value={form.recipientWeeklyMax} onChange={(e) => set({ recipientWeeklyMax: e.target.value })} />
       </FormField>
       <FormField label="Espera para reenviar (segundos)" htmlFor="inv-cooldown" helpText="Entre 60 y 86400 segundos." error={submitted ? errors.resendCooldown : undefined}>
-        <Input id="inv-cooldown" type="number" inputMode="numeric" min={60} max={86400} step={1} value={form.resendCooldown} onChange={(e) => set({ resendCooldown: e.target.value })} className="h-11" />
+        <Input id="inv-cooldown" type="number" inputMode="numeric" min={60} max={86400} step={1} value={form.resendCooldown} onChange={(e) => set({ resendCooldown: e.target.value })} />
       </FormField>
-      <p role="status" className="text-sm text-muted-foreground">{summary}</p>
+      <p role="status" className="text-base text-text-secondary">{summary}</p>
       <FormField label="Motivo" htmlFor="inv-settings-reason" helpText={`${REASON_HELP} ${form.reason.trim().length} de ${REASON_MAX}.`} error={submitted ? errors.reason : undefined}>
         <Textarea id="inv-settings-reason" rows={3} value={form.reason} onChange={(e) => set({ reason: e.target.value })} />
       </FormField>
       {serverError && (
-        <p role="alert" className="text-sm text-destructive-dark">
+        <p role="alert" className="text-base text-danger">
           {serverError}
         </p>
       )}

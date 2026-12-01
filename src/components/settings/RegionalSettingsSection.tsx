@@ -32,8 +32,8 @@ function messageFor(err: unknown, action: "cargar" | "guardar"): string {
 
 function ErrorNote({ children }: { children: string }) {
   return (
-    <p role="alert" className="flex items-start gap-2 text-sm text-destructive-dark">
-      <AlertCircle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+    <p role="alert" className="flex items-start gap-2 text-base text-danger">
+      <AlertCircle size={16} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -101,7 +101,7 @@ export function RegionalSettingsSection() {
 
   const title = (
     <span className="inline-flex items-center gap-2">
-      <Globe size={14} strokeWidth={1.5} className="text-muted-foreground" />
+      <Globe size={14} strokeWidth={1.5} className="text-text-secondary" />
       Números, huso horario y moneda
     </span>
   );
@@ -135,18 +135,18 @@ export function RegionalSettingsSection() {
     <SectionCard title={title} description={description}>
       <div className="space-y-6">
         {!settings.configured && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-text-secondary">
             Todavía no configuraste cómo escribes los números. Puedes seguir cargando datos igual: elige un formato cuando quieras.
           </p>
         )}
         {!canEdit && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-text-secondary">
             Solo el dueño de la startup puede cambiar esto. Pídeselo a la persona que creó la cuenta.
           </p>
         )}
 
         <fieldset className="space-y-2" disabled={disabled}>
-          <legend className="text-sm font-medium mb-2">Formato de números</legend>
+          <legend className="text-base font-medium mb-2">Formato de números</legend>
           <RadioGroup
             value={format ?? ""}
             onValueChange={(v) => setFormat(v as NumberFormat)}
@@ -154,16 +154,16 @@ export function RegionalSettingsSection() {
             aria-describedby="number-format-note"
           >
             {FORMATS.map((f) => (
-              <div key={f.value} className="flex items-center gap-3 min-h-11">
+              <div key={f.value} className="flex items-center gap-3 min-h-control-touch">
                 <RadioGroupItem value={f.value} id={`number-format-${f.value}`} disabled={disabled} />
-                <Label htmlFor={`number-format-${f.value}`} className="text-sm font-normal flex flex-wrap items-baseline gap-x-2">
-                  <span className="tabular-nums text-foreground font-medium">{f.example}</span>
-                  <span className="text-muted-foreground">{f.label}</span>
+                <Label htmlFor={`number-format-${f.value}`} className="text-base font-normal flex flex-wrap items-baseline gap-x-2">
+                  <span className="tabular-nums text-text font-medium">{f.example}</span>
+                  <span className="text-text-secondary">{f.label}</span>
                 </Label>
               </div>
             ))}
           </RadioGroup>
-          <p id="number-format-note" className="text-xs text-muted-foreground">
+          <p id="number-format-note" className="text-xs text-text-secondary">
             Los valores ya cargados no cambian. Los números que cargues a partir de ahora se leen con este formato.
           </p>
         </fieldset>
@@ -171,7 +171,7 @@ export function RegionalSettingsSection() {
         <FormField
           label="Huso horario"
           htmlFor="company-timezone"
-          helpText={settings.timezone ? undefined : "Todavía no elegiste un huso horario."}
+          helpText={settings.timezone ? undefined : "Todavía no has elegido un huso horario."}
         >
           <TimezoneCombobox
             id="company-timezone"
@@ -183,7 +183,7 @@ export function RegionalSettingsSection() {
           />
           {showSuggestion && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs text-muted-foreground">Tu navegador indica {suggested}.</span>
+              <span className="text-xs text-text-secondary">Tu navegador indica {suggested}.</span>
               <Button variant="outline" size="sm" onClick={() => setTimezone(suggested)}>
                 Usar este huso
               </Button>
@@ -194,7 +194,7 @@ export function RegionalSettingsSection() {
         <FormField
           label="Moneda base"
           htmlFor="company-base-currency"
-          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor." : "Todavía no elegiste una moneda base."}
+          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor." : "Todavía no has elegido una moneda base."}
         >
           <CurrencyCombobox
             id="company-base-currency"
@@ -210,7 +210,7 @@ export function RegionalSettingsSection() {
 
         {canEdit && (
           <div className="flex items-center justify-end gap-3">
-            {!dirty && !isSaving && <span className="text-xs text-muted-foreground">Sin cambios</span>}
+            {!dirty && !isSaving && <span className="text-xs text-text-secondary">Sin cambios</span>}
             <Button onClick={onSave} disabled={!dirty || isSaving}>
               {isSaving ? "Guardando…" : "Guardar"}
             </Button>

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Pencil, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { formatMetricValue, type MetricDef, type RawField } from "@/lib/metrics";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { MetricHistoryChart, type MetricHistoryPoint } from "@/components/metrics/MetricHistoryChart";
@@ -35,9 +35,11 @@ type Props = {
   entries?: Record<string, Record<string, number>>;
   // Pedidos de fondos: con ellos "Dónde se usa" dice qué pedido cumple la métrica. Sin ellos esa parte se omite.
   fundRequired?: FundRequiredMetricRow[];
+  // Conectar una fuente es del dueño y de planes con planillas: sin esto no se ofrece el bloque.
+  canConnectSource?: boolean;
 };
 
-export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired }: Props) {
+export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired, canConnectSource = false }: Props) {
   const sorted = useMemo(
     () =>
       (history ?? [])
@@ -48,26 +50,26 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
 
   return (
     <Sheet open={!!metric} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+      <SheetContent className="w-full sm:max-w-surface-lg overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{metric?.name}</SheetTitle>
           <SheetDescription className="sr-only">Detalle de la métrica {metric?.name}</SheetDescription>
         </SheetHeader>
         {metric && (
           <div className="mt-6 space-y-6">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2 text-xs">
-                {metric.unit && <span className="text-muted-foreground">{metric.unit}</span>}
+                {metric.unit && <span className="text-text-secondary">{metric.unit}</span>}
               </div>
               <div className="flex items-center gap-1">
                 {onOpenAssistant && (
                   <Button size="sm" variant="ghost" onClick={onOpenAssistant}>
-                    <Sparkles size={12} className="mr-1" aria-hidden="true" /> Asistente
+                    <Sparkles size={12} aria-hidden="true" /> Asistente
                   </Button>
                 )}
                 {onEdit && (
                   <Button size="sm" variant="ghost" onClick={() => onEdit(metric)}>
-                    <Pencil size={12} className="mr-1" /> Editar
+                    <Pencil size={12} /> Editar
                   </Button>
                 )}
               </div>
@@ -75,24 +77,30 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
 
             {metric.description && (
               <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Qué es</h4>
-                <p className="text-sm">{metric.description}</p>
+                <h4 className="text-xs text-text-secondary mb-2">Qué es</h4>
+                <p className="text-base">{metric.description}</p>
               </div>
             )}
             <MetricReadSummary metric={metric} allMetrics={allMetrics} fundRequired={fundRequired} />
             {sorted.length >= 2 && <MetricHistoryChart key={metric.id} metric={metric} history={history} size="sm" />}
 
+            {history !== undefined && sorted.length === 0 && (
+              <div className="text-xs text-text-secondary border border-dashed border-border rounded-btn p-3">
+                Aquí verás la evolución de esta métrica, para saber si sube o baja. Todavía no hay valores en los últimos 12 meses.
+              </div>
+            )}
+
             {sorted.length === 1 && (
-              <div className="text-xs text-muted-foreground border border-dashed border-border rounded-md p-3">
+              <div className="text-xs text-text-secondary border border-dashed border-border rounded-btn p-3">
                 Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                {formatMetricValue(sorted[0].value, metric.unit)}). Carga más meses para ver la evolución.
+                {formatMetricValue(sorted[0].value, metric.unit)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
               </div>
             )}
 
             {metric.why_it_matters && (
               <div>
-                <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Por qué importa</h4>
-                <p className="text-sm">{metric.why_it_matters}</p>
+                <h4 className="text-xs text-text-secondary mb-2">Por qué importa</h4>
+                <p className="text-base">{metric.why_it_matters}</p>
               </div>
             )}
             {/* Antes esta métrica se quedaba en "carga a mano" sin ningún
@@ -101,13 +109,13 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 para el mismo acceso desde la grilla). onEdit ya abre
                 MetricPropertyPanel con esa sección expandida por default
                 para este caso, ver MetricPropertyPanel.tsx. */}
-            {metric.metric_type === "input" && !metric.source && onEdit && (
-              <div className="border border-dashed border-border rounded-md p-3">
-                <p className="text-sm font-medium mb-1">¿Ya tienes este dato en una planilla?</p>
-                <p className="text-xs text-muted-foreground mb-2">
-                  Si ya conectaste una fuente con este dato, no hace falta seguir cargándolo a mano.
+            {metric.metric_type === "input" && !metric.source && onEdit && canConnectSource && (
+              <div className="border border-dashed border-border rounded-btn p-3">
+                <p className="text-base font-medium mb-1">¿Ya tienes este dato en una planilla?</p>
+                <p className="text-xs text-text-secondary mb-2">
+                  Si ya has conectado una fuente con este dato, no hace falta seguir cargándolo a mano.
                 </p>
-                <Button size="sm" variant="outline" onClick={() => onEdit(metric)}>
+                <Button size="sm" variant="secondary" onClick={() => onEdit(metric)}>
                   Conectar con una fuente
                 </Button>
               </div>

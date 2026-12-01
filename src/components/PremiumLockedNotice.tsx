@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 export function PremiumLockedNotice({ className }: { className?: string }) {
   const inRouter = useInRouterContext();
   return (
-    <div role="status" className={cn("flex items-start gap-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm", className)}>
-      <Lock size={14} strokeWidth={1.5} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <div role="status" className={cn("flex items-start gap-2 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base", className)}>
+      <Lock size={14} strokeWidth={1.5} className="mt-1 shrink-0 text-text-secondary" aria-hidden="true" />
       <p>
         {PREMIUM_LOCKED_MESSAGE}
         {inRouter && (
@@ -22,7 +22,7 @@ export function PremiumLockedNotice({ className }: { className?: string }) {
             <Link
               to="/plan"
               state={PREMIUM_NOTICE_NAV_STATE}
-              className="inline-flex min-h-11 items-center text-primary-dark underline underline-offset-4 sm:min-h-0"
+              className="inline-flex min-h-control-touch items-center text-text underline underline-offset-4 sm:min-h-0"
             >
               Ver tu plan
             </Link>

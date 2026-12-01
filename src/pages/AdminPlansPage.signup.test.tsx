@@ -364,7 +364,7 @@ describe("/admin/plans: textos legales", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Confirma que el texto publicado es el de CloudValley.");
     expect(posts()).toHaveLength(0);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Confirmo que el texto publicado es el de CloudValley." }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Confirmo que el texto publicado es el de\s+CloudValley\s*\.$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toMatchObject({ action: "set_legal_settings", mode: "required", confirm_published_text: true, terms: { version: "1.1", url: "https://www.cloudvalley.vc/t" }, reason: "Motivo de prueba suficiente" });
@@ -381,7 +381,7 @@ describe("/admin/plans: textos legales", () => {
     const counts = await screen.findByTestId("legal-counts");
     expect(counts).toHaveTextContent("Cuentas activas: 12");
     expect(counts).toHaveTextContent("9 aceptaron la versión 1.0, 3 pendientes");
-    expect(counts).toHaveTextContent("sin versión cargada");
+    expect(counts).not.toHaveTextContent("Acuerdo de tratamiento");
   });
 
   it("un backend sin textos legales no rompe la pantalla", async () => {

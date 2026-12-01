@@ -59,14 +59,13 @@ describe("AppLayout, cabecera a 375 px", () => {
     renderIt();
     const logo = screen.getByRole("link", { name: "CloudValley" });
     expect(logo).toHaveClass("md:hidden");
-    expect(screen.getByText("CloudValley")).toHaveClass("hidden", "sm:inline");
+    expect(screen.getByText("CloudValley")).toHaveClass("brand-title", "hidden", "sm:inline-block");
   });
 
-  it("la lupa y el Asistente son botones de 44 px de ancho en móvil, sin padding que pise el logo", () => {
+  it("la lupa y el Asistente son botones del catálogo con área táctil de 44 px", () => {
     renderIt();
     for (const name of [/^Buscar/, "Asistente"]) {
-      const btn = screen.getByRole("button", { name });
-      expect(btn).toHaveClass("max-sm:w-11", "max-sm:px-0");
+      expect(screen.getByRole("button", { name })).toHaveClass("hit-target");
     }
   });
 

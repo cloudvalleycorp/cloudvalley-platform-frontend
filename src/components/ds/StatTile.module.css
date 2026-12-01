@@ -1,0 +1,124 @@
+/* StatTile (components.md): Card con label, cifra y delta. */
+.tile {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* StatTile en tarjeta: más compacta que la Card base (78 px de alto en la referencia). La clase doble gana a
+   .card sin depender del orden de carga del CSS. */
+.compact.compact {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+.hero {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+  line-height: var(--leading-snug);
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+}
+
+.delta svg {
+  flex-shrink: 0;
+  width: var(--text-sm);
+  height: var(--text-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Cifra: Instrument Serif peso 400. Recta en la tarjeta (comparación); cursiva solo en la cifra héroe (SKILL.md). */
+.figure {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-heading);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.hero .figure {
+  font-size: var(--display-lg);
+  font-style: italic;
+}
+
+.heroRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
+.suffix {
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+/* Sin dato: texto en Inter, nunca 0. */
+.empty {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.skeleton {
+  display: block;
+  width: calc(var(--space-12) * 2);
+  height: var(--display-md);
+  border-radius: var(--btn-radius);
+  background: var(--pill-bg);
+}
+
+.hero .skeleton {
+  height: var(--display-lg);
+}
+
+.error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+}
+
+.error svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

@@ -1,8 +1,8 @@
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
-import { SectionCard } from "@/components/SectionCard";
-import { ContactAddress } from "@/components/plan/ContactAddress";
-import { Button } from "@/components/ui/button";
+import { Button, Card } from "@/components/ds";
+import { ASSISTANT_UNAVAILABLE_FUND, ASSISTANT_UNVERIFIED } from "@/lib/planCopy";
+import { assistantState } from "@/lib/assistantAvailability";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { AiUsageMeter } from "@/components/plan/AiUsageMeter";
@@ -40,54 +40,57 @@ export function FundPlanCard() {
   const view = describeFundPlan(fp);
   const subject = `Plan del fondo: ${fund_name?.trim() || "mi fondo"}`;
   return (
-    <SectionCard title="Plan de tu fondo">
+    <Card title="Plan de tu fondo">
       {/* Con una causa (cupo lleno, vencido, sin plan) se muestra la causa y no el estado, para no decir lo mismo dos veces. */}
-      {(!view.cause || fp.state === "expiring") && <p className="text-sm text-foreground">{view.stateText}</p>}
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-sm">
+      {view.stateText && (!view.cause || fp.state === "expiring") && <p>{view.stateText}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-base">
           <caption className="sr-only">Vigencia y lugares de tu fondo</caption>
           <tbody>
             <tr className="border-t border-border">
-              <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Vigencia</th>
-              <td className="py-2 text-foreground">{view.validity}</td>
+              <th scope="row" className="py-3 pr-4 text-left text-xs font-normal text-text-secondary">Vigencia</th>
+              <td className="py-3">{view.validity}</td>
             </tr>
             <tr className="border-t border-border">
-              <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Startups conectadas</th>
-              <td className="py-2 text-foreground">{view.slotsSummary ?? "Sin dato"}</td>
+              <th scope="row" className="py-3 pr-4 text-left text-xs font-normal text-text-secondary">Startups conectadas</th>
+              <td className="py-3">{view.slotsSummary ?? "Sin dato"}</td>
             </tr>
-            {seats.data && (
+            {/* Sin seats asignados la fila no se muestra: lo que no está disponible no se lista. */}
+            {seats.data && seats.data.quota.total > 0 && (
               <tr className="border-t border-border">
-                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-muted-foreground">Seats Premium</th>
-                <td className="py-2 text-foreground">{seatsSummary(seats.data.quota)}</td>
+                <th scope="row" className="py-3 pr-4 text-left text-xs font-normal text-text-secondary">Seats Premium</th>
+                <td className="py-3">{seatsSummary(seats.data.quota)}</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      {query.data?.ai_credits && (
-        <AiUsageMeter credits={query.data.ai_credits} audience="fund" className="mt-3" data-testid="ai-usage" />
+      {query.data?.ai_credits && assistantState(query.data.ai_credits) === "available" && (
+        <AiUsageMeter credits={query.data.ai_credits} audience="fund" hideContact={fp.can_manage} data-testid="ai-usage" />
       )}
+      {assistantState(query.data?.ai_credits) === "unavailable" && <p className="text-base text-text-secondary">{ASSISTANT_UNAVAILABLE_FUND}</p>}
+      {assistantState(query.data?.ai_credits) === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
       {view.cause && (
-        <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           {view.cause}
         </p>
       )}
-      {!fp.can_manage && <p className="mt-3 text-sm text-muted-foreground">El plan y los lugares los gestiona el dueño de tu fondo.</p>}
+      {!fp.can_manage && <p className="text-base text-text-secondary">El plan y los lugares los gestiona el dueño de tu fondo.</p>}
       {fp.state === "check_failed" && (
-        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void query.refetch()} disabled={query.isFetching}>
-          Reintentar
-        </Button>
-      )}
-      <div className="mt-4 space-y-2">
-        {fp.can_manage && fp.state !== "check_failed" && (
-          <Button asChild>
-            <a href={planContactMailto(subject)}>
-              <Mail size={14} aria-hidden="true" /> Hablar con el equipo
-            </a>
+        <div>
+          <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
+            Reintentar
           </Button>
-        )}
-        <ContactAddress label={fp.can_manage ? "Para ampliar lugares o renovar tu plan, escríbenos a" : "Correo del equipo:"} />
-      </div>
-    </SectionCard>
+        </div>
+      )}
+      {/* Un solo contacto: el botón del dueño. */}
+      {fp.can_manage && fp.state !== "check_failed" && (
+        <div>
+          <Button variant="primary" asChild icon={<Mail aria-hidden="true" />}>
+            <a href={planContactMailto(subject)}>Hablar con el equipo</a>
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }

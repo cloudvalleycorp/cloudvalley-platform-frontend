@@ -1,40 +1,32 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ReactNode } from "react";
+import { SelectField } from "@/components/ds";
 import type { DataRoomTask } from "@/lib/dataRoom";
 
 type Props = {
   tasks: DataRoomTask[];
   value: string | null;
   onChange: (taskId: string | null) => void;
-  placeholder?: string;
+  label: ReactNode;
+  hint?: ReactNode;
   /** "· ya cargado" junto a las tareas ya completas — usado en "Agregar documento", no en la fila. */
   showDoneSuffix?: boolean;
   noneLabel?: string;
   className?: string;
 };
 
-export function TaskSelector({
-  tasks,
-  value,
-  onChange,
-  placeholder = "Vincular a roadmap",
-  showDoneSuffix = false,
-  noneLabel = "Sin vincular",
-  className,
-}: Props) {
+export function TaskSelector({ tasks, value, onChange, label, hint, showDoneSuffix = false, noneLabel = "Sin vincular", className }: Props) {
+  // Si la tarea vinculada no está en la lista (todavía cargando), el select nativo no debe mostrar "Sin vincular".
+  const unlisted = value !== null && !tasks.some((t) => t.id === value);
   return (
-    <Select value={value ?? "none"} onValueChange={(v) => onChange(v === "none" ? null : v)}>
-      <SelectTrigger className={className}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="none">{noneLabel}</SelectItem>
-        {tasks.map((t) => (
-          <SelectItem key={t.id} value={t.id}>
-            {t.title}
-            {showDoneSuffix && t.done ? " · ya cargado" : ""}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SelectField label={label} hint={hint} className={className} value={value ?? "none"} onChange={(e) => onChange(e.target.value === "none" ? null : e.target.value)}>
+      <option value="none">{noneLabel}</option>
+      {unlisted && <option value={value}>Tarea vinculada</option>}
+      {tasks.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.title}
+          {showDoneSuffix && t.done ? " · ya cargado" : ""}
+        </option>
+      ))}
+    </SelectField>
   );
 }

@@ -28,7 +28,7 @@ export default function AdminPlansPage() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
+      <div className="page-container space-y-6">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" />
         <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, seats Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
 

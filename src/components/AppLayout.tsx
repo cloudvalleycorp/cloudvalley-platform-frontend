@@ -4,13 +4,14 @@ import { ReactNode, useEffect, useState } from "react";
 import { Navigate, useNavigate, useLocation, Link, matchPath } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteProfileScreen } from "@/components/CompleteProfileScreen";
-import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, Building2, BadgeCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, Building2, BadgeCheck, PanelLeft } from "lucide-react";
+import { Button, IconButton } from "@/components/ds";
+import shell from "./AppShell.module.css";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -30,6 +31,7 @@ import { AssistantContextProvider } from "@/contexts/AssistantContext";
 import { useStartup } from "@/hooks/useStartup";
 import { PlanAccessBanner } from "@/components/plan/PlanAccessBanner";
 import { ReadOnlyNotice } from "@/components/plan/ReadOnlyNotice";
+import { BrandName } from "@/components/brand/BrandName";
 
 // Superficie por ruta portfolio-wide — todas comparten UNA sola
 // conversación continua (ver key={assistantCompanyId ?? "portfolio"} más
@@ -90,6 +92,12 @@ function founderSurfaceForPath(pathname: string): PlatformAgentSurface {
 function founderHeaderAssistantAvailable(pathname: string): boolean {
   if (pathname.startsWith("/dashboard")) return true;
   return FOUNDER_SURFACE_BY_PATH.some((s) => (s.exact ? pathname === s.prefix : pathname.startsWith(s.prefix)));
+}
+
+// Abre la barra lateral en pantallas chicas. Va dentro de SidebarProvider.
+function MenuButton() {
+  const { toggleSidebar } = useSidebar();
+  return <IconButton variant="ghost" size="sm" label="Abrir menú" icon={<PanelLeft aria-hidden="true" />} onClick={toggleSidebar} />;
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -248,110 +256,92 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-foreground focus:text-background focus:text-sm"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:rounded-btn focus:bg-btn-primary-bg focus:text-btn-primary-text focus:text-base"
       >
         Saltar al contenido
       </a>
-      <div className="app-shell min-h-screen flex w-full bg-background">
+      <div className="app-shell min-h-screen flex w-full bg-bg text-text">
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 h-14 overflow-hidden flex items-center justify-between border-b border-border bg-background/95 backdrop-blur px-4 gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+          <header className="sticky top-0 z-40 overflow-hidden flex items-center justify-between gap-3 border-b border-border bg-bg px-4 py-2 sm:px-8">
+            <div className="flex min-h-btn-lg items-center gap-3 min-w-0">
               <div className="md:hidden">
-                <SidebarTrigger />
+                <MenuButton />
               </div>
-              <Link to="/" aria-label="CloudValley" className="md:hidden inline-flex items-center gap-2 text-base font-medium tracking-tight text-foreground shrink-0">
+              <Link to="/" aria-label="CloudValley" className="md:hidden inline-flex items-center gap-2 text-md font-medium text-text shrink-0">
                 <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
-                <span className="hidden sm:inline">CloudValley</span>
+                <BrandName title className="hidden sm:inline-block text-lg" />
               </Link>
               {orgLabel && (
                 <span className="hidden sm:flex items-center gap-2 min-w-0">
-                  <Avatar className="h-6 w-6 rounded-md shrink-0 hidden md:flex">
+                  <Avatar className="h-6 w-6 rounded-btn shrink-0 hidden md:flex">
                     <AvatarImage src={orgLogoUrl ?? undefined} alt="" />
-                    <AvatarFallback className="rounded-md text-xs font-semibold">
+                    <AvatarFallback className="rounded-btn text-xs font-semibold">
                       <Building2 size={12} strokeWidth={1.5} />
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm font-medium text-foreground truncate min-w-0">{orgLabel}</span>
+                  <span className="text-base font-medium text-text truncate min-w-0">{orgLabel}</span>
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {role === "user" && <ReadOnlyNotice />}
 
-      {(role === "investor" || role === "user" || role === "admin") && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSearchOpen(true)}
-                  aria-label="Buscar (Ctrl/Cmd K)"
-                  className="text-muted-foreground hover:text-foreground max-sm:w-11 max-sm:px-0"
-                >
-                  <Search size={14} className="sm:mr-1.5" aria-hidden="true" />
+              {(role === "investor" || role === "user" || role === "admin") && (
+                <Button variant="ghost" size="sm" onClick={() => setSearchOpen(true)} aria-label="Buscar (Ctrl/Cmd K)" icon={<Search aria-hidden="true" />}>
                   <span className="hidden sm:inline">Buscar</span>
                 </Button>
               )}
               {showHeaderAssistant && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAssistantOpen(true)}
-                  aria-label="Asistente"
-                  className="border-primary/40 bg-primary-subtle text-primary-dark hover:bg-primary-subtle/70 gap-1.5 max-sm:w-11 max-sm:px-0"
-                >
-                  <Sparkles size={14} aria-hidden="true" />
+                <Button size="sm" onClick={() => setAssistantOpen(true)} aria-label="Asistente" icon={<Sparkles aria-hidden="true" />}>
                   <span className="hidden sm:inline">Asistente</span>
                 </Button>
               )}
               {/* "Tu plan" (D90, D101): startup y fondo, dueño y miembro. El admin no la tiene. */}
               {hasPlanEntry && (
-                <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex text-foreground">
-                  <Link to="/plan">Tu plan</Link>
-                </Button>
+                <div className="hidden md:block">
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/plan">Tu plan</Link>
+                  </Button>
+                </div>
               )}
-              <Button
+              <IconButton
                 variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground"
+                size="sm"
                 onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-                aria-label={mountedTheme && resolvedTheme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-              >
-                {mountedTheme && resolvedTheme === "dark" ? (
-                  <Sun size={16} strokeWidth={1.5} />
-                ) : (
-                  <Moon size={16} strokeWidth={1.5} />
-                )}
-              </Button>
+                label={mountedTheme && resolvedTheme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+                icon={mountedTheme && resolvedTheme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-2 pl-1.5 pr-2.5 text-muted-foreground hover:text-foreground">
+                  <Button variant="ghost" size="sm">
                     <Avatar className="h-6 w-6">
                       <AvatarImage src={avatar_url ?? undefined} alt="" />
                       <AvatarFallback className="text-xs font-semibold">
                         {displayName.trim().slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden md:inline text-sm max-w-[180px] truncate">{displayName}</span>
+                    <span className={`hidden md:inline-block truncate ${shell.userName}`}>{displayName}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="flex items-center gap-2.5">
+                <DropdownMenuContent align="end" className={shell.userMenu}>
+                  <DropdownMenuLabel className="flex items-center gap-2">
                     <Avatar className="h-8 w-8 shrink-0">
                       <AvatarImage src={avatar_url ?? undefined} alt="" />
                       <AvatarFallback className="text-xs font-semibold">
                         {displayName.trim().slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="min-w-0 flex flex-col gap-0.5">
-                      <span className="truncate text-sm font-normal">{displayName}</span>
+                    <span className="min-w-0 flex flex-col gap-1">
+                      <span className="truncate text-base font-normal">{displayName}</span>
                       {full_name && email && (
-                        <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
+                        <span className="truncate text-xs font-normal text-text-secondary">{email}</span>
                       )}
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {hasPlanEntry && (
-                    <DropdownMenuItem onClick={() => navigate("/plan")} className="min-h-11 md:hidden">
+                    <DropdownMenuItem onClick={() => navigate("/plan")} className="min-h-control-touch md:hidden">
                       <BadgeCheck size={14} strokeWidth={1.5} className="mr-2" />
                       Tu plan
                     </DropdownMenuItem>
@@ -361,7 +351,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     Configuración
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={signOut} className="text-destructive-dark focus:text-destructive-dark">
+                  <DropdownMenuItem onClick={signOut}>
                     <LogOut size={14} strokeWidth={1.5} className="mr-2" />
                     Cerrar sesión
                   </DropdownMenuItem>

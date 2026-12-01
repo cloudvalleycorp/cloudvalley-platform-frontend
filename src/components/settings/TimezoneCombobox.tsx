@@ -80,7 +80,7 @@ export function TimezoneCombobox({
       key={o.zone}
       value={`${o.label} ${o.zone}`}
       onSelect={() => pick(o.zone)}
-      className="min-h-11"
+      className="min-h-control-touch"
       ref={value === o.zone ? scrollToCurrent : undefined}
     >
       <Check className={cn("mr-2 h-4 w-4", value === o.zone ? "opacity-100" : "opacity-0")} aria-hidden />
@@ -105,7 +105,7 @@ export function TimezoneCombobox({
           <ChevronsUpDown className="opacity-50" aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+      <PopoverContent className="w-popover-trigger p-0" align="start">
         <Command filter={(itemValue, search) => (normalizeSearch(itemValue).includes(normalizeSearch(search)) ? 1 : 0)}>
           <CommandInput placeholder="Buscar por ciudad o país" aria-label="Buscar huso horario" />
           <CommandList>

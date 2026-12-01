@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { withBrand } from "@/components/brand/BrandName";
 
 // Carga de pantalla o de sección: logo fijo y el texto visible dice qué se carga.
 // Sin animación de respiración ni de aparición (revertidas a pedido).
@@ -17,9 +18,9 @@ export function BrandLoader({
         src="/logo.svg"
         alt=""
         aria-hidden="true"
-        className={size === "lg" ? "h-14 w-14" : "h-10 w-10"}
+        className={size === "lg" ? "h-12 w-12" : "h-btn-lg w-btn-lg"}
       />
-      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-base text-text-secondary">{withBrand(label)}</span>
     </div>
   );
 }

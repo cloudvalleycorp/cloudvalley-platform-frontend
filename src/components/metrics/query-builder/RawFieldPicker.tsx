@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronsUpDown, Info, Sigma } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import type { RawField } from "@/lib/metrics";
@@ -55,25 +55,25 @@ export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elig
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
-            className="h-8 w-full justify-between font-normal text-xs"
+            className="w-full justify-between font-normal"
             title={selectedTitle}
           >
             <span className="truncate">
               {selected ? selected.sample_column : placeholder}
               {selected?.connection_label && (
-                <span className="text-muted-foreground"> · {selected.connection_label}</span>
+                <span className="text-text-secondary"> · {selected.connection_label}</span>
               )}
             </span>
             <ChevronsUpDown size={12} className="opacity-50 shrink-0" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-80 p-0" align="start">
+        <PopoverContent className="w-surface-sm p-0" align="start">
           <Command>
             <CommandInput placeholder="Buscar campo…" />
             <CommandList>
-              <CommandEmpty>Sin resultados.</CommandEmpty>
+              <CommandEmpty>No hay campos para mostrar. Si estás buscando, prueba con otra palabra.</CommandEmpty>
               <CommandGroup>
                 {rawFields.map((f) => (
                   <CommandItem
@@ -83,7 +83,7 @@ export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elig
                       onChange(f.field_key);
                       setOpen(false);
                     }}
-                    className="flex flex-col items-start gap-0.5 py-1.5"
+                    className="flex flex-col items-start gap-1 py-2"
                   >
                     <div className="flex items-center justify-between gap-3 w-full">
                       <span className="truncate">{f.sample_column}</span>
@@ -91,14 +91,14 @@ export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elig
                           no lo necesita para elegir un campo) — queda en un
                           tooltip nativo para quien sí lo necesite (debug, soporte). */}
                       <span title={`ID interno: ${f.field_key}`} className="shrink-0">
-                        <Info size={11} strokeWidth={1.5} className="text-tertiary" aria-hidden="true" />
+                        <Info size={11} strokeWidth={1.5} className="text-text-muted" aria-hidden="true" />
                       </span>
                     </div>
                     {f.connection_label && (
-                      <span className="text-xs text-muted-foreground truncate w-full">{f.connection_label}</span>
+                      <span className="text-xs text-text-secondary truncate w-full">{f.connection_label}</span>
                     )}
                     {f.description && (
-                      <span className="text-xs text-muted-foreground truncate w-full">{f.description}</span>
+                      <span className="text-xs text-text-secondary truncate w-full">{f.description}</span>
                     )}
                   </CommandItem>
                 ))}
@@ -108,8 +108,8 @@ export function RawFieldPicker({ value, onChange, rawFields, placeholder = "Elig
         </PopoverContent>
       </Popover>
       {similarInOtherSources.length > 0 && (
-        <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1">
-          <Sigma size={11} strokeWidth={1.5} className="shrink-0 mt-0.5" />
+        <p className="text-xs text-text-secondary mt-1 flex items-start gap-1">
+          <Sigma size={11} strokeWidth={1.5} className="shrink-0 mt-1" />
           Campo{similarInOtherSources.length === 1 ? "" : "s"} con nombre parecido en otra fuente:{" "}
           {similarInOtherSources.map((f) => f.connection_label ?? f.field_key).join(", ")}. Se pueden sumar con
           "Combinar con…".

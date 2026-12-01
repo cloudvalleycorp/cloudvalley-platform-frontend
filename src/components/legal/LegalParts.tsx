@@ -1,13 +1,13 @@
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import type { ReactNode } from "react";
+import { Button, Checkbox } from "@/components/ds";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-import { AAIP_LEGEND, PRIVACY_NOTICE, legalLinks, usePublicLegal, type FormLegalState, type LegalLink } from "@/lib/legal";
+import { planContactMailto } from "@/lib/plans";
+import { legalLinks, usePublicLegal, type FormLegalState, type LegalLink } from "@/lib/legal";
 
-// Piezas legales compartidas (D119 y D120): enlaces, casillas sin marcar, línea informativa y leyenda AAIP.
+// Piezas legales compartidas (D119, D120 y D129): enlaces y casillas sin marcar. El detalle legal vive en los documentos enlazados.
 
-const linkClass = "text-foreground underline underline-offset-2 hover:no-underline";
+const linkClass = "text-text underline underline-offset-2 hover:no-underline";
 
 export function ExternalLegalLink({ link, className }: { link: LegalLink; className?: string }) {
   return (
@@ -17,21 +17,26 @@ export function ExternalLegalLink({ link, className }: { link: LegalLink; classN
   );
 }
 
-function LinkList({ links, className }: { links: LegalLink[]; className?: string }) {
+function LinkList({ links, className, contact = false }: { links: LegalLink[]; className?: string; contact?: boolean }) {
   return (
     <nav aria-label="Enlaces legales" className={cn("flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs", className)}>
       {links.map((l) => (
-        <ExternalLegalLink key={l.label} link={l} className="inline-flex min-h-[1.5rem] items-center text-muted-foreground" />
+        <ExternalLegalLink key={l.label} link={l} className="inline-flex min-h-6 items-center text-text-secondary" />
       ))}
+      {contact && (
+        <a href={planContactMailto("Quiero hablar con el equipo de CloudValley")} className={cn(linkClass, "inline-flex min-h-6 items-center text-text-secondary")}>
+          Contacto
+        </a>
+      )}
     </nav>
   );
 }
 
 /** Enlaces legales para pantallas sin sesión (o previas a ella). Con modo off no aparece nada. */
-export function PublicLegalLinks({ className }: { className?: string }) {
+export function PublicLegalLinks({ className, contact = false }: { className?: string; contact?: boolean }) {
   const legal = usePublicLegal();
-  if (legal.kind === "hidden") return null;
-  return <LinkList links={legalLinks(legal.kind === "active" ? legal : {})} className={className} />;
+  if (legal.kind === "hidden") return contact ? <LinkList links={[]} contact className={className} /> : null;
+  return <LinkList links={legalLinks(legal.kind === "active" ? legal : {})} className={className} contact={contact} />;
 }
 
 /** Enlaces legales de la app con sesión, según `legal` de get-session. */
@@ -41,30 +46,57 @@ export function SessionLegalLinks({ className }: { className?: string }) {
   return <LinkList links={legalLinks(legal)} className={className} />;
 }
 
-export function LegalCheck({ id, label, checked, onChange, link, disabled, error }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void; link?: LegalLink; disabled?: boolean; error?: string }) {
+/** Frase única de aceptación: el servidor guarda exactamente este texto como prueba. */
+export const ACCEPT_TERMS_PRIVACY = "Acepto los términos y condiciones y la política de privacidad.";
+
+/** La frase de aceptación con sus dos documentos como enlaces dentro del texto (pestaña nueva). Su textContent es ACCEPT_TERMS_PRIVACY. */
+export function AcceptTermsLabel({ termsUrl, privacyUrl }: { termsUrl: string; privacyUrl: string }) {
   return (
-    <div className="flex items-start gap-3">
-      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} disabled={disabled} className="mt-0.5" aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
-      <div className="min-w-0 space-y-1">
-        <Label htmlFor={id} className="block text-sm font-normal leading-snug text-foreground">
-          {label}
-        </Label>
-        {link && <ExternalLegalLink link={{ ...link, label: `Leer: ${link.label}` }} className="text-xs" />}
-        {error && (
-          <p id={`${id}-error`} role="alert" className="text-xs text-destructive-dark">
-            {error}
-          </p>
-        )}
-      </div>
-    </div>
+    <>
+      Acepto los{" "}
+      <a href={termsUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        términos y condiciones
+      </a>{" "}
+      y la{" "}
+      <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        política de privacidad
+      </a>
+      .
+    </>
   );
 }
 
-export function AaipLegend() {
+/** Texto de una casilla con el nombre del documento como enlace dentro de la frase ("Acepto los términos y condiciones."). Sin coincidencia, el enlace va al final. */
+function LinkedLabel({ label, link }: { label: string; link?: LegalLink }) {
+  if (!link) return <>{label}</>;
+  const at = label.toLowerCase().indexOf(link.label.toLowerCase());
+  if (at < 0) {
+    return (
+      <>
+        {label} <ExternalLegalLink link={link} />
+      </>
+    );
+  }
+  const end = at + link.label.length;
   return (
-    <p className="text-xs text-muted-foreground" data-testid="aaip-legend">
-      {AAIP_LEGEND}
-    </p>
+    <>
+      {label.slice(0, at)}
+      <ExternalLegalLink link={{ ...link, label: label.slice(at, end) }} />
+      {label.slice(end)}
+    </>
+  );
+}
+
+export function LegalCheck({ id, label, labelNode, checked, onChange, link, disabled, error }: { id: string; label: string; labelNode?: ReactNode; checked: boolean; onChange: (v: boolean) => void; link?: LegalLink; disabled?: boolean; error?: string }) {
+  return (
+    <Checkbox
+      id={id}
+      checked={checked}
+      onCheckedChange={(v) => onChange(v === true)}
+      disabled={disabled}
+      label={labelNode ?? <LinkedLabel label={label} link={link} />}
+      error={error ? <span role="alert">{error}</span> : undefined}
+    />
   );
 }
 
@@ -72,36 +104,53 @@ const MISSING_CHECK = "Marca esta casilla para continuar.";
 export const LEGAL_LOAD_FAILED = "No pudimos cargar las condiciones que tienes que aceptar. Vuelve a intentarlo.";
 
 /**
- * Bloque legal de un formulario sin sesión, antes del botón: línea informativa de privacidad, casillas (solo en modo `required`) y leyenda AAIP.
+ * Bloque legal de un formulario sin sesión, antes del botón: casillas (solo en modo `required`) y enlaces a los documentos.
+ * `informative`: formularios previos a comprobar el correo (D128). Informa y enlaza, sin casillas: acepta quien recibe el correo, al entrar.
  * El Acuerdo de tratamiento y marketing salen según `useFormLegal`. Tras un 400 `missing_required` señala cada casilla obligatoria sin marcar.
  */
-export function FormLegalBlock({ form, orgName }: { form: FormLegalState; orgName?: string }) {
+export function FormLegalBlock({
+  form,
+  orgName,
+  informative = false,
+  part = "all",
+}: {
+  form: FormLegalState;
+  orgName?: string;
+  informative?: boolean;
+  /** `checks`: solo casillas y errores (van antes del botón). `privacy`: solo la línea de privacidad (va debajo del botón). */
+  part?: "all" | "checks" | "privacy";
+}) {
   const { legal, checks, setChecks, rejected } = form;
-  const required = legal.kind === "active" && legal.mode === "required";
+  const required = !informative && legal.kind === "active" && legal.mode === "required";
   const loadFailed = rejected && !required && (
     <div role="alert" className="space-y-2">
-      <p className="text-sm text-destructive-dark">{LEGAL_LOAD_FAILED}</p>
-      <Button type="button" variant="outline" className="min-h-11" onClick={form.reload}>
+      <p className="text-base text-danger">{LEGAL_LOAD_FAILED}</p>
+      <Button onClick={form.reload}>
         Reintentar
       </Button>
     </div>
   );
-  if (legal.kind === "hidden") return loadFailed || null;
+  if (legal.kind === "hidden") return part === "privacy" ? null : loadFailed || null;
   const [terms, privacy, dpa] = legalLinks(legal.kind === "active" ? legal : {});
   const dpaLabel = legal.kind === "active" ? legal.dpa?.label : null;
+  // Sin casilla (formularios previos a comprobar el correo) una sola línea informativa con ambos documentos; con casilla, los enlaces ya están en su frase.
+  const privacyLine = (
+    <p className="text-xs text-text-secondary text-center">
+      Consulta los <ExternalLegalLink link={{ ...terms, label: "términos y condiciones" }} /> y la{" "}
+      <ExternalLegalLink link={{ ...privacy, label: "política de privacidad" }} />.
+    </p>
+  );
+  if (part === "privacy") return required ? null : <div data-testid="form-legal">{privacyLine}</div>;
   return (
     <div className="space-y-3" data-testid="form-legal">
-      <p className="text-xs text-muted-foreground">
-        {(legal.kind === "active" && legal.privacy.label) || PRIVACY_NOTICE} <ExternalLegalLink link={privacy} />
-      </p>
       {required && (
         <>
           <LegalCheck
             id="form-legal-terms"
-            label={legal.terms.label || "Acepto los Términos y condiciones."}
+            label={ACCEPT_TERMS_PRIVACY}
+            labelNode={<AcceptTermsLabel termsUrl={terms.url} privacyUrl={privacy.url} />}
             checked={checks.terms}
             onChange={(v) => setChecks({ ...checks, terms: v })}
-            link={terms}
             error={rejected && !checks.terms ? MISSING_CHECK : undefined}
           />
           {form.dpa && dpaLabel && (
@@ -122,9 +171,8 @@ export function FormLegalBlock({ form, orgName }: { form: FormLegalState; orgNam
           )}
         </>
       )}
-      {!required && <ExternalLegalLink link={terms} className="block text-xs" />}
       {loadFailed}
-      <AaipLegend />
+      {part === "all" && !required && privacyLine}
     </div>
   );
 }

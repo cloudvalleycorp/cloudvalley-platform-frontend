@@ -12,7 +12,8 @@ import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { ScrollHint } from "@/components/metrics/ScrollHint";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LayoutGrid, Table2, ListChecks, PencilLine, BarChart3 } from "lucide-react";
 import { type MetricDef, type RawField, sourceLabel } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
@@ -52,6 +53,8 @@ type PageMode = "data" | "manage";
 type Props = {
   companyId: string | null;
   isOwner: boolean;
+  // Dueño y plan con planillas: habilita ofrecer "Conectar con una fuente".
+  canConnectSource?: boolean;
   metricId?: string;
   navigate: NavigateFunction;
   rawFields: RawField[];
@@ -72,7 +75,7 @@ type Props = {
 // react-query aparte del de más arriba) — prioridad fue no tocar el
 // comportamiento ya verificado de Explorador, marcado como el de mayor
 // riesgo de regresión en el plan.
-export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
+export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = false, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
   // D70: el dueño decide si los miembros corrigen valores. El servidor lo evalúa igual en cada corrección.
   const { user_id: currentUserId } = useAuth();
   const { permissions: memberPerms } = useMemberPermissions(companyId, !isOwner);
@@ -370,53 +373,64 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openInfo, financial.entries, allInputDefs, rawFieldValuesByPeriod]);
 
+  // Categoría sin métricas: solo quien administra la startup puede agregarlas (así lo exige el servidor).
+  const emptyCategory = (
+    <EmptyState
+      icon={BarChart3}
+      title="Aquí verás las métricas de esta categoría"
+      description={
+        isOwner
+          ? "Con ellas cargas tus números y sigues su evolución. Todavía no hay ninguna activa."
+          : "Con ellas se siguen los números de tu startup. Aparecen cuando quien la administra agregue una."
+      }
+      action={
+        isOwner
+          ? {
+              label: "Agregar métrica",
+              onClick: () => {
+                setPageMode("manage");
+                setFulfillingRequirement(null);
+                setCreatingNew(true);
+              },
+            }
+          : undefined
+      }
+    />
+  );
+
   return (
     <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div className="flex items-center gap-2 flex-wrap">
           {pageMode === "data" && view === "monthly" && <PeriodSelect period={period} onChange={setPeriod} />}
           {pageMode === "data" && (
-            <div className="inline-flex border border-border rounded-md overflow-hidden h-11">
-              <button
-                onClick={() => setView("annual")}
-                aria-pressed={view === "annual"}
-                className={cn(
-                  "px-3 text-xs flex items-center gap-1.5 transition-all",
-                  view === "annual" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-                )}
-                title="Vista anual"
-              >
-                <Table2 size={12} strokeWidth={1.5} aria-hidden="true" /> Anual
-              </button>
-              <button
-                onClick={() => setView("monthly")}
-                aria-pressed={view === "monthly"}
-                className={cn(
-                  "px-3 text-xs flex items-center gap-1.5 transition-all border-l border-border",
-                  view === "monthly" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-                )}
-                title="Vista mensual"
-              >
-                <LayoutGrid size={12} strokeWidth={1.5} aria-hidden="true" /> Mensual
-              </button>
-            </div>
+            <Tabs value={view} onValueChange={(v) => setView(v as "annual" | "monthly")}>
+              <TabsList className="h-auto gap-1 bg-transparent p-0">
+                <TabsTrigger value="annual" title="Vista anual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                  <Table2 size={14} aria-hidden="true" /> Anual
+                </TabsTrigger>
+                <TabsTrigger value="monthly" title="Vista mensual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                  <LayoutGrid size={14} aria-hidden="true" /> Mensual
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           )}
         </div>
         {pageMode === "data" ? (
           <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="outline" className="min-h-11 sm:min-h-0" onClick={() => setPageMode("manage")}>
-              <ListChecks size={14} className="mr-1" /> Todas las métricas
+            <Button variant="secondary" onClick={() => setPageMode("manage")}>
+              <ListChecks size={14} /> Todas las métricas
             </Button>
           </div>
         ) : (
-          <Button
-            className="min-h-11 sm:min-h-0"
+          <Button variant="primary"
+           
             onClick={() => {
               setPageMode("data");
               if (metricId) navigate("/metrics?tab=explorer");
             }}
           >
-            <PencilLine size={14} className="mr-1" /> Cargar mis números
+            <PencilLine size={14} /> Cargar mis números
           </Button>
         )}
       </div>
@@ -424,49 +438,29 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
       {pageMode === "data" && (
         <>
           <ScrollHint className="border-b border-border mb-8" scrollClassName="flex gap-1">
-            {financialCategoryTabs.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setActiveCat(c.id)}
-                aria-pressed={activeCat === c.id}
-                aria-current={activeCat === c.id ? "true" : undefined}
-                className={cn(
-                  "px-3 min-h-11 sm:min-h-0 sm:py-2 text-sm rounded-md transition-all duration-150 shrink-0 whitespace-nowrap",
-                  activeCat === c.id
-                    ? "bg-surface text-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground hover:bg-surface/60"
-                )}
-              >
-                {c.label}
-              </button>
-            ))}
+            <Tabs value={activeCat} onValueChange={setActiveCat}>
+              <TabsList className="h-auto gap-1 bg-transparent p-0">
+                {financialCategoryTabs.map((c) => (
+                  <TabsTrigger key={c.id} value={c.id} className="shrink-0 min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                    {c.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </ScrollHint>
 
           {financial.notEnabled && (
-            <div className="border border-border rounded-lg p-4 mb-6 text-sm text-muted-foreground bg-surface" aria-live="polite">
+            <div className="border border-border rounded-card p-4 mb-6 text-base text-text-secondary bg-surface-sidebar" aria-live="polite">
               {MANUAL_FORM_PAUSED_MESSAGE}
             </div>
           )}
 
-          <div key={`${activeCat}-${view}`} className="animate-fade-in">
+          <div key={`${activeCat}-${view}`}>
             {financial.loading ? (
-              <LoadingState variant="centered" className="py-16" />
+              <LoadingState variant="centered" className="py-12" />
             ) : view === "annual" ? (
               inputDefs.length === 0 && calcDefs.length === 0 ? (
-                <EmptyState
-                  icon={BarChart3}
-                  title="No hay métricas activas en esta categoría."
-                  description="Las métricas disponibles dependen de tu modelo de negocio."
-                  action={{
-                    label: "Agregar métrica",
-                    onClick: () => {
-                      setPageMode("manage");
-                      setFulfillingRequirement(null);
-                      setCreatingNew(true);
-                    },
-                  }}
-                  secondaryAction={{ label: "Ver reportes", onClick: () => navigate("/reporting") }}
-                />
+                emptyCategory
               ) : (
                 <AnnualGrid
                   year={year}
@@ -488,7 +482,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                 />
               )
             ) : (
-              <div className="space-y-10">
+              <div className="space-y-8">
                 {inputDefs.length > 0 && (
                   <InputsPanel
                     key={toPeriodString(period.month, period.year)}
@@ -560,13 +554,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
                   />
                 )}
 
-                {inputDefs.length === 0 && calcDefs.length === 0 && (
-                  <EmptyState
-                    icon={BarChart3}
-                    title="No hay métricas activas en esta categoría."
-                    description="Las métricas disponibles dependen de tu modelo de negocio."
-                  />
-                )}
+                {inputDefs.length === 0 && calcDefs.length === 0 && emptyCategory}
               </div>
             )}
           </div>
@@ -576,9 +564,10 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
 
       {pageMode === "manage" &&
         (financial.loading ? (
-          <LoadingState variant="centered" className="py-16" />
+          <LoadingState variant="centered" className="py-12" />
         ) : (
           <MetricsManager
+            canCreate={isOwner}
             metrics={financial.metrics}
             categories={financialCategoryTabs}
             allMetrics={financial.metrics}
@@ -629,6 +618,7 @@ export function MetricsExplorerTab({ companyId, isOwner, metricId, navigate, raw
         companyId={companyId}
         entries={financial.entries}
         fundRequired={financial.fundRequired}
+        canConnectSource={canConnectSource}
       />
 
       {pageMode === "manage" && (

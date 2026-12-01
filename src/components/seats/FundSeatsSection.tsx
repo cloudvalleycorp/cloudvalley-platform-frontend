@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, Card, CardRow, CardRows } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
 import { ReasonDialog } from "@/components/ReasonDialog";
 import { SkeletonSection } from "@/components/SkeletonSection";
@@ -14,6 +14,7 @@ import {
   listFundSeats,
   minPeriodMessage,
   releaseFundSeat,
+  noQuotaWithSeatsText,
   seatsSummary,
   type SeatStartup,
   type SeatsData,
@@ -23,6 +24,7 @@ import { HttpError } from "@/lib/loadError";
 import { redirectToLogin } from "@/lib/navigation";
 import { formatPlanDate, useMyPlanQuery } from "@/lib/plans";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { BrandName } from "@/components/brand/BrandName";
 
 // Seats Premium del fondo, en /conexiones (spec mvp-planes-seats-y-cobros 4.1 y 11.2). Trato de tú (D104).
 // El dueño asigna y libera con motivo; el miembro solo lee. Los botones deshabilitados explican la causa, pero quien autoriza es el servidor.
@@ -31,6 +33,7 @@ const VIA_LABEL: Record<string, string> = { fund_link: "Creada por enlace", fund
 // El servidor ya bloquea asignar con el plan vencido; esto solo explica por qué el botón está deshabilitado.
 const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, los seats no dan Premium y no puedes asignar nuevos. Escribe a team@cloudvalley.vc para renovarlo.";
 const MEMBER_NOTE = "Solo el dueño del fondo asigna y libera seats.";
+const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
 
 type Target = { startup: SeatStartup; kind: "assign" | "release" };
 
@@ -63,7 +66,12 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
   const startups = pages.flatMap((p) => p.startups);
   const noQuota = !!quota && quota.total === 0;
   const full = !!quota && quota.total > 0 && quota.free <= 0;
-  const assignBlock = planExpired ? FUND_PLAN_EXPIRED_SEATS_TEXT : noQuota ? NO_SEATS_TEXT : full ? SEATS_FULL_TEXT : null;
+  // Con seats ya asignados la sección se muestra siempre, aunque el cupo haya bajado a 0: el dueño tiene que poder verlos y liberarlos.
+  const hasAssigned = !!quota && (quota.used > 0 || startups.some((s) => !!s.seat));
+  const assignBlock = planExpired ? FUND_PLAN_EXPIRED_SEATS_TEXT : noQuota ? (hasAssigned ? noQuotaWithSeatsText(quota.used) : NO_SEATS_TEXT) : full ? SEATS_FULL_TEXT : null;
+
+  // Sin nada asignado y sin cupo (el equipo aún no lo cargó) o sin startups a las que asignar, la sección no se muestra. Un error de carga sí se avisa.
+  const hidden = !query.isError && (query.isLoading || (!!quota && (startups.length === 0 || (noQuota && !hasAssigned))));
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["fund-seats"] });
@@ -89,25 +97,27 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
     return null;
   };
 
+  if (hidden) return null;
+
   return (
     <section aria-labelledby="fund-seats-title" className="space-y-3">
       <div>
         <div className="flex items-center justify-between gap-2">
-          <h3 id="fund-seats-title" className="text-xs font-medium text-foreground uppercase tracking-wide">
+          <h3 id="fund-seats-title" className="text-md font-medium text-text-secondary">
             Seats Premium
           </h3>
           {headerAction}
         </div>
-        <p className="text-sm text-muted-foreground mt-1">
-          Un seat da el plan Premium a una startup conectada a tu fondo, dentro de los seats disponibles que carga el equipo de CloudValley.
+        <p className="text-base text-text-secondary mt-1">
+          Un seat da el plan Premium a una startup conectada a tu fondo, dentro de los seats disponibles que carga el equipo de <BrandName />.
           {minMonths ? ` Una vez asignado, solo puedes liberarlo cuando termina el período mínimo de ${minMonths} ${minMonths === 1 ? "mes" : "meses"}.` : ""}
         </p>
       </div>
 
-      {!isOwner && <p className="text-sm text-muted-foreground">{MEMBER_NOTE}</p>}
+      {!isOwner && <p className="text-base text-text-secondary">{MEMBER_NOTE}</p>}
 
       {planExpired && (
-        <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm" data-testid="seats-plan-expired">
+        <p role="status" className={NOTICE} data-testid="seats-plan-expired">
           {planEnded ? `El plan de tu fondo venció el ${planEnded}.` : "El plan de tu fondo venció."} {FUND_PLAN_EXPIRED_SEATS_TEXT}
         </p>
       )}
@@ -126,14 +136,20 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
         />
       ) : (
         <>
-          <p role="status" className="rounded-lg border border-border bg-surface px-4 py-3 text-sm" data-testid="seats-summary">
+          <p role="status" className={NOTICE} data-testid="seats-summary">
             {seatsSummary(quota)}
             {full && ` ${SEATS_FULL_TEXT}`}
           </p>
           {startups.length === 0 ? (
-            <EmptyState icon={Users} title="Todavía no tienes startups conectadas a las que asignar un seat." className="p-8" />
+            <EmptyState
+              icon={Users}
+              title="Todavía no tienes startups conectadas a las que asignar un seat."
+              description={isOwner ? "Cuando se conecte una startup, podrás darle el plan Premium desde aquí." : "Cuando se conecte una startup, el dueño del fondo podrá asignarle un seat."}
+              className="p-8"
+            />
           ) : (
-            <ul className="space-y-2" aria-label="Seats por startup conectada">
+            <Card>
+            <CardRows aria-label="Seats por startup conectada">
               {startups.map((s) => {
                 const seat = s.seat;
                 const name = s.company_name || "Startup sin nombre";
@@ -143,15 +159,16 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                 const hint = seat ? releaseWhy : assignBlock;
                 const hintId = `seat-hint-${s.company_id}`;
                 return (
-                  <li key={s.company_id} className="border border-border rounded-lg p-3 bg-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <CardRow key={s.company_id}>
+                    <div className="flex w-full min-w-0 flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium truncate">{name}</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
+                      <div className="text-xs text-text-secondary mt-1">
                         {seat ? `Con seat${since ? ` desde el ${since}` : ""}${until ? ` · Período mínimo hasta el ${until} (UTC)` : ""}` : "Sin seat"}
                         {s.via && VIA_LABEL[s.via] ? ` · ${VIA_LABEL[s.via]}` : ""}
                       </div>
                       {isOwner && hint && (
-                        <div id={hintId} className="text-xs text-muted-foreground mt-1">
+                        <div id={hintId} className="text-xs text-text-secondary mt-1">
                           {hint}
                         </div>
                       )}
@@ -161,7 +178,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                         {seat ? (
                           <Button
                             size="sm"
-                            variant="outline"
+                            variant="ghost"
                             disabled={!seat.can_release}
                             aria-describedby={releaseWhy ? hintId : undefined}
                             aria-label={`Liberar el seat de ${name}`}
@@ -182,13 +199,15 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                         )}
                       </div>
                     )}
-                  </li>
+                    </div>
+                  </CardRow>
                 );
               })}
-            </ul>
+            </CardRows>
+            </Card>
           )}
           {query.hasNextPage && (
-            <Button size="sm" variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+            <Button size="sm" variant="ghost"onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
               {query.isFetchingNextPage ? "Cargando…" : "Ver más startups"}
             </Button>
           )}

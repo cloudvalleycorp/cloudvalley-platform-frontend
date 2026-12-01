@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ds";
 
 type Props = {
   /** Nombres de las métricas de carga que faltan. */
@@ -12,10 +12,10 @@ type Props = {
 export function MissingInputsNotice({ names, onLoad }: Props) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-xs text-muted-foreground">Te falta cargar: {names.join(", ")}</p>
+      <p className="text-xs text-text-secondary">Te falta cargar: {names.join(", ")}</p>
       {onLoad && (
-        <Button variant="outline" size="sm" className="min-h-11" onClick={onLoad} aria-label={`Cargar ${names[0]}`}>
-          Cargar
+        <Button variant="secondary" size="sm" onClick={onLoad} className="h-auto max-w-full whitespace-normal py-2 text-left">
+          {`Cargar ${names[0]}`}
         </Button>
       )}
     </div>

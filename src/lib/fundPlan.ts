@@ -9,7 +9,7 @@ export type FundPlanView = {
   /** Por qué el fondo no puede conectar o invitar ahora; null si puede (o si no se pudo verificar). */
   cause: string | null;
   /**
-   * "3 de 10 conectadas, 2 reservadas por invitaciones. Te quedan 5 lugares disponibles." o null si no hay números para mostrar.
+   * "3 de 10. Te quedan 5 lugares disponibles. 2 lugares están reservados por invitaciones." o null si no hay números para mostrar.
    * "Reservadas" son las invitaciones a startups que ya existen; "pendientes" (solo el dueño las recibe) son las de startups nuevas y no reservan cupo.
    */
   slotsSummary: string | null;
@@ -24,13 +24,15 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
   const free = typeof fp.available === "number" ? fp.available : null;
   let slotsSummary: string | null = null;
   if (hasNumbers) {
-    slotsSummary = `${fp.connected_count ?? 0} de ${fp.connection_cap} conectadas, ${reserved} reservada${reserved === 1 ? "" : "s"} por invitaciones.`;
-    if (typeof fp.pending_invitations_count === "number") {
-      const p = fp.pending_invitations_count;
-      const plus = fp.pending_invitations_truncated ? "+" : "";
-      slotsSummary += ` ${p}${plus} pendiente${p === 1 && !plus ? "" : "s"} de startups nuevas (no reservan lugar).`;
-    }
+    // Solo lo que dice algo: las reservas y las invitaciones pendientes se nombran únicamente cuando existen.
+    slotsSummary = `${fp.connected_count ?? 0} de ${fp.connection_cap}.`;
     if (free !== null && free > 0) slotsSummary += free === 1 ? " Te queda 1 lugar disponible." : ` Te quedan ${free} lugares disponibles.`;
+    if (reserved > 0) slotsSummary += reserved === 1 ? " 1 lugar está reservado por una invitación." : ` ${reserved} lugares están reservados por invitaciones.`;
+    const p = fp.pending_invitations_count;
+    if (typeof p === "number" && p > 0) {
+      const plus = fp.pending_invitations_truncated ? "+" : "";
+      slotsSummary += p === 1 && !plus ? " 1 invitación a una startup nueva sigue pendiente y no reserva lugar." : ` ${p}${plus} invitaciones a startups nuevas siguen pendientes y no reservan lugar.`;
+    }
   }
 
   if (fp.state === "not_configured") {
@@ -53,7 +55,8 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
     stateText:
       fp.state === "expiring" && until
         ? `Tu plan vence el ${until}. Después no podrás conectar startups nuevas; las que ya tienes siguen conectadas y sigues viendo lo que te comparten.`
-        : "Tu plan está vigente.",
+        // Vigente sin avisos: la fila "Vigencia" ya lo dice.
+        : "",
     cause: full ? FUND_CAP_CAUSE : null,
     slotsSummary,
     validity,

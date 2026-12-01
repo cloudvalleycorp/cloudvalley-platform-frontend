@@ -6,6 +6,8 @@ import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadingState } from "@/components/LoadingState";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { ReportingStatusPill } from "@/components/investor/ReportingStatusPill";
@@ -14,6 +16,7 @@ import { useReportingStatus } from "@/hooks/useReportingStatus";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { toPeriodString } from "@/lib/metricPeriod";
 import { FileBarChart } from "lucide-react";
+import { ActionLink, Card, CardRow, CardRows } from "@/components/ds";
 
 // Vista portfolio-wide: quién reportó, quién no, qué falta — responde de un
 // vistazo lo que hoy solo se ve entrando a cada empresa una por una. La
@@ -40,9 +43,9 @@ export default function InvestorReporting() {
     }
     return (
       <AppLayout>
-        <div className="max-w-6xl mx-auto px-8 py-12">
+        <div className="page-container">
           <NoMembershipBanner role="investor" onOpen={() => setReopen(true)} />
-          <EmptyState icon={FileBarChart} title="Todavía no hay nada para mostrar." description="Vas a ver el reporting de tu portfolio apenas te unas a un fondo." />
+          <EmptyState icon={FileBarChart} title="Todavía no formas parte de un fondo." description="Aquí verás qué startups de tu portfolio reportaron y cuáles faltan, para saber a quién hacer seguimiento. Para unirte, usa Configurar ahora, arriba." />
         </div>
       </AppLayout>
     );
@@ -59,12 +62,12 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
   const periodString = toPeriodString(period.month, period.year);
   const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
 
-  const { rows, loading } = useReportingStatus(periodString, filteredCompanies.map((c) => c.id), selectedSegmentId);
+  const { rows, loading, isError, errorStatus, reload } = useReportingStatus(periodString, filteredCompanies.map((c) => c.id), selectedSegmentId);
   const rowByCompany = new Map(rows.map((r) => [r.company_id, r]));
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12 space-y-6">
+      <div className="page-container space-y-6">
         <PageHeader
           title="Reporting"
           subtitle="Quién reportó, quién no, y qué falta"
@@ -77,42 +80,51 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
         />
 
         {companies.length === 0 ? (
-          <EmptyState
-            icon={FileBarChart}
-            title="Tu fondo todavía no tiene startups conectadas."
-            description="Las conexiones con startups se gestionan desde Conexiones."
-          />
+          // Vacío compartido de las pantallas del fondo: texto y botón según dueño o miembro.
+          <NoStartupsEmpty icon={FileBarChart} />
         ) : filteredCompanies.length === 0 ? (
-          <EmptyState
-            icon={FileBarChart}
-            title="Ninguna startup de este segmento."
-            description="Elige otro segmento o vuelve a Todos los segmentos."
-          />
+          <Card>
+            <EmptyState
+              bordered={false}
+              icon={FileBarChart}
+              title="Ninguna startup en este segmento."
+              description="Aquí verás quién reportó entre las startups del segmento elegido. Quita el filtro para ver todo tu portfolio."
+              action={{ label: "Ver todas las startups", onClick: () => setSelectedSegmentId(undefined) }}
+            />
+          </Card>
         ) : loading ? (
-          <LoadingState variant="centered" className="py-16" />
+          <LoadingState variant="centered" className="py-12" />
+        ) : isError ? (
+          errorStatus === 401 ? null : (
+            <LoadError what="el estado de los reportes" status={errorStatus} onRetry={reload} forbiddenHint="Pídele acceso al dueño de tu fondo." />
+          )
         ) : (
-          <div className="border border-border rounded-lg divide-y divide-border">
-            {filteredCompanies.map((c) => {
-              const row = rowByCompany.get(c.id);
-              return (
-                <div key={c.id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/companies/${c.id}?tab=updates`)}
-                    className="text-sm font-medium text-foreground hover:underline text-left flex-1 min-w-0"
-                  >
-                    {c.name}
-                  </button>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <ReportingStatusPill status={row?.status ?? "missing_data"} />
-                    <span className="text-xs text-muted-foreground w-16 text-right tabular-nums">
-                      {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "Sin dato"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <Card>
+            <CardRows>
+              {filteredCompanies.map((c) => {
+                const row = rowByCompany.get(c.id);
+                return (
+                  <CardRow key={c.id}>
+                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <ActionLink asChild>
+                          <button type="button" onClick={() => navigate(`/companies/${c.id}?tab=updates`)} className="text-left">
+                            {c.name}
+                          </button>
+                        </ActionLink>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <ReportingStatusPill status={row?.status ?? "missing_data"} />
+                        <span className="text-xs text-text-secondary text-right tabular-nums">
+                          {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "Sin dato"}
+                        </span>
+                      </div>
+                    </div>
+                  </CardRow>
+                );
+              })}
+            </CardRows>
+          </Card>
         )}
       </div>
     </AppLayout>

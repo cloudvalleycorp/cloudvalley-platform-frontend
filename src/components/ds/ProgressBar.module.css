@@ -1,0 +1,62 @@
+/* ProgressBar (components.md): una sola variante, relleno en tinta, nunca en acento. */
+.row {
+  display: grid;
+  /* En pantallas angostas cede el label (se parte en dos líneas), no el track. */
+  grid-template-columns: minmax(0, var(--progress-label-w)) minmax(calc(var(--space-12) * 2), 1fr) minmax(var(--progress-value-w), max-content);
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+.label {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.track {
+  height: var(--progress-h);
+  overflow: hidden;
+  border-radius: var(--pill-radius);
+  background: var(--progress-track);
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--pill-radius);
+  background: var(--progress-fill);
+}
+
+.value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--danger);
+}
+
+.error svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Separación entre filas: paso de 33 px (21 de línea más --space-3), la referencia ronda 32. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

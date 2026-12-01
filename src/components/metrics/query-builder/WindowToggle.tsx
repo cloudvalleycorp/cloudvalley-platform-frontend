@@ -31,7 +31,7 @@ export function WindowToggle({ window, onChange }: Props) {
 
   return (
     <div className="flex items-center gap-2">
-      <Label className="text-xs shrink-0 w-16">Período</Label>
+      <Label className="text-xs shrink-0 w-field-xs">Período</Label>
       <Select value={mode} onValueChange={(v) => setMode(v as WindowMode)}>
         <SelectTrigger className="h-8 text-xs flex-1">
           <SelectValue />
@@ -47,12 +47,12 @@ export function WindowToggle({ window, onChange }: Props) {
           <Input
             type="number"
             min={1}
-            className="h-8 w-16 text-xs shrink-0"
+            className="h-8 w-field-xs text-xs shrink-0"
             value={window?.months ?? 3}
             onChange={(e) => onChange({ months: Math.max(1, Number(e.target.value) || 1) })}
             aria-label="Meses de la ventana móvil"
           />
-          <span className="text-xs text-muted-foreground shrink-0">meses</span>
+          <span className="text-xs text-text-secondary shrink-0">meses</span>
         </>
       )}
     </div>

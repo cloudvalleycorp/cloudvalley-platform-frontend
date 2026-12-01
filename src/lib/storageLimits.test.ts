@@ -17,7 +17,7 @@ describe("Espacio para documentos: modelo", () => {
     expect(base(0.25 * GB)).toMatchObject({ level: "normal", summary: "Estás usando 256,0 MB de 1,0 GB de espacio para tus documentos.", note: null });
     expect(base(0.85 * GB)).toMatchObject({ level: "near", note: "Puedes seguir subiendo." });
     expect(base(GB)).toMatchObject({ level: "exhausted", note: STORAGE_EXHAUSTED_NOTE });
-    expect(STORAGE_EXHAUSTED_NOTE).toBe("Llegaste al espacio de tu plan. Todo lo que ya cargaste sigue disponible.");
+    expect(STORAGE_EXHAUSTED_NOTE).toBe("Llegaste al espacio de tu plan. Todo lo que ya has cargado sigue disponible.");
   });
   it("falla de verificación: desconocido, sin cifras", () => {
     expect(storageModel({ storage_state: "check_failed", limits: null, usage: null })).toMatchObject({ level: "unknown", used: null });
@@ -33,7 +33,7 @@ describe("Espacio para documentos: modelo", () => {
 
 describe("Errores de subida por límite del plan", () => {
   it("storage_limit_reached, documents_limit_reached y workbooks_limit_reached dicen el texto acordado", () => {
-    const text = "Esta subida supera el espacio de tu plan. Todo lo que ya cargaste sigue disponible. Puedes borrar archivos propios o escribir a team@cloudvalley.vc.";
+    const text = "Esta subida supera el espacio de tu plan. Todo lo que ya has cargado sigue disponible. Puedes borrar archivos propios o escribir a team@cloudvalley.vc.";
     for (const code of ["storage_limit_reached", "documents_limit_reached", "workbooks_limit_reached"]) {
       expect(storageCodeMessage(code)).toBe(text);
       expect(storageLimitMessage({ code, used: 1, limit: 2 })).toBe(text);

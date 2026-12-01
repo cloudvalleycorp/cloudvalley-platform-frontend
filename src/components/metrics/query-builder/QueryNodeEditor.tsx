@@ -50,7 +50,7 @@ export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOp
     return (
       <NodeShell depth={depth} onCombine={handleCombine} onRemove={onRemove}>
         <Select value={value.operator} onValueChange={(op) => onChange({ ...value, operator: op as ArithmeticOperator })}>
-          <SelectTrigger className="h-8 w-40 text-xs">
+          <SelectTrigger className="h-8 w-field-md text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -92,7 +92,7 @@ export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOp
   return (
     <NodeShell depth={depth} onCombine={handleCombine} onRemove={onRemove}>
       <Select value={value.type} onValueChange={(t) => setLeafType(t as LeafType)}>
-        <SelectTrigger className="h-8 w-48 text-xs">
+        <SelectTrigger className="h-8 w-field-lg text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -113,7 +113,7 @@ export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOp
               onChange(offset === 0 ? { type: "metric_ref", metric_id: value.metric_id } : { ...value, period_offset: offset });
             }}
           >
-            <SelectTrigger className="h-8 w-44 text-xs shrink-0" aria-label="Comparar contra">
+            <SelectTrigger className="h-8 w-field-md text-xs shrink-0" aria-label="Comparar contra">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -129,7 +129,7 @@ export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOp
       {value.type === "constant" && (
         <Input
           type="number"
-          className="h-8 text-xs w-32"
+          className="h-8 text-xs w-field-md"
           value={value.value}
           onChange={(e) => onChange({ type: "constant", value: Number(e.target.value) })}
           aria-label="Valor constante"

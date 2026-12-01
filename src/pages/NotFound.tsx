@@ -1,7 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useEffect } from "react";
-import { BrandMark } from "@/components/BrandMark";
-import { Button } from "@/components/ui/button";
+import { AuthShell, AuthTitle } from "@/components/brand/AuthShell";
+import { BrandHeader } from "@/components/brand/BrandHeader";
+import { Button } from "@/components/ds";
 
 const NotFound = () => {
   const location = useLocation();
@@ -11,18 +12,13 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">
-      <BrandMark />
-      <div className="text-center space-y-5">
-        <h1 className="text-3xl font-medium tracking-tight">Página no encontrada</h1>
-        <p className="text-sm text-muted-foreground">
-          El enlace puede estar roto o la página ya no existe.
-        </p>
-        <Button asChild>
-          <Link to="/">Volver al inicio</Link>
-        </Button>
-      </div>
-    </div>
+    <AuthShell>
+      <BrandHeader />
+      <AuthTitle title="Página no encontrada" subtitle="El enlace puede estar roto o la página ya no existe." />
+      <Button asChild variant="primary" size="lg" className="w-full">
+        <Link to="/">Volver al inicio</Link>
+      </Button>
+    </AuthShell>
   );
 };
 

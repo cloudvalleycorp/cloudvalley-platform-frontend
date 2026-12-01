@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ds";
 import { loadTurnstile } from "@/lib/turnstile";
 
 // Widget de Cloudflare Turnstile para que el admin verifique la clave del sitio (action `admin_verify`, distinta de `register`).
@@ -51,11 +52,11 @@ export function TurnstileWidget({ siteKey, onToken, resetSignal = 0 }: { siteKey
     <div>
       <div ref={host} data-testid="turnstile-host" />
       {error && (
-        <div role="alert" className="text-sm text-destructive-dark space-y-2">
+        <div role="alert" className="text-base text-danger space-y-2">
           <p>{error}</p>
-          <button type="button" className="min-h-11 underline" onClick={() => setAttempt((n) => n + 1)}>
+          <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>
             Reintentar
-          </button>
+          </Button>
         </div>
       )}
     </div>

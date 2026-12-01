@@ -59,7 +59,7 @@ describe("FirstUseGuide", () => {
     renderGuide();
     expect(await screen.findByRole("link", { name: "Carga tus primeras métricas" })).toHaveAttribute("href", "/metrics?tab=explorer");
     expect(screen.getByRole("link", { name: "Arma tu primer reporte" })).toHaveAttribute("href", "/reporting");
-    expect(screen.getByRole("link", { name: "Conecta tu fondo" })).toHaveAttribute("href", "/conexiones");
+    expect(screen.getByRole("link", { name: "Conéctate a un fondo" })).toHaveAttribute("href", "/conexiones");
     expect(screen.getAllByText("Pendiente")).toHaveLength(3);
     expect(screen.queryByText("Hecho")).not.toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe("FirstUseGuide", () => {
     await screen.findByRole("link", { name: "Arma tu primer reporte" });
     expect(step(/Carga tus primeras métricas/)).toHaveTextContent("Hecho");
     expect(step(/Arma tu primer reporte/)).toHaveTextContent("Pendiente");
-    expect(step(/Conecta tu fondo/)).toHaveTextContent("Pendiente");
+    expect(step(/Conéctate a un fondo/)).toHaveTextContent("Pendiente");
   });
 
   it("un valor nulo o una lista vacía de reportes no cuentan como hecho", async () => {
@@ -92,7 +92,7 @@ describe("FirstUseGuide", () => {
   it("una conexión pendiente no cuenta como fondo conectado", async () => {
     responses["list-connections"] = { body: { connections: [{ status: "pending" }] } };
     renderGuide();
-    expect(await screen.findByRole("link", { name: "Conecta tu fondo" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Conéctate a un fondo" })).toBeInTheDocument();
   });
 
   it("con los tres pasos hechos no se muestra", async () => {
@@ -158,6 +158,7 @@ describe("FirstUseGuide", () => {
   });
 
   it("se puede ocultar y la preferencia queda guardada", async () => {
+    responses["list-records"] = { body: withValue }; // sin datos cargados la guía no se puede ocultar
     const { unmount } = renderGuide();
     await screen.findByRole("link", { name: "Arma tu primer reporte" });
     fireEvent.click(screen.getByRole("button", { name: "Ocultar guía" }));
@@ -170,6 +171,7 @@ describe("FirstUseGuide", () => {
   });
 
   it("si localStorage no está disponible igual se oculta en esta sesión", async () => {
+    responses["list-records"] = { body: withValue }; // sin datos cargados la guía no se puede ocultar
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("denied");
     });

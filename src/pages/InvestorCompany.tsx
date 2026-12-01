@@ -3,15 +3,15 @@ import { redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Map, Download } from "lucide-react";
+import { Plus, Map, Download, Building2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionCard } from "@/components/SectionCard";
+import { Badge, Button, Card, CardRow, CardRows, StatTile, type StatDelta } from "@/components/ds";
 import { StageBadge } from "@/components/StageBadge";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useConnectedCompanyMetrics, type ShareMode } from "@/hooks/useConnectedCompanyMetrics";
@@ -27,7 +27,6 @@ import { FileText } from "lucide-react";
 import { ReportSectionView } from "@/components/metrics/ReportSectionView";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { MetricInfoSheet, type MetricHistoryPoint } from "@/components/metrics/MetricInfoSheet";
-import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
@@ -129,6 +128,7 @@ function InvestorCompanyContent() {
   const { company_id } = useParams<{ company_id: string }>();
   const { user, loading, isOrgViewer, fund_name, portfolio_company_ids, portfolio_company_names, user_id } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // D68: ?tab=performance y ?tab=kpis (enlaces viejos) caen en la pestaña unificada.
   const rawTabParam = searchParams.get("tab");
@@ -433,27 +433,44 @@ function InvestorCompanyContent() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <BackLink to="/portfolio" label="Volver al portfolio" className="mb-6" />
         {name === null ? (
-          <div className="text-sm text-muted-foreground">
-            Esta startup no forma parte del portfolio de {fund_name ?? "tu fondo"}.
-          </div>
+          <EmptyState
+            icon={Building2}
+            title={`Esta startup no forma parte del portfolio de ${fund_name ?? "tu fondo"}.`}
+            description="Solo ves las startups conectadas con tu fondo."
+            secondaryAction={{ label: "Ir al portfolio", onClick: () => navigate("/portfolio") }}
+          />
         ) : status === "loading" ? (
           <LoadingState variant="inline" />
         ) : status === "forbidden" ? (
-          <div className="text-sm text-muted-foreground">Tu fondo no tiene una conexión activa con esta startup, por eso no puedes ver su perfil. Si crees que es un error, revisa el estado en Conexiones.</div>
+          <EmptyState
+            icon={Building2}
+            title="Tu fondo no tiene una conexión activa con esta startup, por eso no puedes ver su perfil."
+            description="Si crees que es un error, revisa el estado en Conexiones."
+            secondaryAction={{ label: "Ir a Conexiones", onClick: () => navigate("/conexiones") }}
+          />
         ) : status === "not_found" ? (
-          <div className="text-sm text-muted-foreground">Startup no encontrada.</div>
+          <EmptyState
+            icon={Building2}
+            title="Startup no encontrada."
+            description="Puede que el enlace sea viejo. Busca la startup en tu portfolio."
+            secondaryAction={{ label: "Ir al portfolio", onClick: () => navigate("/portfolio") }}
+          />
         ) : status === "error" ? (
-          <div className="text-sm text-muted-foreground">No se pudo cargar el perfil de la startup.</div>
+          <EmptyState
+            icon={Building2}
+            title="No se pudo cargar el perfil de la startup."
+            description="Puede ser un problema de conexión. Recarga la página en unos segundos."
+          />
         ) : (
           profile && (
             <>
               <PageHeader
                 title={
                   <span className="inline-flex items-center gap-3">
-                    <Avatar className="h-9 w-9 shrink-0">
+                    <Avatar className="h-btn-md w-btn-md shrink-0">
                       <AvatarImage src={profile.logo_url ?? undefined} alt="" />
                       <AvatarFallback className="text-xs font-medium">
                         {profile.name.trim().slice(0, 2).toUpperCase()}
@@ -481,10 +498,10 @@ function InvestorCompanyContent() {
                     onClick={() => setTab(t.key)}
                     aria-current={tab === t.key ? "page" : undefined}
                     className={cn(
-                      "px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors",
+                      "hit-target px-3 h-btn-lg text-base border-b-2 -mb-px whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:shadow-focus",
                       tab === t.key
-                        ? "border-foreground text-foreground font-medium"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
+                        ? "border-text text-text font-medium"
+                        : "border-transparent text-text-secondary hover:text-text"
                     )}
                   >
                     {t.label}
@@ -522,13 +539,13 @@ function InvestorCompanyContent() {
               )}
 
               {tab === "updates" && (
-                <SectionCard
-                  title="Updates"
-                  action={
-                    <>
+                <Card>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <h2 className="text-md font-medium text-text-secondary">Updates</h2>
+                    <div className="flex flex-wrap items-center gap-2">
                       {shared.reports.length > 1 && (
                         <Select value={shared.selectedId ?? undefined} onValueChange={shared.setSelectedId}>
-                          <SelectTrigger className="w-full sm:w-56 h-9"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="w-full sm:w-auto" aria-label="Elegir update"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {shared.reports.map((r) => (
                               <SelectItem key={r.report_id} value={r.report_id}>{r.name}</SelectItem>
@@ -538,26 +555,25 @@ function InvestorCompanyContent() {
                       )}
                       {shared.reports.length > 0 &&
                         (shared.period ? (
-                          <span className="inline-flex items-center h-9 px-3 rounded-md border border-border bg-surface text-sm text-muted-foreground">
+                          <Badge variant="neutral">
                             Período: {MONTH_LABELS[parsePeriodString(shared.period).m - 1]} {parsePeriodString(shared.period).y}
-                          </span>
+                          </Badge>
                         ) : (
                           <PeriodSelect period={period} onChange={setPeriod} />
                         ))}
                       {shared.selectedId && shared.mode !== "fixed" && !shared.unavailable && !shared.snapshotMissing && (
-                        <Button size="sm" variant="outline" onClick={handleExportPdf} disabled={exportingPdf}>
-                          <Download size={13} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />
+                        <Button onClick={handleExportPdf} disabled={exportingPdf} icon={<Download aria-hidden="true" />}>
                           {exportingPdf ? "Generando…" : "Exportar PDF"}
                         </Button>
                       )}
-                    </>
-                  }
-                >
+                    </div>
+                  </div>
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
                       title="No tienes acceso a esta información."
-                      description="La conexión con esta startup ya no está activa."
+                      description="La conexión con esta startup ya no está activa. Si crees que es un error, revisa el estado en Conexiones."
+                      bordered={false}
                       className="p-8"
                     />
                   ) : shared.loadingReports ? (
@@ -565,7 +581,13 @@ function InvestorCompanyContent() {
                   ) : shared.isError ? (
                     <LoadError what="los updates" status={shared.errorStatus} onRetry={shared.retry} forbiddenHint="Pídele acceso a la startup." bordered={false} className="p-8" />
                   ) : shared.reports.length === 0 ? (
-                    <EmptyState icon={FileText} title={`${profile.name} todavía no te compartió ningún update.`} className="p-8" />
+                    <EmptyState
+                      icon={FileText}
+                      title={`${profile.name} todavía no te compartió ningún update.`}
+                      description="Un update es el reporte periódico que la startup te envía con sus métricas. Cuando te lo comparta, lo verás aquí."
+                      bordered={false}
+                      className="p-8"
+                    />
                   ) : shared.loadingDetail || metrics.loading ? (
                     <LoadingState />
                   ) : (
@@ -582,7 +604,7 @@ function InvestorCompanyContent() {
                       numberFormat={shared.numberFormat}
                       timezone={shared.timezone}
                       renderLive={() => (
-                        <div className="space-y-10">
+                        <div className="space-y-8">
                           {(shared.sections ?? []).map((section, i) => (
                             <ReportSectionView
                               key={i}
@@ -606,26 +628,26 @@ function InvestorCompanyContent() {
                       )}
                     />
                   )}
-                </SectionCard>
+                </Card>
               )}
 
               {tab === "data-room" && (
-                <SectionCard
-                  title="Data Room"
-                  action={
-                    sharedDocs.documents.length > 0 && (
-                      <span className="text-xs text-muted-foreground">
+                <Card>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <h2 className="text-md font-medium text-text-secondary">Data Room</h2>
+                    {sharedDocs.documents.length > 0 && (
+                      <span className="text-base text-text-secondary">
                         {sharedDocs.documents.length} documento{sharedDocs.documents.length === 1 ? "" : "s"} compartido
                         {sharedDocs.documents.length === 1 ? "" : "s"}
                       </span>
-                    )
-                  }
-                >
+                    )}
+                  </div>
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
                       title="No tienes acceso a esta información."
-                      description="La conexión con esta startup ya no está activa."
+                      description="La conexión con esta startup ya no está activa. Si crees que es un error, revisa el estado en Conexiones."
+                      bordered={false}
                       className="p-8"
                     />
                   ) : sharedDocs.loading ? (
@@ -636,7 +658,8 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={FileText}
                       title="Todavía no hay documentos compartidos."
-                      description="La startup no marcó ningún documento como visible para tu organización."
+                      description="Aquí verás los documentos del Data Room que la startup elija compartir con tu fondo. Todavía no marcó ninguno como visible."
+                      bordered={false}
                       className="p-8"
                     />
                   ) : (
@@ -647,11 +670,11 @@ function InvestorCompanyContent() {
                         onNavigate={setCurrentFolderId}
                       />
                       {dataRoomChildFolders.length === 0 && dataRoomDocs.length === 0 ? (
-                        <div className="px-4 py-10 text-center text-sm text-muted-foreground border border-border rounded-lg">
-                          Esta carpeta está vacía.
+                        <div className="px-4 py-8 text-center text-base text-text-secondary border border-border rounded-btn">
+                          Esta carpeta está vacía. Vuelve a la carpeta anterior para ver los documentos compartidos.
                         </div>
                       ) : (
-                        <div className="border border-border rounded-lg overflow-hidden">
+                        <div className="border border-border rounded-btn overflow-hidden">
                           {dataRoomChildFolders.map((node) => {
                             const folder: DataRoomFolder = {
                               id: node.id,
@@ -684,12 +707,12 @@ function InvestorCompanyContent() {
                             <button
                               type="button"
                               onClick={() => setCurrentFolderId(ROOT_LEGACY_ID)}
-                              className="w-full flex items-center gap-3 px-4 py-2.5 border-b border-border/50 last:border-0 text-left hover:bg-surface/60 transition-colors"
+                              className="hit-target w-full flex items-center gap-3 px-4 py-3 border-b border-border last:border-0 text-left hover:bg-btn-ghost-hover-bg transition-colors focus-visible:outline-none focus-visible:shadow-focus"
                             >
-                              <FolderIcon size={16} strokeWidth={1.5} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                              <FolderIcon size={16} strokeWidth={1.5} className="text-text-secondary shrink-0" aria-hidden="true" />
                               <div className="flex-1 min-w-0">
-                                <div className="text-sm truncate">Sin categorizar</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">
+                                <div className="text-base truncate">Sin categorizar</div>
+                                <div className="text-xs text-text-secondary mt-1">
                                   Documentos subidos antes de las carpetas · {uncategorizedCount} documento{uncategorizedCount === 1 ? "" : "s"}
                                 </div>
                               </div>
@@ -716,26 +739,27 @@ function InvestorCompanyContent() {
                       )}
                     </>
                   )}
-                </SectionCard>
+                </Card>
               )}
 
               {tab === "tasks" && (
-                <SectionCard
-                  title={
-                    // El fondo no ve "Readiness" (D85a, D96).
-                    "Tasks"
-                  }
-                  action={
-                    <Button variant="outline" size="sm" onClick={() => setAddingRequirement(true)} disabled={noAccess}>
-                      <Plus size={13} strokeWidth={1.5} className="mr-1.5" /> Pedir una tarea
-                    </Button>
-                  }
-                >
+                <Card>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    {/* El fondo no ve "Readiness" (D85a, D96). */}
+                    <h2 className="text-md font-medium text-text-secondary">Tasks</h2>
+                    {/* Sin tareas pedidas el vacío de abajo ya ofrece "Pedir una tarea": no se repite aquí. */}
+                    {fundTasks.length > 0 && (
+                      <Button variant="primary" onClick={() => setAddingRequirement(true)} disabled={noAccess} icon={<Plus aria-hidden="true" />}>
+                        Pedir una tarea
+                      </Button>
+                    )}
+                  </div>
                   {noAccess ? (
                     <EmptyState
                       icon={Map}
                       title="No tienes acceso a esta información."
-                      description="La conexión con esta startup ya no está activa."
+                      description="La conexión con esta startup ya no está activa. Si crees que es un error, revisa el estado en Conexiones."
+                      bordered={false}
                       className="p-8"
                     />
                   ) : roadmap.loading ? (
@@ -747,9 +771,10 @@ function InvestorCompanyContent() {
                   ) : fundTasks.length === 0 ? (
                     <EmptyState
                       icon={Map}
-                      title="Todavía no le pediste tareas a esta startup."
-                      description="Pídele la primera con el botón de arriba. Le avisamos por correo."
+                      title="Todavía no le has pedido tareas a esta startup."
+                      description="Aquí verás cada tarea que le pidas y si la cumple a tiempo. La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
                       action={{ label: "Pedir una tarea", onClick: () => setAddingRequirement(true) }}
+                      bordered={false}
                       className="p-8"
                     />
                   ) : (
@@ -768,35 +793,42 @@ function InvestorCompanyContent() {
                       readOnly
                     />
                   )}
-                </SectionCard>
+                </Card>
               )}
 
               {tab === "activity" && (
-                <SectionCard title="Activity">
+                <Card title="Activity">
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
                       title="No tienes acceso a esta información."
-                      description="La conexión con esta startup ya no está activa."
+                      description="La conexión con esta startup ya no está activa. Si crees que es un error, revisa el estado en Conexiones."
+                      bordered={false}
                       className="p-8"
                     />
                   ) : activityLoading ? (
                     <LoadingState />
                   ) : activityEvents.length === 0 ? (
-                    <EmptyState icon={FileText} title="Todavía no hay actividad para mostrar." className="p-8" />
+                    <EmptyState
+                      icon={FileText}
+                      title="Todavía no hay actividad para mostrar."
+                      description="Aquí verás lo que pasa con esta startup: updates compartidos y tareas que cumple. Aparece cuando comparte algo o cumple una tarea."
+                      bordered={false}
+                      className="p-8"
+                    />
                   ) : (
-                    <div className="divide-y divide-border">
+                    <CardRows>
                       {activityEvents.map((e, i) => (
-                        <div key={`${e.related_id}-${i}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                          <span className="text-foreground">{e.summary}</span>
-                          <span className="text-xs text-muted-foreground shrink-0">
+                        <CardRow key={`${e.related_id}-${i}`} className="justify-between text-base">
+                          <span>{e.summary}</span>
+                          <span className="text-xs text-text-secondary shrink-0">
                             {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
                           </span>
-                        </div>
+                        </CardRow>
                       ))}
-                    </div>
+                    </CardRows>
                   )}
-                </SectionCard>
+                </Card>
               )}
             </>
           )
@@ -848,7 +880,7 @@ function InvestorCompanyContent() {
         title="Cancelar tarea"
         description={
           <>
-            Se cancela <strong>{cancelingTask?.title}</strong> para {profile?.name ?? "esta startup"} y deja de verse para las dos partes. Si le pediste la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
+            Se cancela <strong>{cancelingTask?.title}</strong> para {profile?.name ?? "esta startup"} y deja de verse para las dos partes. Si le has pedido la misma tarea a otras startups, a ellas no les afecta. El historial se conserva.
           </>
         }
         confirmLabel="Cancelar tarea"
@@ -905,9 +937,9 @@ function MetricsGrid({
       />
     );
   }
-  if (loading) return <LoadingState variant="centered" className="py-16" />;
+  if (loading) return <LoadingState variant="centered" className="py-12" />;
   if (metrics.length === 0) {
-    return <EmptyState icon={FileText} title={emptyText} className="p-8" />;
+    return <EmptyState icon={FileText} title={emptyText} description="Aquí verás sus métricas y cómo cambian mes a mes. Aparecen cuando la startup las comparte con tu fondo." className="p-8" />;
   }
   const prev = prevMonth(currentPeriod.month, currentPeriod.year);
   const currentKey = toPeriodString(currentPeriod.month, currentPeriod.year);
@@ -917,40 +949,26 @@ function MetricsGrid({
   const sentWhen = (shareMode === "fixed" || shareMode === "mixed") && sentAt ? formatWhen(sentAt, null) : "";
   const freshness = freshnessLabels(shareMode, sentWhen, when);
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
     {freshness.length > 0 && (
-      <p className="text-xs text-muted-foreground">
-        {freshness.map((label, i) => (
-          <span key={label}>
-            {i > 0 && <span className="mx-1.5 text-border">·</span>}
-            {label}
-          </span>
-        ))}
-      </p>
+      <p className="text-base text-text-secondary">{freshness.join(" · ")}</p>
     )}
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {metrics.map((m) => {
         const current = resolveValue(m, currentPeriod.month, currentPeriod.year);
         const prevValue = resolveValue(m, prev.m, prev.y);
         const change = percentChange(current, prevValue);
+        const delta: StatDelta | undefined =
+          change !== null ? { text: `${formatChangePercent(change)}% ${variationLabel(prevKey, currentKey)}`, trend: change >= 0 ? "up" : "down" } : undefined;
         return (
-          <button
+          <StatTile
             key={m.id}
-            type="button"
-            onClick={() => onOpen(m)}
-            className="text-left border border-border rounded-lg bg-card p-3 hover:border-foreground/30 transition-colors"
-          >
-            <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide truncate">{m.name}</p>
-            <p className="text-lg font-medium text-foreground tabular-nums mt-1">{formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}</p>
-            {change !== null ? (
-              <p className={cn("text-xs mt-0.5 tabular-nums", change >= 0 ? "text-success-dark" : "text-destructive-dark")}>
-                {change >= 0 ? "↑" : "↓"} {formatChangePercent(change)}%{" "}
-                <span className="font-normal text-muted-foreground">{variationLabel(prevKey, currentKey)}</span>
-              </p>
-            ) : (
-              current !== null && <p className="text-xs mt-0.5 text-muted-foreground">Sin dato en {periodName(prevKey, currentPeriod.year)} para comparar</p>
-            )}
-          </button>
+            label={m.name}
+            value={current === null ? null : formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
+            delta={delta}
+            context={change === null && current !== null ? `Sin dato en ${periodName(prevKey, currentPeriod.year)} para comparar` : undefined}
+            onOpen={() => onOpen(m)}
+          />
         );
       })}
     </div>

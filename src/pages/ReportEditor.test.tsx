@@ -13,6 +13,7 @@ vi.mock("@/hooks/useEvaluatedMetrics", () => ({
   useEvaluatedMetrics: () => ({ values: {}, skipped: [], loading: false, error: false, retry: vi.fn() }),
 }));
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => ({ startup: null }) }));
+vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
 vi.mock("@/components/metrics/ReportSectionView", () => ({ ReportSectionView: () => <div>vista de sección</div> }));
 vi.mock("@/components/metrics/UnitGroupCharts", () => ({ UnitGroupCharts: () => null }));
 vi.mock("@/components/ai/PlatformAgentPanel", () => ({ PlatformAgentPanel: () => null }));
@@ -187,7 +188,7 @@ describe("ReportEditor: miembro que no es dueño", () => {
   it("el dueño sí pide los shares y un 500 de shares avisa", async () => {
     const calls = mockFetch({ shares: () => json({}, 500) });
     renderPage();
-    expect(await screen.findByRole("alert")).toHaveTextContent("con quién compartiste el reporte");
+    expect(await screen.findByRole("alert")).toHaveTextContent("con quién has compartido el reporte");
     expect(calls.some((c) => c.endsWith("/list-financial-report-shares"))).toBe(true);
   });
 });
@@ -256,10 +257,10 @@ describe("ReportEditor: compartir con un fondo (D55)", () => {
     ...extra,
   });
 
-  it("Siempre al día viene preseleccionado y viaja a la API al compartir", async () => {
+  it("Con datos actualizados viene preseleccionado y viaja a la API al compartir", async () => {
     mockShareFetch({});
     renderPage();
-    const live = await screen.findByRole("radio", { name: /Siempre al día/ });
+    const live = await screen.findByRole("radio", { name: /Con datos actualizados/ });
     expect(live).toBeChecked();
     fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
     await waitFor(() => expect(sentShare).toHaveLength(1));
@@ -310,9 +311,9 @@ describe("ReportEditor: compartir con un fondo (D55)", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Cambiar a Como lo enviaste para Fondo Norte" }));
     await waitFor(() => expect(sentShare).toHaveLength(1));
-    // sigue marcado Siempre al día: el estado refleja lo que el servidor confirmó
+    // sigue marcado Con datos actualizados: el estado refleja lo que el servidor confirmó
     expect(await screen.findByRole("heading", { name: "Publicar versión 3" })).toBeInTheDocument();
-    expect(screen.getByText(/Siempre al día/, { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText(/Con datos actualizados/, { selector: "p" })).toBeInTheDocument();
   });
 
   it("un error al compartir no cambia el estado mostrado", async () => {
@@ -381,11 +382,11 @@ describe("ReportEditor: un solo bloque Enviar al fondo (D69)", () => {
     );
   }
 
-  it("el dueño ve un único bloque con el modo Siempre al día por defecto y un solo botón de publicar", async () => {
+  it("el dueño ve un único bloque con el modo Con datos actualizados por defecto y un solo botón de publicar", async () => {
     mockMember({});
     renderPage();
     expect(await screen.findByText("Enviar al fondo")).toBeInTheDocument();
-    expect(await screen.findByRole("radio", { name: /Siempre al día/ })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: /Con datos actualizados/ })).toBeChecked();
     expect(screen.getAllByRole("button", { name: /Publicar versión/ })).toHaveLength(1);
     expect(screen.queryByText("Compartir con")).not.toBeInTheDocument();
   });

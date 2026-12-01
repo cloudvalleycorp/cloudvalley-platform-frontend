@@ -259,25 +259,21 @@ const stubObserver = () =>
     disconnect() {}
   });
 
-describe("Register /r: aceptación obligatoria (D122)", () => {
-  it("enlace de un fondo: exige términos y acuerdo, sin marketing, y señala las casillas ante missing_required", async () => {
+describe("Register /r: sin casillas antes de comprobar el correo (D128)", () => {
+  it("con aceptación obligatoria solo informa y enlaza: no pide casillas ni envía aceptación, ni en el enlace de un fondo", async () => {
     stubObserver();
     const base = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation((url: string, init: RequestInit) => (String(url).endsWith("/legal") ? json(200, LEGAL_ON) : base(url, init)));
     handlers.preview = () => json(200, { ui: "startup", offer: "x", turnstile_site_key: SITE_KEY, legal_required: ["terms", "dpa"] });
-    handlers.register = () => json(400, { code: "missing_required", missing: ["terms"] });
     renderAt(`/r#k=${TOKEN}`);
-    const terms = await screen.findByRole("checkbox", { name: "Acepto los Términos." });
-    expect(screen.queryByRole("checkbox", { name: "Quiero recibir novedades." })).toBeNull();
+    expect(await screen.findByTestId("form-legal")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     typeEmail();
     await waitFor(() => expect(turnstile.opts.length).toBeGreaterThan(0));
     solve();
-    expect(sendBtn()).toBeDisabled();
-    fireEvent.click(terms);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Declaro actuar por tu startup." }));
+    expect(sendBtn()).toBeEnabled();
     fireEvent.click(sendBtn());
-    expect(await screen.findAllByText("Marca esta casilla para continuar.")).toHaveLength(2);
-    expect(screen.queryByText(/Revisa tu correo/)).toBeNull();
-    expect(bodies("register")[0].legal).toEqual({ accepted: ["terms", "dpa"], versions: { terms: "1.0", dpa: "1.0", privacy: "1.0" }, locale: "es" });
+    await waitFor(() => expect(bodies("register")).toHaveLength(1));
+    expect(bodies("register")[0]).not.toHaveProperty("legal");
   });
 });

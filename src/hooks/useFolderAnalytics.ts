@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { assertOk, errorStatus } from "@/lib/loadError";
 import {
   LIST_DOCUMENT_ANALYTICS_URL,
   type DocumentAnalytics,
@@ -44,8 +45,11 @@ function mergeByPerson(rows: DocumentAnalyticsByPerson[]): DocumentAnalyticsByPe
 export function useFolderAnalytics(companyId: string | null, documentIds: string[], enabled: boolean) {
   const [data, setData] = useState<FolderAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<{ status: number | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setFailure(null);
     if (!enabled || !companyId || documentIds.length === 0) {
       setData(documentIds.length === 0 ? { total_opens: 0, total_downloads: 0, by_fund: [], by_person: [] } : null);
       return;
@@ -55,13 +59,13 @@ export function useFolderAnalytics(companyId: string | null, documentIds: string
       documentIds.map((id) =>
         fetch(`${LIST_DOCUMENT_ANALYTICS_URL}?company_id=${encodeURIComponent(companyId)}&document_id=${encodeURIComponent(id)}`, {
           credentials: "include",
+        }).then((res) => {
+          assertOk(res); // un fallo no es "nadie abrió nada", y un total parcial sería una cifra falsa
+          return res.json() as Promise<DocumentAnalytics>;
         })
-          .then((res) => (res.ok ? (res.json() as Promise<DocumentAnalytics>) : null))
-          .catch(() => null)
       )
     )
-      .then((results) => {
-        const valid = results.filter((r): r is DocumentAnalytics => r !== null);
+      .then((valid) => {
         setData({
           total_opens: valid.reduce((sum, r) => sum + r.total_opens, 0),
           total_downloads: valid.reduce((sum, r) => sum + r.total_downloads, 0),
@@ -69,9 +73,13 @@ export function useFolderAnalytics(companyId: string | null, documentIds: string
           by_person: mergeByPerson(valid.flatMap((r) => r.by_person)),
         });
       })
+      .catch((err) => {
+        setData(null);
+        setFailure({ status: errorStatus(err) });
+      })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, companyId, JSON.stringify(documentIds)]);
+  }, [enabled, companyId, JSON.stringify(documentIds), attempt]);
 
-  return { data, loading };
+  return { data, loading, isError: !!failure, errorStatus: failure?.status ?? null, retry: () => setAttempt((n) => n + 1) };
 }

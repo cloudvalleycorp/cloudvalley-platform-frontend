@@ -14,10 +14,8 @@ import { OwnerMissingNote } from "@/components/admin/OwnerMissingNote";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { useTablePage } from "@/hooks/useTablePage";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
+import { Badge, Button, IconButton, Switch, TextField } from "@/components/ds";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { FormDialog } from "@/components/FormDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -34,6 +32,8 @@ import { handleGatewayError } from "@/lib/adminGateway";
 import { runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
+import { LoadError } from "@/components/LoadError";
+import { errorStatus } from "@/lib/loadError";
 import { LoadingState } from "@/components/LoadingState";
 import { FormField } from "@/components/FormField";
 import { PlanSourceFields } from "@/components/admin/PlanSourceFields";
@@ -70,7 +70,7 @@ export default function AdminCompanies() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: companies = [], isLoading: companiesLoading } = useQuery({
+  const { data: companies = [], isLoading: companiesLoading, error: companiesError, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
@@ -299,13 +299,13 @@ export default function AdminCompanies() {
 
   return (
     <AppLayout>
-      <div className="max-w-6xl mx-auto px-8 py-12">
+      <div className="page-container">
         <PageHeader
           title="Startups"
           subtitle="Gestión de startups del ecosistema."
           action={
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus size={14} className="mr-1" /> Nueva startup
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" /> Nueva startup
             </Button>
           }
         />
@@ -316,7 +316,7 @@ export default function AdminCompanies() {
           searchPlaceholder="Buscar startup por nombre…"
           filters={
             <Select value={statusFilter} onValueChange={(v: StatusFilter) => setStatusFilter(v)}>
-              <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-field-md" aria-label="Filtrar por estado"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas</SelectItem>
                 <SelectItem value="active">Activas</SelectItem>
@@ -327,14 +327,14 @@ export default function AdminCompanies() {
         />
 
         {selected.size > 0 && (
-          <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary-subtle px-4 py-2.5 mb-3">
-            <span className="text-sm font-medium text-primary-dark flex-1">
+          <div className="flex items-center gap-3 rounded-btn border border-border-strong bg-pill-bg px-4 py-2 mb-3">
+            <span className="text-base font-medium text-text flex-1">
               {selected.size} startup{selected.size === 1 ? "" : "s"} seleccionada{selected.size === 1 ? "" : "s"}
             </span>
-            <Button size="sm" variant="outline" onClick={bulkDeactivate} disabled={bulkBusy}>
+            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy}>
               Desactivar
             </Button>
-            <Button size="sm" variant="destructive" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
+            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
               Eliminar
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
@@ -345,6 +345,8 @@ export default function AdminCompanies() {
 
         {companiesLoading ? (
           <SkeletonSection rows={5} columns={5} />
+        ) : companiesError ? (
+          <LoadError what="las startups" status={errorStatus(companiesError)} onRetry={() => void refetchCompanies()} forbiddenHint="Solo un admin puede verlas." />
         ) : (
           <>
             <DataTable
@@ -355,12 +357,10 @@ export default function AdminCompanies() {
                 {
                   header: "Nombre",
                   cell: (c) => (
-                    <Link to={`/admin/startup/${c.company_id}`} className="font-medium inline-flex items-center gap-1.5 hover:underline">
+                    <Link to={`/admin/startup/${c.company_id}`} className="font-medium inline-flex items-center gap-2 hover:underline">
                       {c.name}
                       {c.is_demo && (
-                        <span className="text-[0.6875rem] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-teal-subtle text-teal-dark">
-                          Demo
-                        </span>
+                        <Badge>Demo</Badge>
                       )}
                     </Link>
                   ),
@@ -381,7 +381,7 @@ export default function AdminCompanies() {
                 {
                   header: "Creada",
                   cell: (c) => (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-text-secondary">
                       {c.created_at ? new Date(c.created_at).toLocaleDateString("es-AR") : "Sin dato"}
                     </span>
                   ),
@@ -391,33 +391,48 @@ export default function AdminCompanies() {
                   align: "right",
                   cellClassName: "whitespace-nowrap",
                   cell: (c) => (
-                    <>
-                      <Button
+                    <div className="flex items-center justify-end gap-2">
+                      <IconButton
                         size="sm"
                         variant="ghost"
                         onClick={() => setResendTarget(c)}
-                        aria-label={`Reenviar acceso a ${c.name}`}
+                        label={`Reenviar acceso a ${c.name}`}
                         title="Reenviar acceso"
-                      >
-                        <Link2 size={12} />
-                      </Button>
+                        icon={<Link2 aria-hidden="true" />}
+                      />
                       <Button size="sm" variant="ghost" onClick={() => openEdit(c)}>
-                        <Pencil size={12} className="mr-1" /> Editar
+                        <Pencil aria-hidden="true" /> Editar
                       </Button>
-                    </>
+                    </div>
                   ),
                 },
               ]}
               rows={pagedCompanies}
               rowKey={(c) => c.company_id}
               emptyLabel={
-                <EmptyState
-                  bordered={false}
-                  icon={Building2}
-                  title="No hay startups todavía."
-                  description="Cuando se cree una startup en el ecosistema, va a aparecer aquí."
-                  action={{ label: "Nueva startup", onClick: () => setCreateOpen(true) }}
-                />
+                companies.length > 0 ? (
+                  <EmptyState
+                    bordered={false}
+                    icon={Building2}
+                    title="Ninguna startup coincide."
+                    description="Prueba con otro nombre o quita los filtros para ver todas."
+                    action={{
+                      label: "Quitar filtros",
+                      onClick: () => {
+                        setSearch("");
+                        setStatusFilter("all");
+                      },
+                    }}
+                  />
+                ) : (
+                  <EmptyState
+                    bordered={false}
+                    icon={Building2}
+                    title="No hay startups todavía."
+                    description="Aquí verás cada startup con sus usuarios y su estado. Crea la primera para poder invitar a su equipo."
+                    action={{ label: "Crear startup", onClick: () => setCreateOpen(true) }}
+                  />
+                )
               }
             />
             <TablePagination page={page} totalPages={totalPages} totalCount={filteredCount} onPageChange={setPage} />
@@ -436,14 +451,14 @@ export default function AdminCompanies() {
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
-        contentClassName="sm:max-w-lg"
+        contentClassName="sm:max-w-surface-lg"
       >
         <FormField label="Nombre" htmlFor="new-company-name">
           <Input id="new-company-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </FormField>
         <FormField label="Plan inicial" htmlFor="new-company-plan" helpText={newPlan === "premium" ? "Premium pide el pagador, la vigencia y el motivo del plan." : "Basic es el plan por defecto y no pide más datos."}>
           <Select value={newPlan} onValueChange={(v: PlanTier) => setNewPlan(v)}>
-            <SelectTrigger id="new-company-plan" className="h-11"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="new-company-plan"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="basic">{PLAN_LABELS.basic}</SelectItem>
               <SelectItem value="premium">{PLAN_LABELS.premium}</SelectItem>
@@ -462,7 +477,7 @@ export default function AdminCompanies() {
           />
         )}
         {createError && (
-          <p role="alert" className="text-sm text-destructive-dark">
+          <p role="alert" className="text-base text-danger">
             {createError}
           </p>
         )}
@@ -476,31 +491,24 @@ export default function AdminCompanies() {
         footerClassName="sm:justify-between"
         footer={
           <>
-            <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy}>
-              <Trash2 size={14} className="mr-1" /> Eliminar
+            <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              Eliminar
             </Button>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
-              <Button onClick={update} disabled={busy}>Guardar</Button>
+              <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
           </>
         }
       >
-        <div>
-          <Label className="text-xs">Nombre</Label>
-          <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="mt-1" />
-        </div>
-        <div className="flex items-center justify-between">
-          <Label className="text-sm">{editing?.is_active ? "Activa" : "Reactivar"}</Label>
-          <Switch checked={editActive} onCheckedChange={setEditActive} aria-label={editing?.is_active ? "Startup activa" : "Reactivar startup"} />
-        </div>
-        <div className="flex items-center justify-between">
-          <div>
-            <Label className="text-sm">Cuenta demo</Label>
-            <p className="text-xs text-muted-foreground">Para pruebas/demos: excluida de KPIs y actividad real.</p>
-          </div>
-          <Switch checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
-        </div>
+        <TextField label="Nombre" value={editName} onChange={(e) => setEditName(e.target.value)} />
+        <Switch
+          label={editing?.is_active ? "Activa" : "Reactivar"}
+          checked={editActive}
+          onCheckedChange={setEditActive}
+          aria-label={editing?.is_active ? "Startup activa" : "Reactivar startup"}
+        />
+        <Switch label="Cuenta demo" hint="Para pruebas y demos: excluida de KPIs y actividad real." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
       </FormDialog>
 
       <ConfirmationDialog

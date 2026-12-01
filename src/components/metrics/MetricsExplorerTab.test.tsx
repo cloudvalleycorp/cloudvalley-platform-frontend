@@ -142,9 +142,9 @@ describe("Explorador: la carga es la pantalla por defecto", () => {
     renderExplorer();
   });
 
-  it("el selector Anual/Mensual tiene 44 px de alto", () => {
+  it("el selector Anual/Mensual tiene área táctil", () => {
     renderExplorer();
-    expect(screen.getByRole("button", { name: /Anual/ }).parentElement).toHaveClass("h-11");
+    expect(screen.getByRole("tab", { name: /Anual/ })).toHaveClass("hit-target");
   });
 });
 
@@ -207,23 +207,23 @@ function renderWithUrl(url: string) {
 describe("Explorador: vista, categoría y mes viven en la URL (M32, reglas 1, 2, 5, 6, 9)", () => {
   it("abre en la vista mensual y la categoría indicadas por el enlace", () => {
     renderWithUrl("/metrics?tab=explorer&vista=mensual&categoria=metricas");
-    expect(screen.getByRole("button", { name: /Mensual/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tab", { name: /Mensual/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("panel")).toHaveTextContent("Headcount");
   });
 
   it("cambiar la vista actualiza la URL y conserva ?tab=", () => {
     renderWithUrl("/metrics?tab=explorer");
-    fireEvent.click(screen.getByRole("button", { name: /Mensual/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mensual/ }));
     expect(screen.getByTestId("url")).toHaveTextContent("tab=explorer");
     expect(screen.getByTestId("url")).toHaveTextContent("vista=mensual");
   });
 
-  it("cambiar de categoría escribe ?categoria= y el activo lleva aria-current", () => {
+  it("cambiar de categoría escribe ?categoria= y el activo queda seleccionado", () => {
     renderWithUrl("/metrics?tab=explorer");
-    const tab = screen.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false" && b.className.includes("shrink-0"))!;
-    fireEvent.click(tab);
+    const tab = screen.getAllByRole("tab").find((b) => b.getAttribute("aria-selected") === "false" && b.className.includes("shrink-0"))!;
+    fireEvent.mouseDown(tab);
     expect(screen.getByTestId("url")).toHaveTextContent("categoria=metricas");
-    expect(tab).toHaveAttribute("aria-current", "true");
+    expect(tab).toHaveAttribute("aria-selected", "true");
   });
 
   it("un mes válido del enlace se usa como período de la carga", () => {
