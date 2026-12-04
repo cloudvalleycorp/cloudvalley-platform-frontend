@@ -3,11 +3,13 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LegalGate } from "@/components/legal/LegalGate";
+import { SESSION_RETRY } from "@/lib/sessionFetch";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 let reply: () => Response;
 
 beforeEach(() => {
+  SESSION_RETRY.delaysMs = [0, 0]; // los reintentos se prueban en sessionFetch.test.ts; aquí solo importa la pantalla final
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => reply());
 });
 
@@ -32,6 +34,14 @@ describe("no poder comprobar la sesión no es no tenerla (sin bucle de ingreso)"
     expect(await screen.findByRole("heading", { name: "No pudimos comprobar tu sesión" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
     expect(screen.queryByText("rutas de la app")).toBeNull();
+  });
+
+  it("un 503 pasajero se recupera solo: no aparece el aviso", async () => {
+    let calls = 0;
+    reply = () => (++calls === 1 ? json({}, 503) : json({ error: "No autenticado" }, 401));
+    renderApp();
+    expect(await screen.findByText("rutas de la app")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No pudimos comprobar tu sesión" })).toBeNull();
   });
 
   it("con 401 es sin sesión: se montan las rutas, que llevan a ingresar", async () => {

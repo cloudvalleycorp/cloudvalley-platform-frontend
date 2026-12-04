@@ -41,4 +41,5 @@ El alcance escrito no los incluye, pero son defectos o riesgos de lo que ya exis
 | ID | Sección | Qué es |
 |---|---|---|
 | BL-13 | Acceso | La baja hecha por el admin no sube session_version: si reactiva antes de que venza la cookie, esa sesión puede revivir |
+| BL-14 | Acceso y secciones de la startup | Cuenta sin organización: en lugar de una pantalla casi vacía, mostrar cada sección (Dashboard, Roadmap, Métricas, Data Room, Reportes) con datos de ejemplo claramente rotulados, para que se entienda qué hará la plataforma antes de unirse o crear la startup. Condiciones: rótulo visible "Ejemplo" en cada pantalla, sin acciones que escriban ni se confundan con datos reales, datos sintéticos fijos del producto y no de ninguna organización, y que la pantalla "Aún no tienes una startup" siga indicando cómo unirse o crear. Requiere decisión de producto: la regla del proyecto prohíbe sustituir en silencio datos reales por inventados | Función nueva; propuesta del dueño 2026-12-01 |
 

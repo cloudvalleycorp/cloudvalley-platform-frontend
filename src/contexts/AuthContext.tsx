@@ -7,6 +7,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { resetReadOnly } from "@/lib/readOnly";
 import { portfolioFromSession } from "@/lib/portfolio";
+import { fetchSession } from "@/lib/sessionFetch";
 
 export const GET_SESSION_URL = `${API_BASE_URL}/get-session`;
 export const REFRESH_SESSION_URL = `${API_BASE_URL}/refresh-session`;
@@ -127,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const legalRef = useRef<SessionLegal | null | undefined>(undefined);
   legalRef.current = legal;
 
-  const applySessionData = (data: SessionData) => {
+  const applySessionData = (data: SessionData, partial = false) => {
     setDeletedPending(
       data.status === "deleted_pending"
         ? { deletedAt: data.deleted_at ?? null, purgeAfter: data.purge_after ?? null, connectionsStayDisconnected: data.connections_will_stay_disconnected === true, membershipRevoked: data.membership_revoked === true }
@@ -144,18 +145,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setFundId(data.fund_id ?? null);
     setFundName(data.fund_name ?? null);
     setIsOwner(!!data.is_owner);
-    // La lista viva manda: ids y nombres salen de ella, así ninguna pantalla lee una copia vieja del token.
-    const portfolio = portfolioFromSession(data);
-    setPortfolioIds(portfolio.ids);
-    setPortfolioNames(portfolio.names);
-    setPortfolioCompanies(portfolio.companies);
-    setAvatarUrl(data.avatar_url ?? null);
-    setRoleTitle(data.role_title ?? null);
-    setLinkedinUrl(data.linkedin_url ?? null);
-    // Solo dos valores válidos; cualquier otra cosa (campo ausente, tipo raro) es "no puede crear": falla cerrada.
-    const cc = data.onboarding?.can_create;
-    setCanCreate(cc === "startup" || cc === "fund" ? cc : null);
-    setFundLinksEnabled(typeof data.fund_links_enabled === "boolean" ? data.fund_links_enabled : data.fund_links_enabled === null ? null : undefined);
+    // `partial` = la respuesta de refresh-session, que trae solo identidad y organización. Lo que NO trae no se borra (ADR-0044): antes,
+    // renovar la sesión quitaba el permiso de crear la organización, el portfolio del fondo y la foto hasta recargar la página.
+    if (!partial) {
+      // La lista viva manda: ids y nombres salen de ella, así ninguna pantalla lee una copia vieja del token.
+      const portfolio = portfolioFromSession(data);
+      setPortfolioIds(portfolio.ids);
+      setPortfolioNames(portfolio.names);
+      setPortfolioCompanies(portfolio.companies);
+      setAvatarUrl(data.avatar_url ?? null);
+      setRoleTitle(data.role_title ?? null);
+      setLinkedinUrl(data.linkedin_url ?? null);
+      // Solo dos valores válidos; cualquier otra cosa (campo ausente, tipo raro) es "no puede crear": falla cerrada.
+      const cc = data.onboarding?.can_create;
+      setCanCreate(cc === "startup" || cc === "fund" ? cc : null);
+      setFundLinksEnabled(typeof data.fund_links_enabled === "boolean" ? data.fund_links_enabled : data.fund_links_enabled === null ? null : undefined);
+    } else if (data.company_id || data.fund_id) {
+      setCanCreate(null); // ya tiene organización: no hay nada que crear
+    }
     setUser({ id: data.company_id ?? data.email, email: data.email });
     const nextLegal = parseSessionLegal(data.legal);
     if (nextLegal !== undefined) setLegal(nextLegal);
@@ -190,7 +197,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(GET_SESSION_URL, { credentials: "include" });
+        // Un corte breve de la API se reintenta solo antes de mostrar el aviso (ADR-0043).
+        const res = await fetchSession(GET_SESSION_URL);
         if (cancelled) return;
         if (res.status === 200) {
           const data = await res.json();
@@ -273,10 +281,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         credentials: "include",
       });
       if (res.status !== 200) return false;
-      const data = await res.json();
-      applySessionData(data);
-      // Crear una organización o recibir su titularidad puede dejar un documento pendiente, y refresh-session no trae `legal`.
-      if (legalRef.current && legalRef.current.mode !== "off") await reloadLegal();
+      const refreshed = await res.json();
+      // refresh-session renueva la cookie pero devuelve una vista corta. La vista completa (permiso de crear, portfolio vivo, foto, `legal`)
+      // sale de get-session. Si esa lectura falla, se aplica la corta sin borrar lo que ya se sabía (ADR-0044).
+      const full = await fetchSession(GET_SESSION_URL).catch(() => null);
+      const view = full?.status === 200 ? await full.json().catch(() => null) : null;
+      if (view) applySessionData(view);
+      else applySessionData(refreshed, true);
       return true;
     } catch {
       return false;

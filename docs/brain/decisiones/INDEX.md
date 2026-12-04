@@ -47,3 +47,5 @@ Los IDs D1 a D131 (negocio, backend, roles) viven en `docs/decisiones/registro-d
 | [ADR-0040](ADR-0040-unirme-antes-que-crear.md) | Unirme va antes que crear | 2026-11-30 | vigente |
 | [ADR-0041](ADR-0041-guardian-unico-de-startup.md) | Un solo guardián para las secciones de la startup sin organización | 2026-12-01 | vigente |
 | [ADR-0042](ADR-0042-portfolio-del-fondo-desde-conexiones-vivas.md) | El portfolio del fondo sale de las conexiones vivas | 2026-12-01 | vigente |
+| [ADR-0043](ADR-0043-reintento-al-leer-la-sesion.md) | Un corte breve al leer la sesión se reintenta solo | 2026-12-04 | vigente |
+| [ADR-0044](ADR-0044-renovar-la-sesion-lee-la-vista-completa.md) | Renovar la sesión no borra lo que ya se sabía | 2026-12-04 | vigente |
