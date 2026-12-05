@@ -16,7 +16,6 @@ import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCanPublish } from "@/hooks/useCanPublish";
 import { useReadOnly } from "@/hooks/useReadOnly";
-import { useMemberPermissions } from "@/hooks/useMemberPermissions";
 import { ActionLink, Badge, Button, Card, CardMessage, IconButton, Switch, TextField } from "@/components/ds";
 import {
   Select,
@@ -150,9 +149,12 @@ export default function ReportEditor() {
   const { canPublish, resolved: publishResolved } = useCanPublish();
   // Solo para decidir qué botón ofrecer en los vacíos; la autoridad es el servidor.
   const readOnly = useReadOnly();
-  const { permissions: memberPerms } = useMemberPermissions(company_id ?? null, role === "user" && !is_owner);
-  const canLoadValues = !readOnly.readOnly && (!!is_owner || memberPerms?.edit_values === true);
-  const whoLoads = readOnly.explanation ?? "Los carga el dueño de tu startup o un miembro con permiso para editar valores.";
+  // D57: toda persona de la startup (dueña o miembro) edita el borrador (nombre, secciones y período) y carga valores nuevos.
+  // Corregir un valor ya cargado exige `edit_values` (en el Explorador); publicar y compartir van por canPublish; Actividad y
+  // la lista de compartidos siguen siendo del dueño. El servidor es la autoridad (update-financial-report, submit-record).
+  const canEditDraft = role === "user" && !!company_id;
+  const canLoadValues = canEditDraft && !readOnly.readOnly;
+  const whoLoads = readOnly.explanation ?? "";
   const sendCardRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -163,10 +165,10 @@ export default function ReportEditor() {
   // Modo en la URL (useUrlState): recargar o compartir el enlace conserva el modo; Atrás vuelve al modo anterior.
   const [modoUrl, setModoUrl] = useUrlState<"editar" | "vista-previa">("modo", "editar", { allowed: ["editar", "vista-previa"] });
   const mode: "edit" | "preview" = modoUrl === "vista-previa" ? "preview" : "edit";
-  // Quien no es owner nunca ve el toggle Editar/Vista previa (gateado abajo),
+  // Quien no puede editar el borrador nunca ve el toggle Editar/Vista previa (gateado abajo),
   // así que sin esto "mode" se quedaba en "edit" para siempre y esa persona
   // jamás veía los valores reales de las métricas, solo sus nombres.
-  const effectiveMode = is_owner ? mode : "preview";
+  const effectiveMode = canEditDraft ? mode : "preview";
   const [loadingReport, setLoadingReport] = useState(true);
   // Solo un 404 es "no se encontró". Cualquier otro fallo del reporte es un error de carga con reintento
   // (status null = red) y los datos auxiliares que fallaron se avisan en vez de ignorarse.
@@ -385,11 +387,10 @@ export default function ReportEditor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reportId, company_id, recordsRange.from, recordsRange.to]);
 
-  // Solo el owner puede editar (todo lo demás queda gateado a is_owner más
-  // abajo) — nunca había ningún aviso de cambios sin guardar, se podía
-  // editar/compartir y cerrar la pestaña sin darse cuenta.
+  // Solo quien edita el borrador (dueño o miembro, D57) puede tener cambios sin guardar:
+  // sin este aviso se podía editar o compartir y cerrar la pestaña sin darse cuenta.
   useEffect(() => {
-    if (!is_owner) return;
+    if (!canEditDraft) return;
     const handler = (e: BeforeUnloadEvent) => {
       if (!hasUnsavedChanges(name, sections)) return;
       e.preventDefault();
@@ -397,7 +398,7 @@ export default function ReportEditor() {
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [is_owner, name, sections]);
+  }, [canEditDraft, name, sections]);
 
   // ---- Preview data (mismo cálculo que InvestorCompany.tsx) ----
   const allCalcDefs = useMemo(() => metrics.filter((m) => m.metric_type === "calculated"), [metrics]);
@@ -989,7 +990,7 @@ export default function ReportEditor() {
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {is_owner && (
+                {canEditDraft && (
                   <div role="group" aria-label="Modo del reporte" className="flex items-center gap-2">
                     <Button
                       variant={mode === "edit" ? "secondary" : "ghost"}
@@ -1014,12 +1015,12 @@ export default function ReportEditor() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {is_owner && effectiveMode === "edit" && (
+              {canEditDraft && effectiveMode === "edit" && (
                 <Button onClick={save} disabled={saving}>
                   {saving ? "Guardando…" : "Guardar borrador"}
                 </Button>
               )}
-              {is_owner && effectiveMode === "edit" && isDirty && !saving && (
+              {canEditDraft && effectiveMode === "edit" && isDirty && !saving && (
                 <span className="text-xs text-text-secondary">Cambios sin guardar</span>
               )}
               <Button onClick={handleExportPdf} disabled={exportingPdf} icon={<Download aria-hidden="true" />}>
@@ -1093,8 +1094,8 @@ export default function ReportEditor() {
                     bordered={false}
                     icon={FileText}
                     title="Este reporte todavía no tiene secciones."
-                    description={`Aquí verás el reporte como lo lee el fondo. Para eso necesita al menos una sección con métricas.${is_owner ? "" : " Las agrega quien administra tu startup."}`}
-                    action={is_owner ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
+                    description="Aquí verás el reporte como lo lee el fondo. Para eso necesita al menos una sección con métricas."
+                    action={canEditDraft ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
                   />
                 </Card>
               ) : (
@@ -1115,12 +1116,8 @@ export default function ReportEditor() {
                       period={period}
                       onInfo={setOpenInfo}
                       currencies={currencies}
-                      emptyDescription={
-                        is_owner
-                          ? "Aquí verás las métricas que sumes, con los números que lee el fondo."
-                          : "Aquí verás las métricas con los números que lee el fondo. Las suma quien administra tu startup."
-                      }
-                      emptyAction={is_owner ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
+                      emptyDescription="Aquí verás las métricas que sumes, con los números que lee el fondo."
+                      emptyAction={canEditDraft ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
                       missingMessageFor={missingValueNote}
                     />
                     {!valuesFailed && (
@@ -1137,7 +1134,7 @@ export default function ReportEditor() {
               )
             ) : (
               <>
-                {is_owner && (
+                {canEditDraft && (
                   <TextField id="report-name" label="Nombre del reporte" value={name} onChange={(e) => setName(e.target.value)} className="sm:w-1/2 lg:w-1/3" />
                 )}
 
@@ -1177,7 +1174,7 @@ export default function ReportEditor() {
                         icon={FileText}
                         title="Este reporte todavía no tiene secciones."
                         description="Aquí verás tus métricas ordenadas por sección, que es lo que lee el fondo."
-                        action={is_owner ? { label: "Agregar sección", onClick: addSection } : undefined}
+                        action={canEditDraft ? { label: "Agregar sección", onClick: addSection } : undefined}
                       />
                     </Card>
                   )}
@@ -1343,7 +1340,7 @@ export default function ReportEditor() {
                 </div>
 
                 {/* Sin secciones, "Agregar sección" ya está en el vacío de arriba. */}
-                {is_owner && sections.length > 0 && (
+                {canEditDraft && sections.length > 0 && (
                   <footer className="flex flex-wrap items-center gap-4 border-t border-border pt-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Button onClick={addSection} icon={<Plus aria-hidden="true" />}>

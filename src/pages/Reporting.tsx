@@ -17,7 +17,6 @@ import { Badge, Button, Card, CardMessage, CardRow, CardRows, IconButton, Search
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReadOnly } from "@/hooks/useReadOnly";
-import { useMemberPermissions } from "@/hooks/useMemberPermissions";
 import { FormDialog } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { handleMembershipError } from "@/lib/membership";
@@ -103,10 +102,12 @@ function reportMeta(r: ReportSummary, shareCount: number | null): string {
 export default function Reporting() {
   const { user, loading, role, company_id, email, is_owner } = useAuth();
   const readOnly = useReadOnly();
-  // Solo para decidir qué botón ofrecer en los vacíos; la autoridad es el servidor.
-  const { permissions: memberPerms } = useMemberPermissions(company_id ?? null, role === "user" && !is_owner);
-  const canLoadValues = !readOnly.readOnly && (!!is_owner || memberPerms?.edit_values === true);
-  const canCreate = !readOnly.readOnly && !!is_owner;
+  // Solo para decidir qué botón ofrecer; la autoridad es el servidor.
+  // D57: toda persona de la startup (dueña o miembro) carga valores nuevos y crea borradores. Corregir un valor ya cargado
+  // exige `edit_values` (eso vive en el Explorador), y publicar, compartir y eliminar siguen siendo del dueño.
+  const isStartupUser = role === "user" && !!company_id;
+  const canLoadValues = isStartupUser && !readOnly.readOnly;
+  const canCreate = isStartupUser && !readOnly.readOnly;
   const navigate = useNavigate();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
@@ -173,13 +174,13 @@ export default function Reporting() {
 
   // Deep link ?nuevo=1: abre el diálogo de creación. Se limpia el parámetro
   // para que una recarga no lo vuelva a abrir.
-  // Espera a que is_owner esté resuelto: antes de eso no se sabe si puede crear.
+  // Espera a que el rol esté resuelto: antes de eso no se sabe si puede crear.
   useEffect(() => {
-    if (searchParams.get("nuevo") !== "1" || !is_owner) return;
+    if (searchParams.get("nuevo") !== "1" || !isStartupUser) return;
     setCreateOpen(true);
     updateParams({ nuevo: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, is_owner]);
+  }, [searchParams, isStartupUser]);
   const [newName, setNewName] = useState("");
   const [newPeriod, setNewPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
   const [creating, setCreating] = useState(false);
@@ -286,7 +287,7 @@ export default function Reporting() {
           subtitle="Arma un reporte con las métricas que quieras y compártelo con un fondo puntual."
           action={
             // Sin reportes el vacío de abajo ya ofrece el botón: la cabecera no lo repite.
-            is_owner && !reportsError && reports.length > 0 && (
+            isStartupUser && !reportsError && reports.length > 0 && (
               <Button variant="primary" onClick={() => setCreateOpen(true)} {...readOnly.writeProps}>
                 Nuevo reporte
               </Button>
@@ -351,7 +352,7 @@ export default function Reporting() {
               description={`Aquí verás los reportes que muestran tus métricas a un fondo. Hace falta al menos un mes con datos. ${
                 canLoadValues
                   ? ""
-                  : (readOnly.explanation ?? "El dueño de tu startup, o un miembro con permiso para editar valores, carga las métricas.")
+                  : (readOnly.explanation ?? "")
               }`.trim()}
               action={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate("/metrics?tab=explorer") } : undefined}
             />
@@ -360,7 +361,7 @@ export default function Reporting() {
               icon={FileText}
               title="Todavía no hay reportes."
               description={`Aquí verás cada reporte con su período y estado. Sirven para mostrarle a un fondo las métricas que elijas. ${
-                canCreate ? "" : (readOnly.explanation ?? "Los crea el dueño de tu startup y aparecerán aquí.")
+                canCreate ? "" : (readOnly.explanation ?? "")
               }`.trim()}
               action={canCreate ? { label: "Crear reporte", onClick: () => setCreateOpen(true) } : undefined}
             />
@@ -402,7 +403,7 @@ export default function Reporting() {
                           navigate(`/reporting/${r.report_id}`);
                         }}
                       >
-                        {is_owner && !r.period ? "Fijar período" : is_owner ? "Editar" : "Ver"}
+                        {!r.period ? "Fijar período" : "Editar"}
                       </Button>
                       {is_owner && (
                         <IconButton

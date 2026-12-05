@@ -167,20 +167,21 @@ describe("ReportEditor: errores de carga", () => {
 });
 
 describe("ReportEditor: miembro que no es dueño", () => {
-  it("no pide los shares, no hay alerta y se abre en vista previa", async () => {
+  // D57 (B8-01): el miembro edita el borrador, así que abre en edición como el dueño y puede pasar a vista previa.
+  it("no pide los shares, no hay alerta y puede editar o ver la vista previa", async () => {
     auth.is_owner = false;
     const calls = mockFetch({ shares: () => json({ error: "No autorizado" }, 403 as number) });
-    renderPage();
+    renderPage("/reporting/r1?modo=vista-previa");
     expect((await screen.findAllByText("vista de sección")).length).toBe(2);
     expect(calls.some((c) => c.endsWith("/list-financial-report-shares"))).toBe(false);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Modo del reporte" })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Modo del reporte" })).toBeInTheDocument();
   });
 
   it("un 403 de list-connections no es una falla", async () => {
     auth.is_owner = false;
     mockFetch({ connections: () => json({}, 403) });
-    renderPage();
+    renderPage("/reporting/r1?modo=vista-previa");
     await screen.findAllByText("vista de sección");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

@@ -49,3 +49,4 @@ Los IDs D1 a D131 (negocio, backend, roles) viven en `docs/decisiones/registro-d
 | [ADR-0042](ADR-0042-portfolio-del-fondo-desde-conexiones-vivas.md) | El portfolio del fondo sale de las conexiones vivas | 2026-12-01 | vigente |
 | [ADR-0043](ADR-0043-reintento-al-leer-la-sesion.md) | Un corte breve al leer la sesión se reintenta solo | 2026-12-04 | vigente |
 | [ADR-0044](ADR-0044-renovar-la-sesion-lee-la-vista-completa.md) | Renovar la sesión no borra lo que ya se sabía | 2026-12-04 | vigente |
+| [ADR-0046](ADR-0046-miembro-gestiona-sus-borradores.md) | El miembro de la startup gestiona los borradores de Reporte que creó | 2026-12-05 | vigente, interpretación provisional (PA-21, PA-22) |
