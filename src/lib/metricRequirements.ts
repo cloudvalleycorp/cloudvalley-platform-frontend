@@ -6,6 +6,7 @@
 // ve el valor resultante, nunca el query. Ver diseño completo en el
 // artifact "Requisitos de Métricas" publicado esta sesión.
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { formatMetricUnit, formatNumber } from "@/lib/formatAmount";
 
 // ---- Lado fondo — CRUD de requisitos ----
 export const LIST_METRIC_REQUIREMENTS_URL = `${API_BASE_URL}/list-metric-requirements`;
@@ -232,10 +233,13 @@ export function formatRequirementValue(
   requirement: Pick<MetricRequirement, "value_type" | "unit">
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "Sin dato";
-  if (requirement.value_type === "money") return `$${value.toLocaleString()}`;
-  if (requirement.value_type === "percentage") return `${value.toFixed(1)}%`;
-  if (requirement.value_type === "count") return value.toLocaleString();
-  return requirement.unit ? `${value} ${requirement.unit}` : String(value);
+  // es-AR siempre (no el idioma del navegador). Un monto va sin "$": el requisito no trae la moneda y cada startup
+  // puede cargar en la suya; no se asume una (B8-02).
+  if (requirement.value_type === "money") return formatNumber(value, "es", 2);
+  if (requirement.value_type === "percentage") return formatMetricUnit(value, "%", "es");
+  if (requirement.value_type === "count") return formatNumber(value, "es", 2);
+  const n = formatNumber(value, "es");
+  return requirement.unit ? `${n} ${requirement.unit}` : n;
 }
 
 export const COMPLIANCE_STATUS_LABELS: Record<ComplianceStatus, string> = {

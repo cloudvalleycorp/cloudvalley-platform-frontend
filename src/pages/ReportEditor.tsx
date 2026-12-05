@@ -38,14 +38,14 @@ import { LIST_FINANCIAL_METRICS_URL, LIST_FINANCIAL_RECORDS_URL, type FinancialM
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
 import { buildEntriesFromRecords, periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
-import { currenciesFromRecordMeta, isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
+import { currenciesFromRecordMeta, valueCurrencyOf, type ValueCurrencies } from "@/lib/valueCurrency";
 import { evalFormula, FORMULA_SYNTAX } from "@/lib/formulaEngine";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useStartup } from "@/hooks/useStartup";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
-import { buildReportPdfHtml, type ReportPdfSection } from "@/lib/reportPdf";
+import { buildReportPdfHtml, formatPdfValue, type ReportPdfSection } from "@/lib/reportPdf";
 import { exportReportPdf, loadLogoDataUrl, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
 import {
   GET_FINANCIAL_REPORT_URL,
@@ -79,14 +79,12 @@ function formatSavedPeriod(period: string): string {
   return `${MONTH_LABELS[m - 1]} ${y}`;
 }
 
-// Valor de una tarjeta en formato es-AR, como en el mockup: "$84.000", "4,2%".
-// Sin abreviaturas (nada de "138.3k"): los números completos son el contrato.
-function formatCardValue(value: number, unit: string | null, withoutCurrency = false): string {
-  if ((unit === "USD" || unit === "$") && withoutCurrency) return `${Math.round(value).toLocaleString("es-AR")} (sin moneda)`;
-  if (unit === "USD" || unit === "$") return `$${Math.round(value).toLocaleString("es-AR")}`;
-  if (unit === "%") return `${value.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
-  const n = value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
-  return unit ? `${n} ${unit}` : n;
+// Valor de una tarjeta en formato es-AR, como el PDF: "USD 84.000", "4,2%".
+// Sin abreviaturas (nada de "138,3k"): los números completos son el contrato. La moneda sale del valor, nunca de
+// la unidad: código si se conoce, "(sin moneda)" si se cargó sin moneda y solo el número si no se sabe (B8-02).
+function formatCardValue(value: number, unit: string | null, currency?: string | null): string {
+  if (unit === "USD" || unit === "$") return formatPdfValue(Math.round(value), unit, currency);
+  return formatPdfValue(value, unit);
 }
 
 // Meses en minúscula para el texto del mockup ("frente a marzo", "Sin dato en abril").
@@ -536,6 +534,8 @@ export default function ReportEditor() {
             name: def.name,
             unit: def.unit ?? null,
             current: r.current,
+            currency: valueCurrencyOf(def, currencies, currentStr),
+            sparkCurrencies: historyStrs.map((p) => valueCurrencyOf(def, currencies, p)),
             change: r.change,
             spark: r.sparkData.map((p) => p.v),
             missingLabel: `Sin dato en ${MONTHS_LOWER_ES[period.month - 1]}. El fondo lo ve así hasta que se cargue.`,
@@ -1125,7 +1125,7 @@ export default function ReportEditor() {
                     />
                     {!valuesFailed && (
                       <UnitGroupCharts
-                        series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                        series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current, currency: b.currency, sparkCurrencies: b.sparkCurrencies }))}
                         months={chartMonthsFor(period)}
                         emptyHint={canLoadValues ? undefined : whoLoads}
                         emptyAction={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate(loadValueUrl()) } : undefined}
@@ -1265,7 +1265,7 @@ export default function ReportEditor() {
                             <div key={bi} className="relative min-w-0">
                               <Card className="h-full" titleAs="h3" title={<span className="block truncate pr-8">{label}</span>}>
                                 <span className="font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text">
-                                  {formatCardValue(view.current, def?.unit ?? null, !!def && isWithoutCurrency(def, currencies, viewCurrentStr))}
+                                  {formatCardValue(view.current, def?.unit ?? null, def ? valueCurrencyOf(def, currencies, viewCurrentStr) : undefined)}
                                 </span>
                                 {view.change != null && (
                                   <span className="text-base text-text-secondary">
@@ -1326,7 +1326,7 @@ export default function ReportEditor() {
                       )}
                       {!valuesFailed && (
                         <UnitGroupCharts
-                          series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                          series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current, currency: b.currency, sparkCurrencies: b.sparkCurrencies }))}
                           months={chartMonthsFor(period)}
                           emptyHint={canLoadValues ? "Cárgalos desde las tarjetas de arriba." : whoLoads}
                         />

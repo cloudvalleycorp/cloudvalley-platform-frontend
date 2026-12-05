@@ -31,11 +31,11 @@ describe("isWithoutCurrency (D-07)", () => {
 
 describe("formatos sin moneda (D-07)", () => {
   it("formatMetricValue no pone $ si el valor no tiene moneda", () => {
-    expect(formatMetricValue(15000, "USD", true)).toBe("15.0k (sin moneda)");
-    expect(formatMetricValue(15000, "USD")).toBe("$15.0k");
+    expect(formatMetricValue(15000, "USD", null)).toBe("15,0k (sin moneda)");
+    expect(formatMetricValue(15000, "USD")).toBe("15,0k");
   });
   it("formatMetricUnit no pone $ si el valor no tiene moneda", () => {
-    expect(formatMetricUnit(15000, "USD", "es", true, true)).toBe("15,0k (sin moneda)");
-    expect(formatMetricUnit(15000, "USD", "es", true)).toBe("$15,0k");
+    expect(formatMetricUnit(15000, "USD", "es", true, null)).toBe("15,0k (sin moneda)");
+    expect(formatMetricUnit(15000, "USD", "es", true)).toBe("15,0k");
   });
 });

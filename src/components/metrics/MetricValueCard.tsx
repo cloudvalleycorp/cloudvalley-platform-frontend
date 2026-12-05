@@ -26,8 +26,9 @@ type Props = {
   numberFormat?: NumberFormat | null;
   // true = el servidor dice que este período no tiene dato de origen: el valor es el último conocido, repetido.
   carried?: boolean;
-  // true = el valor de dinero se cargó sin moneda: se dice "(sin moneda)" en vez de afirmar "$".
-  withoutCurrency?: boolean;
+  // Moneda del valor de dinero: código ("USD 18,0k"), null = se cargó sin moneda ("(sin moneda)"), sin pasar = no
+  // se sabe y va solo el número. Nunca se afirma "$" ni USD por la unidad de la definición (B8-02).
+  currency?: string | null;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -44,7 +45,7 @@ export const MetricValueCard = memo(function MetricValueCard({
   sparkData,
   numberFormat = null,
   carried = false,
-  withoutCurrency = false,
+  currency,
 }: Props) {
   const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
   return (
@@ -83,7 +84,7 @@ export const MetricValueCard = memo(function MetricValueCard({
         ) : (
           <>
             <div className={carried && current != null ? "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text-secondary" : "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text"}>
-              {current == null ? <span className="font-sans text-md font-medium text-text-secondary">Sin dato</span> : formatMetricUnit(current, unit, numberFormat, true, withoutCurrency)}
+              {current == null ? <span className="font-sans text-md font-medium text-text-secondary">Sin dato</span> : formatMetricUnit(current, unit, numberFormat, true, currency)}
             </div>
             {carried && current != null && <p className="text-xs text-text-secondary mt-1">{CARRIED_LEGEND}</p>}
             {change != null && changeAbs === 0 && (

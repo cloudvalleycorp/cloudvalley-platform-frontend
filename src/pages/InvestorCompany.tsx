@@ -47,7 +47,7 @@ import { percentChange, formatMetricValue } from "@/lib/metrics";
 import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
 import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
 import { formatChangePercent, periodName, variationLabel } from "@/lib/variation";
-import { isWithoutCurrency } from "@/lib/valueCurrency";
+import { valueCurrencyOf } from "@/lib/valueCurrency";
 import { freshnessLabels } from "@/lib/shareFreshness";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
@@ -530,7 +530,7 @@ function InvestorCompanyContent() {
                   metrics={allMetrics}
                   currentPeriod={period}
                   resolveValue={resolveValue}
-                  withoutCurrency={(m, month, year) => isWithoutCurrency(m, metrics.currencies, toPeriodString(month, year))}
+                  currencyOf={(m, month, year) => valueCurrencyOf(m, metrics.currencies, toPeriodString(month, year))}
                   onOpen={setOpenInfo}
                   updatedAt={metrics.updatedAt}
                   shareMode={metrics.shareMode}
@@ -909,7 +909,7 @@ function MetricsGrid({
   metrics,
   currentPeriod,
   resolveValue,
-  withoutCurrency,
+  currencyOf,
   onOpen,
   updatedAt,
   shareMode,
@@ -921,7 +921,8 @@ function MetricsGrid({
   metrics: MetricDef[];
   currentPeriod: { month: number; year: number };
   resolveValue: (m: MetricDef, month: number, year: number) => number | null;
-  withoutCurrency: (m: MetricDef, month: number, year: number) => boolean;
+  // Moneda del valor: código, null = cargado sin moneda, undefined = no se sabe (solo el número).
+  currencyOf: (m: MetricDef, month: number, year: number) => string | null | undefined;
   onOpen: (m: MetricDef) => void;
   updatedAt: string | null;
   shareMode: ShareMode | null;
@@ -964,7 +965,7 @@ function MetricsGrid({
           <StatTile
             key={m.id}
             label={m.name}
-            value={current === null ? null : formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
+            value={current === null ? null : formatMetricValue(current, m.unit, currencyOf(m, currentPeriod.month, currentPeriod.year))}
             delta={delta}
             context={change === null && current !== null ? `Sin dato en ${periodName(prevKey, currentPeriod.year)} para comparar` : undefined}
             onOpen={() => onOpen(m)}

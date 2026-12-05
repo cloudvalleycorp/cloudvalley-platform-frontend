@@ -7,7 +7,7 @@ import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
-import { isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
+import { valueCurrencyOf, type ValueCurrencies } from "@/lib/valueCurrency";
 import { EmptyState } from "@/components/EmptyState";
 
 type Props = {
@@ -111,7 +111,7 @@ export function ReportSectionView({
               historyPeriodStrs={historyPeriodStrs}
               onInfo={onInfo}
               numberFormat={numberFormat}
-              withoutCurrency={isWithoutCurrency(def, currencies, currentPeriodStr)}
+              currency={valueCurrencyOf(def, currencies, currentPeriodStr)}
               missingNote={missingMessageFor?.(def)}
             />
           ))}
@@ -137,11 +137,11 @@ function MetricBlockCard({
   historyPeriodStrs,
   onInfo,
   numberFormat,
-  withoutCurrency = false,
+  currency,
   missingNote,
 }: {
   def: MetricDef;
-  withoutCurrency?: boolean;
+  currency?: string | null;
   missingNote?: ReactNode;
   currentInputs: InputsMap;
   prevInputs: InputsMap;
@@ -213,7 +213,7 @@ function MetricBlockCard({
       change={resolved.change}
       sparkData={resolved.sparkData}
       numberFormat={numberFormat}
-      withoutCurrency={withoutCurrency}
+      currency={currency}
     />
   );
 }

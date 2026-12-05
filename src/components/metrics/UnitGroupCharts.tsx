@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { groupByUnit, seriesColor } from "@/lib/reportChartGroups";
+import { groupByUnit, moneyGroupLabel, seriesColor } from "@/lib/reportChartGroups";
 import { formatMetricValue } from "@/lib/metrics";
 import { Button } from "@/components/ds";
 
@@ -15,6 +15,9 @@ export type ChartSeries = {
   spark: (number | null)[];
   // Valor del período del reporte. null = sin dato.
   current: number | null;
+  // Moneda del valor actual y de cada mes (solo montos): código, null = cargado sin moneda, undefined = no se sabe.
+  currency?: string | null;
+  sparkCurrencies?: (string | null | undefined)[];
 };
 
 type Props = {
@@ -36,6 +39,7 @@ function chartColor(index: number): string {
   return seriesColor(index);
 }
 
+// Tick del eje: es-AR y sin moneda. La moneda del grupo va una sola vez, en su rótulo (B8-02).
 function axisValue(value: number, unit: string | null): string {
   return formatMetricValue(Math.round(value), unit);
 }
@@ -70,7 +74,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
             <Button key={s.name} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(s.name)}>
               <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ background: pressed ? color : "transparent", border: `1px solid ${color}` }} />
               <span>{s.name}</span>
-              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricValue(s.current, s.unit)}</span>
+              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricValue(s.current, s.unit, s.currency)}</span>
             </Button>
           );
         })}
@@ -91,6 +95,8 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
 
       {groups.map((group) => {
         const unit = group.items[0]?.unit ?? null;
+        // Montos: el rótulo dice la moneda solo si todos los valores la comparten; nunca "USD" por la unidad.
+        const label = group.key === "USD" ? moneyGroupLabel(group.items) : group.key;
         const visible = group.items.filter((s) => !hidden.has(s.name) && s.spark.some((v) => v != null));
         const rows = months.map((m, idx) => {
           const row: Record<string, string | number | null> = { m };
@@ -98,8 +104,8 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
           return row;
         });
         return (
-          <section key={group.key} aria-label={`Gráfico en ${group.key}`}>
-            <p className="text-xs font-medium text-text-secondary">{group.key}</p>
+          <section key={group.key} aria-label={`Gráfico en ${label}`}>
+            <p className="text-xs font-medium text-text-secondary">{label}</p>
             {visible.length === 0 ? (
               // Aquí el grupo sí tiene datos: está vacío porque se apagaron sus KPIs (filtro, no falta de datos).
               <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">

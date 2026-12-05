@@ -84,7 +84,7 @@ function diffPctLabel(group: MetricDef[], values: Record<string, Record<string, 
   const max = Math.max(...nums);
   if (min === 0) return null;
   const pct = ((max - min) / Math.abs(min)) * 100;
-  return `${pct.toFixed(1)}% de diferencia`;
+  return `${formatMetricUnit(pct, "%", null)} de diferencia`;
 }
 
 function lastNPeriodSpec(months: number) {

@@ -190,11 +190,13 @@ export function AnnualGrid({
   const inputSuffix = (d: MetricDef): string | null => withoutDup(d.name, rowSuffix(d));
   const calcCell = (v: number, unit: string | null): string =>
     unit === "USD" ? formatNumber(v, numberFormat, 2) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
-  const calcSuffix = (unit: string | null, name = ""): string | null => withoutDup(name, unit === "USD" || unit === "meses" ? unit : null);
+  // Una calculada de dinero lleva el código solo si su definición declara moneda: la unidad "USD" no la dice (B8-02).
+  const calcSuffix = (def: MetricDef): string | null =>
+    withoutDup(def.name, def.unit === "USD" ? def.currency ?? null : def.unit === "meses" ? def.unit : null);
 
-  // Moneda de la fila: la declarada en la definición (currency, o una unidad que es un código de moneda).
-  const rowCurrency = (d: MetricDef | undefined): string | null =>
-    d?.currency ?? (d?.unit && /^[A-Z]{3}$/.test(d.unit) ? d.unit : null);
+  // Moneda de la fila: solo la declarada en la definición (currency). La unidad "USD" de las métricas de plantilla
+  // dice que es un monto, no la moneda: sin moneda base ni moneda en los valores, la fila dice "Sin moneda" (B8-02).
+  const rowCurrency = (d: MetricDef | undefined): string | null => d?.currency ?? null;
 
   const cellValue = (
     metricId: string,
@@ -491,7 +493,7 @@ export function AnnualGrid({
                         )}
                         <span className="text-base">
                           {def.name}
-                          {calcSuffix(def.unit, def.name) && <span className="text-xs text-text-secondary whitespace-nowrap">{"\u00a0"}{calcSuffix(def.unit, def.name)}</span>}
+                          {calcSuffix(def) && <span className="text-xs text-text-secondary whitespace-nowrap">{"\u00a0"}{calcSuffix(def)}</span>}
                         </span>
                         <button
                           onClick={() => onInfo(def)}

@@ -50,10 +50,9 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
   const [mode, setMode] = useState<Mode>("change");
   const s = SIZES[size];
 
+  // Un monto se rotula "valor": la unidad "USD" de la definición no dice en qué moneda está (B8-02).
   const absoluteLabel =
-    metric.unit === "USD"
-      ? "$"
-      : metric.unit === "%"
+    metric.unit === "%"
       ? "%"
       : metric.unit === "x"
       ? "x"
@@ -82,7 +81,7 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
 
   const validPoints = chartData.filter((d) => d.value !== null && d.value !== undefined).length;
   const formatValue = (v: number) =>
-    mode === "absolute" ? formatMetricValue(v, metric.unit) : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+    mode === "absolute" ? formatMetricValue(v, metric.unit) : `${v >= 0 ? "+" : ""}${formatMetricValue(v, "%")}`;
 
   return (
     <div>

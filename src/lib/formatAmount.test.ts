@@ -61,18 +61,19 @@ describe("toPlainNumber sin formato configurado", () => {
 
 describe("formatMetricUnit: valores de métricas con el formato de la startup", () => {
   it("compacto con coma decimal (es)", () => {
-    expect(formatMetricUnit(1_700_000, "USD", "es", true)).toBe("$1,7M");
-    expect(formatMetricUnit(155_000, "USD", "es", true)).toBe("$155,0k");
+    // B8-02: sin moneda conocida, solo el número (la unidad "USD" no dice la moneda).
+    expect(formatMetricUnit(1_700_000, "USD", "es", true)).toBe("1,7M");
+    expect(formatMetricUnit(155_000, "USD", "es", true, "USD")).toBe("USD 155,0k");
     expect(formatMetricUnit(72, "%", "es", true)).toBe("72,0%");
   });
   it("completo con miles (es) y moneda como parte del valor", () => {
-    expect(formatMetricUnit(12_500, "USD", "es")).toBe("USD 12.500");
-    expect(formatMetricUnit(155_000, "USD", "es")).toBe("USD 155.000");
+    expect(formatMetricUnit(12_500, "USD", "es", false, "USD")).toBe("USD 12.500");
+    expect(formatMetricUnit(155_000, "USD", "es")).toBe("155.000");
     expect(formatMetricUnit(72, "%", "es")).toBe("72,0%");
     expect(formatMetricUnit(1234, null, "es")).toBe("1.234");
   });
   it("formato en y sin formato configurado", () => {
-    expect(formatMetricUnit(1_700_000, "USD", "en", true)).toBe("$1.7M");
+    expect(formatMetricUnit(1_700_000, "USD", "en", true, "USD")).toBe("USD 1.7M");
     expect(formatMetricUnit(1234.5, null, null)).toBe("1.234,5");
   });
   it("otras unidades", () => {

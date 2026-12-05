@@ -98,20 +98,28 @@ function abbreviate(value: number, numberFormat: NumberFormat | null): string {
   return formatNumber(value, numberFormat, 0);
 }
 
+/** Unidad de dinero de una definición. "USD" es la unidad que traen las métricas de plantilla: dice que es un monto,
+ * no en qué moneda está. La moneda la dice cada valor (o la definición en `currency`). */
+export const isMoneyUnit = (unit: string | null): boolean => unit === "USD" || unit === "$";
+
 /**
  * Valor de una métrica según su unidad ("USD", "%", "x", "meses" o ninguna) con el formato de la
- * startup. `compact` abrevia miles y millones para tarjetas ("$1,7M"); sin `compact` es el valor
- * completo para tablas ("USD 12.500"). Los faltantes no pasan por acá: se dicen "Sin dato".
+ * startup. `compact` abrevia miles y millones para tarjetas y gráficos ("1,7M"); sin `compact` es el valor
+ * completo para tablas ("18.000"). Los faltantes no pasan por acá: se dicen "Sin dato".
+ *
+ * `currency` solo se usa en montos y nunca se deduce de la unidad: un código ("USD", "ARS") se antepone
+ * ("USD 1,7M"); null es un valor cargado sin moneda ("1,7M (sin moneda)"); undefined es que no se sabe, y
+ * entonces va solo el número, sin "$" ni código (B8-02).
  */
-export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false, withoutCurrency = false): string {
-  if (unit === "USD" && withoutCurrency) {
-    // El valor se cargó sin moneda: no se afirma "$" ni USD.
-    const n = compact && Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatMoneyNumber(value, numberFormat);
-    return `${n} (sin moneda)`;
-  }
-  if (unit === "USD") {
-    if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
-    return `USD ${new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`;
+export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false, currency?: string | null): string {
+  if (isMoneyUnit(unit)) {
+    const n = compact
+      ? Math.abs(value) >= 1_000
+        ? abbreviate(value, numberFormat)
+        : formatNumber(value, numberFormat, 0)
+      : new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value);
+    if (currency === null) return `${n} (sin moneda)`;
+    return currency ? `${currency} ${n}` : n;
   }
   if (unit === "%") return `${fixed(value, numberFormat, 1)}%`;
   if (unit === "x") return `${fixed(value, numberFormat, 2)}x`;

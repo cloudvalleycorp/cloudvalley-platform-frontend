@@ -103,7 +103,28 @@ describe("AnnualGrid: un solo formato y valores arrastrados", () => {
     const cacRow = screen.getByText("CAC").closest("tr") as HTMLElement;
     const mrrRow = screen.getByText("MRR").closest("tr") as HTMLElement;
     expect(within(cacRow).getByText("USD")).toBeInTheDocument();
-    expect(within(mrrRow).getByText("USD")).toBeInTheDocument();
+    // MRR es calculada con unidad "USD" de plantilla y sin moneda declarada: no se rotula USD (B8-02).
+    expect(within(mrrRow).queryByText("USD")).toBeNull();
+  });
+
+  it("B8-02: una métrica de plantilla con unidad USD, sin moneda declarada ni en sus valores, no se rotula USD", () => {
+    const revenuePlantilla = def({ id: "m_rp", name: "Revenue", input_key: "revenue_p", unit: "USD" });
+    renderGrid(false, { inputs: [revenuePlantilla], entries: { m_rp: { "2026-1": 18000 } } });
+    const row = screen.getByText("Revenue").closest("tr") as HTMLElement;
+    expect(within(row).queryByText("USD")).toBeNull();
+    expect(within(row).getByText("Sin moneda")).toBeInTheDocument();
+  });
+
+  it("B8-02: una calculada de dinero con moneda declarada lleva su código una vez en la fila", () => {
+    const mrrUsd = { ...mrr, currency: "USD" };
+    render(
+      <MemoryRouter>
+        <AnnualGrid year={2026} onYearChange={() => {}} inputDefs={[revenue]} calcDefs={[mrrUsd]} allInputDefs={[revenue]} allCalcDefs={[mrrUsd]}
+          entries={{ m_rev: { "2026-1": 155000 } }} onSaveBatch={async () => []} privacy={{}} onInfo={() => {}} companyId="c1" numberFormat="es" />
+      </MemoryRouter>
+    );
+    const row = screen.getByText("MRR").closest("tr") as HTMLElement;
+    expect(within(row).getByText("USD")).toBeInTheDocument();
   });
 
   it("un valor calculado de un mes en que falta un dato necesario se marca como arrastrado, con texto para lector de pantalla", () => {

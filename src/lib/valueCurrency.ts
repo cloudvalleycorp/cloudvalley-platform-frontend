@@ -25,3 +25,17 @@ export function isWithoutCurrency(def: MetricDef, currencies: ValueCurrencies, p
   const byKey = currencies[period];
   return !!byKey && def.input_key in byKey && byKey[def.input_key] === null;
 }
+
+/**
+ * Moneda de un valor de dinero en un período: el código con que se cargó, null si se cargó sin moneda, o la declarada
+ * en la definición (`currency`) si no hay información del valor. undefined = no se sabe: no se afirma ninguna. La
+ * unidad "USD" de las métricas de plantilla no cuenta como moneda (B8-02). Una métrica que no es un monto no tiene moneda.
+ */
+export function valueCurrencyOf(def: MetricDef, currencies: ValueCurrencies, period: string): string | null | undefined {
+  if (!isMoneyDef(def)) return undefined;
+  if (def.metric_type === "input" && def.input_key) {
+    const byKey = currencies[period];
+    if (byKey && def.input_key in byKey) return byKey[def.input_key];
+  }
+  return def.currency ?? undefined;
+}

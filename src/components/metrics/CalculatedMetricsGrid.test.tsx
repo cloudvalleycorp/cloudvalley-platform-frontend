@@ -81,7 +81,8 @@ describe("CalculatedMetricsGrid: qué te falta cargar", () => {
   it("con todos sus datos no muestra el aviso", () => {
     renderGrid({ cac: 100, clientes_nuevos: 3 });
     expect(screen.queryByText(/Te falta cargar/)).not.toBeInTheDocument();
-    expect(screen.getByText("$300")).toBeInTheDocument();
+    // B8-02: una calculada sin moneda declarada muestra solo el número, sin "$".
+    expect(screen.getByText("300")).toBeInTheDocument();
   });
 
   it("la tarjeta no muestra identificadores internos", () => {
@@ -119,7 +120,7 @@ describe("CalculatedMetricsGrid: valor repetido por falta de dato del mes (has_s
     evalState.hasSourceData = { mrr: { "2026-09": true, "2026-10": false } };
     renderMrr();
     expect(screen.getByText(LEGEND)).toBeInTheDocument();
-    expect(screen.getByText("$500")).toBeInTheDocument();
+    expect(screen.getByText("500")).toBeInTheDocument();
   });
 
   it("true, null o sin el campo: no marca nada", () => {

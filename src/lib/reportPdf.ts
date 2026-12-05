@@ -1,4 +1,5 @@
 import { WORDMARK_PNG_DATA_URL } from "@/lib/brandWordmarkPng";
+import { formatNumber } from "@/lib/formatAmount";
 // Builder del PDF de un reporte, formato horizontal 16:9 aprobado en el mockup
 // reporting-founder (PDF 16:9): portada + una slide por sección, con sus KPIs.
 // Si una sección no entra en seis tarjetas, sigue en slides de continuación.
@@ -12,6 +13,10 @@ export type ReportPdfBlock = {
   name: string;
   unit: string | null;
   current: number | null;
+  // Moneda del valor actual: código, null = cargado sin moneda, ausente = no se sabe (sin símbolo).
+  currency?: string | null;
+  // Moneda de cada mes de `spark`, mismo orden. Solo para montos.
+  sparkCurrencies?: (string | null | undefined)[];
   // Variación porcentual frente al período anterior, null si no hay base.
   change: number | null;
   // Serie de 6 períodos, del más viejo al actual. null = sin dato ese mes.
@@ -61,15 +66,20 @@ export function escapeHtml(value: string | null | undefined): string {
     .replace(/'/g, "&#39;");
 }
 
+// Mismo formateador que la pantalla (es-AR: coma decimal, punto de miles también en cuatro cifras).
 export function formatPdfNumber(value: number): string {
-  return value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  return formatNumber(value, "es", 2);
 }
 
-// Valor con su unidad como en la pantalla: "$84.000", "4,2%", "11,4 meses".
-export function formatPdfValue(value: number, unit: string | null): string {
+// Valor con su unidad, en es-AR: "USD 84.000", "84.000 (sin moneda)", "4,2%", "11,4 meses". Un monto lleva el
+// código de su moneda solo si se conoce; la unidad "USD" o "$" de la definición no lo dice (B8-02).
+export function formatPdfValue(value: number, unit: string | null, currency?: string | null): string {
   const n = formatPdfNumber(value);
   if (unit === "%") return `${n}%`;
-  if (unit === "$" || unit === "USD") return `$${n}`;
+  if (unit === "$" || unit === "USD") {
+    if (currency === null) return `${n} (sin moneda)`;
+    return currency ? `${currency} ${n}` : n;
+  }
   return unit ? `${n} ${unit}` : n;
 }
 
@@ -125,7 +135,7 @@ function cardHtml(block: ReportPdfBlock, prevLabel: string): string {
   const delta = deltaText(block.change, prevLabel);
   return `<article class="card">
   <p class="name">${escapeHtml(block.name)}</p>
-  <p class="value">${escapeHtml(formatPdfValue(block.current, block.unit))}</p>
+  <p class="value">${escapeHtml(formatPdfValue(block.current, block.unit, block.currency))}</p>
   ${delta ? `<p class="delta">${escapeHtml(delta)}</p>` : ""}
 </article>`;
 }

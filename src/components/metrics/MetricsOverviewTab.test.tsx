@@ -142,7 +142,8 @@ describe("Overview: qué te falta cargar", () => {
     evaluated.values = { tmt: { [period]: 1_700_000 } };
     renderOverview({ entries: { m_cac: { [pk]: 1 }, m_nuevos: { [pk]: 1 } } });
     expect(screen.queryByText(/Te falta cargar/)).not.toBeInTheDocument();
-    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    // B8-02: sin moneda conocida, solo el número (nunca "$" por la unidad "USD").
+    expect(screen.getByText("1,7M")).toBeInTheDocument();
   });
 });
 

@@ -36,7 +36,7 @@ describe("MetricValueCard: variación", () => {
 
   it("el valor sale con formato es-AR", () => {
     card(null);
-    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    expect(screen.getByText("1,7M")).toBeInTheDocument();
   });
 });
 
@@ -66,7 +66,7 @@ describe("MetricValueCard: valor repetido", () => {
   it("con carried muestra la leyenda y el valor sigue visible", () => {
     render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_700_000} missing={[]} change={null} sparkData={[]} numberFormat="es" carried />);
     expect(screen.getByText("Sin dato este mes: se muestra el último valor")).toBeInTheDocument();
-    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    expect(screen.getByText("1,7M")).toBeInTheDocument();
   });
 
   it("sin carried no escribe la leyenda", () => {
@@ -83,12 +83,17 @@ describe("MetricValueCard: valor repetido", () => {
 describe("MetricValueCard: valor de dinero sin moneda (D-07)", () => {
   const base = { name: "Revenue", unit: "USD", onInfo: () => {}, current: 15000, missing: [], change: null, sparkData: [], numberFormat: "es" as const };
   it("no afirma $ si el valor se cargó sin moneda", () => {
-    render(<MetricValueCard {...base} withoutCurrency />);
+    render(<MetricValueCard {...base} currency={null} />);
     expect(screen.getByText("15,0k (sin moneda)")).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
-  it("con moneda conocida o desconocida sigue como siempre", () => {
+  it("con moneda conocida lleva su código (B8-02)", () => {
+    render(<MetricValueCard {...base} currency="USD" />);
+    expect(screen.getByText("USD 15,0k")).toBeInTheDocument();
+  });
+  it("con moneda desconocida no afirma $ ni USD (B8-02)", () => {
     render(<MetricValueCard {...base} />);
-    expect(screen.getByText("$15,0k")).toBeInTheDocument();
+    expect(screen.getByText("15,0k")).toBeInTheDocument();
+    expect(screen.queryByText(/\$|USD/)).toBeNull();
   });
 });
