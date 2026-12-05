@@ -102,7 +102,7 @@ describe("Crear mi startup: salida con Basic tras 409 plan_grant_unavailable", (
     queue = [json({ code: "plan_grant_unavailable" }, 409), json({ code: "plan_grant_unavailable" }, 409)];
     await submit();
     await screen.findByRole("button", { name: "Crear con Basic" });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
     fireEvent.click(await screen.findByRole("button", { name: "Crear mi startup" }));
     fireEvent.change(screen.getByLabelText("Nombre de la startup"), { target: { value: "Acme" } });
     fireEvent.click(screen.getByRole("button", { name: "Revisar y confirmar" }));

@@ -76,4 +76,15 @@ describe("Settings", () => {
     openTab("Mi startup");
     expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
   });
+  it("B8-08: el admin no lee 'tu startup' ni un enlace a Conexiones", () => {
+    auth.role = "admin"; auth.company_id = null; auth.fund_id = null; auth.is_owner = false;
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+    expect(document.body.textContent).toMatch(/Tu cuenta personal\./);
+    expect(document.body.textContent).not.toMatch(/tu startup|tu organización/);
+    expect(screen.queryByRole("link", { name: "Conexiones" })).not.toBeInTheDocument();
+  });
 });

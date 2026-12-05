@@ -102,8 +102,8 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
 
       {isOwner ? (
         <SelectField label="Privacidad" value={isPublic ? "public" : "private"} onChange={(e) => setIsPublic(e.target.value === "public")}>
-          <option value="public">Visible para inversores conectados</option>
-          <option value="private">Privado · solo tú</option>
+          <option value="public">Visible para los fondos conectados</option>
+          <option value="private">Privado · solo tu startup</option>
         </SelectField>
       ) : (
         <p className={styles.help}>El documento queda privado. Lo que ve el fondo lo define quien administra tu startup.</p>

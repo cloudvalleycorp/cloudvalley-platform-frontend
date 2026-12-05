@@ -25,7 +25,9 @@ const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Miembros/Integraciones/Privacidad, sin pantalla "Mi cuenta" aparte).
 // Antes vivía sola en /account; esa ruta ahora redirige acá.
 export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = {}) {
-  const { user, email, user_id, role, full_name, avatar_url, role_title, linkedin_url, refreshSession } = useAuth();
+  const { user, email, user_id, role, company_id, fund_id, full_name, avatar_url, role_title, linkedin_url, refreshSession } = useAuth();
+  // Misma condición que Settings: sin startup ni fondo no hay lista de miembros que mencionar.
+  const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
 
   const [fullName, setFullName] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
@@ -167,13 +169,14 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
             size={64}
             uploading={uploadingAvatar}
             onSelect={handleAvatarSelect}
-            hint={`Se ve en el header${role === "investor" ? " y en la lista de miembros de tu fondo" : " y en la lista de miembros de tu startup"}. PNG, JPG o WEBP, hasta 5MB.`}
+            hint={`Se ve en el header${!hasOrganization ? "" : role === "investor" ? " y en la lista de miembros de tu fondo" : " y en la lista de miembros de tu startup"}. PNG, JPG o WEBP, hasta 5MB.`}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-xs">Nombre completo</Label>
+              <Label htmlFor="profile-full-name" className="text-xs">Nombre completo</Label>
               <Input
+                id="profile-full-name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="h-btn-md"
@@ -181,8 +184,9 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-xs">Rol</Label>
+              <Label htmlFor="profile-role-title" className="text-xs">Rol</Label>
               <Input
+                id="profile-role-title"
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
                 className="h-btn-md"
@@ -192,8 +196,9 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs">LinkedIn</Label>
+            <Label htmlFor="profile-linkedin" className="text-xs">LinkedIn</Label>
             <Input
+              id="profile-linkedin"
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
               className="h-btn-md"

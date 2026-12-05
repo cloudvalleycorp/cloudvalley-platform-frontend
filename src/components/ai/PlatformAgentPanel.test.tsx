@@ -283,3 +283,39 @@ describe("Asistente: historial", () => {
     expect(await screen.findByText("Charla vieja")).toBeInTheDocument();
   });
 });
+
+describe("Asistente: ejemplos de cada superficie en tú (D104)", () => {
+  const SURFACES = [
+    "metrics", "metric_property_panel", "report_editor", "investor_company", "reporting_list",
+    "investor_portfolio", "investor_overview", "investor_reporting", "investor_data_room", "investor_tasks",
+    "founder_dashboard", "founder_roadmap", "founder_data_room", "admin_dashboard",
+  ] as const;
+  // Imperativos y formas de voseo que aparecían en los ejemplos ("prepará", "compará", "resumime").
+  // Límites con \p{L}: \b no corta bien en palabras que terminan en tilde ("prepará").
+  const VOSEO = /(?<!\p{L})(prepará|compará|resumime|armame|decime|mostrame|agregá|cargá|podés|tenés|querés|sos|vos)(?!\p{L})/iu;
+
+  for (const surface of SURFACES) {
+    for (const companyIds of [undefined, ["c1", "c2"]]) {
+      it(`${surface}${companyIds ? " con startups elegidas" : ""}: el ejemplo no tiene voseo`, async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => json(200, {})));
+        render(
+          <MemoryRouter>
+            <PlatformAgentPanel open onOpenChange={() => {}} companyId="c1" companyIds={companyIds} surface={surface} uiContext={UI} />
+          </MemoryRouter>
+        );
+        const example = await screen.findByText(/^Ej:/);
+        expect(example.textContent).not.toMatch(VOSEO);
+      });
+    }
+  }
+
+  it("el ejemplo de métricas habla de Update, no de 'board update'", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, {})));
+    render(
+      <MemoryRouter>
+        <PlatformAgentPanel open onOpenChange={() => {}} companyId="c1" surface="metrics" uiContext={UI} />
+      </MemoryRouter>
+    );
+    expect((await screen.findByText(/^Ej:/)).textContent).toMatch(/prepara mi próximo Update para el board/);
+  });
+});

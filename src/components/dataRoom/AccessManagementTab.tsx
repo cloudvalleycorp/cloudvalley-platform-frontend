@@ -73,7 +73,7 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder, onExplo
       <EmptyState
         icon={Unlink}
         title="Todavía no has compartido nada con ningún fondo en particular."
-        description="Aquí vas a ver qué comparte cada fondo y podrás quitar el acceso cuando quieras. Así controlas quién ve tus documentos. Comparte un documento o una carpeta desde Explorar."
+        description="Aquí vas a ver qué compartes con cada fondo y podrás quitar el acceso cuando quieras. Así controlas quién ve tus documentos. Comparte un documento o una carpeta desde Explorar."
         action={onExplore ? { label: "Abrir Explorar", onClick: onExplore } : undefined}
       />
     );

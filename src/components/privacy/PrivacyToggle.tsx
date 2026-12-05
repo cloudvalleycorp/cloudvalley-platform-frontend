@@ -14,8 +14,8 @@ type Props = {
 export function PrivacyToggle({
   isPublic,
   onChange,
-  publicLabel = "Visible para tu organización",
-  privateLabel = "Privado · solo tú",
+  publicLabel = "Visible para los fondos conectados",
+  privateLabel = "Privado · solo tu startup",
   size = 14,
   className,
 }: Props) {

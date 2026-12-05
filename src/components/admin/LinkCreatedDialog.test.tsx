@@ -12,6 +12,12 @@ describe("LinkCreatedDialog (UX-06)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("tiene un solo botón Cerrar (pie) y uno Cerrar diálogo (X), sin nombres repetidos", () => {
+    render(<LinkCreatedDialog url="https://platform.cloudvalley.vc/r#x" sent={null} onClose={() => {}} />);
+    expect(screen.getAllByRole("button", { name: "Cerrar" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Cerrar diálogo" })).toHaveLength(1);
+  });
+
   it("sin URL (envío por correo) Escape cierra", () => {
     const onClose = vi.fn();
     render(<LinkCreatedDialog url={null} sent onClose={onClose} />);

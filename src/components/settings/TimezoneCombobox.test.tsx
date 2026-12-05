@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { TimezoneCombobox, normalizeSearch, offsetLabel } from "./TimezoneCombobox";
+import { TimezoneCombobox, normalizeSearch, offsetLabel, timezoneLabel } from "./TimezoneCombobox";
 
 globalThis.ResizeObserver =
   globalThis.ResizeObserver ??
@@ -53,6 +53,7 @@ describe("TimezoneCombobox", () => {
     expect(offsetLabel("Marte/Olympus_Mons")).toBeNull();
     expect(offsetLabel("America/Bogota")).toBe("UTC-5");
     expect(offsetLabel("UTC")).toBe("UTC");
+    expect(offsetLabel("Etc/GMT")).toBe("UTC");
   });
 
   it("un huso inválido se muestra sin desplazamiento inventado", () => {
@@ -70,5 +71,11 @@ describe("TimezoneCombobox", () => {
     await screen.findByRole("option", { name: /Tokyo/ });
     await vi.waitFor(() => expect(scroll).toHaveBeenCalled());
     expect(scroll.mock.contexts.some((c) => (c as HTMLElement).textContent?.includes("Tokyo"))).toBe(true);
+  });
+
+  it("'UTC' no repite el desplazamiento: 'UTC', no 'UTC (UTC)'", () => {
+    expect(timezoneLabel("UTC")).toBe("UTC");
+    expect(timezoneLabel("Africa/Abidjan")).toBe("África/Abidjan (UTC)");
+    expect(timezoneLabel("America/Argentina/Buenos_Aires")).toBe("América/Argentina/Buenos Aires (UTC-3)");
   });
 });

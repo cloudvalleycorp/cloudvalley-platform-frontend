@@ -23,7 +23,9 @@ export function offsetLabel(zone: string): string | null {
       .formatToParts(new Date())
       .find((p) => p.type === "timeZoneName")?.value;
     if (!part) return null;
-    return part === "GMT" ? "UTC" : part.replace("GMT", "UTC");
+    // ICU 78 (Node 22 y navegadores recientes) escribe "GMT+0" para UTC; versiones anteriores, "GMT".
+    if (/^GMT([+-]0(:00)?)?$/.test(part)) return "UTC";
+    return part.replace("GMT", "UTC");
   } catch {
     return null;
   }
@@ -38,11 +40,13 @@ export function normalizeSearch(text: string): string {
 }
 
 // Nombre legible: "America/Argentina/Buenos_Aires" -> "América/Argentina/Buenos Aires (UTC-3)".
-function timezoneLabel(zone: string): string {
+// Si el nombre ya es el desplazamiento ("UTC"), no se repite: "UTC", no "UTC (UTC)".
+export function timezoneLabel(zone: string): string {
   const parts = zone.split("/").map((p) => p.replace(/_/g, " "));
   if (AREAS[parts[0]]) parts[0] = AREAS[parts[0]];
+  const name = parts.join("/");
   const offset = offsetLabel(zone);
-  return offset ? `${parts.join("/")} (${offset})` : parts.join("/");
+  return offset && offset !== name ? `${name} (${offset})` : name;
 }
 
 export function TimezoneCombobox({

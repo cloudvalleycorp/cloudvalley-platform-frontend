@@ -63,7 +63,9 @@ export function currencyName(code: string): string | null {
   try {
     const name = displayNames()?.of(code);
     if (!name || name === code) return null;
-    return name.charAt(0).toLocaleUpperCase("es-AR") + name.slice(1);
+    // ICU escribe rangos con raya ("Leones (1964—2022)"); el texto visible no lleva rayas ni guiones largos.
+    const clean = name.replace(/\s*[\u2014\u2013]\s*/g, "-");
+    return clean.charAt(0).toLocaleUpperCase("es-AR") + clean.slice(1);
   } catch {
     return null;
   }

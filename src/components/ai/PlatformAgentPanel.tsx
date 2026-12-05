@@ -300,7 +300,7 @@ function surfaceDescription(surface: PlatformAgentSurface): string {
     case "investor_tasks":
       return "Pregúntame sobre las tareas pendientes de tu portfolio.";
     case "founder_dashboard":
-      return "Preguntame cómo viene tu startup, qué cambió y qué deberías priorizar.";
+      return "Pregúntame cómo viene tu startup, qué cambió y qué deberías priorizar.";
     case "founder_roadmap":
       return "Pregúntame sobre tu roadmap de fundraising y qué tienes pendiente.";
     case "founder_data_room":
@@ -309,6 +309,8 @@ function surfaceDescription(surface: PlatformAgentSurface): string {
       return "Pregúntame sobre este reporte o pídeme que agregue una métrica.";
     case "admin_dashboard":
       return "Pregúntame sobre el estado agregado de la plataforma.";
+    case "investor_company":
+      return "Pregúntame cómo viene esta startup: sus métricas, sus Updates y sus documentos.";
     default:
       return "Cuéntame qué necesitas: puedo responder dudas, proponer una métrica o armarte un reporte.";
   }
@@ -319,14 +321,14 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
     case "metrics":
       return (
         <>
-          Ej: "¿por qué subió el burn este mes?", "prepará mi próximo board update" o "¿cuál es mi mayor riesgo
+          Ej: "¿por qué subió el burn este mes?", "prepara mi próximo Update para el board" o "¿cuál es mi mayor riesgo
           financiero ahora?".
         </>
       );
     case "investor_portfolio":
     case "investor_overview":
       return companyIds && companyIds.length > 0 ? (
-        <>Ej: "compará el Revenue de estas startups" o "¿cuál viene quemando más caja este trimestre?".</>
+        <>Ej: "compara el Revenue de estas startups" o "¿cuál viene quemando más caja este trimestre?".</>
       ) : (
         <>Ej: "¿cómo viene mi portfolio este trimestre?" o "¿qué startup necesita más atención ahora?".</>
       );
@@ -335,9 +337,9 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
     case "investor_data_room":
       return <>Ej: "¿qué documentos financieros subió Acme este mes?" o "¿a quién le falta el cap table?".</>;
     case "investor_tasks":
-      return <>Ej: "¿qué tengo vencido?" o "resumime mis tareas de esta semana".</>;
+      return <>Ej: "¿qué tengo vencido?" o "resúmeme mis tareas de esta semana".</>;
     case "founder_dashboard":
-      return <>Ej: "¿por qué bajó el runway este mes?", "¿qué debería priorizar esta semana?" o "compará esto contra el plan post-ronda".</>;
+      return <>Ej: "¿por qué bajó el runway este mes?", "¿qué debería priorizar esta semana?" o "compara esto contra el plan post-ronda".</>;
     case "founder_roadmap":
       return <>Ej: "¿qué me falta para estar listo para levantar?" o "¿qué tareas críticas tengo pendientes?".</>;
     case "founder_data_room":
@@ -346,6 +348,8 @@ function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
       return <>Ej: "agrega el ARR a este reporte" o "¿qué métricas me faltan para un board update completo?".</>;
     case "admin_dashboard":
       return <>Ej: "¿cuántas startups activas hay?" o "¿qué pasó esta semana en la plataforma?".</>;
+    case "investor_company":
+      return <>Ej: "¿cómo viene su runway?" o "¿qué cambió desde el último Update?".</>;
     default:
       return (
         <>

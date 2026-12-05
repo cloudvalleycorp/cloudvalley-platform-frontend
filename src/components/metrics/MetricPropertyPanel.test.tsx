@@ -67,3 +67,44 @@ describe("MetricPropertyPanel: opciones avanzadas", () => {
     expect(screen.getByText("Eliminar Revenue")).toBeInTheDocument();
   });
 });
+
+describe("MetricPropertyPanel: privacidad (B8)", () => {
+  const renderWith = (isOwner: boolean) =>
+    render(
+      <MetricPropertyPanel
+        metric={metric}
+        creating={false}
+        open
+        isOwner={isOwner}
+        companyId="c1"
+        allMetrics={[metric]}
+        categories={[{ id: "Finanzas", label: "Finanzas" }]}
+        inputKeySuggestions={[]}
+        defaultCategory="Finanzas"
+        privacy={{}}
+        onTogglePrivacy={vi.fn()}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onDeleted={vi.fn()}
+      />
+    );
+  const openConfig = () => {
+    fireEvent.click(screen.getByText("Opciones avanzadas"));
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+  };
+
+  it("la persona dueña lee 'fondos conectados', no 'inversores'", () => {
+    renderWith(true);
+    openConfig();
+    expect(screen.getByText("Visible para los fondos conectados")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/inversores conectados/);
+  });
+
+  it("un miembro lee quién puede cambiarlo, sin 'owner'", () => {
+    renderWith(false);
+    openConfig();
+    expect(screen.getByText("Visible para los fondos conectados")).toBeInTheDocument();
+    expect(screen.getByText("Solo la persona dueña de la startup puede cambiar esto.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\bowner\b|inversores conectados/);
+  });
+});

@@ -101,4 +101,10 @@ describe("suggestCurrency", () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("es-CL");
     expect(suggestCurrency()).toBe("CLP");
   });
+  it("B8-06: un nombre de ICU con raya ('Leones (1964—2022)') se muestra sin raya", () => {
+    resetCurrencyCache();
+    vi.spyOn(Intl.DisplayNames.prototype, "of").mockReturnValue("leones (1964—2022)");
+    expect(currencyName("SLL")).toBe("Leones (1964-2022)");
+    expect(currencyLabel("SLL")).not.toMatch(/[\u2014\u2013]/);
+  });
 });

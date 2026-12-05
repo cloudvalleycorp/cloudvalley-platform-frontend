@@ -432,12 +432,12 @@ export function MetricPropertyPanel({
                           onCheckedChange={(c) => onTogglePrivacy(metric.id, c === true)}
                           className="mt-1"
                         />
-                        <span>Visible para inversores conectados</span>
+                        <span>Visible para los fondos conectados</span>
                       </label>
                     ) : (
-                      <FormField label="Visible para inversores conectados">
+                      <FormField label="Visible para los fondos conectados">
                         <p className="text-base">{isPublic ? "Sí" : "No"}</p>
-                        <p className="text-xs text-text-secondary mt-1">Solo un owner puede cambiar esto.</p>
+                        <p className="text-xs text-text-secondary mt-1">Solo la persona dueña de la startup puede cambiar esto.</p>
                       </FormField>
                     )}
                   </AccordionContent>

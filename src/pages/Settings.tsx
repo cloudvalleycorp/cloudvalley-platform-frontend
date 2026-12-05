@@ -35,14 +35,19 @@ export default function Settings() {
           size="compact"
           title="Configuración"
           subtitle={
-            <>
-              Tu cuenta personal y {role === "investor" ? "tu organización" : "tu startup"}. Para gestionar{" "}
-              {role === "investor" ? "las startups conectadas" : "los fondos conectados"}, ve a{" "}
-              <Link to="/conexiones" className="underline underline-offset-2 hover:text-text">
-                Conexiones
-              </Link>
-              .
-            </>
+            // El admin y la persona sin organización solo tienen su cuenta personal: ni startup ni Conexiones.
+            hasOrganization ? (
+              <>
+                Tu cuenta personal y {role === "investor" ? "tu organización" : "tu startup"}. Para gestionar{" "}
+                {role === "investor" ? "las startups conectadas" : "los fondos conectados"}, ve a{" "}
+                <Link to="/conexiones" className="underline underline-offset-2 hover:text-text">
+                  Conexiones
+                </Link>
+                .
+              </>
+            ) : (
+              "Tu cuenta personal."
+            )
           }
           className="mb-0"
         />
