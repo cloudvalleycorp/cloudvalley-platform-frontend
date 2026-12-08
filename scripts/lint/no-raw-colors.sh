@@ -92,11 +92,15 @@ function scan_hex(text, line,    rest, prev, hit, after, n, before) {
   }
 }
 
-function scan_family(text, line,    rest, value, whole) {
-  rest = text
+function scan_family(text, line,    rest, value, whole, done) {
+  rest = text; done = 0
   while (match(rest, /(font-family|fontFamily)["\047]?[ \t]*[:=][ \t]*/)) {
     whole = substr(rest, RSTART, RLENGTH)
+    done += RSTART + RLENGTH - 1
     rest = substr(rest, RSTART + RLENGTH)
+    # Unica excepcion: el nombre que declara un @font-face abierto en esta misma linea, y solo para las fuentes de
+    # marca. Lo usa el HTML del PDF (src/lib/reportPdf.ts), que incrusta las fuentes; usarlas sigue siendo con var().
+    if (substr(text, 1, done) ~ /@font-face[ \t]*[{][^}]*$/ && rest ~ /^("Inter"|"Instrument Serif"|\047Inter\047|\047Instrument Serif\047)[ \t]*;/) continue
     value = rest
     sub(/^[{]?[ \t]*["\047`]?/, "", value)
     if (value !~ /^var\(--font-(sans|display)\)[ \t]*(!important)?[ \t]*($|[;}"\047`,>\/])/) {
