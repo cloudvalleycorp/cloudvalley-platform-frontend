@@ -105,11 +105,13 @@ export const MetricValueCard = memo(function MetricValueCard({
 
       {!error && missing.length === 0 && (
         <div className="mt-4">
-          <ResponsiveContainer width="100%" height={40}>
-            <LineChart data={sparkData}>
-              <Line type="monotone" dataKey="v" stroke="var(--text)" strokeWidth={1} dot={false} connectNulls={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          <div style={{ height: "var(--chart-h-spark)" }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={sparkData}>
+                <Line type="monotone" dataKey="v" stroke="var(--chart-1)" strokeWidth="var(--chart-stroke-spark)" dot={false} connectNulls={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
     </div>

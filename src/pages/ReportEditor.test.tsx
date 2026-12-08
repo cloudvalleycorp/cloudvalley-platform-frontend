@@ -8,11 +8,13 @@ const auth = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ role: "user", company_id: "c1", is_owner: auth.is_owner, loading: false, user: { id: "u1" } }),
 }));
-vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
+const calc = vi.hoisted(() => ({ rawLoading: false, rawFailure: null as "forbidden" | "error" | null, evaluating: false, evalError: false }));
+vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {}, loading: calc.rawLoading, failure: calc.rawFailure }) }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
-  useEvaluatedMetrics: () => ({ values: {}, skipped: [], loading: false, error: false, retry: vi.fn() }),
+  useEvaluatedMetrics: () => ({ values: {}, skipped: [], loading: calc.evaluating, error: calc.evalError, retry: vi.fn() }),
 }));
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => ({ startup: null }) }));
+vi.mock("@/hooks/useCompanySettings", () => ({ useCompanySettings: () => ({ settings: { number_format: "es" }, isLoading: false }) }));
 vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
 vi.mock("@/components/metrics/ReportSectionView", () => ({ ReportSectionView: () => <div>vista de sección</div> }));
 vi.mock("@/components/metrics/UnitGroupCharts", () => ({ UnitGroupCharts: () => null }));
@@ -212,6 +214,93 @@ describe("ReportEditor: datos faltantes y carga manual", () => {
     expect(screen.queryByText("Cargar en Fuentes")).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Cargar este dato" })[0]);
     expect(screen.getByTestId("where").textContent).toBe("/?tab=explorer&period=2026-10&load=m_cac".replace("/?", "/metrics?"));
+  });
+});
+
+describe("ReportEditor: exportar PDF sin contenido", () => {
+  it("sin secciones el botón está desactivado y explica qué falta", async () => {
+    mockFetch({ report: () => json({ ...REPORT, sections: [] }) });
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+    expect(screen.getByText("Agrega una sección para exportar el PDF.")).toBeInTheDocument();
+  });
+
+  it("con secciones sin métricas ni nota también está desactivado", async () => {
+    mockFetch({ report: () => json({ ...REPORT, sections: [{ title: "Vacía", subtitle: null, blocks: [] }] }) });
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+    expect(screen.getByText("Agrega una métrica o una nota a una sección para exportar el PDF.")).toBeInTheDocument();
+  });
+
+  it("mientras se calculan las métricas el botón está desactivado y dice Calculando", async () => {
+    calc.evaluating = true;
+    try {
+      mockFetch({});
+      renderPage("/reporting/r1?periodo=2026-10");
+      const button = await screen.findByRole("button", { name: "Calculando…" });
+      expect(button).toBeDisabled();
+    } finally {
+      calc.evaluating = false;
+    }
+  });
+
+  it("si el cálculo de métricas falla el PDF queda bloqueado con un mensaje", async () => {
+    calc.evalError = true;
+    try {
+      mockFetch({});
+      renderPage("/reporting/r1?periodo=2026-10");
+      expect(await screen.findByRole("button", { name: "Exportar PDF" })).toBeDisabled();
+      expect(screen.getByText(/No pudimos calcular algunas métricas/)).toBeInTheDocument();
+    } finally {
+      calc.evalError = false;
+    }
+  });
+
+  it("con cambios sin publicar el PDF se rotula Borrador, no Versión N", async () => {
+    const bodies: { html: string }[] = [];
+    vi.stubGlobal("open", vi.fn(() => null));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/get-financial-report")) return json({ ...REPORT, published_version: 2, has_unpublished_changes: true });
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/export-report-pdf")) {
+          bodies.push(JSON.parse(String(init?.body)));
+          return json({ download_url: "https://files.example.com/r.pdf" });
+        }
+        return json({ records: [], connections: [], shares: [] });
+      })
+    );
+    renderPage("/reporting/r1?periodo=2026-10");
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar PDF" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].html).toContain("Borrador · Página");
+    expect(bodies[0].html).not.toContain("Versión 2");
+  });
+
+  it("el PDF no lleva las secciones vacías", async () => {
+    const bodies: { html: string }[] = [];
+    vi.stubGlobal("open", vi.fn(() => null));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/get-financial-report"))
+          return json({ ...REPORT, sections: [...REPORT.sections, { title: "Sección hueca", subtitle: null, blocks: [] }] });
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/export-report-pdf")) {
+          bodies.push(JSON.parse(String(init?.body)));
+          return json({ download_url: "https://files.example.com/r.pdf" });
+        }
+        return json({ records: [], connections: [], shares: [] });
+      })
+    );
+    renderPage("/reporting/r1?periodo=2026-10");
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar PDF" }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].html).toContain("Adquisición");
+    expect(bodies[0].html).not.toContain("Sección hueca");
   });
 });
 

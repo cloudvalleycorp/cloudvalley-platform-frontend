@@ -1,4 +1,6 @@
+import { toast } from "sonner";
 import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/financialReports";
+import { openExternalUrl, safeHttpUrl } from "@/lib/safeUrl";
 
 // Contrato export-report-pdf: POST { report_id, html } → { download_url }.
 // El HTML lo arma reportPdf.ts en el frontend; el backend solo lo convierte.
@@ -8,7 +10,8 @@ export const PDF_TOO_HEAVY_MESSAGE =
   "El PDF quedó demasiado pesado. Quita una sección o una métrica con mucho historial y prueba de nuevo.";
 export const PDF_FAILED_MESSAGE = "No pudimos generar el PDF. Prueba de nuevo en un minuto.";
 
-export type ExportReportPdfResult = { ok: true; downloadUrl: string } | { ok: false; message: string };
+// status solo viene cuando quien llama puede hacer algo distinto: volver a ingresar (401) o explicar el acceso (403, 404).
+export type ExportReportPdfResult = { ok: true; downloadUrl: string } | { ok: false; message: string; status?: 401 | 403 | 404 };
 
 export const MAX_LOGO_BYTES = 400 * 1024;
 
@@ -83,6 +86,7 @@ export async function exportReportPdf(reportId: string, html: string): Promise<E
       body: JSON.stringify({ report_id: reportId, html }),
     });
     if (res.status === 413) return { ok: false, message: PDF_TOO_HEAVY_MESSAGE };
+    if (res.status === 401 || res.status === 403 || res.status === 404) return { ok: false, message: PDF_FAILED_MESSAGE, status: res.status };
     if (!res.ok) return { ok: false, message: PDF_FAILED_MESSAGE };
     const data = (await res.json()) as ExportReportPdfResponse;
     if (!data?.download_url) return { ok: false, message: PDF_FAILED_MESSAGE };
@@ -90,4 +94,23 @@ export async function exportReportPdf(reportId: string, html: string): Promise<E
   } catch {
     return { ok: false, message: PDF_FAILED_MESSAGE };
   }
+}
+
+// La pestaña del PDF se abre en el mismo clic: después de las esperas de red el navegador ya no la deja abrir.
+export function openPdfTab(): Window | null {
+  const tab = window.open("", "_blank");
+  if (tab) tab.opener = null;
+  return tab;
+}
+
+// Lleva la pestaña ya abierta al PDF; si el navegador la bloqueó, el botón del aviso la abre con un clic propio.
+export function showReportPdf(downloadUrl: string, tab: Window | null): void {
+  const url = safeHttpUrl(downloadUrl);
+  if (!url) {
+    tab?.close();
+    toast.error(PDF_FAILED_MESSAGE);
+    return;
+  }
+  if (tab) tab.location.href = url;
+  else toast.success("PDF listo.", { action: { label: "Abrir PDF", onClick: () => openExternalUrl(url) } });
 }

@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { formatMetricValue, percentChange, type MetricDef } from "@/lib/metrics";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
-import { cn } from "@/lib/utils";
+import { chartTokenNumber, chartTokenValue } from "@/lib/reportChartGroups";
 
 export type MetricHistoryPoint = { year: number; month: number; value: number };
 type Mode = "change" | "absolute";
@@ -21,22 +21,22 @@ type Mode = "change" | "absolute";
 // (investor/compact) — callers are expected to already have confirmed
 // `history.length >= 2` (they each show their own "not enough data yet"
 // message otherwise, since that copy/layout differs between the two).
+// Todas las medidas salen de los tokens de gráficos (ADR-0052). Las que Recharts recibe como número se leen con
+// chartTokenNumber (fuera del navegador no hay tokens y Recharts usa su valor por defecto).
 const SIZES = {
   lg: {
-    heightClass: "h-96",
-    margin: { top: 8, right: 16, left: 0, bottom: 0 },
-    fontSize: "var(--text-xs)",
-    axisWidth: 60,
-    strokeWidth: 2,
-    dotRadius: 3,
+    height: "var(--chart-h-lg)",
+    marginTop: "--space-2",
+    marginRight: "--space-4",
+    strokeWidth: "var(--chart-stroke)",
+    dotRadius: "--chart-dot-r",
   },
   sm: {
-    heightClass: "h-48",
-    margin: { top: 5, right: 8, left: 0, bottom: 0 },
-    fontSize: "var(--text-xs)",
-    axisWidth: 56,
-    strokeWidth: 1.5,
-    dotRadius: 2,
+    height: "var(--chart-h-md)",
+    marginTop: "--space-1",
+    marginRight: "--space-2",
+    strokeWidth: "var(--chart-stroke-sm)",
+    dotRadius: "--chart-dot-r-sm",
   },
 };
 
@@ -49,6 +49,11 @@ type Props = {
 export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
   const [mode, setMode] = useState<Mode>("change");
   const s = SIZES[size];
+  const margin = { top: chartTokenNumber(s.marginTop), right: chartTokenNumber(s.marginRight), left: 0, bottom: 0 };
+  const dotRadius = chartTokenNumber(s.dotRadius);
+  const tickMargin = chartTokenNumber("--space-2");
+  const axisWidth = chartTokenNumber("--chart-axis-w");
+  const gridDash = chartTokenValue("--chart-grid-dash");
 
   const absoluteLabel =
     metric.unit === "USD"
@@ -98,35 +103,38 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
         </div>
       </div>
 
-      <div className={cn(s.heightClass, "border border-border rounded-btn p-3 bg-surface-card")}>
+      <div className="border border-border rounded-btn p-3 bg-surface-card" style={{ height: s.height }}>
         {validPoints >= 1 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={s.margin}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
+            <LineChart data={chartData} margin={margin}>
+              <CartesianGrid stroke="var(--chart-grid)" strokeDasharray={gridDash} vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: s.fontSize, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }}
                 tickLine={false}
                 axisLine={false}
                 interval="preserveStartEnd"
-                minTickGap={24}
-                tickMargin={8}
+                minTickGap={chartTokenNumber("--space-6")}
+                tickMargin={tickMargin}
               />
               <YAxis
-                tick={{ fontSize: s.fontSize, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }}
                 tickLine={false}
                 axisLine={false}
-                width={s.axisWidth}
+                width={axisWidth}
                 tickFormatter={(v) => formatValue(Number(v))}
               />
-              {mode === "change" && <ReferenceLine y={0} stroke="var(--border)" strokeDasharray="2 2" />}
+              {mode === "change" && <ReferenceLine y={0} stroke="var(--chart-reference)" strokeDasharray={gridDash} />}
               <RTooltip
+                wrapperClassName="shadow-float"
+                cursor={{ stroke: "var(--chart-axis)" }}
                 contentStyle={{
-                  background: "var(--surface-card)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--btn-radius)",
+                  background: "var(--chart-tooltip-bg)",
+                  border: "var(--border-width) solid var(--chart-tooltip-border)",
+                  borderRadius: "var(--chart-tooltip-radius)",
                   fontSize: "var(--text-xs)",
-                  color: "var(--text)",
+                  color: "var(--chart-tooltip-text)",
+                  padding: "var(--space-2) var(--space-3)",
                 }}
                 formatter={(v: unknown) =>
                   v === null || v === undefined
@@ -137,10 +145,10 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
               <Line
                 type="monotone"
                 dataKey="value"
-                stroke="var(--text)"
+                stroke="var(--chart-1)"
                 strokeWidth={s.strokeWidth}
-                dot={{ r: s.dotRadius, fill: "var(--text)" }}
-                connectNulls
+                dot={{ ...(dotRadius !== undefined && { r: dotRadius }), fill: "var(--chart-1)" }}
+                connectNulls={false}
               />
             </LineChart>
           </ResponsiveContainer>

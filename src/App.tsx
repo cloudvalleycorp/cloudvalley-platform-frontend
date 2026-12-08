@@ -1,6 +1,6 @@
 import { AnalyticsSession } from "@/components/AnalyticsSession";
 import { LegalGate } from "@/components/legal/LegalGate";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
@@ -54,6 +54,22 @@ const InvestorTasks = lazy(() => import("./pages/InvestorTasks"));
 // Catálogo interno del sistema de diseño: solo en desarrollo. En producción import.meta.env.DEV es false, la rama
 // se elimina y el build no incluye la página.
 const DesignSystem = import.meta.env.DEV ? lazy(() => import("./pages/DesignSystem")) : null;
+// Vista previa del PDF del reporte: solo desarrollo, se quita al cerrar la revisión del PDF.
+const PdfPreview = import.meta.env.DEV ? lazy(() => import("./pages/PdfPreview")) : null;
+
+// Se monta por encima de AuthProvider para no pedir sesión (la API local no la puede leer). En producción PdfPreview es null
+// y este componente solo devuelve a sus hijos.
+function DevPdfPreviewGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  if (PdfPreview && pathname === "/dev/pdf") {
+    return (
+      <Suspense fallback={<LoadingState variant="fullScreen" />}>
+        <PdfPreview />
+      </Suspense>
+    );
+  }
+  return <>{children}</>;
+}
 // Entorno aislado para validar la dirección de producto antes de migrar la UI
 // productiva. No consume APIs ni sustituye rutas existentes.
 
@@ -78,6 +94,7 @@ const App = () => (
       <Analytics beforeSend={analyticsBeforeSend} />
       <BrowserRouter>
         <RouteTitle />
+        <DevPdfPreviewGate>
         <AuthProvider>
           <AnalyticsSession />
           <LegalGate>
@@ -134,6 +151,7 @@ const App = () => (
           </Suspense>
           </LegalGate>
         </AuthProvider>
+        </DevPdfPreviewGate>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

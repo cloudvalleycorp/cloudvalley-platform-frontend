@@ -30,6 +30,21 @@ describe("SharedReportFreshness", () => {
   });
 });
 
+describe("SharedSnapshotSections: nota de la sección (ADR-0056)", () => {
+  it("la nota que sale en el PDF también se ve en la pantalla del fondo, como texto simple", () => {
+    const sections = [{ title: "Resumen", subtitle: null, blocks: [{ metric_id: "rev" }], notes: "El churn bajó por soporte proactivo." }];
+    render(<SharedSnapshotSections sections={sections} metricById={DEFS} valuesSnapshot={{ "2026-10": { rev: { USD: 1 } } }} periodStr="2026-10" numberFormat="es" />);
+    expect(screen.getByText("El churn bajó por soporte proactivo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Comentario de la startup/)).not.toBeInTheDocument();
+  });
+
+  it("una nota solo con espacios no se muestra", () => {
+    const sections = [{ title: "Resumen", subtitle: null, blocks: [{ metric_id: "rev" }], notes: "   " }];
+    const { container } = render(<SharedSnapshotSections sections={sections} metricById={DEFS} valuesSnapshot={null} periodStr="2026-10" numberFormat="es" />);
+    expect(container.querySelectorAll("p.whitespace-pre-line")).toHaveLength(0);
+  });
+});
+
 describe("SharedSnapshotSections", () => {
   const snapshot = { "2026-10": { rev: { USD: 1500 }, churn: { none: null } } };
 

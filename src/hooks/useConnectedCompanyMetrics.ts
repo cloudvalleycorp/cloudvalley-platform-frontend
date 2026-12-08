@@ -35,6 +35,8 @@ type Result = {
   // Modo del reporte compartido: en "fixed" y "mixed" el fondo ve la versión enviada, no el dato vivo.
   shareMode: ShareMode | null;
   sentAt: string | null;
+  // true si alguna de las dos lecturas falló: un valor ausente no se puede dar por "sin dato".
+  loadFailed?: boolean;
 };
 
 // Usa data_updated_at si el servidor lo manda; si no, la fecha más reciente de updated_at entre los registros.
@@ -88,7 +90,7 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
   }
 
   const { shareMode, sentAt } = readShareInfo(recordsData, defsData);
-  return { metrics: mapped, entries, currencies, forbidden: false, updatedAt, shareMode, sentAt };
+  return { metrics: mapped, entries, currencies, forbidden: false, updatedAt, shareMode, sentAt, loadFailed: !defsRes.ok || !recordsRes.ok };
 }
 
 /**
@@ -99,7 +101,7 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
  * interruptor de privacidad, envío ni historial de cargas: no se escribe nada.
  */
 export function useConnectedCompanyMetrics(companyId: string | null, range: PeriodRange) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["connected-company-metrics", companyId, range.from, range.to],
     queryFn: () => fetchConnectedCompanyMetrics(companyId!, range),
     enabled: !!companyId,
@@ -114,5 +116,6 @@ export function useConnectedCompanyMetrics(companyId: string | null, range: Peri
     updatedAt: data?.updatedAt ?? null,
     shareMode: data?.shareMode ?? null,
     sentAt: data?.sentAt ?? null,
+    loadFailed: isError || (data?.loadFailed ?? false),
   };
 }

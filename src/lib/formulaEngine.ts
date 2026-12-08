@@ -312,10 +312,15 @@ const AGGREGATION_BY_FUNCTION: Record<RawFieldFunctionName, QueryRawFieldsReques
  * orden es la única forma de emparejar cuando dos queries comparten
  * field_key+aggregation+period con filtros distintos.
  */
+// onFailure (opcional) avisa que el servidor no respondió con los valores: los null del resultado son entonces "no se
+// pudo calcular", no "sin dato". "forbidden" es un 403. Sin onFailure el comportamiento es el de siempre.
+export type RawFieldFailure = "forbidden" | "error";
+
 export async function resolveRawFieldQueries(
   queries: RawFieldQuery[],
   companyId: string,
-  periods: string[]
+  periods: string[],
+  onFailure?: (kind: RawFieldFailure) => void
 ): Promise<Record<string, Record<string, number | null>>> {
   const unique = new Map<string, RawFieldQuery>();
   for (const q of queries) unique.set(q.key, q);
@@ -347,7 +352,10 @@ export async function resolveRawFieldQueries(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ company_id: companyId, queries: requestQueries } as QueryRawFieldsRequest),
     });
-    if (!res.ok) return result;
+    if (!res.ok) {
+      onFailure?.(res.status === 403 ? "forbidden" : "error");
+      return result;
+    }
     const data = (await res.json()) as QueryRawFieldsResponse;
     data.results.forEach((r, i) => {
       const meta = requestMeta[i];
@@ -355,6 +363,7 @@ export async function resolveRawFieldQueries(
     });
   } catch {
     // deja todo en null (ya inicializado arriba)
+    onFailure?.("error");
   }
   return result;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { extractRawFieldQueries, resolveRawFieldQueries } from "@/lib/formulaEngine";
+import { extractRawFieldQueries, resolveRawFieldQueries, type RawFieldFailure } from "@/lib/formulaEngine";
 
 /**
  * Resuelve, una sola vez por período (deduplicado entre fórmulas), todas
@@ -18,9 +18,16 @@ export function useRawFieldValues(
   companyId: string | null,
   periods: string[],
   formulas: (string | null | undefined)[]
-): { valuesByPeriod: Record<string, Record<string, number | null>>; loading: boolean } {
+): {
+  valuesByPeriod: Record<string, Record<string, number | null>>;
+  loading: boolean;
+  // Si el servidor no devolvió los valores, los null de valuesByPeriod son "no se pudo calcular", no "sin dato".
+  // null = sin fallo. "forbidden" = 403. Quien imprime un valor (el PDF) lo usa para no decir "Sin dato".
+  failure: RawFieldFailure | null;
+} {
   const [valuesByPeriod, setValuesByPeriod] = useState<Record<string, Record<string, number | null>>>({});
   const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<RawFieldFailure | null>(null);
 
   // Claves estables para el efecto: no queremos re-disparar solo porque los
   // arrays son referencias nuevas en cada render — solo si el contenido
@@ -36,13 +43,19 @@ export function useRawFieldValues(
       .flatMap((f) => extractRawFieldQueries(f));
     if (!companyId || periodList.length === 0 || queries.length === 0) {
       setValuesByPeriod({});
+      setFailure(null);
       return;
     }
     let cancelled = false;
+    let failed: RawFieldFailure | null = null;
     setLoading(true);
-    resolveRawFieldQueries(queries, companyId, periodList)
+    resolveRawFieldQueries(queries, companyId, periodList, (kind) => {
+      failed = kind;
+    })
       .then((byPeriod) => {
-        if (!cancelled) setValuesByPeriod(byPeriod);
+        if (cancelled) return;
+        setValuesByPeriod(byPeriod);
+        setFailure(failed);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,5 +65,5 @@ export function useRawFieldValues(
     };
   }, [companyId, periodsKey, formulasKey]);
 
-  return { valuesByPeriod, loading };
+  return { valuesByPeriod, loading, failure };
 }

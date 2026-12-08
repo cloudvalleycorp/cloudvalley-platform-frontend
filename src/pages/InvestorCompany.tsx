@@ -18,7 +18,9 @@ import { useConnectedCompanyMetrics, type ShareMode } from "@/hooks/useConnected
 import { useSharedFinancialReports } from "@/hooks/useSharedFinancialReports";
 import { SharedReportView } from "@/components/investor/SharedReportView";
 import { useReportViewTracking } from "@/hooks/useReportViewTracking";
-import { EXPORT_REPORT_PDF_URL, type ExportReportPdfResponse } from "@/lib/financialReports";
+import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
+import { buildLivePdfSections, buildSnapshotPdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
+import { isQueryBasedMetric } from "@/lib/reportBlockResolver";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
@@ -266,33 +268,6 @@ function InvestorCompanyContent() {
   // el viejo markViewed + el toggle manual "Marcar revisado".
   useReportViewTracking(tab === "updates" ? (shared.selectedId ?? null) : null);
 
-  const [exportingPdf, setExportingPdf] = useState(false);
-  const handleExportPdf = async () => {
-    if (!shared.selectedId) return;
-    setExportingPdf(true);
-    try {
-      const res = await fetch(EXPORT_REPORT_PDF_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ report_id: shared.selectedId, period: toPeriodString(period.month, period.year) }),
-      });
-      if (!res.ok) {
-        toast.error("No se pudo generar el PDF");
-        return;
-      }
-      const data = (await res.json()) as ExportReportPdfResponse;
-      if (!openExternalUrl(data?.download_url)) {
-        toast.error("No se pudo generar el PDF");
-        return;
-      }
-    } catch {
-      toast.error("No se pudo generar el PDF");
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
   const metricById = useMemo(() => Object.fromEntries(metrics.metrics.map((m) => [m.id, m])), [metrics.metrics]);
   const allCalcDefs = useMemo(() => metrics.metrics.filter((m) => m.metric_type === "calculated"), [metrics.metrics]);
   // Una sola lista: las estándar primero, después las propias. El servidor ya filtró lo publicado.
@@ -332,7 +307,7 @@ function InvestorCompanyContent() {
   // Ver Metrics.tsx: misma idea, una sola resolución deduplicada de
   // FIELDSUM/etc. para toda la pantalla.
   const allFormulas = useMemo(() => allCalcDefs.map((d) => d.formula_expression), [allCalcDefs]);
-  const { valuesByPeriod: rawFieldValuesByPeriod } = useRawFieldValues(company_id ?? null, baseRawFieldPeriods, allFormulas);
+  const { valuesByPeriod: rawFieldValuesByPeriod, loading: rawFieldsLoading, failure: rawFieldsFailure } = useRawFieldValues(company_id ?? null, baseRawFieldPeriods, allFormulas);
 
   // Métricas calculadas nuevas (query-based) NO se resuelven con
   // evalFormula/formula_expression — ese camino solo sirve para métricas
@@ -407,6 +382,103 @@ function InvestorCompanyContent() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openInfo, metrics.entries, rawFieldValuesByPeriod]);
+
+  // PDF del update: se arma acá con lo mismo que se ve en pantalla; el servidor solo autoriza y convierte el HTML.
+  // En versión fija sale del values_snapshot enviado; en vivo, del mismo resolver que ReportSectionView.
+  const pdfIsLive = shared.mode !== "fixed";
+  const pdfQueryMetricIds = useMemo(
+    () =>
+      tab === "updates" && pdfIsLive
+        ? Array.from(
+            new Set(
+              (shared.sections ?? [])
+                .flatMap((s) => s.blocks.map((b) => metricById[b.metric_id]))
+                .filter((d): d is MetricDef => !!d && isQueryBasedMetric(d))
+                .map((d) => d.id)
+            )
+          )
+        : [],
+    [tab, pdfIsLive, shared.sections, metricById]
+  );
+  const pdfEvalRange = periodRange(period, 5);
+  const pdfEvaluated = useEvaluatedMetrics(
+    company_id ?? null,
+    pdfQueryMetricIds,
+    pdfQueryMetricIds.length > 0 ? { period_from: pdfEvalRange.from, period_to: pdfEvalRange.to } : null
+  );
+  const pdfCalculating = metrics.loading || (pdfIsLive && (!!rawFieldsLoading || !!pdfEvaluated.loading));
+  // Métricas basadas en campos crudos (FIELD*) cuyo cálculo falló (403 incluido): no se imprimen como "Sin dato".
+  const pdfRawFieldsFailed = pdfIsLive && !!rawFieldsFailure && reportUsesRawFields(shared.sections ?? [], metricById, allCalcDefs);
+  const pdfDataFailed = !!metrics.loadFailed || (pdfIsLive && !!pdfEvaluated.error) || pdfRawFieldsFailed;
+  const pdfHasContent = hasPdfContent(shared.sections ?? [], metricById);
+  const pdfBlockedReason = pdfCalculating
+    ? null
+    : pdfRawFieldsFailed
+      ? "No pudimos calcular las métricas que salen de campos de la fuente. El PDF diría Sin dato de valores que sí existen, así que no se exporta. Recarga la página para intentarlo de nuevo."
+      : pdfDataFailed
+        ? "No pudimos cargar todos los valores. Recarga la página para exportar el PDF."
+        : !pdfHasContent
+          ? "Este update no tiene métricas ni notas para exportar a PDF."
+          : null;
+
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const exportingRef = useRef(false);
+  const handleExportPdf = async () => {
+    const reportId = shared.selectedId;
+    if (!reportId || !shared.sections || exportingRef.current || pdfCalculating || pdfDataFailed) return;
+    exportingRef.current = true;
+    setExportingPdf(true);
+    const pdfTab = openPdfTab();
+    try {
+      const periodStr = pdfIsLive ? toPeriodString(period.month, period.year) : (shared.period ?? toPeriodString(period.month, period.year));
+      const { y, m } = parsePeriodString(periodStr);
+      const sections = pdfIsLive
+        ? buildLivePdfSections({
+            sections: shared.sections,
+            metricById,
+            period,
+            currentInputs,
+            prevInputs,
+            historyInputs,
+            formulaHistory,
+            calcDefs: allCalcDefs,
+            rawFieldValuesByPeriod,
+            evaluatedValues: pdfEvaluated.values,
+            currencies: metrics.currencies,
+          })
+        : buildSnapshotPdfSections({ sections: shared.sections, metricById, valuesSnapshot: shared.valuesSnapshot, periodStr });
+      const summary = shared.reports.find((r) => r.report_id === reportId);
+      const { buildReportPdfHtml } = await import("@/lib/reportPdf");
+      const html = buildReportPdfHtml({
+        reportName: shared.name ?? summary?.name ?? "Update",
+        companyName: profile?.name ?? "",
+        logoDataUrl: PDF_LOGO_SUPPORTED_BY_BACKEND ? await loadLogoDataUrl(profile?.logo_url) : null,
+        ...pdfPeriodLabels({ month: m, year: y }),
+        generatedLabel: new Date().toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }),
+        // Con datos actualizados el PDF no es una versión: dice "Datos actualizados al <fecha>".
+        version: pdfIsLive ? null : (shared.version ?? summary?.published_version ?? null),
+        dataAsOfLabel: pdfIsLive ? new Date().toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }) : null,
+        // El formato numérico es el de la startup. Si el servidor no lo manda, se lee como es (el de la plataforma).
+        numberFormat: shared.numberFormat,
+        sections: exportablePdfSections(sections),
+      });
+      const result = await exportReportPdf(reportId, html);
+      if (result.ok === false) {
+        pdfTab?.close();
+        if (result.status === 401) redirectToLogin();
+        else if (result.status) toast.error("Ya no tienes acceso a este update. Revisa el estado en Conexiones.");
+        else toast.error(result.message);
+        return;
+      }
+      showReportPdf(result.downloadUrl, pdfTab);
+    } catch {
+      pdfTab?.close();
+      toast.error(PDF_FAILED_MESSAGE);
+    } finally {
+      exportingRef.current = false;
+      setExportingPdf(false);
+    }
+  };
 
   // F.1: lo último que la startup le compartió al fondo.
   const lastDataPeriod = useMemo(() => {
@@ -561,13 +633,21 @@ function InvestorCompanyContent() {
                         ) : (
                           <PeriodSelect period={period} onChange={setPeriod} />
                         ))}
-                      {shared.selectedId && shared.mode !== "fixed" && !shared.unavailable && !shared.snapshotMissing && (
-                        <Button onClick={handleExportPdf} disabled={exportingPdf} icon={<Download aria-hidden="true" />}>
-                          {exportingPdf ? "Generando…" : "Exportar PDF"}
+                      {shared.selectedId && shared.sections && !noAccess && !shared.unavailable && !shared.snapshotMissing && (
+                        <Button
+                          onClick={handleExportPdf}
+                          disabled={exportingPdf || pdfCalculating || !!pdfBlockedReason}
+                          aria-describedby={pdfBlockedReason ? "pdf-no-disponible" : undefined}
+                          icon={<Download aria-hidden="true" />}
+                        >
+                          {exportingPdf ? "Generando…" : pdfCalculating ? "Calculando…" : "Exportar PDF"}
                         </Button>
                       )}
                     </div>
                   </div>
+                  {pdfBlockedReason && shared.selectedId && shared.sections && !noAccess && !shared.unavailable && !shared.snapshotMissing && (
+                    <p id="pdf-no-disponible" className="text-xs text-text-secondary sm:text-right">{pdfBlockedReason}</p>
+                  )}
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}
@@ -622,6 +702,7 @@ function InvestorCompanyContent() {
                               onInfo={setOpenInfo}
                               numberFormat={shared.numberFormat}
                               currencies={metrics.currencies}
+                              showNote
                             />
                           ))}
                         </div>

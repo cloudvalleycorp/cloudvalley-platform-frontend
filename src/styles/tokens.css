@@ -30,6 +30,10 @@
   --nav-active-bg:#FFFFFF; --nav-active-border:#E7E5E4;
   --progress-fill:#1C1917; --progress-track:#F5F5F4;
   --pill-bg:#F5F5F4; --pill-text:#57534E;
+  /* Series de gráficos, app y PDF, por posición (2026-12-05, pendientes de aprobación). Sin acento, sin azul y sin grises
+     fríos. Contraste WCAG sobre --bg 17,5 / 3,7 / 4,9 / 7,6:1 (mínimo 3,4:1 sobre --surface-sidebar). Distinción mínima
+     entre series dE2000 18,8 con visión normal, protanopia, deuteranopia y tritanopia (simulación Machado 2009). */
+  --chart-1:#1C1917; --chart-2:#0D9488; --chart-3:#A16207; --chart-4:#57534E;
   --btn-primary-bg:#1C1917; --btn-primary-hover:#292524; --btn-primary-text:#FAFAF9;
   --btn-secondary-bg:#FFFFFF; --btn-secondary-border:#D6D3D1; --btn-secondary-text:#1C1917;
   --btn-ghost-text:#57534E; --btn-ghost-hover-bg:#F5F5F4;
@@ -91,6 +95,40 @@
   --captcha-h:65px; /* alto fijo del widget de verificación de Cloudflare: reserva el lugar */
   --page-offset-top:12vh; /* aire superior de las pantallas de acceso */
   --brand-inline-scale:1.15em; /* el nombre CloudValley dentro de una frase: la serif se ve más chica que Inter al mismo tamaño */
+
+  /* Agregados el 2026-12-05 para el PDF del reporte (src/lib/reportPdf.ts incrusta este archivo). Pendientes de aprobación. */
+  --pdf-w:960px; --pdf-h:540px; /* slide 16:9. @page { size } no acepta var(): allí el literal se repite y debe coincidir */
+  --tracking-label:0.08em; /* etiquetas cortas en mayúsculas (kicker del PDF); nunca en valores, nombres de métrica ni párrafos */
+  --pdf-logo-max-h:40px; --pdf-logo-max-w:144px; /* logo de la startup en la portada: entra en la caja sin deformarse (cuadrado 40x40, 4:1 144x36, vertical 13x40) */
+
+  /* Gráficos (ADR-0052, 2026-12-05). Pendientes de aprobación. Reglas completas en el skill cloudvalley-brand.
+     Los colores de soporte son alias de tokens existentes; se repiten en el bloque oscuro para que un tema puesto en un
+     contenedor (no solo en :root) los resuelva bien, igual que --focus-ring. */
+  --chart-grid:var(--border); /* líneas de grilla, solo horizontales (decorativas, sin piso de contraste) */
+  --chart-axis:var(--border-strong); /* línea de eje */
+  --chart-axis-text:var(--text-secondary); /* rótulos de los ejes: 7,6:1 en claro, 11,7:1 en oscuro */
+  --chart-reference:var(--border-strong); /* línea de referencia (cero en modo variación) */
+  --chart-cursor:var(--surface-sidebar); /* franja bajo el puntero */
+  --chart-bar:var(--progress-fill); /* barras de una sola serie (comparación entre startups) */
+  --chart-tooltip-bg:var(--surface-card); --chart-tooltip-border:var(--border); --chart-tooltip-text:var(--text);
+  --chart-tooltip-radius:8px;
+  /* Patrón de trazo por posición: la serie N usa --chart-N y --chart-dash-N. Nunca se distingue una serie solo por color. */
+  --chart-dash-1:none; --chart-dash-2:6 4; --chart-dash-3:2 3; --chart-dash-4:10 3 2 3;
+  --chart-grid-dash:2 4; /* grilla y línea de referencia */
+  --chart-stroke:2; /* línea de un gráfico de tamaño completo */
+  --chart-stroke-sm:1.5; /* línea de un gráfico chico */
+  --chart-stroke-spark:1; /* sparkline */
+  --chart-dot-r:3; --chart-dot-r-sm:2; /* punto de cada período con dato */
+  --chart-h-lg:384px; --chart-h-md:192px; --chart-h-spark:40px; /* alto del área de dibujo */
+  --chart-axis-w:64px; /* eje de valores con cifras cortas */
+  --chart-axis-w-lg:96px; /* eje de valores con unidad ("USD 1.008.000") */
+  --chart-category-w:128px; /* eje de categorías con nombres (barras horizontales) */
+  --chart-bar-size:24px; --chart-bar-row:40px; --chart-bar-radius:4px; --chart-h-min:120px; /* barras horizontales: grosor, alto por fila, punta redondeada y alto mínimo */
+  --chart-swatch-w:16px; /* muestra de leyenda: tramo de línea con el color y el patrón de la serie */
+
+  /* Monograma con iniciales cuando no hay logo (2026-12-05). Pendientes de aprobación. No usa tokens de botón: no es una acción. */
+  --monogram-bg:var(--surface-sidebar); --monogram-text:var(--text-secondary); --monogram-border:var(--border-strong);
+  --monogram-radius:8px;
 }
 
 [data-theme="dark"],
@@ -102,6 +140,9 @@
   --nav-active-bg:#292524; --nav-active-border:#44403C;
   --progress-fill:#FAFAF9; --progress-track:#292524;
   --pill-bg:#292524; --pill-text:#D6D3D1;
+  /* Series en oscuro: 16,7 / 7,0 / 12,1 / 3,65:1 sobre --surface-card; dE2000 mínimo 17,9 con daltonismo. --chart-3 no
+     repite --warning (#FBBF24) para no leerse como aviso. Pendientes de aprobación (2026-12-05). */
+  --chart-1:#FAFAF9; --chart-2:#14B8A6; --chart-3:#FCD34D; --chart-4:#78716C;
   --btn-primary-bg:#FAFAF9; --btn-primary-hover:#E7E5E4; --btn-primary-text:#1C1917;
   --btn-secondary-bg:transparent; --btn-secondary-border:#44403C; --btn-secondary-text:#FAFAF9;
   --btn-ghost-text:#D6D3D1; --btn-ghost-hover-bg:#292524;
@@ -113,4 +154,10 @@
   --success-subtle:#052E16; --warning-subtle:#2B1D06;
   --border-control:#78716C;
   --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  /* Alias de gráficos y monograma: se repiten para resolverse con los valores oscuros (ver :root). */
+  --chart-grid:var(--border); --chart-axis:var(--border-strong); --chart-axis-text:var(--text-secondary);
+  --chart-reference:var(--border-strong); --chart-cursor:var(--surface-sidebar); --chart-bar:var(--progress-fill);
+  --chart-tooltip-bg:var(--surface-card); --chart-tooltip-border:var(--border); --chart-tooltip-text:var(--text);
+  --monogram-bg:var(--surface-sidebar); --monogram-text:var(--text-secondary); --monogram-border:var(--border-strong);
 }

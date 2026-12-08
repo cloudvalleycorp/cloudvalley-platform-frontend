@@ -37,6 +37,9 @@ async function fetchSharedReports(companyId: string): Promise<ReportsResult> {
 type DetailResult = {
   sections: ReportSection[] | null;
   period: ReportPeriod;
+  // Nombre y número de la versión que se está viendo (para el PDF).
+  name: string | null;
+  version: number | null;
   // D55: el modo sale del share, no de la presencia del snapshot. Sin modo (backend viejo) se lee como "live".
   mode: ShareMode;
   publishedAt: string | null;
@@ -53,6 +56,8 @@ type DetailResult = {
 const EMPTY_DETAIL: DetailResult = {
   sections: null,
   period: null,
+  name: null,
+  version: null,
   mode: "live",
   publishedAt: null,
   dataUpdatedAt: null,
@@ -78,6 +83,8 @@ async function fetchReportDetail(reportId: string): Promise<DetailResult> {
   return {
     sections: Array.isArray(data?.sections) ? data.sections : [],
     period: data?.period ?? null,
+    name: typeof data?.name === "string" && data.name ? data.name : null,
+    version: typeof data?.version === "number" ? data.version : null,
     mode: data?.mode === "fixed" ? "fixed" : "live",
     publishedAt: typeof data?.published_at === "string" ? data.published_at : null,
     dataUpdatedAt: typeof data?.data_updated_at === "string" ? data.data_updated_at : null,
@@ -135,6 +142,8 @@ export function useSharedFinancialReports(companyId: string | null) {
     setSelectedId,
     sections: detailData?.sections ?? null,
     period: detailData?.period ?? null,
+    name: detailData?.name ?? null,
+    version: detailData?.version ?? null,
     mode: detailData?.mode ?? "live",
     publishedAt: detailData?.publishedAt ?? null,
     dataUpdatedAt: detailData?.dataUpdatedAt ?? null,

@@ -1,0 +1,88 @@
+/* Vista previa del PDF y de los gráficos (solo desarrollo). Solo tokens. */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.groupLabel {
+  min-width: var(--field-w-lg);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.fontStatus {
+  margin-bottom: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Ancho de la slide más el aire de la vista previa; el alto lo fija la medida real del documento. */
+.frame {
+  display: block;
+  width: calc(var(--pdf-w) + var(--space-12));
+  max-width: 100%;
+  min-height: var(--pdf-h);
+  border: var(--border-width) solid var(--border);
+  background: var(--surface-sidebar);
+}
+
+.sectionTitle {
+  margin-top: var(--space-12);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.sectionNote {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--surface-w-xl), 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.themeLight,
+.themeDark {
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.themeLabel {
+  margin-bottom: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.charts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.chartTitle {
+  margin-bottom: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.cardWidth {
+  max-width: var(--surface-w-sm);
+}

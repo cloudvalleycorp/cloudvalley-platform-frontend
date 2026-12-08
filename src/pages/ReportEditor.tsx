@@ -1,5 +1,5 @@
 import { track } from "@/lib/analytics";
-import { openExternalUrl, safeHttpUrl } from "@/lib/safeUrl";
+import { redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -45,8 +45,10 @@ import { useMetricReportData } from "@/hooks/useMetricReportData";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useStartup } from "@/hooks/useStartup";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
-import { buildReportPdfHtml, type ReportPdfSection } from "@/lib/reportPdf";
-import { exportReportPdf, loadLogoDataUrl, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
+import type { ReportPdfSection } from "@/lib/reportPdf";
+import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
+import { buildLivePdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
+import { useCompanySettings } from "@/hooks/useCompanySettings";
 import {
   GET_FINANCIAL_REPORT_URL,
   UPDATE_FINANCIAL_REPORT_URL,
@@ -182,6 +184,7 @@ export default function ReportEditor() {
   const [openInfo, setOpenInfo] = useState<MetricDef | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const exportingRef = useRef(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(searchParams.get("analitica") === "1");
   const [confirmRemoveSection, setConfirmRemoveSection] = useState<number | null>(null);
   // Última versión guardada (o recién cargada) — permite avisar antes de
@@ -408,7 +411,9 @@ export default function ReportEditor() {
   // FIELDSUM/etc. para toda la pantalla (mes actual + anterior para la
   // preview, últimos 12 meses para el panel de info).
   const allFormulas = useMemo(() => allCalcDefs.map((d) => d.formula_expression), [allCalcDefs]);
-  const { valuesByPeriod: rawFieldValuesByPeriod } = useRawFieldValues(company_id, baseRawFieldPeriods, allFormulas);
+  const { valuesByPeriod: rawFieldValuesByPeriod, loading: rawFieldsLoading, failure: rawFieldsFailure } = useRawFieldValues(company_id, baseRawFieldPeriods, allFormulas);
+  // Formato de numeración de la startup: el PDF imprime los números como se ven en la plataforma (ADR-0056).
+  const { settings: companySettings, isLoading: settingsLoading } = useCompanySettings();
 
   // Valores de las métricas query-based del reporte para el PDF: la vista en
   // pantalla los pide por sección (ReportSectionView); acá una sola vez para todo.
@@ -422,7 +427,7 @@ export default function ReportEditor() {
     [sections, metricById]
   );
   const pdfEvalRange = useMemo(() => periodRange(period, 5), [period.month, period.year]);
-  const { values: pdfEvaluatedValues } = useEvaluatedMetrics(
+  const { values: pdfEvaluatedValues, loading: pdfEvaluating, error: pdfEvaluatedError } = useEvaluatedMetrics(
     company_id,
     pdfQueryMetricIds,
     pdfQueryMetricIds.length > 0 ? { period_from: pdfEvalRange.from, period_to: pdfEvalRange.to } : null
@@ -500,56 +505,29 @@ export default function ReportEditor() {
 
   // Arma las secciones del PDF con el mismo resolver que la vista en pantalla,
   // sobre el período que se está mirando (que en este punto es el fijado).
-  const buildPdfSections = (): ReportPdfSection[] => {
-    const currentStr = toPeriodString(period.month, period.year);
-    const prevM = prevMonth(period.month, period.year);
-    const prevStr = toPeriodString(prevM.m, prevM.y);
-    const historyStrs = buildHistoryPeriodStrs(period);
-    const monthLabel = `${MONTH_LABELS[period.month - 1]} ${period.year}`;
-    const rawCurrent = rawFieldValuesByPeriod[currentStr] ?? {};
-    const rawPrev = rawFieldValuesByPeriod[prevStr] ?? {};
-    return sections.map((section) => ({
-      // Hay secciones sin título cargado (datos viejos): nunca mandar "undefined" al PDF.
-      title: section.title || "Sección sin título",
-      subtitle: section.subtitle ?? null,
-      notes: section.notes ?? null,
-      blocks: section.blocks
-        .map((b) => metricById[b.metric_id])
-        .filter((d): d is MetricDef => !!d)
-        .map((def) => {
-          const r = resolveReportBlock({
-            def,
-            currentInputs,
-            prevInputs,
-            historyInputs,
-            formulaHistory,
-            calcDefs: allCalcDefs,
-            rawFieldValues: rawCurrent,
-            prevRawFieldValues: rawPrev,
-            evaluatedByPeriod: pdfEvaluatedValues[def.id],
-            evaluating: false,
-            currentPeriodStr: currentStr,
-            prevPeriodStr: prevStr,
-            historyPeriodStrs: historyStrs,
-          });
-          return {
-            name: def.name,
-            unit: def.unit ?? null,
-            current: r.current,
-            change: r.change,
-            spark: r.sparkData.map((p) => p.v),
-            missingLabel: `Sin dato en ${MONTHS_LOWER_ES[period.month - 1]}. El fondo lo ve así hasta que se cargue.`,
-          };
-        }),
-    }));
-  };
+  // Una entrada por sección (los gráficos las usan por índice); las vacías se quitan al exportar.
+  const buildPdfSections = (): ReportPdfSection[] =>
+    buildLivePdfSections({
+      sections,
+      metricById,
+      period,
+      currentInputs,
+      prevInputs,
+      historyInputs,
+      formulaHistory,
+      calcDefs: allCalcDefs,
+      rawFieldValuesByPeriod,
+      evaluatedValues: pdfEvaluatedValues,
+      currencies,
+    });
 
   // Cambios respecto de la última versión guardada. Se recalcula en cada render
   // porque name/sections son estado; el snapshot es una ref.
   const isDirty = hasUnsavedChanges(name, sections);
 
   const handleExportPdf = async () => {
-    if (!reportId) return;
+    // Mientras se calculan las métricas, o si el cálculo falló, el PDF diría "Sin dato" de algo que sí existe.
+    if (!reportId || exportingRef.current || pdfCalculating || pdfDataFailed) return;
     if (savedPeriod == null) {
       toast.error("Fija el período del reporte antes de exportar el PDF.");
       return;
@@ -560,58 +538,46 @@ export default function ReportEditor() {
       toast.error(`Muestra el reporte en ${MONTH_LABELS[saved.m - 1]} ${saved.y} para exportarlo.`);
       return;
     }
-    // La pestaña del PDF se abre en el mismo clic: después de guardar o de las
-    // esperas de red el navegador ya no la deja abrir (pop-up bloqueado).
-    const pdfWindow = window.open("", "_blank");
-    if (pdfWindow) pdfWindow.opener = null;
-    if (hasUnsavedChanges(name, sections)) {
-      // Con cambios sin guardar se guarda primero: el PDF sale de lo que se ve.
-      // Si el guardado falla (save avisa con su propio toast), no se exporta.
-      await save();
-      if (hasUnsavedChanges(name, sections)) {
-        pdfWindow?.close();
-        return;
-      }
-    }
-    setExportingPdf(true);
+    exportingRef.current = true;
+    const pdfTab = openPdfTab();
+    // Con cambios sin guardar o sin publicar, el PDF no es la versión publicada: se rotula "Borrador", no "Versión N".
+    const notPublishedAsIs = hasUnsavedChanges(name, sections) || hasUnpublishedChanges;
     try {
-      const generatedLabel = new Date().toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
-      const logoDataUrl = PDF_LOGO_SUPPORTED_BY_BACKEND ? await loadLogoDataUrl(startup?.logo_url) : null;
+      if (hasUnsavedChanges(name, sections)) {
+        // Con cambios sin guardar se guarda primero: el PDF sale de lo que se ve.
+        // Si el guardado falla (save avisa con su propio toast), no se exporta.
+        await save();
+        if (hasUnsavedChanges(name, sections)) {
+          pdfTab?.close();
+          return;
+        }
+      }
+      setExportingPdf(true);
+      const { buildReportPdfHtml } = await import("@/lib/reportPdf");
       const html = buildReportPdfHtml({
         reportName: name,
         companyName: startup?.name ?? "",
-        logoDataUrl,
-        periodLabel: `${MONTH_LABELS[period.month - 1]} ${period.year}`,
-        generatedLabel,
-        version: publishedVersion,
-        prevPeriodLabel: prevMonthName,
-        sections: buildPdfSections(),
+        logoDataUrl: PDF_LOGO_SUPPORTED_BY_BACKEND ? await loadLogoDataUrl(startup?.logo_url) : null,
+        ...pdfPeriodLabels(period),
+        generatedLabel: new Date().toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }),
+        version: notPublishedAsIs ? null : publishedVersion,
+        numberFormat: companySettings?.number_format ?? null,
+        sections: exportablePdfSections(buildPdfSections()),
       });
       const result = await exportReportPdf(reportId, html);
       if (result.ok === false) {
-        pdfWindow?.close();
-        toast.error(result.message);
+        pdfTab?.close();
+        if (result.status === 401) redirectToLogin();
+        else toast.error(result.message);
         return;
       }
-      const downloadUrl = safeHttpUrl(result.downloadUrl);
-      if (!downloadUrl) {
-        pdfWindow?.close();
-        toast.error(PDF_FAILED_MESSAGE);
-        return;
-      }
-      if (pdfWindow) {
-        pdfWindow.location.href = downloadUrl;
-      } else {
-        // Si el navegador igual bloqueó la pestaña, el botón del aviso la abre con un clic propio.
-        toast.success("PDF listo.", {
-          action: { label: "Abrir PDF", onClick: () => openExternalUrl(downloadUrl) },
-        });
-      }
+      showReportPdf(result.downloadUrl, pdfTab);
     } catch {
       // Un fallo armando el documento tampoco puede quedar en silencio.
-      pdfWindow?.close();
+      pdfTab?.close();
       toast.error(PDF_FAILED_MESSAGE);
     } finally {
+      exportingRef.current = false;
       setExportingPdf(false);
     }
   };
@@ -914,6 +880,23 @@ export default function ReportEditor() {
   const hasMetrics = sections.some((s) => s.blocks.length > 0);
   const metricsFailed = failedParts.includes("las métricas");
   const valuesFailed = failedParts.includes("los valores cargados");
+  // Calculando: el botón queda deshabilitado y dice "Calculando…". Si el cálculo falla, el PDF queda bloqueado con un
+  // mensaje: imprimiría "Sin dato" de algo que sí existe.
+  const pdfCalculating = !!rawFieldsLoading || !!pdfEvaluating || settingsLoading;
+  const pdfDataFailed = !!pdfEvaluatedError || (!!rawFieldsFailure && reportUsesRawFields(sections, metricById, allCalcDefs));
+  // Sin contenido saldría vacío.
+  const pdfBlockedReason =
+    metricsFailed || valuesFailed
+      ? "No pudimos cargar todos los datos. Usa Reintentar para exportar el PDF."
+      : pdfDataFailed
+        ? "No pudimos calcular algunas métricas. Recarga la página para exportar el PDF."
+        : hasPdfContent(sections, metricById)
+        ? null
+        : !is_owner
+          ? "Para exportar el PDF, quien administra tu startup tiene que agregar una sección con métricas o una nota."
+          : sections.length === 0
+            ? "Agrega una sección para exportar el PDF."
+            : "Agrega una métrica o una nota a una sección para exportar el PDF.";
   const loadValueUrl = (metricId?: string) =>
     `/metrics?tab=explorer&period=${viewCurrentStr}${metricId ? `&load=${encodeURIComponent(metricId)}` : ""}`;
 
@@ -1022,8 +1005,14 @@ export default function ReportEditor() {
               {is_owner && effectiveMode === "edit" && isDirty && !saving && (
                 <span className="text-xs text-text-secondary">Cambios sin guardar</span>
               )}
-              <Button onClick={handleExportPdf} disabled={exportingPdf} icon={<Download aria-hidden="true" />}>
-                {exportingPdf ? "Generando…" : isDirty ? "Guardar y exportar PDF" : "Exportar PDF"}
+              <Button
+                onClick={handleExportPdf}
+                variant="secondary"
+                disabled={exportingPdf || pdfCalculating || !!pdfBlockedReason}
+                aria-describedby={pdfBlockedReason ? "pdf-no-disponible" : undefined}
+                icon={<Download aria-hidden="true" />}
+              >
+                {exportingPdf ? "Generando…" : pdfCalculating ? "Calculando…" : isDirty ? "Guardar y exportar PDF" : "Exportar PDF"}
               </Button>
               {is_owner && (
                 <Button variant="ghost" onClick={() => changeAnalytics(true)} icon={<BarChart3 aria-hidden="true" />}>
@@ -1034,6 +1023,10 @@ export default function ReportEditor() {
                 Asistente
               </Button>
             </div>
+
+            {pdfBlockedReason && (
+              <p id="pdf-no-disponible" className="text-xs text-text-secondary">{pdfBlockedReason}</p>
+            )}
 
             {saving && (
               <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-text-secondary">

@@ -40,6 +40,9 @@ type Props = {
   emptyAction?: { label: string; onClick: () => void };
   // Reemplaza el mensaje de una métrica sin valor, para ofrecer la acción según quién mira.
   missingMessageFor?: (def: MetricDef) => ReactNode;
+  // Muestra la nota de la sección bajo sus tarjetas. La vista del fondo la pide: es el mismo texto que sale en el PDF
+  // (ADR-0056). El editor de la startup no, porque ya la edita en su propio campo.
+  showNote?: boolean;
 };
 
 // A report block can be an input or a calculated metric — unlike Growth
@@ -64,6 +67,7 @@ export function ReportSectionView({
   emptyDescription = "Aquí verás las métricas que la startup incluya, con su valor del período. Si suma alguna en una versión nueva, aparecerá aquí.",
   emptyAction,
   missingMessageFor,
+  showNote = false,
 }: Props) {
   const resolvedBlocks = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
 
@@ -117,6 +121,7 @@ export function ReportSectionView({
           ))}
         </div>
       )}
+      {showNote && section.notes?.trim() && <p className="text-base text-text whitespace-pre-line">{section.notes.trim()}</p>}
     </div>
   );
 }

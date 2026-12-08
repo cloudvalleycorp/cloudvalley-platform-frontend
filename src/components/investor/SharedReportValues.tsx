@@ -110,6 +110,8 @@ export function SharedSnapshotSections({
                 })}
               </div>
             )}
+            {/* La misma nota que sale en el PDF (ADR-0056), de la versión publicada. */}
+            {section.notes?.trim() && <p className="text-base text-text whitespace-pre-line">{section.notes.trim()}</p>}
           </div>
         );
       })}

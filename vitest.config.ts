@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { fontDataUri } from "./vite.config";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), fontDataUri()],
   test: {
     environment: "jsdom",
     globals: true,
