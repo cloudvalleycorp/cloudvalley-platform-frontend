@@ -125,7 +125,7 @@ export function FundOwnerOnboarding() {
     setBusy(true);
     setError(null);
     try {
-      const saved = await saveFundProfile(fund_id, { vertical, website_url: websiteUrl, linkedin_url: linkedinUrl, description }, profile.updated_at);
+      const saved = await saveFundProfile(fund_id, profile.name || fund_name || "", { vertical, website_url: websiteUrl, linkedin_url: linkedinUrl, description }, profile.updated_at);
       if (saved.status === 401) return redirectToLogin();
       if (!saved.ok) {
         setError(saved.message);

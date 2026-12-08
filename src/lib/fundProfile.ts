@@ -56,17 +56,21 @@ export function isFundProfileComplete(p: Pick<FundProfile, "vertical" | "descrip
 export type FundProfileFields = { vertical?: string; website_url?: string; linkedin_url?: string; description?: string };
 export type SaveFundResult = { ok: boolean; status: number | null; message: string };
 
-/** Solo viajan los campos con valor: un campo vacío no borra lo ya guardado (el servidor rechazaría un texto vacío). */
-export async function saveFundProfile(fundId: string, fields: FundProfileFields, expectedUpdatedAt: string | null): Promise<SaveFundResult> {
+/**
+ * Solo viajan los campos con valor: un campo vacío no borra lo ya guardado (el servidor rechazaría un texto vacío).
+ * `fundName` es el nombre actual, sin cambios: el PATCH del dueño en `manage-funds` lo exige aunque no se renombre.
+ */
+export async function saveFundProfile(fundId: string, fundName: string, fields: FundProfileFields, expectedUpdatedAt: string | null): Promise<SaveFundResult> {
   const body: Record<string, string> = {};
   for (const [k, v] of Object.entries(fields)) if (typeof v === "string" && v.trim()) body[k] = v.trim();
   if (Object.keys(body).length === 0) return { ok: true, status: null, message: "" };
+  if (!fundName.trim()) return { ok: false, status: null, message: "No pudimos leer el nombre de tu fondo. Recarga la página e inténtalo de nuevo." };
   try {
     const res = await fetch(MANAGE_FUNDS_URL, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fund_id: fundId, ...body, ...(expectedUpdatedAt ? { expected_updated_at: expectedUpdatedAt } : {}) }),
+      body: JSON.stringify({ fund_id: fundId, name: fundName, ...body, ...(expectedUpdatedAt ? { expected_updated_at: expectedUpdatedAt } : {}) }),
     });
     if (res.ok) return { ok: true, status: res.status, message: "" };
     const data = (await res.json().catch(() => null)) as { error?: unknown } | null;

@@ -53,7 +53,12 @@ beforeEach(() => {
     const url = String(u);
     const method = init?.method ?? "GET";
     calls.push({ url, method, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
-    if (method === "PATCH" && url.includes("manage-funds")) return patch(calls[calls.length - 1].body as Record<string, unknown>);
+    if (method === "PATCH" && url.includes("manage-funds")) {
+      const body = calls[calls.length - 1].body as Record<string, unknown>;
+      // Igual que el servidor (rama del dueño): sin `name` rechaza el PATCH.
+      if (!body.fund_id || !String(body.name ?? "").trim()) return json({ error: "fund_id y name son requeridos" }, 400);
+      return patch(body);
+    }
     if (method === "PATCH") return json({});
     if (url.includes("get-my-organization")) return json(profile);
     if (url.includes("list-metric-requirements")) return json({ requirements });
@@ -80,7 +85,27 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
     expect(patches()).toHaveLength(1);
-    expect(patches()[0].body).toEqual({ fund_id: "f1", vertical: "Fintech", description: "Invertimos en pre-seed", expected_updated_at: "2026-11-01T10:00:00+00:00" });
+    expect(patches()[0].body).toEqual({ fund_id: "f1", name: "Fondo Norte", vertical: "Fintech", description: "Invertimos en pre-seed", expected_updated_at: "2026-11-01T10:00:00+00:00" });
+  });
+
+  it("si el perfil no trae nombre usa el de la sesión", async () => {
+    profile = { ...baseProfile, name: null };
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
+    expect(patches()[0].body).toMatchObject({ name: "Fondo Norte" });
+  });
+
+  it("sin nombre del fondo no llama al servidor y dice qué hacer", async () => {
+    profile = { ...baseProfile, name: "" };
+    auth.v = { ...auth.v, fund_name: null };
+    renderAt("/onboarding?paso=1");
+    fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos leer el nombre de tu fondo. Recarga la página e inténtalo de nuevo.");
+    expect(patches()).toHaveLength(0);
+    expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
   });
 
   it("con requisitos ya definidos, salta del paso 1 al 3", async () => {
