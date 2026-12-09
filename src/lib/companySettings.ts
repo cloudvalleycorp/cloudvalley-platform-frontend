@@ -40,12 +40,45 @@ function invalidMessage(field?: string): string {
   return "Algún valor de la configuración no es válido. Revísalo y prueba de nuevo.";
 }
 
-async function request(url: string, init: RequestInit, forbiddenMessage: string, fallback: string): Promise<CompanySettings> {
+// Tiempo máximo de la lectura: con una conexión colgada, el skeleton no debe quedar esperando sin fin.
+// Se trata como un error de red (status null). Solo se aplica a leer: abortar un guardado podría
+// dejar al usuario sin saber si se escribió.
+export const GET_COMPANY_SETTINGS_TIMEOUT_MS = 8000;
+const TIMEOUT_MESSAGE = "CloudValley tardó demasiado en responder. Revisa tu conexión y prueba de nuevo.";
+
+async function request(
+  url: string,
+  init: RequestInit,
+  forbiddenMessage: string,
+  fallback: string,
+  timeoutMs?: number,
+): Promise<CompanySettings> {
+  if (!timeoutMs) return handle(url, init, forbiddenMessage, fallback, () => false);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
+    return await handle(url, { ...init, signal: controller.signal }, forbiddenMessage, fallback, () => timedOut);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handle(
+  url: string,
+  init: RequestInit,
+  forbiddenMessage: string,
+  fallback: string,
+  hasTimedOut: () => boolean,
+): Promise<CompanySettings> {
   let res: Response;
   try {
     res = await fetch(url, { ...init, credentials: "include" });
   } catch {
-    throw new CompanySettingsError(NETWORK_MESSAGE, null);
+    throw new CompanySettingsError(hasTimedOut() ? TIMEOUT_MESSAGE : NETWORK_MESSAGE, null);
   }
   if (res.status === 401) {
     redirectToLogin();
@@ -63,7 +96,12 @@ async function request(url: string, init: RequestInit, forbiddenMessage: string,
     throw new CompanySettingsError(invalidMessage(field), 400, field);
   }
   if (!res.ok) throw new CompanySettingsError(fallback, res.status);
-  const data = await res.json();
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    throw new CompanySettingsError(hasTimedOut() ? TIMEOUT_MESSAGE : fallback, hasTimedOut() ? null : res.status);
+  }
   return {
     configured: data?.configured === true,
     number_format: data?.number_format === "es" || data?.number_format === "en" ? data.number_format : null,
@@ -79,6 +117,7 @@ export function getCompanySettings(companyId: string): Promise<CompanySettings> 
     {},
     "No tienes permiso para ver la configuración de esta startup.",
     "No pudimos cargar la configuración. Prueba de nuevo en un momento.",
+    GET_COMPANY_SETTINGS_TIMEOUT_MS,
   );
 }
 

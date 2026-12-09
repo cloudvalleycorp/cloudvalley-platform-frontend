@@ -70,6 +70,33 @@ describe("companySettings", () => {
     expect(err.status).toBeNull();
   });
 
+  it("get: con la conexión colgada corta a los 8 s y falla como error de red; el guardado no lleva tope", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          }),
+      );
+      const pending = getCompanySettings("c1").catch((e) => e);
+      await vi.advanceTimersByTimeAsync(7999);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const err = await pending;
+      expect(err).toBeInstanceOf(CompanySettingsError);
+      expect(err.status).toBeNull();
+      expect(err.message).toMatch(/tardó demasiado/);
+
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue(json(200, { configured: true, number_format: "es" }));
+      await saveCompanySettings("c1", { number_format: "es" });
+      expect(fetchMock.mock.calls[0][1].signal).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("401 lleva a login conservando el destino en ?next=", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { pathname: "/metrics", search: "?tab=explorer", assign });

@@ -49,7 +49,7 @@ import type { ReportPdfSection } from "@/lib/reportPdf";
 import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
 import { buildLivePdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
-import { formatNumber } from "@/lib/formatAmount";
+import { formatPercentOneDecimal } from "@/lib/formatAmount";
 import { formatCardValue } from "@/lib/reportCardValue";
 import {
   GET_FINANCIAL_REPORT_URL,
@@ -1273,7 +1273,7 @@ export default function ReportEditor() {
                                       <span className="text-base text-text-secondary">
                                         {view.change === 0
                                           ? `Sin variación frente a ${prevMonthName}`
-                                          : `${view.change > 0 ? "Sube" : "Baja"} ${formatNumber(Math.abs(view.change), companySettings?.number_format ?? null, 1)}% frente a ${prevMonthName}`}
+                                          : `${view.change > 0 ? "Sube" : "Baja"} ${formatPercentOneDecimal(Math.abs(view.change), companySettings?.number_format ?? null)} frente a ${prevMonthName}`}
                                       </span>
                                     )}
                                   </>

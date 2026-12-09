@@ -85,6 +85,11 @@ function fixed(value: number, numberFormat: NumberFormat | null, digits: number)
   return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
+/** Número con exactamente `digits` decimales y el formato de la startup ("35,0", "0,14"). Sin abreviar. */
+export function formatFixedDecimals(value: number, numberFormat: NumberFormat | null, digits: number): string {
+  return fixed(value, numberFormat, digits);
+}
+
 /** Porcentaje con un decimal fijo y el formato de la startup ("13,5%", "0,0%"). Sin signo propio. */
 export function formatPercentOneDecimal(value: number, numberFormat: NumberFormat | null): string {
   return `${fixed(value, numberFormat, 1)}%`;

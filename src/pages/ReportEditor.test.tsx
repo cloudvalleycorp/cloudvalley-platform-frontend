@@ -234,6 +234,16 @@ describe("ReportEditor: formato de numeración en las tarjetas (ADR-0069)", () =
     expect(screen.queryAllByRole("status").filter((s) => /Cargando el valor/.test(s.textContent ?? ""))).toHaveLength(0);
   });
 
+  it.each([
+    ["es", "Sube 5,0% frente a septiembre"],
+    ["en", "Sube 5.0% frente a septiembre"],
+  ] as const)("con formato %s la variación lleva un decimal fijo: %s", async (nf, expected) => {
+    settingsMock.value = { settings: { number_format: nf }, isLoading: false };
+    mockFetch({ records: () => json({ records: [{ period: "2026-09", mrr: 80000, cac: 1200 }, { period: "2026-10", mrr: 84000, cac: 1200 }] }) });
+    renderPage();
+    expect((await screen.findAllByText(expected)).length).toBeGreaterThan(0);
+  });
+
   it("mientras carga el formato no hay cifras: muestra el skeleton de la tarjeta", async () => {
     settingsMock.value = { settings: null, isLoading: true };
     mockFetch({ records });

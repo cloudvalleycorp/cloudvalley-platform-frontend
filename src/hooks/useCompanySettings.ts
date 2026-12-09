@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import {
+  CompanySettingsError,
   getCompanySettings,
   saveCompanySettings,
   type CompanySettings,
@@ -21,6 +22,12 @@ export function useCompanySettings() {
     queryKey: companySettingsKey(company_id),
     queryFn: () => getCompanySettings(company_id as string),
     enabled,
+    // Un reintento como máximo, solo si falló la red, el tiempo máximo o el servidor (nunca con 4xx):
+    // con el tope de la lectura, el skeleton no pasa de ~17 s.
+    retry: (failureCount, err) => {
+      const status = err instanceof CompanySettingsError ? err.status : null;
+      return failureCount < 1 && (status === null || status >= 500);
+    },
   });
 
   const mutation = useMutation({

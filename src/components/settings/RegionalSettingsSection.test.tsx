@@ -165,9 +165,10 @@ describe("RegionalSettingsSection", () => {
     [403, "Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta."],
     [404, "Esta opción todavía no está disponible."],
   ])("error de carga (status %s) muestra el mensaje por causa, nunca el texto crudo", async (status, expected) => {
-    api.get.mockRejectedValueOnce(new CompanySettingsError("TypeError: Failed to fetch /internal/trace", status));
+    // Red y 5xx se reintentan una vez (con espera de 1 s); 4xx no.
+    api.get.mockRejectedValue(new CompanySettingsError("TypeError: Failed to fetch /internal/trace", status));
     renderIt();
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByRole("alert", undefined, { timeout: 4000 });
     expect(alert).toHaveTextContent(expected);
     expect(alert.textContent).not.toMatch(/Failed to fetch|internal/);
     expect(alert.querySelector("svg")).not.toBeNull();
