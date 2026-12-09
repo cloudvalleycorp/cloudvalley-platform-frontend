@@ -45,7 +45,9 @@ import { buildDataRoomTree, pathTo, findNode, ROOT_LEGACY_ID, type DataRoomTreeN
 import type { DataRoomFolder } from "@/lib/dataRoom";
 import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
-import { percentChange, formatMetricValue } from "@/lib/metrics";
+import { percentChange } from "@/lib/metrics";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
 import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
 import { formatChangePercent, periodName, variationLabel } from "@/lib/variation";
@@ -607,6 +609,7 @@ function InvestorCompanyContent() {
                   updatedAt={metrics.updatedAt}
                   shareMode={metrics.shareMode}
                   sentAt={metrics.sentAt}
+                  numberFormat={shared.numberFormat}
                 />
               )}
 
@@ -916,7 +919,13 @@ function InvestorCompanyContent() {
         )}
       </div>
 
-      <MetricInfoSheet metric={openInfo} onClose={() => setOpenInfo(null)} history={infoHistory} />
+      <MetricInfoSheet
+        metric={openInfo}
+        onClose={() => setOpenInfo(null)}
+        history={infoHistory}
+        numberFormat={shared.numberFormat}
+        numberFormatLoading={false}
+      />
 
       <RoadmapTaskDetailSheet task={openRoadmapTask} onClose={() => setOpenRoadmapTask(null)} />
 
@@ -995,7 +1004,9 @@ function MetricsGrid({
   updatedAt,
   shareMode,
   sentAt,
+  numberFormat,
 }: {
+  numberFormat: NumberFormat | null;
   emptyText: string;
   noAccess: boolean;
   loading: boolean;
@@ -1045,7 +1056,7 @@ function MetricsGrid({
           <StatTile
             key={m.id}
             label={m.name}
-            value={current === null ? null : formatMetricValue(current, m.unit, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
+            value={current === null ? null : formatMetricUnit(current, m.unit, numberFormat, true, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
             delta={delta}
             context={change === null && current !== null ? `Sin dato en ${periodName(prevKey, currentPeriod.year)} para comparar` : undefined}
             onOpen={() => onOpen(m)}

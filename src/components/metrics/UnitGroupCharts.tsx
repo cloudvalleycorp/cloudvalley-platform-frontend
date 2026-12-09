@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { chartTokenNumber, chartTokenValue, groupByUnit, seriesColor, seriesDash, splitSeriesGroups } from "@/lib/reportChartGroups";
-import { formatMetricValue } from "@/lib/metrics";
-import { Button } from "@/components/ds";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
+import { Button, Skeleton, SkeletonGroup } from "@/components/ds";
 
 // Gráficos de KPIs del reporte (ADR-0052): un gráfico por unidad, para no mezclar escalas, de hasta cuatro series cada
 // uno. Cada serie se distingue por color y por patrón de trazo (por posición dentro de su gráfico), nunca solo por
@@ -25,10 +26,14 @@ type Props = {
   // Qué hacer cuando no hay ningún valor (según quién mira) y, si puede, el botón.
   emptyHint?: string;
   emptyAction?: { label: string; onClick: () => void };
+  // Formato de numeración de la startup (ADR-0069); null = sin configurar, se lee como es.
+  numberFormat: NumberFormat | null;
+  // true mientras se carga ese formato: no se dibujan cifras con un formato que puede no ser el suyo.
+  numberFormatLoading: boolean;
 };
 
-function axisValue(value: number, unit: string | null): string {
-  return formatMetricValue(Math.round(value), unit);
+function axisValue(value: number, unit: string | null, numberFormat: NumberFormat | null): string {
+  return formatMetricUnit(Math.round(value), unit, numberFormat, true);
 }
 
 // Muestra de la leyenda: un tramo de línea con el color y el patrón de la serie. Apagada, va en --text-muted.
@@ -40,7 +45,7 @@ function SeriesSwatch({ color, dash, on }: { color: string; dash: string | undef
   );
 }
 
-export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Props) {
+export function UnitGroupCharts({ series, months, emptyHint, emptyAction, numberFormat, numberFormatLoading }: Props) {
   // Series apagadas por clave. Por defecto todas prendidas.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const toggle = (key: string) =>
@@ -62,6 +67,23 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
   // Solo gráficos con alguna serie que tenga dato: uno sin datos no ocupa lugar.
   const groups = allGroups.filter((g) => g.items.some((s) => s.spark.some((v) => v != null)));
 
+  if (numberFormatLoading) {
+    return (
+      <SkeletonGroup label="Cargando los gráficos de los KPIs" className="mt-6 space-y-4">
+        <Skeleton variant="legend" count={series.length} />
+        {/* Misma forma que cada gráfico real: rótulo de la unidad (--text-xs), mt-2 y el área de --chart-h-md. */}
+        {groups.map((g) => (
+          <div key={g.key}>
+            <Skeleton variant="text" size="xs" width="xs" />
+            <div className="mt-2">
+              <Skeleton variant="chart" size="md" />
+            </div>
+          </div>
+        ))}
+      </SkeletonGroup>
+    );
+  }
+
   const margin = { top: chartTokenNumber("--space-2"), right: chartTokenNumber("--space-4"), bottom: 0, left: 0 };
   const tickMargin = chartTokenNumber("--space-2");
   const axisWidth = chartTokenNumber("--chart-axis-w-lg");
@@ -78,7 +100,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
             <Button key={key} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(key)}>
               <SeriesSwatch color={style.color} dash={style.dash} on={pressed} />
               <span>{s.name}</span>
-              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricValue(s.current, s.unit)}</span>
+              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricUnit(s.current, s.unit, numberFormat, true)}</span>
             </Button>
           );
         })}
@@ -132,7 +154,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction }: Prop
                       tickLine={false}
                       tickMargin={tickMargin}
                       domain={["auto", "auto"]}
-                      tickFormatter={(v) => axisValue(Number(v), unit)}
+                      tickFormatter={(v) => axisValue(Number(v), unit, numberFormat)}
                     />
                     {visible.map((s) => {
                       const style = styleOf.get(keyOf(s)) ?? { color: seriesColor(0), dash: seriesDash(0) };

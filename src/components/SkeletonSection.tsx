@@ -5,15 +5,18 @@ export function SkeletonSection({
   rows = 5,
   columns = 3,
   className,
+  label = "Cargando…",
 }: {
   rows?: number;
   columns?: number;
   className?: string;
+  /** Qué se carga, para el lector de pantalla ("Cargando tus métricas"). */
+  label?: string;
 }) {
   return (
     <div
       role="status"
-      aria-label="Cargando…"
+      aria-label={label}
       className={cn("border border-border rounded-btn bg-surface-card overflow-hidden animate-fade-in", className)}
     >
       {Array.from({ length: rows }, (_, row) => (

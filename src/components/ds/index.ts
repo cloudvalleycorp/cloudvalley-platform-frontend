@@ -7,6 +7,7 @@ export { Badge, type BadgeProps, type BadgeVariant } from "./Badge";
 export { NavItem, NavList, type NavItemProps } from "./NavItem";
 export { StatTile, type StatTileProps, type StatDelta } from "./StatTile";
 export { ProgressBar, ProgressGroup, type ProgressBarProps } from "./ProgressBar";
+export { Skeleton, SkeletonGroup, type SkeletonProps, type SkeletonWidth } from "./Skeleton";
 export { TaskRow, TaskList, TaskListEmpty, type TaskRowProps } from "./TaskRow";
 export { Checkbox, CheckboxBox, Switch, type CheckboxProps, type SwitchProps } from "./Checkbox";
 export { TextField, SearchField, TextAreaField, SelectField } from "./Input";

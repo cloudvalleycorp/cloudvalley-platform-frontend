@@ -14,7 +14,8 @@ vi.mock("@/hooks/useEvaluatedMetrics", () => ({
   useEvaluatedMetrics: () => ({ values: {}, skipped: [], loading: calc.evaluating, error: calc.evalError, retry: vi.fn() }),
 }));
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => ({ startup: null }) }));
-vi.mock("@/hooks/useCompanySettings", () => ({ useCompanySettings: () => ({ settings: { number_format: "es" }, isLoading: false }) }));
+const settingsMock = vi.hoisted(() => ({ value: { settings: { number_format: "es" } as { number_format: "es" | "en" | null } | null, isLoading: false } }));
+vi.mock("@/hooks/useCompanySettings", () => ({ useCompanySettings: () => settingsMock.value }));
 vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
 vi.mock("@/components/metrics/ReportSectionView", () => ({ ReportSectionView: () => <div>vista de sección</div> }));
 vi.mock("@/components/metrics/UnitGroupCharts", () => ({ UnitGroupCharts: () => null }));
@@ -88,6 +89,7 @@ function renderPage(path = "/reporting/r1") {
 let errorSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   auth.is_owner = true;
+  settingsMock.value = { settings: { number_format: "es" }, isLoading: false };
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -214,6 +216,33 @@ describe("ReportEditor: datos faltantes y carga manual", () => {
     expect(screen.queryByText("Cargar en Fuentes")).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Cargar este dato" })[0]);
     expect(screen.getByTestId("where").textContent).toBe("/?tab=explorer&period=2026-10&load=m_cac".replace("/?", "/metrics?"));
+  });
+});
+
+describe("ReportEditor: formato de numeración en las tarjetas (ADR-0069)", () => {
+  const records = () => json({ records: [{ period: "2026-10", mrr: 84000, cac: 1200 }] });
+
+  it.each([
+    ["es", "$84.000"],
+    ["en", "$84,000"],
+    [null, "$84.000"],
+  ] as const)("con formato %s la tarjeta dice %s", async (nf, expected) => {
+    settingsMock.value = { settings: { number_format: nf }, isLoading: false };
+    mockFetch({ records });
+    renderPage();
+    expect((await screen.findAllByText(expected)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("status").filter((s) => /Cargando el valor/.test(s.textContent ?? ""))).toHaveLength(0);
+  });
+
+  it("mientras carga el formato no hay cifras: muestra el skeleton de la tarjeta", async () => {
+    settingsMock.value = { settings: null, isLoading: true };
+    mockFetch({ records });
+    renderPage();
+    await screen.findByLabelText("Adquisición");
+    // Un solo anuncio por grilla (no uno por tarjeta) y las tarjetas muestran su skeleton.
+    expect(screen.getAllByRole("status").some((s) => /Cargando los valores de las métricas/.test(s.textContent ?? ""))).toBe(true);
+    expect(document.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\$84[.,]000/)).toBeNull();
   });
 });
 

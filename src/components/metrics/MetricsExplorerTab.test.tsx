@@ -38,8 +38,9 @@ const financial = vi.hoisted(() => ({
 vi.mock("@/hooks/useFinancialMetrics", () => ({
   useFinancialMetrics: () => financial.value,
 }));
+const settingsMock = vi.hoisted(() => ({ isLoading: false }));
 vi.mock("@/hooks/useCompanySettings", () => ({
-  useCompanySettings: () => ({ settings: { number_format: "es", timezone: null }, isLoading: false }),
+  useCompanySettings: () => ({ settings: { number_format: "es", timezone: null }, isLoading: settingsMock.isLoading }),
 }));
 vi.mock("@/hooks/useMemberNames", () => ({ useMemberNames: () => () => null }));
 vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
@@ -79,6 +80,7 @@ function renderExplorer(url = "/metrics?tab=explorer") {
 }
 
 beforeEach(() => {
+  settingsMock.isLoading = false;
   localStorage.clear();
   Element.prototype.scrollIntoView = vi.fn();
   financial.value = {
@@ -113,6 +115,26 @@ describe("Explorador: carga manual pausada (M30)", () => {
   it("sin pausa no muestra el aviso", () => {
     renderExplorer();
     expect(screen.queryByText(/carga manual está pausada/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Explorador: formato de numeración cargando (ADR-0069)", () => {
+  it("mientras carga el formato muestra el skeleton y no la grilla de cifras", () => {
+    settingsMock.isLoading = true;
+    renderExplorer();
+    expect(screen.getByRole("status", { name: "Cargando tus métricas" })).toBeInTheDocument();
+    expect(screen.queryByText("grilla anual")).not.toBeInTheDocument();
+  });
+  it("un solo cargador: con las métricas y el formato cargando hay un único anuncio", () => {
+    settingsMock.isLoading = true;
+    financial.value = { ...(financial.value as Record<string, unknown>), loading: true };
+    renderExplorer();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+  });
+  it("con el formato ya cargado no hay skeleton", () => {
+    renderExplorer();
+    expect(screen.getByText("grilla anual")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

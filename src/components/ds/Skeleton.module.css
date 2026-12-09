@@ -1,0 +1,94 @@
+/* Skeleton (components.md): la forma de lo que está cargando, sin números ni texto. Mismo relleno (--pill-bg) y radio
+   (--btn-radius) que tenía el skeleton de StatTile: se ve sobre --bg y sobre --surface-card en claro y en oscuro.
+   El pulso es la clase animate-pulse de Tailwind (la misma de src/components/ui/skeleton.tsx) y se apaga con
+   prefers-reduced-motion (motion-reduce:animate-none en Skeleton.tsx). */
+.root {
+  display: block;
+}
+
+.bar {
+  display: block;
+  border-radius: var(--btn-radius);
+  background: var(--pill-bg);
+}
+
+/* Línea de texto o cifra: la caja mide el alto de línea del texto que reemplaza (no salta cuando llega el dato) y la
+   barra mide el tamaño de letra. */
+.line {
+  display: flex;
+  align-items: center;
+  height: calc(var(--sk-size) * var(--sk-leading));
+}
+
+.line > .bar {
+  flex: 1 1 auto;
+  height: var(--sk-size);
+}
+
+/* Tamaños de texto con su interlineado (SKILL.md: xs y sm con --leading-snug; base y md con --leading-normal). */
+.line-xs { --sk-size: var(--text-xs); --sk-leading: var(--leading-snug); }
+.line-sm { --sk-size: var(--text-sm); --sk-leading: var(--leading-snug); }
+.line-base { --sk-size: var(--text-base); --sk-leading: var(--leading-normal); }
+.line-md { --sk-size: var(--text-md); --sk-leading: var(--leading-normal); }
+
+/* Cifra en la display (StatTile): en tarjeta --display-md, héroe --display-lg. */
+.value-md { --sk-size: var(--display-md); --sk-leading: var(--leading-tight); }
+.value-lg { --sk-size: var(--display-lg); --sk-leading: var(--leading-tight); }
+
+.w-xs { width: var(--field-w-xs); }
+.w-sm { width: var(--field-w-sm); }
+.w-md { width: var(--field-w-md); }
+.w-lg { width: var(--field-w-lg); }
+.w-full { width: 100%; }
+
+/* Área de dibujo de un gráfico: el mismo alto que el gráfico que reemplaza. */
+.chart { width: 100%; }
+.chart-lg { height: var(--chart-h-lg); }
+.chart-md { height: var(--chart-h-md); }
+.chart-spark { height: var(--chart-h-spark); }
+
+/* Eje: rótulos en --text-xs. Horizontal bajo el área; vertical a la izquierda, del ancho --chart-axis-w. */
+.axisX {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.axisX .line {
+  width: var(--field-w-xs);
+}
+
+.axisY {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: var(--chart-axis-w);
+}
+
+.axisY .line {
+  width: 100%;
+}
+
+/* Leyenda: muestra de --chart-swatch-w (un tramo de línea, no un círculo) y el nombre en --text-sm. Cada entrada mide
+   --btn-h-md y la separación es --space-2, como los Button de la leyenda real: la fila no salta al llegar el dato. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--btn-h-md);
+}
+
+.swatch {
+  width: var(--chart-swatch-w);
+  height: var(--space-1);
+}
+
+.legendItem .line {
+  width: var(--field-w-sm);
+}

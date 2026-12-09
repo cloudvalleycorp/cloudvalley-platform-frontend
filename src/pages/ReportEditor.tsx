@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCanPublish } from "@/hooks/useCanPublish";
 import { useReadOnly } from "@/hooks/useReadOnly";
 import { useMemberPermissions } from "@/hooks/useMemberPermissions";
-import { ActionLink, Badge, Button, Card, CardMessage, IconButton, Switch, TextField } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardMessage, IconButton, Skeleton, SkeletonGroup, Switch, TextField } from "@/components/ds";
 import {
   Select,
   SelectContent,
@@ -49,6 +49,8 @@ import type { ReportPdfSection } from "@/lib/reportPdf";
 import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
 import { buildLivePdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
+import { formatNumber } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
 import {
   GET_FINANCIAL_REPORT_URL,
   UPDATE_FINANCIAL_REPORT_URL,
@@ -79,16 +81,6 @@ const now = new Date();
 function formatSavedPeriod(period: string): string {
   const { y, m } = parsePeriodString(period);
   return `${MONTH_LABELS[m - 1]} ${y}`;
-}
-
-// Valor de una tarjeta en formato es-AR, como en el mockup: "$84.000", "4,2%".
-// Sin abreviaturas (nada de "138.3k"): los números completos son el contrato.
-function formatCardValue(value: number, unit: string | null, withoutCurrency = false): string {
-  if ((unit === "USD" || unit === "$") && withoutCurrency) return `${Math.round(value).toLocaleString("es-AR")} (sin moneda)`;
-  if (unit === "USD" || unit === "$") return `$${Math.round(value).toLocaleString("es-AR")}`;
-  if (unit === "%") return `${value.toLocaleString("es-AR", { maximumFractionDigits: 1 })}%`;
-  const n = value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
-  return unit ? `${n} ${unit}` : n;
 }
 
 // Meses en minúscula para el texto del mockup ("frente a marzo", "Sin dato en abril").
@@ -1115,6 +1107,8 @@ export default function ReportEditor() {
                       }
                       emptyAction={is_owner ? { label: "Editar reporte", onClick: () => changeMode("edit") } : undefined}
                       missingMessageFor={missingValueNote}
+                      numberFormat={companySettings?.number_format ?? null}
+                      numberFormatLoading={settingsLoading}
                     />
                     {!valuesFailed && (
                       <UnitGroupCharts
@@ -1122,6 +1116,8 @@ export default function ReportEditor() {
                         months={chartMonthsFor(period)}
                         emptyHint={canLoadValues ? undefined : whoLoads}
                         emptyAction={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate(loadValueUrl()) } : undefined}
+                        numberFormat={companySettings?.number_format ?? null}
+                        numberFormatLoading={settingsLoading}
                       />
                     )}
                     </div>
@@ -1238,6 +1234,12 @@ export default function ReportEditor() {
                         </div>
                       </div>
 
+                      {/* Un solo anuncio por grilla de tarjetas mientras carga el formato (ADR-0069); las tarjetas no anuncian. */}
+                      {settingsLoading && section.blocks.length > 0 && (
+                        <SkeletonGroup label="Cargando los valores de las métricas" className="sr-only">
+                          {null}
+                        </SkeletonGroup>
+                      )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {section.blocks.map((block, bi) => {
                           const def = metricById[block.metric_id];
@@ -1257,15 +1259,24 @@ export default function ReportEditor() {
                           return hasValue ? (
                             <div key={bi} className="relative min-w-0">
                               <Card className="h-full" titleAs="h3" title={<span className="block truncate pr-8">{label}</span>}>
-                                <span className="font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text">
-                                  {formatCardValue(view.current, def?.unit ?? null, !!def && isWithoutCurrency(def, currencies, viewCurrentStr))}
-                                </span>
-                                {view.change != null && (
-                                  <span className="text-base text-text-secondary">
-                                    {view.change === 0
-                                      ? `Sin variación frente a ${prevMonthName}`
-                                      : `${view.change > 0 ? "Sube" : "Baja"} ${Math.abs(view.change).toLocaleString("es-AR", { maximumFractionDigits: 1 })}% frente a ${prevMonthName}`}
-                                  </span>
+                                {settingsLoading ? (
+                                  <>
+                                    <Skeleton variant="value" size="md" />
+                                    {view.change != null && <Skeleton size="base" width="md" />}
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text">
+                                      {formatCardValue(view.current, def?.unit ?? null, companySettings?.number_format ?? null, !!def && isWithoutCurrency(def, currencies, viewCurrentStr))}
+                                    </span>
+                                    {view.change != null && (
+                                      <span className="text-base text-text-secondary">
+                                        {view.change === 0
+                                          ? `Sin variación frente a ${prevMonthName}`
+                                          : `${view.change > 0 ? "Sube" : "Baja"} ${formatNumber(Math.abs(view.change), companySettings?.number_format ?? null, 1)}% frente a ${prevMonthName}`}
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </Card>
                               {controls}
@@ -1322,6 +1333,8 @@ export default function ReportEditor() {
                           series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
                           months={chartMonthsFor(period)}
                           emptyHint={canLoadValues ? "Cárgalos desde las tarjetas de arriba." : whoLoads}
+                          numberFormat={companySettings?.number_format ?? null}
+                          numberFormatLoading={settingsLoading}
                         />
                       )}
                       <div className="border-t border-border pt-4">
@@ -1493,7 +1506,13 @@ export default function ReportEditor() {
         }}
       />
 
-      <MetricInfoSheet metric={openInfo} onClose={() => setOpenInfo(null)} history={infoHistory} />
+      <MetricInfoSheet
+        metric={openInfo}
+        onClose={() => setOpenInfo(null)}
+        history={infoHistory}
+        numberFormat={companySettings?.number_format ?? null}
+        numberFormatLoading={settingsLoading}
+      />
 
       <ReportAnalyticsSheet open={analyticsOpen} onOpenChange={changeAnalytics} companyId={company_id} reportId={reportId ?? null} connections={connections} published={publishedVersion != null} sharedCount={is_owner && !failedParts.includes("con quién has compartido el reporte") ? shares.filter((s) => s.report_id === reportId).length : null} onGoToSend={is_owner ? goToSend : undefined} />
 

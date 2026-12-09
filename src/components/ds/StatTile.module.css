@@ -95,17 +95,7 @@
   font-weight: 500;
 }
 
-.skeleton {
-  display: block;
-  width: calc(var(--space-12) * 2);
-  height: var(--display-md);
-  border-radius: var(--btn-radius);
-  background: var(--pill-bg);
-}
-
-.hero .skeleton {
-  height: var(--display-lg);
-}
+/* Cargando: Skeleton variant="value" del catálogo (Skeleton.tsx). */
 
 .error {
   display: inline-flex;

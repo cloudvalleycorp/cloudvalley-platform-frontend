@@ -5,7 +5,7 @@ import { AlertTriangle, BarChart3, Sparkles, Wand2, SlidersHorizontal } from "lu
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
-import { Badge, Button } from "@/components/ds";
+import { Badge, Button, Skeleton, SkeletonGroup } from "@/components/ds";
 import { FundRequiredMetricsSection } from "@/components/metrics/FundRequiredMetricsSection";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
 import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
@@ -328,6 +328,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         unit={m.unit}
         subtitle={staleNote}
         numberFormat={numberFormat}
+        numberFormatLoading={companySettings.isLoading}
         onInfo={() => onOpenMetric(m.id)}
         current={current}
         missing={loadingValues ? ["cargando"] : current == null ? ["sin datos"] : []}
@@ -419,6 +420,12 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
             />
           ))}
         {!noKpisShown && loadingValues && <LoadingState variant="inline" label="Cargando tus KPIs…" />}
+        {/* Un solo anuncio por grilla mientras carga el formato (ADR-0069); las tarjetas no anuncian. */}
+        {!noKpisShown && !loadingValues && companySettings.isLoading && (
+          <SkeletonGroup label="Cargando los valores de tus KPIs" className="sr-only">
+            {null}
+          </SkeletonGroup>
+        )}
         <div className={loadingValues ? "hidden" : "grid sm:grid-cols-2 lg:grid-cols-4 gap-4 empty:hidden"}>
           {visibleKpiOrder.map((key) => {
             const group = byKey.get(key) ?? [];
@@ -491,7 +498,16 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                           <span className="text-xs text-text-secondary">
                             {m.name}
                           </span>
-                          <span className="text-xs font-medium shrink-0">{gCurrent == null ? "Sin dato" : formatMetricUnit(gCurrent, m.unit, numberFormat, true)}</span>
+                          <span className="text-xs font-medium shrink-0">
+                            {gCurrent == null ? (
+                              "Sin dato"
+                            ) : companySettings.isLoading ? (
+                              // Sin label: va dentro de un button y el anuncio lo hace la grilla (SkeletonGroup).
+                              <Skeleton size="xs" width="xs" />
+                            ) : (
+                              formatMetricUnit(gCurrent, m.unit, numberFormat, true)
+                            )}
+                          </span>
                         </button>
                       );
                     })}

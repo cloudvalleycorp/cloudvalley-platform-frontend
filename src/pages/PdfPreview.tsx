@@ -259,13 +259,13 @@ function ChartsSample() {
     <div className={styles.charts}>
       <section aria-label="Gráficos por unidad">
         <h3 className={styles.chartTitle}>Gráficos por unidad (siete series: el grupo de USD se parte en dos)</h3>
-        <UnitGroupCharts series={SERIES} months={MONTHS} />
+        <UnitGroupCharts series={SERIES} months={MONTHS} numberFormat={null} numberFormatLoading={false} />
       </section>
       <section aria-label="Historia de una métrica">
         <h3 className={styles.chartTitle}>Historia de una métrica, tamaño grande</h3>
-        <MetricHistoryChart metric={HISTORY_METRIC} history={HISTORY} size="lg" />
+        <MetricHistoryChart metric={HISTORY_METRIC} history={HISTORY} size="lg" numberFormat={null} numberFormatLoading={false} />
         <h3 className={styles.chartTitle}>Historia de una métrica, tamaño chico</h3>
-        <MetricHistoryChart metric={HISTORY_METRIC} history={HISTORY} size="sm" />
+        <MetricHistoryChart metric={HISTORY_METRIC} history={HISTORY} size="sm" numberFormat={null} numberFormatLoading={false} />
       </section>
       <section aria-label="Tarjeta con sparkline">
         <h3 className={styles.chartTitle}>Tarjeta de métrica con sparkline</h3>

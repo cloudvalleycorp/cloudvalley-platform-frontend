@@ -85,6 +85,21 @@ function fixed(value: number, numberFormat: NumberFormat | null, digits: number)
   return new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
+/** Porcentaje con un decimal fijo y el formato de la startup ("13,5%", "0,0%"). Sin signo propio. */
+export function formatPercentOneDecimal(value: number, numberFormat: NumberFormat | null): string {
+  return `${fixed(value, numberFormat, 1)}%`;
+}
+
+/**
+ * % de cambio de los gráficos (ADR-0069): un decimal fijo para que los ejes alineen decimales, "+" solo si es mayor
+ * que cero y "0,0%" en cero. Se redondea a 0,1 antes de decidir el signo: -0,04 es "0,0%", no "-0,0%".
+ */
+export function formatSignedChangePercent(value: number, numberFormat: NumberFormat | null): string {
+  const rounded = Math.round(value * 10) / 10;
+  if (rounded === 0) return formatPercentOneDecimal(0, numberFormat);
+  return `${rounded > 0 ? "+" : ""}${formatPercentOneDecimal(rounded, numberFormat)}`;
+}
+
 function abbreviate(value: number, numberFormat: NumberFormat | null): string {
   for (let i = 0; i < SCALE_TIERS.length; i++) {
     const { divisor, suffix } = SCALE_TIERS[i];

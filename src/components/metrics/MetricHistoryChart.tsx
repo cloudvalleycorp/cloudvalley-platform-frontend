@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ds";
+import { Button, Skeleton } from "@/components/ds";
 import {
   CartesianGrid,
   Line,
@@ -10,7 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatMetricValue, percentChange, type MetricDef } from "@/lib/metrics";
+import { percentChange, type MetricDef } from "@/lib/metrics";
+import { formatMetricUnit, formatSignedChangePercent } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { chartTokenNumber, chartTokenValue } from "@/lib/reportChartGroups";
 
@@ -44,9 +46,13 @@ type Props = {
   metric: MetricDef;
   history?: MetricHistoryPoint[];
   size?: "lg" | "sm";
+  // Formato de numeración de la startup (ADR-0069); null = sin configurar, se lee como es.
+  numberFormat: NumberFormat | null;
+  // true mientras se carga ese formato: no se dibujan cifras con un formato que puede no ser el suyo.
+  numberFormatLoading: boolean;
 };
 
-export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
+export function MetricHistoryChart({ metric, history, size = "lg", numberFormat, numberFormatLoading }: Props) {
   const [mode, setMode] = useState<Mode>("change");
   const s = SIZES[size];
   const margin = { top: chartTokenNumber(s.marginTop), right: chartTokenNumber(s.marginRight), left: 0, bottom: 0 };
@@ -87,7 +93,7 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
 
   const validPoints = chartData.filter((d) => d.value !== null && d.value !== undefined).length;
   const formatValue = (v: number) =>
-    mode === "absolute" ? formatMetricValue(v, metric.unit) : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+    mode === "absolute" ? formatMetricUnit(v, metric.unit, numberFormat, true) : formatSignedChangePercent(v, numberFormat);
 
   return (
     <div>
@@ -103,6 +109,9 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
         </div>
       </div>
 
+      {numberFormatLoading ? (
+        <Skeleton variant="chart" size={size === "lg" ? "lg" : "md"} label={`Cargando el gráfico de ${metric.name}`} />
+      ) : (
       <div className="border border-border rounded-btn p-3 bg-surface-card" style={{ height: s.height }}>
         {validPoints >= 1 ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -158,6 +167,7 @@ export function MetricHistoryChart({ metric, history, size = "lg" }: Props) {
           </div>
         )}
       </div>
+      )}
       <p className="text-xs text-text-secondary mt-2">
         {mode === "change" ? "Variación porcentual respecto al mes anterior." : `Valor absoluto por mes (${absoluteLabel}).`}
       </p>

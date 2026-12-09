@@ -3,6 +3,7 @@ import { AlertCircle, ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "./Badge";
 import { Card, InteractiveCard } from "./Card";
+import { Skeleton } from "./Skeleton";
 import styles from "./StatTile.module.css";
 
 export interface StatDelta {
@@ -63,7 +64,7 @@ export function StatTile({
   const trend = delta?.trend ?? "neutral";
 
   let figure: ReactNode;
-  if (state === "loading") figure = <span className={styles.skeleton} aria-hidden="true" />;
+  if (state === "loading") figure = <Skeleton variant="value" size={hero ? "lg" : "md"} width="sm" />;
   else if (state === "error")
     figure = (
       <span className={styles.error} role="alert">

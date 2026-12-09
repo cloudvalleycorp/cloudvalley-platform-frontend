@@ -13,6 +13,7 @@ import { ScrollHint } from "@/components/metrics/ScrollHint";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ds";
+import { SkeletonSection } from "@/components/SkeletonSection";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LayoutGrid, Table2, ListChecks, PencilLine, BarChart3 } from "lucide-react";
 import { type MetricDef, type RawField, sourceLabel } from "@/lib/metrics";
@@ -456,8 +457,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
           )}
 
           <div key={`${activeCat}-${view}`}>
-            {financial.loading ? (
-              <LoadingState variant="centered" className="py-12" />
+            {financial.loading || companySettings.isLoading ? (
+              // Un solo cargador: sin las métricas o sin el formato de la startup no se muestran cifras, porque podrían
+              // leerse con otra numeración (ADR-0069). Es la forma de lo que viene (filas de carga y tabla), no un gráfico.
+              <SkeletonSection label="Cargando tus métricas" rows={6} columns={4} />
             ) : view === "annual" ? (
               inputDefs.length === 0 && calcDefs.length === 0 ? (
                 emptyCategory
@@ -608,6 +611,8 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         metric={pageMode === "data" ? openInfo : null}
         onClose={() => setOpenInfo(null)}
         history={infoHistory}
+        numberFormat={companySettings.settings?.number_format ?? null}
+        numberFormatLoading={companySettings.isLoading}
         onEdit={(m) => {
           setOpenInfo(null);
           navigate(`/metrics/${m.id}`);

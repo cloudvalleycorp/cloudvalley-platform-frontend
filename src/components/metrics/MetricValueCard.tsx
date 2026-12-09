@@ -1,8 +1,9 @@
 import { memo, type ReactNode } from "react";
 import { Info, ArrowUp, ArrowDown } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
-import { formatMetricUnit, formatNumber } from "@/lib/formatAmount";
+import { formatMetricUnit, formatPercentOneDecimal } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
+import { Skeleton } from "@/components/ds";
 import { CARRIED_LEGEND } from "@/lib/metricInputs";
 
 type Props = {
@@ -24,6 +25,8 @@ type Props = {
   sparkData: { v: number | null }[];
   // Formato de numeración de la startup; sin configurar se lee como es-AR.
   numberFormat?: NumberFormat | null;
+  // true mientras se carga ese formato: la cifra y la variación esperan (ADR-0069).
+  numberFormatLoading?: boolean;
   // true = el servidor dice que este período no tiene dato de origen: el valor es el último conocido, repetido.
   carried?: boolean;
   // true = el valor de dinero se cargó sin moneda: se dice "(sin moneda)" en vez de afirmar "$".
@@ -43,6 +46,7 @@ export const MetricValueCard = memo(function MetricValueCard({
   change,
   sparkData,
   numberFormat = null,
+  numberFormatLoading = false,
   carried = false,
   withoutCurrency = false,
 }: Props) {
@@ -80,6 +84,17 @@ export const MetricValueCard = memo(function MetricValueCard({
           <div className="border border-dashed border-border rounded-btn p-3 mt-1">
             <div className="text-xs text-text-secondary">{missingMessage ?? "Métrica no disponible."}</div>
           </div>
+        ) : numberFormatLoading && current != null ? (
+          // Sin label: el anuncio lo hace la grilla (SkeletonGroup), uno por bloque, y aquí ya hay un aria-live (no se anida
+          // un role="status"). La variación ocupa su línea (mt-1 y --text-xs) para que la tarjeta no salte al llegar el dato.
+          <>
+            <Skeleton variant="value" size="md" />
+            {change != null && (
+              <div className="mt-1">
+                <Skeleton size="xs" width="md" />
+              </div>
+            )}
+          </>
         ) : (
           <>
             <div className={carried && current != null ? "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text-secondary" : "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text"}>
@@ -96,7 +111,7 @@ export const MetricValueCard = memo(function MetricValueCard({
                 ) : (
                   <ArrowDown size={12} strokeWidth={1.5} aria-hidden="true" />
                 )}
-                {formatNumber(changeAbs as number, numberFormat, 1)}% vs mes anterior
+                {formatPercentOneDecimal(changeAbs as number, numberFormat)} vs mes anterior
               </div>
             )}
           </>

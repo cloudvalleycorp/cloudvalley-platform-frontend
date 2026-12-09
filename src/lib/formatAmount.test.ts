@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatMetricUnit, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
+import { formatAmount, formatMetricUnit, formatNumberExample, formatSignedChangePercent, toPlainNumber } from "@/lib/formatAmount";
+
+describe("formatSignedChangePercent: % de cambio de los gráficos (ADR-0069)", () => {
+  it.each([
+    // valor, es, en
+    [84000, "+84.000,0%", "+84,000.0%"],
+    [0.135, "+0,1%", "+0.1%"],
+    [15, "+15,0%", "+15.0%"],
+    [13.5, "+13,5%", "+13.5%"],
+    [-13.5, "-13,5%", "-13.5%"],
+    [-0.04, "0,0%", "0.0%"],
+    [0.04, "0,0%", "0.0%"],
+    [0, "0,0%", "0.0%"],
+  ])("%s", (value, es, en) => {
+    expect(formatSignedChangePercent(value, "es")).toBe(es);
+    expect(formatSignedChangePercent(value, "en")).toBe(en);
+    expect(formatSignedChangePercent(value, null)).toBe(es);
+  });
+});
 
 describe("formatAmount: un solo formateador con el formato de la startup", () => {
   it("formato es: punto de miles y coma decimal", () => {

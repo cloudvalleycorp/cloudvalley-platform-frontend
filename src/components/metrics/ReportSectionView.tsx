@@ -9,6 +9,7 @@ import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
 import { isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
 import { EmptyState } from "@/components/EmptyState";
+import { SkeletonGroup } from "@/components/ds";
 
 type Props = {
   section: ReportSection;
@@ -33,6 +34,8 @@ type Props = {
   onInfo: (m: MetricDef) => void;
   // Formato de numeración que se aplica a los valores (la vista del fondo lo recibe del servidor); sin él, el de siempre.
   numberFormat?: NumberFormat | null;
+  // true mientras la startup carga su propio formato. La vista del fondo no lo pasa: su formato llega con los datos.
+  numberFormatLoading?: boolean;
   // Moneda de cada valor cargado (período -> clave -> moneda). Con ella, un monto sin moneda se dice "(sin moneda)".
   currencies?: ValueCurrencies;
   // Vacíos (ADR-0024). Sin estas props valen los textos neutros, que también lee el fondo: sin botón.
@@ -63,6 +66,7 @@ export function ReportSectionView({
   period,
   onInfo,
   numberFormat,
+  numberFormatLoading,
   currencies = {},
   emptyDescription = "Aquí verás las métricas que la startup incluya, con su valor del período. Si suma alguna en una versión nueva, aparecerá aquí.",
   emptyAction,
@@ -96,6 +100,13 @@ export function ReportSectionView({
       {resolvedBlocks.length === 0 ? (
         <EmptyState title="Esta sección todavía no tiene métricas." description={emptyDescription} action={emptyAction} bordered={false} className="p-8" />
       ) : (
+        <>
+        {/* Un solo anuncio por grilla mientras carga el formato (ADR-0069); las tarjetas no anuncian. */}
+        {numberFormatLoading && (
+          <SkeletonGroup label="Cargando los valores de las métricas" className="sr-only">
+            {null}
+          </SkeletonGroup>
+        )}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {resolvedBlocks.map((def) => (
             <MetricBlockCard
@@ -115,11 +126,13 @@ export function ReportSectionView({
               historyPeriodStrs={historyPeriodStrs}
               onInfo={onInfo}
               numberFormat={numberFormat}
+              numberFormatLoading={numberFormatLoading}
               withoutCurrency={isWithoutCurrency(def, currencies, currentPeriodStr)}
               missingNote={missingMessageFor?.(def)}
             />
           ))}
         </div>
+        </>
       )}
       {showNote && section.notes?.trim() && <p className="text-base text-text whitespace-pre-line">{section.notes.trim()}</p>}
     </div>
@@ -142,6 +155,7 @@ function MetricBlockCard({
   historyPeriodStrs,
   onInfo,
   numberFormat,
+  numberFormatLoading,
   withoutCurrency = false,
   missingNote,
 }: {
@@ -162,6 +176,7 @@ function MetricBlockCard({
   historyPeriodStrs: string[];
   onInfo: (m: MetricDef) => void;
   numberFormat?: NumberFormat | null;
+  numberFormatLoading?: boolean;
 }) {
   const isQueryBased = isQueryBasedMetric(def);
 
@@ -218,6 +233,7 @@ function MetricBlockCard({
       change={resolved.change}
       sparkData={resolved.sparkData}
       numberFormat={numberFormat}
+      numberFormatLoading={numberFormatLoading}
       withoutCurrency={withoutCurrency}
     />
   );

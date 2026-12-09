@@ -38,6 +38,34 @@ describe("MetricValueCard: variación", () => {
     card(null);
     expect(screen.getByText("$1,7M")).toBeInTheDocument();
   });
+
+  it("la variación rellena a un decimal", () => {
+    card(15);
+    expect(screen.getByText(/15,0% vs mes anterior/)).toBeInTheDocument();
+  });
+});
+
+describe("MetricValueCard: formato de numeración cargando (ADR-0069)", () => {
+  const base = { name: "MRR", unit: "USD", onInfo: () => {}, current: 1_700_000, missing: [], change: 12.5, sparkData: [] };
+
+  it("muestra el skeleton, sin cifra ni variación, y no anuncia nada por su cuenta (lo anuncia la grilla)", () => {
+    const { container } = render(<MetricValueCard {...base} numberFormatLoading />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(2);
+    expect(screen.queryByText(/\$1/)).toBeNull();
+    expect(screen.queryByText(/vs mes anterior/)).toBeNull();
+  });
+
+  it("sin variación el skeleton es una sola línea", () => {
+    const { container } = render(<MetricValueCard {...base} change={null} numberFormatLoading />);
+    expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(1);
+  });
+
+  it("cargado y sin formato configurado se lee como es, sin skeleton", () => {
+    render(<MetricValueCard {...base} numberFormat={null} />);
+    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
 
 describe("MetricValueCard: aviso de datos faltantes (H-1)", () => {

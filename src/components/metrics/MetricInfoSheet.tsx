@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { Pencil, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ds";
-import { formatMetricValue, type MetricDef, type RawField } from "@/lib/metrics";
+import { Button, Skeleton } from "@/components/ds";
+import { type MetricDef, type RawField } from "@/lib/metrics";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { MetricHistoryChart, type MetricHistoryPoint } from "@/components/metrics/MetricHistoryChart";
 import { MetricLineagePanel } from "@/components/metrics/MetricLineagePanel";
@@ -37,9 +39,13 @@ type Props = {
   fundRequired?: FundRequiredMetricRow[];
   // Conectar una fuente es del dueño y de planes con planillas: sin esto no se ofrece el bloque.
   canConnectSource?: boolean;
+  // Formato de numeración de la startup (ADR-0069); null = sin configurar, se lee como es.
+  numberFormat: NumberFormat | null;
+  // true mientras se carga ese formato: no se muestran cifras con un formato que puede no ser el suyo.
+  numberFormatLoading: boolean;
 };
 
-export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired, canConnectSource = false }: Props) {
+export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired, canConnectSource = false, numberFormat, numberFormatLoading }: Props) {
   const sorted = useMemo(
     () =>
       (history ?? [])
@@ -82,7 +88,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               </div>
             )}
             <MetricReadSummary metric={metric} allMetrics={allMetrics} fundRequired={fundRequired} />
-            {sorted.length >= 2 && <MetricHistoryChart key={metric.id} metric={metric} history={history} size="sm" />}
+            {sorted.length >= 2 && <MetricHistoryChart key={metric.id} metric={metric} history={history} size="sm" numberFormat={numberFormat} numberFormatLoading={numberFormatLoading} />}
 
             {history !== undefined && sorted.length === 0 && (
               <div className="text-xs text-text-secondary border border-dashed border-border rounded-btn p-3">
@@ -92,8 +98,14 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
 
             {sorted.length === 1 && (
               <div className="text-xs text-text-secondary border border-dashed border-border rounded-btn p-3">
-                Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                {formatMetricValue(sorted[0].value, metric.unit)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                {numberFormatLoading ? (
+                  <Skeleton size="xs" width="full" label={`Cargando el valor de ${metric.name}`} />
+                ) : (
+                  <>
+                    Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
+                    {formatMetricUnit(sorted[0].value, metric.unit, numberFormat, true)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                  </>
+                )}
               </div>
             )}
 

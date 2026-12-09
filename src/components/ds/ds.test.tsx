@@ -13,6 +13,8 @@ import {
   NavItem,
   ProgressBar,
   SelectField,
+  Skeleton,
+  SkeletonGroup,
   StatTile,
   Switch,
   TaskList,
@@ -152,6 +154,52 @@ describe("ProgressBar", () => {
     expect(empty).not.toHaveAttribute("aria-valuenow");
     expect(empty).toHaveAttribute("aria-valuetext", "Sin dato");
     expect(screen.getByRole("progressbar", { name: "Sin avance" })).toHaveAttribute("aria-valuenow", "0");
+  });
+});
+
+describe("Skeleton", () => {
+  it("sin label queda oculto a la tecnología asistiva y no muestra ningún número", () => {
+    const { container } = render(<Skeleton variant="value" />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(root.textContent).toBe("");
+  });
+
+  it("con label se anuncia con role status, aria-busy y el texto de lo que carga", () => {
+    render(<Skeleton variant="chart" size="md" label="Cargando el gráfico de Revenue" />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveTextContent("Cargando el gráfico de Revenue");
+  });
+
+  it("el pulso se apaga con prefers-reduced-motion", () => {
+    const { container } = render(<Skeleton />);
+    expect((container.firstElementChild as HTMLElement).className).toContain("motion-reduce:animate-none");
+  });
+
+  it("SkeletonGroup anuncia una sola vez las piezas de un gráfico", () => {
+    render(
+      <SkeletonGroup label="Cargando el gráfico">
+        <Skeleton variant="legend" count={3} />
+        <Skeleton variant="chart" />
+        <Skeleton variant="axis" />
+      </SkeletonGroup>,
+    );
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando el gráfico");
+  });
+
+  it("la leyenda dibuja una entrada por serie, sin cortar a cuatro", () => {
+    const { container } = render(<Skeleton variant="legend" count={6} />);
+    expect(container.querySelectorAll("[class*='legendItem']")).toHaveLength(6);
+  });
+
+  it("StatTile cargando usa el Skeleton del catálogo en lugar de la cifra", () => {
+    const { container } = render(<StatTile label="Revenue" value="$48.2k" state="loading" />);
+    expect(screen.queryByText("$48.2k")).toBeNull();
+    expect(container.querySelector("[data-skeleton]")).not.toBeNull();
+    expect(container.querySelector("[aria-busy='true']")).not.toBeNull();
   });
 });
 
