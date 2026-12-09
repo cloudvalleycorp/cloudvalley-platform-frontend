@@ -29,6 +29,7 @@ Las tarjetas usan `formatMetricUnit` con el `number_format` de la startup; los g
 - El Skeleton con pulso (el que ya usa la app, apagado con movimiento reducido) es el estado de carga del formato.
 - Se suma el Skeleton al Dashboard del founder (`StatTile`, 0 clics), a la pestaña Explorador y a la lista agrupada de Métricas. Roles: founder dueño y miembro. Sin efecto en investor, admin ni persona invitada.
 - Alternativas descartadas: skeleton fijo (se confunde con un bloque vacío) y sin skeleton (riesgo de leer `$84.000` como 84 dólares).
+- El dueño aprobó el componente Skeleton en el catálogo del sistema de diseño (2026-12-08). Lo documenta `design-system-architect` en `components.md` y `SKILL.md`.
 - Decisión del asistente, sin ratificar: no se construye un aviso si falla la lectura del formato; queda en PRD-20.
 
 ## Fuera de alcance (PRD-14)
