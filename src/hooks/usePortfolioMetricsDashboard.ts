@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   LIST_PORTFOLIO_METRICS_DASHBOARD_URL,
   type PortfolioMetricsDashboardParams,
@@ -69,9 +69,11 @@ export function usePortfolioMetricsDashboard(params: PortfolioMetricsDashboardPa
         : `${params.period_from}:${params.period_to}`;
   const reqKey = [...(opts.requirementIds ?? [])].sort().join(",");
   const metricKey = [...(opts.metricIds ?? [])].sort().join(",");
-  const { data = EMPTY, isLoading: loading, isError, refetch } = useQuery({
+  const { data = EMPTY, isLoading: loading, isError, refetch, isPlaceholderData } = useQuery({
     queryKey: ["portfolio-metrics-dashboard", periodKey, reqKey, metricKey, opts.segmentId ?? ""],
     queryFn: () => fetchDashboard(params, opts),
+    // Cambiar de rango o de métrica no borra la pantalla: se muestra lo anterior hasta que llega lo nuevo (la carga en frío tarda unos segundos).
+    placeholderData: keepPreviousData,
     // 429 no se reintenta automático — la spec pide "sin reintento
     // inmediato", así que no sumamos más presión al rate limit del fondo.
     retry: () => false,
@@ -85,6 +87,8 @@ export function usePortfolioMetricsDashboard(params: PortfolioMetricsDashboardPa
     forbidden: data.forbidden,
     rateLimited: data.rateLimited,
     failed: data.failed || isError,
+    // true mientras se muestra lo del rango anterior y llega lo nuevo: la pantalla no debe presentarlo como el rango elegido.
+    refreshing: isPlaceholderData,
     refetch,
   };
 }

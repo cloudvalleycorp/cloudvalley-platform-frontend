@@ -128,7 +128,11 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
       <div className="page-container space-y-6">
         <PageHeader
           title="Portfolio"
-          subtitle={companies.length === 0 ? "Las startups conectadas con sus métricas, para compararlas." : `Las startups conectadas con sus métricas, para compararlas. ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`}
+          subtitle={
+            companies.length === 0
+              ? "Las startups conectadas con sus métricas."
+              : `${mode === "compare" ? "Compara tus startups métrica por métrica." : "Las startups conectadas con sus métricas."} ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`
+          }
           action={
             companies.length === 0 ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +255,7 @@ function PortfolioCatalogView({
   // F.4 (D96): el catálogo usa el ÚLTIMO MES COMPLETO. A principios de mes el mes en curso todavía no terminó y
   // marcaba "Sin reportar" a startups que sí reportaron. "Al día" es dato del último mes completo.
   const periodString = lastCompletePeriod();
-  const { rows, loading, forbidden } = usePortfolioMetricsDashboard(
+  const { rows, loading, forbidden, failed, refetch } = usePortfolioMetricsDashboard(
     { period: periodString },
     { requirementIds: mandatory.map((r) => r.requirement_id) }
   );
@@ -296,7 +300,24 @@ function PortfolioCatalogView({
   };
 
   if (forbidden) {
-    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintenta en unos minutos." />;
+    return (
+      <EmptyState
+        icon={Building2}
+        title="No tienes acceso a las métricas de este fondo."
+        description="Si crees que es un error, pide acceso al dueño de tu fondo."
+      />
+    );
+  }
+  // Un fallo del servidor no es "nadie reportó": se dice que no se pudo cargar, en vez de pintar "Sin reportar" en cada startup.
+  if (failed) {
+    return (
+      <EmptyState
+        icon={Building2}
+        title="No pudimos cargar el catálogo."
+        description="Tus datos siguen guardados. Inténtalo de nuevo en unos segundos."
+        action={{ label: "Reintentar", onClick: () => void refetch() }}
+      />
+    );
   }
 
   return (
@@ -431,11 +452,15 @@ function PortfolioCompareView({
   );
   const pagedCompanies = useMemo(() => searchedCompanies.slice(0, visibleCount), [searchedCompanies, visibleCount]);
 
-  const { rows, periods, portfolioAggregates, forbidden, rateLimited, loading, failed, refetch } = usePortfolioMetricsDashboard(
+  const navigate = useNavigate();
+  const { rows, periods, portfolioAggregates, forbidden, rateLimited, loading, failed, refreshing, refetch } = usePortfolioMetricsDashboard(
     range.kind === "custom" ? { range: "custom", from: range.from ?? "", to: range.to ?? "" } : { range: range.kind },
     { requirementIds: selectedMetrics.map((r) => r.requirement_id), segmentId: selectedSegmentId }
   );
-  const latestPeriod = periods.at(-1);
+  // El mes en curso casi no tiene datos: Último período y Promedio leen el último mes COMPLETO del rango (igual que el Catálogo, D96 F.4).
+  // Evolución sigue mostrando todo el rango.
+  const completeLimit = lastCompletePeriod();
+  const latestPeriod = periods.filter((p) => p <= completeLimit).at(-1) ?? periods.at(-1);
 
   const rowByKey = useMemo(() => {
     const map = new Map<string, (typeof rows)[number]>();
@@ -453,10 +478,24 @@ function PortfolioCompareView({
     );
   }
   if (rateLimited) {
-    return <EmptyState icon={Building2} title="Espera un momento." description="Se alcanzó el límite de consultas para tu fondo. Vuelve a intentarlo en unos minutos." />;
+    return (
+      <EmptyState
+        icon={Building2}
+        title="Espera un momento."
+        description="Hiciste muchas consultas seguidas. Vuelve a intentarlo en un minuto."
+        action={{ label: "Volver al catálogo", onClick: () => navigate("/portfolio") }}
+      />
+    );
   }
   if (forbidden) {
-    return <EmptyState icon={Building2} title="No se pudo cargar el dashboard." description="Reintenta en unos minutos." />;
+    return (
+      <EmptyState
+        icon={Building2}
+        title="No tienes acceso a la comparación de este fondo."
+        description="Si crees que es un error, pide acceso al dueño de tu fondo."
+        action={{ label: "Volver al catálogo", onClick: () => navigate("/portfolio") }}
+      />
+    );
   }
 
   return (
@@ -474,8 +513,8 @@ function PortfolioCompareView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <RangeSelect value={range} onChange={setRange} />
         <ToggleGroup type="single" value={compareMode} onValueChange={(v) => v && setCompareMode(v as CompareMode)} className="justify-start">
-          <ToggleGroupItem value="snapshot" size="sm" className="text-xs px-3">Snapshot</ToggleGroupItem>
-          <ToggleGroupItem value="trend" size="sm" className="text-xs px-3">Trend</ToggleGroupItem>
+          <ToggleGroupItem value="snapshot" size="sm" className="text-xs px-3">Último período</ToggleGroupItem>
+          <ToggleGroupItem value="trend" size="sm" className="text-xs px-3">Evolución</ToggleGroupItem>
           <ToggleGroupItem value="average" size="sm" className="text-xs px-3">Promedio</ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -500,8 +539,25 @@ function PortfolioCompareView({
         </div>
       )}
 
+      {refreshing && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          Actualizando la comparación de {companies.length} startup{companies.length === 1 ? "" : "s"}…
+        </p>
+      )}
+      {!loading && !failed && compareMode !== "trend" && latestPeriod && (
+        <p className="text-xs text-muted-foreground">
+          Valores de {periodName(latestPeriod, new Date().getFullYear())}, el último mes completo del rango.
+        </p>
+      )}
+
+      <div aria-busy={refreshing} className={refreshing ? "opacity-60 transition-opacity" : undefined}>
       {loading ? (
-        <SkeletonSection rows={Math.max(searchedCompanies.length, 3)} columns={2} label="Cargando la comparación del portfolio" />
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            Cargando la comparación de {companies.length} startup{companies.length === 1 ? "" : "s"}. Puede tardar unos segundos.
+          </p>
+          <SkeletonSection rows={Math.max(searchedCompanies.length, 3)} columns={2} label="Cargando la comparación del portfolio" />
+        </div>
       ) : failed ? (
         <EmptyState
           icon={Building2}
@@ -533,7 +589,7 @@ function PortfolioCompareView({
                     {cov ? `${cov.ok_count}/${cov.target_count} al día` : "Sin dato"}
                     {" · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
-                    {compareMode === "average" && average !== undefined && ` · promedio ${formatRequirementValue(average, metric)}`}
+                    {compareMode === "average" && average !== undefined && ` · promedio del portfolio en ${periodName(period ?? "", new Date().getFullYear())}: ${formatRequirementValue(average, metric)}`}
                   </p>
                 </div>
                 <PortfolioMetricBarChart
@@ -554,6 +610,7 @@ function PortfolioCompareView({
           })}
         </div>
       )}
+      </div>
 
       {searchedCompanies.length > visibleCount && (
         <div className="flex justify-center">
@@ -592,7 +649,7 @@ function PortfolioTrendView({
                 <tr className="text-text-secondary">
                   <th className="text-left font-normal py-1 pr-3">Startup</th>
                   {periods.map((p) => (
-                    <th key={p} className="text-right font-normal py-1 px-2 whitespace-nowrap">{p}</th>
+                    <th key={p} className="text-right font-normal py-1 px-2 whitespace-nowrap">{periodName(p, new Date().getFullYear())}</th>
                   ))}
                 </tr>
               </thead>

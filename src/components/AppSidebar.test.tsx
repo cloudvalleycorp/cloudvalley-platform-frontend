@@ -31,11 +31,11 @@ const renderAt = (path: string) =>
     </QueryClientProvider>,
   );
 
-describe("AppSidebar del fondo: fuera del MVP", () => {
-  it("no ofrece Comparar aunque haya 2 o más startups", () => {
+describe("AppSidebar del fondo", () => {
+  it("ofrece Comparar junto a Catálogo cuando hay 2 o más startups conectadas (PA-23)", () => {
     renderAt("/portfolio");
     expect(screen.getByRole("link", { name: "Catálogo" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Comparar" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Comparar" })).toHaveAttribute("href", "/portfolio?mode=compare");
   });
 
   it("no ofrece Segmentos, y Métricas sigue", () => {

@@ -182,8 +182,10 @@ function MetricsNavGroup() {
 // empresas era un solo switch perdido arriba a la derecha). El sub-ítem
 // Comparar se oculta con menos de 2 empresas conectadas — comparar una
 // empresa contra sí misma no aporta nada.
-// Fuera del MVP por decisión del dueño: "Comparar" y "Segmentos" no se ofrecen en el menú del fondo.
-// Las rutas (/portfolio?mode=compare, /requisitos?tab=segments) y el código se conservan; para volver a mostrarlos, poné true.
+// Comparar vuelve al menú del fondo por decisión expresa del dueño (2026-12-09, PA-23, ADR-0074).
+export const SHOW_COMPARE_NAV = true;
+// Fuera del MVP por decisión del dueño: "Segmentos" no se ofrece en el menú del fondo.
+// La ruta (/requisitos?tab=segments) y el código se conservan; para volver a mostrarlo, poné true.
 export const SHOW_OUT_OF_MVP_INVESTOR_NAV = false;
 
 function PortfolioNavGroup() {
@@ -226,7 +228,7 @@ function PortfolioNavGroup() {
         <SubNav
           items={[
             { to: "/portfolio", label: "Catálogo", active: inPortfolioArea && !isCompare },
-            ...(SHOW_OUT_OF_MVP_INVESTOR_NAV && canCompare ? [{ to: "/portfolio?mode=compare", label: "Comparar", active: inPortfolioArea && isCompare }] : []),
+            ...(SHOW_COMPARE_NAV && canCompare ? [{ to: "/portfolio?mode=compare", label: "Comparar", active: inPortfolioArea && isCompare }] : []),
           ]}
         />
       </CollapsibleContent>

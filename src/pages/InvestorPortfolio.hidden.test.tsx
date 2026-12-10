@@ -105,7 +105,7 @@ describe("Portfolio: celdas ocultas por la startup (S-D4)", () => {
 
   it("la tendencia muestra 'No visible' en cada período, sin el valor", () => {
     renderAt("/portfolio?mode=compare");
-    fireEvent.click(screen.getByRole("radio", { name: "Trend" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Evolución" }));
     expect(screen.getAllByText("No visible")).toHaveLength(2);
     expect(screen.queryByText("Sin reportar")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(SENTINEL_RE);
