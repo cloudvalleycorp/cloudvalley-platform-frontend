@@ -5,9 +5,9 @@ import {
   type PortfolioMetricsDashboardResponse,
 } from "@/lib/metricRequirements";
 
-type Result = PortfolioMetricsDashboardResponse & { forbidden: boolean; rateLimited: boolean };
+type Result = PortfolioMetricsDashboardResponse & { forbidden: boolean; rateLimited: boolean; failed: boolean };
 
-const EMPTY: Result = { periods: [], rows: [], portfolio_aggregates: {}, skipped: [], forbidden: false, rateLimited: false };
+const EMPTY: Result = { periods: [], rows: [], portfolio_aggregates: {}, skipped: [], forbidden: false, rateLimited: false, failed: false };
 
 type Options = {
   requirementIds?: string[];
@@ -40,7 +40,8 @@ async function fetchDashboard(params: PortfolioMetricsDashboardParams, opts: Opt
   // evalúa startup×requisito×período) — mensaje explícito de "esperá un
   // momento" en vez de reintentar automático o mostrar vacío en silencio.
   if (res.status === 429) return { ...EMPTY, rateLimited: true };
-  if (!res.ok) return EMPTY;
+  // Un fallo del servidor (500, 504...) no es "sin datos": se marca para mostrar el error con reintento en vez de una vista vacía.
+  if (!res.ok) return { ...EMPTY, failed: true };
   const data = await res.json();
   return {
     periods: Array.isArray(data?.periods) ? data.periods : [],
@@ -49,6 +50,7 @@ async function fetchDashboard(params: PortfolioMetricsDashboardParams, opts: Opt
     skipped: Array.isArray(data?.skipped) ? data.skipped : [],
     forbidden: false,
     rateLimited: false,
+    failed: false,
   };
 }
 
@@ -67,7 +69,7 @@ export function usePortfolioMetricsDashboard(params: PortfolioMetricsDashboardPa
         : `${params.period_from}:${params.period_to}`;
   const reqKey = [...(opts.requirementIds ?? [])].sort().join(",");
   const metricKey = [...(opts.metricIds ?? [])].sort().join(",");
-  const { data = EMPTY, isLoading: loading } = useQuery({
+  const { data = EMPTY, isLoading: loading, isError, refetch } = useQuery({
     queryKey: ["portfolio-metrics-dashboard", periodKey, reqKey, metricKey, opts.segmentId ?? ""],
     queryFn: () => fetchDashboard(params, opts),
     // 429 no se reintenta automático — la spec pide "sin reintento
@@ -82,5 +84,7 @@ export function usePortfolioMetricsDashboard(params: PortfolioMetricsDashboardPa
     loading,
     forbidden: data.forbidden,
     rateLimited: data.rateLimited,
+    failed: data.failed || isError,
+    refetch,
   };
 }

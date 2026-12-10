@@ -9,6 +9,7 @@ import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershi
 import { PageHeader } from "@/components/PageHeader";
 import { Button, Card, InteractiveCard } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
+import { SkeletonSection } from "@/components/SkeletonSection";
 import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadingState } from "@/components/LoadingState";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -430,7 +431,7 @@ function PortfolioCompareView({
   );
   const pagedCompanies = useMemo(() => searchedCompanies.slice(0, visibleCount), [searchedCompanies, visibleCount]);
 
-  const { rows, periods, portfolioAggregates, forbidden, rateLimited } = usePortfolioMetricsDashboard(
+  const { rows, periods, portfolioAggregates, forbidden, rateLimited, loading, failed, refetch } = usePortfolioMetricsDashboard(
     range.kind === "custom" ? { range: "custom", from: range.from ?? "", to: range.to ?? "" } : { range: range.kind },
     { requirementIds: selectedMetrics.map((r) => r.requirement_id), segmentId: selectedSegmentId }
   );
@@ -499,7 +500,16 @@ function PortfolioCompareView({
         </div>
       )}
 
-      {selectedMetrics.length === 0 ? (
+      {loading ? (
+        <SkeletonSection rows={Math.max(searchedCompanies.length, 3)} columns={2} label="Cargando la comparación del portfolio" />
+      ) : failed ? (
+        <EmptyState
+          icon={Building2}
+          title="No pudimos cargar la comparación."
+          description="Tus datos siguen guardados. Inténtalo de nuevo en unos segundos."
+          action={{ label: "Reintentar", onClick: () => void refetch() }}
+        />
+      ) : selectedMetrics.length === 0 ? (
         <EmptyState
           icon={SlidersHorizontal}
           title="Deseleccionaste todas las métricas."
