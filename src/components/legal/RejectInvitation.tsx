@@ -53,6 +53,8 @@ export function RejectInvitation() {
         No acepto la invitación
       </Button>
       <FormDialog
+        size="narrow"
+        busy={busy}
         open={open}
         onOpenChange={(o) => {
           if (busy) return;
@@ -72,7 +74,7 @@ export function RejectInvitation() {
           </>
         }
       >
-        <Checkbox id="reject-suppress" label="No volver a escribirme" checked={suppress} onCheckedChange={(v) => setSuppress(v === true)} disabled={busy} />
+        <Checkbox id="reject-suppress" label="No volver a invitarme" checked={suppress} onCheckedChange={(v) => setSuppress(v === true)} disabled={busy} />
         {error && (
           <p role="alert" className="text-base text-danger">
             {error}

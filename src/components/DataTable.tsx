@@ -7,6 +7,8 @@ export type DataTableColumn<T> = {
   onHeaderClick?: () => void;
   align?: "left" | "right";
   cellClassName?: string;
+  /** Para que el encabezado use el mismo padding horizontal que la celda cuando ésta lo cambia (cellClassName). */
+  headerClassName?: string;
   cell: (row: T) => ReactNode;
 };
 
@@ -80,6 +82,7 @@ export function DataTable<T>({
                   "font-normal px-5 py-3",
                   col.align === "right" ? "text-right" : "text-left",
                   col.onHeaderClick && "cursor-pointer",
+                  col.headerClassName,
                 )}
               >
                 {col.header}

@@ -25,6 +25,8 @@ type Props = {
   task?: EditableTask | null;
   // "Solicitar documento" (Data Room) arranca con "Se completa con un documento" encendido.
   defaultRequiresDoc?: boolean;
+  /** Quién crea la tarea: define el texto de ayuda de "Se completa con". Explícita en cada llamador. */
+  audience: "startup" | "fund";
 };
 
 // D83: una tarea no pide pilar. Compartido entre "Agregar tarea propia" (startup), "Pedir una tarea" (fondo,
@@ -40,6 +42,7 @@ export function AddRoadmapTaskDialog({
   hideTargetPicker,
   task,
   defaultRequiresDoc,
+  audience,
 }: Props) {
   const { upsertTask } = useRoadmapCatalogMutations();
   const initial = () => (task ? draftFromTask(task) : emptyDraft({ requiresDoc: defaultRequiresDoc }));
@@ -95,6 +98,7 @@ export function AddRoadmapTaskDialog({
 
   return (
     <FormDialog
+      size="regular"
       open={open}
       onOpenChange={resetAndOpenChange}
       title={title}
@@ -185,11 +189,15 @@ export function AddRoadmapTaskDialog({
                 onCheckedChange={(c) => setDraft({ ...draft, requires_doc: c === true })}
               />
               <Checkbox
-                label="Un reporte creado y compartido con tu fondo"
+                label={audience === "fund" ? "Un Update que la startup te comparta" : "Un Reporte creado y compartido con tu fondo"}
                 checked={draft.requires_report}
                 onCheckedChange={(c) => setDraft({ ...draft, requires_report: c === true })}
               />
-              <p className="text-xs text-text-secondary">Opcional. Si no eliges nada, se marca como cumplida a mano.</p>
+              <p className="text-xs text-text-secondary">
+                {audience === "fund"
+                  ? "La tarea se marca sola cuando la startup entrega lo que elijas. Si no eliges ninguna opción, la startup la marca como cumplida."
+                  : "La tarea se marca sola cuando entregas lo que elijas. Si no eliges ninguna opción, la marcas tú como cumplida."}
+              </p>
             </fieldset>
           </CollapsibleContent>
         </Collapsible>

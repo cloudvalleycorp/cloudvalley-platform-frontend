@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
-import { Badge, Button } from "@/components/ds";
+import { Button } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FormField } from "@/components/FormField";
@@ -78,7 +78,7 @@ export function SeatSettingsCard() {
     ? ""
     : data.valid === false
       ? "El valor guardado no es válido. Mientras no lo corrijas, los fondos no pueden asignar seats."
-      : `${data.min_months} ${data.min_months === 1 ? "mes" : "meses"}${data.configured ? "" : " (valor por defecto: todavía no se cargó uno)"}`;
+      : `${data.min_months} ${data.min_months === 1 ? "mes" : "meses"}${data.configured ? "" : ". Aún no cargaste un valor: se usa el predeterminado"}`;
 
   return (
     <SettingShell
@@ -97,6 +97,7 @@ export function SeatSettingsCard() {
       <p className="text-base text-text" data-testid="seat-min-months">{text}</p>
       {editing && (
         <ReasonDialog
+          size="narrow"
           idPrefix="seat-settings"
           title="Período mínimo del seat"
           description="Meses entre 1 y 12. El cambio queda registrado con tu motivo."
@@ -118,7 +119,7 @@ export function SeatSettingsCard() {
 }
 
 // ---------------------------------------------------------------------------
-// Válvula de startups
+// Límite total de conexiones
 // ---------------------------------------------------------------------------
 
 export function PilotSettingsCard() {
@@ -130,8 +131,8 @@ export function PilotSettingsCard() {
 
   return (
     <SettingShell
-      title="Válvula de startups"
-      description="Tope de la suma de los topes de conexión de todos los fondos activos. Si subes el tope de un fondo por encima, el servidor lo rechaza. Bajar este límite no desconecta a nadie: solo frena los aumentos."
+      title="Límite total de conexiones"
+      description="Máximo de startups que pueden conectar todos los fondos juntos (suma de los topes de cada fondo). Si al subir el tope de un fondo se pasa este límite, no se guarda. Bajarlo no desconecta a nadie: solo impide nuevos aumentos."
       loading={q.isLoading}
       error={q.isError || !data}
       status={errorStatus(q.error)}
@@ -145,7 +146,7 @@ export function PilotSettingsCard() {
             setEditing(true);
           }}
           disabled={!data}
-          aria-label="Editar la válvula de startups"
+          aria-label="Editar el límite total de conexiones"
         >
           <Pencil size={14} aria-hidden="true" /> Editar
         </Button>
@@ -157,23 +158,24 @@ export function PilotSettingsCard() {
             <dt className="text-text-secondary">Suma de topes de los fondos activos:</dt>
             <dd className="text-text">{data.current_total === null || data.current_total === undefined ? "sin dato" : data.current_total} de {data.max_fund_connection_cap_total}</dd>
           </div>
-          {!data.configured && <p className="text-xs text-text-secondary">Valores por defecto: todavía no se cargaron.</p>}
+          {!data.configured && <p className="text-xs text-text-secondary">Aún no cargaste un valor: se usa el predeterminado.</p>}
         </dl>
       )}
       {editing && (
         <ReasonDialog
+          size="narrow"
           idPrefix="pilot"
-          title="Válvula de startups"
+          title="Límite total de conexiones"
           description="El cambio queda registrado con tu motivo. "
           submitLabel="Guardar"
           onClose={() => setEditing(false)}
           onSubmit={async (reason) => {
-            const err = await save(buildPilotPayload(form, reason), reason, () => void qc.invalidateQueries({ queryKey: ["admin-pilot"] }), "Válvula guardada.");
+            const err = await save(buildPilotPayload(form, reason), reason, () => void qc.invalidateQueries({ queryKey: ["admin-pilot"] }), "Límite guardado.");
             if (!err) setEditing(false);
             return err;
           }}
         >
-          <FormField label="Tope de la suma de topes de los fondos" htmlFor="pilot-total" helpText="Entre 0 y 1.000.000.">
+          <FormField label="Máximo de conexiones entre todos los fondos" htmlFor="pilot-total" helpText="Entre 0 y 1.000.000.">
             <Input id="pilot-total" type="number" inputMode="numeric" min={0} step={1} value={form.total} onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))} />
           </FormField>
         </ReasonDialog>
@@ -220,13 +222,8 @@ export function AiGlobalCard() {
     >
       {data && (
         <div className="space-y-2" data-testid="ai-global-values">
-          <p className="text-base text-text">
-            Estado: {data.enforce ? "encendido" : "apagado"}.
-            {!data.effective && (
-              <Badge className="ml-2">Sin efecto todavía</Badge>
-            )}
-          </p>
-          {!data.effective && <p className="text-xs text-text-secondary">Puedes cargar los valores, pero la IA todavía no los lee: no corta ningún consumo.</p>}
+          <p className="text-base text-text">Estado: {data.enforce ? (data.effective ? "encendido" : "guardado, no activo") : "apagado"}.</p>
+          {data.enforce && !data.effective && <p className="text-xs text-text-secondary">La IA todavía no lee este tope, así que no corta el consumo.</p>}
           <p className="text-base text-text">
             Tope mensual: {data.monthly_cap_usd_cents == null ? "sin cargar" : formatUsdFromCents(data.monthly_cap_usd_cents)}. Costo por consulta:{" "}
             {data.usd_per_credit_micro == null ? "sin cargar" : formatUsdFromMicro(data.usd_per_credit_micro)}.
@@ -235,6 +232,7 @@ export function AiGlobalCard() {
       )}
       {editing && (
         <ReasonDialog
+          size="regular"
           idPrefix="ai-global"
           title="Tope global de IA"
           description="Para encenderlo hay que cargar el tope mensual y el costo por consulta. El cambio queda registrado con tu motivo."

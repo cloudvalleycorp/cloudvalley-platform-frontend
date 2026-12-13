@@ -31,7 +31,7 @@ export function WindowToggle({ window, onChange }: Props) {
 
   return (
     <div className="flex items-center gap-2">
-      <Label className="text-xs shrink-0 w-field-xs">Período</Label>
+      <Label className="shrink-0 w-field-xs">Período</Label>
       <Select value={mode} onValueChange={(v) => setMode(v as WindowMode)}>
         <SelectTrigger className="h-8 text-xs flex-1">
           <SelectValue />

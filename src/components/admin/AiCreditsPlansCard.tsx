@@ -144,6 +144,7 @@ function PlanCreditsDialog({ plan, current, covered = false, onClose, onSaved }:
 
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title={covered ? "Tope de consultas de IA de startups cubiertas por un fondo" : `Tope mensual de IA del plan ${PLAN_LABELS[plan]}`}

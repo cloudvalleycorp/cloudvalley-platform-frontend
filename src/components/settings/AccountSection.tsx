@@ -115,6 +115,8 @@ export function AccountSection({ headerAction }: { headerAction?: ReactNode }) {
       </ul>
 
       <FormDialog
+        size="narrow"
+        busy={busy}
         open={open !== null}
         onOpenChange={(o) => !o && close()}
         title={open === "organization" ? (orgKind === "startup" ? "Eliminar la startup" : "Eliminar el fondo") : "Eliminar mi cuenta"}

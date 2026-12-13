@@ -47,6 +47,32 @@ const setup = async (urlResponses: Array<() => Response>, putResponses: Array<()
 const puts = (calls: Call[]) => calls.filter((c) => c.url.startsWith("https://bucket"));
 const urlCalls = (calls: Call[]) => calls.filter((c) => c.url.endsWith("/get-document-upload-url"));
 
+describe("useDocuments: subir un documento con tarea refresca el Roadmap (INV-08)", () => {
+  it("createAndUpload con task_id invalida la consulta del roadmap para no mostrar la tarea pendiente", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
+    const spy = vi.spyOn(client, "invalidateQueries");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/list-documents")) return json({ documents: [] });
+        if (path.endsWith("/create-document")) return json({ document_id: "d1" });
+        if (path.endsWith("/get-document-upload-url")) return json({ upload_url: "https://bucket/x", storage_path: "p", upload_headers: SIGNED });
+        if (path.endsWith("/confirm-document-upload")) return json({ ok: true });
+        if (String(url).startsWith("https://bucket")) return new Response(null, { status: 200 });
+        return json({});
+      }),
+    );
+    const { result } = renderHook(() => useDocuments("c1"), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const ok = await result.current.createAndUpload("f1", "Cap table", pdf(), "t1", false);
+    expect(ok).toBe(true);
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["roadmap"] });
+  });
+});
+
 describe("useDocuments.uploadFile: upload_headers, 412, CORS y 429", () => {
   it("con upload_headers: los pide y los reenvía tal cual en el PUT", async () => {
     vi.spyOn(toast, "success").mockImplementation(() => "" as never);

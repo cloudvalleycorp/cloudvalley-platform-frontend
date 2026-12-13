@@ -126,13 +126,13 @@ describe("InvestorTasks: agrupada por startup (D83)", () => {
     await waitFor(() => expect(reopen.fn).toHaveBeenCalledWith("c1", "c1_t3"));
   });
 
-  it("evidence_not_shared: avisa que ya no está compartido y no lleva a una evidencia", () => {
+  it("evidence_not_shared: avisa que no está compartido y no lleva a una evidencia", () => {
     tasks.v = {
       ...tasks.v,
       tasks: [mk({ startup_task_id: "c1_t3", task_id: "t3", title: "Hecha", status: "done", evidence_not_shared: true, related_document_id: "d1" })],
     };
     renderPage("/tasks?filtro=all");
-    expect(screen.getByText(/Este documento o reporte ya no está compartido con tu fondo/)).toBeInTheDocument();
+    expect(screen.getByText(/El documento o reporte que cumplió esta tarea no está compartido con el fondo, por eso no se puede abrir/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Hecha"));
     expect(screen.getByTestId("url")).toHaveTextContent("/companies/c1?tab=tasks");
   });

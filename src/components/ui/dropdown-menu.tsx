@@ -4,7 +4,11 @@ import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+// INV-09: Radix abre el menú en modo modal por defecto y deja el body con pointer-events: none; el primer clic fuera del menú
+// solo lo cierra y el botón al que se apuntaba no se activa. Sin modal, ese mismo clic llega al botón y cierra el menú.
+const DropdownMenu = ({ modal = false, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root modal={modal} {...props} />
+);
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
@@ -75,7 +79,7 @@ const DropdownMenuItem = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
   }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, onPointerLeave, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
@@ -84,6 +88,11 @@ const DropdownMenuItem = React.forwardRef<
       className,
     )}
     {...props}
+    onPointerLeave={(e) => {
+      onPointerLeave?.(e);
+      // Con el menú cerrándose (p. ej. porque el ítem abrió un diálogo), Radix enfocaría el menú y al desmontarlo el foco caería en <body>.
+      if (e.currentTarget.closest('[role="menu"]')?.getAttribute("data-state") === "closed") e.preventDefault();
+    }}
   />
 ));
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;

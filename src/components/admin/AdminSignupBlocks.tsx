@@ -69,7 +69,7 @@ export function SignupSummaryCard() {
   const seatsActive = fundItems.reduce((n, f) => n + (f.fund_plan?.seats_assigned_count ?? 0), 0);
 
   return (
-    <SectionCard padding="sm" title="Resumen" description="Fondos con plan, seats activos, registros de hoy frente al tope y estado de Turnstile.">
+    <SectionCard padding="sm" title="Resumen" description="Fondos con plan, startups con Premium pagado por fondos, registros de hoy frente al tope y estado de Turnstile.">
       {signup.isLoading || funds.isLoading ? (
         <LoadingCard lines={2} />
       ) : signup.isError || !signup.data ? (
@@ -81,7 +81,7 @@ export function SignupSummaryCard() {
           ) : (
             <Stat label="Fondos con plan" value={String(withPlan)} hint={`${fundItems.length - withPlan} sin plan${funds.data?.truncated ? " (lista cortada en 1.000)" : ""}`} testId="stat-funds" />
           )}
-          <Stat label="Seats activos" value={funds.isError ? "Sin dato" : String(seatsActive)} testId="stat-seats" />
+          <Stat label="Startups con Premium pagado por fondos" value={funds.isError ? "Sin dato" : String(seatsActive)} testId="stat-seats" />
           <Stat
             label="Startups registradas hoy"
             value={`${signup.data.signup.startup.registered_today} de ${signup.data.signup.startup.daily_cap}`}
@@ -95,7 +95,7 @@ export function SignupSummaryCard() {
             testId="stat-fund-signups"
           />
           <Stat label="Turnstile" value={signup.data.turnstile.verified ? "Verificado" : "Sin verificar"} testId="stat-turnstile" />
-          <Stat label="Canjes de enlaces con plan hoy" value={String(signup.data.plan_link_redemptions_today)} />
+          <Stat label="Registros con enlace de plan, hoy" value={String(signup.data.plan_link_redemptions_today)} />
         </dl>
       )}
     </SectionCard>
@@ -129,11 +129,12 @@ function KindSettings({ kind, data, turnstileVerified }: { kind: SignupKind; dat
       </div>
       <p className="text-base text-text">
         Registro {data.open ? "abierto" : "cerrado"}. Tope diario: {data.daily_cap}
-        {!data.configured && " (valor por defecto del servidor: todavía no has cargado uno)"}. Hoy: {data.registered_today}.
+        {!data.configured && ". Aún no cargaste un valor: se usa el predeterminado"}. Hoy: {data.registered_today}.
       </p>
       {!data.open && !turnstileVerified && <p className="text-xs text-text-secondary">Para abrirlo, primero verifica Turnstile.</p>}
       {editing && (
         <ReasonDialog
+          size="narrow"
           idPrefix={`signup-${kind}`}
           title={`Registro de ${KIND_LABEL[kind].toLowerCase()}`}
           description="El cambio queda registrado con tu motivo. Si el servidor rechaza abrirlo, te explica la causa."
@@ -264,6 +265,7 @@ export function TurnstileCard() {
 
       {flagChange && (
         <ReasonDialog
+          size="narrow"
           idPrefix="turnstile-flag"
           title={`${flagChange.next ? "Encender" : "Apagar"}: ${TURNSTILE_FLAG_LABEL[flagChange.flag].toLowerCase()}`}
           description={
@@ -286,6 +288,7 @@ export function TurnstileCard() {
 
       {editingKey && (
         <ReasonDialog
+          size="narrow"
           idPrefix="turnstile-key"
           title="Clave del sitio de Turnstile"
           description="Es la clave pública del widget. Al cambiarla hay que volver a verificar. Las claves de prueba de Cloudflare no se aceptan."
@@ -309,6 +312,7 @@ export function TurnstileCard() {
 
       {verifying && ts?.site_key && (
         <ReasonDialog
+          size="narrow"
           idPrefix="turnstile-verify"
           title="Verificar Turnstile"
           description="Resuelve el widget. El servidor valida el resultado con Cloudflare y guarda la verificación atada a la clave vigente."

@@ -1,5 +1,5 @@
 import { Badge, type BadgeVariant } from "@/components/ds";
-import { COMPLIANCE_STATUS_LABELS, type ComplianceStatus } from "@/lib/metricRequirements";
+import { COMPLIANCE_STATUS_LABELS, COMPLIANCE_UNFULFILLED_LABEL_BY_AUDIENCE, type ComplianceStatus } from "@/lib/metricRequirements";
 
 // Cada estado se distingue por ícono (success, warning, danger) y texto, nunca solo por color.
 const VARIANTS: Record<ComplianceStatus, BadgeVariant> = {
@@ -13,10 +13,20 @@ const VARIANTS: Record<ComplianceStatus, BadgeVariant> = {
   hidden: "neutral",
 };
 
-export function ComplianceStatusPill({ status, className }: { status: ComplianceStatus; className?: string }) {
+// Para el fondo, "unfulfilled" se rotula distinto (mapa por audiencia en metricRequirements.ts).
+export function ComplianceStatusPill({
+  status,
+  className,
+  audience = "startup",
+}: {
+  status: ComplianceStatus;
+  className?: string;
+  audience?: "startup" | "fund";
+}) {
+  const label = status === "unfulfilled" ? COMPLIANCE_UNFULFILLED_LABEL_BY_AUDIENCE[audience] : COMPLIANCE_STATUS_LABELS[status];
   return (
     <Badge variant={VARIANTS[status]} className={className}>
-      {COMPLIANCE_STATUS_LABELS[status]}
+      {label}
     </Badge>
   );
 }

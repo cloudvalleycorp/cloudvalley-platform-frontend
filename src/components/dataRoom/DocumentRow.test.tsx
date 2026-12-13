@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileStateMessage } from "@/lib/uploadValidation";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DocumentRow } from "@/components/dataRoom/DocumentRow";
@@ -21,7 +23,7 @@ const base = {
   created_at: "2026-11-01T00:00:00Z",
 } as DataRoomDocument;
 
-const renderRow = (doc: DataRoomDocument, canEdit = true) =>
+const renderRow = (doc: DataRoomDocument, canEdit = true, isOwner = false, companyId: string | null = null) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -29,7 +31,8 @@ const renderRow = (doc: DataRoomDocument, canEdit = true) =>
           doc={doc}
           tasks={[]}
           canEdit={canEdit}
-          isOwner={false}
+          isOwner={isOwner}
+          companyId={companyId}
           onOpen={vi.fn()}
           onUpload={vi.fn()}
           onDelete={vi.fn()}
@@ -60,5 +63,89 @@ describe("DocumentRow: file_state", () => {
   it("con URL de lectura no hay nota", () => {
     renderRow({ ...base, file_url: "https://x/y.pdf" });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+const withFile = { ...base, file_url: "https://example.com/a.pdf" } as DataRoomDocument;
+const openMenu = () => {
+  const t = screen.getByRole("button", { name: "Más acciones para Balance.pdf" });
+  fireEvent.pointerDown(t, { button: 0, ctrlKey: false });
+  fireEvent.keyDown(t, { key: "Enter" });
+};
+const menuNames = () => screen.queryAllByRole("menuitem").map((m) => m.textContent);
+
+describe("DocumentRow: acciones por rol (INV-48 y FND-22)", () => {
+  it("dueño: Abrir y Compartir visibles; menú con Descargar, Reemplazar, Verificar, Ver actividad y Eliminar", () => {
+    renderRow(withFile, true, true, "c1");
+    expect(screen.getByRole("button", { name: "Abrir Balance.pdf" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Compartir Balance.pdf/ })).toBeTruthy();
+    openMenu();
+    expect(menuNames()).toEqual(["Descargar", "Reemplazar", "Marcar como verificado", "Ver actividad", "Eliminar"]);
+  });
+
+  it("miembro: Abrir y menú con Descargar, Reemplazar y Eliminar", () => {
+    renderRow(withFile, true, false, "c1");
+    expect(screen.getByRole("button", { name: "Abrir Balance.pdf" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Compartir/ })).toBeNull();
+    openMenu();
+    expect(menuNames()).toEqual(["Descargar", "Reemplazar", "Eliminar"]);
+  });
+
+  it("fondo: Abrir y Descargar como íconos, sin menú", () => {
+    renderRow(withFile, false);
+    expect(screen.getByRole("button", { name: "Abrir Balance.pdf" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Descargar Balance.pdf" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Más acciones/ })).toBeNull();
+  });
+
+  it("falta el archivo: Subir visible y Eliminar como ícono, sin menú", () => {
+    renderRow({ ...base, status: "missing" } as DataRoomDocument, true, true, "c1");
+    expect(screen.getByRole("button", { name: "Subir documento: Balance.pdf" })).toBeTruthy();
+    // Sin otra opción, no hay menú de una sola opción: Eliminar va como ícono.
+    expect(screen.queryByRole("button", { name: /Más acciones/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Eliminar Balance.pdf" })).toBeTruthy();
+  });
+
+  it("cada ícono de acción tiene aria-label y title iguales", () => {
+    renderRow(withFile, true, true, "c1");
+    const iconOnly = screen.getAllByRole("button").filter((b) => !b.textContent?.trim());
+    expect(iconOnly.length).toBeGreaterThanOrEqual(3);
+    for (const b of iconOnly) expect(b.getAttribute("title")).toBe(b.getAttribute("aria-label"));
+  });
+
+  it("Compartir dice en su nombre cuando el documento es visible para todos", () => {
+    renderRow({ ...base, is_public: true }, true, true, "c1");
+    expect(screen.getByRole("button", { name: /Compartir Balance.pdf \(visible para todos los fondos conectados\)/ })).toBeTruthy();
+  });
+});
+
+describe("DocumentRow: alineación (FND-22)", () => {
+  it("el estado de compartido va en la línea de detalle, no entre los íconos de acción", () => {
+    renderRow({ ...withFile, is_public: false, shared_connection_count: 2 } as DataRoomDocument, true, true, "c1");
+    const badge = screen.getByText("Compartido (2)");
+    expect(badge.closest("div")?.className).toContain("meta");
+  });
+});
+
+const css = readFileSync(resolve(process.cwd(), "src/components/dataRoom/dataRoom.module.css"), "utf8");
+// jsdom no calcula layout: se comprueba la regla que alinea; la medida en px se hizo en navegador.
+const rule = (selector: string) => css.split("}").find((b) => b.split("{")[0].trim().endsWith(selector))?.split("{")[1] ?? "";
+
+describe("DocumentRow: badge de estado y Eliminar discreto", () => {
+  it("el badge y el nombre arrancan arriba, con margen de token para la primera línea", () => {
+    expect(rule(".docStatus")).toContain("align-self: flex-start");
+    expect(rule(".docStatus + .text")).toContain("align-self: flex-start");
+    expect(rule(".docStatus + .text")).toContain("padding-top: var(--space-1)");
+  });
+
+  it("Eliminar de un documento faltante es ghost y toma el color de peligro solo en hover y foco", () => {
+    renderRow({ ...base, status: "missing" } as DataRoomDocument, true, true, "c1");
+    const del = screen.getByRole("button", { name: "Eliminar Balance.pdf" });
+    expect(del.className).toContain("ghost");
+    expect(del.className).not.toContain("danger");
+    expect(del.className).toContain("deleteQuiet");
+    expect(del.className).toContain("hit-target");
+    expect(del.getAttribute("title")).toBe("Eliminar Balance.pdf");
+    expect(css).toMatch(/\.deleteQuiet:hover,\s*\.docActions \.deleteQuiet:focus-visible\s*\{\s*color: var\(--danger\);/);
   });
 });

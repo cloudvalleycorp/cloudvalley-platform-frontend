@@ -59,8 +59,12 @@ const typeReason = (text: string) => fireEvent.change(screen.getByLabelText(/Mot
 describe("CompanyPlanPanel", () => {
   it("lee el plan de la startup de manage-plans y muestra plan efectivo, origen, vigencia y motivo", async () => {
     renderPanel();
-    expect(await screen.findByText(/Premium, vigente\. Paga: acceso liberado\. Hasta el 31 de enero de 2027\./)).toBeInTheDocument();
-    const table = screen.getByRole("table", { name: "Fuentes del plan de Acme" });
+    expect(await screen.findByText(/Premium, vigente\. Quién paga: CloudValley \(acceso liberado\)\. Hasta el 31 de enero de 2027\./)).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Planes de Acme" });
+    expect(screen.getByRole("heading", { name: "Plan que rige hoy" })).toBeInTheDocument();
+    expect(screen.getByText(/Si hay más de un plan activo, rige el más alto/)).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Revisar el" })).toBeInTheDocument();
+    expect(screen.queryByText(/fuente/i)).not.toBeInTheDocument();
     expect(within(table).getByText("Acceso liberado")).toBeInTheDocument();
     expect(within(table).getByText("Piloto acordado con el equipo")).toBeInTheDocument();
     expect(within(table).getByText("15 de diciembre de 2026")).toBeInTheDocument();
@@ -73,7 +77,8 @@ describe("CompanyPlanPanel", () => {
     current = { ...company, sources: [], missing_plan: true, effective: { tier: "basic", state: "active", payer_type: "none", payer_fund_id: null, valid_until: null } };
     renderPanel();
     expect(await screen.findByText(/no tiene un plan cargado/)).toBeInTheDocument();
-    expect(screen.getByText("Todavía no hay fuentes de plan para esta startup.")).toBeInTheDocument();
+    expect(screen.getByText("Esta startup no tiene planes cargados. Usa Agregar plan para cargar el primero.")).toBeInTheDocument();
+    expect(screen.getByText(/Quién paga: sin pagador/)).toBeInTheDocument();
   });
 
   it("un error de carga muestra el aviso con Reintentar", async () => {
@@ -87,7 +92,7 @@ describe("CompanyPlanPanel", () => {
 
   it("conceder sin motivo no envía nada y marca el campo", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
     choose("Plan", "Premium");
     choose("Quién paga", "Acceso liberado");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -99,13 +104,13 @@ describe("CompanyPlanPanel", () => {
 
   it("conceder Premium liberado manda el contrato exacto y después relee el plan del servidor", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
     choose("Plan", "Premium");
     choose("Quién paga", "Acceso liberado");
     choose("Vigencia", "Sin vencimiento");
     fireEvent.change(screen.getByLabelText(/Fecha de revisión/), { target: { value: "2026-12-20" } });
     typeReason("Acuerdo del piloto por un mes");
-    expect(screen.getByText(/Vas a guardar: Acme, plan Premium, paga acceso liberado, sin vencimiento\./)).toBeInTheDocument();
+    expect(screen.getByText(/Vas a guardar: Acme, plan Premium, paga CloudValley \(acceso liberado\), sin vencimiento\./)).toBeInTheDocument();
     const reads = () => (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.filter((c) => String(c[0]).includes("manage-plans") && !(c[1] as RequestInit | undefined)?.method).length;
     const before = reads();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -117,13 +122,23 @@ describe("CompanyPlanPanel", () => {
     expect(typeof posts[0].request_id).toBe("string");
     expect(posts[0]).not.toHaveProperty("payer_fund_id");
     expect(posts[0]).not.toHaveProperty("valid_until");
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fuente concedida."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Plan agregado."));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
 
-  it("el pagador 'Un fondo' no se ofrece al conceder una fuente, ni en Basic ni en Premium", async () => {
+  it("sin pagador, el resumen dice 'sin pagador' y no 'paga sin pagador'", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
+    choose("Plan", "Basic");
+    choose("Quién paga", "Sin pagador");
+    const summary = screen.getByText(/Vas a guardar:/);
+    expect(summary).toHaveTextContent("plan Basic, sin pagador,");
+    expect(summary).not.toHaveTextContent("paga sin pagador");
+  });
+
+  it("el pagador 'Un fondo' no se ofrece al agregar un plan, ni en Basic ni en Premium", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
     for (const plan of ["Basic", "Premium"]) {
       choose("Plan", plan);
       fireEvent.keyDown(screen.getByRole("combobox", { name: "Quién paga" }), { key: "Enter" });
@@ -134,7 +149,7 @@ describe("CompanyPlanPanel", () => {
     expect(screen.queryByRole("combobox", { name: "Fondo que paga" })).not.toBeInTheDocument();
   });
 
-  it("una fuente heredada pagada por un fondo se sigue mostrando y su edición no manda payer_type ni payer_fund_id", async () => {
+  it("un plan heredado pagada por un fondo se sigue mostrando y su edición no manda payer_type ni payer_fund_id", async () => {
     current = {
       ...company,
       effective: { ...company.effective, payer_type: "fund", payer_fund_id: "f1" },
@@ -142,7 +157,7 @@ describe("CompanyPlanPanel", () => {
     };
     renderPanel();
     expect((await screen.findAllByText(/Fondo Norte/)).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Actualizar la fuente/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Editar el plan/ }));
     fireEvent.change(screen.getByLabelText(/Fecha de revisión/), { target: { value: "2026-12-30" } });
     typeReason("Corrijo la fecha de revisión");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -154,7 +169,7 @@ describe("CompanyPlanPanel", () => {
   it("si el servidor rechaza con 400 fund_payer_not_allowed lo informa sin éxito falso", async () => {
     postResponse = () => json({ error: "no", code: "fund_payer_not_allowed" }, 400);
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
     choose("Plan", "Premium");
     choose("Quién paga", "La startup");
     choose("Vigencia", "Sin vencimiento");
@@ -167,7 +182,7 @@ describe("CompanyPlanPanel", () => {
 
   it("Premium no ofrece 'Sin pagador'", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Conceder fuente/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Agregar plan/ }));
     choose("Plan", "Premium");
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Quién paga" }), { key: "Enter" });
     expect(screen.queryByRole("option", { name: "Sin pagador" })).not.toBeInTheDocument();
@@ -175,33 +190,35 @@ describe("CompanyPlanPanel", () => {
 
   it("actualizar manda solo lo que cambió, más el motivo", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Actualizar la fuente Premium de Acme/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Editar el plan Premium de Acme/ }));
     fireEvent.change(screen.getByLabelText(/Vigente hasta/), { target: { value: "2027-02-28" } });
     typeReason("Extensión por un mes acordada");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ action: "update_source", company_id: "c1", source_id: "s1", valid_until: "2027-02-28", reason: "Extensión por un mes acordada" });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fuente actualizada."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Plan actualizado."));
   });
 
   it("suspender exige motivo y manda status suspended; no dice 'suspendida' hasta que el servidor responde", async () => {
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Suspender la fuente Premium de Acme/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Suspender el plan Premium de Acme/ }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("lo puedes reactivar");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("la puedes reactivar");
+    fireEvent.click(screen.getByRole("button", { name: "Suspender plan" }));
     expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
     expect(posts).toHaveLength(0);
     typeReason("Pago no confirmado");
-    fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspender plan" }));
     await waitFor(() => expect(posts).toEqual([{ action: "update_source", company_id: "c1", source_id: "s1", status: "suspended", reason: "Pago no confirmado" }]));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fuente suspendida."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Plan suspendido."));
   });
 
   it("un error del servidor se muestra en el diálogo, no cierra y no declara éxito", async () => {
     postResponse = () => json({ error: "x", code: "admin_is_member" }, 403);
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Suspender la fuente Premium de Acme/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Suspender el plan Premium de Acme/ }));
     typeReason("Pago no confirmado");
-    fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspender plan" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("No puedes modificar el plan de una startup de la que eres miembro. Pídele a otro admin.");
     expect(toast.success).not.toHaveBeenCalled();
@@ -211,9 +228,9 @@ describe("CompanyPlanPanel", () => {
   it("un 400 con el mensaje del servidor lo muestra en español", async () => {
     postResponse = () => json({ error: "valid_until no puede estar en el pasado", code: "validation_error" }, 400);
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Suspender la fuente Premium de Acme/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Suspender el plan Premium de Acme/ }));
     typeReason("Pago no confirmado");
-    fireEvent.click(screen.getByRole("button", { name: "Suspender fuente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspender plan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("valid_until no puede estar en el pasado");
   });
 
@@ -230,9 +247,9 @@ describe("CompanyPlanPanel", () => {
       return Promise.resolve(json({ funds: [] }));
     });
     renderPanel();
-    fireEvent.click(await screen.findByRole("button", { name: /Suspender la fuente Premium de Acme/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Suspender el plan Premium de Acme/ }));
     typeReason("Pago no confirmado");
-    const btn = screen.getByRole("button", { name: "Suspender fuente" });
+    const btn = screen.getByRole("button", { name: "Suspender plan" });
     fireEvent.click(btn);
     await waitFor(() => expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: "Guardando…" }));

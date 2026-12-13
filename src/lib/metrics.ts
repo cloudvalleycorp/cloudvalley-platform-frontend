@@ -18,6 +18,9 @@ export type MetricDef = {
   metric_type: MetricType;
   input_key: string | null;
   value_type: ValueType | null;
+  // Opcional: list-metrics lo suma a las métricas propias (aditivo). Si el
+  // backend aún no lo manda, llega undefined y no se usa para excluir.
+  periodicity?: "monthly" | "quarterly" | "annual" | null;
   // Which source currently feeds this input metric — null/"manual_form" means
   // it's typed in by hand; anything else ("sheet", "stripe", ...) means an
   // integration owns it now and InputsPanel/AnnualGrid show it read-only.
@@ -153,6 +156,7 @@ export function toMetricDef(d: FinancialMetricDef): MetricDef {
     standard_key: d.standard_key ?? null,
     currency: d.currency ?? null,
     source_role: d.source_role ?? null,
+    periodicity: d.periodicity ?? null,
   };
 }
 

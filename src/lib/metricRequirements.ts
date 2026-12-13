@@ -238,6 +238,12 @@ export function formatRequirementValue(
   return requirement.unit ? `${value} ${requirement.unit}` : String(value);
 }
 
+// Rótulo del estado sin vincular según quién lo mira. Para el fondo no es una acción suya, por eso dice de quién es el turno.
+export const COMPLIANCE_UNFULFILLED_LABEL_BY_AUDIENCE: Record<"startup" | "fund", string> = {
+  startup: "Sin vincular",
+  fund: "Pendiente de la startup",
+};
+
 export const COMPLIANCE_STATUS_LABELS: Record<ComplianceStatus, string> = {
   ok: "Al día",
   pending: "Pendiente",
@@ -246,5 +252,5 @@ export const COMPLIANCE_STATUS_LABELS: Record<ComplianceStatus, string> = {
   error: "Error",
   unfulfilled: "Sin vincular",
   not_required_then: "Todavía no exigido",
-  hidden: "Oculta por la startup",
+  hidden: "No visible",
 };

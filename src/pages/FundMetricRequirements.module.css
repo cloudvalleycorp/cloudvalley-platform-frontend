@@ -1,0 +1,20 @@
+/* Lista de startups de un diálogo: columnas según el ancho del contenedor (ADR-0079), sin scroll propio. Solo tokens. */
+.optionColumns {
+  column-width: var(--field-w-lg);
+  column-gap: var(--space-6);
+}
+
+.optionColumns > * {
+  break-inside: avoid;
+  margin-bottom: var(--space-3);
+}
+
+.optionColumns > *:last-child {
+  margin-bottom: 0;
+}
+
+.menuIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

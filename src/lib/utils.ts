@@ -17,7 +17,7 @@ const twMerge = extendTailwindMerge({
       "max-h": [{ "max-h": ["list", "scroll", "dialog"] }],
       w: [{ w: [...controls, ...fields, ...surfaces, "assistant", "sidebar", "sidebar-icon", "sidebar-icon-float", "sidebar-icon-inset", "popover-trigger", "nav-viewport"] }],
       "min-w": [{ "min-w": [...controls, ...fields, ...surfaces, "menu", "select-trigger"] }],
-      "max-w": [{ "max-w": [...fields, ...surfaces, "page-narrow", "prose", "assistant", "bubble", "viewport", "skeleton"] }],
+      "max-w": [{ "max-w": [...fields, ...surfaces, "dialog-narrow", "dialog-regular", "dialog-xwide", "page-narrow", "prose", "assistant", "bubble", "viewport", "skeleton"] }],
       size: [{ size: controls }],
       rounded: [{ rounded: ["btn", "card", "nav", "pill", "inherit"] }],
       "rounded-t": [{ "rounded-t": ["btn", "card", "nav", "pill"] }],

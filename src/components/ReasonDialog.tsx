@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { FormDialog } from "@/components/FormDialog";
+import { FormDialog, type FormDialogSize } from "@/components/FormDialog";
 import { FormField } from "@/components/FormField";
 import { REASON_MAX, REASON_MIN, isValidReason } from "@/lib/plans";
 
@@ -18,6 +18,8 @@ export function ReasonDialog({
   onClose,
   idPrefix = "reason-dialog",
   children,
+  size,
+  error,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -28,6 +30,10 @@ export function ReasonDialog({
   onClose: () => void;
   idPrefix?: string;
   children?: ReactNode;
+  /** Ver FormDialog (ADR-0079). Con `size`, el error va al pie del diálogo; sin `size`, en el cuerpo como siempre. */
+  size?: FormDialogSize;
+  /** Error propio del padre (por ejemplo de una validación previa). Solo con `size`; el error devuelto por `onSubmit` tiene prioridad. */
+  error?: ReactNode;
 }) {
   const [reason, setReason] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -61,6 +67,8 @@ export function ReasonDialog({
       submitLabel={busy ? busyLabel : submitLabel}
       submitVariant={submitVariant}
       busy={busy}
+      size={size}
+      error={size ? serverError ?? error : undefined}
     >
       {children}
       <FormField
@@ -71,7 +79,7 @@ export function ReasonDialog({
       >
         <Textarea id={`${idPrefix}-reason`} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={submitted && invalid ? true : undefined} />
       </FormField>
-      {serverError && (
+      {!size && serverError && (
         <p role="alert" className="text-base text-danger">
           {serverError}
         </p>

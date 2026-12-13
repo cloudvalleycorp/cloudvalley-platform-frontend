@@ -2,6 +2,7 @@ import { openExternalUrl } from "@/lib/safeUrl";
 import { redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
+import { useDocumentTitleFor } from "@/hooks/useDocumentTitleFor";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ import { formatMetricUnit } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
 import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
-import { formatChangePercent, periodName, variationLabel } from "@/lib/variation";
+import { variationDelta, variationLabel } from "@/lib/variation";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
 import { freshnessLabels } from "@/lib/shareFreshness";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
@@ -133,6 +134,9 @@ function InvestorCompanyContent() {
   const { user, loading, isOrgViewer, fund_name, portfolio_company_ids, portfolio_company_names, user_id } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // INV-57: la pestaña del navegador lleva el nombre de la startup que ya trae la sesión; mientras no esté, queda el título genérico.
+  const titleIdx = portfolio_company_ids.findIndex((id) => id === company_id);
+  useDocumentTitleFor(titleIdx >= 0 ? portfolio_company_names[titleIdx] : null, company_id);
   const [searchParams, setSearchParams] = useSearchParams();
   // D68: ?tab=performance y ?tab=kpis (enlaces viejos) caen en la pestaña unificada.
   const rawTabParam = searchParams.get("tab");
@@ -224,7 +228,7 @@ function InvestorCompanyContent() {
   const sharedDocs = useSharedDocuments(company_id ?? null);
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
-  const { events: activityEvents, loading: activityLoading } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
+  const { events: activityEvents, loading: activityLoading, isError: activityFailed, errorStatus: activityStatus, retry: retryActivity } = useActivity({ company_id: company_id ?? undefined, page_size: 15 });
   // list-shared-roadmap ya devuelve solo las tareas de este fondo (sin catálogo admin).
   const fundTasks = useMemo(() => sortTasks(roadmap.tasks), [roadmap.tasks]);
 
@@ -892,6 +896,8 @@ function InvestorCompanyContent() {
                     />
                   ) : activityLoading ? (
                     <LoadingState />
+                  ) : activityFailed ? (
+                    <LoadError what="la actividad" status={activityStatus} onRetry={retryActivity} forbiddenHint="Pídele acceso a la startup." bordered={false} className="p-8" />
                   ) : activityEvents.length === 0 ? (
                     <EmptyState
                       icon={FileText}
@@ -904,7 +910,7 @@ function InvestorCompanyContent() {
                     <CardRows>
                       {activityEvents.map((e, i) => (
                         <CardRow key={`${e.related_id}-${i}`} className="justify-between text-base">
-                          <span>{e.summary}</span>
+                          <span className="min-w-0 break-words">{e.summary}</span>
                           <span className="text-xs text-text-secondary shrink-0">
                             {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
                           </span>
@@ -932,6 +938,7 @@ function InvestorCompanyContent() {
       {profile && (
         <AddRoadmapTaskDialog
           open={addingRequirement}
+          audience="fund"
           onOpenChange={setAddingRequirement}
           title={`Pedir una tarea a ${profile.name}`}
           description="La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
@@ -944,6 +951,7 @@ function InvestorCompanyContent() {
       {editingTask && (
         <AddRoadmapTaskDialog
           open={!!editingTask}
+          audience="fund"
           onOpenChange={(o) => !o && setEditingTask(null)}
           key={editingTask.startup_task_id}
           title={`Editar "${editingTask.title}"`}
@@ -1051,14 +1059,14 @@ function MetricsGrid({
         const prevValue = resolveValue(m, prev.m, prev.y);
         const change = percentChange(current, prevValue);
         const delta: StatDelta | undefined =
-          change !== null ? { text: `${formatChangePercent(change)}% ${variationLabel(prevKey, currentKey)}`, trend: change >= 0 ? "up" : "down" } : undefined;
+          change !== null ? variationDelta(change, variationLabel(prevKey, currentKey)) : undefined;
         return (
           <StatTile
             key={m.id}
             label={m.name}
             value={current === null ? null : formatMetricUnit(current, m.unit, numberFormat, true, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
             delta={delta}
-            context={change === null && current !== null ? `Sin dato en ${periodName(prevKey, currentPeriod.year)} para comparar` : undefined}
+            context={change === null && current !== null ? variationDelta(null, null).text : undefined}
             onOpen={() => onOpen(m)}
           />
         );

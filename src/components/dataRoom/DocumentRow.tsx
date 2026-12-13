@@ -85,10 +85,24 @@ export function DocumentRow({
     a.click();
   };
 
+  // Con el archivo faltante y sin URL, el único gesto del menú sería Eliminar: va como ícono, sin menú de una opción.
+  const onlyDelete = doc.status === "missing" && !doc.file_url;
+
+  // El estado de compartido va en la línea de detalle del nombre para que ícono y nombre empiecen en el mismo lugar en todas las filas.
+  const sharingBadge = isOwner ? (
+    !doc.is_public && !!doc.shared_connection_count ? <Badge>Compartido ({doc.shared_connection_count})</Badge> : null
+  ) : (
+    <Badge title="Solo un owner puede cambiar esto">
+      {doc.is_public ? "Visible" : doc.shared_connection_count ? `Compartido (${doc.shared_connection_count})` : "Privado"}
+    </Badge>
+  );
+
   return (
     <div id={`doc-${doc.id}`} className={cn(styles.row, styles.docRow, highlighted && styles.docHighlighted)}>
       <div className={styles.docInfo}>
-        <DocumentStatusBadge status={doc.status} />
+        <span className={styles.docStatus}>
+          <DocumentStatusBadge status={doc.status} />
+        </span>
         <div className={styles.text}>
           <div className={styles.name}>{doc.name}</div>
           {doc.status !== "missing" && (
@@ -113,6 +127,7 @@ export function DocumentRow({
           {/* Lado investor (canEdit=false): si lo ve pero no es is_public, es
               porque tu fondo tiene un share puntual — mostrarlo, con
               vencimiento si tiene. */}
+          {canEdit && sharingBadge && <div className={styles.meta}>{sharingBadge}</div>}
           {!canEdit && !doc.is_public && (
             <div className={styles.meta}>
               Compartido con el fondo
@@ -134,15 +149,21 @@ export function DocumentRow({
         {doc.file_url && (
           <IconButton variant="ghost" size="sm" label={`Abrir ${doc.name}`} icon={<ExternalLink aria-hidden="true" />} onClick={handleOpen} />
         )}
+        {/* Fondo (solo lectura): Abrir y Descargar como íconos, sin menú. */}
+        {!canEdit && doc.file_url && (
+          <IconButton variant="ghost" size="sm" label={`Descargar ${doc.name}`} icon={<Download aria-hidden="true" />} onClick={handleDownload} />
+        )}
         {canEdit && (
           <>
-            <IconButton
-              variant="ghost"
-              size="sm"
-              label={`${uploadLabel}: ${doc.name}`}
-              icon={doc.status === "missing" ? <Upload aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-              onClick={() => fileInput.current?.click()}
-            />
+            {doc.status === "missing" && (
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label={`${uploadLabel}: ${doc.name}`}
+                icon={<Upload aria-hidden="true" />}
+                onClick={() => fileInput.current?.click()}
+              />
+            )}
             <input
               ref={fileInput}
               type="file"
@@ -155,23 +176,10 @@ export function DocumentRow({
                 <IconButton
                   variant="ghost"
                   size="sm"
-                  label={doc.status === "verified" ? `Quitar verificación de ${doc.name}` : `Marcar ${doc.name} como verificado`}
-                  title={doc.status === "verified" ? "Quitar verificación" : "Marcar como verificado"}
-                  icon={<ShieldCheck aria-hidden="true" />}
-                  className={cn(doc.status === "verified" && styles.verified)}
-                  aria-pressed={doc.status === "verified"}
-                  disabled={doc.status === "missing"}
-                  onClick={() => onSetVerified(doc.status !== "verified")}
-                />
-                <IconButton
-                  variant="ghost"
-                  size="sm"
-                  label={`Compartir ${doc.name}`}
-                  title={doc.is_public ? "Visible para todos los fondos conectados" : "Compartir"}
+                  label={doc.is_public ? `Compartir ${doc.name} (visible para todos los fondos conectados)` : `Compartir ${doc.name}`}
                   icon={<Share2 aria-hidden="true" />}
                   onClick={() => setSharing(true)}
                 />
-                {!doc.is_public && !!doc.shared_connection_count && <Badge>Compartido ({doc.shared_connection_count})</Badge>}
                 {companyId && (
                   <ShareDialog
                     open={sharing}
@@ -185,34 +193,47 @@ export function DocumentRow({
                   />
                 )}
               </>
+            ) : null}
+            {onlyDelete ? (
+              <IconButton variant="ghost" size="sm" className={styles.deleteQuiet} label={`Eliminar ${doc.name}`} icon={<Trash2 aria-hidden="true" />} onClick={onDelete} />
             ) : (
-              <Badge title="Solo un owner puede cambiar esto">
-                {doc.is_public ? "Visible" : doc.shared_connection_count ? `Compartido (${doc.shared_connection_count})` : "Privado"}
-              </Badge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton variant="ghost" size="sm" label={`Más acciones para ${doc.name}`} icon={<MoreVertical aria-hidden="true" />} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className={cn(styles.menu, "shadow-none")}>
+                {doc.file_url && (
+                  <DropdownMenuItem onClick={handleDownload} className={styles.menuItem}>
+                    <Download aria-hidden="true" />
+                    Descargar
+                  </DropdownMenuItem>
+                )}
+                {doc.status !== "missing" && (
+                  <DropdownMenuItem onClick={() => fileInput.current?.click()} className={styles.menuItem}>
+                    <RefreshCw aria-hidden="true" />
+                    Reemplazar
+                  </DropdownMenuItem>
+                )}
+                {isOwner && doc.status !== "missing" && (
+                  <DropdownMenuItem onClick={() => onSetVerified(doc.status !== "verified")} className={styles.menuItem}>
+                    <ShieldCheck aria-hidden="true" />
+                    {doc.status === "verified" ? "Quitar verificación" : "Marcar como verificado"}
+                  </DropdownMenuItem>
+                )}
+                {doc.file_url && isOwner && companyId && (
+                  <DropdownMenuItem onClick={() => setViewingActivity(true)} className={styles.menuItem}>
+                    <BarChart3 aria-hidden="true" />
+                    Ver actividad
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={onDelete} className={cn(styles.menuItem, styles.menuDanger)}>
+                  <Trash2 aria-hidden="true" />
+                  Eliminar
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             )}
           </>
-        )}
-        {doc.file_url && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton variant="ghost" size="sm" label={`Más acciones para ${doc.name}`} icon={<MoreVertical aria-hidden="true" />} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className={cn(styles.menu, "shadow-none")}>
-              <DropdownMenuItem onClick={handleDownload} className={styles.menuItem}>
-                <Download aria-hidden="true" />
-                Descargar
-              </DropdownMenuItem>
-              {isOwner && companyId && (
-                <DropdownMenuItem onClick={() => setViewingActivity(true)} className={styles.menuItem}>
-                  <BarChart3 aria-hidden="true" />
-                  Ver actividad
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {canEdit && (
-          <IconButton variant="danger" size="sm" label={`Eliminar ${doc.name}`} icon={<Trash2 aria-hidden="true" />} onClick={onDelete} />
         )}
       </div>
       {isOwner && companyId && (

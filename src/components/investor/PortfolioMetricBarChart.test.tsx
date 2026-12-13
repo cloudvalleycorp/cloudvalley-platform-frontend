@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { BarLabel } from "./PortfolioMetricBarChart";
+import { categoryAxisWidth, categoryTickProps } from "./portfolioBarData";
 
 function renderLabel(props: Parameters<typeof BarLabel>[0]) {
   const { container } = render(
@@ -37,5 +38,45 @@ describe("BarLabel (rótulo de la barra de comparación)", () => {
 
   it("sin posición finita no dibuja nada", () => {
     expect(renderLabel({ x: Number.NaN, y: 1, value: "Sin dato" })).toBeNull();
+  });
+});
+
+describe("categoryAxisWidth (ancho del eje de nombres)", () => {
+  beforeEach(() => {
+    document.documentElement.style.setProperty("--chart-category-w", "128px");
+    document.documentElement.style.setProperty("--text-xs", "12px");
+    document.documentElement.style.setProperty("--space-2", "8px");
+    // 6 px por carácter: lo suficiente para comprobar el cálculo sin depender de la fuente.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      font: "",
+      measureText: (t: string) => ({ width: t.length * 6 }),
+    } as unknown as CanvasRenderingContext2D);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    ["--chart-category-w", "--text-xs", "--space-2"].forEach((n) => document.documentElement.style.removeProperty(n));
+  });
+
+  it("nombres cortos: se ajusta al más largo más un respiro, sin el hueco del tope", () => {
+    expect(categoryAxisWidth(["Acme", "Beta Labs"])).toBe(9 * 6 + 8);
+  });
+  it("un nombre largo no pasa del tope del token", () => {
+    expect(categoryAxisWidth(["Una startup con un nombre larguísimo S.A."])).toBe(128);
+  });
+  it("sin canvas usa el tope", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    expect(categoryAxisWidth(["Acme"])).toBe(128);
+  });
+});
+
+describe("categoryTickProps (texto del eje de nombres)", () => {
+  afterEach(() => document.documentElement.style.removeProperty("--text-xs"));
+
+  it("lleva el tamaño y la fuente en style, que es con lo que Recharts mide dónde partir el nombre", () => {
+    document.documentElement.style.setProperty("--text-xs", "12px");
+    const p = categoryTickProps();
+    expect(p.style).toEqual({ fontSize: "12px", fontFamily: "var(--font-sans)" });
+    expect(p.fontSize).toBe(12);
+    expect(p.fill).toBe("var(--chart-axis-text)");
   });
 });

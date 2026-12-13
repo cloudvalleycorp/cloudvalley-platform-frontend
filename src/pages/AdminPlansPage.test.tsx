@@ -103,6 +103,15 @@ describe("AdminPlansPage: fondos y seats", () => {
     expect(soon).toHaveTextContent("vence en 10 días");
   });
 
+  it("la tabla es una región con nombre y enfocable por teclado, y las acciones de cada fila están en la fila (teléfono)", async () => {
+    wrap();
+    const region = await screen.findByRole("region", { name: "Tabla de fondos y planes" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    const row = screen.getByText("Fondo Norte").closest("tr")!;
+    expect(within(row).getByRole("button", { name: "Editar el plan de Fondo Norte" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Revocar un seat de Fondo Norte" })).toBeInTheDocument();
+  });
+
   it("no muestra etiqueta Basic ni Premium del fondo", async () => {
     wrap();
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
@@ -221,13 +230,13 @@ describe("AdminPlansPage: fondos y seats", () => {
 });
 
 describe("AdminPlansPage: ajustes globales", () => {
-  it("muestra el período mínimo, la válvula con la suma actual y el tope global 'sin efecto todavía'", async () => {
+  it("muestra el período mínimo, el límite total con la suma actual y el tope global 'sin efecto todavía'", async () => {
     wrap();
     expect(await screen.findByTestId("seat-min-months")).toHaveTextContent("3 meses");
     expect(await screen.findByTestId("pilot-values")).toHaveTextContent("12 de 20");
     const ai = await screen.findByTestId("ai-global-values");
-    expect(ai).toHaveTextContent("Sin efecto todavía");
     expect(ai).toHaveTextContent("apagado");
+    expect(ai).not.toHaveTextContent("Sin efecto todavía");
   });
 
   it("si el tope global ya tiene efecto, no muestra la etiqueta", async () => {
@@ -238,6 +247,17 @@ describe("AdminPlansPage: ajustes globales", () => {
     expect(ai).toHaveTextContent("encendido");
     expect(ai).toHaveTextContent("US$ 50,00");
     expect(ai).toHaveTextContent("US$ 0,00002");
+    expect(ai).not.toHaveTextContent("Sin efecto todavía");
+  });
+
+  it("si el tope global está guardado en encendido pero sin efecto, no dice 'encendido'", async () => {
+    const base = setting;
+    setting = (e) => (e === "ai_global" ? json({ ai_global: { enforce: true, monthly_cap_usd_cents: 5000, usd_per_credit_micro: 20, configured: true, effective: false } }) : base(e));
+    wrap();
+    const ai = await screen.findByTestId("ai-global-values");
+    expect(ai).toHaveTextContent("guardado, no activo");
+    expect(ai).not.toHaveTextContent("encendido");
+    expect(ai.textContent?.match(/no corta/g)).toHaveLength(1);
     expect(ai).not.toHaveTextContent("Sin efecto todavía");
   });
 
@@ -268,11 +288,11 @@ describe("AdminPlansPage: ajustes globales", () => {
     expect(posts()).toHaveLength(0);
   });
 
-  it("edita la válvula y el tope global de IA con motivo", async () => {
+  it("edita el límite total y el tope global de IA con motivo", async () => {
     wrap();
     await screen.findByTestId("pilot-values");
-    fireEvent.click(screen.getByRole("button", { name: "Editar la válvula de startups" }));
-    fireEvent.change(screen.getByLabelText(/Tope de la suma de topes/), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Editar el límite total de conexiones" }));
+    fireEvent.change(screen.getByLabelText(/Máximo de conexiones entre todos los fondos/), { target: { value: "40" } });
     typeReason("Se suman dos fondos al piloto");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -306,7 +326,7 @@ describe("AdminPlansPage: ajustes globales", () => {
     const base = setting;
     setting = (e) => (e === "pilot" ? json({ error: "x" }, 503) : base(e));
     wrap();
-    expect(await screen.findByText(/No pudimos cargar los ajustes de válvula de startups/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText(/No pudimos cargar los ajustes de límite total de conexiones/, undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByTestId("seat-min-months")).toBeInTheDocument();
   });
 

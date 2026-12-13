@@ -39,7 +39,7 @@ const renderList = (tasks: RoadmapTask[], props: Partial<React.ComponentProps<ty
 describe("RoadmapTaskList: evidencia y reapertura", () => {
   it("evidence_not_shared muestra el aviso en una cumplida", () => {
     renderList([task({ status: "done", evidence_not_shared: true })]);
-    expect(screen.getByText("Este documento o reporte ya no está compartido con tu fondo.")).toBeInTheDocument();
+    expect(screen.getByText("El documento o reporte que cumplió esta tarea no está compartido con el fondo, por eso no se puede abrir.")).toBeInTheDocument();
   });
   it("una pendiente reabierta muestra quién y cuándo", () => {
     renderList([task({ reopened_at: "2026-11-05T15:00:00Z", reopened_by_name: "Ana" })]);

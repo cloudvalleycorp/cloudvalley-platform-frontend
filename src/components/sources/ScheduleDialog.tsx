@@ -59,6 +59,7 @@ export function ScheduleDialog({
 
   return (
     <FormDialog
+      size="narrow"
       open={open}
       onOpenChange={onOpenChange}
       title="Actualización automática"

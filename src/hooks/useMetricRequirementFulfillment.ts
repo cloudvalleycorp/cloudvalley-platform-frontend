@@ -13,7 +13,8 @@ export async function fetchSuggestedLinks(requirementId: string): Promise<Sugges
   const res = await fetch(`${SUGGEST_METRIC_LINKS_URL}?requirement_id=${encodeURIComponent(requirementId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  // Un fallo se propaga: el llamador distingue "falló la carga" de "no hay sugeridas".
+  if (!res.ok) throw new Error(`suggest-metric-links ${res.status}`);
   const data = await res.json();
   return Array.isArray(data?.candidates) ? data.candidates : [];
 }
@@ -36,17 +37,26 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requirement_id: requirementId, own_metric_id: ownMetricId }),
       });
+      if (res.status === 400) {
+        toast.error("Esa métrica no tiene el mismo tipo o periodicidad que el pedido. Elige otra.");
+        return false;
+      }
+      if (res.status === 409) {
+        toast.error("Ese pedido ya tiene una métrica vinculada.");
+        onDone();
+        return false;
+      }
       if (await handleMembershipError(res)) return false;
       const data = await res.json();
       toast.success(
         data?.definition_conflict
-          ? "Métrica vinculada. Ojo, la unidad no coincide exactamente con la del pedido"
+          ? "Métrica vinculada. La unidad no coincide exactamente con la del pedido"
           : "Métrica vinculada"
       );
       onDone();
       return true;
     } catch {
-      toast.error("No se pudo vincular la métrica");
+      toast.error("No pudimos vincular la métrica");
       return false;
     } finally {
       setSaving(false);
@@ -64,7 +74,7 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
       });
       if (res.status === 503) {
         // El servidor no pudo confirmar la baja del consentimiento: se dice y se puede reintentar.
-        toast.error("No pudimos confirmar el cambio. Se recomienda reintentar en unos segundos: hasta entonces el fondo puede seguir viendo el valor.");
+        toast.error("No pudimos confirmar el cambio. Prueba de nuevo en unos segundos: hasta entonces el fondo puede seguir viendo el valor.");
         onDone();
         return false;
       }
@@ -73,7 +83,7 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
       onDone();
       return true;
     } catch {
-      toast.error("No se pudo desvincular");
+      toast.error("No pudimos desvincular");
       return false;
     } finally {
       setSaving(false);
@@ -98,7 +108,7 @@ export function useMetricRequirementFulfillment(onDone: () => void) {
       onDone();
       return true;
     } catch {
-      toast.error("No se pudo actualizar");
+      toast.error("No pudimos actualizar");
       return false;
     } finally {
       setSaving(false);

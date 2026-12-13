@@ -85,6 +85,10 @@ export function useDocuments(companyId: string | null) {
   const reload = () => {
     // El uso de espacio cambia al subir o borrar: se refresca el dato de "Tu plan" que alimenta el aviso.
     void queryClient.invalidateQueries({ queryKey: ["my-plan"] });
+    // Subir o vincular un documento a una tarea la cumple en el servidor: el Roadmap, el Data Room y el Dashboard no deben
+    // seguir mostrándola pendiente con datos viejos (INV-08).
+    void queryClient.invalidateQueries({ queryKey: ["roadmap"] });
+    void queryClient.invalidateQueries({ queryKey: ["data-room-tasks"] });
     return queryClient.invalidateQueries({ queryKey });
   };
   const refreshPlanUsage = () => void queryClient.invalidateQueries({ queryKey: ["my-plan"] });

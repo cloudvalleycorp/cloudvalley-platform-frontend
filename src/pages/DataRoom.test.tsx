@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import DataRoom from "@/pages/DataRoom";
@@ -8,9 +8,10 @@ vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined,
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" } }),
+  useAuth: () => ({ role: "user", company_id: "c1", is_owner: owner.value, loading: false, user: { id: "u1" } }),
 }));
 
+const owner = vi.hoisted(() => ({ value: true }));
 const state = vi.hoisted(() => ({
   docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
   folders: { folders: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
@@ -95,6 +96,44 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     renderPage();
     expect(screen.getByText(/Todavía no has creado ninguna carpeta/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("DataRoom: resumen de documentos (FND-24)", () => {
+  const docs = (list: unknown[]) => {
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.docs = { documents: list, loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+  };
+  const priv = (id: string, extra: object = {}) => ({ id, name: id, folder_id: null, status: "uploaded", is_public: false, ...extra });
+  afterEach(() => {
+    owner.value = true;
+  });
+
+  it("sin documentos no muestra conteo", () => {
+    docs([]);
+    renderPage();
+    expect(screen.queryByText(/\d+ documentos?/)).toBeNull();
+  });
+
+  it("con 0 compartidos dice solo 'N documentos', sin '0 compartidos'", () => {
+    docs([priv("a"), priv("b", { shared_connection_count: 0 }), priv("c", { status: "missing" })]);
+    renderPage();
+    expect(screen.getByText(/2 documentos · 1 por subir\./)).toBeInTheDocument();
+    expect(screen.queryByText(/compartidos?/)).toBeNull();
+    expect(screen.queryByText(/documentos cargados/)).toBeNull();
+  });
+
+  it("cuenta lo que la fila rotula como Visible o Compartido (n)", () => {
+    docs([priv("a", { is_public: true }), priv("b", { shared_connection_count: 2 }), priv("c"), priv("d", { status: "missing" })]);
+    renderPage();
+    expect(screen.getByText(/3 documentos · 2 compartidos · 1 por subir\./)).toBeInTheDocument();
+  });
+
+  it("un miembro que no es dueño ve el mismo resumen", () => {
+    owner.value = false;
+    docs([priv("a", { is_public: true }), priv("b")]);
+    renderPage();
+    expect(screen.getByText(/2 documentos · 1 compartido\./)).toBeInTheDocument();
   });
 });
 

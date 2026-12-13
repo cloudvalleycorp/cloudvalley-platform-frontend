@@ -1,7 +1,7 @@
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import type { MetricRequirement } from "@/lib/metricRequirements";
 import { chartTokenNumber } from "@/lib/reportChartGroups";
-import { portfolioBarData, type PortfolioBarRow as Row } from "./portfolioBarData";
+import { categoryAxisWidth, categoryTickProps, portfolioBarData, type PortfolioBarRow as Row } from "./portfolioBarData";
 
 type BarLabelProps = { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: unknown };
 
@@ -38,12 +38,14 @@ export function PortfolioMetricBarChart({ requirement, rows }: { requirement: Me
     <div style={{ height: `max(var(--chart-h-min), calc(${data.length} * var(--chart-bar-row) + var(--space-4)))` }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={margin} barCategoryGap={chartTokenNumber("--space-2")}>
-          <XAxis type="number" hide />
+          {/* Sin ningún valor el dominio automático queda vacío y Recharts no ubica los rótulos: el piso en 1 mantiene la escala
+              finita para que cada fila diga "Sin dato". No dibuja barras (displayValue null). */}
+          <XAxis type="number" hide domain={[0, (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? dataMax : 1)]} />
           <YAxis
             type="category"
             dataKey="name"
-            width={chartTokenNumber("--chart-category-w")}
-            tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }}
+            width={categoryAxisWidth(data.map((d) => d.name))}
+            tick={categoryTickProps()}
             tickLine={false}
             axisLine={false}
           />

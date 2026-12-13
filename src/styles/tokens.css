@@ -90,7 +90,10 @@
   --list-max-h:288px; /* listas con desplazamiento dentro de menús, popovers y tarjetas */
   --scroll-max-h:60vh; /* cuerpo desplazable de un diálogo */
   --dialog-max-h:90dvh; /* alto máximo de un diálogo */
+  /* Ancho de los diálogos de formulario con `size` (ADR-0079, primer corte). narrow y regular son alias. El ancho real nunca pasa de max-w-viewport. */
+  --dialog-w-narrow:var(--surface-w-md); --dialog-w-regular:var(--surface-w-xl); --dialog-w-xwide:1120px;
   --textarea-min-h:80px; /* alto mínimo de un área de texto */
+  --choice-list-min-h:316px; /* alto reservado a las opciones de un diálogo (3 filas, como el esqueleto, más el enlace a otras y la acción de crear): hasta 3 opciones el diálogo no cambia de alto ni se recentra al cargar; con 4 o 5 crece */
   --tile-min-h:140px; /* alto mínimo de una tarjeta de métrica vacía para alinear con las llenas */
   --captcha-h:65px; /* alto fijo del widget de verificación de Cloudflare: reserva el lugar */
   --page-offset-top:12vh; /* aire superior de las pantallas de acceso */

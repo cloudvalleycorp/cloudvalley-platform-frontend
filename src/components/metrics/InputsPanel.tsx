@@ -419,7 +419,6 @@ export function InputsPanel({
                             commit(m);
                           }
                         }}
-                        placeholder={example}
                         className="control-h min-w-0 flex-1 text-right text-base sm:flex-none"
                         aria-label={m.name}
                         aria-invalid={error ? true : undefined}

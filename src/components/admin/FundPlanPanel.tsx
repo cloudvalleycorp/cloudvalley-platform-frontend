@@ -198,6 +198,7 @@ export function FundPlanDialog({
 
   return (
     <FormDialog
+      size="regular"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title={creating ? "Cargar tope y vigencia del fondo" : "Editar tope y vigencia del fondo"}

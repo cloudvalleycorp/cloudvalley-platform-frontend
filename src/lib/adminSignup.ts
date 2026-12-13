@@ -128,7 +128,7 @@ export const SIGNUP_ERRORS: Record<string, string> = {
   captcha_failed: "No pudimos verificar la resolución del widget. Vuelve a intentarlo.",
   verification_unavailable: "No pudimos completar la verificación ahora. Vuelve a intentarlo en unos minutos.",
   too_many_links: "Ya hay 20 enlaces con plan activos. Revoca uno para crear otro.",
-  pilot_cap_exceeded: "La suma de topes de los fondos supera el límite de la válvula. Sube la válvula o baja el tope del enlace.",
+  pilot_cap_exceeded: "La suma de topes de los fondos supera el límite total de conexiones. Sube el límite total o baja el tope del enlace.",
   daily_send_quota: "Se alcanzó la cuota diaria de envíos de enlaces por correo. Prueba mañana o copia el enlace.",
   resend_limit: "Reenviaste hace menos de un minuto o ya llegaste a 3 envíos de este enlace.",
   link_not_resendable: "Este enlace ya no se puede reenviar: tiene usos, venció o fue revocado.",

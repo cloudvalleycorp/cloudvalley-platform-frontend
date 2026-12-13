@@ -159,6 +159,7 @@ export function AdminSignupLinksCard() {
 
       {revoking && (
         <ReasonDialog
+          size="narrow"
           idPrefix="revoke-link"
           title="Revocar enlace"
           description={`El enlace ${revoking.label || "sin nombre"} dejará de servir. Si ya se canjeó, no se quita el plan: se corrige desde la ficha. Queda registrado con tu motivo.`}
@@ -200,6 +201,7 @@ function CreateLinkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   return (
     <ReasonDialog
       idPrefix="create-link"
+      size="xwide"
       title="Crear enlace de registro"
       description={f.kind === "fund" ? NOTE_FUND : NOTE_STARTUP}
       submitLabel={f.sendEmail ? "Crear y enviar" : "Crear enlace"}
@@ -302,6 +304,7 @@ function ResendDialog({ link, onClose, onDone }: { link: AdminLink; onClose: () 
   const [email, setEmail] = useState("");
   return (
     <ReasonDialog
+      size="narrow"
       idPrefix="resend-link"
       title="Reenviar enlace"
       description={`Escribe de nuevo el correo ${link.email_hint ?? "del enlace"} para confirmar. El enlace anterior deja de servir y el nuevo se envía a ese correo. Hay una espera de un minuto entre envíos y un máximo de 3.`}
@@ -336,6 +339,7 @@ async function copyUrl(url: string) {
 export function LinkCreatedDialog({ url, sent, onClose, notice }: { url: string | null; sent: boolean | null; onClose: () => void; notice?: string }) {
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && onClose()}
       preventDismiss={!!url}
@@ -347,7 +351,7 @@ export function LinkCreatedDialog({ url, sent, onClose, notice }: { url: string 
             ? "El correo salió a la persona indicada. El enlace no se muestra aquí. Puedes reenviarlo desde la lista, con una espera de un minuto entre envíos."
             : "El enlace quedó activo, pero no pudimos enviar el correo. Reenvíalo desde la lista o revócalo."
       }
-      footer={<Button variant="primary" onClick={onClose}>Cerrar</Button>}
+      footer={<Button variant="secondary" onClick={onClose}>Cerrar</Button>}
     >
       {url && (
         <FormField label="Enlace" htmlFor="admin-created-link">

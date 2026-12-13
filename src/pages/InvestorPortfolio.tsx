@@ -110,7 +110,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
 
   const queryClient = useQueryClient();
   const [addingRequirement, setAddingRequirement] = useState(false);
-  const { requirements } = useMetricRequirements();
+  const { requirements, isError: reqFailed, errorStatus: reqStatus, retry: retryReq } = useMetricRequirements();
   const mandatory = useMemo(() => requirements.filter((r) => r.mandatory), [requirements]);
   const { coverage } = useMetricRequirementCoverage();
   const coverageById = useMemo(() => {
@@ -161,6 +161,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             title="Ninguna startup coincide con estos filtros."
             action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
           />
+        ) : reqFailed ? (
+          <LoadError what="los requisitos de tu fondo" status={reqStatus} onRetry={retryReq} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
         ) : mandatory.length === 0 ? (
           <PortfolioWithoutRequirements companies={filteredCompanies} />
         ) : mode === "list" ? (
@@ -186,6 +188,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
       <AddRoadmapTaskDialog
         open={addingRequirement}
         onOpenChange={setAddingRequirement}
+        audience="fund"
         title="Pedir una tarea"
         description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
         onSaved={() => queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] })}
@@ -335,7 +338,7 @@ function PortfolioCatalogView({
       />
 
       <p className="text-xs text-text-secondary">
-        Valores de {periodName(periodString, new Date().getFullYear())}, el último mes completo. "Al día" significa que hay dato de ese mes. El valor de cada requisito es el dato en vivo que la startup vinculó, y una métrica oculta por la startup no se muestra.
+        Datos de {periodName(periodString, new Date().getFullYear())}, el último mes completo.
       </p>
 
       {loading ? (
@@ -368,18 +371,20 @@ function PortfolioCatalogView({
                     <div className="flex flex-col gap-2 pt-3 border-t border-border">
                       {shown.map((r) => {
                         const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
-                        const status = row?.compliance_status[periodString] ?? "unfulfilled";
+                        // Sin fila para este período no se sabe si la startup vinculó: no se pinta un estado inventado.
+                        const status = row?.compliance_status[periodString];
                         const hidden = status === "hidden";
                         const value = hidden ? null : row?.values[periodString] ?? null;
                         return (
                           <div key={r.requirement_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                             <span className="text-text-secondary truncate">{r.name}</span>
                             <div className="flex items-center gap-2 ml-auto">
-                              <span className="tabular-nums">
-                                {hidden ? "No visible" : formatRequirementValue(value, r)}
+                              {/* Sin valor: solo un guion. El motivo lo dice el chip, también al lector de pantalla. */}
+                              <span className="tabular-nums" aria-hidden={value === null || undefined}>
+                                {value === null ? "—" : formatRequirementValue(value, r)}
                               </span>
                               {row?.live && !hidden && <span className="text-text-secondary">en vivo</span>}
-                              <ComplianceStatusPill status={status} />
+                              {status && <ComplianceStatusPill status={status} audience="fund" />}
                             </div>
                           </div>
                         );
@@ -540,20 +545,20 @@ function PortfolioCompareView({
       )}
 
       {refreshing && (
-        <p className="text-sm text-muted-foreground" aria-live="polite">
+        <p className="text-sm text-text-secondary" aria-live="polite">
           Actualizando la comparación de {companies.length} startup{companies.length === 1 ? "" : "s"}…
         </p>
       )}
       {!loading && !failed && compareMode !== "trend" && latestPeriod && (
-        <p className="text-xs text-muted-foreground">
-          Valores de {periodName(latestPeriod, new Date().getFullYear())}, el último mes completo del rango.
+        <p className="text-xs text-text-secondary">
+          Datos de {periodName(latestPeriod, new Date().getFullYear())}, el último mes completo del rango.
         </p>
       )}
 
       <div aria-busy={refreshing} className={refreshing ? "opacity-60 transition-opacity" : undefined}>
       {loading ? (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
+          <p className="text-sm text-text-secondary" aria-live="polite">
             Cargando la comparación de {companies.length} startup{companies.length === 1 ? "" : "s"}. Puede tardar unos segundos.
           </p>
           <SkeletonSection rows={Math.max(searchedCompanies.length, 3)} columns={2} label="Cargando la comparación del portfolio" />
@@ -596,7 +601,8 @@ function PortfolioCompareView({
                   requirement={metric}
                   rows={pagedCompanies.map((c) => {
                     const row = rowByKey.get(`${c.id}|${metric.requirement_id}`);
-                    const status = period ? row?.compliance_status[period] ?? "unfulfilled" : "unfulfilled";
+                    // Sin fila no se conoce el estado: el gráfico solo distingue "hidden", el resto se rotula por el valor.
+                    const status = (period ? row?.compliance_status[period] : undefined) ?? "unknown";
                     return {
                       name: c.name,
                       // S-D4: oculta por la startup: no se lee el valor.
@@ -665,7 +671,7 @@ function PortfolioTrendView({
                         const v = hidden ? undefined : row?.values[p];
                         return (
                           <td key={p} className={`text-right py-2 px-2 ${hidden ? "text-text-secondary" : ""}`}>
-                            {hidden ? "No visible" : v !== null && v !== undefined ? formatRequirementValue(v, metric) : "Sin reportar"}
+                            {hidden ? "No visible" : formatRequirementValue(v ?? null, metric)}
                           </td>
                         );
                       })}

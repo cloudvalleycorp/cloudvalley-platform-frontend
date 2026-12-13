@@ -28,7 +28,7 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Users as UsersIcon, Download } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
-import { handleGatewayError } from "@/lib/adminGateway";
+import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { runBulkRequests } from "@/lib/bulkDelete";
 import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
@@ -146,6 +146,7 @@ export default function AdminUsers() {
     is_owner: false,
   });
   const [editReactivate, setEditReactivate] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Acciones en bloque (Fase 8 del plan de Admin). Desactivar usa el batch
@@ -284,14 +285,22 @@ export default function AdminUsers() {
       if (!editing.is_active && editReactivate) {
         body.is_active = true;
       }
-      const res = await fetch(MANAGE_USERS_URL, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (await handleGatewayError(res)) throw new Error("update failed");
+      const action = "guardar los cambios del usuario";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_USERS_URL, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action);
+      if (failure) throw new Error(failure);
     },
+    onError: (e: Error) => setEditError(e.message),
     onSuccess: () => {
       toast.success("Usuario actualizado");
       setEditing(null);
@@ -301,14 +310,22 @@ export default function AdminUsers() {
 
   const deactivateMutation = useMutation({
     mutationFn: async (u: User) => {
-      const res = await fetch(MANAGE_USERS_URL, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: u.user_id, is_active: false }),
-      });
-      if (await handleGatewayError(res)) throw new Error("deactivate failed");
+      const action = "desactivar al usuario";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_USERS_URL, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: u.user_id, is_active: false }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action);
+      if (failure) throw new Error(failure);
     },
+    onError: (e: Error) => setEditError(e.message),
     onSuccess: () => {
       toast.success("Usuario desactivado");
       setEditing(null);
@@ -373,9 +390,11 @@ export default function AdminUsers() {
       is_owner: !!u.is_owner,
     });
     setEditReactivate(false);
+    setEditError(null);
   };
 
   const update = () => {
+    setEditError(null);
     if (!isValidEmailFormat(editForm.email)) {
       return toast.error(EMAIL_FORMAT_MESSAGE);
     }
@@ -387,7 +406,10 @@ export default function AdminUsers() {
     }
     updateMutation.mutate();
   };
-  const deactivate = (u: User) => deactivateMutation.mutate(u);
+  const deactivate = (u: User) => {
+    setEditError(null);
+    deactivateMutation.mutate(u);
+  };
   const remove = () => removeMutation.mutate();
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -546,6 +568,7 @@ export default function AdminUsers() {
       </div>
 
       <FormDialog
+        size="regular"
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo usuario"
@@ -620,14 +643,17 @@ export default function AdminUsers() {
       </FormDialog>
 
       <FormDialog
+        size="regular"
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar usuario"
         description="Cambia sus datos, reasigna su rol o muévelo de startup/fondo."
-        footerClassName="sm:justify-between gap-2"
+        busy={busy}
+        error={editError}
+        footerClassName="sm:justify-between"
         footer={
           <>
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
               {editing && editing.email !== currentEmail && (
                 <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
                   Eliminar
@@ -639,8 +665,8 @@ export default function AdminUsers() {
                 </Button>
               )}
             </div>
-            <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button variant="ghost" onClick={() => setEditing(null)} disabled={busy}>Cancelar</Button>
               <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
           </>

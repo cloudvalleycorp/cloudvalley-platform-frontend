@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   it("no pide pilar y pide título y al menos una startup", async () => {
-    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={() => {}} companies={companies} />);
+    render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={() => {}} companies={companies} />);
     expect(screen.queryByText("Pilar")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Pon un título");
@@ -28,7 +28,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
 
   it("crea con los destinos elegidos, sin pillar_id, y avisa el email", async () => {
     const onSaved = vi.fn();
-    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={onSaved} companies={companies} />);
+    render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="Pedir una tarea" description="d" onSaved={onSaved} companies={companies} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Subir cap table" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Acme" }));
     expect(screen.getByText(/Le avisamos por correo a Acme/)).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     upsert.fn = vi.fn().mockResolvedValue(false);
     const onSaved = vi.fn();
     const onOpenChange = vi.fn();
-    render(<AddRoadmapTaskDialog open onOpenChange={onOpenChange} title="t" description="d" onSaved={onSaved} />);
+    render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={onOpenChange} title="t" description="d" onSaved={onSaved} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
@@ -54,7 +54,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
 
   it("al crear manda un client_request_id válido y lo reutiliza en el reintento", async () => {
     upsert.fn = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
@@ -67,12 +67,12 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   });
 
   it("cada apertura del diálogo genera un client_request_id nuevo", async () => {
-    const { rerender } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    const { rerender } = render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Mi tarea" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
-    rerender(<AddRoadmapTaskDialog open={false} onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
-    rerender(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    rerender(<AddRoadmapTaskDialog audience="startup" open={false} onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    rerender(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     fireEvent.change(screen.getByPlaceholderText(/cap table/i), { target: { value: "Otra tarea" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar tarea" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(2));
@@ -80,7 +80,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   });
 
   it("editar no manda client_request_id", async () => {
-    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table" }} />);
+    render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table" }} />);
     fireEvent.change(screen.getByDisplayValue("Cap table"), { target: { value: "Cap table 2" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
@@ -88,11 +88,11 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
   });
 
   it("Quitar vencimiento manda due_date null y solo aparece al editar con fecha", async () => {
-    const { unmount } = render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
+    const { unmount } = render(<AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} />);
     expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();
     unmount();
     render(
-      <AddRoadmapTaskDialog open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table", due_date: "2026-12-01" }} />,
+      <AddRoadmapTaskDialog audience="startup" open onOpenChange={() => {}} title="Editar" description="d" onSaved={() => {}} task={{ task_id: "t1", title: "Cap table", due_date: "2026-12-01" }} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Quitar vencimiento" }));
     expect(screen.queryByRole("button", { name: "Quitar vencimiento" })).not.toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
 
   it("editar manda el id real y no pisa lo que no tocaste", async () => {
     render(
-      <AddRoadmapTaskDialog
+      <AddRoadmapTaskDialog audience="startup"
         open
         onOpenChange={() => {}}
         title="Editar"
@@ -116,5 +116,22 @@ describe("AddRoadmapTaskDialog: sin pilares (D83)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(upsert.fn).toHaveBeenCalled());
     expect(upsert.fn.mock.calls[0][0]).toEqual({ task_id: "t1", title: "Cap table 2026", order_index: 0 });
+  });
+});
+
+describe("AddRoadmapTaskDialog: textos de \"Se completa con\" por audiencia", () => {
+  it("startup: ayuda propia y opción de Reporte compartido con su fondo", () => {
+    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} audience="startup" />);
+    fireEvent.click(screen.getByRole("button", { name: "Más opciones" }));
+    expect(screen.getByText("La tarea se marca sola cuando entregas lo que elijas. Si no eliges ninguna opción, la marcas tú como cumplida.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Un Reporte creado y compartido con tu fondo" })).toBeInTheDocument();
+  });
+
+  it("fondo: ayuda de la startup y opción de Update que la startup comparta", () => {
+    render(<AddRoadmapTaskDialog open onOpenChange={() => {}} title="t" description="d" onSaved={() => {}} companies={companies} audience="fund" />);
+    fireEvent.click(screen.getByRole("button", { name: "Más opciones" }));
+    expect(screen.getByText("La tarea se marca sola cuando la startup entrega lo que elijas. Si no eliges ninguna opción, la startup la marca como cumplida.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Un Update que la startup te comparta" })).toBeInTheDocument();
+    expect(screen.queryByText(/la marcas tú/)).not.toBeInTheDocument();
   });
 });

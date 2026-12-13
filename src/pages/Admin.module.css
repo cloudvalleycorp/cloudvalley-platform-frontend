@@ -1,0 +1,7 @@
+/* Íconos en los títulos de las tarjetas de Ecosistema: tamaño y trazo del set, desde los tokens. */
+.titleIcon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

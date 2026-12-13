@@ -57,6 +57,14 @@ export function useFundOptions(enabled = true) {
   });
 }
 
+/** "Quién paga" en una frase para el admin; el rótulo corto de la tabla y del selector sigue siendo PAYER_LABELS. */
+function payerWho(type: PlanPayer, fund: string | null = null): string {
+  if (type === "none") return PAYER_LABELS.none.toLowerCase();
+  if (type === "granted") return "CloudValley (acceso liberado)";
+  if (type === "fund") return fund ?? "un fondo";
+  return "la startup";
+}
+
 export function sourceValidityText(valid_until: string | null): string {
   const d = formatPlanDate(valid_until);
   return d ? `Hasta el ${d}` : "Sin vencimiento";
@@ -101,41 +109,41 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
     <section aria-labelledby={`plan-${companyId}`} className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={`plan-${companyId}`} className="text-base font-medium text-text">Plan efectivo</h2>
+          <h2 id={`plan-${companyId}`} className="text-base font-medium text-text">Plan que rige hoy</h2>
           {eff && eff.tier ? (
             <p className="mt-1 text-base text-text">
               {PLAN_LABELS[eff.tier]}
               {eff.state ? `, ${PLAN_STATE_LABELS[eff.state].toLowerCase()}` : ""}
-              {eff.payer_type ? `. Paga: ${eff.payer_type === "fund" ? fundName(eff.payer_fund_id) ?? "un fondo" : PAYER_LABELS[eff.payer_type].toLowerCase()}` : ""}
+              {eff.payer_type ? `. Quién paga: ${payerWho(eff.payer_type, fundName(eff.payer_fund_id))}` : ""}
               {eff.valid_until ? `. ${sourceValidityText(eff.valid_until)}` : ""}.
             </p>
           ) : (
-            <p className="mt-1 text-base text-text-secondary">No se pudo calcular el plan efectivo ahora.</p>
+            <p className="mt-1 text-base text-text-secondary">No se pudo calcular el plan que rige hoy.</p>
           )}
+          <p className="mt-1 text-xs text-text-secondary">Si hay más de un plan activo, rige el más alto. Agregar uno no reemplaza a los demás: para quitar uno, suspéndelo.</p>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "grant" })}>
-          <Plus size={14} aria-hidden="true" /> Conceder fuente
+        <Button size="sm" variant="secondary" icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ kind: "grant" })}>
+          Agregar plan
         </Button>
       </div>
 
       {data.missing_plan && (
         <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
-          Esta startup no tiene un plan cargado. Se trata como Basic hasta que concedas una fuente.
+          Esta startup no tiene un plan cargado. Se trata como Basic hasta que agregues un plan.
         </p>
       )}
 
       {data.sources.length === 0 ? (
         <div className="text-base text-text-secondary">
-          <p>Todavía no hay fuentes de plan para esta startup.</p>
-          <p>Aquí verás qué plan tiene, quién paga y hasta cuándo. Usa Conceder fuente para cargar la primera.</p>
+          <p>Esta startup no tiene planes cargados. Usa Agregar plan para cargar el primero.</p>
         </div>
       ) : (
         <div className="overflow-x-auto border border-border rounded-btn">
           <table className="w-full text-base">
-            <caption className="sr-only">Fuentes del plan de {companyName}</caption>
+            <caption className="sr-only">Planes de {companyName}</caption>
             <thead>
               <tr className="text-xs text-text-secondary border-b border-border">
-                {["Plan", "Quién paga", "Vigencia", "Revisión", "Estado", "Motivo", "Acciones"].map((h) => (
+                {["Plan", "Quién paga", "Vigencia", "Revisar el", "Estado", "Motivo", "Acciones"].map((h) => (
                   <th key={h} scope="col" className="px-4 py-3 text-left font-normal whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -148,19 +156,19 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
                   <td className="px-4 py-3 text-text whitespace-nowrap">{sourceValidityText(s.valid_until)}</td>
                   <td className="px-4 py-3 text-text whitespace-nowrap">{formatPlanDate(s.review_at) ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
-                    <Badge variant={s.status === "active" ? "success" : "neutral"}>{s.status === "active" ? "Activa" : "Suspendida"}</Badge>
+                    <Badge variant={s.status === "active" ? "success" : "neutral"}>{s.status === "active" ? "Activo" : "Suspendido"}</Badge>
                   </td>
                   <td className="px-4 py-3 text-text-secondary max-w-surface-xs break-words">{s.reason ?? "Sin dato"}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "update", source: s })} aria-label={`Actualizar la fuente ${PLAN_LABELS[s.plan]} de ${companyName}`}>
-                        Actualizar
+                      <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "update", source: s })} aria-label={`Editar el plan ${PLAN_LABELS[s.plan]} de ${companyName}`}>
+                        Editar
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => setDialog({ kind: "status", source: s, to: s.status === "active" ? "suspended" : "active" })}
-                        aria-label={`${s.status === "active" ? "Suspender" : "Reactivar"} la fuente ${PLAN_LABELS[s.plan]} de ${companyName}`}
+                        aria-label={`${s.status === "active" ? "Suspender" : "Reactivar"} el plan ${PLAN_LABELS[s.plan]} de ${companyName}`}
                       >
                         {s.status === "active" ? "Suspender" : "Reactivar"}
                       </Button>
@@ -236,7 +244,7 @@ function SourceDialog({
     if (Object.keys(errors).length > 0) return;
     const payload = source ? buildUpdatePayload(companyId, source, form) : buildGrantPayload(companyId, form, requestId.current);
     if (source && !hasSourceChanges(payload)) {
-      setServerError("No has cambiado nada de la fuente. Modifica algún dato o cancela.");
+      setServerError("No has cambiado nada del plan. Modifica algún dato o cancela.");
       return;
     }
     setBusy(true);
@@ -246,27 +254,27 @@ function SourceDialog({
       setServerError(result.message);
       return;
     }
-    await onSaved(source ? "Fuente actualizada." : "Fuente concedida.");
+    await onSaved(source ? "Plan actualizado." : "Plan agregado.");
   };
 
-  const payerText = PAYER_LABELS[form.payer].toLowerCase();
+  const payerText = form.payer === "none" ? payerWho(form.payer) : `paga ${payerWho(form.payer)}`;
   const validityText = form.validity === "date" && form.validUntil ? `hasta el ${formatPlanDate(form.validUntil)}` : form.validity === "none" ? "sin vencimiento" : "vigencia sin elegir";
 
   return (
     <FormDialog
+      size="regular"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={source ? "Actualizar fuente de plan" : "Conceder fuente de plan"}
+      title={source ? "Editar plan" : "Agregar plan"}
       description={`Startup: ${companyName}. El cambio queda registrado con tu motivo.`}
       onSubmit={submit}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
-      contentClassName="sm:max-w-surface-lg"
     >
       <PlanSourceFields form={form} set={set} errors={errors} showErrors={showErrors} minDate={source ? undefined : todayIso()} />
 
       <p className="rounded-btn border border-border bg-surface-sidebar px-3 py-2 text-xs text-text-secondary">
-        Vas a guardar: {companyName}, plan {PLAN_LABELS[form.plan]}, paga {payerText}, {validityText}.
+        Vas a guardar: {companyName}, plan {PLAN_LABELS[form.plan]}, {payerText}, {validityText}.
       </p>
       {serverError && (
         <p role="alert" className="text-base text-danger">
@@ -310,21 +318,22 @@ function StatusDialog({
       setServerError(result.message);
       return;
     }
-    await onSaved(suspending ? "Fuente suspendida." : "Fuente reactivada.");
+    await onSaved(suspending ? "Plan suspendido." : "Plan reactivado.");
   };
 
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
-      title={suspending ? "Suspender fuente de plan" : "Reactivar fuente de plan"}
+      title={suspending ? "Suspender plan" : "Reactivar plan"}
       description={
         suspending
-          ? `La fuente ${PLAN_LABELS[source.plan]} de ${companyName} deja de contar para su plan. No se borra: la puedes reactivar después.`
-          : `La fuente ${PLAN_LABELS[source.plan]} de ${companyName} vuelve a contar para su plan.`
+          ? `El plan ${PLAN_LABELS[source.plan]} de ${companyName} deja de contar. No se borra: lo puedes reactivar después.`
+          : `El plan ${PLAN_LABELS[source.plan]} de ${companyName} vuelve a contar.`
       }
       onSubmit={submit}
-      submitLabel={busy ? "Guardando…" : suspending ? "Suspender fuente" : "Reactivar fuente"}
+      submitLabel={busy ? "Guardando…" : suspending ? "Suspender plan" : "Reactivar plan"}
       submitVariant={suspending ? "destructive" : "default"}
       busy={busy}
     >

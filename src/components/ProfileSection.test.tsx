@@ -15,6 +15,20 @@ describe("ProfileSection: copy por perfil", () => {
     expect(document.body.textContent).not.toMatch(/miembros de tu startup/);
     expect(document.body.textContent).toMatch(/miembros de tu fondo/);
   });
+  it("el placeholder del Rol es propio de cada perfil (INV-52)", () => {
+    auth.role = "investor";
+    const { unmount } = render(<ProfileSection />);
+    expect(screen.getByPlaceholderText("Ej: Partner, Analista")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ej: CEO, CFO, Head of Growth")).toBeNull();
+    unmount();
+    auth.role = "user";
+    const { unmount: unmount2 } = render(<ProfileSection />);
+    expect(screen.getByPlaceholderText("Ej: CEO, CFO, Head of Growth")).toBeInTheDocument();
+    unmount2();
+    auth.role = "admin";
+    render(<ProfileSection />);
+    expect(screen.getByPlaceholderText("Ej: Operaciones")).toBeInTheDocument();
+  });
   it("la startup sigue leyendo su propia lista", () => {
     auth.role = "user";
     render(<ProfileSection />);

@@ -22,6 +22,7 @@ export function LoadError({
   className?: string;
 }) {
   const forbidden = status === 403;
+  const rateLimited = status === 429;
   return (
     <div role="alert">
       <EmptyState
@@ -30,7 +31,9 @@ export function LoadError({
         description={
           forbidden
             ? `Tu usuario no tiene permiso para verlo. ${forbiddenHint}`
-            : "Puede ser un problema de conexión o del servidor. Prueba de nuevo en unos segundos."
+            : rateLimited
+              ? "Hay demasiadas consultas seguidas. Espera un momento y reintenta."
+              : "Puede ser un problema de conexión o del servidor. Prueba de nuevo en unos segundos."
         }
         action={{ label: "Reintentar", onClick: onRetry, className: "min-h-control-touch" }}
         bordered={bordered}

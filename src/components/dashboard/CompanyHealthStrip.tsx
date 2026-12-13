@@ -5,7 +5,7 @@ import { Button, Card, CardMessage, StatTile, type StatDelta } from "@/component
 import { KpiPickerDialog } from "@/components/metrics/KpiPickerDialog";
 import { formatMetricValue, latestReading, periodMonthName, type MetricDef } from "@/lib/metrics";
 import { DASHBOARD_KPI_MAX, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
-import { compareWithPrevious, formatChangePercent } from "@/lib/variation";
+import { compareWithPrevious, variationDelta } from "@/lib/variation";
 
 type Props = {
   metrics: MetricDef[];
@@ -46,12 +46,7 @@ function KpiTile({ metric, series, monthLabel, canLoad }: { metric: MetricDef; s
   }
   const comparison = period ? compareWithPrevious(series, period) : { change: null, label: null };
   const { change } = comparison;
-  const delta: StatDelta =
-    change == null
-      ? { text: "Sin comparación" }
-      : change === 0
-        ? { text: `Sin cambios ${comparison.label}` }
-        : { text: `${formatChangePercent(change)}% ${comparison.label}`, trend: change > 0 ? "up" : "down" };
+  const delta: StatDelta = variationDelta(change, comparison.label);
   return (
     <StatTile
       label={metric.name}

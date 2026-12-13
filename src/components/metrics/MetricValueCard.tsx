@@ -4,6 +4,7 @@ import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { formatMetricUnit, formatPercentOneDecimal } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { Skeleton } from "@/components/ds";
+import { variationDelta } from "@/lib/variation";
 import { CARRIED_LEGEND } from "@/lib/metricInputs";
 
 type Props = {
@@ -102,7 +103,7 @@ export const MetricValueCard = memo(function MetricValueCard({
             </div>
             {carried && current != null && <p className="text-xs text-text-secondary mt-1">{CARRIED_LEGEND}</p>}
             {change != null && changeAbs === 0 && (
-              <div className="text-xs text-text-secondary mt-1">Sin cambios vs mes anterior</div>
+              <div className="text-xs text-text-secondary mt-1">{variationDelta(0, "vs. mes anterior").text}</div>
             )}
             {change != null && changeAbs !== 0 && (
               <div className="text-xs text-text-secondary mt-1 flex items-center gap-1">

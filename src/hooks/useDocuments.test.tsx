@@ -156,3 +156,47 @@ describe("useDocuments.createAndUpload: una subida fallida no deja un documento 
     expect(calls.some((c) => c.path.endsWith("/delete-document"))).toBe(false);
   });
 });
+
+describe("useDocuments.linkTask: sin éxito falso", () => {
+  const run = async (status: number) => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = String(url).split("?")[0];
+      if (path.endsWith("/list-documents")) return new Response(JSON.stringify({ documents: [] }), { status: 200 });
+      return new Response(JSON.stringify({ error: "fallo" }), { status });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const errorSpy = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const { result } = renderHook(() => useDocuments("c1"), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const listCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("/list-documents")).length;
+    const before = listCalls();
+    const ok = await result.current.linkTask("d1", "t1");
+    return { ok, errorSpy, reloaded: listCalls() > before };
+  };
+
+  it.each([400, 500])("con %i devuelve false, avisa con el toast de error y no recarga", async (status) => {
+    const { ok, errorSpy, reloaded } = await run(status);
+    expect(ok).toBe(false);
+    expect(errorSpy).toHaveBeenCalled();
+    expect(reloaded).toBe(false);
+  });
+
+  it("con 200 devuelve true", async () => {
+    const { ok, errorSpy } = await run(200);
+    expect(ok).toBe(true);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDocuments: recarga de las tareas del Data Room", () => {
+  it("vincular un documento a una tarea invalida las tareas del Roadmap y del Data Room", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ documents: [] }), { status: 200 })));
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const own = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useDocuments("c1"), { wrapper: own });
+    await result.current.linkTask("d1", "t1");
+    const keys = invalidate.mock.calls.map(([filters]) => (filters as { queryKey: string[] }).queryKey[0]);
+    expect(keys).toEqual(expect.arrayContaining(["roadmap", "data-room-tasks", "data-room-documents"]));
+  });
+});

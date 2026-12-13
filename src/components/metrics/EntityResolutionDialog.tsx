@@ -163,14 +163,15 @@ export function EntityResolutionDialog({ open, onOpenChange, companyId, connecti
 
   return (
     <FormDialog
+      size="regular"
       open={open}
       onOpenChange={handleOpenChange}
       title="Resolver entidades"
       description="La IA agrupa valores que representan lo mismo o clasifica el tipo económico de cada transacción. Nada se aplica hasta que confirmes."
-      contentClassName="sm:max-w-surface-xl"
       submitLabel={hasProposal ? "Confirmar" : "Proponer"}
       onSubmit={hasProposal ? confirm : propose}
-      busy={proposing || confirming || !fieldKey}
+      busy={confirming}
+      submitDisabled={!fieldKey}
     >
       <FormField label="Columna">
         <Select value={fieldKey} onValueChange={(v) => { setFieldKey(v); setClusters(null); setMapping(null); }}>

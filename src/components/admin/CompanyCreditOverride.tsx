@@ -94,6 +94,7 @@ function SetOverrideDialog({ companyId, companyName, onClose, onSaved }: { compa
 
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Fijar excepción de tope de IA"
@@ -155,6 +156,7 @@ function RemoveOverrideDialog({ companyId, companyName, onClose, onSaved }: { co
 
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Quitar excepción de tope de IA"

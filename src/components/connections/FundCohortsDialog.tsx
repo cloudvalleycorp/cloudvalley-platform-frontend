@@ -86,12 +86,12 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
   return (
     <>
       <FormDialog
+        size="regular"
         open={open}
         onOpenChange={onOpenChange}
         title="Batches del fondo"
         description="Agrupa tus startups con una lista propia. Cada startup conectada ve el batch que le asignas y ningún otro fondo lo ve. Si un batch está en uso, archívalo en lugar de eliminarlo."
-        contentClassName="sm:max-w-surface-lg"
-        footer={<Button variant="ghost" onClick={() => onOpenChange(false)}>Cerrar</Button>}
+        footer={<Button variant="secondary" onClick={() => onOpenChange(false)}>Cerrar</Button>}
       >
         {/* El margen interno evita que el anillo de foco se recorte en el cuerpo con scroll del diálogo. */}
         <div className="space-y-4 p-1">

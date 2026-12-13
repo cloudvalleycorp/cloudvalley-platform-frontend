@@ -25,6 +25,7 @@ export function ExportContactsDialog({ selectedIds, onClose }: { selectedIds: st
 
   return (
     <ReasonDialog
+      size="narrow"
       idPrefix="export-contacts"
       title="Exportar contactos"
       description={

@@ -96,6 +96,13 @@ describe("InputsPanel: carga manual con moneda y sin dato", () => {
     await waitFor(() => expect(p.onSubmit).toHaveBeenCalledWith("cac", "1.234", "JPY", "2026-01"));
   });
 
+  it("el ejemplo va como ayuda bajo el campo, no como placeholder que parece un dato cargado (FND-37)", () => {
+    setup();
+    open();
+    expect(screen.getByLabelText("CAC")).not.toHaveAttribute("placeholder");
+    expect(screen.getByText(/^Ejemplo: /)).toBeInTheDocument();
+  });
+
   it("guarda el monto como texto tal cual con la moneda, y solo con Enter o Guardar", async () => {
     const p = setup();
     open();

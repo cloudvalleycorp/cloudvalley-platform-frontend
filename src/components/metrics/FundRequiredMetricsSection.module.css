@@ -1,0 +1,22 @@
+/* Selección única en tarjetas (components.md): toda la fila pulsable, alto mínimo del área táctil. */
+.choiceCard {
+  min-height: var(--hit-target);
+}
+
+/* Reserva el alto de 3 opciones: al llegar hasta 3 (o el error) el diálogo no se reacomoda. */
+.choiceList {
+  min-height: var(--choice-list-min-h);
+}
+
+.errorIcon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+.sourceIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

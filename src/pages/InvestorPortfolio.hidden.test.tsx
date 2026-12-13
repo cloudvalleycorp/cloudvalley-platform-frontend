@@ -107,7 +107,15 @@ describe("Portfolio: celdas ocultas por la startup (S-D4)", () => {
     renderAt("/portfolio?mode=compare");
     fireEvent.click(screen.getByRole("radio", { name: "Evolución" }));
     expect(screen.getAllByText("No visible")).toHaveLength(2);
-    expect(screen.queryByText("Sin reportar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin dato")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(SENTINEL_RE);
+  });
+
+  it("la tendencia rotula un faltante como 'Sin dato' (igual que el catálogo y el gráfico), no 'Sin reportar'", () => {
+    dash.rows = [{ ...hiddenRow([PREV, period]), values: { [PREV]: 5 }, compliance_status: {} }];
+    renderAt("/portfolio?mode=compare");
+    fireEvent.click(screen.getByRole("radio", { name: "Evolución" }));
+    expect(screen.getByText("Sin dato")).toBeInTheDocument();
+    expect(screen.queryByText("Sin reportar")).not.toBeInTheDocument();
   });
 });

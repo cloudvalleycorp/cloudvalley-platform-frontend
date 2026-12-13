@@ -1,0 +1,7 @@
+/* Ícono del error al pie del diálogo con size (ADR-0079). Solo tokens. */
+.errorIcon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

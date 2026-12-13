@@ -90,11 +90,11 @@ export type ReportingStatusRow = {
 export type ListReportingStatusResponse = { rows: ReportingStatusRow[] };
 
 export const REPORTING_STATUS_LABELS: Record<ReportingStatus, string> = {
-  up_to_date: "Al día",
+  up_to_date: "Leído",
   new_update: "Nuevo update",
   awaiting_update: "Esperando update",
-  missing_data: "Sin datos",
-  needs_review: "Necesita revisión",
+  missing_data: "Sin update",
+  needs_review: "Sin leer",
 };
 
 // ---- Segment ----
@@ -161,4 +161,53 @@ export function rangeToParams(range: RelativeRange): Record<string, string> {
     return { range: "custom", from: range.from ?? "", to: range.to ?? "" };
   }
   return { range: range.kind };
+}
+
+// ---- Necesitan atención (Overview del fondo, ADR-0083) ----
+
+export type AttentionRow = {
+  company_id: string;
+  company_name: string;
+  /** "awaiting_update" dejó de enviar; "missing_data" nunca envió; ambos se rotulan igual ("Sin update en [mes]"). */
+  update: "awaiting_update" | "missing_data" | null;
+  overdue: number;
+};
+
+type AttentionTask = { company_id: string; company_name?: string | null; status: string; is_overdue: boolean };
+
+/**
+ * Una fila por startup visible con sus motivos unidos. Descarta lo que no sea de `visibleIds`.
+ * Orden: ambos motivos, vencidas, Updates (primero los que dejaron de enviar), y por nombre dentro de cada grupo.
+ */
+export function buildAttentionRows(args: {
+  reportingRows: Pick<ReportingStatusRow, "company_id" | "company_name" | "status">[];
+  tasks: AttentionTask[];
+  visibleIds: Set<string>;
+  names: Map<string, string>;
+}): AttentionRow[] {
+  const { reportingRows, tasks, visibleIds, names } = args;
+  const byCompany = new Map<string, AttentionRow>();
+  const get = (id: string, name?: string | null): AttentionRow => {
+    let row = byCompany.get(id);
+    if (!row) {
+      row = { company_id: id, company_name: name || names.get(id) || "Startup sin nombre", update: null, overdue: 0 };
+      byCompany.set(id, row);
+    }
+    return row;
+  };
+  for (const r of reportingRows) {
+    if (!visibleIds.has(r.company_id)) continue;
+    if (r.status !== "missing_data" && r.status !== "awaiting_update") continue;
+    const row = get(r.company_id, r.company_name);
+    // Si la misma startup viniera dos veces, pesa más "dejó de enviar".
+    if (row.update !== "awaiting_update") row.update = r.status;
+  }
+  for (const t of tasks) {
+    if (!visibleIds.has(t.company_id) || !t.is_overdue || t.status === "done") continue;
+    const row = get(t.company_id, t.company_name);
+    if (t.company_name) row.company_name = t.company_name;
+    row.overdue += 1;
+  }
+  const group = (r: AttentionRow) => (r.update && r.overdue > 0 ? 0 : r.overdue > 0 ? 1 : r.update === "awaiting_update" ? 2 : 3);
+  return [...byCompany.values()].sort((a, b) => group(a) - group(b) || a.company_name.localeCompare(b.company_name, "es"));
 }

@@ -226,6 +226,21 @@ export type ImportLogEntry = {
   finished_at: string;
 };
 
+/**
+ * Último período con datos cargados ("reportado" o "con_errores") entre los estados de una startup.
+ * "pendiente" y los estados desconocidos no cuentan. Sin ninguno devuelve null (nunca un cero ni el mes en curso).
+ */
+export function latestLoadedPeriod(
+  statuses: Pick<ReportStatusEntry, "period" | "status">[],
+): { period: string; status: "reportado" | "con_errores" } | null {
+  let best: { period: string; status: "reportado" | "con_errores" } | null = null;
+  for (const s of statuses) {
+    if ((s.status !== "reportado" && s.status !== "con_errores") || typeof s.period !== "string") continue;
+    if (!best || s.period > best.period) best = { period: s.period, status: s.status };
+  }
+  return best;
+}
+
 export function currentPeriod(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;

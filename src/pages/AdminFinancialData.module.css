@@ -1,0 +1,14 @@
+/* Celda del historial: los botones van antes de la cifra para que la cifra cierre en el borde de la celda, bajo su encabezado. */
+.historyCell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Con puntero grueso, --space-3 separa lápiz y papelera para que sus áreas de 44 px no se pisen. */
+@media (pointer: coarse) {
+  .historyCell {
+    gap: var(--space-3);
+  }
+}

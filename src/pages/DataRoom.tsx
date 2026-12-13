@@ -156,6 +156,8 @@ export default function DataRoom() {
   }, [documents, current, uncategorizedDocs]);
 
   const totalUploaded = documents.filter((d) => d.status !== "missing").length;
+  const totalMissing = documents.length - totalUploaded;
+  const totalShared = documents.filter((d) => d.status !== "missing" && (d.is_public || !!d.shared_connection_count)).length;
 
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
@@ -198,7 +200,7 @@ export default function DataRoom() {
           subtitle={
             loadFailed || documents.length === 0
               ? "Tus documentos en carpetas, para compartirlos con tu fondo."
-              : `Tus documentos en carpetas, para compartirlos con tu fondo. ${totalUploaded} de ${documents.length} ${documents.length === 1 ? "documento cargado" : "documentos cargados"}.`
+              : `Tus documentos en carpetas, para compartirlos con tu fondo. ${totalUploaded} ${totalUploaded === 1 ? "documento" : "documentos"}${totalShared > 0 ? ` · ${totalShared} ${totalShared === 1 ? "compartido" : "compartidos"}` : ""}${totalMissing > 0 ? ` · ${totalMissing} por subir` : ""}.`
           }
           action={
             is_owner && !roomIsEmpty ? (

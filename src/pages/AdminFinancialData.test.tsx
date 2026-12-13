@@ -71,10 +71,10 @@ describe("AdminFinancialData: plan y datos", () => {
     expect(screen.queryByRole("switch", { name: /Planillas con IA/ })).not.toBeInTheDocument();
   });
 
-  it("muestra el plan efectivo de cada startup, con vigencia y cantidad de fuentes", async () => {
+  it("muestra el plan efectivo de cada startup, con vigencia y cantidad de planes", async () => {
     renderPage();
     expect(await screen.findByText("Premium, vigente")).toBeInTheDocument();
-    expect(screen.getByText(/Hasta el 31 de enero de 2027 · 1 fuente/)).toBeInTheDocument();
+    expect(screen.getByText(/Hasta el 31 de enero de 2027 · 1 plan asignado/)).toBeInTheDocument();
   });
 
   it("si manage-plans falla avisa con Reintentar y no inventa un plan", async () => {
@@ -83,17 +83,18 @@ describe("AdminFinancialData: plan y datos", () => {
     const alerts = await screen.findAllByRole("alert");
     expect(alerts.some((a) => a.textContent?.includes("No pudimos cargar el plan efectivo de cada startup"))).toBe(true);
     expect(screen.queryByText("Premium, vigente")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Sin datos del plan").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Sin datos del plan")).not.toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("'Gestionar plan' abre las fuentes de esa startup con sus acciones", async () => {
+  it("'Gestionar plan' abre los planes de esa startup con sus acciones", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Gestionar el plan de Acme" }));
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByRole("table", { name: "Fuentes del plan de Acme" })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("table", { name: "Planes de Acme" })).toBeInTheDocument();
     expect(within(dialog).getByText("Piloto acordado")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Suspender la fuente Premium de Acme/ })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Conceder fuente/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Suspender el plan Premium de Acme/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Agregar plan/ })).toBeInTheDocument();
   });
 
   it("el interruptor de la carga manual manda solo set.manual_form", async () => {

@@ -31,6 +31,16 @@ export function formatChangePercent(change: number): string {
   return Math.abs(change).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
+/**
+ * Delta de una variación para StatTile. Un cambio que al redondear a un decimal es 0,0 es "Sin cambios" y no lleva flecha:
+ * una flecha hacia arriba junto a "0,0%" se lee como un aumento (INV-22). Sin comparación: sin flecha.
+ */
+export function variationDelta(change: number | null, label: string | null): { text: string; trend?: "up" | "down" } {
+  if (change === null || label === null) return { text: "Sin comparación" };
+  if (Math.round(Math.abs(change) * 10) === 0) return { text: `Sin cambios ${label}` };
+  return { text: `${formatChangePercent(change)}% ${label}`, trend: change > 0 ? "up" : "down" };
+}
+
 export type Comparison = { change: number | null; comparedPeriod: string | null; label: string | null };
 
 const hasValue = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);

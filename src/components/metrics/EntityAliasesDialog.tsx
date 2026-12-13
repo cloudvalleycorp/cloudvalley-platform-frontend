@@ -155,13 +155,13 @@ export function EntityAliasesDialog({ open, onOpenChange, companyId }: Props) {
 
   return (
     <FormDialog
+      size="regular"
       open={open}
       onOpenChange={onOpenChange}
       title="Clientes y proveedores agrupados"
       description="Revisa y corrige cómo se agruparon: renombra un grupo, pasa un nombre a otro grupo o sácalo."
-      contentClassName="sm:max-w-surface-xl"
       footer={
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>
           Cerrar
         </Button>
       }

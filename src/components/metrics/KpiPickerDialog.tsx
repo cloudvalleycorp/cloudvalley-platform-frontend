@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@/components/ds";
+import { Button, CheckboxBox } from "@/components/ds";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormDialog } from "@/components/FormDialog";
 import { DASHBOARD_KPI_MAX, orderKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import type { MetricDef } from "@/lib/metrics";
 import { cn } from "@/lib/utils";
@@ -34,11 +33,11 @@ function KpiOptionGroup({ title, list, draft, full, onToggle }: OptionGroupProps
           <label
             key={m.id}
             className={cn(
-              "flex items-center gap-3 rounded-btn px-2 py-2 text-base",
+              "flex items-center gap-3 rounded-btn px-2 py-3 text-base",
               disabled ? "opacity-50" : "cursor-pointer hover:bg-surface-sidebar"
             )}
           >
-            <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(m.id, v === true)} />
+            <CheckboxBox checked={checked} disabled={disabled} onCheckedChange={(v) => onToggle(m.id, v === true)} />
             <span className="min-w-0 truncate">{m.name}</span>
             {m.unit && <span className="ml-auto shrink-0 text-xs text-text-secondary">{m.unit}</span>}
           </label>
@@ -109,49 +108,49 @@ export function KpiPickerDialog({ open, onOpenChange, metrics, selectedIds, defa
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-surface-md">
-        <DialogHeader>
-          <DialogTitle>Elige los KPIs de tu startup</DialogTitle>
-          <DialogDescription>
-            Puedes mostrar hasta {DASHBOARD_KPI_MAX}. La selección es de tu startup: la ven todos los miembros del equipo.
-          </DialogDescription>
-        </DialogHeader>
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar métrica" aria-label="Buscar métrica" />
-        <p className="text-xs text-text-secondary">
-          Elegiste {draft.length} de {DASHBOARD_KPI_MAX}.
-        </p>
-        <p aria-live="polite" className="text-base text-danger empty:hidden">
-          {error}
-        </p>
-        <div className="max-h-scroll overflow-y-auto pr-1">
-          <KpiOptionGroup title="Estándar" list={standard} draft={draft} full={full} onToggle={toggle} />
-          <KpiOptionGroup title="Propias" list={custom} draft={draft} full={full} onToggle={toggle} />
-          {filtered.length === 0 && (
-            <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
-              <p>{query ? "Ninguna métrica coincide con la búsqueda." : "Todavía no hay métricas para elegir. Aparecen aquí cuando se agreguen."}</p>
-              {query && (
-                <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
-                  Limpiar búsqueda
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-        <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
-          <Button variant="ghost" onClick={() => setDraft(defaultIds)}>
-            Restablecer
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="regular"
+      busy={saving}
+      title="Elige los KPIs de tu startup"
+      description={`Puedes mostrar hasta ${DASHBOARD_KPI_MAX}. La selección es de tu startup: la ven todos los miembros del equipo.`}
+      error={error}
+      footerClassName="sm:justify-between"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => setDraft(defaultIds)} disabled={saving}>
+            Volver a los KPIs predeterminados
           </Button>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
               Cancelar
             </Button>
-            <Button variant="primary" onClick={handleSave} disabled={draft.length === 0 || saving}>
+            <Button type="button" variant="primary" onClick={handleSave} disabled={draft.length === 0 || saving}>
               {saving ? "Guardando…" : "Guardar"}
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar métrica" aria-label="Buscar métrica" />
+      <p className="text-xs text-text-secondary">
+        Elegiste {draft.length} de {DASHBOARD_KPI_MAX}.
+      </p>
+      <div>
+        <KpiOptionGroup title="Estándar" list={standard} draft={draft} full={full} onToggle={toggle} />
+        <KpiOptionGroup title="Propias" list={custom} draft={draft} full={full} onToggle={toggle} />
+        {filtered.length === 0 && (
+          <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
+            <p>{query ? "Ninguna métrica coincide con la búsqueda." : "Todavía no hay métricas para elegir. Aparecen aquí cuando se agreguen."}</p>
+            {query && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>
+                Limpiar búsqueda
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </FormDialog>
   );
 }

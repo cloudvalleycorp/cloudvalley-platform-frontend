@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
 import { SelectField, TextField } from "@/components/ds";
-import { cn } from "@/lib/utils";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { TaskSelector } from "@/components/dataRoom/TaskSelector";
 import type { DataRoomTask } from "@/lib/dataRoom";
@@ -20,6 +19,14 @@ type Props = {
   notice?: ReactNode;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
 };
+
+// Quién ve el documento según la privacidad elegida. El servidor muestra al fondo conectado lo público y lo compartido
+// (el documento o su carpeta): el texto no puede prometer menos que eso.
+function visibilityHint(isOwner: boolean, isPublic: boolean) {
+  if (!isOwner) return "El fondo lo ve solo si quien administra tu startup comparte con él el documento o su carpeta.";
+  if (isPublic) return "Con la privacidad elegida, tus fondos conectados pueden ver el documento.";
+  return "Con la privacidad elegida, el fondo lo ve solo si compartes con él el documento o su carpeta.";
+}
 
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
 export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, notice, onSubmit }: Props) {
@@ -61,6 +68,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
 
   return (
     <FormDialog
+      size="narrow"
       open={open}
       onOpenChange={onOpenChange}
       title="Agregar documento"
@@ -68,12 +76,11 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       onSubmit={handleSubmit}
       submitLabel="Guardar documento"
       busy={busy}
-      contentClassName={cn(styles.modal, "shadow-none")}
     >
       {notice}
       <TaskSelector
         label="Tarea del Roadmap (opcional)"
-        hint="Elige qué documento estás cargando."
+        hint={`Si eliges una tarea, queda cumplida al guardar el documento. ${visibilityHint(isOwner, isPublic)}`}
         tasks={tasks}
         value={taskId}
         onChange={(v) => {

@@ -11,7 +11,7 @@ import { FormField } from "@/components/FormField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormDialog } from "@/components/FormDialog";
 import { OrganizationProfileView } from "@/components/profile/OrganizationProfileView";
 import { LoadingCard } from "@/components/LoadingCard";
 import { ImageUploadField } from "@/components/ImageUploadField";
@@ -609,7 +609,7 @@ export function MyOrganization() {
 
         {org.is_owner && (
           <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-text-secondary mb-2">O invita directamente por correo:</p>
+            <p className="text-base text-text-secondary mb-2">O invita directamente por correo:</p>
             <div className="flex flex-wrap gap-2">
               <Input
                 type="email"
@@ -830,33 +830,38 @@ export function MyOrganization() {
         </div>
       )}
     </section>
-    <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-      <DialogContent className="w-full max-w-surface-lg max-h-dialog overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{org.type === "company" ? "Así lo ve un fondo conectado" : "Así lo ve una startup conectada"}</DialogTitle>
-          <DialogDescription>Vista previa con lo que se está editando. Todavía no está guardado.</DialogDescription>
-        </DialogHeader>
-        <OrganizationProfileView
-          kind={org.type === "company" ? "company" : "fund"}
-          profile={{
-            name: org.name,
-            logo_url: org.type === "fund" ? org.logo_url : startup?.logo_url ?? null,
-            vertical: verticalDraft.trim() || null,
-            description: descriptionDraft.trim() || null,
-            website_url: websiteUrlDraft.trim() || null,
-            linkedin_url: linkedinDraft.trim() || null,
-            connected_since: null,
-            industry: org.type === "company" ? industryDraft.trim() || null : null,
-            stage: org.type === "company" ? stageDraft || null : null,
-            business_model: org.type === "company" ? modelDraft.trim() || null : null,
-            target_raise_usd: org.type === "company" && targetDraft ? Number(targetDraft) : null,
-          }}
-        />
-        <p className="text-xs text-text-secondary">
-          {org.type === "company" ? "La ven todos los fondos con los que esté conectada la startup." : "La ven todas las startups con las que esté conectado el fondo."}
-        </p>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={previewOpen}
+      onOpenChange={setPreviewOpen}
+      size="regular"
+      title={org.type === "company" ? "Así lo ve un fondo conectado" : "Así lo ve una startup conectada"}
+      description="Vista previa con lo que se está editando. Todavía no está guardado."
+      footer={
+        <Button type="button" variant="secondary" onClick={() => setPreviewOpen(false)}>
+          Cerrar
+        </Button>
+      }
+    >
+      <OrganizationProfileView
+        kind={org.type === "company" ? "company" : "fund"}
+        profile={{
+          name: org.name,
+          logo_url: org.type === "fund" ? org.logo_url : startup?.logo_url ?? null,
+          vertical: verticalDraft.trim() || null,
+          description: descriptionDraft.trim() || null,
+          website_url: websiteUrlDraft.trim() || null,
+          linkedin_url: linkedinDraft.trim() || null,
+          connected_since: null,
+          industry: org.type === "company" ? industryDraft.trim() || null : null,
+          stage: org.type === "company" ? stageDraft || null : null,
+          business_model: org.type === "company" ? modelDraft.trim() || null : null,
+          target_raise_usd: org.type === "company" && targetDraft ? Number(targetDraft) : null,
+        }}
+      />
+      <p className="text-xs text-text-secondary">
+        {org.type === "company" ? "La ven todos los fondos con los que esté conectada la startup." : "La ven todas las startups con las que esté conectado el fondo."}
+      </p>
+    </FormDialog>
     <ConfirmationDialog
       open={confirmRegenerate}
       onOpenChange={setConfirmRegenerate}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { handleMembershipError } from "@/lib/membership";
 import {
   LIST_METRIC_REQUIREMENTS_URL,
@@ -14,17 +15,18 @@ import {
 
 async function fetchMetricRequirements(): Promise<MetricRequirement[]> {
   const res = await fetch(LIST_METRIC_REQUIREMENTS_URL, { credentials: "include" });
-  if (!res.ok) return [];
+  assertOk(res); // un fallo no es "sin requisitos"
   const data = await res.json();
   return Array.isArray(data?.requirements) ? (data.requirements as MetricRequirement[]) : [];
 }
 
 export function useMetricRequirements() {
-  const { data: requirements = [], isLoading: loading } = useQuery({
+  const { data: requirements = [], isLoading: loading, isError, error, refetch } = useQuery({
     queryKey: ["metric-requirements"],
     queryFn: fetchMetricRequirements,
+    retry: retryUnlessClientError,
   });
-  return { requirements, loading };
+  return { requirements, loading, isError, errorStatus: isError ? errorStatus(error) : null, retry: () => void refetch() };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { Link, Navigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { activityLinkTarget } from "@/lib/adminActivityLink";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -10,8 +10,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
 import { LIST_FINANCIAL_REPORT_STATUS_URL, currentPeriod, type ReportStatusEntry } from "@/lib/financialData";
+import { lastCompletePeriod, periodName, variationDelta } from "@/lib/variation";
 import { Badge, Button, Card, CardMessage, CardRow, CardRows, InteractiveCard, StatTile } from "@/components/ds";
 import { AlertTriangle, Compass, Download, FileBarChart } from "lucide-react";
+import styles from "./Admin.module.css";
 
 // Reemplaza la tabla duplicada de empresas que tenía esta pantalla antes de
 // 2026-09-21 (Fase 9 del plan de Admin) — ese listado ya vive, completo y
@@ -42,13 +44,26 @@ function daysAgo(iso: string): number {
 }
 
 function deltaText(value: number | null): string {
-  if (value === null) return "Sin comparación todavía";
-  if (value === 0) return "Sin cambios";
+  if (value === null) return variationDelta(null, null).text;
+  if (value === 0) return variationDelta(0, "este mes").text;
   return `${value > 0 ? "+" : ""}${value} este mes`;
 }
 
+/** Importaciones con errores de un período (el período es el mes de los datos, no el día en que se cargaron). */
+async function fetchImportErrors(period: string) {
+  const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?period=${period}`, { credentials: "include" });
+  if (!res.ok) throw new Error("No se pudo cargar el estado de los reportes");
+  const data = await res.json();
+  const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? data.statuses : [];
+  return list.filter((s) => s.status === "con_errores").map((s) => ({ ...s, period }));
+}
+
+// Las cifras de las tarjetas quedan a la misma altura aunque el texto de una ocupe más líneas que el de otra.
+const KPI_ALIGN = "[&_[data-figure]]:self-start";
+
 export default function Admin() {
   const { isAdmin, loading } = useAuth();
+  const navigate = useNavigate();
 
   const { data: kpis, isLoading: kpisLoading, refetch: refetchKpis } = useQuery({
     queryKey: ["admin-platform-kpis"],
@@ -75,17 +90,23 @@ export default function Admin() {
   // se pueda respaldar con datos (ver plan: "sin actividad reciente" se
   // dejó afuera a propósito, no hay endpoint de "última actividad por org"
   // todavía).
-  const { data: erroredCompanies = [], isError: erroredError, refetch: refetchErrored } = useQuery({
-    queryKey: ["admin-financial-errors", currentPeriod()],
-    queryFn: async () => {
-      const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?period=${currentPeriod()}`, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudo cargar el estado de los reportes");
-      const data = await res.json();
-      const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? data.statuses : [];
-      return list.filter((s) => s.status === "con_errores");
-    },
+  // El último mes cerrado, como el resto de la plataforma (ADM-05). El mes en curso se revisa además: una carga que falló
+  // hoy sobre ese mes también hay que destrabarla. Cada fila dice su mes.
+  const closedPeriod = lastCompletePeriod();
+  const openPeriod = currentPeriod();
+  const closedErrors = useQuery({
+    queryKey: ["admin-financial-errors", closedPeriod],
+    queryFn: () => fetchImportErrors(closedPeriod),
     enabled: isAdmin,
   });
+  const openErrors = useQuery({
+    queryKey: ["admin-financial-errors", openPeriod],
+    queryFn: () => fetchImportErrors(openPeriod),
+    enabled: isAdmin,
+  });
+  const erroredCompanies = [...(closedErrors.data ?? []), ...(openErrors.data ?? [])];
+  const erroredError = closedErrors.isError || openErrors.isError;
+  const monthName = (period: string) => periodName(period, new Date().getFullYear());
 
   const { data: pendingConnections, isError: connectionsError, refetch: refetchConnections } = useQuery({
     queryKey: ["admin-all-connections-pending"],
@@ -101,15 +122,23 @@ export default function Admin() {
   const connections = pendingConnections ?? [];
   const pendingText = pendingConnections ? String(pendingConnections.length) : "Sin dato";
   const attentionError = erroredError || connectionsError;
+  // El aviso de error parcial dice qué quedó sin revisar, con su mes: lo demás de la tarjeta sí está al día.
+  const failedMonths = [closedErrors.isError ? monthName(closedPeriod) : null, openErrors.isError ? monthName(openPeriod) : null].filter(Boolean);
+  const unchecked = [
+    failedMonths.length > 0 ? `las importaciones de ${failedMonths.join(" y de ")}` : null,
+    connectionsError ? "las conexiones pendientes" : null,
+  ]
+    .filter(Boolean)
+    .join(" ni ");
   const stalePending = connections.filter((c) => daysAgo(c.created_at) >= 7);
 
   const exportCsv = () => {
     if (!kpis) return;
     const lines = [
       "métrica,valor",
-      `Startups activas,${kpis.counts.active_companies}`,
-      `Fondos activos,${kpis.counts.active_funds}`,
-      `Usuarios activos,${kpis.counts.active_users}`,
+      `Startups activas (incluye demo),${kpis.counts.active_companies}`,
+      `Fondos activos (incluye demo),${kpis.counts.active_funds}`,
+      `Usuarios activos (incluye admins y demo),${kpis.counts.active_users}`,
       `Conexiones pendientes,${pendingText}`,
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -148,20 +177,38 @@ export default function Admin() {
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <StatTile label="Startups activas" value={String(kpis.counts.active_companies)} context={deltaText(kpis.deltas.active_companies)} />
-            <StatTile label="Fondos activos" value={String(kpis.counts.active_funds)} context={deltaText(kpis.deltas.active_funds)} />
-            <StatTile label="Usuarios activos" value={String(kpis.counts.active_users)} context={deltaText(kpis.deltas.active_users)} />
-            <InteractiveCard asChild>
-              <Link to="/admin/connections">
-                <span className="flex items-center justify-between gap-3">
-                  <span className="flex flex-col gap-1 min-w-0">
-                    <span className="text-md font-medium text-text-secondary">Conexiones pendientes</span>
-                    {stalePending.length > 0 && <span className="text-base text-text-secondary">{stalePending.length} hace &gt;7 días</span>}
-                  </span>
-                  <span className={pendingConnections ? "font-display text-display-md leading-tight tabular-nums text-text" : "text-md text-text-secondary"}>{pendingText}</span>
-                </span>
-              </Link>
-            </InteractiveCard>
+            <StatTile
+              label="Startups activas"
+              value={String(kpis.counts.active_companies)}
+              delta={{ text: deltaText(kpis.deltas.active_companies) }}
+              context="Incluye demo. No mide uso."
+              className={KPI_ALIGN}
+              onOpen={() => navigate("/admin/companies?estado=active")}
+            />
+            <StatTile
+              label="Fondos activos"
+              value={String(kpis.counts.active_funds)}
+              delta={{ text: deltaText(kpis.deltas.active_funds) }}
+              context="Incluye demo. No mide uso."
+              className={KPI_ALIGN}
+              onOpen={() => navigate("/admin/funds?estado=active")}
+            />
+            <StatTile
+              label="Usuarios activos"
+              value={String(kpis.counts.active_users)}
+              delta={{ text: deltaText(kpis.deltas.active_users) }}
+              context="Incluye admins y demo. No mide uso. La lista suma las desactivadas."
+              className={KPI_ALIGN}
+              onOpen={() => navigate("/admin/users")}
+            />
+            <StatTile
+              label="Conexiones pendientes"
+              value={pendingConnections ? pendingText : null}
+              delta={{ text: stalePending.length > 0 ? `${stalePending.length} hace más de 7 días` : "Ninguna hace más de 7 días" }}
+              context="Solicitudes sin resolver."
+              onOpen={() => navigate("/admin/connections")}
+              className={KPI_ALIGN}
+            />
           </div>
         )}
 
@@ -169,7 +216,7 @@ export default function Admin() {
           <Card
             title={
               <span className="flex items-center gap-2">
-                <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" /> Necesita atención
+                <AlertTriangle className={styles.titleIcon} aria-hidden="true" /> Necesita atención
               </span>
             }
           >
@@ -177,26 +224,31 @@ export default function Admin() {
               <CardMessage
                 tone="error"
                 onRetry={() => {
-                  if (erroredError) void refetchErrored();
+                  if (closedErrors.isError) void closedErrors.refetch();
+                  if (openErrors.isError) void openErrors.refetch();
                   if (connectionsError) void refetchConnections();
                 }}
                 retryLabel="Reintentar carga"
               >
-                No pudimos revisar todo lo pendiente.
+                No pudimos revisar {unchecked}.
               </CardMessage>
             )}
             {erroredCompanies.length === 0 && stalePending.length === 0 ? (
               !attentionError && (
                 <CardMessage tone="empty">
-                  Nada necesita atención ahora. Aquí verás importaciones financieras con errores y conexiones pendientes hace 7 días o más, para destrabarlas.
+                  Nada necesita atención ahora. Aquí verás importaciones financieras con errores de {monthName(closedPeriod)} o de {monthName(openPeriod)} y
+                  conexiones pendientes hace 7 días o más, para destrabarlas.
                 </CardMessage>
               )
             ) : (
               <CardRows>
                 {erroredCompanies.slice(0, 5).map((s) => (
-                  <CardRow key={s.company_id}>
-                    <Link to={`/admin/startup/${s.company_id}`} className="hit-target w-full flex items-center justify-between gap-3 text-base hover:underline">
-                      <span className="truncate">{s.company_name}: revisa el import financiero</span>
+                  <CardRow key={`${s.company_id}_${s.period}`}>
+                    <Link
+                      to={`/admin/financial-data?empresa=${encodeURIComponent(s.company_id)}&periodo=${s.period}`}
+                      className="hit-target w-full flex items-center justify-between gap-3 text-base hover:underline"
+                    >
+                      <span className="min-w-0 break-words">{s.company_name}: revisa el import financiero de {monthName(s.period)}</span>
                       <Badge variant="danger" className="shrink-0">Con errores</Badge>
                     </Link>
                   </CardRow>
@@ -204,7 +256,7 @@ export default function Admin() {
                 {stalePending.slice(0, 5).map((c) => (
                   <CardRow key={c.connection_id}>
                     <Link to="/admin/connections" className="hit-target w-full flex items-center justify-between gap-3 text-base hover:underline">
-                      <span className="truncate">{c.company_name} pidió conectar con {c.fund_name}</span>
+                      <span className="min-w-0 break-words">{c.company_name} pidió conectar con {c.fund_name}</span>
                       <Badge variant="warning" className="shrink-0">Hace {daysAgo(c.created_at)} días</Badge>
                     </Link>
                   </CardRow>
@@ -216,7 +268,7 @@ export default function Admin() {
           <Card
             title={
               <span className="flex items-center gap-2">
-                <FileBarChart size={16} strokeWidth={1.5} aria-hidden="true" /> Actividad reciente
+                <FileBarChart className={styles.titleIcon} aria-hidden="true" /> Actividad reciente
               </span>
             }
           >
@@ -236,7 +288,7 @@ export default function Admin() {
                   const target = activityLinkTarget(e);
                   const content = (
                     <>
-                      <span className="truncate">{e.summary}</span>
+                      <span className="min-w-0 break-words">{e.summary}</span>
                       <span className="text-xs text-text-secondary shrink-0">
                         {new Date(e.occurred_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
                       </span>

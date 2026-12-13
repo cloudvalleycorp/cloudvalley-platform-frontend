@@ -45,3 +45,25 @@ describe("UploadDialog: validación antes de subir (M19)", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ isPublic: false }));
   });
 });
+
+describe("UploadDialog: ayuda de la tarea", () => {
+  const base = "Si eliges una tarea, queda cumplida al guardar el documento.";
+
+  it("con la privacidad por defecto dice que los fondos conectados pueden ver el documento", () => {
+    setup(true);
+    expect(screen.getByText(`${base} Con la privacidad elegida, tus fondos conectados pueden ver el documento.`)).toBeInTheDocument();
+    expect(screen.queryByText(/solo si/)).not.toBeInTheDocument();
+  });
+
+  it("al elegir Privado dice que el fondo lo ve solo si se comparte el documento o su carpeta", () => {
+    setup(true);
+    fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
+    expect(screen.getByText(`${base} Con la privacidad elegida, el fondo lo ve solo si compartes con él el documento o su carpeta.`)).toBeInTheDocument();
+    expect(screen.queryByText(/pueden ver el documento/)).not.toBeInTheDocument();
+  });
+
+  it("a un miembro le dice quién puede compartirlo", () => {
+    setup(false);
+    expect(screen.getByText(`${base} El fondo lo ve solo si quien administra tu startup comparte con él el documento o su carpeta.`)).toBeInTheDocument();
+  });
+});

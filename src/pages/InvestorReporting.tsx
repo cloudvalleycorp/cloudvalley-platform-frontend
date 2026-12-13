@@ -15,6 +15,7 @@ import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { useReportingStatus } from "@/hooks/useReportingStatus";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { toPeriodString } from "@/lib/metricPeriod";
+import { lastCompletePeriod } from "@/lib/variation";
 import { FileBarChart } from "lucide-react";
 import { ActionLink, Card, CardRow, CardRows } from "@/components/ds";
 
@@ -57,8 +58,11 @@ export default function InvestorReporting() {
 
 function InvestorReportingContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
-  const now = new Date();
-  const [period, setPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
+  // Como Portfolio y Overview: arranca en el último mes completo, no en el mes en curso (parcial).
+  const [period, setPeriod] = useState(() => {
+    const [year, month] = lastCompletePeriod().split("-").map(Number);
+    return { month, year };
+  });
   const periodString = toPeriodString(period.month, period.year);
   const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
 
@@ -78,6 +82,10 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
             </>
           }
         />
+
+        <p className="text-xs text-text-secondary">
+          Leído: alguien de tu fondo recorrió el Update completo. Vuelve a Sin leer cuando la startup comparte una versión nueva.
+        </p>
 
         {companies.length === 0 ? (
           // Vacío compartido de las pantallas del fondo: texto y botón según dueño o miembro.

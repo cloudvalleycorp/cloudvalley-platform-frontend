@@ -37,7 +37,7 @@ const renderIt = () =>
   );
 const reason = (t = "Pedido recibido por el equipo") => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: t } });
 
-describe("/admin/plans: no volver a escribir", () => {
+describe("/admin/plans: no enviar invitaciones", () => {
   it("lista sin correos, con total, y quita por suppression_id con motivo", async () => {
     renderIt();
     expect(await screen.findByText("Pidió no recibir más")).toBeInTheDocument();

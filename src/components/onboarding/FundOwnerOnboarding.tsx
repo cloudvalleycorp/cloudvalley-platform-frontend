@@ -88,7 +88,8 @@ export function FundOwnerOnboarding() {
 
   // Al entrar sin ?paso=, se salta lo que ya está completo. Con ?paso= se respeta el paso pedido (retomar).
   useEffect(() => {
-    if (landed || !profile || reqs.loading) return;
+    // Si los requisitos no cargaron no se sabe si ya existen: ni se salta el paso ni se sale del onboarding.
+    if (landed || !profile || reqs.loading || reqs.isError) return;
     if (!asked.current) {
       const p1 = isFundProfileComplete(profile);
       if (p1 && requirementsDone) {
@@ -98,12 +99,20 @@ export function FundOwnerOnboarding() {
       if (p1) setStep("2", { replace: true });
     }
     setLanded(true);
-  }, [landed, profile, reqs.loading, requirementsDone, navigate, exitTo, setStep]);
+  }, [landed, profile, reqs.loading, reqs.isError, requirementsDone, navigate, exitTo, setStep]);
 
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   // Miembros y otros roles no pasan por el onboarding del dueño: el miembro tiene su tarjeta en el inicio.
   if (!isFundOwner) return <Navigate to="/" replace />;
+  if (profile && reqs.isError && !landed) {
+    return (
+      <AuthShell>
+        <BrandHeader />
+        <LoadError what="los requisitos de tu fondo" status={reqs.errorStatus} onRetry={reqs.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
+      </AuthShell>
+    );
+  }
   if (profileQuery.isLoading || (profile && !landed && !asked.current)) return <LoadingState variant="fullScreen" />;
   if (profileQuery.isError || !profile) {
     return (

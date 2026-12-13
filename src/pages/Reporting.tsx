@@ -426,6 +426,8 @@ export default function Reporting() {
       </div>
 
       <FormDialog
+        size="narrow"
+        busy={creating}
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo reporte"
@@ -440,7 +442,6 @@ export default function Reporting() {
             </Button>
           </>
         }
-        footerClassName="gap-3"
       >
         <TextField
           id="new-report-name"

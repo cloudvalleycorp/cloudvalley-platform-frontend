@@ -8,6 +8,8 @@
 const animate = require("tailwindcss-animate");
 
 const token = (name) => `var(--${name})`;
+// Ancho de diálogo con su tope de pantalla incluido (mismo valor que max-w-viewport): el menor de los dos.
+const dialogWidth = (size) => `min(${token(`dialog-w-${size}`)}, calc(100vw - ${token("space-8")}))`;
 const tokens = (names) => Object.fromEntries(names.map((name) => [name, token(name)]));
 
 const colors = {
@@ -67,6 +69,9 @@ module.exports = {
     maxWidth: {
       0: "0", none: "none", full: "100%", min: "min-content", max: "max-content", fit: "fit-content",
       ...fieldWidths, ...surfaceWidths,
+      "dialog-narrow": dialogWidth("narrow"),
+      "dialog-regular": dialogWidth("regular"),
+      "dialog-xwide": dialogWidth("xwide"),
       "page-narrow": token("page-narrow-w"),
       prose: token("prose-w"),
       assistant: token("assistant-max-w"),

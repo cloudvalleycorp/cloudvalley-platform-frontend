@@ -26,8 +26,8 @@ export function isDone(t: { status: RoadmapTaskStatus }): boolean {
   return t.status === "done";
 }
 
-/** Mensaje cuando el fondo ya no puede abrir el documento o reporte que cumplió la tarea. */
-export const EVIDENCE_NOT_SHARED_MESSAGE = "Este documento o reporte ya no está compartido con tu fondo";
+/** Mensaje cuando el fondo no puede abrir el documento o reporte que cumplió la tarea. Vale tanto si nunca se compartió como si se dejó de compartir. */
+export const EVIDENCE_NOT_SHARED_MESSAGE = "El documento o reporte que cumplió esta tarea no está compartido con el fondo, por eso no se puede abrir";
 
 // ---- Orden ----
 

@@ -1,4 +1,4 @@
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useEffect, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MetricHistoryChart } from "@/components/metrics/MetricHistoryChart";
@@ -6,9 +6,15 @@ import { UnitGroupCharts } from "@/components/metrics/UnitGroupCharts";
 import type { MetricDef } from "@/lib/metrics";
 
 // jsdom no mide: Recharts no dibuja nada. Los dobles exponen lo que formatea el eje y el tooltip.
+const lineChartMounts = vi.hoisted(() => ({ count: 0 }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: ReactElement }) => cloneElement(children),
-  LineChart: ({ children }: { children: ReactNode }) => <div data-testid="chart">{children}</div>,
+  LineChart: ({ children }: { children: ReactNode }) => {
+    useEffect(() => {
+      lineChartMounts.count += 1;
+    }, []);
+    return <div data-testid="chart">{children}</div>;
+  },
   Line: () => null,
   XAxis: () => null,
   CartesianGrid: () => null,
@@ -39,6 +45,14 @@ describe("MetricHistoryChart: formato de numeración", () => {
     fireEvent.click(screen.getByRole("button", { name: "$" }));
     expect(screen.getByTestId("eje")).toHaveTextContent(absolute);
     expect(screen.getByTestId("tooltip")).toHaveTextContent(absolute);
+  });
+
+  it("al cambiar de % cambio a valor remonta el gráfico (sin animar desde la serie anterior)", () => {
+    lineChartMounts.count = 0;
+    historyChart("es");
+    expect(lineChartMounts.count).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "$" }));
+    expect(lineChartMounts.count).toBe(2);
   });
 
   it("mientras carga el formato muestra el skeleton y no dibuja el gráfico", () => {

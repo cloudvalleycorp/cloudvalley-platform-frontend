@@ -53,7 +53,8 @@ type Company = {
   created_at: string | null;
   // Confirmado y desplegado 2026-09-21 (Bloque 5) — reemplaza a la
   // impersonación descartada: 2 cuentas reales marcadas así, para
-  // pruebas/demos, excluidas de list-global-activity/list-platform-kpis.
+  // pruebas/demos. Desde 2026-12-11 cuentan en list-global-activity y list-platform-kpis (ADR-0077);
+  // siguen fuera de la exportación de contactos (shared/contacts_export.py).
   is_demo: boolean;
 };
 type CompanyUser = {
@@ -441,6 +442,7 @@ export default function AdminCompanies() {
       </div>
 
       <FormDialog
+        size="narrow"
         open={createOpen}
         onOpenChange={(o) => {
           setCreateOpen(o);
@@ -451,7 +453,6 @@ export default function AdminCompanies() {
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
-        contentClassName="sm:max-w-surface-lg"
       >
         <FormField label="Nombre" htmlFor="new-company-name">
           <Input id="new-company-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -484,6 +485,7 @@ export default function AdminCompanies() {
       </FormDialog>
 
       <FormDialog
+        size="narrow"
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar startup"
@@ -494,7 +496,7 @@ export default function AdminCompanies() {
             <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               Eliminar
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
               <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
               <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
@@ -508,7 +510,7 @@ export default function AdminCompanies() {
           onCheckedChange={setEditActive}
           aria-label={editing?.is_active ? "Startup activa" : "Reactivar startup"}
         />
-        <Switch label="Cuenta demo" hint="Para pruebas y demos: excluida de KPIs y actividad real." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
+        <Switch label="Cuenta demo" hint="Para pruebas y demos. Cuenta en los KPIs y la actividad. No sale en la exportación de contactos." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
       </FormDialog>
 
       <ConfirmationDialog

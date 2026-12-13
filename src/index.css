@@ -18,6 +18,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* INV-50: reserva el lugar de la barra de scroll para que el contenido no salte entre pestañas. */
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -30,6 +32,12 @@
     font-weight: 500;
     letter-spacing: var(--tracking-heading);
   }
+}
+
+/* INV-50: con scrollbar-gutter el lugar de la barra ya está reservado. Los diálogos (react-remove-scroll) miden ese
+   lugar como "barra" y lo suman otra vez como margen del body al abrirse: sin esto el fondo se corre al abrir un diálogo. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
 }
 
 /* Asistente acoplado (PlatformAgentPanel.tsx) — al abrirse le corre el

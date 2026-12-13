@@ -1,6 +1,6 @@
 // Catálogo interno del sistema de diseño (/design-system). Solo existe en desarrollo: App.tsx lo registra con
 // import.meta.env.DEV y el build de producción no lo incluye. Los datos son de ejemplo.
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { ArrowUp, BarChart3, Download, FileText, FolderOpen, LayoutGrid, Map, Pencil, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ import {
   ProgressGroup,
   SearchField,
   SelectField,
+  Skeleton,
+  SkeletonGroup,
   StatTile,
   Switch,
   TaskList,
@@ -30,12 +32,16 @@ import {
   TextField,
   type ButtonVariant,
 } from "@/components/ds";
+import { FormDialog, type FormDialogSize } from "@/components/FormDialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import styles from "./DesignSystem.module.css";
 
 const COLOR_TOKENS = [
   "bg", "surface-sidebar", "surface-card", "border", "border-strong", "text", "text-secondary", "text-muted",
   "accent", "accent-subtle", "accent-text", "btn-primary-bg", "btn-primary-hover", "progress-fill", "progress-track",
   "pill-bg", "danger", "danger-subtle", "success", "success-subtle", "warning", "warning-subtle",
+  // Series de gráficos (ADR-0052): cada una va con su patrón de trazo (--chart-dash-N), nunca solo el color.
+  "chart-1", "chart-2", "chart-3", "chart-4", "monogram-bg",
 ];
 
 const BUTTON_VARIANTS: { variant: ButtonVariant; label: string }[] = [
@@ -79,6 +85,63 @@ function ThemeToggle() {
         </Button>
       ))}
     </div>
+  );
+}
+
+const DIALOG_OPTIONS = [
+  { value: "mrr", name: "MRR", desc: "Ingreso recurrente mensual." },
+  { value: "arr", name: "ARR", desc: "Ingreso recurrente anual." },
+];
+
+// FormDialog con selección única en tarjetas y submitDisabled (components.md). Datos de ejemplo, no guarda nada.
+function FormDialogExample() {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const hintId = useId();
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Abrir diálogo de ejemplo
+      </Button>
+      <FormDialog
+        size="regular"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[role="radio"]')?.focus();
+        }}
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setSelected("");
+        }}
+        title="Vincular una métrica"
+        description="Ejemplo: Vincular queda deshabilitado hasta elegir una opción."
+        onSubmit={() => setOpen(false)}
+        submitLabel="Vincular"
+        submitDisabled={!selected}
+      >
+        <RadioGroup value={selected} onValueChange={setSelected} aria-label="Sugeridas">
+          {DIALOG_OPTIONS.map((o) => (
+            <label
+              key={o.value}
+              htmlFor={`${hintId}-${o.value}`}
+              className={cn(styles.choiceCard, "flex cursor-pointer items-start gap-2 rounded-btn border border-border-control bg-bg px-3 py-2 hover:border-border-strong has-[[data-state=checked]]:border-text has-[:focus-visible]:shadow-focus")}
+            >
+              <RadioGroupItem id={`${hintId}-${o.value}`} value={o.value} className="mt-1 shrink-0" />
+              <span>
+                <span className="block text-text">{o.name}</span>
+                <span className={styles.choiceHint}>{o.desc}</span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+        {!selected && (
+          <p id={hintId} className={styles.choiceHint}>
+            Elige una métrica para habilitar Vincular.
+          </p>
+        )}
+      </FormDialog>
+    </>
   );
 }
 
@@ -359,6 +422,56 @@ export default function DesignSystem() {
         </div>
       </Section>
 
+      <Section
+        title="Skeleton"
+        note="Carga de cifras y gráficos: la forma de lo que viene, nunca un número con otro formato (ADR-0069). Pulso suave que se apaga con movimiento reducido. Un solo anuncio por bloque: label propio o SkeletonGroup."
+      >
+        <div className={styles.grid}>
+          <Labeled caption="Texto: xs, sm, base y md">
+            <div className={styles.stack}>
+              <Skeleton size="xs" />
+              <Skeleton size="sm" />
+              <Skeleton size="base" />
+              <Skeleton size="md" width="lg" />
+            </div>
+          </Labeled>
+          <Labeled caption="Cifra en tarjeta (value md)">
+            <Card>
+              <Skeleton variant="value" label="Cargando Revenue" />
+            </Card>
+          </Labeled>
+          <Labeled caption="Cifra héroe (value lg)">
+            <Card>
+              <Skeleton variant="value" size="lg" label="Cargando el readiness score" />
+            </Card>
+          </Labeled>
+          <Labeled caption="Sparkline (chart spark)">
+            <Card>
+              <Skeleton variant="chart" size="spark" label="Cargando la tendencia" />
+            </Card>
+          </Labeled>
+        </div>
+        <div className={styles.wide}>
+          <Labeled caption="Gráfico: leyenda y área md (reemplaza al gráfico entero)">
+            <Card>
+              <SkeletonGroup label="Cargando el gráfico de Revenue" className={styles.stack}>
+                <Skeleton variant="legend" count={2} />
+                <Skeleton variant="chart" size="md" />
+              </SkeletonGroup>
+            </Card>
+          </Labeled>
+          <Labeled caption="Ejes y y x, fuera del área de dibujo">
+            <Card>
+              <SkeletonGroup label="Cargando el gráfico" className={styles.skeletonChart}>
+                <Skeleton variant="axis" orientation="y" size="md" />
+                <Skeleton variant="chart" size="md" />
+                <Skeleton variant="axis" count={5} className={styles.skeletonAxisX} />
+              </SkeletonGroup>
+            </Card>
+          </Labeled>
+        </div>
+      </Section>
+
       <Section title="ProgressBar" note="Relleno en tinta, nunca en el acento. Sin dato no es 0 %.">
         <Card>
           <ProgressGroup>
@@ -428,6 +541,20 @@ export default function DesignSystem() {
         </div>
       </Section>
 
+      <Section
+        title="FormDialog con selección única"
+        note="Tarjetas de RadioGroup: toda la fila pulsable, foco en la tarjeta, alto mínimo de 44 px. El principal usa submitDisabled mientras falta elegir y el cuerpo dice qué falta."
+      >
+        <FormDialogExample />
+      </Section>
+
+      <Section
+        title="Diálogo de formulario"
+        note="FormDialog con size (ADR-0079): narrow 448, regular 576 y xwide 1120. Encabezado y pie fijos, una sola zona de scroll (el cuerpo), error al pie con role=alert, la X, Escape y Cancelar cierran; el clic fuera no cierra. Los botones abren el componente real."
+      >
+        <DialogSamples />
+      </Section>
+
       <Section title="Composición de referencia" note="Los mismos componentes armados como reference.png para comparar. El saludo usa la display, como pide el skill; en la referencia se ve en Inter. Vacío del componente: StatTile héroe trae su propia tarjeta y no admite las barras dentro, así que el bloque Readiness se arma aquí con las mismas piezas (cifra cursiva, /100 y badge neutro).">
         <div className={styles.shell}>
           <div className={styles.shellSide}>
@@ -491,6 +618,45 @@ export default function DesignSystem() {
         </div>
       </Section>
     </main>
+  );
+}
+
+const DIALOG_SAMPLES: { size: FormDialogSize; label: string; title: string; description: string; fields: number; withError?: boolean }[] = [
+  { size: "narrow", label: "Angosto 448", title: "Cambiar correo", description: "Pocos campos y una sola decisión.", fields: 1 },
+  { size: "regular", label: "Regular 576", title: "Nuevo usuario", description: "Formulario de cuatro a siete campos, con un error al pie.", fields: 4, withError: true },
+  { size: "xwide", label: "Extra ancho 1120", title: "Nuevo requisito", description: "Formulario largo: campos cortos en fila y el cuerpo con su propio scroll.", fields: 10 },
+];
+
+function DialogSamples() {
+  const [open, setOpen] = useState<FormDialogSize | null>(null);
+  const sample = DIALOG_SAMPLES.find((d) => d.size === open) ?? null;
+  return (
+    <>
+      <div className={styles.row}>
+        {DIALOG_SAMPLES.map((d) => (
+          <Button key={d.size} variant="secondary" onClick={() => setOpen(d.size)}>
+            {d.label}
+          </Button>
+        ))}
+      </div>
+      {sample && (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setOpen(null)}
+          size={sample.size}
+          title={sample.title}
+          description={sample.description}
+          error={sample.withError ? "No se pudo guardar. Revisa los datos e inténtalo de nuevo." : undefined}
+          onSubmit={() => setOpen(null)}
+        >
+          <div className={styles.grid}>
+            {Array.from({ length: sample.fields }, (_, i) => (
+              <TextField key={i} label={`Campo ${i + 1}`} placeholder="Dato de ejemplo" />
+            ))}
+          </div>
+        </FormDialog>
+      )}
+    </>
   );
 }
 

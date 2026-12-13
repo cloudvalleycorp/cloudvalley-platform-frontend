@@ -11,6 +11,11 @@ describe("LoadError", () => {
     fireEvent.click(btn);
     expect(onRetry).toHaveBeenCalled();
   });
+  it("en 429 explica que hay demasiadas consultas y no el texto genérico", () => {
+    render(<LoadError what="x" status={429} onRetry={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Hay demasiadas consultas seguidas. Espera un momento y reintenta.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("problema de conexión");
+  });
   it("en 403 usa el cierre según quién mira", () => {
     const { rerender } = render(<LoadError what="x" status={403} onRetry={() => {}} />);
     expect(screen.getByRole("alert")).toHaveTextContent("al dueño de la startup");

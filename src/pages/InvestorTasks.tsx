@@ -214,12 +214,13 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                           ].filter(Boolean).join(" · ");
                           return (
                             <CardRow key={task.startup_task_id} className="flex-wrap">
-                              <button type="button" onClick={() => navigate(taskHref(task))} className="hit-target flex-1 min-w-0 text-left rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                              <button type="button" onClick={() => navigate(taskHref(task))} className="hit-target min-w-0 basis-full text-left sm:flex-1 sm:basis-1/2 rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
                                 <span className={cn("block text-base font-medium break-words", done ? "text-text-muted line-through" : "text-text")}>
                                   {task.title}
                                 </span>
                                 {sub && <span className="block text-xs text-text-secondary">{sub}</span>}
                               </button>
+                              <div className="flex max-w-full flex-wrap items-center gap-3">
                               <Badge variant="neutral" className="shrink-0">{CRITICALITY_LABELS[task.criticality]}</Badge>
                               {due && (
                                 <Badge variant={task.is_overdue ? "warning" : "neutral"} className="shrink-0 tabular-nums">
@@ -248,6 +249,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                               {task.requested_by_user_id && (
                                 <IconButton variant="danger" size="sm" label={`Cancelar tarea ${task.title}`} icon={<Trash2 aria-hidden="true" />} onClick={() => setCanceling(task)} />
                               )}
+                              </div>
                             </CardRow>
                           );
                         })}
@@ -263,6 +265,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
 
       <AddRoadmapTaskDialog
         open={creating}
+        audience="fund"
         onOpenChange={setCreating}
         title="Pedir una tarea"
         description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
@@ -273,6 +276,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
       {editing && (
         <AddRoadmapTaskDialog
           key={editing.startup_task_id}
+          audience="fund"
           open
           onOpenChange={(o) => !o && setEditing(null)}
           title={`Editar "${editing.title}"`}

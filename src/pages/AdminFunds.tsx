@@ -521,6 +521,7 @@ export default function AdminFunds() {
       </div>
 
       <FormDialog
+        size="regular"
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo fondo"
@@ -570,13 +571,13 @@ export default function AdminFunds() {
       </FormDialog>
 
       <FormDialog
+        size="xwide"
         open={!!managingPlan}
         onOpenChange={(o) => !o && setManagingPlan(null)}
         title={`Plan y seats de ${managingPlan?.name}`}
         description="Tope de startups conectadas, plan y vigencia. Cada cambio pide un motivo y queda registrado."
-        contentClassName="sm:max-w-2xl"
         footer={
-          <Button variant="ghost" onClick={() => setManagingPlan(null)}>
+          <Button variant="secondary" onClick={() => setManagingPlan(null)}>
             Cerrar
           </Button>
         }
@@ -585,18 +586,18 @@ export default function AdminFunds() {
       </FormDialog>
 
       <FormDialog
+        size="regular"
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar fondo"
         description="Cambia su nombre y estado, gestiona el portfolio conectado o márcalo como cuenta demo."
-        contentClassName="sm:max-w-surface-lg"
         footerClassName="sm:justify-between"
         footer={
           <>
             <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               Eliminar
             </Button>
-            <div className="flex gap-2">
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
               <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
               <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
             </div>
@@ -610,10 +611,10 @@ export default function AdminFunds() {
           onCheckedChange={setEditActive}
           aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"}
         />
-        <Switch label="Cuenta demo" hint="Para pruebas y demos: excluida de KPIs y actividad real." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
+        <Switch label="Cuenta demo" hint="Para pruebas y demos. Cuenta en los KPIs y la actividad. No sale en la exportación de contactos." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         <div>
           <p className="text-base font-medium text-text">Startups en el portfolio</p>
-          <div className="mt-2 max-h-list overflow-y-auto border border-border rounded-btn divide-y divide-border">
+          <div className="mt-2 border border-border rounded-btn divide-y divide-border">
             {!currentFund || currentFund.portfolio.length === 0 ? (
               <EmptyState bordered={false} icon={Building2} title="Todavía no hay startups conectadas." description="Aquí verás las que este fondo puede consultar. Elige una abajo y conéctala." className="p-4" />
             ) : (

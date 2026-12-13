@@ -19,7 +19,7 @@ function card(change: number | null) {
 describe("MetricValueCard: variación", () => {
   it("con 0,0% no hay flecha y dice que no cambió", () => {
     const c = card(0.04);
-    expect(screen.getByText("Sin cambios vs mes anterior")).toBeInTheDocument();
+    expect(screen.getByText("Sin cambios vs. mes anterior")).toBeInTheDocument();
     expect(c.querySelector(".lucide-arrow-up, .lucide-arrow-down")).toBeNull();
   });
 

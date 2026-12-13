@@ -17,7 +17,7 @@ export function ReasonField({ value, onChange, error }: { value: string; onChang
   );
 }
 
-/** Campos de una fuente de plan (plan, pagador, vigencia, revisión y motivo). Los usan "Conceder fuente" y el alta de empresa. */
+/** Campos de una fuente de plan (plan, pagador, vigencia, revisión y motivo). Los usan "Agregar plan" y el alta de empresa. */
 export function PlanSourceFields({
   form,
   set,
@@ -84,7 +84,7 @@ export function PlanSourceFields({
       <FormField
         label={form.payer === "granted" ? "Fecha de revisión (obligatoria)" : "Fecha de revisión (opcional)"}
         htmlFor={id("review-at")}
-        helpText="Cuándo volver a mirar esta fuente. Entra en la lista de revisión."
+        helpText="Cuándo volver a mirar este plan. Entra en la lista de revisión."
         error={showErrors ? errors.reviewAt : undefined}
       >
         <Input id={id("review-at")} type="date" value={form.reviewAt} onChange={(e) => set({ reviewAt: e.target.value })} />

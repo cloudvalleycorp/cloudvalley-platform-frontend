@@ -139,6 +139,7 @@ function LegalDialog({ current, onClose }: { current: AdminLegal; onClose: () =>
 
   return (
     <ReasonDialog
+      size="regular"
       idPrefix="legal-settings"
       title="Textos legales"
       description="El cambio queda registrado con tu motivo."

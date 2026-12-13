@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { RouteTitle } from "@/components/RouteTitle";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InvestorCompany from "@/pages/InvestorCompany";
 import { latestUpdate, readShareInfo } from "@/hooks/useConnectedCompanyMetrics";
@@ -13,7 +14,7 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 vi.mock("@/components/profile/StartupDescriptionSection", () => ({ StartupDescriptionSection: () => null }));
 vi.mock("@/components/metrics/MetricInfoSheet", () => ({ MetricInfoSheet: () => null }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, loading: false, isOrgViewer: true, fund_name: "F", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], user_id: "u1" }),
+  useAuth: () => ({ user: { id: "u1" }, loading: false, isOrgViewer: true, fund_name: "F", portfolio_company_ids: ["c1", "c2"], portfolio_company_names: ["Acme", "Beta"], user_id: "u1" }),
 }));
 vi.mock("@/hooks/useConnectedCompanyMetrics", async (orig) => ({
   ...(await orig<typeof import("@/hooks/useConnectedCompanyMetrics")>()),
@@ -23,7 +24,8 @@ vi.mock("@/hooks/useSharedFinancialReports", () => ({ useSharedFinancialReports:
 vi.mock("@/hooks/useSharedDocuments", () => ({ useSharedDocuments: () => ({ documents: [], forbidden: false }) }));
 vi.mock("@/hooks/useSharedRoadmap", () => ({ useSharedRoadmap: () => roadmapState.v }));
 vi.mock("@/hooks/useUnauthorizedRedirect", () => ({ useUnauthorizedRedirect: () => {} }));
-vi.mock("@/hooks/useActivity", () => ({ useActivity: () => ({ events: [], loading: false }) }));
+const activityState = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
+vi.mock("@/hooks/useActivity", () => ({ useActivity: () => activityState.v }));
 vi.mock("@/hooks/useRoadmapPillars", () => ({ useRoadmapPillars: () => ({ pillars: [], isError: false, retry: vi.fn() }) }));
 vi.mock("@/hooks/useReportViewTracking", () => ({ useReportViewTracking: () => {} }));
 vi.mock("@/hooks/useRawFieldValues", () => ({ useRawFieldValues: () => ({ valuesByPeriod: {} }) }));
@@ -37,6 +39,7 @@ const def = (id: string, name: string, cls: string) => ({ id, name, metric_class
 
 beforeEach(() => {
   toastInfo.mockClear();
+  activityState.v = { events: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
   roadmapState.v = { tasks: [], forbidden: false, readinessScore: 64, readinessApplicable: true };
   metricsState.v = { metrics: [def("a", "Ventas", "standard")], entries: {}, loading: false, forbidden: false, updatedAt: "2026-10-20T12:00:00+00:00" };
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ company_id: "c1", name: "Acme", stage: null }) })));
@@ -157,5 +160,67 @@ describe("InvestorCompany: ficha (F.1, D96)", () => {
     renderAt("/companies/c1");
     expect(await screen.findByText(/Tu fondo no tiene una conexión activa con esta startup/)).toBeInTheDocument();
     expect(screen.getByText(/revisa el estado en Conexiones/)).toBeInTheDocument();
+  });
+});
+
+describe("InvestorCompany: Activity ante un fallo de carga", () => {
+  it("un fallo de actividad muestra el aviso con Reintentar y no dice que no hay actividad", async () => {
+    activityState.v = { ...activityState.v, isError: true, errorStatus: 500 };
+    renderAt("/companies/c1?tab=activity");
+    expect(await screen.findByText(/No pudimos cargar la actividad/)).toBeInTheDocument();
+    expect(screen.queryByText("Todavía no hay actividad para mostrar.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(activityState.v.retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("InvestorCompany: título de la pestaña del navegador (INV-57)", () => {
+  function GoTo({ to, children }: { to: string; children: string }) {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(to)}>{children}</button>;
+  }
+  it("RouteTitle y la ficha juntos: el título lleva el nombre y cambia al pasar de una startup a otra", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/companies/c1"]}>
+          <RouteTitle />
+          <GoTo to="/companies/c2">ir a Beta</GoTo>
+          <GoTo to="/companies/c1">ir a Acme</GoTo>
+          <Routes>
+            <Route path="/companies/:company_id" element={<InvestorCompany />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
+    screen.getByText("ir a Beta").click();
+    await waitFor(() => expect(document.title).toBe("Beta | CloudValley"));
+    screen.getByText("ir a Acme").click();
+    await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
+  });
+  it("una startup que no está en la sesión deja el título genérico", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/companies/zzz"]}>
+          <RouteTitle />
+          <Routes>
+            <Route path="/companies/:company_id" element={<InvestorCompany />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(document.title).toBe("Startup | CloudValley"));
+  });
+});
+
+describe("InvestorCompany: actividad con nombres largos (FND-38)", () => {
+  it("el resumen de cada evento puede pasar a otra línea y se muestra completo como texto", async () => {
+    const summary = "Cloud VC Inversiones Asociadas abrió el reporte <b>de octubre</b>";
+    activityState.v = { ...activityState.v, events: [{ related_id: "r1", summary, occurred_at: "2026-10-20T12:00:00+00:00" }] };
+    renderAt("/companies/c1?tab=activity");
+    const el = await screen.findByText(summary);
+    expect(el).toHaveClass("break-words");
+    expect(el).not.toHaveClass("truncate");
+    expect(el.querySelector("b")).toBeNull();
   });
 });

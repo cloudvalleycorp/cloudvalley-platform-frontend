@@ -216,6 +216,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
 
       {target && (
         <ReasonDialog
+          size="narrow"
           idPrefix="seat"
           title={target.kind === "assign" ? "Asignar un seat" : "Liberar el seat"}
           description={

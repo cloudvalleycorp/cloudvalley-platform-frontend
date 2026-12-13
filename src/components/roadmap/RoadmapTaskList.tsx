@@ -98,7 +98,7 @@ function RoadmapRow({
           />
         )}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+      <div className="flex min-w-0 flex-1 basis-1/2 flex-col items-start gap-1 break-words">
         <button
           type="button"
           onClick={() => onOpenTask(t)}

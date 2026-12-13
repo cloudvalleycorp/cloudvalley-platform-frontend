@@ -116,6 +116,10 @@ export default function Connections() {
 
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(true);
+  // Solo la primera carga reemplaza la pantalla por el indicador. Al recargar se conserva la lista: desmontarla borraba el botón
+  // que había abierto un diálogo (el foco caía en <body>) y la posición de lectura.
+  const [connectionsLoaded, setConnectionsLoaded] = useState(false);
+  const firstLoad = loadingConnections && !connectionsLoaded;
   // Una carga fallida no se confunde con "sin conexiones": se avisa con reintento.
   const [connectionsFailed, setConnectionsFailed] = useState(false);
 
@@ -126,10 +130,12 @@ export default function Connections() {
       const res = await fetch(LIST_CONNECTIONS_URL, { credentials: "include" });
       if (await handleMembershipError(res)) {
         setConnections([]);
+        setConnectionsLoaded(true);
         return;
       }
       const data = await res.json();
       setConnections(Array.isArray(data?.connections) ? data.connections : []);
+      setConnectionsLoaded(true);
     } catch {
       setConnectionsFailed(true);
       toast.error("No se pudieron cargar las conexiones");
@@ -448,7 +454,7 @@ export default function Connections() {
   }
 
   const CounterpartIcon = isFundSide ? Building2 : Landmark;
-  const noConnectionsYet = !loadingConnections && !connectionsFailed && activeAll.length === 0 && received.length === 0 && sent.length === 0;
+  const noConnectionsYet = !firstLoad && !connectionsFailed && activeAll.length === 0 && received.length === 0 && sent.length === 0;
 
   return (
     <AppLayout>
@@ -473,7 +479,7 @@ export default function Connections() {
           </p>
         )}
 
-        {loadingConnections ? (
+        {firstLoad ? (
           <LoadingState />
         ) : connectionsFailed ? (
           <LoadError what="las conexiones" onRetry={() => void loadConnections()} forbiddenHint="Pide acceso al dueño de tu organización." />
@@ -739,6 +745,7 @@ export default function Connections() {
       {isFundSide && <FundCohortsDialog open={cohortsOpen} onOpenChange={(o) => { setCohortsOpen(o); if (!o) loadConnections(); }} isOwner={!!is_owner} />}
 
       <FormDialog
+        size="regular"
         open={browseOpen}
         onOpenChange={(o) => {
           setBrowseOpen(o);
@@ -805,6 +812,8 @@ export default function Connections() {
       </FormDialog>
 
       <FormDialog
+        size="narrow"
+        busy={submitting}
         open={!!applyingTo}
         onOpenChange={(o) => !o && setApplyingTo(null)}
         title={`Solicitar conexión con ${applyingTo?.name}`}
@@ -820,7 +829,7 @@ export default function Connections() {
           </>
         }
       >
-        <div className="p-1">
+        <div>
           <TextAreaField label="Mensaje (opcional)" value={message} onChange={(e) => setMessage(e.target.value)} rows={4} />
         </div>
       </FormDialog>

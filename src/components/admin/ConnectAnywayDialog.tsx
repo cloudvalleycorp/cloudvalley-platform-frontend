@@ -31,6 +31,7 @@ export function ConnectAnywayDialog({
   const invalid = submitted && !isValidReason(reason);
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Conectar igual"

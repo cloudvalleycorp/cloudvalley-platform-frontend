@@ -74,6 +74,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <FormDialog
+      size="regular"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Ajustes de invitación de startups"

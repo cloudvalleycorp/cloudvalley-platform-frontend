@@ -66,33 +66,37 @@ export function AdminFundsPlansBlock() {
               La lista se cortó en las primeras 1.000 filas. Busca el fondo en su ficha para ver el resto.
             </p>
           )}
-          <div className="relative overflow-x-auto">
-            <table className="w-full text-base">
+          {/* En teléfono cada fondo se apila (nombre, datos y acciones en una columna) para que "Acciones" no quede fuera de la pantalla.
+              Desde sm es la tabla de siempre, con desplazamiento contenido y enfocable por si las columnas no caben. */}
+          <div className="relative overflow-x-auto focus-visible:outline-none focus-visible:shadow-focus" role="region" aria-label="Tabla de fondos y planes" tabIndex={0}>
+            <table className="w-full text-base max-sm:block" role="table">
               <caption className="sr-only">Fondos, tope de conexiones, vigencia y seats</caption>
-              <thead>
-                <tr className="text-left text-xs text-text-secondary">
-                  <th scope="col" className="py-2 pr-4 font-normal">Fondo</th>
-                  <th scope="col" className="py-2 pr-4 font-normal">Conectadas</th>
-                  <th scope="col" className="py-2 pr-4 font-normal">Vigencia</th>
-                  <th scope="col" className="py-2 pr-4 font-normal">Seats</th>
-                  <th scope="col" className="py-2 font-normal"><span className="sr-only">Acciones</span></th>
+              <thead className="max-sm:sr-only" role="rowgroup">
+                <tr className="text-left text-xs text-text-secondary" role="row">
+                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Fondo</th>
+                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Conectadas</th>
+                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Vigencia</th>
+                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Seats</th>
+                  <th scope="col" role="columnheader" className="py-2 font-normal"><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block" role="rowgroup">
                 {query.data.items.map((f) => {
                   const plan = f.fund_plan;
                   const exp = expiryText(plan);
                   return (
-                    <tr key={f.fund_id} className="border-t border-border align-top">
-                      <th scope="row" className="py-2 pr-4 text-left font-medium text-text">
+                    <tr key={f.fund_id} className="border-t border-border align-top max-sm:flex max-sm:flex-col max-sm:gap-1 max-sm:py-3" role="row">
+                      <th scope="row" role="rowheader" className="py-2 pr-4 text-left font-medium text-text max-sm:block max-sm:py-0">
                         {f.name}
                         {!f.is_active && <span className="ml-2 text-xs font-normal text-text-secondary">Inactivo</span>}
                       </th>
-                      <td className="py-2 pr-4 text-text">
+                      <td role="cell" className="py-2 pr-4 text-text max-sm:block max-sm:py-0 max-sm:pr-0">
+                        <span className="text-xs text-text-secondary sm:hidden">Conectadas: </span>
                         {plan ? capText(plan) : "Sin plan"}
                         {plan && <span className="block text-xs text-text-secondary">{plan.reserved_invites_count ?? 0} reservada(s), {plan.available ?? 0} libre(s)</span>}
                       </td>
-                      <td className="py-2 pr-4 text-text">
+                      <td role="cell" className="py-2 pr-4 text-text max-sm:block max-sm:py-0 max-sm:pr-0">
+                        <span className="text-xs text-text-secondary sm:hidden">Vigencia: </span>
                         {exp.text}
                         {exp.flag && (
                           <Badge variant="warning" className="ml-2" data-testid={`expiry-flag-${f.fund_id}`}>
@@ -100,9 +104,12 @@ export function AdminFundsPlansBlock() {
                           </Badge>
                         )}
                       </td>
-                      <td className="py-2 pr-4 text-text">{seatsText(plan)}</td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                      <td role="cell" className="py-2 pr-4 text-text max-sm:block max-sm:py-0 max-sm:pr-0">
+                        <span className="text-xs text-text-secondary sm:hidden">Seats: </span>
+                        {seatsText(plan)}
+                      </td>
+                      <td role="cell" className="py-2 max-sm:block max-sm:pb-0">
+                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                           <Button size="sm" variant="secondary" onClick={() => setEditing(f)} aria-label={`Editar el plan de ${f.name}`}>
                             <Pencil size={14} aria-hidden="true" /> {plan ? "Editar" : "Cargar"}
                           </Button>
@@ -162,6 +169,7 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
 
   return (
     <ReasonDialog
+      size="narrow"
       idPrefix="revoke-seat"
       title={`Revocar un seat de ${fund.name}`}
       description="El seat se cierra aunque no haya terminado el período mínimo. El seat vuelve a estar disponible para el fondo y la startup pierde el Premium que daba. Queda registrado con tu motivo."

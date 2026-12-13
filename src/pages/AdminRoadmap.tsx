@@ -90,7 +90,7 @@ function TargetStartupPicker({
       <p className="text-xs text-text-secondary mb-2">
         Sin seleccionar ninguna = aplica a todas. Seleccionando algunas, solo aplica a esas.
       </p>
-      <div className="max-h-list overflow-y-auto border border-border rounded-btn divide-y divide-border">
+      <div className="border border-border rounded-btn divide-y divide-border">
         {companies.length === 0 && (
           <p className="px-3 py-2 text-base text-text-secondary">
             Todavía no hay startups para elegir. Aparecerán aquí cuando se creen; sin selección, aplica a todas.
@@ -384,6 +384,7 @@ export default function AdminRoadmap() {
       </div>
 
       <FormDialog
+        size="narrow"
         open={!!pillarDialog}
         onOpenChange={(o) => !o && setPillarDialog(null)}
         title={pillarDialog?.editing ? "Editar pilar" : "Nuevo pilar"}
@@ -445,6 +446,7 @@ export default function AdminRoadmap() {
       />
 
       <FormDialog
+        size="regular"
         open={!!taskDialog}
         onOpenChange={(o) => !o && setTaskDialog(null)}
         title={taskDialog?.editing ? "Editar tarea" : "Nueva tarea"}
@@ -452,7 +454,6 @@ export default function AdminRoadmap() {
         onSubmit={saveTask}
         submitLabel="Guardar"
         busy={busy}
-        contentClassName="sm:max-w-surface-lg"
       >
         {taskDialog && (
           <>

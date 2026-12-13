@@ -38,7 +38,6 @@ import {
   LIST_FINANCIAL_METRICS_URL,
   UPDATE_FINANCIAL_RECORD_URL,
   DELETE_FINANCIAL_RECORD_URL,
-  currentPeriod,
   type ReportStatus,
   type ReportStatusEntry,
   type ImportLogEntry,
@@ -49,6 +48,8 @@ import {
 import { toast } from "sonner";
 import { History, Building2, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { lastCompletePeriod, periodName } from "@/lib/variation";
+import styles from "./AdminFinancialData.module.css";
 
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 
@@ -67,19 +68,26 @@ const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off
 // "reportado" usaba text-foreground, indistinguible de una etiqueta neutra.
 // Ahora siempre Badge, mismo criterio que StatusBadge en el resto de admin.
 const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: BadgeVariant }> = {
-  reportado: { label: "Reportado", variant: "success" },
-  pendiente: { label: "Pendiente", variant: "neutral" },
+  reportado: { label: "Con datos", variant: "success" },
+  pendiente: { label: "Sin cargar", variant: "neutral" },
   con_errores: { label: "Con errores", variant: "danger" },
 };
+
+/** "2026-11" -> "Datos de noviembre 2026". Un período vacío o mal formado no inventa un mes. */
+function periodHeader(period: string): string {
+  if (!/^\d{4}-\d{2}$/.test(period)) return "Datos del período";
+  return `Datos de ${periodName(period)} ${period.slice(0, 4)}`;
+}
 
 export default function AdminFinancialData() {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
 
-  const [period, setPeriod] = useUrlState<string>("periodo", currentPeriod(), { replace: true });
+  const [period, setPeriod] = useUrlState<string>("periodo", lastCompletePeriod(), { replace: true });
   const [companyFilter, setCompanyFilter] = useUrlState<string>("empresa", "all", { replace: true });
   const [statuses, setStatuses] = useState<Record<string, ReportStatusEntry>>({});
   const [loadingStatuses, setLoadingStatuses] = useState(true);
+  const [statusesError, setStatusesError] = useState<{ status: number | null } | null>(null);
   const [plans, setPlans] = useState<Record<string, PlanState>>({});
   const [loadingSources, setLoadingSources] = useState(true);
   const [sourcesError, setSourcesError] = useState<number | null>(null);
@@ -113,14 +121,18 @@ export default function AdminFinancialData() {
       if (companyFilter !== "all") params.set("company_id", companyFilter);
       const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?${params.toString()}`, { credentials: "include" });
       if (!res.ok) {
+        // Un dato que no cargó no es "Sin cargar": se guarda el error y la tabla muestra "—".
         setStatuses({});
+        setStatusesError({ status: res.status });
         return;
       }
       const data = await res.json();
       const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? data.statuses : [];
       setStatuses(Object.fromEntries(list.map((s) => [s.company_id, s])));
+      setStatusesError(null);
     } catch {
       setStatuses({});
+      setStatusesError({ status: null });
     } finally {
       setLoadingStatuses(false);
     }
@@ -357,18 +369,20 @@ export default function AdminFinancialData() {
     <AppLayout>
       <div className="page-container">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
-        <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup, sus fuentes y el seguimiento de sus reportes mensuales." />
+        <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup y el seguimiento de sus reportes mensuales." />
 
         <DataTableToolbar
+          className="items-start"
           filters={
             <>
               <div>
-                <TextField label="Período" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-field-md" />
+                <TextField label="Período" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} hint="Por defecto, el último mes cerrado." className="w-field-lg max-w-full" />
               </div>
-              <div>
+              {/* Misma columna y separación que TextField: etiquetas y controles quedan a la misma altura. */}
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="financial-company">Startup</Label>
                 <Select value={companyFilter} onValueChange={setCompanyFilter}>
-                  <SelectTrigger id="financial-company" className="mt-2 w-field-lg"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="financial-company" className="w-field-lg"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Todas</SelectItem>
                     {companies.map((c) => (
@@ -392,6 +406,10 @@ export default function AdminFinancialData() {
           <p role="status" className="mb-4 text-xs text-text-secondary">Mostramos el plan de las primeras 1.000 startups. Para ver el resto, abre su ficha.</p>
         )}
 
+        {statusesError && !loadingStatuses && (
+          <LoadError what="los datos cargados de cada startup" status={statusesError.status} onRetry={() => void loadStatuses()} forbiddenHint="Solo un admin puede verlos." className="mb-6" />
+        )}
+
         {loadingStatuses ? (
           <SkeletonSection rows={5} columns={4} />
         ) : companiesError ? (
@@ -401,10 +419,11 @@ export default function AdminFinancialData() {
             columns={[
               { header: "Startup", cell: (c: Company) => <span className="font-medium">{c.name}</span> },
               {
-                header: `Estado (${period})`,
+                header: periodHeader(period),
                 cell: (c: Company) => {
+                  if (statusesError) return <span className="text-text-secondary">—</span>;
                   const entry = statuses[c.company_id];
-                  if (!entry) return <span className="text-xs text-text-secondary">Sin datos</span>;
+                  if (!entry) return <Badge variant="neutral">Sin cargar</Badge>;
                   const cfg = STATUS_CONFIG[entry.status];
                   return (
                     <button
@@ -429,9 +448,9 @@ export default function AdminFinancialData() {
                         {planQuery.isLoading ? (
                           <LoadingState variant="inline" className="text-xs" />
                         ) : planQuery.isError ? (
-                          <span className="text-text-secondary">Sin datos del plan</span>
+                          <span className="text-text-secondary">—</span>
                         ) : !eff || !eff.tier ? (
-                          <span className="text-text-secondary">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "Sin datos del plan"}</span>
+                          <span className="text-text-secondary">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "—"}</span>
                         ) : (
                           <>
                             <span className="block text-text font-medium">
@@ -440,7 +459,7 @@ export default function AdminFinancialData() {
                             </span>
                             <span className="block text-text-secondary">
                               {formatPlanDate(eff.valid_until) ? `Hasta el ${formatPlanDate(eff.valid_until)}` : "Sin vencimiento"}
-                              {entry && entry.sources.length > 0 ? ` · ${entry.sources.length} fuente${entry.sources.length === 1 ? "" : "s"}` : ""}
+                              {entry && entry.sources.length > 0 ? ` · ${entry.sources.length} plan${entry.sources.length === 1 ? "" : "es"} asignado${entry.sources.length === 1 ? "" : "s"}` : ""}
                             </span>
                           </>
                         )}
@@ -494,7 +513,7 @@ export default function AdminFinancialData() {
                   bordered={false}
                   icon={Building2}
                   title="No hay startups todavía."
-                  description="Aquí verás el plan, las fuentes y el reporte mensual de cada startup. Crea la primera desde Startups."
+                  description="Aquí verás el plan, quién paga y el reporte mensual de cada startup. Crea la primera desde Startups."
                   action={{ label: "Abrir Startups", onClick: () => navigate("/admin/companies") }}
                 />
               )
@@ -504,13 +523,13 @@ export default function AdminFinancialData() {
       </div>
 
       <FormDialog
+        size="xwide"
         open={!!managingPlan}
         onOpenChange={(o) => !o && setManagingPlan(null)}
         title={`Plan de ${managingPlan?.name}`}
-        description="Plan efectivo y fuentes. Cada cambio pide un motivo y queda registrado."
-        contentClassName="sm:max-w-4xl"
+        description="Plan que rige hoy, quién paga y hasta cuándo. Cada cambio pide un motivo y queda registrado."
         footer={
-          <Button variant="ghost" onClick={() => setManagingPlan(null)}>
+          <Button variant="secondary" onClick={() => setManagingPlan(null)}>
             Cerrar
           </Button>
         }
@@ -519,13 +538,13 @@ export default function AdminFinancialData() {
       </FormDialog>
 
       <FormDialog
+        size="xwide"
         open={!!historyCompany}
         onOpenChange={(o) => !o && setHistoryCompany(null)}
         title={`Historial de ${historyCompany?.name}`}
         description="Valores reportados por período e intentos de carga, incluidos los que fallaron."
-        contentClassName="sm:max-w-page-narrow"
         footer={
-          <Button variant="ghost" onClick={() => setHistoryCompany(null)}>
+          <Button variant="secondary" onClick={() => setHistoryCompany(null)}>
             Cerrar
           </Button>
         }
@@ -550,16 +569,17 @@ export default function AdminFinancialData() {
               ) : (
                 <DataTable
                   columns={[
-                    { header: "Período", cell: (r: FinancialRecordRow) => <span className="font-medium whitespace-nowrap">{r.period}</span> },
+                    { header: "Período", cellClassName: "align-middle", cell: (r: FinancialRecordRow) => <span className="font-medium whitespace-nowrap">{r.period}</span> },
                     ...historyColumns.map((col) => ({
                       header: col.label,
                       align: "right" as const,
+                      cellClassName: "px-3 align-middle",
+                      headerClassName: "px-3",
                       cell: (r: FinancialRecordRow) => {
                         const value = r[col.key];
                         if (value == null) return <span className="text-text-secondary">Sin dato</span>;
                         return (
-                          <div className="flex items-center justify-end gap-2">
-                            <span className="tabular-nums">{value.toLocaleString()}</span>
+                          <div className={styles.historyCell}>
                             <IconButton
                               size="sm"
                               variant="ghost"
@@ -574,6 +594,7 @@ export default function AdminFinancialData() {
                               icon={<Trash2 aria-hidden="true" />}
                               onClick={() => setDeletingRecord({ period: r.period, metric: col.key, label: col.label })}
                             />
+                            <span className="tabular-nums">{value.toLocaleString()}</span>
                           </div>
                         );
                       },
@@ -601,6 +622,7 @@ export default function AdminFinancialData() {
       </FormDialog>
 
       <FormDialog
+        size="narrow"
         open={!!editingRecord}
         onOpenChange={(o) => !o && setEditingRecord(null)}
         title={`Editar ${editingRecord?.label} (${editingRecord?.period})`}

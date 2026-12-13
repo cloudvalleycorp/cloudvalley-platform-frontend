@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { FundOnboardingRow } from "@/components/onboarding/FundOnboardingRow";
@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Badge, Button, Card, CardRow, CardRows, StatTile } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardRow, CardRows, StatTile } from "@/components/ds";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
@@ -25,8 +25,10 @@ import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
 import { useCohortFilter } from "@/hooks/useCohortFilter";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { formatRequirementValue } from "@/lib/metricRequirements";
-import { toPeriodString } from "@/lib/metricPeriod";
-import { CRITICALITY_LABELS } from "@/lib/roadmap";
+const NO_NAME = "Startup sin nombre";
+import { buildAttentionRows, type AttentionRow } from "@/lib/portfolioIntelligence";
+import { lastCompletePeriod, periodName } from "@/lib/variation";
+import { CRITICALITY_LABELS, dueDatePill } from "@/lib/roadmap";
 import { Compass } from "lucide-react";
 
 // Briefing ejecutivo del portfolio — responde "¿qué está pasando?" en
@@ -62,7 +64,7 @@ export default function InvestorOverview() {
     );
   }
 
-  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? "Sin dato" }));
+  const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? NO_NAME }));
   return <InvestorOverviewContent companies={companies} isOwner={!!is_owner} />;
 }
 
@@ -70,58 +72,71 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
   const navigate = useNavigate();
   const noStartups = companies.length === 0;
   const now = new Date();
-  const currentPeriod = toPeriodString(now.getMonth() + 1, now.getFullYear());
 
   const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
   const patchUrl = useUrlPatch();
-  const { requirements } = useMetricRequirements();
+  const { requirements, loading: reqLoading, isError: reqFailed, errorStatus: reqStatus, retry: retryReq } = useMetricRequirements();
   const standardMandatory = useMemo(
     () => requirements.filter((r) => r.mandatory && r.metric_class === "standard"),
     [requirements]
   );
-  const { rows, portfolioAggregates, loading: dashLoading } = usePortfolioMetricsDashboard(
+  const { rows, portfolioAggregates, loading: dashLoading, failed: dashFailedRaw, rateLimited, forbidden, refetch: refetchDash } = usePortfolioMetricsDashboard(
     { range: "last_6_months" },
     { requirementIds: standardMandatory.map((r) => r.requirement_id), segmentId: selectedSegmentId }
   );
-  const latestPeriod = rows[0]?.values ? Object.keys(rows[0].values).sort().at(-1) : undefined;
+  const filteredIds = useMemo(() => new Set(filteredCompanies.map((c) => c.id)), [filteredCompanies]);
+  // INV-02: el mismo período que Portfolio, el último mes completo. Nunca el mes en curso (parcial) ni "el último que traiga una fila".
+  const latestPeriod = lastCompletePeriod();
 
-  const { rows: reportingRows, loading: reportingLoading } = useReportingStatus(
-    currentPeriod,
+  const { rows: reportingRows, loading: reportingLoading, isError: reportingFailed, errorStatus: reportingStatus, reload: reloadReporting } = useReportingStatus(
+    latestPeriod,
     filteredCompanies.map((c) => c.id),
     selectedSegmentId
   );
-  const { tasks, loading: tasksLoading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 100, segment_id: selectedSegmentId });
+  const { tasks: allTasks, total: tasksTotal, loading: tasksLoading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 100, segment_id: selectedSegmentId });
   useUnauthorizedRedirect(tasksStatus);
-  const { events, loading: activityLoading } = useActivity({ page_size: 8, segment_id: selectedSegmentId });
+  useUnauthorizedRedirect(reportingStatus);
+  const { events, loading: activityLoading, isError: activityFailed, errorStatus: activityStatus, retry: retryActivity } = useActivity({ page_size: 8, segment_id: selectedSegmentId });
+  // Solo cuentan las startups visibles con el filtro activo: una fila de otra startup no se cuenta ni se muestra.
+  const tasks = useMemo(() => allTasks.filter((t) => filteredIds.has(t.company_id)), [allTasks, filteredIds]);
 
-  const attention = useMemo(() => {
-    const items: { company_id: string; company_name: string; reason: string }[] = [];
-    for (const r of reportingRows) {
-      if (r.status === "missing_data") items.push({ company_id: r.company_id, company_name: r.company_name, reason: "Sin reportar" });
-    }
-    const overdueByCompany = new Map<string, number>();
-    for (const t of tasks) {
-      if (t.is_overdue && t.status !== "done") overdueByCompany.set(t.company_id, (overdueByCompany.get(t.company_id) ?? 0) + 1);
-    }
-    for (const [company_id, count] of overdueByCompany) {
-      const name = filteredCompanies.find((c) => c.id === company_id)?.name ?? "Sin dato";
-      items.push({ company_id, company_name: name, reason: `${count} tarea${count === 1 ? "" : "s"} vencida${count === 1 ? "" : "s"}` });
-    }
-    return items;
-  }, [reportingRows, tasks, filteredCompanies]);
-
-  const pendingTasks = useMemo(
-    () => tasks.filter((t) => t.status !== "done").slice(0, 6),
-    [tasks]
+  const attention = useMemo(
+    () => buildAttentionRows({ reportingRows, tasks, visibleIds: filteredIds, names: new Map(filteredCompanies.map((c) => [c.id, c.name])) }),
+    [reportingRows, tasks, filteredIds, filteredCompanies]
   );
+  // Estado de Reporting de cada startup visible: sin su fila no se sabe si envió un Update, y eso no se da por bueno.
+  const reportingById = useMemo(() => new Map(reportingRows.map((r) => [r.company_id, r.status])), [reportingRows]);
+  const unreviewedNames = useMemo(
+    () => (reportingFailed ? [] : filteredCompanies.filter((c) => !reportingById.has(c.id)).map((c) => c.name || NO_NAME)),
+    [reportingFailed, filteredCompanies, reportingById]
+  );
+  // Todas las visibles sin ningún Update: depende solo de Reporting, no de las tareas.
+  const neverSentAll = !reportingFailed && filteredCompanies.length > 0 && filteredCompanies.every((c) => reportingById.get(c.id) === "missing_data");
+  // Un 401 ya redirige al login; cualquier otro fallo (403, 429, 500) es una fuente que no se pudo leer.
+  const tasksSourceFailed = tasksFailed && tasksStatus !== 401;
+  // La primera página no trajo todo: lo que no se ve no se puede dar por inexistente.
+  const tasksTruncated = typeof tasksTotal === "number" && tasksTotal > allTasks.length;
+  // El servidor ordena vencidas primero: si la última cargada ya no está vencida, todas las vencidas entraron en la página.
+  const overduePartial = tasksTruncated && !!allTasks[allTasks.length - 1]?.is_overdue;
+  const dashFailed = !!(dashFailedRaw || rateLimited || forbidden);
+  const dashStatus = forbidden ? 403 : rateLimited ? 429 : null;
+
+  // Vencidas primero, luego por fecha, sin fecha al final. El sort es estable: el resto conserva el orden del servidor.
+  const openTasks = useMemo(() => {
+    const rank = (t: { is_overdue: boolean; due_date: string | null }) => (t.is_overdue ? 0 : t.due_date ? 1 : 2);
+    return tasks
+      .filter((t) => t.status !== "done")
+      .sort((a, b) => rank(a) - rank(b) || (a.due_date && b.due_date ? a.due_date.localeCompare(b.due_date) : 0));
+  }, [tasks]);
+  const pendingTasks = useMemo(() => openTasks.slice(0, 6), [openTasks]);
   const recentUpdates = useMemo(
     () => events.filter((e) => e.type === "report_shared").slice(0, 5),
     [events]
   );
 
-  const loading = dashLoading || reportingLoading || tasksLoading;
+  const loading = dashLoading || reportingLoading || tasksLoading || !!reqLoading;
 
   return (
     <AppLayout>
@@ -157,7 +172,9 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
           <LoadingState variant="centered" className="py-12" />
         ) : (
           <>
-            {standardMandatory.length === 0 ? (
+            {reqFailed ? (
+              <LoadError what="las métricas obligatorias" status={reqStatus} onRetry={retryReq} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
+            ) : standardMandatory.length === 0 ? (
               <EmptyState
                 icon={Compass}
                 title="Todavía no tienes métricas estándar marcadas como obligatorias."
@@ -169,6 +186,8 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                 compact
                 secondaryAction={isOwner ? { label: "Ir a Requisitos", onClick: () => navigate("/requisitos") } : undefined}
               />
+            ) : dashFailed ? (
+              <LoadError what="los indicadores del portfolio" status={dashStatus} onRetry={() => void refetchDash()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {standardMandatory.map((r) => {
@@ -179,6 +198,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                       key={r.requirement_id}
                       label={r.name}
                       value={value !== null && value !== undefined ? formatRequirementValue(value, r) : null}
+                      context={`Datos de ${periodName(latestPeriod, now.getFullYear())}`}
                     />
                   );
                 })}
@@ -187,69 +207,82 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
             )}
 
             <div className="grid lg:grid-cols-2 gap-4 items-start">
-              <Card title="Necesitan atención">
-                {attention.length === 0 && tasksFailed ? (
-                  // Sin las tareas no se sabe si hay vencidas: no se afirma que nada necesita atención.
-                  <p className="text-base text-text-secondary">No pudimos revisar las tareas vencidas. Reintenta desde Tareas pendientes.</p>
-                ) : attention.length === 0 ? (
-                  <div className="text-base text-text-secondary">
-                    <p>Ninguna startup necesita atención ahora.</p>
-                    <p>Aquí verás las que no reportaron el mes o tienen tareas vencidas.</p>
-                  </div>
-                ) : (
-                  <CardRows>
-                    {attention.slice(0, 6).map((a, i) => (
-                      <CardRow key={`${a.company_id}-${i}`}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/companies/${a.company_id}`)}
-                          className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
-                        >
-                          <span className="truncate">{a.company_name}</span>
-                          <Badge variant="warning" className="shrink-0">{a.reason}</Badge>
-                        </button>
-                      </CardRow>
-                    ))}
-                  </CardRows>
-                )}
-              </Card>
+              <AttentionCard
+                rows={attention}
+                singleName={filteredCompanies.length === 1 ? filteredCompanies[0].name : null}
+                monthLabel={periodName(latestPeriod).toLowerCase()}
+                filterActive={!!cohort.selected || !!selectedSegmentId}
+                neverSentAll={neverSentAll}
+                unreviewedNames={unreviewedNames}
+                overduePartial={overduePartial}
+                reportingFailed={!!reportingFailed}
+                tasksFailed={tasksSourceFailed}
+                loadedTasks={allTasks.length}
+                onRetryReporting={reloadReporting}
+                onRetryTasks={retryTasks}
+                onSeeAll={() => navigate("/tasks")}
+              />
 
               <Card title="Tareas pendientes">
                 {tasksFailed ? (
-                  tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si crees que es un error, pídele acceso al dueño de tu fondo." bordered={false} className="p-4" />
+                  tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." bordered={false} className="p-4" />
                 ) : pendingTasks.length === 0 ? (
                   <>
                     <div className="text-base text-text-secondary">
-                      <p>Sin tareas pendientes.</p>
-                      <p>Aquí verás las tareas que pediste a tus startups y siguen abiertas.</p>
+                      {tasksTruncated ? (
+                        <p>No hay tareas abiertas entre las primeras {allTasks.length} que revisamos.</p>
+                      ) : (
+                        <>
+                          <p>Tus startups no tienen tareas pendientes.</p>
+                          <p>Aquí verás las tareas que tu fondo les pidió y siguen abiertas.</p>
+                        </>
+                      )}
                     </div>
                     <div>
-                      <Button onClick={() => navigate("/tasks")}>Ir a Tasks</Button>
+                      {tasksTruncated ? (
+                        <ActionLink asChild><Link to="/tasks">Ver todas en Tasks</Link></ActionLink>
+                      ) : (
+                        <Button onClick={() => navigate("/tasks")}>Ir a Tasks</Button>
+                      )}
                     </div>
                   </>
                 ) : (
                   <CardRows>
-                    {pendingTasks.map((t) => (
-                      <CardRow key={t.startup_task_id}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/companies/${t.company_id}?tab=tasks`)}
-                          className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
-                        >
-                          <span className="truncate">{t.title}</span>
-                          <Badge variant={t.is_overdue ? "warning" : "neutral"} className="shrink-0">
-                            {t.is_overdue ? "Vencida" : CRITICALITY_LABELS[t.criticality]}
-                          </Badge>
-                        </button>
-                      </CardRow>
-                    ))}
+                    {pendingTasks.map((t) => {
+                      const startupName = t.company_name || filteredCompanies.find((c) => c.id === t.company_id)?.name || NO_NAME;
+                      const pill = dueDatePill(t.due_date, t.is_overdue) ?? (t.is_overdue ? "Vencida" : CRITICALITY_LABELS[t.criticality]);
+                      return (
+                        <CardRow key={t.startup_task_id}>
+                          <Link
+                            to={`/companies/${t.company_id}?tab=tasks`}
+                            aria-label={`Abrir tareas de ${startupName}: ${t.title}`}
+                            className="hit-target w-full min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate">{t.title}</span>
+                              <span className="block truncate text-xs text-text-secondary">{startupName}</span>
+                            </span>
+                            <Badge variant={t.is_overdue ? "warning" : "neutral"} className="shrink-0">
+                              {pill}
+                            </Badge>
+                          </Link>
+                        </CardRow>
+                      );
+                    })}
                   </CardRows>
+                )}
+                {!tasksFailed && openTasks.length > pendingTasks.length && (
+                  <div>
+                    <ActionLink asChild><Link to="/tasks">Ver todas en Tasks</Link></ActionLink>
+                  </div>
                 )}
               </Card>
 
               <Card title="Updates recientes">
                 {activityLoading ? (
                   <LoadingState variant="inline" />
+                ) : activityFailed ? (
+                  activityStatus === 401 ? null : <LoadError what="los Updates recientes" status={activityStatus} onRetry={retryActivity} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." bordered={false} className="p-4" />
                 ) : recentUpdates.length === 0 ? (
                   <div className="text-base text-text-secondary">
                     <p>Todavía no hay updates.</p>
@@ -279,5 +312,142 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
         )}
       </div>
     </AppLayout>
+  );
+}
+
+// Con 7 filas se muestran todas: plegar para ocultar una sola obliga a un clic que no ahorra nada.
+const ATTENTION_FOLD_AT = 8;
+const ATTENTION_VISIBLE = 6;
+
+function AttentionCard({
+  rows,
+  singleName,
+  monthLabel,
+  filterActive,
+  neverSentAll,
+  unreviewedNames,
+  overduePartial,
+  reportingFailed,
+  tasksFailed,
+  loadedTasks,
+  onRetryReporting,
+  onRetryTasks,
+  onSeeAll,
+}: {
+  rows: AttentionRow[];
+  singleName: string | null;
+  monthLabel: string;
+  filterActive: boolean;
+  neverSentAll: boolean;
+  unreviewedNames: string[];
+  overduePartial: boolean;
+  reportingFailed: boolean;
+  tasksFailed: boolean;
+  loadedTasks: number;
+  onRetryReporting: () => void;
+  onRetryTasks: () => void;
+  onSeeAll: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  // Las dos fuentes fallaron: no hay nada que mostrar ni que afirmar.
+  if (reportingFailed && tasksFailed) {
+    return (
+      <Card title="Necesitan atención">
+        <LoadError
+          what="las startups que necesitan atención"
+          onRetry={() => { onRetryReporting(); onRetryTasks(); }}
+          forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo."
+          bordered={false}
+          className="p-4"
+        />
+      </Card>
+    );
+  }
+
+  // Si ninguna startup envió un Update, la línea lo dice una vez y las filas solo muestran tareas vencidas.
+  const shownRows = neverSentAll ? rows.filter((r) => r.overdue > 0) : rows;
+  const folded = shownRows.length >= ATTENTION_FOLD_AT && !expanded;
+  const shown = folded ? shownRows.slice(0, ATTENTION_VISIBLE) : shownRows;
+  const anyFailed = reportingFailed || tasksFailed;
+  const hasNotes = reportingFailed || tasksFailed || unreviewedNames.length > 0 || overduePartial;
+  const empty = !anyFailed && unreviewedNames.length === 0 && !overduePartial && !neverSentAll && shownRows.length === 0;
+  const unreviewedText = unreviewedNames.length > 3 ? `${unreviewedNames.slice(0, 3).join(", ")} y ${unreviewedNames.length - 3} más` : unreviewedNames.join(", ");
+
+  return (
+    <Card title="Necesitan atención">
+      {neverSentAll && (
+        <p className="text-base text-text-secondary">
+          {singleName
+            ? `Todavía no tienes Updates de ${singleName}. Aquí verás cada mes si no te envía uno.`
+            : `Todavía no tienes Updates de ${filterActive ? "las startups de este filtro" : "tus startups"}. Aquí verás cada mes las que no te envíen uno.`}
+        </p>
+      )}
+      {shownRows.length > 0 && (
+        <CardRows id="attention-rows">
+          {shown.map((r) => (
+            <CardRow key={r.company_id}>
+              <Link
+                to={`/companies/${r.company_id}?tab=${r.overdue > 0 ? "tasks" : "updates"}`}
+                className="hit-target w-full min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+              >
+                <span className="min-w-0 truncate">{r.company_name}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {r.update && !neverSentAll && <Badge variant="warning" className="shrink-0">{`Sin update en ${monthLabel}`}</Badge>}
+                  {r.overdue > 0 && <Badge variant="warning" className="shrink-0">{`${r.overdue} tarea${r.overdue === 1 ? "" : "s"} vencida${r.overdue === 1 ? "" : "s"}`}</Badge>}
+                </span>
+              </Link>
+            </CardRow>
+          ))}
+        </CardRows>
+      )}
+      {empty && (
+        <div className="text-base text-text-secondary">
+          <p>
+            {filterActive
+              ? `Todas las startups de este filtro te enviaron un Update desde el 1 de ${monthLabel} y no tienen tareas vencidas.`
+              : `Todas tus startups te enviaron un Update desde el 1 de ${monthLabel} y no tienen tareas vencidas.`}
+          </p>
+        </div>
+      )}
+
+      {shownRows.length >= ATTENTION_FOLD_AT && (
+        <div>
+          <ActionLink asChild>
+            <button type="button" aria-expanded={expanded} aria-controls="attention-rows" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? "Ver menos" : `Ver todas (${shownRows.length})`}
+            </button>
+          </ActionLink>
+        </div>
+      )}
+
+      {/* Siempre montado: un aviso que aparece después se anuncia a un lector de pantalla. */}
+      <div className={hasNotes ? "space-y-1 text-base text-text-secondary" : undefined} aria-live="polite">
+        {reportingFailed && (
+          <p>
+            No pudimos revisar los Updates de tus startups.{" "}
+            <ActionLink asChild><button type="button" onClick={onRetryReporting}>Reintentar</button></ActionLink>
+          </p>
+        )}
+        {unreviewedNames.length > 0 && (
+          <p>
+            No pudimos revisar los Updates de {unreviewedText}.{" "}
+            <ActionLink asChild><button type="button" onClick={onRetryReporting}>Reintentar</button></ActionLink>
+          </p>
+        )}
+        {tasksFailed && (
+          <p>
+            No pudimos revisar las tareas vencidas.{" "}
+            <ActionLink asChild><button type="button" onClick={onRetryTasks}>Reintentar</button></ActionLink>
+          </p>
+        )}
+        {!tasksFailed && overduePartial && (
+          <p>
+            Revisamos las primeras {loadedTasks} tareas y puede haber más vencidas.{" "}
+            <ActionLink asChild><button type="button" onClick={onSeeAll}>Ver todas en Tasks</button></ActionLink>
+          </p>
+        )}
+      </div>
+    </Card>
   );
 }

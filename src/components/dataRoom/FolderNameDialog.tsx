@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
 import { TextField } from "@/components/ds";
-import { cn } from "@/lib/utils";
-import styles from "@/components/dataRoom/dataRoom.module.css";
 
 type Props = {
   open: boolean;
@@ -33,6 +31,7 @@ export function FolderNameDialog({ open, onOpenChange, mode, initialName = "", b
 
   return (
     <FormDialog
+      size="narrow"
       open={open}
       onOpenChange={onOpenChange}
       title={mode === "create" ? "Nueva carpeta" : "Renombrar carpeta"}
@@ -40,7 +39,6 @@ export function FolderNameDialog({ open, onOpenChange, mode, initialName = "", b
       onSubmit={handleSubmit}
       submitLabel={mode === "create" ? "Crear carpeta" : "Guardar nombre"}
       busy={busy}
-      contentClassName={cn(styles.modal, "shadow-none")}
     >
       <TextField
         label="Nombre"

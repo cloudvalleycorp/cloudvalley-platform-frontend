@@ -1,6 +1,6 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useEffect, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,12 +8,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Badge, Button, Card, TextAreaField, TextField } from "@/components/ds";
+import { Badge, Button, Card, CardMessage, TextAreaField, TextField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
-import { currentPeriod, type ReportStatus } from "@/lib/financialData";
+import { latestLoadedPeriod } from "@/lib/financialData";
+import { lastCompletePeriod, periodName } from "@/lib/variation";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
 import { Users as UsersIcon } from "lucide-react";
@@ -77,15 +78,41 @@ export default function AdminStartup() {
   };
   useEffect(loadProfile, [id, isAdmin]);
 
-  const [financialStatus, setFinancialStatus] = useState<ReportStatus | null>(null);
+  // Sin `period`, list-report-status devuelve todos los estados de la startup (verificado en el backend,
+  // growth_tracker/list-report-status/main.py). El último mes con datos se calcula acá.
+  // `undefined` = cargando; `null` = la startup no tiene datos cargados; `healthFailed` = la carga falló (nunca se inventa un estado).
+  const [latestLoaded, setLatestLoaded] = useState<ReturnType<typeof latestLoadedPeriod> | undefined>(undefined);
+  const [healthFailed, setHealthFailed] = useState(false);
+  const [healthRun, setHealthRun] = useState(0);
   useEffect(() => {
     if (!id || !isAdmin) return;
-    const params = new URLSearchParams({ period: currentPeriod(), company_id: id });
+    let cancelled = false;
+    setLatestLoaded(undefined);
+    setHealthFailed(false);
+    const params = new URLSearchParams({ company_id: id });
     fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?${params.toString()}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { statuses: [] }))
-      .then((data) => setFinancialStatus(data?.statuses?.[0]?.status ?? null))
-      .catch(() => setFinancialStatus(null));
-  }, [id, isAdmin]);
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (Array.isArray(data?.statuses)) setLatestLoaded(latestLoadedPeriod(data.statuses));
+        else setHealthFailed(true);
+      })
+      .catch(() => {
+        if (!cancelled) setHealthFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isAdmin, healthRun]);
+  const monthLabel = (period: string) => `${periodName(period)} ${period.split("-")[0]}`;
+  const latestLoadedLabel = latestLoaded ? monthLabel(latestLoaded.period) : null;
+  // Mes siguiente al último con datos: solo se muestra si hay un dato real y es anterior al último mes cerrado.
+  const gapSince = (() => {
+    if (latestLoaded?.status !== "reportado" || latestLoaded.period >= lastCompletePeriod()) return null;
+    const [y, m] = latestLoaded.period.split("-").map(Number);
+    const next = new Date(y, m, 1);
+    return monthLabel(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
+  })();
 
   // Detalles editables (Fase 3, backend confirmado 2026-09-21, Bloque 1).
   const [editStage, setEditStage] = useState<Stage | "">("");
@@ -161,17 +188,35 @@ export default function AdminStartup() {
             <div className="space-y-5">
               <div className="space-y-5">
                 <Card title="Salud de la cuenta">
-                  <div className="grid grid-cols-2 gap-4">
+                  {healthFailed ? (
+                    <CardMessage tone="error" onRetry={() => setHealthRun((n) => n + 1)}>
+                      No pudimos revisar sus datos.
+                    </CardMessage>
+                  ) : (
                     <div>
-                      <p className="text-xs text-text-secondary">Datos financieros</p>
-                      <p className="text-base mt-2">
-                        {financialStatus === "reportado" && <Badge variant="success">Reportado</Badge>}
-                        {financialStatus === "con_errores" && <Badge variant="danger">Con errores</Badge>}
-                        {financialStatus === "pendiente" && <Badge>Pendiente</Badge>}
-                        {!financialStatus && <span className="text-text-secondary">Sin dato</span>}
+                      <p className="text-xs text-text-secondary">Datos cargados</p>
+                      <div className="text-base mt-2 space-y-1">
+                        {latestLoaded === undefined && <LoadingState variant="inline" />}
+                        {latestLoaded?.status === "reportado" && <p>Último mes con datos: {latestLoadedLabel}</p>}
+                        {gapSince && <p className="text-text-secondary">Sin datos desde {gapSince}.</p>}
+                        {latestLoaded?.status === "con_errores" && (
+                          <p>
+                            <Badge variant="danger">Con errores</Badge> {latestLoadedLabel} tiene errores de importación.{" "}
+                            <Link
+                              className="underline"
+                              to={`/admin/financial-data?empresa=${encodeURIComponent(id ?? "")}&periodo=${latestLoaded.period}`}
+                            >
+                              Ver el historial
+                            </Link>
+                          </p>
+                        )}
+                        {latestLoaded === null && <p className="text-text-secondary">Todavía no cargó datos. Los carga la startup desde Fuentes de datos.</p>}
+                      </div>
+                      <p className="text-xs text-text-secondary mt-2">
+                        Solo mira los datos cargados. No dice si la startup compartió su Reporte ni si cumple lo que pide su fondo.
                       </p>
                     </div>
-                  </div>
+                  )}
                 </Card>
 
                 <Card>

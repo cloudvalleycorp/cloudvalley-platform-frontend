@@ -318,13 +318,15 @@ export function FundInvitationsSection({
     )}
 
       <FormDialog
+        size="regular"
+        busy={sending}
         open={open}
         onOpenChange={(o) => !sending && setOpen(o)}
         title="Invitar startups nuevas"
         description="Cada correo recibe un enlace para crear su startup y conectarla a tu fondo. Se ocupa un lugar cuando acepta."
         footer={
           results ? (
-            <Button onClick={() => setOpen(false)}>Cerrar</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>Cerrar</Button>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setOpen(false)} disabled={sending}>
@@ -349,7 +351,7 @@ export function FundInvitationsSection({
             {slotsWarning && slotsWarning.pending > slotsWarning.free && <p className="text-base">{SLOTS_WARNING}</p>}
           </div>
         ) : (
-          <div className="space-y-3 p-1">
+          <div className="space-y-3">
             <TextAreaField
               label="Correos"
               id="invite-emails"

@@ -119,6 +119,7 @@ export function AdminPublicLinksCard() {
 
       {flow && flow.mode !== "revoke" && (
         <ReasonDialog
+          size="narrow"
           idPrefix="public-link"
           title={flow.mode === "rotate" ? `Rotar el enlace público de ${KIND_LABEL[flow.kind].toLowerCase()}` : `Crear el enlace público de ${KIND_LABEL[flow.kind].toLowerCase()}`}
           description={
@@ -146,6 +147,7 @@ export function AdminPublicLinksCard() {
 
       {flow?.mode === "revoke" && flow.link && (
         <ReasonDialog
+          size="narrow"
           idPrefix="public-revoke"
           title={`Revocar el enlace público de ${KIND_LABEL[flow.kind].toLowerCase()}`}
           description="El enlace deja de servir y el botón de la landing deja de funcionar hasta que crees uno nuevo. Queda registrado con tu motivo."

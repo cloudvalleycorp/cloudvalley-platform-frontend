@@ -67,6 +67,7 @@ export function NewMetricDialog({ open, defaultName, preset, onOpenChange, onCre
 
   return (
     <FormDialog
+      size="narrow"
       open={open}
       onOpenChange={onOpenChange}
       title="Crear métrica de carga manual"

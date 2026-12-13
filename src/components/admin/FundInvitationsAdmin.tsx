@@ -111,6 +111,7 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
 
   return (
     <FormDialog
+      size="narrow"
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title="Invitaciones del fondo"
@@ -220,6 +221,7 @@ function InvitationsList({ fundId }: { fundId: string }) {
 function RevokeDialog({ invitation, onClose, onDone }: { invitation: FundInvitation; onClose: () => void; onDone: () => void }) {
   return (
     <ReasonDialog
+      size="narrow"
       idPrefix="admin-revoke"
       title="Revocar invitación"
       description={`El enlace enviado a ${personLabel(invitation.email)} dejará de servir. Queda registrado con tu motivo y no se puede deshacer.`}

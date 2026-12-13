@@ -17,7 +17,7 @@ vi.mock("@/hooks/useMetricRequirements", () => ({ useMetricRequirements: () => (
 vi.mock("@/hooks/usePortfolioMetricsDashboard", () => ({
   usePortfolioMetricsDashboard: () => ({ rows: [], portfolioAggregates: {}, loading: false }),
 }));
-vi.mock("@/hooks/useReportingStatus", () => ({ useReportingStatus: () => ({ rows: [], loading: false }) }));
+vi.mock("@/hooks/useReportingStatus", () => ({ useReportingStatus: () => ({ rows: [{ company_id: "c1", company_name: "Acme", status: "up_to_date" }], loading: false }) }));
 vi.mock("@/hooks/useActivity", () => ({ useActivity: () => ({ events: [], loading: false }) }));
 const tasks = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/hooks/usePortfolioTasks", () => ({ usePortfolioTasks: () => tasks.v }));
@@ -41,22 +41,26 @@ describe("InvestorOverview: errores de tareas", () => {
   it("con un 500 muestra el aviso con Reintentar y no 'Sin tareas pendientes'", () => {
     tasks.v = { ...tasks.v, isError: true, errorStatus: 500 };
     renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar las tareas");
-    expect(screen.queryByText("Sin tareas pendientes.")).not.toBeInTheDocument();
-    expect(screen.queryByText("Ninguna startup necesita atención ahora.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(tasks.v.retry).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" ")).toContain("No pudimos cargar las tareas");
+    expect(screen.queryByText("Tus startups no tienen tareas pendientes.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todas tus startups te enviaron/)).not.toBeInTheDocument();
+    // La tarjeta de atención avisa que no pudo revisar las vencidas y ofrece su propio Reintentar.
+    expect(screen.getByText(/No pudimos revisar las tareas vencidas/)).toBeInTheDocument();
+    const retries = screen.getAllByRole("button", { name: "Reintentar" });
+    expect(retries).toHaveLength(2);
+    retries.forEach((b) => fireEvent.click(b));
+    expect(tasks.v.retry).toHaveBeenCalledTimes(2);
   });
 
   it("con un 403 dice que falta permiso", () => {
     tasks.v = { ...tasks.v, isError: true, errorStatus: 403 };
     renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("Tu usuario no tiene permiso");
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).join(" ")).toContain("Tu usuario no tiene permiso");
   });
 
   it("sin errores y sin tareas sigue el estado vacío", () => {
     renderPage();
-    expect(screen.getByText("Sin tareas pendientes.")).toBeInTheDocument();
+    expect(screen.getByText("Tus startups no tienen tareas pendientes.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

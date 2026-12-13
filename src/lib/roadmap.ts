@@ -93,9 +93,9 @@ export type RoadmapTask = {
   evidence_not_shared?: boolean;
 };
 
-// Compartido por RoadmapTaskList.tsx (fila de tarea) y ActionCenterSection.tsx
-// (Dashboard) — mismo texto en los dos lugares en vez de dos versiones que
-// puedan desalinearse. "Vencida hace N días" usa is_overdue+due_date reales,
+// Etiqueta relativa de una tarea ("Vence en 3 días"): la usan RoadmapTaskList,
+// ActionCenterSection, RoadmapTaskDetailSheet e InvestorTasks. La Overview del
+// fondo usa dueDatePill (fecha absoluta). "Vencida hace N días" usa is_overdue+due_date reales,
 // nunca un estado inventado.
 export function dueLabel(dueDate: string | null, isOverdue: boolean): string | null {
   if (!dueDate) return null;
@@ -199,3 +199,14 @@ export const CRITICALITY_LABELS: Record<Criticality, string> = {
   recommended: "Recomendada",
   optional: "Opcional",
 };
+
+// Píldora de fecha de una tarea en listas del fondo: "Venció el 3 de noviembre" / "Vence el 20 de diciembre".
+// Sin fecha devuelve null (el que llama muestra la criticidad). Agrega el año solo si no es el actual.
+export function dueDatePill(dueDate: string | null, isOverdue: boolean, now: Date = new Date()): string | null {
+  if (!dueDate) return null;
+  const [y, m, d] = dueDate.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const date = new Date(y, m - 1, d);
+  const text = date.toLocaleDateString("es-AR", y === now.getFullYear() ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" });
+  return `${isOverdue ? "Venció" : "Vence"} el ${text}`;
+}

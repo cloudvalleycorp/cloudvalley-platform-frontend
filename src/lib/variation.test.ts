@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastCompletePeriod, compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel } from "@/lib/variation";
+import { lastCompletePeriod, compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel, variationDelta } from "@/lib/variation";
 
 describe("variación rotulada (F.4)", () => {
   it("el mes anterior calendario cruza el año", () => {
@@ -38,5 +38,23 @@ describe("último mes completo (Portfolio)", () => {
   it("es el mes anterior al actual y cruza el año", () => {
     expect(lastCompletePeriod(new Date(2026, 10, 14))).toBe("2026-10");
     expect(lastCompletePeriod(new Date(2026, 0, 2))).toBe("2025-12");
+  });
+});
+
+describe("variationDelta (INV-22)", () => {
+  const label = "vs. octubre";
+  it("sin comparación no lleva flecha", () => {
+    expect(variationDelta(null, null)).toEqual({ text: "Sin comparación" });
+  });
+  it("un cambio de 0 es Sin cambios y no lleva flecha", () => {
+    expect(variationDelta(0, label)).toEqual({ text: "Sin cambios vs. octubre" });
+  });
+  it("un cambio que redondea a 0,0 no se muestra como 0,0% con flecha", () => {
+    expect(variationDelta(0.04, label).trend).toBeUndefined();
+    expect(variationDelta(-0.04, label).trend).toBeUndefined();
+  });
+  it("sube y baja con su flecha y el valor absoluto", () => {
+    expect(variationDelta(12.34, label)).toEqual({ text: "12,3% vs. octubre", trend: "up" });
+    expect(variationDelta(-12.34, label)).toEqual({ text: "12,3% vs. octubre", trend: "down" });
   });
 });

@@ -199,6 +199,7 @@ export function MetricCoverageReviewDialog({ item, onOpenChange, companyId, allM
 
   return (
     <FormDialog
+      size="regular"
       open={!!item}
       onOpenChange={onOpenChange}
       title={title}

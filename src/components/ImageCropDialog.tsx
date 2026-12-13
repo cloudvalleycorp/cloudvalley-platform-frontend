@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/FormDialog";
 import { Slider } from "@/components/ui/slider";
 
 const VIEWPORT = 260; // px en pantalla
@@ -106,46 +105,44 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
   };
 
   return (
-    <Dialog open={!!file} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-surface-sm">
-        <DialogHeader>
-          <DialogTitle>Ajusta tu {shape === "circle" ? "foto" : "logo"}</DialogTitle>
-          <DialogDescription>Arrastra para reencuadrar y usa el slider para acercar o alejar.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col items-center gap-4">
-          <div
-            ref={viewportRef}
-            className="relative overflow-hidden bg-surface-sidebar touch-none select-none"
-            style={{ width: VIEWPORT, height: VIEWPORT, borderRadius: shape === "circle" ? "9999px" : "12px", cursor: "grab" }}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-          >
-            <img
-              src={imgEl.src}
-              alt=""
-              draggable={false}
-              style={{
-                position: "absolute",
-                left: offset.x,
-                top: offset.y,
-                width: displayW,
-                height: displayH,
-                maxWidth: "none",
-              }}
-            />
-          </div>
-          <div className="w-full flex items-center gap-3">
-            <span className="text-xs text-text-secondary">Zoom</span>
-            <Slider min={1} max={3} step={0.05} value={[zoom]} onValueChange={handleZoomChange} className="flex-1" />
-          </div>
+    <FormDialog
+      open={!!file}
+      onOpenChange={(o) => !o && onCancel()}
+      size="narrow"
+      title={`Ajusta tu ${shape === "circle" ? "foto" : "logo"}`}
+      description="Arrastra la imagen para acomodarla y usa la barra para acercar o alejar."
+      submitLabel="Usar esta imagen"
+      onSubmit={handleConfirm}
+    >
+      <div className="flex flex-col items-center gap-4">
+        <div
+          ref={viewportRef}
+          className="relative overflow-hidden bg-surface-sidebar touch-none select-none"
+          style={{ width: VIEWPORT, height: VIEWPORT, borderRadius: shape === "circle" ? "var(--pill-radius)" : "var(--card-radius)", cursor: "grab" }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+        >
+          <img
+            src={imgEl.src}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              left: offset.x,
+              top: offset.y,
+              width: displayW,
+              height: displayH,
+              maxWidth: "none",
+            }}
+          />
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onCancel}>Cancelar</Button>
-          <Button onClick={handleConfirm}>Usar esta imagen</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <div className="w-full flex items-center gap-3">
+          <span className="text-xs text-text-secondary">Acercar</span>
+          <Slider aria-label="Acercar o alejar" min={1} max={3} step={0.05} value={[zoom]} onValueChange={handleZoomChange} className="flex-1" />
+        </div>
+      </div>
+    </FormDialog>
   );
 }

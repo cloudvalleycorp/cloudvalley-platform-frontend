@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ds";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormDialog } from "@/components/FormDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { LoadingState } from "@/components/LoadingState";
 import { formatAmount } from "@/lib/formatAmount";
@@ -133,59 +133,21 @@ export function RecordHistoryDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-        <DialogContent className="max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:overflow-y-auto sm:max-h-dialog sm:overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{`Historial de ${label}`}</DialogTitle>
-            <DialogDescription>Cada cambio de este valor, del más nuevo al más viejo.</DialogDescription>
-          </DialogHeader>
-
-          {loadError ? (
-            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
-              <p className="text-base">{loadError}</p>
-              <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load()}>
-                Reintentar
-              </Button>
-            </div>
-          ) : entries === null ? (
-            <LoadingState variant="inline" label="Cargando el historial…" />
-          ) : entries.length === 0 ? (
-            <div className="space-y-1 text-base text-text-secondary">
-              <p>Este valor no tiene cambios</p>
-              <p>Aquí verás cada corrección, quién la hizo y cuándo.</p>
-            </div>
-          ) : (
-            <ol className="divide-y divide-border">
-              {entries.map((e) => {
-                const who = memberName(e.by_user_id) ?? FALLBACK_NAME;
-                const when = formatWhen(e.at, timezone, true);
-                return (
-                  <li key={e.audit_id} className="py-3 first:pt-0">
-                    <h3 className="text-base font-medium">{ACTION_LABEL[e.action]}</h3>
-                    <p className="text-xs text-text-secondary">
-                      {`Por ${who}`}
-                      {when ? (
-                        <>
-                          {", "}
-                          <time dateTime={e.at}>{when}</time>
-                        </>
-                      ) : null}
-                    </p>
-                    <p className="mt-1 text-base">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
-                    <p className="text-base">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
-                    {e.reason && <p className="text-xs text-text-secondary">{`Motivo: ${e.reason}`}</p>}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-
+      <FormDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        size="regular"
+        busy={busy}
+        title={`Historial de ${label}`}
+        description="Cada cambio de este valor, del más nuevo al más viejo."
+        footer={
+        <>
           {undoable && (() => {
             const notMine = canUndo && undoOnlyBy != null && undoable.by_user_id !== undoOnlyBy;
             const allowed = canUndo && !notMine;
             return (
-              <div className="flex flex-col gap-1">
-                <Button type="button" variant="secondary" className="self-start" disabled={!allowed || busy} onClick={() => setConfirming(true)}>
+              <div className="flex flex-col gap-1 sm:mr-auto">
+                <Button type="button" variant="secondary" disabled={!allowed || busy} onClick={() => setConfirming(true)}>
                   Deshacer
                 </Button>
                 {!canUndo && <p className="text-xs text-text-secondary">{NO_OWNER_REASON}</p>}
@@ -193,32 +155,77 @@ export function RecordHistoryDialog({
               </div>
             );
           })()}
-
-          {undoError && (
-            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
-              <p className="text-base">{undoError.message}</p>
-              {undoError.stale && (
-                <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void reloadAll()}>
-                  Recargar
-                </Button>
-              )}
-            </div>
-          )}
-          {reloadError && (
-            <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
-              <p className="text-base">{`No pudimos actualizar el historial. ${reloadError}`}</p>
-              <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load(true)}>
-                Reintentar
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} disabled={busy}>
+            Cerrar
+          </Button>
+        </>
+      }
+      >
+        {undoError && (
+          <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+            <p className="text-base">{undoError.message}</p>
+            {undoError.stale && (
+              <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void reloadAll()}>
+                Recargar
               </Button>
-            </div>
-          )}
-          {result && (
-            <p role="status" className="text-base text-success">
-              {result}
-            </p>
-          )}
-        </DialogContent>
-      </Dialog>
+            )}
+          </div>
+        )}
+        {reloadError && (
+          <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+            <p className="text-base">{`No pudimos actualizar el historial. ${reloadError}`}</p>
+            <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load(true)}>
+              Reintentar
+            </Button>
+          </div>
+        )}
+        {result && (
+          <p role="status" className="text-base text-success">
+            {result}
+          </p>
+        )}
+        {loadError ? (
+          <div role="alert" className="rounded-btn border border-border bg-surface-sidebar p-3">
+            <p className="text-base">{loadError}</p>
+            <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void load()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : entries === null ? (
+          <LoadingState variant="inline" label="Cargando el historial…" />
+        ) : entries.length === 0 ? (
+          <div className="space-y-1 text-base text-text-secondary">
+            <p>Este valor no tiene cambios</p>
+            <p>Aquí verás cada corrección, quién la hizo y cuándo.</p>
+          </div>
+        ) : (
+          <ol className="divide-y divide-border">
+            {entries.map((e) => {
+              const who = memberName(e.by_user_id) ?? FALLBACK_NAME;
+              const when = formatWhen(e.at, timezone, true);
+              return (
+                <li key={e.audit_id} className="py-3 first:pt-0">
+                  <h3 className="text-base font-medium">{ACTION_LABEL[e.action]}</h3>
+                  <p className="text-xs text-text-secondary">
+                    {`Por ${who}`}
+                    {when ? (
+                      <>
+                        {", "}
+                        <time dateTime={e.at}>{when}</time>
+                      </>
+                    ) : null}
+                  </p>
+                  <p className="mt-1 text-base">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
+                  <p className="text-base">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
+                  {e.reason && <p className="text-xs text-text-secondary">{`Motivo: ${e.reason}`}</p>}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+
+      </FormDialog>
       <ConfirmationDialog
         open={confirming}
         onOpenChange={(o) => !busy && setConfirming(o)}

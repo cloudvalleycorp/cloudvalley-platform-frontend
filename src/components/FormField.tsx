@@ -18,8 +18,8 @@ export function FormField({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-2", className)}>
-      <Label htmlFor={htmlFor} className="text-xs">
+    <div className={cn("flex flex-col gap-2", className)}>
+      <Label htmlFor={htmlFor} className="leading-snug">
         {label}
       </Label>
       {children}

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormDialog } from "@/components/FormDialog";
+import { FormField } from "@/components/FormField";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import { SectionCard } from "@/components/SectionCard";
 import { useAuth } from "@/contexts/AuthContext";
@@ -172,7 +173,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-xs">Nombre completo</Label>
+              <Label>Nombre completo</Label>
               <Input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -181,18 +182,18 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-xs">Rol</Label>
+              <Label>Rol</Label>
               <Input
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
                 className="h-btn-md"
-                placeholder="Ej: Founder & CEO"
+                placeholder={role === "investor" ? "Ej: Partner, Analista" : role === "admin" ? "Ej: Operaciones" : "Ej: CEO, CFO, Head of Growth"}
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs">LinkedIn</Label>
+            <Label>LinkedIn</Label>
             <Input
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
@@ -206,7 +207,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           </Button>
 
           <div className="space-y-2 pt-1 border-t border-border">
-            <Label className="text-xs pt-4 block">Correo</Label>
+            <Label className="pt-4 block">Correo</Label>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex-1 min-w-field-lg h-btn-md px-3 flex items-center rounded-btn border border-border bg-surface-sidebar text-base text-text">
                 {email ?? "Sin dato"}
@@ -229,16 +230,20 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
       </SectionCard>
 
       <FormDialog
+        size="narrow"
         open={emailModalOpen}
         onOpenChange={setEmailModalOpen}
         title="Cambiar correo"
         description="Te vamos a enviar un enlace de confirmación al nuevo correo. Tu correo actual se mantiene hasta que confirmes desde ahí."
         onSubmit={submitEmailChange}
         submitLabel={sendingEmail ? "Enviando…" : "Enviar enlace"}
-        busy={sendingEmail || !EMAIL_REGEX.test(newEmail.trim())}
+        busy={sendingEmail}
+        error={emailError}
+        submitDisabled={!EMAIL_REGEX.test(newEmail.trim())}
       >
-        <Label className="text-xs">Nuevo correo</Label>
+        <FormField label="Nuevo correo" htmlFor="new-email" helpText="Escribe el correo completo, por ejemplo nombre@empresa.com">
         <Input
+          id="new-email"
           type="email"
           value={newEmail}
           onChange={(e) => {
@@ -248,7 +253,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           placeholder="nuevo@email.com"
           autoFocus
         />
-        {emailError && <p className="text-xs text-danger" aria-live="polite">{emailError}</p>}
+        </FormField>
       </FormDialog>
     </>
   );

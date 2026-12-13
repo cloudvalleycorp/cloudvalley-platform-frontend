@@ -20,8 +20,11 @@ import {
   TextField,
 } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { FormDialog } from "@/components/FormDialog";
+import { cn } from "@/lib/utils";
+import styles from "./FundMetricRequirements.module.css";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import {
   DropdownMenu,
@@ -140,7 +143,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
   const [metricSearch, setMetricSearch] = useState("");
   const [segmentSearch, setSegmentSearch] = useState("");
 
-  const { requirements, loading } = useMetricRequirements();
+  const { requirements, loading, isError: reqFailed, errorStatus: reqStatus, retry: retryReq } = useMetricRequirements();
   const { coverage } = useMetricRequirementCoverage();
   const { upsertRequirement, setMandatory, deleteRequirement, saving } = useMetricRequirementMutations();
   const { segments, loading: segmentsLoading } = useSegments();
@@ -272,6 +275,8 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               <div key={i} className="h-12 bg-surface-sidebar" />
             ))}
           </div>
+        ) : reqFailed ? (
+          <LoadError what="los requisitos" status={reqStatus} onRetry={retryReq} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." bordered={false} />
         ) : requirements.length === 0 ? (
           <EmptyState
             icon={SlidersHorizontal}
@@ -288,17 +293,16 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               const cov = coverageById.get(r.requirement_id);
               const target = cov?.target_count ?? companies.length;
               return (
-                <CardRow key={r.requirement_id} className="flex-col sm:flex-row sm:items-center gap-4 items-stretch">
+                <CardRow key={r.requirement_id} className="flex-col sm:flex-row gap-4 !items-stretch sm:!items-center">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-base font-medium truncate">{r.name}</span>
+                        <span className="text-base font-medium min-w-0 break-words">{r.name}</span>
                         {r.metric_class === "standard" && (
                           <Badge variant="neutral">
                             Estándar{r.standard_key ? ` · ${STANDARD_KEY_LABELS[r.standard_key] ?? r.standard_key}` : ""}
                           </Badge>
                         )}
-                        {r.mandatory && <Badge variant="context">Obligatorio</Badge>}
                       </div>
                       <p className="text-xs text-text-secondary mt-1">
                         {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
@@ -310,22 +314,30 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 shrink-0 sm:pl-4">
+                  <div className="flex items-start gap-4 shrink-0 sm:pl-4">
                     <Switch
                       label="Obligatorio"
+                      hint={r.mandatory ? "La startup tiene que cargarlo en cada período." : "La startup puede dejarlo vacío."}
+                      disabled={saving}
                       checked={r.mandatory}
                       onCheckedChange={(checked) => (checked ? openMandatoryDialog(r) : setUnmarking(r))}
                     />
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <IconButton variant="ghost" label={`Más acciones para ${r.name}`} icon={<MoreVertical aria-hidden="true" />} />
+                        <IconButton
+                          variant="ghost"
+                          // Centrado con el interruptor (no con su ayuda); con puntero grueso el campo suma área táctil arriba.
+                          className="shrink-0 -mt-2 [@media(pointer:coarse)]:mt-1"
+                          label={`Más acciones para ${r.name}`}
+                          icon={<MoreVertical aria-hidden="true" />}
+                        />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => openEdit(r)}>
-                          <Pencil size={14} strokeWidth={1.5} className="mr-2" /> Editar
+                          <Pencil className={cn(styles.menuIcon, "mr-2")} aria-hidden /> Editar
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setDeleting(r)} className="text-danger focus:text-danger">
-                          <Trash2 size={14} strokeWidth={1.5} className="mr-2" /> Eliminar
+                          <Trash2 className={cn(styles.menuIcon, "mr-2")} aria-hidden /> Eliminar
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -409,6 +421,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         onSubmit={saveSegment}
         submitLabel={editingSegment?.segment_id ? "Guardar segmento" : "Crear segmento"}
         busy={savingSegment}
+        size="xwide"
       >
         {editingSegment && (
           <>
@@ -424,7 +437,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               {companies.length === 0 ? (
                 <p className="text-base text-text-secondary">Todavía no tienes startups conectadas. Conéctalas desde Conexiones para agregarlas a un segmento.</p>
               ) : (
-                <div className="max-h-list overflow-y-auto border border-border rounded-btn p-3 space-y-3">
+                <div className={`${styles.optionColumns} border border-border rounded-btn p-3`}>
                   {companies.map((c) => (
                     <Checkbox
                       key={c.id}
@@ -467,6 +480,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         onSubmit={save}
         submitLabel={editing?.requirement_id ? "Guardar requisito" : "Crear requisito"}
         busy={saving}
+        size="xwide"
       >
         {editing && (
           <>
@@ -540,7 +554,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               </SelectField>
             )}
             <fieldset className="space-y-2">
-              <legend className="text-base font-medium text-text-secondary mb-2">Meta</legend>
+              <legend className="text-base font-medium text-text mb-2">Meta</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <SelectField
                   label="Comparación"
@@ -574,6 +588,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         onSubmit={confirmMandatory}
         submitLabel="Marcar como obligatorio"
         busy={saving}
+        size="xwide"
       >
         <TextField
           label="Vigente desde"
@@ -587,7 +602,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
           {companies.length === 0 ? (
             <p className="text-base text-text-secondary">Todavía no tienes startups conectadas. Conéctalas desde Conexiones para exigirles este requisito.</p>
           ) : (
-            <div className="max-h-list overflow-y-auto border border-border rounded-btn p-3 space-y-3">
+            <div className={`${styles.optionColumns} border border-border rounded-btn p-3`}>
               {companies.map((c) => (
                 <Checkbox
                   key={c.id}

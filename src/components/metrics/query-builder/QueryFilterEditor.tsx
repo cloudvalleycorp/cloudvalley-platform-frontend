@@ -70,7 +70,7 @@ export function QueryFilterEditor({ filters, onChange, rawFields }: Props) {
 
   return (
     <div className="space-y-2">
-      <Label className="text-xs">Filtros (opcional)</Label>
+      <Label>Filtros (opcional)</Label>
       {filters.map((f, i) => {
         const betweenValue = f.operator === "between" && Array.isArray(f.value) ? f.value : ["", ""];
         const scalarValue = f.operator !== "in" && f.operator !== "between" && !Array.isArray(f.value) ? (f.value ?? "") : "";

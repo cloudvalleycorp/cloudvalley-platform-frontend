@@ -114,7 +114,7 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
                     {(data.by_version ?? []).map((v) => (
                       <CardRow key={v.version} className="justify-between text-base">
                         <span>Versión {v.version}</span>
-                        <span className="text-xs text-text-secondary tabular-nums text-right">
+                        <span className="shrink-0 text-xs text-text-secondary tabular-nums text-right">
                           {v.opens} apertura{v.opens === 1 ? "" : "s"} · {formatSeconds(v.total_active_seconds)}
                         </span>
                       </CardRow>
@@ -127,9 +127,9 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
                 <Card titleAs="h3" title="Por fondo">
                   <CardRows>
                     {data.by_fund.map((f) => (
-                      <CardRow key={f.fund_id} className="justify-between text-base">
-                        <span className="min-w-0 truncate">{fundNameById[f.fund_id] ?? "Fondo desconectado"}</span>
-                        <span className="text-xs text-text-secondary tabular-nums text-right">
+                      <CardRow key={f.fund_id} className="flex-col !items-start gap-1 text-base">
+                        <span className="min-w-0 break-words">{fundNameById[f.fund_id] ?? "Fondo desconectado"}</span>
+                        <span className="text-xs text-text-secondary tabular-nums">
                           {f.opens} apertura{f.opens === 1 ? "" : "s"} · {formatSeconds(f.active_seconds)} · {f.max_scroll_pct}% visto
                         </span>
                       </CardRow>
@@ -142,9 +142,9 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
                 <Card titleAs="h3" title="Por persona">
                   <CardRows>
                     {data.by_person.map((p) => (
-                      <CardRow key={p.viewer_user_id} className="justify-between text-base">
-                        <span className="min-w-0 truncate">{p.viewer_name}</span>
-                        <span className="text-xs text-text-secondary tabular-nums text-right">
+                      <CardRow key={p.viewer_user_id} className="flex-col !items-start gap-1 text-base">
+                        <span className="min-w-0 break-words">{p.viewer_name}</span>
+                        <span className="text-xs text-text-secondary tabular-nums">
                           {p.opens} apertura{p.opens === 1 ? "" : "s"} · {formatSeconds(p.active_seconds)} · {p.max_scroll_pct}% visto
                         </span>
                       </CardRow>

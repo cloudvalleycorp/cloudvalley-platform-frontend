@@ -252,11 +252,13 @@ export default function Roadmap() {
         title="Agregar tarea propia"
         description="Es una tarea tuya: no la ve ningún fondo."
         onSaved={reload}
+        audience="startup"
       />
 
       {editingTask && (
         <AddRoadmapTaskDialog
           key={editingTask.startup_task_id}
+          audience="startup"
           open={!!editingTask}
           onOpenChange={(o) => !o && setEditingTask(null)}
           title="Editar tarea propia"

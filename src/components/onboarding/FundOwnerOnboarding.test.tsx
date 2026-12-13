@@ -194,6 +194,22 @@ describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
     expect(calls.filter((c) => c.url.includes("get-my-organization"))).toHaveLength(0);
   });
 
+  it("si los requisitos no cargan no sale del onboarding ni los da por inexistentes, y deja reintentar", async () => {
+    profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
+    requirements = [{ requirement_id: "r1" }];
+    let failing = true;
+    const base = (vi.mocked(globalThis.fetch).getMockImplementation() as (u: unknown, i?: RequestInit) => Promise<Response>);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) =>
+      String(u).includes("list-metric-requirements") && failing ? json({ error: "x" }, 503) : base(u, init));
+    renderAt("/onboarding");
+    expect(await screen.findByText(/No pudimos cargar los requisitos de tu fondo/, undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText("overview")).not.toBeInTheDocument();
+    expect(screen.queryByText("Paso 2 de 3")).not.toBeInTheDocument();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+  });
+
   it("un error al leer el perfil ofrece reintentar y no muestra un formulario vacío", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ error: "x" }, 503));
     renderAt("/onboarding?paso=1");

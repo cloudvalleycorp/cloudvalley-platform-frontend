@@ -37,3 +37,7 @@ export function titleForPath(pathname: string): string {
   const hit = TITLES.find(([re]) => re.test(pathname));
   return hit ? `${hit[1]} | CloudValley` : "No encontrada | CloudValley";
 }
+
+export function titleWithName(name: string): string {
+  return `${name} | CloudValley`;
+}

@@ -137,6 +137,7 @@ export function CreateOwnOrganization({ role, primary = false }: { role: "user" 
         {label}
       </Button>
       <FormDialog
+        size="narrow"
         open={open}
         onOpenChange={close}
         title={phase === "name" ? label : "Confirma antes de crear"}

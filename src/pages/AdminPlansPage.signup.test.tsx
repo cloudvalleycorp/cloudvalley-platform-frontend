@@ -79,6 +79,8 @@ describe("/admin/plans: contadores y alcance tras liberar Basic", () => {
     expect(screen.getByTestId("stat-turnstile")).toHaveTextContent("Sin verificar");
     await waitFor(() => expect(screen.getByTestId("stat-funds")).toHaveTextContent("1"));
     expect(screen.getByTestId("stat-seats")).toHaveTextContent("2");
+    expect(screen.getByText("Startups con Premium pagado por fondos")).toBeInTheDocument();
+    expect(screen.queryByText("Conexiones activas")).toBeNull();
     expect(container.textContent).not.toMatch(/trial|prueba de|solo lectura|enforce|sin fuente de plan|gratis|sin costo/i);
     expect(screen.queryByText(/Techo de usos/)).toBeNull();
   });
@@ -183,7 +185,7 @@ describe("/admin/plans: enlaces del admin", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Copiar enlace" }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith("https://platform.cloudvalley.vc/r#k=SECRETO"));
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[0] /* el del pie: la X de Radix también se llama Cerrar y va después */);
     await waitFor(() => expect(screen.queryByDisplayValue(/SECRETO/)).toBeNull());
   });
 
@@ -265,7 +267,7 @@ describe("/admin/plans: enlace público de registro", () => {
     expect(posts()).toHaveLength(1);
     expect(posts()[0].body).toEqual({ action: "create_signup_link", kind: "startup", ttl_days: 365, reason: "Motivo de prueba suficiente", rotate: true });
     expect(screen.getByText(/Actualiza el botón de la landing con el enlace nuevo/, { selector: "[role=status]" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[0] /* el del pie: la X de Radix también se llama Cerrar y va después */);
     await waitFor(() => expect(screen.queryByDisplayValue(/NUEVO/)).toBeNull());
   });
 

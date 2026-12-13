@@ -115,7 +115,9 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
       <div className="border border-border rounded-btn p-3 bg-surface-card" style={{ height: s.height }}>
         {validPoints >= 1 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={margin}>
+            {/* key por modo: al pasar de % cambio a valor, Recharts animaba desde los puntos del modo anterior
+                (con null en el primero) y dejaba la línea recortada. Se remonta para dibujar la serie nueva completa. */}
+            <LineChart key={mode} data={chartData} margin={margin}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray={gridDash} vertical={false} />
               <XAxis
                 dataKey="label"
@@ -136,7 +138,7 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
               {mode === "change" && <ReferenceLine y={0} stroke="var(--chart-reference)" strokeDasharray={gridDash} />}
               <RTooltip
                 wrapperClassName="shadow-float"
-                cursor={{ stroke: "var(--chart-axis)" }}
+                cursor={{ stroke: "var(--chart-cursor)" }}
                 contentStyle={{
                   background: "var(--chart-tooltip-bg)",
                   border: "var(--border-width) solid var(--chart-tooltip-border)",

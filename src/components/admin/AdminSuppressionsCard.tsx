@@ -72,8 +72,8 @@ export function AdminSuppressionsCard() {
   return (
     <SectionCard
       padding="sm"
-      title="No volver a escribir"
-      description="Correos que no reciben invitaciones. Los correos de acceso siguen saliendo. No se muestran las direcciones: consulta una por su correo."
+      title="No enviar invitaciones"
+      description="Correos que no reciben invitaciones ni enlaces de plan. Los correos de acceso siguen saliendo. No se muestran las direcciones: consulta una por su correo."
       action={
         supported && (
           <Button size="sm" variant="secondary" onClick={() => { setEmail(""); setAdding(true); }}>
@@ -85,7 +85,7 @@ export function AdminSuppressionsCard() {
       {q.isLoading ? (
         <LoadingCard lines={2} />
       ) : q.isError && !supported ? (
-        <LoadError what="la lista de no volver a escribir" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
+        <LoadError what="la lista de no enviar invitaciones" status={errorStatus(q.error)} onRetry={() => void q.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : !supported ? (
         <EmptyState icon={MailX} title="El servidor todavía no ofrece esta lista." description="Aquí verás los correos que no reciben invitaciones. Aparecerán cuando el servidor tenga esta función." bordered={false} className="p-6" />
       ) : (
@@ -141,8 +141,9 @@ export function AdminSuppressionsCard() {
 
       {adding && (
         <ReasonDialog
+          size="narrow"
           idPrefix="suppression-add"
-          title="Agregar a no volver a escribir"
+          title="Agregar a la lista"
           description={`Ese correo deja de recibir invitaciones. ${REASON_WITHOUT_EMAIL}`}
           submitLabel="Agregar"
           onClose={() => setAdding(false)}
@@ -166,6 +167,7 @@ export function AdminSuppressionsCard() {
 
       {removing && (
         <ReasonDialog
+          size="narrow"
           idPrefix="suppression-remove"
           title="Quitar de la lista"
           description={`Ese correo podrá volver a recibir invitaciones. ${REASON_WITHOUT_EMAIL}`}
