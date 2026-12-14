@@ -198,8 +198,8 @@ export default function DataRoom() {
       <AccessManagementTab companyId={company_id} documentIdsUnderFolder={documentIdsUnderFolder} onExplore={() => setTab("explore")} />
     ) : (
       <>
-        {/* Breadcrumbs: con el Data Room vacío repetirían el título de la página. */}
-        {!roomIsEmpty && (
+        {/* Breadcrumbs: en la raíz (o con el Data Room vacío) repetirían el título de la página y no llevan a ningún lado. */}
+        {!roomIsEmpty && current !== null && (
         <nav aria-label="Ruta de carpetas" className={styles.crumbs}>
           {current === null ? (
             // Ya estás en la raíz: no es un botón, no haría nada.

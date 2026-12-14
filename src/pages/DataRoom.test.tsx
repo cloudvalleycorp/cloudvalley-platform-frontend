@@ -149,9 +149,10 @@ describe("DataRoom: sin Compartir link y la miga", () => {
     expect(screen.queryByText(/compartir el link/)).not.toBeInTheDocument();
   });
 
-  it("en la raíz, la miga 'Data Room' no es un botón", () => {
-    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+  it("en la raíz no hay miga: 'Data Room' suelto repetía el título y no llevaba a ningún lado", () => {
+    state.docs = { documents: [{ id: "d1", name: "Deck", folder_id: null, uploaded: true }], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
     renderPage();
+    expect(screen.queryByRole("navigation", { name: "Ruta de carpetas" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Data Room" })).not.toBeInTheDocument();
   });
 });
