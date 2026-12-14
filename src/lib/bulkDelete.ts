@@ -14,3 +14,13 @@ export async function runBulkRequests(
   });
   return { ok, failed, sessionExpired };
 }
+
+const MAX_LISTED = 10;
+
+/** "Se van a eliminar: A, B, C y 4 más." para la confirmación de un borrado en bloque: nombra lo afectado. */
+export function affectedSummary(names: string[]): string {
+  const shown = names.slice(0, MAX_LISTED);
+  const rest = names.length - shown.length;
+  const list = rest > 0 ? `${shown.join(", ")} y ${rest} más` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} y ${shown[shown.length - 1]}` : shown.join("");
+  return `Se van a eliminar: ${list}.`;
+}

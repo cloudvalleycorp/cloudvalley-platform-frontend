@@ -4,6 +4,7 @@ import { Tags } from "lucide-react";
 import { Badge, Button, SelectField } from "@/components/ds";
 import { CHANGED_BY_STARTUP_LABEL, activeCohorts, setConnectionCohort, type FundCohort } from "@/lib/fundCohorts";
 import type { Connection } from "@/lib/connections";
+import styles from "./ConnectionCohort.module.css";
 
 // Batch de una conexión activa. La línea se muestra siempre, con o sin batch asignado.
 // - Lado fondo: el dueño lo asigna en la tarjeta; el miembro lo lee. Si el servidor informa que la última edición la hizo la startup, se avisa.
@@ -19,6 +20,7 @@ export function ConnectionCohort({
   fundCohorts,
   onChanged,
   onManage,
+  inTable = false,
 }: {
   connection: Connection;
   isFundSide: boolean;
@@ -28,6 +30,8 @@ export function ConnectionCohort({
   onChanged: () => void;
   /** Abre la lista de batches del fondo (crear y gestionar). */
   onManage: () => void;
+  /** En la tabla del fondo la columna ya dice "Batch" y la cabecera trae "Administrar batches": el rótulo queda solo para el lector de pantalla y no se repite el botón por fila. */
+  inTable?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
@@ -57,14 +61,19 @@ export function ConnectionCohort({
   };
 
   const changedByStartup = isFundSide && !!connection.fund_cohort?.changed_by;
-  const editable = isFundSide && isOwner;
+  // Sin batches creados un select de una sola opción no sirve: se lee "Sin asignar" y la lista se abre desde "Administrar batches" (o, fuera de la tabla, desde el botón).
+  const noCohortsYet = !!fundCohorts && options.length === 0 && !current;
+  const editable = isFundSide && isOwner && !noCohortsYet;
+  const canManageHere = isFundSide && isOwner && noCohortsYet && !inTable;
 
   return (
-    <div className="text-xs text-text-secondary mt-2 flex flex-wrap items-end gap-3" data-testid={`cohort-${connection.counterpart_id}`}>
+    <div className={`text-xs text-text-secondary flex flex-wrap gap-3 ${inTable ? "items-center" : "mt-2 items-end"}`} data-testid={`cohort-${connection.counterpart_id}`}>
       {editable ? (
         <>
           <SelectField
             label="Batch"
+            // En la tabla la columna ya dice "Batch": la etiqueta sale del flujo (solo lector de pantalla) para que no sume el hueco entre etiqueta y campo y el select quede alineado con el resto de la fila.
+            className={inTable ? "w-field-md [&>label]:sr-only" : undefined}
             id={`cohort-${connection.connection_id}`}
             value={current?.id ?? ""}
             disabled={busy}
@@ -78,19 +87,20 @@ export function ConnectionCohort({
               </option>
             ))}
           </SelectField>
-          {fundCohorts && options.length === 0 && (
-            <Button size="sm" variant="ghost" icon={<Tags aria-hidden="true" />} onClick={onManage}>
-              Gestionar batches
-            </Button>
-          )}
         </>
       ) : (
-        <span className="flex items-start gap-1">
-          <Tags size={12} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+        <span className="flex items-center gap-1">
+          {!inTable && <Tags className={`shrink-0 ${styles.icon}`} aria-hidden="true" />}
           <span>
-            Batch: <span className="text-text">{current?.name ?? UNASSIGNED}</span>
+            {!inTable && "Batch: "}
+            <span className="text-text">{current?.name ?? UNASSIGNED}</span>
           </span>
         </span>
+      )}
+      {canManageHere && (
+        <Button size="sm" variant="ghost" icon={<Tags aria-hidden="true" />} onClick={onManage}>
+          Gestionar batches
+        </Button>
       )}
       {changedByStartup && <Badge>{CHANGED_BY_STARTUP_LABEL}</Badge>}
     </div>

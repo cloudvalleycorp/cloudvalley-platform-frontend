@@ -239,7 +239,7 @@ describe("FundSeatsSection: miembro", () => {
     list = () => json(body([startup(), startup({ company_id: "c2", company_name: "Beta", seat: seat({ can_release: true }) })]));
     renderIt(false);
     expect(await screen.findByText("1 de 3 seats usados. Quedan 2.")).toBeInTheDocument();
-    expect(screen.getByText("Solo el dueño del fondo asigna y libera seats.")).toBeInTheDocument();
+    expect(screen.queryByText(/Solo el dueño del fondo/)).not.toBeInTheDocument(); // la nota única del miembro vive en Conexiones
     const rows = within(screen.getByRole("list", { name: "Seats por startup conectada" }));
     expect(rows.queryByRole("button")).toBeNull();
     expect(posts()).toHaveLength(0);
@@ -259,9 +259,11 @@ describe("FundSeatsSection: plan del fondo vencido y sesión vencida", () => {
   it("con el plan vencido avisa, explica y deshabilita Asignar (el servidor ya bloquea)", async () => {
     plan = expiredPlan;
     renderIt(true);
-    expect(await screen.findByTestId("seats-plan-expired")).toHaveTextContent("El plan de tu fondo venció el 31 de octubre de 2026.");
+    expect(await screen.findByTestId("seats-plan-expired")).toHaveTextContent("Mientras el plan siga vencido");
+    expect(screen.getByTestId("seats-plan-expired")).not.toHaveTextContent(/venció|team@cloudvalley\.vc/); // causa, fecha y contacto: solo en el aviso de Conexiones
     expect(screen.getByTestId("seats-plan-expired")).toHaveTextContent("no dan Premium");
     expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeDisabled();
+    expect(screen.getAllByText(/Mientras el plan siga vencido/)).toHaveLength(1); // solo el aviso, no cada fila
   });
 
   it("con el plan vigente no hay aviso", async () => {

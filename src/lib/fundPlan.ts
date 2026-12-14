@@ -1,4 +1,16 @@
-import { FUND_CAP_CAUSE, FUND_PLAN_EXPIRED_CAUSE, FUND_PLAN_MISSING_CAUSE } from "@/lib/connections";
+import {
+  FUND_CAP_BASE,
+  FUND_CAP_CAUSE,
+  FUND_CAP_OWNER,
+  FUND_MEMBER_ASK,
+  FUND_PLAN_EXPIRED_BASE,
+  FUND_PLAN_EXPIRED_CAUSE,
+  FUND_PLAN_MISSING_BASE,
+  FUND_PLAN_MISSING_CAUSE,
+  CONTACT_EMAIL,
+  FUND_PLAN_EXPIRED_OWNER,
+  FUND_PLAN_MISSING_OWNER,
+} from "@/lib/connections";
 import { formatPlanDate, useMyPlanQuery, type MyFundPlan } from "@/lib/plans";
 
 // Vista del plan del fondo (investor). Trato de tú (D104).
@@ -67,10 +79,27 @@ export function describeFundPlan(fp: MyFundPlan): FundPlanView {
  * Para los botones de aprobar e invitar: ¿hay cupo? Mientras carga, o si falla la lectura, no se bloquea nada (decide el servidor,
  * que igual responde 409 `connection_limit_reached`). El bloqueo del cliente es solo una ayuda para explicar la causa.
  */
-export function useFundConnectGate(enabled: boolean): { cause: string | null; loading: boolean } {
+export function useFundConnectGate(enabled: boolean): { cause: string | null; loading: boolean; until: string | null } {
   const q = useMyPlanQuery(enabled);
   const fp = q.data?.fund_plan;
-  return { cause: fp ? describeFundPlan(fp).cause : null, loading: enabled && q.isLoading };
+  return { cause: fp ? describeFundPlan(fp).cause : null, loading: enabled && q.isLoading, until: fp ? formatPlanDate(fp.plan_valid_until) || null : null };
+}
+
+/**
+ * Aviso único de la causa por la que el fondo no conecta (el texto de `describeFundPlan().cause`), según quién lo lee:
+ * el dueño recibe el contacto para actuar; el miembro, la pista de pedírselo al dueño. El vencimiento lleva su fecha y solo
+ * dice que las startups conectadas siguen conectadas si de verdad hay alguna.
+ */
+export function fundCauseNotice(cause: string, o: { isOwner: boolean; hasConnections: boolean; until: string | null }): string {
+  const tail = (owner: string) => (o.isOwner ? owner : FUND_MEMBER_ASK);
+  if (cause === FUND_PLAN_EXPIRED_CAUSE) {
+    const base = o.until ? FUND_PLAN_EXPIRED_BASE.replace("venció.", `venció el ${o.until}.`) : FUND_PLAN_EXPIRED_BASE;
+    const keep = o.hasConnections ? " Las startups que ya tienes siguen conectadas y sigues viendo lo que te comparten." : "";
+    return `${base}${keep} ${tail(FUND_PLAN_EXPIRED_OWNER)}`;
+  }
+  if (cause === FUND_PLAN_MISSING_CAUSE) return `${FUND_PLAN_MISSING_BASE} ${tail(FUND_PLAN_MISSING_OWNER)}`;
+  if (cause === FUND_CAP_CAUSE) return `${FUND_CAP_BASE} ${tail(FUND_CAP_OWNER)}`;
+  return cause;
 }
 
 export type FundInviteCause = "plan_missing" | "plan_expired" | "switch_off";
@@ -78,8 +107,8 @@ export type FundInviteCause = "plan_missing" | "plan_expired" | "switch_off";
 /** Texto visible de cada causa que impide invitar startups nuevas. */
 export const FUND_INVITE_CAUSE_TEXT: Record<FundInviteCause, string> = {
   plan_missing: FUND_PLAN_MISSING_CAUSE,
-  plan_expired: "El plan de tu fondo venció, así que no puedes enviar invitaciones nuevas. Para renovarlo, escríbenos.",
-  switch_off: "Esta función aún no está activa para tu fondo. Escribe a team@cloudvalley.vc.",
+  plan_expired: `El plan de tu fondo venció, así que no puedes enviar invitaciones nuevas. Para renovarlo, escribe a ${CONTACT_EMAIL}.`,
+  switch_off: `Esta función aún no está activa para tu fondo. Escribe a ${CONTACT_EMAIL}.`,
 };
 
 /**

@@ -8,6 +8,7 @@ import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
 import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
+import { applicableValue, notApplicable } from "@/lib/metricApplicability";
 
 type Props = {
   metrics: MetricDef[];
@@ -128,10 +129,10 @@ export function CalculatedMetricsGrid({
             };
           }
           const current = byPeriod[currentPeriodStr] ?? null;
-          const prev = byPeriod[prevPeriodStr] ?? null;
+          const prev = applicableValue(m, byPeriod[prevPeriodStr]);
           const change = current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
           // null = sin dato ese mes: el gráfico corta la línea, no dibuja un cero.
-          const sparkData = historyPeriodStrs.map((p) => ({ v: byPeriod[p] ?? null }));
+          const sparkData = historyPeriodStrs.map((p) => ({ v: applicableValue(m, byPeriod[p]) }));
           return {
             metric: m,
             detailed: { value: current, error: null, missing: current == null ? [QUERY_NO_DATA] : [], reason: undefined },
@@ -150,11 +151,11 @@ export function CalculatedMetricsGrid({
         const expr = m.formula_expression;
         const evalResult = evalFormulaDetailed(expr, currentInputs, formulaHistory, calcDefs, rawFieldValues);
         const detailed = { ...evalResult, reason: undefined as string | undefined };
-        const prev = evalFormula(expr, prevInputs, [], calcDefs, prevRawFieldValues);
+        const prev = applicableValue(m, evalFormula(expr, prevInputs, [], calcDefs, prevRawFieldValues));
         const current = detailed.value;
         const change =
           current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
-        const sparkData = historyInputs.map((inp) => ({ v: evalFormula(expr, inp, [], calcDefs) ?? null }));
+        const sparkData = historyInputs.map((inp) => ({ v: applicableValue(m, evalFormula(expr, inp, [], calcDefs)) }));
         return { metric: m, detailed, change, sparkData };
       }),
     [
@@ -195,7 +196,9 @@ export function CalculatedMetricsGrid({
     <div>
       <h2 className="text-base font-medium mb-3">Métricas calculadas</h2>
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {resolved.map(({ metric: m, detailed, change, sparkData }) => (
+        {resolved.map(({ metric: m, detailed, change, sparkData }) => {
+          const isNotApplicable = notApplicable(m, detailed.value);
+          return (
           <MetricValueCard
             key={m.id}
             name={m.name}
@@ -208,16 +211,18 @@ export function CalculatedMetricsGrid({
               )
             }
             onInfo={() => onInfo(m)}
-            current={detailed.value}
-            missing={detailed.missing}
+            current={isNotApplicable ? null : detailed.value}
+            notApplicable={isNotApplicable}
+            missing={isNotApplicable ? [] : detailed.missing}
             missingMessage={missingMessageFor(m, detailed)}
             error={detailed.error}
-            change={change}
+            change={isNotApplicable ? null : change}
             sparkData={sparkData}
             // Solo las calculadas por el servidor: si dice que este mes no tiene dato de origen, el valor es repetido.
-            carried={!!m.query && !m.formula_expression && detailed.value != null && hasSourceData?.[m.id]?.[currentPeriodStr] === false}
+            carried={!isNotApplicable && !!m.query && !m.formula_expression && detailed.value != null && hasSourceData?.[m.id]?.[currentPeriodStr] === false}
           />
-        ))}
+          );
+        })}
       </div>
     </div>
   );

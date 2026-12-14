@@ -84,17 +84,13 @@ describe("AdminFinancialData: plan y datos", () => {
     expect(alerts.some((a) => a.textContent?.includes("No pudimos cargar el plan efectivo de cada startup"))).toBe(true);
     expect(screen.queryByText("Premium, vigente")).not.toBeInTheDocument();
     expect(screen.queryByText("Sin datos del plan")).not.toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sin dato").length).toBeGreaterThan(0);
   });
 
-  it("'Gestionar plan' abre los planes de esa startup con sus acciones", async () => {
+  it("ADM-24: 'Gestionar plan' es un enlace a la ficha de la startup, sin diálogo aquí", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Gestionar el plan de Acme" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByRole("table", { name: "Planes de Acme" })).toBeInTheDocument();
-    expect(within(dialog).getByText("Piloto acordado")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Suspender el plan Premium de Acme/ })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Agregar plan/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Gestionar el plan de Acme" })).toHaveAttribute("href", "/admin/startup/c1?bloque=plan");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("el interruptor de la carga manual manda solo set.manual_form", async () => {

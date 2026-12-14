@@ -49,8 +49,9 @@ import type { ReportPdfSection } from "@/lib/reportPdf";
 import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
 import { buildLivePdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
-import { formatPercentOneDecimal } from "@/lib/formatAmount";
+import { formatChangePercent, roundsToNoChange } from "@/lib/variation";
 import { formatCardValue } from "@/lib/reportCardValue";
+import { NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL } from "@/lib/metricApplicability";
 import {
   GET_FINANCIAL_REPORT_URL,
   UPDATE_FINANCIAL_REPORT_URL,
@@ -68,6 +69,8 @@ import {
 import { ShareModeField } from "@/components/reporting/ShareModeField";
 import { toast } from "sonner";
 import { AlertTriangle, MoreHorizontal, Plus, Eye, Pencil, Share2, FileText, Sparkles, Download, BarChart3, Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import iconStyles from "@/styles/icon.module.css";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -127,7 +130,7 @@ function MetricCardMenu({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-danger focus:text-danger" onSelect={onRemove}>
-            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Quitar
+            <Trash2 className={iconStyles.icon} aria-hidden="true" /> Quitar
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -1047,7 +1050,7 @@ export default function ReportEditor() {
             {savedPeriod === null && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-warning-subtle px-4 py-3 text-base">
                 <span className="flex items-center gap-2 text-text">
-                  <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                  <AlertTriangle className={cn(iconStyles.icon, "text-warning")} aria-hidden="true" />
                   Este reporte no tiene período definido. Elige el mes que quieres mostrar y fíjalo.
                 </span>
                 {/* Sin período no se puede publicar: aquí esta es la única primary de la pantalla. */}
@@ -1059,7 +1062,7 @@ export default function ReportEditor() {
             {periodDiffersFromSaved && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-strong bg-warning-subtle px-4 py-3 text-base">
                 <span className="flex items-center gap-2 text-text">
-                  <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                  <AlertTriangle className={cn(iconStyles.icon, "text-warning")} aria-hidden="true" />
                   <span>
                     Estás viendo {MONTH_LABELS[period.month - 1]} {period.year}. El reporte está fijado a{" "}
                     {formatSavedPeriod(savedPeriod)}.
@@ -1112,7 +1115,7 @@ export default function ReportEditor() {
                     />
                     {!valuesFailed && (
                       <UnitGroupCharts
-                        series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                        series={(buildPdfSections()[i]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current, notApplicable: b.notApplicable, notApplicableAt: b.notApplicableAt }))}
                         months={chartMonthsFor(period)}
                         emptyHint={canLoadValues ? undefined : whoLoads}
                         emptyAction={canLoadValues ? { label: "Cargar métricas", onClick: () => navigate(loadValueUrl()) } : undefined}
@@ -1227,7 +1230,7 @@ export default function ReportEditor() {
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem className="gap-2 text-danger focus:text-danger" onSelect={() => setConfirmRemoveSection(si)}>
-                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" /> Eliminar sección
+                                <Trash2 className={iconStyles.icon} aria-hidden="true" /> Eliminar sección
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1256,6 +1259,17 @@ export default function ReportEditor() {
                               onRemove={() => removeBlock(si, bi)}
                             />
                           );
+                          if (view?.notApplicable) {
+                            return (
+                              <div key={bi} className="relative min-w-0">
+                                <Card className="h-full" titleAs="h3" title={<span className="block truncate pr-8">{label}</span>}>
+                                  <span className="text-md font-medium text-text-secondary">{NOT_APPLICABLE_LABEL}</span>
+                                  <span className="text-base text-text-secondary">{NOT_APPLICABLE_HELP}</span>
+                                </Card>
+                                {controls}
+                              </div>
+                            );
+                          }
                           return hasValue ? (
                             <div key={bi} className="relative min-w-0">
                               <Card className="h-full" titleAs="h3" title={<span className="block truncate pr-8">{label}</span>}>
@@ -1271,9 +1285,9 @@ export default function ReportEditor() {
                                     </span>
                                     {view.change != null && (
                                       <span className="text-base text-text-secondary">
-                                        {view.change === 0
+                                        {roundsToNoChange(view.change)
                                           ? `Sin variación frente a ${prevMonthName}`
-                                          : `${view.change > 0 ? "Sube" : "Baja"} ${formatPercentOneDecimal(Math.abs(view.change), companySettings?.number_format ?? null)} frente a ${prevMonthName}`}
+                                          : `${view.change > 0 ? "Sube" : "Baja"} ${formatChangePercent(view.change, companySettings?.number_format ?? null)}% frente a ${prevMonthName}`}
                                       </span>
                                     )}
                                   </>
@@ -1330,7 +1344,7 @@ export default function ReportEditor() {
                       )}
                       {!valuesFailed && (
                         <UnitGroupCharts
-                          series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current }))}
+                          series={(buildPdfSections()[si]?.blocks ?? []).map((b) => ({ name: b.name, unit: b.unit, spark: b.spark, current: b.current, notApplicable: b.notApplicable, notApplicableAt: b.notApplicableAt }))}
                           months={chartMonthsFor(period)}
                           emptyHint={canLoadValues ? "Cárgalos desde las tarjetas de arriba." : whoLoads}
                           numberFormat={companySettings?.number_format ?? null}
@@ -1365,7 +1379,7 @@ export default function ReportEditor() {
             <Card
               title={
                 <span className="flex items-center gap-2">
-                  <Share2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <Share2 className={iconStyles.icon} aria-hidden="true" />
                   Enviar al fondo
                 </span>
               }
@@ -1439,7 +1453,7 @@ export default function ReportEditor() {
                                 {sh.mode === "fixed" && sh.snapshot_missing && (
                                   <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-btn border border-border-strong bg-warning-subtle px-3 py-2">
                                     <span className="flex items-center gap-2 text-text">
-                                      <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" style={{ color: "var(--warning)" }} />
+                                      <AlertTriangle className={cn(iconStyles.icon, "text-warning")} aria-hidden="true" />
                                       Falta enviar una versión nueva para que el fondo lo vea
                                     </span>
                                     <Button size="sm" disabled={busy || publishing} onClick={() => publishForShare(c.connection_id)}>

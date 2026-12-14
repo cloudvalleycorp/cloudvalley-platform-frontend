@@ -1,5 +1,7 @@
 import { humanFormula } from "@/lib/metricInputs";
 import { sourceLabel, type MetricDef } from "@/lib/metrics";
+import { extractRawFieldQueries } from "@/lib/formulaEngine";
+import type { QuerySpec } from "@/lib/querySpec";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 import { NO_USAGE, usageOf } from "@/lib/metricUsage";
 
@@ -10,21 +12,46 @@ type Props = {
   fundRequired?: FundRequiredMetricRow[];
 };
 
-// Lectura primero: cómo se calcula y dónde se usa, con nombres legibles. La edición viene después.
+const usesMetrics = (q: QuerySpec): boolean =>
+  q.type === "metric_ref" || (q.type === "arithmetic" && (usesMetrics(q.left) || usesMetrics(q.right)));
+
+// ¿La calculada lee solo campos de una planilla, sin apoyarse en otras métricas?
+function fromSheetOnly(metric: MetricDef): boolean {
+  if (metric.query) return !usesMetrics(metric.query);
+  const expr = metric.formula_expression ?? "";
+  if (extractRawFieldQueries(expr).length === 0) return false;
+  // Sacando las funciones FIELD* y su columna no queda ningún identificador.
+  return !/[a-z_]/i.test(expr.replace(/FIELD[A-Z]*\s*\([^)]*\)/gi, ""));
+}
+
+// De dónde sale el número. Una fuente que la interfaz no conoce no se presenta como carga manual.
+function originText(metric: MetricDef): string {
+  if (metric.metric_type !== "input") return fromSheetOnly(metric) ? "Se calcula con datos de una planilla." : "Se calcula con otras métricas.";
+  const label = sourceLabel(metric.source);
+  if (!label) return "Se carga a mano cada mes.";
+  if (metric.source === "sheet") return `Viene de la planilla ${label}.`;
+  return label === metric.source ? "Llega desde una fuente conectada." : `Viene de ${label}.`;
+}
+
+// Lectura primero: de dónde viene, cómo se calcula y dónde se usa, con nombres legibles. La edición viene después.
 export function MetricReadSummary({ metric, allMetrics, fundRequired }: Props) {
-  const synced = sourceLabel(metric.source);
   const formula = humanFormula(metric, allMetrics ?? []);
   const usage = allMetrics && fundRequired ? usageOf(metric, allMetrics, fundRequired) : null;
 
+  // Un dato de entrada no tiene fórmula: el apartado no aparece.
   let how: string | null = null;
-  if (metric.metric_type === "input") how = synced ? `Viene de la planilla ${synced}.` : "Se carga a mano cada mes.";
-  else if (formula) how = formula;
-  else if (metric.formula) how = metric.formula.replace(/_/g, " ");
+  if (metric.metric_type !== "input") how = formula || (metric.formula ? metric.formula.replace(/_/g, " ") : null);
 
   const hasUsage = !!usage && (usage.calculatedBy.length > 0 || usage.requirements.length > 0);
 
   return (
     <div className="space-y-4">
+      <section aria-labelledby={`origen-${metric.id}`}>
+        <h4 id={`origen-${metric.id}`} className="text-xs text-text-secondary mb-2">
+          De dónde viene
+        </h4>
+        <p className="text-base">{originText(metric)}</p>
+      </section>
       {how && (
         <section aria-labelledby={`como-${metric.id}`}>
           <h4 id={`como-${metric.id}`} className="text-xs text-text-secondary mb-2">

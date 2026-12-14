@@ -1,7 +1,10 @@
 import { memo, type ReactNode } from "react";
 import { Info, ArrowUp, ArrowDown } from "lucide-react";
+import iconStyles from "@/styles/icon.module.css";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
-import { formatMetricUnit, formatPercentOneDecimal } from "@/lib/formatAmount";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
+import { NOT_APPLICABLE_LABEL, NOT_APPLICABLE_SHORT } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { Skeleton } from "@/components/ds";
 import { variationDelta } from "@/lib/variation";
@@ -32,6 +35,10 @@ type Props = {
   carried?: boolean;
   // true = el valor de dinero se cargó sin moneda: se dice "(sin moneda)" en vez de afirmar "$".
   withoutCurrency?: boolean;
+  // true = el número del período no significa nada (ver metricApplicability): se dice "No aplica" y por qué.
+  notApplicable?: boolean;
+  // Cifra abreviada ("$1,7M"): solo en el resumen de Métricas. Reporte y Explorador muestran el valor completo.
+  compact?: boolean;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -50,6 +57,8 @@ export const MetricValueCard = memo(function MetricValueCard({
   numberFormatLoading = false,
   carried = false,
   withoutCurrency = false,
+  notApplicable = false,
+  compact = false,
 }: Props) {
   const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
   return (
@@ -72,7 +81,7 @@ export const MetricValueCard = memo(function MetricValueCard({
           className="hit-target shrink-0 p-2 -ml-2 -my-2 text-text-secondary hover:text-text"
           aria-label={`Info sobre ${name}`}
         >
-          <Info size={14} strokeWidth={1.5} aria-hidden="true" />
+          <Info className={iconStyles.icon} aria-hidden="true" />
         </button>
       </div>
 
@@ -98,9 +107,18 @@ export const MetricValueCard = memo(function MetricValueCard({
           </>
         ) : (
           <>
-            <div className={carried && current != null ? "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text-secondary" : "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums text-text"}>
-              {current == null ? <span className="font-sans text-md font-medium text-text-secondary">Sin dato</span> : formatMetricUnit(current, unit, numberFormat, true, withoutCurrency)}
+            <div className={carried && current != null ? "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums break-words text-text-secondary" : "font-display text-display-md font-normal leading-tight tracking-heading tabular-nums break-words text-text"}>
+              {notApplicable ? (
+                <span className="font-sans text-md font-medium text-text-secondary">{NOT_APPLICABLE_LABEL}</span>
+              ) : current == null ? (
+                <span className="font-sans text-md font-medium text-text-secondary">Sin dato</span>
+              ) : compact ? (
+                formatMetricUnit(current, unit, numberFormat, true, withoutCurrency)
+              ) : (
+                formatCardValue(current, unit, numberFormat, withoutCurrency)
+              )}
             </div>
+            {notApplicable && <p className="text-xs text-text-secondary mt-1">{NOT_APPLICABLE_SHORT}</p>}
             {carried && current != null && <p className="text-xs text-text-secondary mt-1">{CARRIED_LEGEND}</p>}
             {change != null && changeAbs === 0 && (
               <div className="text-xs text-text-secondary mt-1">{variationDelta(0, "vs. mes anterior").text}</div>
@@ -108,11 +126,11 @@ export const MetricValueCard = memo(function MetricValueCard({
             {change != null && changeAbs !== 0 && (
               <div className="text-xs text-text-secondary mt-1 flex items-center gap-1">
                 {change >= 0 ? (
-                  <ArrowUp size={12} strokeWidth={1.5} aria-hidden="true" />
+                  <ArrowUp className={iconStyles.icon} aria-hidden="true" />
                 ) : (
-                  <ArrowDown size={12} strokeWidth={1.5} aria-hidden="true" />
+                  <ArrowDown className={iconStyles.icon} aria-hidden="true" />
                 )}
-                {formatPercentOneDecimal(changeAbs as number, numberFormat)} vs mes anterior
+                {variationDelta(change, "vs. mes anterior", numberFormat).text}
               </div>
             )}
           </>

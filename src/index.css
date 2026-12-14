@@ -48,6 +48,9 @@ html body[data-scroll-locked] {
    ambos deben poder correr el mismo shell sin acoplarse entre sí. */
 .app-shell {
   transition: margin-right 0.2s ease;
+  /* El shell es un ítem flex con w-full: sin esto su mínimo es el min-content de la página (una tabla ancha) y no se achica
+     cuando el Asistente le corre el margen, así que el contenido quedaba debajo del panel. */
+  min-width: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .app-shell {

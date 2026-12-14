@@ -1,0 +1,7 @@
+/* Ícono en texto (cloudvalley-brand): tamaño y trazo por token. El CSS gana a los atributos que pone lucide. */
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

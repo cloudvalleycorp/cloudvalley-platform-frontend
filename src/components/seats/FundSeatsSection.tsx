@@ -30,9 +30,8 @@ import { BrandName } from "@/components/brand/BrandName";
 // El dueño asigna y libera con motivo; el miembro solo lee. Los botones deshabilitados explican la causa, pero quien autoriza es el servidor.
 
 const VIA_LABEL: Record<string, string> = { fund_link: "Creada por enlace", fund_invitation: "Creada por invitación" };
-// El servidor ya bloquea asignar con el plan vencido; esto solo explica por qué el botón está deshabilitado.
-const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, los seats no dan Premium y no puedes asignar nuevos. Escribe a team@cloudvalley.vc para renovarlo.";
-const MEMBER_NOTE = "Solo el dueño del fondo asigna y libera seats.";
+// El servidor ya bloquea asignar con el plan vencido; esto solo explica la consecuencia en seats. La causa, la fecha y el contacto están en el aviso de Conexiones.
+const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, los seats no dan Premium y no puedes asignar nuevos.";
 const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
 
 type Target = { startup: SeatStartup; kind: "assign" | "release" };
@@ -56,7 +55,6 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
   const planQuery = useMyPlanQuery(true);
   const fundPlan = planQuery.data?.fund_plan;
   const planExpired = fundPlan?.state === "expired";
-  const planEnded = formatPlanDate(fundPlan?.plan_valid_until);
   // Sesión vencida: a /login conservando el destino (`?next=`), como el resto de las pantallas.
   useUnauthorizedRedirect(query.error instanceof HttpError ? query.error.status : planQuery.error instanceof HttpError ? planQuery.error.status : null);
 
@@ -114,11 +112,9 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
         </p>
       </div>
 
-      {!isOwner && <p className="text-base text-text-secondary">{MEMBER_NOTE}</p>}
-
       {planExpired && (
-        <p role="status" className={NOTICE} data-testid="seats-plan-expired">
-          {planEnded ? `El plan de tu fondo venció el ${planEnded}.` : "El plan de tu fondo venció."} {FUND_PLAN_EXPIRED_SEATS_TEXT}
+        <p id="seats-plan-expired-notice" role="status" className={NOTICE} data-testid="seats-plan-expired">
+          {FUND_PLAN_EXPIRED_SEATS_TEXT}
         </p>
       )}
 
@@ -156,7 +152,8 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                 const until = formatPlanDate(seat?.min_until);
                 const since = formatPlanDate(seat?.assigned_at);
                 const releaseWhy = seat && !seat.can_release ? minPeriodMessage(seat.min_until) : null;
-                const hint = seat ? releaseWhy : assignBlock;
+                // Con el plan vencido la causa se dice una sola vez, en el aviso de arriba: en la fila basta el botón deshabilitado.
+                const hint = seat ? releaseWhy : planExpired ? null : assignBlock;
                 const hintId = `seat-hint-${s.company_id}`;
                 return (
                   <CardRow key={s.company_id}>
@@ -190,7 +187,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                           <Button
                             size="sm"
                             disabled={!!assignBlock}
-                            aria-describedby={assignBlock ? hintId : undefined}
+                            aria-describedby={assignBlock ? (planExpired ? "seats-plan-expired-notice" : hintId) : undefined}
                             aria-label={`Asignar un seat a ${name}`}
                             onClick={() => setTarget({ startup: s, kind: "assign" })}
                           >

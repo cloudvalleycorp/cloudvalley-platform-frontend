@@ -1,5 +1,7 @@
 import { WORDMARK_PNG_DATA_URL } from "@/lib/brandWordmarkPng";
-import { formatNumber } from "@/lib/formatAmount";
+import { roundsToNoChange } from "./variation";
+import { formatMetricNumber, formatNumber, withDollar } from "@/lib/formatAmount";
+import { NOT_APPLICABLE_LABEL } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import tokensCss from "@/styles/tokens.css?raw";
 import inter400 from "@fontsource/inter/files/inter-latin-400-normal.woff2?base64";
@@ -25,6 +27,12 @@ export type ReportPdfBlock = {
   spark: (number | null)[];
   // Texto de faltante que arma quien llama ("Sin dato en abril."). La tarjeta sin dato lo imprime en el lugar de la cifra.
   missingLabel: string;
+  // El número del período no significa nada (ver metricApplicability): la tarjeta dice "No aplica".
+  notApplicable?: boolean;
+  // Meses de la serie en los que no aplica: el gráfico los deja en blanco y no los cuenta como "sin dato".
+  notApplicableAt?: boolean[];
+  // Símbolo con el que se imprime la cifra cuando difiere de la unidad (USD en vivo se ve "$", como en el editor).
+  displayUnit?: string;
 };
 
 export type ReportPdfSection = {
@@ -113,18 +121,19 @@ export function escapeHtml(value: string | null | undefined): string {
     .replace(/'/g, "&#39;");
 }
 
-export function formatPdfNumber(value: number, numberFormat: NumberFormat | null = null): string {
-  return formatNumber(value, numberFormat, 2);
+export function formatPdfNumber(value: number, numberFormat: NumberFormat | null = null, unit: string | null = null): string {
+  const u = unit?.trim() ?? "";
+  return formatMetricNumber(value, u.toLowerCase() === "x" ? "x" : u, numberFormat);
 }
 
 // Valor con su unidad como en la pantalla: "$84.000", "USD 84.000", "4,2%", "2,5x", "11,4 meses".
 // El "$" solo se antepone si la unidad cargada es "$": una unidad "USD" se imprime tal cual.
 export function formatPdfValue(value: number, unit: string | null, numberFormat: NumberFormat | null = null): string {
-  const n = formatPdfNumber(value, numberFormat);
+  const n = formatPdfNumber(value, numberFormat, unit);
   const u = unit?.trim() ?? "";
   if (u === "%") return `${n}%`;
   if (u.toLowerCase() === "x") return `${n}x`;
-  if (u === "$") return `$${n}`;
+  if (u === "$") return withDollar(n);
   if (u === "USD") return `USD ${n}`;
   return u ? `${n} ${u}` : n;
 }
@@ -133,11 +142,11 @@ export function formatPdfValue(value: number, unit: string | null, numberFormat:
 // ("USD") va antes, como en la pantalla ("USD 84.000"). Cualquier otra unidad ("meses", "clientes activos",
 // "(sin moneda)") va aparte, en Inter, y puede bajar de línea.
 export function formatPdfParts(value: number, unit: string | null, numberFormat: NumberFormat | null = null): { num: string; unit: string | null } {
-  const n = formatPdfNumber(value, numberFormat);
+  const n = formatPdfNumber(value, numberFormat, unit);
   const u = unit?.trim() ?? "";
   if (u === "%") return { num: `${n}%`, unit: null };
   if (u.toLowerCase() === "x") return { num: `${n}x`, unit: null };
-  if (u === "$") return { num: `$${n}`, unit: null };
+  if (u === "$") return { num: withDollar(n), unit: null };
   if (/^[A-Z]{3}$/.test(u)) return { num: `${u} ${n}`, unit: null };
   return { num: n, unit: u || null };
 }
@@ -151,7 +160,7 @@ function initialsOf(name: string): string {
 // Texto de la variación, con la misma redacción que la pantalla.
 function deltaText(change: number | null, prevLabel: string, numberFormat: NumberFormat | null): string {
   if (change == null || Number.isNaN(change)) return `Sin dato de ${prevLabel} para comparar`;
-  if (change === 0) return `Sin variación frente a ${prevLabel}`;
+  if (roundsToNoChange(change)) return `Sin variación frente a ${prevLabel}`;
   return `${change > 0 ? "Sube" : "Baja"} ${formatNumber(Math.abs(change), numberFormat, 1)}% frente a ${prevLabel}`;
 }
 
@@ -169,12 +178,12 @@ const lines = (chars: number, perLine: number) => Math.max(1, Math.ceil(chars / 
 
 function cardModel(block: ReportPdfBlock, input: ReportPdfInput): CardModel {
   const nameH = lines(block.name.length, EST.nameCharsPerLine) * EST.nameLineH;
-  if (block.current == null || Number.isNaN(block.current)) {
-    const text = missingText(block, input.periodLabel);
+  if (block.notApplicable || block.current == null || Number.isNaN(block.current)) {
+    const text = block.notApplicable ? NOT_APPLICABLE_LABEL : missingText(block, input.periodLabel);
     const height = EST.cardChrome + nameH + EST.valueMarginTop + lines(text.length, EST.missingCharsPerLine) * EST.valueLineH;
     return { kind: "missing", name: block.name, text, height };
   }
-  const { num, unit } = formatPdfParts(block.current, block.unit, input.numberFormat ?? null);
+  const { num, unit } = formatPdfParts(block.current, block.displayUnit ?? block.unit, input.numberFormat ?? null);
   const step = num.length <= NUM_STEP_MD_MAX ? 1 : num.length <= NUM_STEP_SM_MAX ? 2 : 3;
   const numW = num.length * EST.numEm * NUM_SIZE_PX[step];
   const wrap = num.length >= NUM_WRAP_MIN && numW > EST.innerW;

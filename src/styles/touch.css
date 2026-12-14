@@ -46,6 +46,11 @@
     row-gap: var(--space-8);
   }
 
+  /* Ítems de menú desplegable: crecen ellos (no un ::after) para llegar al área táctil sin pisar al vecino. */
+  .menu-item-touch {
+    min-height: var(--hit-target);
+  }
+
   /* NavItem recorta su contenido y se llevaba el área táctil; el texto sigue truncando en su <span>. */
   .hit-target.hit-target-unclip {
     overflow: visible;

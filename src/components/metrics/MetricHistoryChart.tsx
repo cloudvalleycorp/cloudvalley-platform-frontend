@@ -11,7 +11,9 @@ import {
   YAxis,
 } from "recharts";
 import { percentChange, type MetricDef } from "@/lib/metrics";
-import { formatMetricUnit, formatSignedChangePercent } from "@/lib/formatAmount";
+import { buildValueAxis, formatSignedChangePercent } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
+import { applicableValue, NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL, notApplicable } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { chartTokenNumber, chartTokenValue } from "@/lib/reportChartGroups";
@@ -35,7 +37,7 @@ const SIZES = {
   },
   sm: {
     height: "var(--chart-h-md)",
-    marginTop: "--space-1",
+    marginTop: "--space-3",
     marginRight: "--space-2",
     strokeWidth: "var(--chart-stroke-sm)",
     dotRadius: "--chart-dot-r-sm",
@@ -77,23 +79,26 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
     [history]
   );
 
-  const chartData = useMemo(() => {
-    if (mode === "absolute") {
-      return sorted.map((p) => ({
-        label: `${MONTH_LABELS[p.month - 1]} ${String(p.year).slice(2)}`,
-        value: p.value as number | null,
-      }));
-    }
-    return sorted.map((p, i) => {
-      if (i === 0) return { label: `${MONTH_LABELS[p.month - 1]} ${String(p.year).slice(2)}`, value: null as number | null };
-      const prev = sorted[i - 1].value;
-      return { label: `${MONTH_LABELS[p.month - 1]} ${String(p.year).slice(2)}`, value: percentChange(p.value, prev) };
-    });
-  }, [sorted, mode]);
+  const chartData = useMemo(
+    () =>
+      sorted.map((p, i) => {
+        const label = `${MONTH_LABELS[p.month - 1]} ${String(p.year).slice(2)}`;
+        // Un mes que no aplica corta la línea, igual que uno sin dato; el tooltip dice cuál de los dos es.
+        const current = applicableValue(metric, p.value);
+        const na = notApplicable(metric, p.value);
+        if (mode === "absolute") return { label, na, value: current };
+        const prev = i === 0 ? null : applicableValue(metric, sorted[i - 1].value);
+        return { label, na, value: percentChange(current, prev) };
+      }),
+    [sorted, mode, metric]
+  );
 
   const validPoints = chartData.filter((d) => d.value !== null && d.value !== undefined).length;
-  const formatValue = (v: number) =>
-    mode === "absolute" ? formatMetricUnit(v, metric.unit, numberFormat, true) : formatSignedChangePercent(v, numberFormat);
+  const anyNotApplicable = chartData.some((d) => d.na);
+  // El eje puede abreviar cifras grandes; el tooltip dice el valor completo.
+  const axis = buildValueAxis(chartData.map((d) => d.value), metric.unit, numberFormat, { includeZero: true, percentChange: mode === "change" });
+  const formatPoint = (v: number) =>
+    mode === "absolute" ? formatCardValue(v, metric.unit, numberFormat) : formatSignedChangePercent(v, numberFormat);
 
   return (
     <div>
@@ -118,7 +123,7 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
             {/* key por modo: al pasar de % cambio a valor, Recharts animaba desde los puntos del modo anterior
                 (con null en el primero) y dejaba la línea recortada. Se remonta para dibujar la serie nueva completa. */}
             <LineChart key={mode} data={chartData} margin={margin}>
-              <CartesianGrid stroke="var(--chart-grid)" strokeDasharray={gridDash} vertical={false} />
+              <CartesianGrid syncWithTicks stroke="var(--chart-grid)" strokeDasharray={gridDash} vertical={false} />
               <XAxis
                 dataKey="label"
                 tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }}
@@ -133,7 +138,10 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
                 tickLine={false}
                 axisLine={false}
                 width={axisWidth}
-                tickFormatter={(v) => formatValue(Number(v))}
+                interval={0}
+                domain={axis.domain}
+                ticks={axis.ticks}
+                tickFormatter={(v) => axis.format(Number(v))}
               />
               {mode === "change" && <ReferenceLine y={0} stroke="var(--chart-reference)" strokeDasharray={gridDash} />}
               <RTooltip
@@ -147,10 +155,10 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
                   color: "var(--chart-tooltip-text)",
                   padding: "var(--space-2) var(--space-3)",
                 }}
-                formatter={(v: unknown) =>
+                formatter={(v: unknown, _name: unknown, item?: { payload?: { na?: boolean } }) =>
                   v === null || v === undefined
-                    ? ["Sin dato", metric.name]
-                    : [formatValue(Number(v)), mode === "change" ? "% cambio" : metric.name]
+                    ? [item?.payload?.na ? NOT_APPLICABLE_LABEL : "Sin dato", metric.name]
+                    : [formatPoint(Number(v)), mode === "change" ? "% cambio" : metric.name]
                 }
               />
               <Line
@@ -173,6 +181,7 @@ export function MetricHistoryChart({ metric, history, size = "lg", numberFormat,
       <p className="text-xs text-text-secondary mt-2">
         {mode === "change" ? "Variación porcentual respecto al mes anterior." : `Valor absoluto por mes (${absoluteLabel}).`}
       </p>
+      {anyNotApplicable && <p className="text-xs text-text-secondary mt-1">{NOT_APPLICABLE_HELP}</p>}
     </div>
   );
 }

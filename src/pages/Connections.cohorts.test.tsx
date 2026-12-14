@@ -78,18 +78,20 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     asFund(false);
     renderIt();
     const cell = await screen.findByTestId("cohort-c1");
-    expect(cell).toHaveTextContent("Batch: Q1 2026");
+    expect(cell).toHaveTextContent("Q1 2026");
     expect(within(cell).queryByRole("combobox")).toBeNull();
     expect(within(cell).getByText("Cambiado por la startup")).toBeInTheDocument();
   });
 
-  it("sin batches creados, el dueño ve 'Sin asignar' y un botón que abre la lista; el miembro solo lee", async () => {
+  it("sin batches creados, el dueño ve 'Sin asignar' y la lista se abre desde la cabecera, sin botón repetido por fila", async () => {
     connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
     const cell = await screen.findByTestId("cohort-c1");
-    expect(within(cell).getByRole("option", { name: "Sin asignar" })).toBeInTheDocument();
-    fireEvent.click(await within(cell).findByRole("button", { name: "Gestionar batches" }));
+    expect(within(cell).queryByRole("combobox")).toBeNull();
+    expect(cell).toHaveTextContent("Sin asignar");
+    expect(within(cell).queryByRole("button", { name: "Gestionar batches" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Administrar batches" }));
     expect(await screen.findByLabelText("Batch nuevo")).toBeInTheDocument();
   });
 
@@ -97,7 +99,7 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     connections = [conn({ fund_cohort: null, batch: "2026-A", year: 2026 })];
     asFund(false);
     renderIt();
-    expect(await screen.findByTestId("cohort-c1")).toHaveTextContent("Batch: Sin asignar");
+    expect(await screen.findByTestId("cohort-c1")).toHaveTextContent("Sin asignar");
     expect(screen.queryByText(/Lote y año|2026-A/)).toBeNull();
   });
 
@@ -178,7 +180,7 @@ describe("Conexiones: invitar con batch", () => {
     connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
-    fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups nuevas" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups" }))[0]);
     const picker = await screen.findByLabelText("Batch (opcional)");
     await waitFor(() => expect(within(picker).getByRole("option", { name: "Q1" })).toBeInTheDocument());
     expect(within(picker).queryByRole("option", { name: "Vieja" })).toBeNull(); // solo las activas
@@ -193,7 +195,7 @@ describe("Conexiones: invitar con batch", () => {
     connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
-    fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups nuevas" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Invitar startups" }))[0]);
     const picker = await screen.findByLabelText("Batch (opcional)");
     fireEvent.change(picker, { target: { value: "__create__" } });
     post = () => json({ id: "n1", name: "Nueva", archived: false }, 201);
@@ -208,7 +210,7 @@ describe("Conexiones: sin enlace reutilizable del fondo", () => {
   it("no ofrece crear enlaces ni pide la lista de enlaces; la invitación por correo sigue", async () => {
     asFund(true);
     renderIt();
-    expect((await screen.findAllByRole("button", { name: "Invitar startups nuevas" })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("button", { name: "Invitar startups" })).length).toBeGreaterThan(0);
     expect(screen.queryByText("Enlaces para startups")).toBeNull();
     expect(screen.queryByRole("button", { name: "Crear enlace" })).toBeNull();
     expect(calls.some((c) => c.url.includes("entity=links"))).toBe(false);

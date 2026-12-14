@@ -6,7 +6,10 @@ import { Button, IconButton } from "@/components/ds";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
-import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
+import { formatAmount, formatMetricNumber, formatMetricUnit, isMoneyUnit } from "@/lib/formatAmount";
+import { NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL, notApplicable } from "@/lib/metricApplicability";
+import styles from "@/components/metrics/AnnualGrid.module.css";
+import iconStyles from "@/styles/icon.module.css";
 import { missingInputsFor, CARRIED_LEGEND } from "@/lib/metricInputs";
 import { ScrollHint } from "@/components/metrics/ScrollHint";
 import type { NumberFormat } from "@/lib/companySettings";
@@ -82,9 +85,21 @@ export function AnnualGrid({
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  // Al cerrar la edición con el teclado, el foco vuelve a la celda (si no, cae en el documento).
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      return;
+    }
+    const back = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (!back) return;
+    back.focus();
+    // Si el navegador aún la tiene oculta (acaba de dejar de ser invisible), se reintenta en el siguiente cuadro.
+    if (document.activeElement !== back) requestAnimationFrame(() => back.focus());
   }, [editing]);
 
   // Reset pending when year changes
@@ -145,7 +160,10 @@ export function AnnualGrid({
     }
   };
 
-  const handleKey = (e: React.KeyboardEvent, metricId: string, month: number) => {
+  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>, metricId: string, month: number) => {
+    // Solo se usa si la edición termina acá; con Tab a otra celda el foco sigue en el campo.
+    const cellButton = e.currentTarget.closest("td")?.querySelector("button") ?? null;
+    if (e.key === "Enter" || e.key === "Escape") returnFocusRef.current = cellButton;
     if (e.key === "Enter") {
       e.preventDefault();
       commit();
@@ -162,6 +180,7 @@ export function AnnualGrid({
         const ni = idx + 1;
         if (ni < editableInputDefs.length) nextMetric = editableInputDefs[ni].id;
         else {
+          returnFocusRef.current = cellButton;
           commit();
           return;
         }
@@ -170,6 +189,7 @@ export function AnnualGrid({
         const ni = idx - 1;
         if (ni >= 0) nextMetric = editableInputDefs[ni].id;
         else {
+          returnFocusRef.current = cellButton;
           commit();
           return;
         }
@@ -181,16 +201,18 @@ export function AnnualGrid({
   // La moneda se dice una vez por fila (junto al nombre); las celdas llevan solo el número con el formateador único.
   const formatInput = (metricId: string, n: number): string => {
     const d = inputDefById[metricId];
-    if (d?.value_type === "money") return formatNumber(n, numberFormat);
+    if (d?.value_type === "money") return formatMetricNumber(n, "USD", numberFormat);
+    if (d?.value_type === "percentage") return `${formatMetricNumber(n, "%", numberFormat)}%`;
     return formatAmount(n, { numberFormat, valueType: d?.value_type ?? null });
   };
   // Si el nombre ya termina en el código ("Revenue USD"), el sufijo no se repite.
   const withoutDup = (name: string, suffix: string | null): string | null =>
     suffix && name.trim().toLowerCase().endsWith(` ${suffix.toLowerCase()}`) ? null : suffix;
   const inputSuffix = (d: MetricDef): string | null => withoutDup(d.name, rowSuffix(d));
+  // Con la unidad junto al nombre (moneda o meses), la celda lleva solo el número.
   const calcCell = (v: number, unit: string | null): string =>
-    unit === "USD" ? formatNumber(v, numberFormat, 2) : unit === "meses" ? formatMetricUnit(v, unit, numberFormat).replace(" meses", "") : formatMetricUnit(v, unit, numberFormat);
-  const calcSuffix = (unit: string | null, name = ""): string | null => withoutDup(name, unit === "USD" || unit === "meses" ? unit : null);
+    isMoneyUnit(unit) || unit === "meses" ? formatMetricNumber(v, unit, numberFormat) : formatMetricUnit(v, unit, numberFormat);
+  const calcSuffix = (unit: string | null, name = ""): string | null => withoutDup(name, isMoneyUnit(unit) || unit === "meses" ? unit : null);
 
   // Moneda de la fila: la declarada en la definición (currency, o una unidad que es un código de moneda).
   const rowCurrency = (d: MetricDef | undefined): string | null =>
@@ -215,7 +237,7 @@ export function AnnualGrid({
       const multi = valuesByCurrency[period]?.[key];
       if (multi && Object.keys(multi).length > 1) {
         const text = Object.entries(multi)
-          .map(([cur, n]) => (cur === "none" ? `${formatNumber(n, numberFormat)} sin moneda` : `${cur} ${formatNumber(n, numberFormat)}`))
+          .map(([cur, n]) => (cur === "none" ? `${formatMetricNumber(n, "USD", numberFormat)} sin moneda` : `${cur} ${formatMetricNumber(n, cur, numberFormat)}`))
           .join(" / ");
         return { display: text, pending: false, multi: true, annotated: true };
       }
@@ -297,6 +319,7 @@ export function AnnualGrid({
   }, [calcDefs, allCalcDefs, allInputDefs, entries, pending, year, rawFieldValuesByPeriod, evaluatedValues, hasSourceData]);
 
   const anyCarried = Object.values(calcGrid.carried).some((r) => r.some(Boolean));
+  const anyNotApplicable = calcDefs.some((d) => calcGrid.table[d.id]?.some((v) => notApplicable(d, v)));
   const pendingCount = Object.keys(pending).length;
 
   const save = async () => {
@@ -375,7 +398,7 @@ export function AnnualGrid({
                   const settingsPath = sourceSettingsPath(def.source, def.source_connection_id);
                   return (
                   <tr key={def.id} className="border-t border-border">
-                    <td className="px-3 py-2 sticky left-0 z-10 bg-surface-card">
+                    <td className={cn("px-3 py-2 sticky left-0 z-10 bg-surface-card", styles.nameCell)}>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
@@ -406,7 +429,7 @@ export function AnnualGrid({
                           className="hit-target p-2 -m-2 text-text-secondary hover:text-text"
                           aria-label={`Info sobre ${def.name}`}
                         >
-                          <Info size={12} strokeWidth={1.5} aria-hidden="true" />
+                          <Info className={iconStyles.icon} aria-hidden="true" />
                         </button>
                       </div>
                     </td>
@@ -420,8 +443,7 @@ export function AnnualGrid({
                         <td
                           key={month}
                           className={cn(
-                            "px-1 py-1 text-right tabular-nums whitespace-nowrap min-w-field-xs",
-                            isPending && "border border-text"
+                            "relative px-1 py-1 text-right tabular-nums whitespace-nowrap min-w-field-xs"
                           )}
                         >
                           {syncedFrom ? (
@@ -436,32 +458,40 @@ export function AnnualGrid({
                               {display}
                               <span className="sr-only">. Este mes tiene valores en varias monedas. Corrígelos desde la vista mensual.</span>
                             </span>
-                          ) : isEditing ? (
-                            <input
-                              ref={inputRef}
-                              type="number"
-                              step={def.value_type === "count" ? 1 : "any"}
-                              value={draft}
-                              onChange={(e) => setDraft(e.target.value)}
-                              onBlur={() => commit()}
-                              onKeyDown={(e) => handleKey(e, def.id, month)}
-                              className="w-full bg-bg border border-text rounded-btn px-2 py-1 text-right text-base outline-none"
-                              aria-label={def.name}
-                            />
                           ) : (
-                            <button
-                              onClick={() => startEdit(def.id, month, entries[def.id]?.[k(year, month)])}
-                              className={cn(
-                                "hit-target w-full text-right px-2 py-1 rounded-btn hover:bg-surface-sidebar transition-all inline-flex items-center justify-end gap-1",
-                                display === "Sin dato" && "text-text-secondary"
+                            <>
+                              {/* Editando, el valor sigue en el flujo (invisible) para que la columna no cambie de ancho. */}
+                              <button
+                                onClick={() => startEdit(def.id, month, entries[def.id]?.[k(year, month)])}
+                                className={cn(
+                                  "hit-target w-full text-right px-2 py-1 rounded-btn hover:bg-surface-sidebar transition-colors inline-flex items-center justify-end gap-1",
+                                  display === "Sin dato" && "text-text-secondary",
+                                  isEditing && "invisible",
+                                  isPending && styles.pendingButton
+                                )}
+                                aria-label={isPending ? `${display}, cambio sin guardar` : annotated ? `${def.name}, ${display}` : undefined}
+                              >
+                                {display}
+                                {isPending && (
+                                  <span className="h-1 w-1 rounded-full bg-text" aria-hidden="true" />
+                                )}
+                              </button>
+                              {isEditing && (
+                                <span className="absolute inset-1 flex">
+                                  <input
+                                    ref={inputRef}
+                                    type="number"
+                                    step={def.value_type === "count" ? 1 : "any"}
+                                    value={draft}
+                                    onChange={(e) => setDraft(e.target.value)}
+                                    onBlur={() => commit()}
+                                    onKeyDown={(e) => handleKey(e, def.id, month)}
+                                    className={cn(styles.cellInput, "w-full min-w-0 bg-bg border border-text rounded-btn px-2 text-right text-base outline-none")}
+                                    aria-label={def.name}
+                                  />
+                                </span>
                               )}
-                              aria-label={isPending ? `${display}, cambio sin guardar` : annotated ? `${def.name}, ${display}` : undefined}
-                            >
-                              {display}
-                              {isPending && (
-                                <span className="h-1 w-1 rounded-full bg-text" aria-hidden="true" />
-                              )}
-                            </button>
+                            </>
                           )}
                         </td>
                       );
@@ -481,7 +511,7 @@ export function AnnualGrid({
                 </tr>
                 {calcDefs.map((def) => (
                   <tr key={def.id} className="border-t border-border">
-                    <td className="px-3 py-2 sticky left-0 z-10 bg-surface-card">
+                    <td className={cn("px-3 py-2 sticky left-0 z-10 bg-surface-card", styles.nameCell)}>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {onTogglePrivacy && (
                           <PrivacyToggle
@@ -498,13 +528,14 @@ export function AnnualGrid({
                           className="hit-target p-2 -m-2 text-text-secondary hover:text-text"
                           aria-label={`Info sobre ${def.name}`}
                         >
-                          <Info size={12} strokeWidth={1.5} aria-hidden="true" />
+                          <Info className={iconStyles.icon} aria-hidden="true" />
                         </button>
                       </div>
                     </td>
                     {months.map((_, i) => {
                       const month = i + 1;
                       const v = calcGrid.table[def.id][i];
+                      const isNotApplicable = notApplicable(def, v);
                       const text = v === null ? "Sin dato" : calcCell(v, def.unit);
                       const pendingEval = v === null && evaluating && !!def.query && !def.formula_expression;
                       const isCarried = calcGrid.carried[def.id]?.[i] === true;
@@ -512,6 +543,11 @@ export function AnnualGrid({
                         <td key={month} className="px-2 py-2 text-right tabular-nums min-w-field-xs text-text-secondary">
                           {pendingEval ? (
                             <span role="status" aria-label="Calculando" className="inline-block h-3 w-btn-lg rounded-btn bg-surface-sidebar animate-pulse align-middle" />
+                          ) : isNotApplicable ? (
+                            <span title={NOT_APPLICABLE_HELP}>
+                              {NOT_APPLICABLE_LABEL}
+                              <span className="sr-only">. {NOT_APPLICABLE_HELP}</span>
+                            </span>
                           ) : isCarried ? (
                             <span
                               className="italic underline decoration-dotted underline-offset-4"
@@ -533,6 +569,8 @@ export function AnnualGrid({
           </tbody>
         </table>
       </ScrollHint>
+
+      {anyNotApplicable && <p className="text-xs text-text-secondary mt-2">{NOT_APPLICABLE_HELP}</p>}
 
       {anyCarried && (
         <p className="text-xs text-text-secondary mt-2">

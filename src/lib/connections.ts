@@ -112,10 +112,19 @@ export async function readConnectionFailure(res: Response): Promise<ConnectionFa
 }
 
 // Estas constantes se usan también en Conexiones (aprobar, invitar): cada una debe entenderse sola, fuera de "Tu plan".
-export const FUND_CAP_CAUSE = "Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.";
-export const FUND_PLAN_EXPIRED_CAUSE =
-  "El plan de tu fondo venció. Tus startups siguen conectadas, pero no puedes conectar startups nuevas. Para renovarlo, escríbenos.";
-export const FUND_PLAN_MISSING_CAUSE = "Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.";
+// Contacto único para todo lo que pasa por el equipo: un mismo correo en todos los avisos del plan del fondo.
+export const CONTACT_EMAIL = "team@cloudvalley.vc";
+// Cada causa se arma con lo que pasó (BASE) y lo que puede hacer el dueño (OWNER). El miembro no puede actuar: lee BASE y la pista de pedírselo al dueño.
+export const FUND_CAP_BASE = "Llegaste al máximo de startups conectadas de tu plan.";
+export const FUND_PLAN_EXPIRED_BASE = "El plan de tu fondo venció. No puedes conectar startups nuevas.";
+export const FUND_PLAN_MISSING_BASE = "Tu fondo todavía no tiene un plan configurado.";
+export const FUND_CAP_OWNER = `Para ampliarlo, escribe a ${CONTACT_EMAIL}.`;
+export const FUND_PLAN_EXPIRED_OWNER = `Para renovarlo, escribe a ${CONTACT_EMAIL}.`;
+export const FUND_PLAN_MISSING_OWNER = `Escribe a ${CONTACT_EMAIL} y lo configuramos.`;
+export const FUND_MEMBER_ASK = "Pídele al dueño de tu fondo que lo gestione.";
+export const FUND_CAP_CAUSE = `${FUND_CAP_BASE} ${FUND_CAP_OWNER}`;
+export const FUND_PLAN_EXPIRED_CAUSE = `${FUND_PLAN_EXPIRED_BASE} ${FUND_PLAN_EXPIRED_OWNER}`;
+export const FUND_PLAN_MISSING_CAUSE = `${FUND_PLAN_MISSING_BASE} ${FUND_PLAN_MISSING_OWNER}`;
 export const STARTUP_INVITATION_UNAVAILABLE = "Esta invitación ya no está vigente. Pídele al fondo que la reenvíe.";
 export const STARTUP_PENDING_APPROVAL = "Pendiente de aprobación del fondo";
 

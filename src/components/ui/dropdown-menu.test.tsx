@@ -85,3 +85,10 @@ describe("DropdownMenu: un menú que se está cerrando no roba el foco", () => {
     expect(document.activeElement).toBe(input);
   });
 });
+
+describe("DropdownMenu: área táctil", () => {
+  it("cada ítem lleva menu-item-touch: en pointer coarse (touch.css) mide al menos el área táctil, sin solaparse", async () => {
+    open();
+    expect((await screen.findByRole("menuitem", { name: "Descargar" })).className).toContain("menu-item-touch");
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastCompletePeriod, compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel, variationDelta } from "@/lib/variation";
+import { lastCompletePeriod, compareWithPrevious, formatChangePercent, previousCalendarPeriod, variationLabel, variationDelta, roundsToNoChange } from "@/lib/variation";
 
 describe("variación rotulada (F.4)", () => {
   it("el mes anterior calendario cruza el año", () => {
@@ -32,6 +32,14 @@ describe("variación rotulada (F.4)", () => {
   it("formatea con coma decimal", () => {
     expect(formatChangePercent(-12.34)).toBe("12,3");
   });
+  it("usa el formato de la startup y no rellena un decimal en cero", () => {
+    expect(formatChangePercent(124900.04, "es")).toBe("124.900");
+    expect(formatChangePercent(640.1, "es")).toBe("640,1");
+    expect(formatChangePercent(640.1, "en")).toBe("640.1");
+    expect(formatChangePercent(124900, "en")).toBe("124,900");
+    expect(variationDelta(124900, "vs. noviembre", "es").text).toBe("124.900% vs. noviembre");
+    expect(variationDelta(-12.34, "vs. mayo", "en").text).toBe("12.3% vs. mayo");
+  });
 });
 
 describe("último mes completo (Portfolio)", () => {
@@ -56,5 +64,12 @@ describe("variationDelta (INV-22)", () => {
   it("sube y baja con su flecha y el valor absoluto", () => {
     expect(variationDelta(12.34, label)).toEqual({ text: "12,3% vs. octubre", trend: "up" });
     expect(variationDelta(-12.34, label)).toEqual({ text: "12,3% vs. octubre", trend: "down" });
+  });
+});
+
+describe("roundsToNoChange", () => {
+  it("trata como sin cambio lo que redondea a 0,0 (editor, PDF y tarjeta coinciden)", () => {
+    expect([0, 0.04, -0.04].map(roundsToNoChange)).toEqual([true, true, true]);
+    expect([0.05, -0.1, 5].map(roundsToNoChange)).toEqual([false, false, false]);
   });
 });

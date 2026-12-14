@@ -10,7 +10,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { ActionLink, Badge, Button, Card, CardMessage, CardRow, CardRows, SearchField, TextAreaField } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardMessage, CardRow, CardRows, IconButton, SearchField, TextAreaField } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { entityWords, handleMembershipError } from "@/lib/membership";
@@ -20,13 +20,17 @@ import {
   DECIDE_CONNECTION_URL,
   LIST_CONNECTION_TARGETS_URL,
   STARTUP_PENDING_APPROVAL,
+  FUND_PLAN_EXPIRED_CAUSE,
+  FUND_PLAN_MISSING_CAUSE,
   connectionFailureMessage,
   isRetryableConnectionFailure,
   readConnectionFailure,
   type Connection,
   type ConnectionTarget,
 } from "@/lib/connections";
-import { useFundConnectGate, useFundInviteGate } from "@/lib/fundPlan";
+import { FUND_INVITE_CAUSE_TEXT, fundCauseNotice, useFundConnectGate, useFundInviteGate } from "@/lib/fundPlan";
+import { DataTable } from "@/components/DataTable";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FundInvitationsSection } from "@/components/connections/FundInvitationsSection";
 import { FundCohortsDialog } from "@/components/connections/FundCohortsDialog";
 import { ConnectionCohort } from "@/components/connections/ConnectionCohort";
@@ -45,12 +49,18 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { FundTaskSummary } from "@/components/connections/FundProfilePanel";
 import { FundProfileInline } from "@/components/connections/FundProfileInline";
 import { useRoadmap } from "@/hooks/useRoadmap";
-import { AlertCircle, Building2, Landmark, Plus, Clock, Share2, Globe, Linkedin, ChevronDown, Tags, type LucideIcon } from "lucide-react";
+import { AlertCircle, Building2, Landmark, Plus, Clock, Share2, Globe, Linkedin, ChevronDown, Tags, Mail, MoreVertical, Search, type LucideIcon } from "lucide-react";
 import { BrandName } from "@/components/brand/BrandName";
+import { withContactLink } from "@/components/plan/withContactLink";
+import styles from "@/components/connections/ConnectionCohort.module.css";
 
 const SECTION_TITLE = "text-md font-medium text-text-secondary";
 const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
 const META = "text-xs text-text-secondary";
+const SLOTS_HELP = "Cada startup conectada usa uno de tus lugares disponibles. Las solicitudes a startups que ya están en CloudValley lo reservan hasta que responden o vencen.";
+// Una sola nota para el miembro del fondo en toda la pantalla (invitaciones y seats): Seats Premium ya no repite la suya.
+const INVITE_MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.";
+
 
 // Logo + vertical/website/LinkedIn de la contraparte — bonus que backend
 // entregó junto al paquete de logos de fondo/portfolio (2026-09-19), sin
@@ -62,22 +72,22 @@ function CounterpartAvatar({ logoUrl, icon: Icon }: { logoUrl: string | null; ic
     <Avatar className="rounded-btn shrink-0">
       <AvatarImage src={logoUrl ?? undefined} alt="" />
       <AvatarFallback className="rounded-btn bg-surface-sidebar text-text-secondary">
-        <Icon size={16} strokeWidth={1.5} />
+        <Icon className={styles.icon} />
       </AvatarFallback>
     </Avatar>
   );
 }
 
 // Los enlaces vienen de datos que cargó la otra organización: solo se enlazan si empiezan con http:// o https://.
-export function CounterpartLinks({ connection }: { connection: Connection }) {
+export function CounterpartLinks({ connection, inline = false }: { connection: Connection; inline?: boolean }) {
   const website = safeHttpUrl(connection.counterpart_website_url);
   const linkedin = safeHttpUrl(connection.counterpart_linkedin_url);
   if (!connection.counterpart_vertical && !website && !linkedin) {
     return null;
   }
   return (
-    <div className={`flex items-center gap-2 mt-1 ${META}`}>
-      {connection.counterpart_vertical && <span className="truncate">{connection.counterpart_vertical}</span>}
+    <div className={`flex items-center gap-2 ${inline ? "shrink-0 " : "mt-1 "}${META}`}>
+      {connection.counterpart_vertical && <span className="max-w-field-md truncate" title={connection.counterpart_vertical}>{connection.counterpart_vertical}</span>}
       {website && (
         <Button asChild variant="ghost" size="sm" className="shrink-0">
           <a href={website} target="_blank" rel="noopener noreferrer" aria-label={`Sitio web de ${connection.counterpart_name}`}>
@@ -455,6 +465,12 @@ export default function Connections() {
 
   const CounterpartIcon = isFundSide ? Building2 : Landmark;
   const noConnectionsYet = !firstLoad && !connectionsFailed && activeAll.length === 0 && received.length === 0 && sent.length === 0;
+  // Lado fondo: mientras no se sabe si hay cupo o si las invitaciones están encendidas no se muestran botones que luego cambien.
+  const fundCtaPending = isFundSide && (firstLoad || gate.loading || inviteGate.loading);
+  const openInvite = () => setInviteOpen(true);
+  // Causa por la que no se puede invitar; la de "sin plan" ya se lee en el aviso de cupo y no se repite.
+  const inviteCause =
+    isFundSide && is_owner && inviteGate.cause && !((inviteGate.cause === "plan_missing" || inviteGate.cause === "plan_expired") && noSlotsCause) ? FUND_INVITE_CAUSE_TEXT[inviteGate.cause] : null;
 
   return (
     <AppLayout>
@@ -463,19 +479,45 @@ export default function Connections() {
           size="compact"
           title="Conexiones"
           subtitle={`Conexiones institucionales con ${counterpartWords.noun}s.`}
+          wrapActions={isFundSide}
           action={
-            // Sin conexiones ni solicitudes el botón vive en el vacío de abajo: no se repite en la cabecera.
-            is_owner && !noConnectionsYet && (
-              <Button variant="primary" icon={<Plus aria-hidden="true" />} onClick={() => setBrowseOpen(true)} disabled={!!noSlotsCause} aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}>
-                Solicitar conexión
-              </Button>
+            // Sin conexiones ni solicitudes los botones viven en el vacío de abajo: no se repiten en la cabecera.
+            is_owner && !noConnectionsYet && !fundCtaPending && (
+              <>
+                {canInvite && (
+                  <Button variant="primary" icon={<Mail aria-hidden="true" />} onClick={openInvite}>
+                    Invitar startups
+                  </Button>
+                )}
+                <Button
+                  variant={canInvite || (isFundSide && noSlotsCause) ? "secondary" : "primary"}
+                  icon={isFundSide ? <Search aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                  onClick={() => setBrowseOpen(true)}
+                  disabled={!!noSlotsCause}
+                  aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
+                >
+                  {isFundSide ? "Buscar en CloudValley" : "Solicitar conexión"}
+                </Button>
+              </>
             )
           }
         />
 
+        {isFundSide && (
+          // Sin plan o con el plan vencido no hay lugares que explicar: la causa ya se lee en el aviso de abajo.
+          (!is_owner || (noSlotsCause !== FUND_PLAN_MISSING_CAUSE && noSlotsCause !== FUND_PLAN_EXPIRED_CAUSE)) && <p className="text-base text-text-secondary">{is_owner ? SLOTS_HELP : INVITE_MEMBER_NOTE}</p>
+        )}
+
         {noSlotsCause && (
           <p id="no-slots-cause" role="status" className={NOTICE}>
-            {noSlotsCause} Las solicitudes recibidas quedan pendientes hasta que haya lugares disponibles.
+            {withContactLink(fundCauseNotice(noSlotsCause, { isOwner: !!is_owner, hasConnections: activeAll.length > 0, until: gate.until }))}
+            {/* Solo con el cupo lleno tiene sentido esperar lugares: con plan faltante o vencido la causa es otra. */}
+            {noSlotsCause !== FUND_PLAN_MISSING_CAUSE && noSlotsCause !== FUND_PLAN_EXPIRED_CAUSE && " Las solicitudes recibidas quedan pendientes hasta que haya lugares disponibles."}
+          </p>
+        )}
+        {inviteCause && (
+          <p role="status" className={NOTICE}>
+            {inviteCause}
           </p>
         )}
 
@@ -590,27 +632,101 @@ export default function Connections() {
                     !noConnectionsYet
                       ? "Aparecerán aquí cuando se aprueben las solicitudes pendientes."
                       : !is_owner
-                        ? `Solo el dueño de tu ${isFundSide ? "fondo" : "startup"} puede ${isFundSide ? "invitar o solicitar" : "solicitar"} conexiones.`
+                        // Del lado fondo la nota de arriba ya dice que solo el dueño invita: aquí solo se dice qué se verá.
+                        ? isFundSide
+                          ? "Cuando una startup se conecte con tu fondo, la verás aquí."
+                          : "Solo el dueño de tu startup puede solicitar conexiones."
                         : noSlotsCause
-                          ? "Podrás solicitar conexiones cuando haya lugares disponibles."
+                          // Plan faltante o vencido: la causa ya se lee en el aviso de arriba y no se repite aquí.
+                          ? noSlotsCause === FUND_PLAN_MISSING_CAUSE || noSlotsCause === FUND_PLAN_EXPIRED_CAUSE
+                            ? "Cuando una startup se conecte, verás lo que comparta contigo."
+                            : canInvite
+                              ? "Podrás conectar startups cuando haya lugares disponibles. Mientras tanto, puedes invitar startups nuevas por correo."
+                              : "Podrás conectar startups cuando haya lugares disponibles."
                           : isFundSide
                             ? canInvite
                               ? "Cuando una startup se conecte, verás lo que comparta contigo. Invita a tus startups por correo para empezar."
-                              : "Cuando una startup se conecte, verás lo que comparta contigo. Solicita la conexión con una startup que ya esté en CloudValley."
+                              : "Cuando una startup se conecte, verás lo que comparta contigo. Busca una startup que ya esté en CloudValley para empezar."
                             : "Conectarte con un fondo le permite ver los reportes y documentos que compartas con él. Solicita la primera conexión."
                   }
                   action={
-                    // Con solicitudes en pantalla, "Solicitar conexión" ya está en la cabecera: no se repite aquí.
-                    canInvite && noConnectionsYet
-                      ? { label: "Invitar startup", onClick: () => setInviteOpen(true) }
-                      : is_owner && noConnectionsYet && !noSlotsCause
-                        ? { label: "Solicitar conexión", onClick: () => setBrowseOpen(true) }
-                        : undefined
+                    // Con solicitudes en pantalla los botones ya están en la cabecera: no se repiten aquí.
+                    !is_owner || !noConnectionsYet || fundCtaPending
+                      ? undefined
+                      : canInvite
+                        ? { label: "Invitar startups", onClick: openInvite }
+                        : noSlotsCause
+                          ? undefined
+                          : { label: isFundSide ? "Buscar en CloudValley" : "Solicitar conexión", onClick: () => setBrowseOpen(true) }
                   }
                   secondaryAction={
-                    canInvite && noConnectionsYet && !noSlotsCause ? { label: "Solicitar conexión con una startup existente", onClick: () => setBrowseOpen(true) } : undefined
+                    canInvite && noConnectionsYet && !fundCtaPending && !noSlotsCause ? { label: "Buscar en CloudValley", onClick: () => setBrowseOpen(true) } : undefined
                   }
                   className="p-8"
+                />
+              ) : isFundSide ? (
+                <DataTable
+                  columns={[
+                    {
+                      header: "Startup",
+                      cellClassName: "align-middle",
+                      cell: (c: Connection) => (
+                        <div className="flex items-center gap-3 min-w-field-lg">
+                          <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
+                          <div className="min-w-0 flex-1 flex items-center gap-3">
+                            {/* Una sola línea: el nombre se corta con "…" (menos ancho en pantallas chicas) y los enlaces no bajan de línea. */}
+                            <ActionLink asChild className="min-w-0 max-w-field-md font-medium sm:max-w-surface-sm">
+                              <Link to={`/companies/${c.counterpart_id}`}>
+                                <span className="truncate" title={c.counterpart_name}>{c.counterpart_name}</span>
+                              </Link>
+                            </ActionLink>
+                            <CounterpartLinks connection={c} inline />
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      header: "Desde",
+                      cellClassName: "align-middle whitespace-nowrap",
+                      cell: (c: Connection) => (
+                        <span className="text-text-secondary">{c.responded_at ? new Date(c.responded_at).toLocaleDateString("es-AR") : "Sin dato"}</span>
+                      ),
+                    },
+                    {
+                      header: "Batch",
+                      cellClassName: "align-middle",
+                      cell: (c: Connection) => (
+                        <ConnectionCohort inTable connection={c} isFundSide isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} onManage={() => setCohortsOpen(true)} />
+                      ),
+                    },
+                    {
+                      header: "Acciones",
+                      align: "right",
+                      cellClassName: "align-middle whitespace-nowrap",
+                      cell: (c: Connection) => (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button size="sm" asChild>
+                            <Link to={`/companies/${c.counterpart_id}`} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
+                              Ver ficha
+                            </Link>
+                          </Button>
+                          {is_owner && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <IconButton size="sm" variant="ghost" label={`Más acciones de ${c.counterpart_name}`} icon={<MoreVertical aria-hidden="true" />} />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => setDisconnectTarget(c)}>Eliminar conexión</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]}
+                  rows={active}
+                  rowKey={(c) => c.connection_id}
+                  emptyLabel="Sin conexiones activas"
                 />
               ) : (
                 <div className="space-y-2">
@@ -620,27 +736,16 @@ export default function Connections() {
                       <div className="flex items-start gap-3 min-w-0">
                         <CounterpartAvatar logoUrl={c.counterpart_logo_url} icon={CounterpartIcon} />
                         <div className="min-w-0">
-                          <div className="text-md font-medium break-words">
-                            {isFundSide ? (
-                              // F.5: la tarjeta lleva a la ficha de la startup.
-                              <ActionLink asChild className="max-w-full">
-                                <Link to={`/companies/${c.counterpart_id}`}>
-                                  <span className="min-w-0 break-words">{c.counterpart_name}</span>
-                                </Link>
-                              </ActionLink>
-                            ) : (
-                              c.counterpart_name
-                            )}
-                          </div>
+                          <div className="text-md font-medium truncate" title={c.counterpart_name}>{c.counterpart_name}</div>
                           <CounterpartLinks connection={c} />
                           <div className={`mt-1 flex items-center gap-2 flex-wrap ${META}`}>
                             <Badge variant="success">Conectado</Badge>
                             {c.responded_at && <span>{new Date(c.responded_at).toLocaleDateString("es-AR")}</span>}
                           </div>
-                          <ConnectionCohort connection={c} isFundSide={isFundSide} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={() => { loadConnections(); void fundCohorts.refetch(); }} onManage={() => setCohortsOpen(true)} />
-                          {!isFundSide && is_owner && (
-                            <div className={`mt-2 flex items-start gap-1 ${META}`}>
-                              <Share2 size={12} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+                          <ConnectionCohort connection={c} isFundSide={false} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={loadConnections} onManage={() => setCohortsOpen(true)} />
+                          {is_owner && (
+                            <div className={`mt-2 flex items-center gap-1 ${META}`}>
+                              <Share2 className={`shrink-0 ${styles.icon}`} aria-hidden="true" />
                               <span className="min-w-0">
                                 {reportNamesByConnection[c.connection_id]?.length
                                   ? `Reportes compartidos: ${reportNamesByConnection[c.connection_id].join(", ")}`
@@ -651,22 +756,14 @@ export default function Connections() {
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                        {isFundSide ? (
-                          <Button size="sm" asChild>
-                            <Link to={`/companies/${c.counterpart_id}`} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
-                              Ver ficha
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            aria-expanded={expandedFundId === c.counterpart_id}
-                            aria-label={`${expandedFundId === c.counterpart_id ? "Ocultar" : "Ver"} el perfil de ${c.counterpart_name}`}
-                            onClick={() => setExpandedFundId((cur) => (cur === c.counterpart_id ? null : c.counterpart_id))}
-                          >
-                            {expandedFundId === c.counterpart_id ? "Ocultar perfil" : "Ver perfil"}
-                          </Button>
-                        )}
+                        <Button
+                          size="sm"
+                          aria-expanded={expandedFundId === c.counterpart_id}
+                          aria-label={`${expandedFundId === c.counterpart_id ? "Ocultar" : "Ver"} el perfil de ${c.counterpart_name}`}
+                          onClick={() => setExpandedFundId((cur) => (cur === c.counterpart_id ? null : c.counterpart_id))}
+                        >
+                          {expandedFundId === c.counterpart_id ? "Ocultar perfil" : "Ver perfil"}
+                        </Button>
                         {is_owner && (
                           <Button size="sm" variant="danger" onClick={() => setDisconnectTarget(c)}>
                             Eliminar conexión
@@ -674,7 +771,7 @@ export default function Connections() {
                         )}
                       </div>
                     </div>
-                    {!isFundSide && expandedFundId === c.counterpart_id && (
+                    {expandedFundId === c.counterpart_id && (
                       <FundProfileInline
                         fundId={c.counterpart_id}
                         tasks={roadmap.loading ? null : tasksByFund.get(c.counterpart_id) ?? { requested: 0, pending: 0, done: 0 }}
@@ -692,7 +789,6 @@ export default function Connections() {
             {isFundSide && (
               <FundInvitationsSection
                 isOwner={!!is_owner}
-                planCauseShownAbove={!!noSlotsCause}
                 open={inviteOpen}
                 onOpenChange={setInviteOpen}
                 hideWhenEmpty={noConnectionsYet}
@@ -869,8 +965,8 @@ export default function Connections() {
           <>
             ¿Eliminar la conexión con{" "}
             <span className="text-text font-medium">{disconnectTarget?.counterpart_name}</span>? Esta acción
-            no se puede deshacer; si quieren reconectar, alguna de las dos partes deberá enviar una nueva
-            solicitud.
+            no se puede deshacer. {isFundSide && "Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste un seat Premium, se cierra. "}
+            Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
           </>
         }
         confirmLabel="Eliminar conexión"

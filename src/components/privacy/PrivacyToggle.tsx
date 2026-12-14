@@ -1,22 +1,21 @@
 import { Eye, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import iconStyles from "@/styles/icon.module.css";
 
 type Props = {
   isPublic: boolean;
   onChange: (next: boolean) => void;
   publicLabel?: string;
   privateLabel?: string;
-  size?: number;
   className?: string;
 };
 
 export function PrivacyToggle({
   isPublic,
   onChange,
-  publicLabel = "Visible para tu organización",
-  privateLabel = "Privado · solo tú",
-  size = 14,
+  publicLabel = "La ven tu equipo y los fondos con los que compartas un reporte que la incluya",
+  privateLabel = "Solo la ve tu equipo",
   className,
 }: Props) {
   return (
@@ -38,9 +37,9 @@ export function PrivacyToggle({
           aria-label={isPublic ? publicLabel : privateLabel}
         >
           {isPublic ? (
-            <Eye size={size} strokeWidth={1.5} />
+            <Eye className={iconStyles.icon} aria-hidden="true" />
           ) : (
-            <Lock size={size} strokeWidth={1.5} />
+            <Lock className={iconStyles.icon} aria-hidden="true" />
           )}
         </button>
       </TooltipTrigger>

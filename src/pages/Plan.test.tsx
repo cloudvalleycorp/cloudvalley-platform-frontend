@@ -283,7 +283,7 @@ describe("Tu plan del fondo: estructura", () => {
   it("cupo lleno: muestra la causa y no repite el estado", async () => {
     mockFundPlan({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 });
     renderPlan();
-    expect(await screen.findByText("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.")).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-plan-cause")).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escribe a team@cloudvalley.vc.");
     expect(screen.queryByText("Tu plan vence")).not.toBeInTheDocument();
     expect(screen.queryByText(/cupos? libres?/)).not.toBeInTheDocument();
   });

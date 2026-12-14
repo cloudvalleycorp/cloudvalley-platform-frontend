@@ -235,8 +235,8 @@ describe("ReportEditor: formato de numeración en las tarjetas (ADR-0069)", () =
   });
 
   it.each([
-    ["es", "Sube 5,0% frente a septiembre"],
-    ["en", "Sube 5.0% frente a septiembre"],
+    ["es", "Sube 5% frente a septiembre"],
+    ["en", "Sube 5% frente a septiembre"],
   ] as const)("con formato %s la variación lleva un decimal fijo: %s", async (nf, expected) => {
     settingsMock.value = { settings: { number_format: nf }, isLoading: false };
     mockFetch({ records: () => json({ records: [{ period: "2026-09", mrr: 80000, cac: 1200 }, { period: "2026-10", mrr: 84000, cac: 1200 }] }) });

@@ -1,6 +1,7 @@
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { evalFormula, evalFormulaDetailed, type CalcDefLike } from "@/lib/formulaEngine";
 import { prevMonth, toPeriodString } from "@/lib/metricPeriod";
+import { applicableValue, notApplicable } from "@/lib/metricApplicability";
 
 // Resolución de un bloque de reporte (input, calculada por fórmula o
 // query-based). Extraída de ReportSectionView para que la vista en pantalla y
@@ -30,6 +31,9 @@ export type ResolvedReportBlock = {
   sparkData: { v: number | null }[];
   missing: string[];
   error: string | null;
+  // Solo presentes cuando el período (o algún mes de la serie) no aplica: current y esos puntos llegan en null.
+  notApplicable?: boolean;
+  notApplicableAt?: boolean[];
 };
 
 export const QUERY_EVALUATING = "__query_evaluating__";
@@ -54,6 +58,21 @@ export function buildHistoryPeriodStrs(period: { month: number; year: number }):
 }
 
 export function resolveReportBlock(input: ReportBlockInputs): ResolvedReportBlock {
+  const r = resolveRaw(input);
+  const na = notApplicable(input.def, r.current);
+  const naAt = r.sparkData.map((p) => notApplicable(input.def, p.v));
+  if (!na && !naAt.some(Boolean)) return r;
+  return {
+    ...r,
+    current: na ? null : r.current,
+    change: na ? null : r.change,
+    sparkData: r.sparkData.map((p) => ({ v: applicableValue(input.def, p.v) })),
+    ...(na && { notApplicable: true }),
+    ...(naAt.some(Boolean) && { notApplicableAt: naAt }),
+  };
+}
+
+function resolveRaw(input: ReportBlockInputs): ResolvedReportBlock {
   const { def, currentInputs, prevInputs, historyInputs, formulaHistory, calcDefs = [], rawFieldValues = {}, prevRawFieldValues = {} } = input;
   const { evaluatedByPeriod, evaluating = false, currentPeriodStr, prevPeriodStr, historyPeriodStrs } = input;
 
@@ -68,7 +87,7 @@ export function resolveReportBlock(input: ReportBlockInputs): ResolvedReportBloc
       };
     }
     const current = evaluatedByPeriod[currentPeriodStr] ?? null;
-    const prev = evaluatedByPeriod[prevPeriodStr] ?? null;
+    const prev = applicableValue(def, evaluatedByPeriod[prevPeriodStr]);
     const change = current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
     const sparkData = historyPeriodStrs.map((p) => ({ v: evaluatedByPeriod[p] ?? null }));
     return { current, change, sparkData, missing: current == null ? [QUERY_NO_DATA] : [], error: null };
@@ -82,7 +101,7 @@ export function resolveReportBlock(input: ReportBlockInputs): ResolvedReportBloc
 
   const currentDetailed = expr ? evalFormulaDetailed(expr, currentInputs, formulaHistory, calcDefs, rawFieldValues) : null;
   const current = expr ? currentDetailed!.value : valueFor(currentInputs);
-  const prev = valueFor(prevInputs, undefined, prevRawFieldValues);
+  const prev = applicableValue(def, valueFor(prevInputs, undefined, prevRawFieldValues));
   const change = current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
   const sparkData = historyInputs.map((inp) => ({ v: valueFor(inp) }));
   const missing = expr

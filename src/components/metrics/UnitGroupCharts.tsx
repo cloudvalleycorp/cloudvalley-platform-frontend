@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { chartTokenNumber, chartTokenValue, groupByUnit, seriesColor, seriesDash, splitSeriesGroups } from "@/lib/reportChartGroups";
-import { formatMetricUnit } from "@/lib/formatAmount";
+import { chartTokenNumber, chartTokenValue, groupByUnit, seriesColor, seriesDash, splitByScale, splitSeriesGroups } from "@/lib/reportChartGroups";
+import { buildValueAxis } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
+import { NOT_APPLICABLE_LABEL } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { Button, Skeleton, SkeletonGroup } from "@/components/ds";
 
@@ -17,6 +19,9 @@ export type ChartSeries = {
   spark: (number | null)[];
   // Valor del período del reporte. null = sin dato.
   current: number | null;
+  // El período del reporte, o algún mes de la serie, no aplica (llegan en null): no es lo mismo que "sin dato".
+  notApplicable?: boolean;
+  notApplicableAt?: boolean[];
 };
 
 type Props = {
@@ -32,8 +37,19 @@ type Props = {
   numberFormatLoading: boolean;
 };
 
-function axisValue(value: number, unit: string | null, numberFormat: NumberFormat | null): string {
-  return formatMetricUnit(Math.round(value), unit, numberFormat, true);
+// "jun", "jun y jul", "abr, may y jul".
+function joinMonths(list: string[]): string {
+  return list.length > 1 ? `${list.slice(0, -1).join(", ")} y ${list[list.length - 1]}` : list[0];
+}
+
+// Los huecos de cada serie se dicen con palabras: la línea se corta, nunca se une ni se pinta un cero.
+function gapNotes(series: ChartSeries, months: string[]): string[] {
+  const missing = months.filter((_, i) => series.spark[i] == null && !series.notApplicableAt?.[i]);
+  const notApplicable = months.filter((_, i) => series.notApplicableAt?.[i]);
+  return [
+    ...(missing.length ? [`${series.name}: sin dato en ${joinMonths(missing)}.`] : []),
+    ...(notApplicable.length ? [`${series.name}: no aplica en ${joinMonths(notApplicable)}.`] : []),
+  ];
 }
 
 // Muestra de la leyenda: un tramo de línea con el color y el patrón de la serie. Apagada, va en --text-muted.
@@ -60,7 +76,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
   // Clave por posición en la lista completa: dos KPIs con el mismo nombre no se pisan.
   const keyOf = (s: ChartSeries) => `s${series.indexOf(s)}`;
   // Hasta cuatro series por gráfico: un grupo con más se parte en gráficos de "(continuación)".
-  const allGroups = splitSeriesGroups(groupByUnit(series));
+  const allGroups = splitSeriesGroups(splitByScale(groupByUnit(series)));
   // Color y patrón estables por posición dentro de su gráfico, iguales que en el PDF.
   const styleOf = new Map<string, { color: string; dash: string | undefined }>();
   for (const group of allGroups) group.items.forEach((s, i) => styleOf.set(keyOf(s), { color: seriesColor(i), dash: seriesDash(i) }));
@@ -88,6 +104,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
   const tickMargin = chartTokenNumber("--space-2");
   const axisWidth = chartTokenNumber("--chart-axis-w-lg");
   const gridDash = chartTokenValue("--chart-grid-dash");
+  const dotRadius = chartTokenNumber("--chart-dot-r");
 
   return (
     <div className="mt-6 space-y-4">
@@ -100,7 +117,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
             <Button key={key} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(key)}>
               <SeriesSwatch color={style.color} dash={style.dash} on={pressed} />
               <span>{s.name}</span>
-              <span className="tabular-nums">{s.current == null ? "Sin dato" : formatMetricUnit(s.current, s.unit, numberFormat, true)}</span>
+              <span className="tabular-nums">{s.notApplicable ? NOT_APPLICABLE_LABEL : s.current == null ? "Sin dato" : formatCardValue(s.current, s.unit, numberFormat)}</span>
             </Button>
           );
         })}
@@ -127,6 +144,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
           for (const s of visible) row[keyOf(s)] = s.spark[idx] ?? null;
           return row;
         });
+        const axis = buildValueAxis(visible.flatMap((s) => s.spark), unit, numberFormat);
         return (
           <section key={group.key} aria-label={`Gráfico en ${group.key}`}>
             <p className="text-xs font-medium text-text-secondary">{group.key}</p>
@@ -145,16 +163,18 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
               <div className="mt-2" style={{ height: "var(--chart-h-md)" }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={rows} margin={margin}>
-                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray={gridDash} />
+                    <CartesianGrid vertical={false} syncWithTicks stroke="var(--chart-grid)" strokeDasharray={gridDash} />
                     <XAxis dataKey="m" tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }} stroke="var(--chart-axis)" tickLine={false} tickMargin={tickMargin} />
                     <YAxis
                       tick={{ fontSize: "var(--text-xs)", fill: "var(--chart-axis-text)" }}
                       stroke="var(--chart-axis)"
                       width={axisWidth}
+                      interval={0}
                       tickLine={false}
                       tickMargin={tickMargin}
-                      domain={["auto", "auto"]}
-                      tickFormatter={(v) => axisValue(Number(v), unit, numberFormat)}
+                      domain={axis.domain}
+                      ticks={axis.ticks}
+                      tickFormatter={(v) => axis.format(Number(v))}
                     />
                     {visible.map((s) => {
                       const style = styleOf.get(keyOf(s)) ?? { color: seriesColor(0), dash: seriesDash(0) };
@@ -166,7 +186,8 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
                           stroke={style.color}
                           strokeWidth="var(--chart-stroke)"
                           strokeDasharray={style.dash}
-                          dot={false}
+                          // Con punto, un mes con dato entre dos huecos también se ve.
+                          dot={{ ...(dotRadius !== undefined && { r: dotRadius }), fill: style.color, stroke: style.color, strokeDasharray: "0" }}
                           connectNulls={false}
                           isAnimationActive={false}
                         />
@@ -176,6 +197,14 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
                 </ResponsiveContainer>
               </div>
             )}
+            {group.items
+              .filter((s) => !hidden.has(keyOf(s)))
+              .flatMap((s) => gapNotes(s, months).map((note) => ({ key: `${keyOf(s)}-${note}`, note })))
+              .map(({ key, note }) => (
+                <p key={key} className="mt-1 text-xs text-text-secondary">
+                  {note}
+                </p>
+              ))}
           </section>
         );
       })}

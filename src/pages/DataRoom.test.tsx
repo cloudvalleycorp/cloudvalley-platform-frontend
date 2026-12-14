@@ -171,23 +171,27 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
     state.folders = { folders: [{ id: "f1" }], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
   });
 
+  const tabOf = (name: string) => screen.getByRole("tab", { name });
+  const openTab = (name: string) => fireEvent.mouseDown(tabOf(name), { button: 0 });
+
   it("?tab=accesos abre Accesos y marca la pestaña activa", () => {
     renderAt("/data-room?tab=accesos");
-    expect(screen.getByRole("button", { name: /Accesos/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: /Explorar/ })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("tablist", { name: "Vista del Data Room" })).toBeInTheDocument();
+    expect(tabOf("Accesos")).toHaveAttribute("aria-selected", "true");
+    expect(tabOf("Explorar")).toHaveAttribute("aria-selected", "false");
   });
 
   it("cambiar de pestaña escribe ?tab= en la URL", () => {
     renderAt("/data-room");
-    fireEvent.click(screen.getByRole("button", { name: /Accesos/ }));
+    openTab("Accesos");
     expect(screen.getByTestId("where").textContent).toBe("/data-room?tab=accesos");
-    fireEvent.click(screen.getByRole("button", { name: /Explorar/ }));
+    openTab("Explorar");
     expect(screen.getByTestId("where").textContent).toBe("/data-room");
   });
 
   it("una pestaña inválida muestra Explorar", () => {
     renderAt("/data-room?tab=zzz");
-    expect(screen.getByRole("button", { name: /Explorar/ })).toHaveAttribute("aria-current", "page");
+    expect(tabOf("Explorar")).toHaveAttribute("aria-selected", "true");
   });
 
   it("una carpeta inexistente vuelve a la raíz y limpia la URL", async () => {

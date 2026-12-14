@@ -79,7 +79,7 @@ describe("AdminFinancialData: período y rótulos", () => {
     expect(input.closest("div.flex-wrap")?.className).toContain("items-start");
   });
 
-  it("si list-report-status falla avisa con Reintentar y la celda muestra —, nunca Sin cargar", async () => {
+  it("si list-report-status falla avisa con Reintentar y la celda muestra Sin dato, nunca Sin cargar", async () => {
     failStatuses = true;
     renderPage();
     const alert = (await screen.findAllByRole("alert")).find((a) => a.textContent?.includes("los datos cargados de cada startup"))!;

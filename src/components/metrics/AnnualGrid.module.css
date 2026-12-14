@@ -1,0 +1,30 @@
+/* Edición en la celda: sin las flechas del campo numérico, que además le quitan ancho. */
+.cellInput {
+  appearance: textfield;
+}
+
+.cellInput::-webkit-outer-spin-button,
+.cellInput::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+/* Cambio sin guardar: contorno dentro del botón de la celda. Ni un borde ni un outline del td: se pintarían encima de
+   la columna fija de nombres al desplazar la tabla. El anillo de foco lo reemplaza. */
+.pendingButton {
+  outline: var(--border-width) solid var(--text);
+  outline-offset: calc(-1 * var(--border-width));
+}
+
+.pendingButton:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* En táctil la fila mide al menos el área táctil (44 px): las áreas del ojo y el candado, centradas en la fila,
+   no se pisan con las de la fila de al lado. El tamaño visual de los controles no cambia. */
+@media (pointer: coarse) {
+  .nameCell {
+    height: var(--hit-target);
+  }
+}

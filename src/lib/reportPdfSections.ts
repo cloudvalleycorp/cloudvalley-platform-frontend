@@ -7,6 +7,7 @@ import { extractRawFieldQueries, type CalcDefLike } from "@/lib/formulaEngine";
 import { parsePeriodString, prevMonth, toPeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { buildHistoryPeriodStrs, resolveReportBlock } from "@/lib/reportBlockResolver";
 import { isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
+import { applicableValue, notApplicable } from "@/lib/metricApplicability";
 
 const MONTHS_LOWER = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -106,14 +107,18 @@ export function buildLivePdfSections(input: LivePdfInput): ReportPdfSection[] {
         prevPeriodStr: prevStr,
         historyPeriodStrs: historyStrs,
       });
+      // Un monto cargado sin moneda no se imprime como "$" ni "USD".
+      const unit = isWithoutCurrency(def, input.currencies, currentStr) ? "(sin moneda)" : (def.unit ?? null);
       return {
         name: def.name,
-        // Un monto cargado sin moneda no se imprime como "$" ni "USD".
-        unit: isWithoutCurrency(def, input.currencies, currentStr) ? "(sin moneda)" : (def.unit ?? null),
+        unit,
+        ...(unit === "USD" && { displayUnit: "$" }),
         current: r.current,
         change: r.change,
         spark: r.sparkData.map((p) => p.v),
         missingLabel: missingLabel(period),
+        ...(r.notApplicable && { notApplicable: true }),
+        ...(r.notApplicableAt && { notApplicableAt: r.notApplicableAt }),
       };
     }),
   }));
@@ -149,14 +154,19 @@ export function buildSnapshotPdfSections(input: {
       const empty = { name: def.name, unit: def.unit ?? null, current: null, change: null, spark: historyStrs.map(() => null), missingLabel: missingLabel(period) };
       if (currencies.length === 0) return [empty];
       return currencies.map((cur) => {
-        const current = valueAt(input.periodStr, def.id, cur);
-        const before = valueAt(prevStr, def.id, cur);
+        const raw = valueAt(input.periodStr, def.id, cur);
+        const current = applicableValue(def, raw);
+        const before = applicableValue(def, valueAt(prevStr, def.id, cur));
+        const series = historyStrs.map((p) => valueAt(p, def.id, cur));
+        const naAt = series.map((v) => notApplicable(def, v));
         return {
           ...empty,
           unit: cur !== "none" ? cur : isMoneyLike(def) ? "(sin moneda)" : (def.unit ?? null),
           current,
           change: current != null && before != null && before !== 0 ? ((current - before) / Math.abs(before)) * 100 : null,
-          spark: historyStrs.map((p) => valueAt(p, def.id, cur)),
+          spark: series.map((v) => applicableValue(def, v)),
+          ...(notApplicable(def, raw) && { notApplicable: true }),
+          ...(naAt.some(Boolean) && { notApplicableAt: naAt }),
         };
       });
     }),

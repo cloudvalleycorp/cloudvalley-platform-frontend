@@ -81,7 +81,7 @@ describe("FundPlanCard (trato de tú)", () => {
   it("sin cupo: dice la causa en tú", async () => {
     response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
     renderIt();
-    expect(await screen.findByText("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.")).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-plan-cause")).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escribe a team@cloudvalley.vc.");
   });
 
   it("por vencer: fecha y qué pasa después, sin urgencia", async () => {
@@ -93,14 +93,19 @@ describe("FundPlanCard (trato de tú)", () => {
   it("vencido: texto con la dirección para renovar", async () => {
     response = () => json({ fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) });
     renderIt();
-    expect(await screen.findByText("El plan de tu fondo venció. Tus startups siguen conectadas, pero no puedes conectar startups nuevas. Para renovarlo, escríbenos.")).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-plan-cause")).toHaveTextContent(
+      "El plan de tu fondo venció el 31 de octubre de 2026. No puedes conectar startups nuevas. Las startups que ya tienes siguen conectadas y sigues viendo lo que te comparten. Para renovarlo, escribe a team@cloudvalley.vc.",
+    );
+    // Un solo contacto: el correo del aviso es el enlace; no se suma el botón.
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc");
+    expect(screen.queryByRole("link", { name: /Hablar con el equipo/ })).not.toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Vigencia y lugares de tu fondo" })).toHaveTextContent("Venció el 31 de octubre de 2026");
   });
 
   it("not_configured: no muestra cupos inventados", async () => {
     response = () => json({ fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null, connected_count: null, reserved_invites_count: null, occupied: null, available: null }) });
     renderIt();
-    expect(await screen.findByText(/Tu fondo todavía no tiene un plan configurado\. Escríbenos y lo configuramos\./)).toBeInTheDocument();
+    expect(await screen.findByTestId("fund-plan-cause")).toHaveTextContent("Tu fondo todavía no tiene un plan configurado. Escribe a team@cloudvalley.vc y lo configuramos.");
     expect(screen.getAllByText("Sin dato", { selector: "td" })).toHaveLength(2);
     expect(screen.queryByText(/conectadas,/)).not.toBeInTheDocument();
   });
@@ -115,6 +120,18 @@ describe("FundPlanCard (trato de tú)", () => {
     renderIt();
     const link = await screen.findByRole("link", { name: /Hablar con el equipo/ });
     expect(link).toHaveAttribute("href", `mailto:team@cloudvalley.vc?subject=${encodeURIComponent("Plan del fondo: Fondo Norte")}`);
+  });
+
+  it.each([
+    ["vencido", { state: "expired", plan_valid_until: "2026-10-31" }],
+    ["sin plan", { state: "not_configured", plan: null, connection_cap: null, connected_count: null, reserved_invites_count: null, occupied: null, available: null }],
+    ["cupo lleno", { available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }],
+  ])("miembro, %s: pista de pedírselo al dueño y ningún 'escribe a'", async (_n, over) => {
+    response = () => json({ fund_plan: fp({ can_manage: false, ...over }) });
+    renderIt();
+    const notice = await screen.findByTestId("fund-plan-cause");
+    expect(notice).toHaveTextContent("Pídele al dueño de tu fondo que lo gestione.");
+    expect(notice).not.toHaveTextContent(/escribe a|team@cloudvalley/);
   });
 
   it("miembro: lectura de cupos, sin botón, y aclara que los gestiona el dueño", async () => {

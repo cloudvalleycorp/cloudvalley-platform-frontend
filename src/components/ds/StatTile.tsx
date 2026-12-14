@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertCircle, ArrowDown, ArrowUp } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "./Badge";
 import { Card, InteractiveCard } from "./Card";
@@ -16,6 +16,8 @@ export interface StatTileProps {
   label: string;
   /** Cifra ya formateada. null es "Sin dato" (nunca 0). */
   value: string | null;
+  /** Texto en lugar de "Sin dato" cuando value es null por otro motivo, por ejemplo "No aplica". */
+  emptyLabel?: string;
   variant?: "card" | "hero";
   /** Solo héroe: texto en Inter después de la cifra, por ejemplo "/100". */
   suffix?: string;
@@ -51,6 +53,7 @@ function DeltaIcon({ trend }: { trend: StatDelta["trend"] }) {
 export function StatTile({
   label,
   value,
+  emptyLabel = "Sin dato",
   variant = "card",
   suffix,
   delta,
@@ -72,7 +75,7 @@ export function StatTile({
         {errorMessage}
       </span>
     );
-  else if (value === null) figure = <span className={styles.empty}>Sin dato</span>;
+  else if (value === null) figure = <span className={styles.empty}>{emptyLabel}</span>;
   else
     figure = (
       <span className={styles.figure} data-figure="">
@@ -94,9 +97,17 @@ export function StatTile({
       )
     ) : null;
 
+  // La flecha es la señal en reposo de que la tarjeta abre algo (en táctil no hay hover).
+  const labelNode = (
+    <span className={styles.label}>
+      {label}
+      {onOpen ? <ChevronRight className={styles.open} aria-hidden="true" /> : null}
+    </span>
+  );
+
   const body = hero ? (
     <span className={cn(styles.tile, styles.hero)} aria-busy={state === "loading" || undefined}>
-      <span className={styles.label}>{label}</span>
+      {labelNode}
       <span className={styles.heroRow}>
         {figure}
         {suffix && state === "ready" && value !== null ? <span className={styles.suffix}>{suffix}</span> : null}
@@ -107,9 +118,15 @@ export function StatTile({
   ) : (
     <span className={styles.tile} aria-busy={state === "loading" || undefined}>
       <span className={styles.text}>
-        <span className={styles.label}>{label}</span>
+        {labelNode}
         {deltaNode}
         {context ? <span className={styles.delta}>{context}</span> : null}
+        {/* Sin delta ni contexto se reserva la línea: las tarjetas de una grilla miden lo mismo. */}
+        {!deltaNode && !context ? (
+          <span className={styles.delta} aria-hidden="true">
+            {" "}
+          </span>
+        ) : null}
       </span>
       {figure}
     </span>

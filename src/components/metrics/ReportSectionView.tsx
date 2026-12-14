@@ -221,6 +221,7 @@ function MetricBlockCard({
       unit={def.unit}
       onInfo={() => onInfo(def)}
       current={resolved.current}
+      notApplicable={resolved.notApplicable}
       missing={resolved.missing}
       missingMessage={
         resolved.missing.includes("__query_evaluating__")

@@ -1,0 +1,7 @@
+/* Ícono del aviso "Sin dueño": tamaño y trazo de los tokens. */
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

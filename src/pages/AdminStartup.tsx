@@ -1,6 +1,6 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -21,6 +21,8 @@ import { Users as UsersIcon } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
 import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { BrandName } from "@/components/brand/BrandName";
+import { sectionAnchorDomId, useSectionAnchor } from "@/hooks/useSectionAnchor";
+import { adminBackLink } from "@/lib/adminBackLink";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
@@ -53,6 +55,9 @@ type ConnectionRow = {
 export default function AdminStartup() {
   const { id } = useParams();
   const { isAdmin, loading } = useAuth();
+  const back = adminBackLink(useLocation().state, { to: "/admin/companies", label: "Volver a Startups" });
+  const [planLoaded, setPlanLoaded] = useState(false);
+  const onPlanLoaded = useCallback(() => setPlanLoaded(true), []);
   const [startup, setStartup] = useState<CompanyProfile | null>(null);
   const [loadingStartup, setLoadingStartup] = useState(true);
 
@@ -151,13 +156,16 @@ export default function AdminStartup() {
     }
   };
 
+  // `?bloque=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
+  useSectionAnchor(["plan"], planLoaded && (latestLoaded !== undefined || healthFailed));
+
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
   return (
     <AppLayout>
       <div className="page-container">
-        <BackLink to="/admin/companies" label="Volver a Startups" className="mb-6" />
+        <BackLink to={back.to} label={back.label} className="mb-6" />
 
         {loadingStartup ? (
           <LoadingCard lines={4} />
@@ -219,9 +227,11 @@ export default function AdminStartup() {
                   )}
                 </Card>
 
-                <Card>
-                  {id && <CompanyPlanPanel companyId={id} companyName={startup.name} />}
-                </Card>
+                <div id={sectionAnchorDomId("plan")} tabIndex={-1} className="scroll-mt-header rounded-card outline-none focus-visible:shadow-focus">
+                  <Card>
+                    {id && <CompanyPlanPanel companyId={id} companyName={startup.name} onLoaded={onPlanLoaded} />}
+                  </Card>
+                </div>
 
                 <Card title="Detalles">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

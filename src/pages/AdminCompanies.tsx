@@ -10,6 +10,7 @@ import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
 import { MembersCell } from "@/components/admin/MembersCell";
+import { BulkSelectionBar } from "@/components/admin/BulkSelectionBar";
 import { OwnerMissingNote } from "@/components/admin/OwnerMissingNote";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { useTablePage } from "@/hooks/useTablePage";
@@ -29,7 +30,7 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Building2, Link2 } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
-import { runBulkRequests } from "@/lib/bulkDelete";
+import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadError } from "@/components/LoadError";
@@ -63,6 +64,7 @@ type CompanyUser = {
   full_name: string | null;
   role: string;
   company_id: string | null;
+  is_owner?: boolean;
   is_active: boolean;
 };
 type StatusFilter = "all" | "active" | "inactive";
@@ -327,23 +329,6 @@ export default function AdminCompanies() {
           }
         />
 
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 rounded-btn border border-border-strong bg-pill-bg px-4 py-2 mb-3">
-            <span className="text-base font-medium text-text flex-1">
-              {selected.size} startup{selected.size === 1 ? "" : "s"} seleccionada{selected.size === 1 ? "" : "s"}
-            </span>
-            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy}>
-              Desactivar
-            </Button>
-            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
-              Eliminar
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
-              Cancelar
-            </Button>
-          </div>
-        )}
-
         {companiesLoading ? (
           <SkeletonSection rows={5} columns={5} />
         ) : companiesError ? (
@@ -352,14 +337,15 @@ export default function AdminCompanies() {
           <>
             <DataTable
               selectable
+            centerCells
               selectedKeys={selected}
               onSelectionChange={setSelected}
               columns={[
                 {
                   header: "Nombre",
                   cell: (c) => (
-                    <Link to={`/admin/startup/${c.company_id}`} className="font-medium inline-flex items-center gap-2 hover:underline">
-                      {c.name}
+                    <Link to={`/admin/startup/${c.company_id}`} className="font-medium inline-flex max-w-field-md items-center gap-2 hover:underline">
+                      <span className="truncate" title={c.name}>{c.name}</span>
                       {c.is_demo && (
                         <Badge>Demo</Badge>
                       )}
@@ -368,11 +354,13 @@ export default function AdminCompanies() {
                 },
                 {
                   header: "Usuarios",
+                  // El aviso "Sin dueño" queda en una sola línea: todas las filas miden lo mismo con o sin él.
+                  cellClassName: "whitespace-nowrap",
                   cell: (c) => (
-                    <>
+                    <div className="flex items-center gap-3">
                       <MembersCell members={users.filter((u) => u.company_id === c.company_id)} />
                       <OwnerMissingNote org={{ id: c.company_id, kind: "company", is_active: c.is_active }} users={users} />
-                    </>
+                    </div>
                   ),
                 },
                 {
@@ -438,6 +426,20 @@ export default function AdminCompanies() {
             />
             <TablePagination page={page} totalPages={totalPages} totalCount={filteredCount} onPageChange={setPage} />
           </>
+        )}
+
+        {selected.size > 0 && (
+          <BulkSelectionBar label={`${selected.size} startup${selected.size === 1 ? "" : "s"} seleccionada${selected.size === 1 ? "" : "s"}`}>
+            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy}>
+              Desactivar
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
+              Eliminar
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
+              Cancelar
+            </Button>
+          </BulkSelectionBar>
         )}
       </div>
 
@@ -538,7 +540,7 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))} Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan.`}
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

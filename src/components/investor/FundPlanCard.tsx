@@ -6,10 +6,11 @@ import { assistantState } from "@/lib/assistantAvailability";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { AiUsageMeter } from "@/components/plan/AiUsageMeter";
-import { describeFundPlan } from "@/lib/fundPlan";
+import { describeFundPlan, fundCauseNotice } from "@/lib/fundPlan";
+import { withContactLink } from "@/components/plan/withContactLink";
 import { seatsSummary, useFundSeatsQuery } from "@/lib/fundSeats";
 import { errorStatus } from "@/lib/loadError";
-import { planContactMailto, useMyPlanQuery } from "@/lib/plans";
+import { formatPlanDate, planContactMailto, useMyPlanQuery } from "@/lib/plans";
 import { Mail } from "lucide-react";
 
 /**
@@ -71,8 +72,9 @@ export function FundPlanCard() {
       {assistantState(query.data?.ai_credits) === "unavailable" && <p className="text-base text-text-secondary">{ASSISTANT_UNAVAILABLE_FUND}</p>}
       {assistantState(query.data?.ai_credits) === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
       {view.cause && (
-        <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
-          {view.cause}
+        <p role="status" data-testid="fund-plan-cause" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
+          {/* Una sola causa, con el contacto como enlace para el dueño y la pista de pedírselo al dueño para el miembro. */}
+          {withContactLink(fundCauseNotice(view.cause, { isOwner: fp.can_manage, hasConnections: (fp.connected_count ?? 0) > 0, until: formatPlanDate(fp.plan_valid_until) || null }))}
         </p>
       )}
       {!fp.can_manage && <p className="text-base text-text-secondary">El plan y los lugares los gestiona el dueño de tu fondo.</p>}
@@ -83,8 +85,8 @@ export function FundPlanCard() {
           </Button>
         </div>
       )}
-      {/* Un solo contacto: el botón del dueño. */}
-      {fp.can_manage && fp.state !== "check_failed" && (
+      {/* Un solo contacto: con una causa el correo ya va en el aviso; sin causa, el botón del dueño. */}
+      {fp.can_manage && fp.state !== "check_failed" && !view.cause && (
         <div>
           <Button variant="primary" asChild icon={<Mail aria-hidden="true" />}>
             <a href={planContactMailto(subject)}>Hablar con el equipo</a>

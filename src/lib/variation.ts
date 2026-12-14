@@ -1,4 +1,6 @@
 import { percentChange } from "@/lib/metrics";
+import { formatNumber } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 
 // F.4 (D96): "variación" siempre dice contra qué período compara. Regla única para Dashboard y ficha del fondo:
 // se compara contra el MES CALENDARIO ANTERIOR al del dato mostrado. Si ese mes no tiene dato no se inventa nada:
@@ -26,19 +28,22 @@ export function variationLabel(comparedPeriod: string, readingPeriod: string): s
   return `vs. ${periodName(comparedPeriod, readingYear)}`;
 }
 
-/** Número es-AR con coma decimal: 12,3. */
-export function formatChangePercent(change: number): string {
-  return Math.abs(change).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Valor absoluto con el formato de numeración de la startup: un decimal si hay fracción (12,3), ninguno si es cero (640). */
+export function formatChangePercent(change: number, numberFormat: NumberFormat | null = null): string {
+  return formatNumber(Math.round(Math.abs(change) * 10) / 10, numberFormat, 1);
 }
+
+/** Un cambio que al redondear a un decimal es 0,0 no es un aumento ni una baja (INV-22). */
+export const roundsToNoChange = (change: number): boolean => Math.round(Math.abs(change) * 10) === 0;
 
 /**
  * Delta de una variación para StatTile. Un cambio que al redondear a un decimal es 0,0 es "Sin cambios" y no lleva flecha:
  * una flecha hacia arriba junto a "0,0%" se lee como un aumento (INV-22). Sin comparación: sin flecha.
  */
-export function variationDelta(change: number | null, label: string | null): { text: string; trend?: "up" | "down" } {
+export function variationDelta(change: number | null, label: string | null, numberFormat: NumberFormat | null = null): { text: string; trend?: "up" | "down" } {
   if (change === null || label === null) return { text: "Sin comparación" };
-  if (Math.round(Math.abs(change) * 10) === 0) return { text: `Sin cambios ${label}` };
-  return { text: `${formatChangePercent(change)}% ${label}`, trend: change > 0 ? "up" : "down" };
+  if (roundsToNoChange(change)) return { text: `Sin cambios ${label}` };
+  return { text: `${formatChangePercent(change, numberFormat)}% ${label}`, trend: change > 0 ? "up" : "down" };
 }
 
 export type Comparison = { change: number | null; comparedPeriod: string | null; label: string | null };

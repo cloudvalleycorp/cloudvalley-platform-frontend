@@ -1,10 +1,11 @@
 import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
+import { BulkSelectionBar } from "@/components/admin/BulkSelectionBar";
 import { ExportContactsDialog } from "@/components/admin/ExportContactsDialog";
 import { DeletedMembersSection } from "@/components/team/DeletedMembersSection";
 import { DataTable } from "@/components/DataTable";
@@ -29,7 +30,7 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Users as UsersIcon, Download } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
-import { runBulkRequests } from "@/lib/bulkDelete";
+import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
@@ -66,6 +67,9 @@ type User = {
 type Company = { company_id: string; name: string; is_demo?: boolean };
 type Fund = { fund_id: string; name: string; is_demo?: boolean };
 
+// Celdas compactas (--space-2 de margen lateral) para que Usuarios entre en el contenedor sin scroll horizontal a 1440.
+const COMPACT = { cellClassName: "px-2", headerClassName: "px-2" };
+
 export default function AdminUsers() {
   const { isAdmin, loading, email: currentEmail } = useAuth();
   const queryClient = useQueryClient();
@@ -84,15 +88,20 @@ export default function AdminUsers() {
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
   const patchUrl = useUrlPatch();
+  // "Ver en Usuarios" llega con el correo en el estado del router: siembra el buscador sin escribirlo en la URL. Mientras
+  // dura, lo que se edita en el buscador tampoco va a la URL; al vaciarlo vuelve el comportamiento de siempre.
+  const [seededSearch, setSeededSearch] = useState<string | null>((useLocation().state as { userSearch?: string } | null)?.userSearch ?? null);
+  const shownSearch = seededSearch ?? search;
+  const changeSearch = (value: string) => (seededSearch === null ? setSearch(value) : setSeededSearch(value || null));
   const visibleUsers = useMemo(
     () =>
       users.filter((u) => {
         if (roleFilter !== "all" && u.role !== roleFilter) return false;
-        const q = search.trim().toLowerCase();
+        const q = shownSearch.trim().toLowerCase();
         if (!q) return true;
         return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
       }),
-    [users, search, roleFilter]
+    [users, shownSearch, roleFilter]
   );
 
   const { data: companies = [] } = useQuery({
@@ -440,8 +449,8 @@ export default function AdminUsers() {
         </div>
 
         <DataTableToolbar
-          search={search}
-          onSearchChange={setSearch}
+          search={shownSearch}
+          onSearchChange={changeSearch}
           searchPlaceholder="Buscar por nombre o correo…"
           filters={
             <Select value={roleFilter} onValueChange={(v: "all" | Role) => setRoleFilter(v)}>
@@ -456,23 +465,6 @@ export default function AdminUsers() {
           }
         />
 
-        {selected.size > 0 && (
-          <div className="flex items-center gap-3 rounded-btn border border-border-strong bg-pill-bg px-4 py-2 mb-3">
-            <span className="text-base font-medium text-text flex-1">
-              {selected.size} usuario{selected.size === 1 ? "" : "s"} seleccionado{selected.size === 1 ? "" : "s"}
-            </span>
-            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
-              Desactivar
-            </Button>
-            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
-              Eliminar
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
-              Cancelar
-            </Button>
-          </div>
-        )}
-
         {usersLoading ? (
           <SkeletonSection rows={6} columns={8} />
         ) : usersError ? (
@@ -480,33 +472,42 @@ export default function AdminUsers() {
         ) : (
           <DataTable
             selectable
+            centerCells
             selectedKeys={selected}
             onSelectionChange={setSelected}
             columns={[
               {
                 header: "Nombre",
+                // Una sola línea por celda: nombres y correos largos se truncan (con title) para que la tabla entre en el contenedor sin scroll horizontal.
+                ...COMPACT,
                 cell: (u) => (
-                  <span className="font-medium inline-flex items-center gap-2">
-                    {u.full_name ?? "Sin dato"}
+                  <span className="font-medium inline-flex max-w-field-md items-center gap-2">
+                    <span className="truncate" title={u.full_name ?? undefined}>{u.full_name ?? "Sin dato"}</span>
                     {isDemoUser(u) && (
                       <Badge>Demo</Badge>
                     )}
                   </span>
                 ),
               },
-              { header: "Correo", cell: (u) => <span className="text-text-secondary">{u.email}</span> },
-              { header: "Rol", cell: (u) => <RoleBadge role={u.role} /> },
+              { header: "Correo", ...COMPACT, cell: (u) => <span className="block max-w-field-md truncate text-text-secondary" title={u.email}>{u.email}</span> },
+              { header: "Rol", ...COMPACT, cell: (u) => <RoleBadge role={u.role} /> },
               {
                 header: "Startup / Fondo",
-                cell: (u) => (
-                  <span className="text-text-secondary">
-                    {u.role === "investor" ? (u.fund_name ?? "Sin dato") : (u.company_name ?? "Sin dato")}
-                  </span>
-                ),
+                ...COMPACT,
+                cell: (u) => {
+                  const org = u.role === "investor" ? (u.fund_name ?? "Sin dato") : (u.company_name ?? "Sin dato");
+                  return (
+                    <span className="block max-w-field-md truncate text-text-secondary" title={org}>
+                      {org}
+                    </span>
+                  );
+                },
               },
-              { header: "Estado", cell: (u) => <StatusBadge isActive={u.is_active} /> },
+              { header: "Estado", ...COMPACT, cell: (u) => <StatusBadge isActive={u.is_active} /> },
               {
                 header: "Se unió",
+                cellClassName: "whitespace-nowrap px-2",
+                headerClassName: "px-2",
                 cell: (u) => (
                   <span className="text-xs text-text-secondary">
                     {u.created_at ? new Date(u.created_at).toLocaleDateString("es-AR") : "Sin dato"}
@@ -515,6 +516,8 @@ export default function AdminUsers() {
               },
               {
                 header: "Último acceso",
+                cellClassName: "whitespace-nowrap px-2",
+                headerClassName: "px-2",
                 cell: (u) => (
                   <span className="text-xs text-text-secondary">
                     {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString("es-AR") : "Aún no ingresó"}
@@ -524,7 +527,8 @@ export default function AdminUsers() {
               {
                 header: "Acciones",
                 align: "right",
-                cellClassName: "whitespace-nowrap",
+                cellClassName: "whitespace-nowrap px-2",
+                headerClassName: "px-2",
                 cell: (u) => (
                   <div className="flex items-center justify-end gap-2">
                     <IconButton
@@ -551,7 +555,7 @@ export default function AdminUsers() {
                   icon={UsersIcon}
                   title="Ningún usuario coincide con el filtro."
                   description="Prueba con otro nombre, correo o rol, o quita los filtros."
-                  action={{ label: "Quitar filtros", onClick: () => patchUrl({ q: null, rol: null }, { replace: true }) }}
+                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null }, { replace: true }); } }}
                 />
               ) : (
                 <EmptyState
@@ -564,6 +568,20 @@ export default function AdminUsers() {
               )
             }
           />
+        )}
+
+        {selected.size > 0 && (
+          <BulkSelectionBar label={`${selected.size} usuario${selected.size === 1 ? "" : "s"} seleccionado${selected.size === 1 ? "" : "s"}`}>
+            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
+              Desactivar
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
+              Eliminar
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
+              Cancelar
+            </Button>
+          </BulkSelectionBar>
         )}
       </div>
 
@@ -744,7 +762,7 @@ export default function AdminUsers() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${bulkTargetIds.length} usuario${bulkTargetIds.length === 1 ? "" : "s"}?`}
-        description="Esta acción no se puede deshacer."
+        description={`${affectedSummary(users.filter((u) => bulkTargetIds.includes(u.user_id)).map((u) => u.full_name || u.email))} Esta acción no se puede deshacer.`}
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

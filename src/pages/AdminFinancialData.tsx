@@ -1,7 +1,7 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
@@ -24,9 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
-import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { PLAN_LABELS, PLAN_STATE_LABELS, fetchAllCompanyPlans, formatPlanDate } from "@/lib/plans";
-import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { errorStatus } from "@/lib/loadError";
 import {
@@ -36,17 +34,16 @@ import {
   LIST_FINANCIAL_IMPORT_LOG_URL,
   LIST_FINANCIAL_RECORDS_URL,
   LIST_FINANCIAL_METRICS_URL,
-  UPDATE_FINANCIAL_RECORD_URL,
-  DELETE_FINANCIAL_RECORD_URL,
   type ReportStatus,
   type ReportStatusEntry,
   type ImportLogEntry,
   type FinancialMetricDef,
   type FinancialRecordRow,
-  type RowError,
 } from "@/lib/financialData";
+import { deleteRecord, updateRecord } from "@/lib/workbookSync";
+import { WorkbookApiError } from "@/lib/workbookAnalysis";
 import { toast } from "sonner";
-import { History, Building2, Pencil, Trash2, AlertTriangle } from "lucide-react";
+import { History, Building2, Pencil, AlertTriangle } from "lucide-react";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
 import styles from "./AdminFinancialData.module.css";
@@ -72,6 +69,16 @@ const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: BadgeVariant
   pendiente: { label: "Sin cargar", variant: "neutral" },
   con_errores: { label: "Con errores", variant: "danger" },
 };
+
+/** "2026-11" -> "noviembre 2026". Un período mal formado se muestra tal cual. */
+function monthLabel(period: string): string {
+  return /^\d{4}-\d{2}$/.test(period) ? `${periodName(period)} ${period.slice(0, 4)}` : period;
+}
+
+type EditingRecord = { period: string; metric: string; label: string; value: number; recordId: string };
+
+const DELETE_WARNING =
+  "Esta acción no se puede deshacer. La startup y los fondos que ven datos en vivo dejan de ver este valor. Los fondos con un Update de valores fijos siguen viendo el número enviado. El estado de carga del mes no se actualiza.";
 
 /** "2026-11" -> "Datos de noviembre 2026". Un período vacío o mal formado no inventa un mes. */
 function periodHeader(period: string): string {
@@ -112,7 +119,8 @@ export default function AdminFinancialData() {
     refetchOnWindowFocus: false,
   });
   const planByCompany = useMemo(() => new Map((planQuery.data?.items ?? []).map((p) => [p.company_id, p])), [planQuery.data]);
-  const [managingPlan, setManagingPlan] = useState<Company | null>(null);
+  // La ficha vuelve aquí con el mismo período y filtro (ADM-24): se pasa en el estado del router, no en la URL de la ficha.
+  const location = useLocation();
 
   const loadStatuses = async () => {
     setLoadingStatuses(true);
@@ -121,7 +129,7 @@ export default function AdminFinancialData() {
       if (companyFilter !== "all") params.set("company_id", companyFilter);
       const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?${params.toString()}`, { credentials: "include" });
       if (!res.ok) {
-        // Un dato que no cargó no es "Sin cargar": se guarda el error y la tabla muestra "—".
+        // Un dato que no cargó no es "Sin cargar": se guarda el error y la tabla muestra "Sin dato".
         setStatuses({});
         setStatusesError({ status: res.status });
         return;
@@ -211,6 +219,8 @@ export default function AdminFinancialData() {
   const [historyCompany, setHistoryCompany] = useState<Company | null>(null);
   const [historyLogs, setHistoryLogs] = useState<ImportLogEntry[]>([]);
   const [historyRecords, setHistoryRecords] = useState<FinancialRecordRow[]>([]);
+  // Id de cada valor en `records` (período -> input_key -> id): es lo que piden update-record y delete-record.
+  const [historyRecordIds, setHistoryRecordIds] = useState<Record<string, Record<string, string>>>({});
   const [historyMetricDefs, setHistoryMetricDefs] = useState<FinancialMetricDef[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   // Distingue "la request falló" de "no hay datos todavía" — antes un 500
@@ -239,8 +249,10 @@ export default function AdminFinancialData() {
       if (recordsRes.ok) {
         const recordsData = await recordsRes.json();
         setHistoryRecords(Array.isArray(recordsData?.records) ? recordsData.records : []);
+        setHistoryRecordIds(recordsData?.record_ids && typeof recordsData.record_ids === "object" ? recordsData.record_ids : {});
       } else {
         setHistoryRecords([]);
+        setHistoryRecordIds({});
         setHistoryErrors((e) => ({ ...e, records: true }));
       }
       const metricsData = metricsRes.ok ? await metricsRes.json() : null;
@@ -248,6 +260,7 @@ export default function AdminFinancialData() {
     } catch {
       setHistoryLogs([]);
       setHistoryRecords([]);
+      setHistoryRecordIds({});
       setHistoryMetricDefs([]);
       setHistoryErrors({ logs: true, records: true });
     } finally {
@@ -280,83 +293,91 @@ export default function AdminFinancialData() {
     return Array.from(keysWithData).map((key) => ({ key, label: labelByKey.get(key) ?? key }));
   }, [historyMetricDefs, historyRecords]);
 
-  // CRUD de registros puntuales (Fase 5, backend confirmado 2026-09-21,
-  // Bloque 2) — edición/eliminación de un (período, métrica) puntual.
-  const [editingRecord, setEditingRecord] = useState<{ period: string; metric: string; label: string; value: number } | null>(null);
+  // Corregir o eliminar un valor suelto (período, métrica) con el `record_id` que entrega list-records.
+  const [editingRecord, setEditingRecord] = useState<EditingRecord | null>(null);
   const [editValue, setEditValue] = useState("");
-  const [savingRecord, setSavingRecord] = useState(false);
-  const [recordErrors, setRecordErrors] = useState<RowError[]>([]);
+  const [recordBusy, setRecordBusy] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
+  // La confirmación de borrado vive dentro del mismo diálogo de edición (sin un tercer diálogo).
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmingDelete) backRef.current?.focus();
+  }, [confirmingDelete]);
+  // Mientras se envía, los botones quedan deshabilitados y el foco cae al contenedor del diálogo. Si falla, vuelve a un botón
+  // (en la confirmación de borrado, al seguro "Volver"; en la edición, a "Guardar").
+  useEffect(() => {
+    if (recordBusy || !recordError) return;
+    (confirmingDelete ? backRef : saveRef).current?.focus();
+  }, [recordBusy, recordError, confirmingDelete]);
 
-  const openEditRecord = (period: string, metric: string, label: string, value: number) => {
-    setEditingRecord({ period, metric, label, value });
-    setEditValue(String(value));
-    setRecordErrors([]);
+  const openEditRecord = (record: EditingRecord) => {
+    setEditingRecord(record);
+    setEditValue(String(record.value));
+    setRecordError(null);
+    setConfirmingDelete(false);
+  };
+  const closeEditRecord = () => {
+    setEditingRecord(null);
+    setConfirmingDelete(false);
+  };
+  // Escape y la X: en modo confirmación vuelven a la edición; en edición cierran.
+  const dismissEditRecord = () => {
+    if (!confirmingDelete) return closeEditRecord();
+    setConfirmingDelete(false);
+    setRecordError(null);
+  };
+  const reloadAfterChange = (company: Company) => {
+    loadHistory(company);
+    loadStatuses();
+  };
+  const failRecord = (err: unknown, fallback: string) => {
+    if (err instanceof WorkbookApiError && err.status === 404) {
+      toast.error("No encontramos ese valor");
+      closeEditRecord();
+      if (historyCompany) reloadAfterChange(historyCompany);
+      return;
+    }
+    setRecordError(err instanceof Error && err.message ? err.message : fallback);
   };
 
   const saveRecord = async () => {
     if (!historyCompany || !editingRecord) return;
     const value = Number(editValue);
-    if (Number.isNaN(value)) {
-      toast.error("Valor inválido");
+    // Un campo vacío no es un cero.
+    if (editValue.trim() === "" || !Number.isFinite(value)) {
+      setRecordError("Escribe el nuevo valor como número. Para dejar el mes sin dato, elimina el valor.");
       return;
     }
-    setSavingRecord(true);
+    setRecordBusy(true);
+    setRecordError(null);
     try {
-      const res = await fetch(UPDATE_FINANCIAL_RECORD_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_id: historyCompany.company_id,
-          period: editingRecord.period,
-          metric: editingRecord.metric,
-          value,
-        }),
-      });
-      if (await handleGatewayError(res)) return;
-      const data = (await res.json()) as { row_errors: RowError[] };
-      if (data.row_errors.length > 0) {
-        setRecordErrors(data.row_errors);
-        toast.error("El valor no se guardó. Revisa el motivo abajo");
-        return;
-      }
-      toast.success("Valor actualizado");
-      setEditingRecord(null);
-      loadHistory(historyCompany);
-      loadStatuses();
-    } catch {
-      toast.error("No se pudo guardar");
+      const res = await updateRecord({ company_id: historyCompany.company_id, record_id: editingRecord.recordId, value });
+      toast.success(res.changed ? "Valor actualizado" : "El valor ya estaba así");
+      closeEditRecord();
+      reloadAfterChange(historyCompany);
+    } catch (err) {
+      failRecord(err, "No pudimos guardar el valor. Prueba de nuevo.");
     } finally {
-      setSavingRecord(false);
+      setRecordBusy(false);
     }
   };
 
-  const [deletingRecord, setDeletingRecord] = useState<{ period: string; metric: string; label: string } | null>(null);
-  const [deletingBusy, setDeletingBusy] = useState(false);
-
-  const confirmDeleteRecord = async () => {
-    if (!historyCompany || !deletingRecord) return;
-    setDeletingBusy(true);
+  const removeRecord = async () => {
+    if (!historyCompany || !editingRecord) return;
+    setRecordBusy(true);
+    setRecordError(null);
     try {
-      const res = await fetch(DELETE_FINANCIAL_RECORD_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_id: historyCompany.company_id,
-          period: deletingRecord.period,
-          metric: deletingRecord.metric,
-        }),
-      });
-      if (await handleGatewayError(res)) return;
-      toast.success("Registro eliminado");
-      setDeletingRecord(null);
-      loadHistory(historyCompany);
-      loadStatuses();
-    } catch {
-      toast.error("No se pudo eliminar");
+      const res = await deleteRecord({ company_id: historyCompany.company_id, record_id: editingRecord.recordId });
+      toast.success("Valor eliminado");
+      for (const n of res.notes ?? []) toast.message(n.message);
+      closeEditRecord();
+      reloadAfterChange(historyCompany);
+    } catch (err) {
+      failRecord(err, "No pudimos eliminar el valor. Prueba de nuevo.");
     } finally {
-      setDeletingBusy(false);
+      setRecordBusy(false);
     }
   };
 
@@ -421,10 +442,11 @@ export default function AdminFinancialData() {
               {
                 header: periodHeader(period),
                 cell: (c: Company) => {
-                  if (statusesError) return <span className="text-text-secondary">—</span>;
+                  if (statusesError) return <span className="text-text-secondary">Sin dato</span>;
                   const entry = statuses[c.company_id];
                   if (!entry) return <Badge variant="neutral">Sin cargar</Badge>;
-                  const cfg = STATUS_CONFIG[entry.status];
+                  // Un estado que el servidor agregue y la pantalla no conozca se muestra como "Sin dato", no se rompe la tabla ni se inventa un estado.
+                  const cfg = STATUS_CONFIG[entry.status] ?? { label: "Sin dato", variant: "neutral" as const };
                   return (
                     <button
                       type="button"
@@ -448,9 +470,9 @@ export default function AdminFinancialData() {
                         {planQuery.isLoading ? (
                           <LoadingState variant="inline" className="text-xs" />
                         ) : planQuery.isError ? (
-                          <span className="text-text-secondary">—</span>
+                          <span className="text-text-secondary">Sin dato</span>
                         ) : !eff || !eff.tier ? (
-                          <span className="text-text-secondary">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "—"}</span>
+                          <span className="text-text-secondary">{entry?.missing_plan ? "Sin plan cargado (se trata como Basic)" : "Sin dato"}</span>
                         ) : (
                           <>
                             <span className="block text-text font-medium">
@@ -464,8 +486,14 @@ export default function AdminFinancialData() {
                           </>
                         )}
                       </div>
-                      <Button size="sm" variant="secondary" className="self-start" onClick={() => setManagingPlan(c)} aria-label={`Gestionar el plan de ${c.name}`}>
-                        Gestionar plan
+                      <Button asChild size="sm" variant="secondary" className="self-start">
+                        <Link
+                          to={`/admin/startup/${c.company_id}?bloque=plan`}
+                          state={{ backTo: `/admin/financial-data${location.search}`, backLabel: "Volver a Planes y datos" }}
+                          aria-label={`Gestionar el plan de ${c.name}`}
+                        >
+                          Gestionar plan
+                        </Link>
                       </Button>
                       {loadingSources ? (
                         <LoadingState variant="inline" className="text-xs" />
@@ -524,21 +552,6 @@ export default function AdminFinancialData() {
 
       <FormDialog
         size="xwide"
-        open={!!managingPlan}
-        onOpenChange={(o) => !o && setManagingPlan(null)}
-        title={`Plan de ${managingPlan?.name}`}
-        description="Plan que rige hoy, quién paga y hasta cuándo. Cada cambio pide un motivo y queda registrado."
-        footer={
-          <Button variant="secondary" onClick={() => setManagingPlan(null)}>
-            Cerrar
-          </Button>
-        }
-      >
-        {managingPlan && <CompanyPlanPanel companyId={managingPlan.company_id} companyName={managingPlan.name} />}
-      </FormDialog>
-
-      <FormDialog
-        size="xwide"
         open={!!historyCompany}
         onOpenChange={(o) => !o && setHistoryCompany(null)}
         title={`Historial de ${historyCompany?.name}`}
@@ -578,22 +591,18 @@ export default function AdminFinancialData() {
                       cell: (r: FinancialRecordRow) => {
                         const value = r[col.key];
                         if (value == null) return <span className="text-text-secondary">Sin dato</span>;
+                        const recordId = historyRecordIds[r.period]?.[col.key];
                         return (
                           <div className={styles.historyCell}>
-                            <IconButton
-                              size="sm"
-                              variant="ghost"
-                              label={`Editar ${col.label} de ${r.period}`}
-                              icon={<Pencil aria-hidden="true" />}
-                              onClick={() => openEditRecord(r.period, col.key, col.label, value)}
-                            />
-                            <IconButton
-                              size="sm"
-                              variant="danger"
-                              label={`Eliminar ${col.label} de ${r.period}`}
-                              icon={<Trash2 aria-hidden="true" />}
-                              onClick={() => setDeletingRecord({ period: r.period, metric: col.key, label: col.label })}
-                            />
+                            {recordId && (
+                              <IconButton
+                                size="sm"
+                                variant="ghost"
+                                label={`Editar ${col.label} de ${r.period}`}
+                                icon={<Pencil aria-hidden="true" />}
+                                onClick={() => openEditRecord({ period: r.period, metric: col.key, label: col.label, value, recordId })}
+                              />
+                            )}
                             <span className="tabular-nums">{value.toLocaleString()}</span>
                           </div>
                         );
@@ -624,35 +633,62 @@ export default function AdminFinancialData() {
       <FormDialog
         size="narrow"
         open={!!editingRecord}
-        onOpenChange={(o) => !o && setEditingRecord(null)}
-        title={`Editar ${editingRecord?.label} (${editingRecord?.period})`}
-        description="Corrige el valor de esta métrica para este período puntual."
-        onSubmit={saveRecord}
-        submitLabel="Guardar"
-        busy={savingRecord}
+        onOpenChange={(o) => !o && dismissEditRecord()}
+        title={
+          editingRecord
+            ? confirmingDelete
+              ? `¿Eliminar ${editingRecord.label} de ${monthLabel(editingRecord.period)}?`
+              : `Editar ${editingRecord.label} (${monthLabel(editingRecord.period)})`
+            : ""
+        }
+        description={confirmingDelete ? DELETE_WARNING : "Corrige el valor de esta métrica para este período puntual."}
+        busy={recordBusy}
+        error={recordError}
+        footerClassName={confirmingDelete ? undefined : "sm:justify-between"}
+        footer={
+          confirmingDelete ? (
+            <>
+              <Button key="volver" ref={backRef} variant="ghost" onClick={dismissEditRecord} disabled={recordBusy}>
+                Volver
+              </Button>
+              <Button key="confirmar" variant="danger-solid" onClick={() => void removeRecord()} disabled={recordBusy}>
+                Eliminar valor
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                key="eliminar"
+                variant="danger"
+                className="mt-4 sm:mt-0"
+                onClick={() => {
+                  setRecordError(null);
+                  setConfirmingDelete(true);
+                }}
+                disabled={recordBusy}
+              >
+                Eliminar valor
+              </Button>
+              <div key="acciones" className="flex flex-col-reverse gap-3 sm:flex-row">
+                <Button variant="ghost" onClick={closeEditRecord} disabled={recordBusy}>
+                  Cancelar
+                </Button>
+                <Button ref={saveRef} variant="primary" onClick={() => void saveRecord()} disabled={recordBusy}>
+                  Guardar
+                </Button>
+              </div>
+            </>
+          )
+        }
       >
-        <TextField label="Valor" type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus />
-        {recordErrors.length > 0 && (
-          <ul className="mt-2 space-y-1">
-            {recordErrors.map((e, i) => (
-              <li key={i} className="text-xs text-danger">
-                <span className="font-medium">{e.field}</span>: {e.reason}
-              </li>
-            ))}
-          </ul>
+        {confirmingDelete ? (
+          <p className="text-base text-text-secondary">
+            Valor actual: <span className="tabular-nums text-text">{editingRecord?.value.toLocaleString()}</span>
+          </p>
+        ) : (
+          <TextField label="Valor" type="number" value={editValue} onChange={(e) => setEditValue(e.target.value)} autoFocus />
         )}
       </FormDialog>
-
-      <ConfirmationDialog
-        open={!!deletingRecord}
-        onOpenChange={(o) => !o && setDeletingRecord(null)}
-        title={`¿Eliminar ${deletingRecord?.label} de ${deletingRecord?.period}?`}
-        description="Esta acción no se puede deshacer."
-        confirmLabel="Eliminar"
-        variant="destructive"
-        onConfirm={confirmDeleteRecord}
-        busy={deletingBusy}
-      />
     </AppLayout>
   );
 }

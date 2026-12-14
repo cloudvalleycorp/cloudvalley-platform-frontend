@@ -86,7 +86,7 @@ describe("MetricsOverviewTab: formato de numeración cargando (ADR-0069)", () =>
 
   it("con el formato cargado muestra la cifra y no hay skeleton ni anuncio", () => {
     const { container } = renderOverview();
-    expect(screen.getByText("$84,0k")).toBeInTheDocument();
+    expect(screen.getByText("$84k")).toBeInTheDocument();
     expect(container.querySelector("[data-skeleton]")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
   });

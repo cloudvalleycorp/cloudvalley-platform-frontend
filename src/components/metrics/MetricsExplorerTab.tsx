@@ -16,6 +16,7 @@ import { Button } from "@/components/ds";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LayoutGrid, Table2, ListChecks, PencilLine, BarChart3 } from "lucide-react";
+import iconStyles from "@/styles/icon.module.css";
 import { type MetricDef, type RawField, sourceLabel } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { periodKey, prevMonth, toPeriodString, periodRange } from "@/lib/metricPeriod";
@@ -32,14 +33,7 @@ import { useMemberPermissions } from "@/hooks/useMemberPermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { MANUAL_FORM_PAUSED_MESSAGE } from "@/lib/financialData";
-
-const FINANCIAL_CATEGORY_LABELS: Record<string, string> = {
-  revenue: "Revenue",
-  cash_efficiency: "Cash & Efficiency",
-};
-function labelForCategory(cat: string) {
-  return FINANCIAL_CATEGORY_LABELS[cat] ?? cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, " ");
-}
+import { labelForCategory } from "@/lib/metricCategories";
 
 const now = new Date();
 
@@ -408,10 +402,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
             <Tabs value={view} onValueChange={(v) => setView(v as "annual" | "monthly")}>
               <TabsList className="h-auto gap-1 bg-transparent p-0">
                 <TabsTrigger value="annual" title="Vista anual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
-                  <Table2 size={14} aria-hidden="true" /> Anual
+                  <Table2 className={iconStyles.icon} aria-hidden="true" /> Anual
                 </TabsTrigger>
                 <TabsTrigger value="monthly" title="Vista mensual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
-                  <LayoutGrid size={14} aria-hidden="true" /> Mensual
+                  <LayoutGrid className={iconStyles.icon} aria-hidden="true" /> Mensual
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -420,7 +414,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         {pageMode === "data" ? (
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="secondary" onClick={() => setPageMode("manage")}>
-              <ListChecks size={14} /> Todas las métricas
+              <ListChecks className={iconStyles.icon} aria-hidden="true" /> Todas las métricas
             </Button>
           </div>
         ) : (
@@ -431,7 +425,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
               if (metricId) navigate("/metrics?tab=explorer");
             }}
           >
-            <PencilLine size={14} /> Cargar mis números
+            <PencilLine className={iconStyles.icon} aria-hidden="true" /> Cargar mis números
           </Button>
         )}
       </div>
@@ -561,6 +555,13 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
               </div>
             )}
           </div>
+
+          {/* En táctil no hay tooltip: el significado del ojo y del candado va escrito. */}
+          {isOwner && !financial.loading && inputDefs.length + calcDefs.length > 0 && (
+            <p className="text-xs text-text-secondary mt-3">
+              El ojo indica que un fondo puede verla si la incluyes en un reporte compartido; el candado, que solo la ve tu equipo.
+            </p>
+          )}
 
         </>
       )}

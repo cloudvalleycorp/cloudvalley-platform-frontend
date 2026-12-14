@@ -2,6 +2,7 @@ import { aiCreditFailureFromBody, creditAudience } from "@/lib/aiCredits";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useMemo, useState } from "react";
 import { AlertTriangle, BarChart3, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
+import iconStyles from "@/styles/icon.module.css";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
@@ -18,6 +19,9 @@ import { useDashboardKpis } from "@/hooks/useDashboardKpis";
 import { DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { latestReading, periodMonthName, type MetricDef, type RawField, type InputsMap } from "@/lib/metrics";
 import { formatMetricUnit } from "@/lib/formatAmount";
+import { cn } from "@/lib/utils";
+import { labelForCategory } from "@/lib/metricCategories";
+import { applicableValue, notApplicable } from "@/lib/metricApplicability";
 import { missingInputsFor } from "@/lib/metricInputs";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import type { MetricClassWarning } from "@/lib/financialData";
@@ -54,10 +58,6 @@ type Props = {
 // MetricsExplorerTab.tsx (categoría con menor order_index primero) —
 // duplicado acá porque este tab no comparte estado con el Explorador, solo
 // se usa para el datalist de categoría del dialog de confirmación.
-function categoryLabel(cat: string) {
-  return cat.charAt(0).toUpperCase() + cat.slice(1).replace(/_/g, " ");
-}
-
 type CoverageErrorKind = "rate_limit" | "unavailable" | "generic" | "premium_locked" | "credits";
 const COVERAGE_ERROR_MESSAGES: Record<CoverageErrorKind, string> = {
   rate_limit: "Se alcanzó el límite de uso de IA por ahora. Prueba de nuevo en un rato.",
@@ -127,7 +127,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     }
     return Array.from(minOrder.entries())
       .sort((a, b) => a[1] - b[1])
-      .map(([id]) => ({ id, label: categoryLabel(id) }));
+      .map(([id]) => ({ id, label: labelForCategory(id) }));
   }, [metrics]);
 
   // list-metric-source-coverage (entregado por backend 2026-09-02) — nunca
@@ -318,8 +318,10 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     const series = values[m.id] ?? {};
     const periods = Object.keys(series).sort();
     const { period: readingPeriod, current, prev, stale } = latestReading(series);
-    const change = current != null && prev != null && prev !== 0 ? ((current - prev) / Math.abs(prev)) * 100 : null;
-    const sparkData = periods.map((p) => ({ v: series[p] ?? null }));
+    const isNotApplicable = notApplicable(m, current);
+    const before = applicableValue(m, prev);
+    const change = !isNotApplicable && current != null && before != null && before !== 0 ? ((current - before) / Math.abs(before)) * 100 : null;
+    const sparkData = periods.map((p) => ({ v: applicableValue(m, series[p]) }));
     const staleNote = stale && readingPeriod ? `Dato de ${periodMonthName(readingPeriod)}` : undefined;
     return (
       <MetricValueCard
@@ -330,7 +332,9 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         numberFormat={numberFormat}
         numberFormatLoading={companySettings.isLoading}
         onInfo={() => onOpenMetric(m.id)}
-        current={current}
+        current={isNotApplicable ? null : current}
+        notApplicable={!loadingValues && isNotApplicable}
+        compact
         missing={loadingValues ? ["cargando"] : current == null ? ["sin datos"] : []}
         missingMessage={loadingValues ? "Cargando…" : missingNotice(m)}
         change={change}
@@ -388,7 +392,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           !noKpisShown ? (
             <div className="flex items-center gap-2 flex-wrap">
               <Button variant="secondary" size="sm" onClick={() => setKpiPickerOpen(true)}>
-                <SlidersHorizontal size={12} aria-hidden="true" />
+                <SlidersHorizontal className={iconStyles.icon} aria-hidden="true" />
                 Elegir KPIs
               </Button>
             </div>
@@ -443,7 +447,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                 return (
                   <div key={key} className="border border-dashed border-border-strong bg-pill-bg rounded-card p-5 flex flex-col items-start justify-between min-h-tile">
                     <div className="flex items-center gap-2">
-                      <Sparkles size={13} strokeWidth={1.5} className="text-text" aria-hidden="true" />
+                      <Sparkles className={cn(iconStyles.icon, "text-text")} aria-hidden="true" />
                       <h3 className="text-base font-medium">{STANDARD_KEY_LABELS[key]}</h3>
                     </div>
                     <div>
@@ -482,7 +486,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               return (
                 <div key={key} className="border border-warning-border bg-warning-subtle rounded-card p-5 sm:col-span-2">
                   <div className="flex items-center gap-2 mb-2">
-                    <AlertTriangle size={13} strokeWidth={1.5} className="text-text-secondary" />
+                    <AlertTriangle className={cn(iconStyles.icon, "text-text-secondary")} aria-hidden="true" />
                     <h3 className="text-base font-medium">{STANDARD_KEY_LABELS[key]}: {group.length} métricas en conflicto</h3>
                   </div>
                   <div className="space-y-1 mb-3">
@@ -577,7 +581,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         action={
           !isMember && !loadingCoverage && !loadingHighlights && coverageError !== "premium_locked" ? (
             <Button variant="secondary" size="sm" onClick={searchImprovements}>
-              <Wand2 size={13} aria-hidden="true" /> {coverage || highlights ? "Volver a buscar" : "Buscar mejoras"}
+              <Wand2 className={iconStyles.icon} aria-hidden="true" /> {coverage || highlights ? "Volver a buscar" : "Buscar mejoras"}
             </Button>
           ) : undefined
         }

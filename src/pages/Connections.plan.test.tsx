@@ -66,7 +66,8 @@ describe("Conexiones del fondo: cupo", () => {
     asFund();
     renderIt();
     expect(await screen.findByRole("button", { name: "Aprobar" })).toBeEnabled();
-    for (const b of screen.getAllByRole("button", { name: /Solicitar conexión/ })) expect(b).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Buscar en CloudValley" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Invitar startups" })).toBeEnabled();
     expect(screen.queryByText(/Llegaste al máximo/)).not.toBeInTheDocument();
   });
 
@@ -76,9 +77,9 @@ describe("Conexiones del fondo: cupo", () => {
     renderIt();
     const approve = await screen.findByRole("button", { name: "Aprobar" });
     await waitFor(() => expect(approve).toBeDisabled());
-    expect(screen.getByRole("button", { name: /Solicitar conexión/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Buscar en CloudValley" })).toBeDisabled();
     const cause = screen.getByRole("status");
-    expect(cause).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.");
+    expect(cause).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escribe a team@cloudvalley.vc.");
     expect(approve).toHaveAttribute("aria-describedby", cause.id);
   });
 
@@ -86,7 +87,10 @@ describe("Conexiones del fondo: cupo", () => {
     fundPlan = { fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) };
     asFund();
     renderIt();
-    expect(await screen.findByText(/El plan de tu fondo venció\. Tus startups siguen conectadas, pero no puedes conectar startups nuevas\./)).toBeInTheDocument();
+    await screen.findByText(/No puedes conectar startups nuevas/);
+    const notice = document.getElementById("no-slots-cause")!;
+    expect(notice).toHaveTextContent("El plan de tu fondo venció el 31 de octubre de 2026. No puedes conectar startups nuevas. Para renovarlo, escribe a team@cloudvalley.vc.");
+    expect(within(notice).getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc");
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
   });
 
@@ -94,8 +98,51 @@ describe("Conexiones del fondo: cupo", () => {
     fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null, available: 0 }) };
     asFund();
     renderIt();
-    expect(await screen.findByText(/Tu fondo todavía no tiene un plan configurado\. Escríbenos y lo configuramos\./)).toBeInTheDocument();
+    await screen.findByText(/Tu fondo todavía no tiene un plan configurado\./);
+    expect(document.getElementById("no-slots-cause")).toHaveTextContent("Tu fondo todavía no tiene un plan configurado. Escribe a team@cloudvalley.vc y lo configuramos.");
     expect(screen.getByRole("button", { name: "Aprobar" })).toBeDisabled();
+  });
+
+  it("sin plan y sin conexiones: ni la ayuda de lugares ni 'cuando haya lugares' (la causa real es el plan)", async () => {
+    connections = [];
+    fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null, available: 0 }) };
+    asFund();
+    renderIt();
+    expect(await screen.findByText(/Tu fondo todavía no tiene un plan configurado/)).toBeInTheDocument();
+    expect(screen.getAllByText(/plan configurado/)).toHaveLength(1);
+    expect(screen.queryByText(/Cada startup conectada usa uno de tus lugares/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cuando haya lugares disponibles/)).not.toBeInTheDocument();
+  });
+
+  it("plan vencido sin conexiones: un solo aviso de la causa y sin 'lugares disponibles'", async () => {
+    connections = [];
+    fundPlan = { fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) };
+    asFund();
+    renderIt();
+    await screen.findByText(/El plan de tu fondo venció/);
+    expect(screen.getAllByText(/venció/)).toHaveLength(1);
+    expect(screen.queryByText(/lugares disponibles/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/siguen conectadas/)).not.toBeInTheDocument(); // sin conexiones sería falso
+  });
+
+  it("cupo lleno sin conexiones: el texto habla de conectar y de invitar, igual que los botones", async () => {
+    connections = [];
+    fundPlan = { fund_plan: fp({ available: 0, occupied: 5, connected_count: 5, reserved_invites_count: 0 }) };
+    asFund();
+    renderIt();
+    expect(await screen.findByText(/Podrás conectar startups cuando haya lugares disponibles\. Mientras tanto, puedes invitar startups nuevas por correo\./)).toBeInTheDocument();
+    expect(screen.queryByText(/solicitar conexiones/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Invitar startups" })).toBeEnabled();
+  });
+
+  it("miembro del fondo sin conexiones: una sola nota de que solo el dueño invita", async () => {
+    connections = [];
+    auth.v = { ...auth.v, is_owner: false };
+    asFund();
+    auth.v = { ...auth.v, is_owner: false };
+    renderIt();
+    expect(await screen.findByText("Cuando una startup se conecte con tu fondo, la verás aquí.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Solo el dueño/)).toHaveLength(1);
   });
 
   it("si no se pudo leer el plan no se bloquea nada: decide el servidor", async () => {
@@ -112,7 +159,7 @@ describe("Conexiones del fondo: cupo", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Aprobar" }));
     fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Aprobar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error.mock.calls[0][0]).toBe("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escríbenos.");
+    expect(toast.error.mock.calls[0][0]).toBe("Llegaste al máximo de startups conectadas de tu plan. Para ampliarlo, escribe a team@cloudvalley.vc.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 

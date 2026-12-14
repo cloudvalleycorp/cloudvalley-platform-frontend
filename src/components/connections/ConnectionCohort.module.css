@@ -1,0 +1,6 @@
+/* Ícono de la línea "Batch:" del lado startup: tamaño y trazo de los tokens, no valores sueltos. */
+.icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

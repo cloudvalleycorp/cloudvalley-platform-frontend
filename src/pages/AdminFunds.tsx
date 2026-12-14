@@ -39,7 +39,7 @@ import {
   type ConnectionFailure,
 } from "@/lib/connections";
 import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
-import { FundPlanPanel, capText, reservedText } from "@/components/admin/FundPlanPanel";
+import { capText, reservedText } from "@/components/admin/FundPlanPanel";
 import { LoadError } from "@/components/LoadError";
 import { errorStatus } from "@/lib/loadError";
 import { PLAN_LABELS, REASON_MAX, fetchAllFundPlans, formatPlanDate, isValidReason, todayIso, type PlanTier } from "@/lib/plans";
@@ -75,6 +75,7 @@ type FundUser = {
   full_name: string | null;
   role: string;
   fund_id: string | null;
+  is_owner?: boolean;
   is_active: boolean;
 };
 type StatusFilter = "all" | "active" | "inactive";
@@ -118,7 +119,6 @@ export default function AdminFunds() {
 
   const fundPlansQuery = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, enabled: isAdmin, staleTime: 60_000, refetchOnWindowFocus: false });
   const planByFund = useMemo(() => new Map((fundPlansQuery.data?.items ?? []).map((p) => [p.fund_id, p])), [fundPlansQuery.data]);
-  const [managingPlan, setManagingPlan] = useState<Fund | null>(null);
 
   const invalidateFunds = () => {
     queryClient.invalidateQueries({ queryKey: ["admin-funds"] });
@@ -435,11 +435,12 @@ export default function AdminFunds() {
                 },
                 {
                   header: "Miembros",
+                  // El aviso va debajo de los miembros: la fila ya es alta por el plan y al lado ensancharía la tabla más que el contenedor.
                   cell: (f) => (
-                    <>
+                    <div className="flex flex-col items-start gap-1">
                       <MembersCell members={users.filter((u) => u.fund_id === f.fund_id)} />
                       <OwnerMissingNote org={{ id: f.fund_id, kind: "fund", is_active: f.is_active }} users={users} />
-                    </>
+                    </div>
                   ),
                 },
                 {
@@ -477,8 +478,10 @@ export default function AdminFunds() {
                         title="Reenviar acceso"
                         icon={<Link2 aria-hidden="true" />}
                       />
-                      <Button size="sm" variant="ghost" onClick={() => setManagingPlan(f)} aria-label={`Plan y seats de ${f.name}`}>
-                        Plan y seats
+                      <Button asChild size="sm" variant="ghost">
+                        <Link to={`/admin/funds/${f.fund_id}?bloque=plan`} aria-label={`Plan y seats de ${f.name}`}>
+                          Plan y seats
+                        </Link>
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
                         <Pencil aria-hidden="true" /> Editar
@@ -568,21 +571,6 @@ export default function AdminFunds() {
             {createError}
           </p>
         )}
-      </FormDialog>
-
-      <FormDialog
-        size="xwide"
-        open={!!managingPlan}
-        onOpenChange={(o) => !o && setManagingPlan(null)}
-        title={`Plan y seats de ${managingPlan?.name}`}
-        description="Tope de startups conectadas, plan y vigencia. Cada cambio pide un motivo y queda registrado."
-        footer={
-          <Button variant="secondary" onClick={() => setManagingPlan(null)}>
-            Cerrar
-          </Button>
-        }
-      >
-        {managingPlan && <FundPlanPanel fundId={managingPlan.fund_id} fundName={managingPlan.name} />}
       </FormDialog>
 
       <FormDialog

@@ -24,6 +24,98 @@ function formatMoneyNumber(value: number, numberFormat: NumberFormat | null): st
   }).format(value);
 }
 
+/** Antepone "$" a una cifra ya formateada con el signo delante del símbolo: "-$30k", no "$-30k". */
+export function withDollar(n: string): string {
+  return n.startsWith("-") ? `-$${n.slice(1)}` : `$${n}`;
+}
+
+/** Unidad de un monto: "USD", "$", un código ISO o "(sin moneda)". */
+export function isMoneyUnit(unit: string | null | undefined): boolean {
+  return !!unit && (unit === "$" || unit === "(sin moneda)" || /^[A-Z]{3}$/.test(unit));
+}
+
+// Redondea antes de formatear: -0,04 con un decimal es "0,0", no "-0,0".
+function rounded(value: number, digits: number): number {
+  const f = 10 ** digits;
+  return Math.round(value * f) / f + 0;
+}
+
+/**
+ * Regla única de decimales para mostrar el valor de una métrica, igual en el Explorador, el reporte, la vista previa y
+ * el PDF. Dinero: sin decimales si es entero o desde 1.000, si no 2. Porcentaje y meses: 1. Ratio (x): 2. Resto: hasta 2.
+ * Devuelve solo el número: el símbolo o la unidad lo pone quien muestra. El dato guardado no cambia.
+ */
+export function formatMetricNumber(value: number, unit: string | null, numberFormat: NumberFormat | null): string {
+  if (isMoneyUnit(unit)) {
+    const digits = Number.isInteger(value) || Math.abs(value) >= 1_000 ? 0 : 2;
+    return fixed(rounded(value, digits), numberFormat, digits);
+  }
+  if (unit === "%" || unit === "meses") return fixed(rounded(value, 1), numberFormat, 1);
+  if (unit === "x") return fixed(rounded(value, 2), numberFormat, 2);
+  return formatNumber(value, numberFormat, 2);
+}
+
+export type ValueAxis = { domain: [number, number]; ticks: number[]; format: (value: number) => string };
+
+// El paso "redondo" (1, 2, 2,5, 5 por potencia de diez) que no pide más decimales que los de minStep.
+function niceStep(raw: number, minStep: number): number {
+  const target = Math.max(raw, minStep);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const fits = (step: number) => Math.abs(step / minStep - Math.round(step / minStep)) < 1e-6;
+  const factor = [1, 2, 2.5, 5].find((f) => target / magnitude <= f + 1e-9 && fits(f * magnitude)) ?? 10;
+  return factor * magnitude;
+}
+
+/**
+ * Eje de valores de un gráfico. Decide marcas y rótulos juntos, para que dentro de un eje no haya dos rótulos iguales y
+ * todos lleven los mismos decimales y la misma abreviatura (una serie plana o de rango muy chico abre el rango en vez
+ * de repetir la cifra). Completo hasta 9.999; desde 10.000 abreviado, con hasta 3 decimales.
+ * `percentChange`: eje de % de cambio, un decimal fijo y "+" en los positivos (ADR-0069).
+ */
+export function buildValueAxis(
+  values: (number | null | undefined)[],
+  unit: string | null,
+  numberFormat: NumberFormat | null,
+  { includeZero = false, percentChange = false }: { includeZero?: boolean; percentChange?: boolean } = {},
+): ValueAxis {
+  const data = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (includeZero || data.length === 0) data.push(0);
+  let lo = data.reduce((a, b) => Math.min(a, b));
+  let hi = data.reduce((a, b) => Math.max(a, b));
+  if (lo === hi) {
+    if (lo === 0) [lo, hi] = percentChange ? [-2, 2] : [0, 4];
+    else [lo, hi] = [lo - Math.abs(lo) * 0.1, hi + Math.abs(hi) * 0.1];
+  }
+
+  const peak = Math.max(Math.abs(lo), Math.abs(hi));
+  const tier = !percentChange && peak >= 10_000 ? SCALE_TIERS.find((t) => peak >= t.divisor) : undefined;
+  const divisor = tier?.divisor ?? 1;
+  const wholeData = data.every(Number.isInteger);
+  const minStep = percentChange ? 0.1 : tier ? divisor / 1_000 : wholeData ? 1 : isMoneyUnit(unit) ? 0.01 : 0.0001;
+  const step = niceStep((hi - lo) / 4, minStep);
+  const first = Math.floor(lo / step + 1e-9);
+  const last = Math.max(Math.ceil(hi / step - 1e-9), first + 1);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(15)));
+
+  let decimals = percentChange ? 1 : 0;
+  while (decimals < 6 && Math.abs((step / divisor) * 10 ** decimals - Math.round((step / divisor) * 10 ** decimals)) > 1e-6) decimals++;
+
+  const format = (value: number): string => {
+    const scaled = rounded(value / divisor, decimals);
+    const sign = scaled < 0 ? "-" : "";
+    // Un cero no lleva decimales ni sufijo: "$0", no "$0,0M".
+    const abs = scaled === 0 && !percentChange ? "0" : `${fixed(Math.abs(scaled), numberFormat, decimals)}${tier?.suffix ?? ""}`;
+    const n = `${sign}${abs}`;
+    if (percentChange) return `${value > 0 ? "+" : ""}${n}%`;
+    if (unit === "USD" || unit === "$") return `${sign}$${abs}`;
+    if (unit === "%") return `${n}%`;
+    if (unit === "x") return `${n}x`;
+    if (unit === "meses") return `${n} meses`;
+    return n;
+  };
+  return { domain: [ticks[0], ticks[ticks.length - 1]], ticks, format };
+}
+
 export function formatAmount(value: number, { numberFormat, valueType, currency }: FormatAmountOptions): string {
   const n = formatNumber(value, numberFormat);
   if (valueType === "percentage") return `${n}%`;
@@ -111,31 +203,34 @@ function abbreviate(value: number, numberFormat: NumberFormat | null): string {
     if (Math.abs(value) < divisor) continue;
     if (Math.abs(value / divisor) >= 999.95 && i > 0) {
       const up = SCALE_TIERS[i - 1];
-      return `${fixed(value / up.divisor, numberFormat, 1)}${up.suffix}`;
+      return `${formatNumber(value / up.divisor, numberFormat, 1)}${up.suffix}`;
     }
-    return `${fixed(value / divisor, numberFormat, 1)}${suffix}`;
+    return `${formatNumber(value / divisor, numberFormat, 1)}${suffix}`;
   }
   return formatNumber(value, numberFormat, 0);
 }
 
 /**
  * Valor de una métrica según su unidad ("USD", "%", "x", "meses" o ninguna) con el formato de la
- * startup. `compact` abrevia miles y millones para tarjetas ("$1,7M"); sin `compact` es el valor
- * completo para tablas ("USD 12.500"). Los faltantes no pasan por acá: se dicen "Sin dato".
+ * startup. `compact` abrevia miles y millones para tarjetas ("$1,7M") y no rellena decimales en cero
+ * ("$31k", "35%"); sin `compact` es el valor completo para tablas ("USD 12.500"). Los faltantes no pasan por acá: se dicen "Sin dato".
  */
 export function formatMetricUnit(value: number, unit: string | null, numberFormat: NumberFormat | null, compact = false, withoutCurrency = false): string {
   if (unit === "USD" && withoutCurrency) {
     // El valor se cargó sin moneda: no se afirma "$" ni USD.
-    const n = compact && Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatMoneyNumber(value, numberFormat);
+    const n = compact && Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatMetricNumber(value, unit, numberFormat);
     return `${n} (sin moneda)`;
   }
   if (unit === "USD") {
-    if (compact) return `$${Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0)}`;
-    return `USD ${new Intl.NumberFormat(LOCALE[numberFormat ?? "es"], { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`;
+    if (compact) return withDollar(Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0));
+    return `USD ${formatMetricNumber(value, unit, numberFormat)}`;
   }
-  if (unit === "%") return `${fixed(value, numberFormat, 1)}%`;
-  if (unit === "x") return `${fixed(value, numberFormat, 2)}x`;
-  if (unit === "meses") return `${fixed(value, numberFormat, 1)} meses`;
+  // En una tarjeta no se rellena con ceros ("35%", no "35,0%"); la precisión es la misma.
+  const short = (digits: number) =>
+    compact ? formatNumber(rounded(value, digits), numberFormat, digits) : formatMetricNumber(value, unit, numberFormat);
+  if (unit === "%") return `${short(1)}%`;
+  if (unit === "x") return `${short(2)}x`;
+  if (unit === "meses") return `${short(1)} meses`;
   if (compact && Math.abs(value) >= 1_000) return abbreviate(value, numberFormat);
   return formatNumber(value, numberFormat, 2);
 }

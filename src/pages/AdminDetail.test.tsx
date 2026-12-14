@@ -1,9 +1,10 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminStartup from "@/pages/AdminStartup";
 import AdminFund from "@/pages/AdminFund";
+import { adminBackLink } from "@/lib/adminBackLink";
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isAdmin: true, loading: false, user: { id: "a" } }) }));
@@ -48,5 +49,36 @@ describe("detalle de startup y de fondo del admin (A5)", () => {
     await screen.findByText("Fondo Uno");
     expect(screen.queryByText("Accesos rápidos")).toBeNull();
     expect(screen.queryByRole("button", { name: /Reenviar acceso/ })).toBeNull();
+  });
+});
+
+describe("ADM-24: la ficha como destino de 'Plan y seats' y 'Gestionar plan'", () => {
+  const open = (path: string, state: unknown, route: string, page: React.ReactNode) => {
+    const [pathname, search] = path.split("?");
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[{ pathname, search: `?${search}`, state }]}>
+          <Routes><Route path={route} element={page} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("con ?bloque=plan enfoca la tarjeta del plan y 'Volver' regresa a Planes y datos con su período y filtro", async () => {
+    const state = { backTo: "/admin/financial-data?periodo=2026-11&estado=pendiente", backLabel: "Volver a Planes y datos" };
+    open("/admin/startup/c1?bloque=plan", state, "/admin/startup/:id", <AdminStartup />);
+    await waitFor(() => expect(document.getElementById("bloque-plan")).toHaveFocus());
+    expect(screen.getByRole("link", { name: "Volver a Planes y datos" })).toHaveAttribute("href", state.backTo);
+  });
+
+  it("en el fondo también enfoca el plan", async () => {
+    open("/admin/funds/f1?bloque=plan", null, "/admin/funds/:id", <AdminFund />);
+    await waitFor(() => expect(document.getElementById("bloque-plan")).toHaveFocus());
+  });
+
+  it("solo acepta volver a rutas de admin", () => {
+    const fallback = { to: "/admin/companies", label: "Volver a Startups" };
+    expect(adminBackLink({ backTo: "https://evil.test", backLabel: "x" }, fallback)).toEqual(fallback);
+    expect(adminBackLink(null, fallback)).toEqual(fallback);
   });
 });

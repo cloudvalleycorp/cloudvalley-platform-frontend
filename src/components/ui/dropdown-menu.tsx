@@ -29,7 +29,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none data-[state=open]:bg-btn-ghost-hover-bg focus:bg-btn-ghost-hover-bg",
+      "menu-item-touch flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none data-[state=open]:bg-btn-ghost-hover-bg focus:bg-btn-ghost-hover-bg",
       inset && "pl-8",
       className,
     )}
@@ -83,7 +83,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
+      "menu-item-touch relative flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
       inset && "pl-8",
       className,
     )}
@@ -104,7 +104,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-btn py-2 pl-8 pr-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
+      "menu-item-touch relative flex cursor-default select-none items-center rounded-btn py-2 pl-8 pr-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
       className,
     )}
     checked={checked}
@@ -127,7 +127,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-btn py-2 pl-8 pr-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
+      "menu-item-touch relative flex cursor-default select-none items-center rounded-btn py-2 pl-8 pr-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
       className,
     )}
     {...props}

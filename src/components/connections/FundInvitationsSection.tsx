@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { CohortPicker } from "@/components/connections/CohortPicker";
 import { useFundCohortsQuery } from "@/lib/fundCohorts";
-import { FUND_INVITE_CAUSE_TEXT, pendingExceedsFree, useFundInviteGate } from "@/lib/fundPlan";
+import { pendingExceedsFree, useFundInviteGate } from "@/lib/fundPlan";
 import { useMyPlanQuery } from "@/lib/plans";
 import {
   createFundInvitations,
@@ -26,10 +26,8 @@ import {
 // Invitar startups nuevas por correo, desde /conexiones (spec mvp-invitacion-fondo 3.1 a 3.4 y 8.2). Trato de tú (D104).
 // Solo el dueño envía, reenvía y revoca; el miembro ve la lista completa en solo lectura. La autorización real es del servidor.
 
-const EXPLAIN_SLOTS = "Invitar a una startup que ya existe reserva un lugar. Invitar a una startup nueva no reserva lugar: se ocupa cuando acepta.";
 const SLOTS_WARNING =
   "Tienes más invitaciones enviadas que lugares disponibles. Las primeras en aceptarse ocupan esos lugares. Para ampliar el tope, escribe a team@cloudvalley.vc.";
-const MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones.";
 const MAX_EMAILS = 10;
 const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
 
@@ -72,17 +70,15 @@ function parseEmails(raw: string): string[] {
 
 export function FundInvitationsSection({
   isOwner,
-  planCauseShownAbove = false,
   open: openProp,
   onOpenChange,
   hideWhenEmpty = false,
 }: {
   isOwner: boolean;
-  planCauseShownAbove?: boolean;
-  /** Control externo del diálogo: el botón del vacío de Conexiones lo abre sin duplicar el botón de la sección. */
+  /** El diálogo de invitar se abre desde los botones de Conexiones: esta sección es solo la lista, sin botón propio. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Sin conexiones ni invitaciones, la sección no se muestra: el vacío de la página ya ofrece invitar. */
+  /** Sin conexiones ni invitaciones, la lista no se muestra: el vacío de la página ya ofrece invitar. */
   hideWhenEmpty?: boolean;
 }) {
   const qc = useQueryClient();
@@ -129,11 +125,7 @@ export function FundInvitationsSection({
     setFormError(null);
     setResults(null);
   };
-  const openDialog = () => {
-    resetForm();
-    setOpen(true);
-  };
-  // Abierto desde fuera (vacío de Conexiones): se parte de un formulario limpio.
+  // Al abrir se parte de un formulario limpio.
   useEffect(() => {
     if (openProp) resetForm();
   }, [openProp]);
@@ -199,9 +191,8 @@ export function FundInvitationsSection({
   };
 
   const showSlotsWarning = isOwner && (slotsWarning ? slotsWarning.pending > slotsWarning.free : pendingExceedsFree(plan.data?.fund_plan));
-  // "Sin plan": si la página ya muestra el mismo texto (planCauseShownAbove) no se repite; si no, se muestra aquí.
+  // La causa del bloqueo y la nota para el miembro las muestra Conexiones, también con la lista vacía.
   const blocked = isOwner && !!gate.cause;
-  const cause = blocked && !(gate.cause === "plan_missing" && planCauseShownAbove) ? FUND_INVITE_CAUSE_TEXT[gate.cause] : null;
   const invitations = list.data ?? [];
 
   // Sin invitaciones que mostrar: se oculta lo que el rol no puede usar (miembro), lo apagado o bloqueado por el servidor y el vacío total.
@@ -211,26 +202,9 @@ export function FundInvitationsSection({
     <>
     {!hideList && (
     <section aria-labelledby="fund-invitations-title" className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div>
-          <h3 id="fund-invitations-title" className="text-md font-medium text-text-secondary">
-            Invitar startups nuevas
-          </h3>
-          <p className="text-base text-text-secondary mt-1">{EXPLAIN_SLOTS}</p>
-        </div>
-        {isOwner && !blocked && !gate.loading && (
-          <Button size="sm" className="self-start sm:shrink-0" icon={<Mail aria-hidden="true" />} onClick={openDialog}>
-            Invitar startups nuevas
-          </Button>
-        )}
-      </div>
-
-      {!isOwner && <p className="text-base text-text-secondary">{MEMBER_NOTE}</p>}
-      {cause && (
-        <p role="status" className={NOTICE}>
-          {cause}
-        </p>
-      )}
+      <h3 id="fund-invitations-title" className="text-md font-medium text-text-secondary">
+        Invitaciones enviadas
+      </h3>
       {showSlotsWarning && (
         <p role="status" className={NOTICE}>
           {SLOTS_WARNING}
@@ -253,14 +227,14 @@ export function FundInvitationsSection({
           title={isOwner ? "Todavía no has enviado invitaciones a startups nuevas." : "Todavía no hay invitaciones a startups nuevas."}
           description={
             isOwner
-              ? "Aquí verás si cada invitación está pendiente, aceptada o vencida. Usa el botón de arriba para enviar la primera."
+              ? "Aquí verás si cada invitación está pendiente, aceptada o vencida. Envía la primera con Invitar startups."
               : "Aquí verás el estado de las invitaciones que envíe el dueño del fondo."
           }
           className="p-8"
         />
       ) : (
         <Card>
-        <CardRows aria-label="Invitaciones a startups nuevas">
+        <CardRows aria-label="Invitaciones enviadas">
           {invitations.map((inv) => {
             const attention = inv.attention ? ATTENTION_TEXT[inv.attention] : null;
             const attempt = fmt(inv.last_redeem_attempt_at);
@@ -322,7 +296,7 @@ export function FundInvitationsSection({
         busy={sending}
         open={open}
         onOpenChange={(o) => !sending && setOpen(o)}
-        title="Invitar startups nuevas"
+        title="Invitar startups"
         description="Cada correo recibe un enlace para crear su startup y conectarla a tu fondo. Se ocupa un lugar cuando acepta."
         footer={
           results ? (

@@ -8,6 +8,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Map, Download, Building2 } from "lucide-react";
+import iconStyles from "@/styles/icon.module.css";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
@@ -48,6 +49,7 @@ import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange } from "@/lib/metrics";
 import { formatMetricUnit } from "@/lib/formatAmount";
+import { applicableValue, NOT_APPLICABLE_LABEL, NOT_APPLICABLE_SHORT, notApplicable } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
 import { StartupProfileOverview } from "@/components/investor/StartupProfileOverview";
@@ -797,7 +799,7 @@ function InvestorCompanyContent() {
                               onClick={() => setCurrentFolderId(ROOT_LEGACY_ID)}
                               className="hit-target w-full flex items-center gap-3 px-4 py-3 border-b border-border last:border-0 text-left hover:bg-btn-ghost-hover-bg transition-colors focus-visible:outline-none focus-visible:shadow-focus"
                             >
-                              <FolderIcon size={16} strokeWidth={1.5} className="text-text-secondary shrink-0" aria-hidden="true" />
+                              <FolderIcon className={cn(iconStyles.icon, "text-text-secondary")} aria-hidden="true" />
                               <div className="flex-1 min-w-0">
                                 <div className="text-base truncate">Sin categorizar</div>
                                 <div className="text-xs text-text-secondary mt-1">
@@ -1053,20 +1055,24 @@ function MetricsGrid({
     {freshness.length > 0 && (
       <p className="text-base text-text-secondary">{freshness.join(" · ")}</p>
     )}
+    <p className="text-base text-text-secondary">Toca una métrica para ver qué es, cómo se calcula y su evolución.</p>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {metrics.map((m) => {
-        const current = resolveValue(m, currentPeriod.month, currentPeriod.year);
-        const prevValue = resolveValue(m, prev.m, prev.y);
+        const raw = resolveValue(m, currentPeriod.month, currentPeriod.year);
+        const isNotApplicable = notApplicable(m, raw);
+        const current = applicableValue(m, raw);
+        const prevValue = applicableValue(m, resolveValue(m, prev.m, prev.y));
         const change = percentChange(current, prevValue);
         const delta: StatDelta | undefined =
-          change !== null ? variationDelta(change, variationLabel(prevKey, currentKey)) : undefined;
+          change !== null ? variationDelta(change, variationLabel(prevKey, currentKey), numberFormat) : undefined;
         return (
           <StatTile
             key={m.id}
             label={m.name}
             value={current === null ? null : formatMetricUnit(current, m.unit, numberFormat, true, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
+            emptyLabel={isNotApplicable ? NOT_APPLICABLE_LABEL : undefined}
             delta={delta}
-            context={change === null && current !== null ? variationDelta(null, null).text : undefined}
+            context={isNotApplicable ? NOT_APPLICABLE_SHORT : change === null && current !== null ? variationDelta(null, null).text : undefined}
             onOpen={() => onOpen(m)}
           />
         );

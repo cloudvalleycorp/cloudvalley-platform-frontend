@@ -101,29 +101,52 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     fundPlan = { fund_plan: fp({ available: 0, occupied: 5, connected_count: 4 }) };
     asOwner();
     renderIt();
-    expect(await screen.findByRole("button", { name: "Invitar startups nuevas" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Invitar startups" })).toBeEnabled();
   });
 
   it("bloquea por plan vencido y por interruptor apagado con la causa en texto", async () => {
     fundPlan = { fund_plan: fp({ state: "expired", plan_valid_until: "2026-10-31" }) };
     asOwner();
     const first = renderIt();
-    expect(await screen.findByText(/no puedes enviar invitaciones nuevas/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).not.toBeInTheDocument();
+    // Un solo aviso por causa: el del plan vencido cubre también las invitaciones.
+    expect(await screen.findByText(/No puedes conectar startups nuevas/)).toBeInTheDocument();
+    expect(screen.getAllByText(/venció/)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Invitar startups" })).not.toBeInTheDocument();
     first.unmount();
 
     fundPlan = { fund_plan: fp({ invitations_enabled: false }) };
     renderIt();
     expect(await screen.findByText("Esta función aún no está activa para tu fondo. Escribe a team@cloudvalley.vc.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invitar startups" })).not.toBeInTheDocument();
   });
 
-  it("explica la diferencia entre invitar a una startup existente y a una nueva", async () => {
+  it("INV-37: explica los lugares y deja dos caminos visibles: invitar (principal) y buscar", async () => {
     asOwner();
     renderIt();
     expect(
-      await screen.findByText("Invitar a una startup que ya existe reserva un lugar. Invitar a una startup nueva no reserva lugar: se ocupa cuando acepta."),
+      await screen.findByText("Cada startup conectada usa uno de tus lugares disponibles. Las solicitudes a startups que ya están en CloudValley lo reservan hasta que responden o vencen."),
     ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Invitar startups" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Buscar en CloudValley" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Solicitar conexión/ })).not.toBeInTheDocument();
+  });
+
+  it("INV-37: con las invitaciones apagadas no queda un botón muerto y buscar sigue disponible, con la lista vacía", async () => {
+    fundPlan = { fund_plan: fp({ invitations_enabled: false }) };
+    connections = [];
+    asOwner();
+    renderIt();
+    expect(await screen.findByText("Esta función aún no está activa para tu fondo. Escribe a team@cloudvalley.vc.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Buscar en CloudValley" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Invitar startups/ })).not.toBeInTheDocument();
+  });
+
+  it("INV-37: el miembro no tiene botones para sumar startups y lee la nota aunque no haya nada", async () => {
+    connections = [];
+    asMember();
+    renderIt();
+    expect(await screen.findByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Invitar startups|Buscar en CloudValley|Solicitar conexión/ })).not.toBeInTheDocument();
   });
 
   it("el miembro ve la lista completa con el correo y sin botones de acción", async () => {
@@ -131,8 +154,8 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     asMember();
     renderIt();
     expect(await screen.findByText("nueva@startup.com")).toBeInTheDocument();
-    expect(screen.getByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Invitar startups nuevas/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Invitar startups/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reenviar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Revocar/ })).not.toBeInTheDocument();
   });
@@ -191,7 +214,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
       });
     asOwner();
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups nuevas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Correos"), { target: { value: "A@x.com, b@x.com\nmalo a@x.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
@@ -208,7 +231,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     postResponse = () => new Promise<Response>((r) => (release = r));
     asOwner();
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups nuevas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Correos"), { target: { value: "a@x.com" } });
     const send = within(dialog).getByRole("button", { name: "Enviar invitación" });
@@ -223,7 +246,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
   it("valida en el cliente: sin correos o más de 10 no envía", async () => {
     asOwner();
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups nuevas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
     expect(await within(dialog).findByText("Escribe al menos un correo.")).toBeInTheDocument();
@@ -238,7 +261,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     postResponse = () => json({ error: "x", code: "plan_expired" }, 403);
     asOwner();
     renderIt();
-    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups nuevas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Correos"), { target: { value: "a@x.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Enviar invitación" }));
@@ -301,22 +324,23 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     expect(posts()).toHaveLength(1);
   });
 
-  it("fondo sin conexiones ni invitaciones: la sección no se repite y 'Invitar startup' del vacío abre el diálogo", async () => {
+  it("fondo sin conexiones ni invitaciones: los botones están una sola vez, en el vacío, y 'Invitar startups' abre el diálogo", async () => {
     connections = [];
     asOwner();
     renderIt();
     expect(await screen.findByText("Aquí verás las startups conectadas con tu fondo.")).toBeInTheDocument();
-    const invite = await screen.findByRole("button", { name: "Invitar startup" });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).toBeNull());
+    const invite = await screen.findByRole("button", { name: "Invitar startups" });
+    expect(screen.getAllByRole("button", { name: "Invitar startups" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Buscar en CloudValley" })).toHaveLength(1);
     fireEvent.click(invite);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Invitar startups nuevas");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Invitar startups");
   });
 
-  it("la sección sola, sin plan configurado: sin botón de invitar y con la causa en texto", async () => {
-    fundPlan = { fund_plan: fp({ state: "not_configured", plan: null, connection_cap: null }) };
+  it("la sección es solo la lista 'Invitaciones enviadas', sin botón de invitar propio", async () => {
     listResponse = () => json(listBody([inv()]));
     render(<FundInvitationsSection isOwner />, { wrapper });
-    expect(await screen.findByText("Tu fondo todavía no tiene un plan configurado. Escríbenos y lo configuramos.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Invitar startups nuevas" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Invitaciones enviadas" })).toBeInTheDocument();
+    expect(await screen.findByText("nueva@startup.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Invitar startups/ })).not.toBeInTheDocument();
   });
 });

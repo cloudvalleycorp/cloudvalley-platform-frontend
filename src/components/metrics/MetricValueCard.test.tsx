@@ -26,7 +26,7 @@ describe("MetricValueCard: variación", () => {
   it("con una variación real hay flecha y porcentaje con el formato de la startup", () => {
     const c = card(12.5);
     expect(c.querySelector(".lucide-arrow-up")).not.toBeNull();
-    expect(screen.getByText(/12,5% vs mes anterior/)).toBeInTheDocument();
+    expect(screen.getByText(/12,5% vs\. mes anterior/)).toBeInTheDocument();
   });
 
   it("una baja muestra la flecha hacia abajo", () => {
@@ -36,12 +36,17 @@ describe("MetricValueCard: variación", () => {
 
   it("el valor sale con formato es-AR", () => {
     card(null);
+    expect(screen.getByText("$1.700.000")).toBeInTheDocument();
+  });
+
+  it("solo el resumen (compact) abrevia la cifra", () => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_700_000} missing={[]} change={null} sparkData={[]} numberFormat="es" compact />);
     expect(screen.getByText("$1,7M")).toBeInTheDocument();
   });
 
-  it("la variación rellena a un decimal", () => {
+  it("la variación no rellena un decimal en cero", () => {
     card(15);
-    expect(screen.getByText(/15,0% vs mes anterior/)).toBeInTheDocument();
+    expect(screen.getByText(/15% vs\. mes anterior/)).toBeInTheDocument();
   });
 });
 
@@ -53,7 +58,7 @@ describe("MetricValueCard: formato de numeración cargando (ADR-0069)", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(container.querySelectorAll("[data-skeleton]")).toHaveLength(2);
     expect(screen.queryByText(/\$1/)).toBeNull();
-    expect(screen.queryByText(/vs mes anterior/)).toBeNull();
+    expect(screen.queryByText(/vs\. mes anterior/)).toBeNull();
   });
 
   it("sin variación el skeleton es una sola línea", () => {
@@ -63,7 +68,7 @@ describe("MetricValueCard: formato de numeración cargando (ADR-0069)", () => {
 
   it("cargado y sin formato configurado se lee como es, sin skeleton", () => {
     render(<MetricValueCard {...base} numberFormat={null} />);
-    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    expect(screen.getByText("$1.700.000")).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
   });
 });
@@ -94,7 +99,7 @@ describe("MetricValueCard: valor repetido", () => {
   it("con carried muestra la leyenda y el valor sigue visible", () => {
     render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_700_000} missing={[]} change={null} sparkData={[]} numberFormat="es" carried />);
     expect(screen.getByText("Sin dato este mes: se muestra el último valor")).toBeInTheDocument();
-    expect(screen.getByText("$1,7M")).toBeInTheDocument();
+    expect(screen.getByText("$1.700.000")).toBeInTheDocument();
   });
 
   it("sin carried no escribe la leyenda", () => {
@@ -112,11 +117,21 @@ describe("MetricValueCard: valor de dinero sin moneda (D-07)", () => {
   const base = { name: "Revenue", unit: "USD", onInfo: () => {}, current: 15000, missing: [], change: null, sparkData: [], numberFormat: "es" as const };
   it("no afirma $ si el valor se cargó sin moneda", () => {
     render(<MetricValueCard {...base} withoutCurrency />);
-    expect(screen.getByText("15,0k (sin moneda)")).toBeInTheDocument();
+    expect(screen.getByText("15.000 (sin moneda)")).toBeInTheDocument();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
   it("con moneda conocida o desconocida sigue como siempre", () => {
     render(<MetricValueCard {...base} />);
-    expect(screen.getByText("$15,0k")).toBeInTheDocument();
+    expect(screen.getByText("$15.000")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["es", 12.5, "12,5% vs. mes anterior"],
+    ["en", 12.5, "12.5% vs. mes anterior"],
+    ["es", 640, "640% vs. mes anterior"],
+    ["en", 124900, "124,900% vs. mes anterior"],
+  ] as const)("con formato %s y cambio %s dice %s", (nf, change, text) => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_700_000} missing={[]} change={change} sparkData={[]} numberFormat={nf} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });

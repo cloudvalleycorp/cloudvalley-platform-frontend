@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { currenciesFromRecordMeta, isWithoutCurrency } from "@/lib/valueCurrency";
-import { formatMetricValue, type MetricDef } from "@/lib/metrics";
+import { type MetricDef } from "@/lib/metrics";
 import { formatMetricUnit } from "@/lib/formatAmount";
 
 const revenue = { id: "m1", metric_type: "input", input_key: "revenue", value_type: "money", unit: "USD" } as unknown as MetricDef;
@@ -30,12 +30,8 @@ describe("isWithoutCurrency (D-07)", () => {
 });
 
 describe("formatos sin moneda (D-07)", () => {
-  it("formatMetricValue no pone $ si el valor no tiene moneda", () => {
-    expect(formatMetricValue(15000, "USD", true)).toBe("15.0k (sin moneda)");
-    expect(formatMetricValue(15000, "USD")).toBe("$15.0k");
-  });
   it("formatMetricUnit no pone $ si el valor no tiene moneda", () => {
-    expect(formatMetricUnit(15000, "USD", "es", true, true)).toBe("15,0k (sin moneda)");
-    expect(formatMetricUnit(15000, "USD", "es", true)).toBe("$15,0k");
+    expect(formatMetricUnit(15000, "USD", "es", true, true)).toBe("15k (sin moneda)");
+    expect(formatMetricUnit(15000, "USD", "es", true)).toBe("$15k");
   });
 });

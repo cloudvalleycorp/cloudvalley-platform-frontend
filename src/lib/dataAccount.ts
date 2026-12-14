@@ -75,7 +75,7 @@ export function failureMessage(reason: DataFailure): { text: string; action?: "l
     case "recent_login_required":
       return { text: "Por seguridad, vuelve a ingresar y repite el pedido.", action: "login" };
     case "expired":
-      return { text: "El plazo para restaurar tu cuenta terminó. Si quieres volver a usar CloudValley, escríbenos.", action: "team" };
+      return { text: "El plazo para restaurar tu cuenta terminó. Si quieres volver a usar CloudValley, escríbenos." };
     case "session":
       return { text: "Tu sesión venció. Vuelve a ingresar y repite el pedido.", action: "login" };
     case "transfer_owner_first":

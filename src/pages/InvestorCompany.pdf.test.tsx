@@ -110,7 +110,7 @@ describe("InvestorCompany: exportar el update a PDF", () => {
     expect(pdfBodies[0].report_id).toBe("r1");
     expect(html).toContain("Update de octubre");
     expect(html).toContain("Ventas");
-    expect(html).toContain("USD 84.000");
+    expect(html).toContain("$84.000");
     // Con datos actualizados el PDF no es una versión: dice la fecha de los datos y nunca "Versión N" (ADR-0056).
     expect(html).toMatch(/Datos actualizados al \d+ de \w+ de \d{4}/);
     expect(html).not.toContain("Versión 3");
@@ -129,7 +129,7 @@ describe("InvestorCompany: exportar el update a PDF", () => {
     sharedState.v = shared({ mode: "fixed", numberFormat: "en", valuesSnapshot: { "2026-10": { a: { USD: 1234567.5 } } } });
     renderPage();
     const html = await exportAndGetHtml();
-    expect(html).toContain("USD 1,234,567.5");
+    expect(html).toContain("USD 1,234,568");
   });
 
   it("métricas calculadas con campos crudos cuyo cálculo falla (403): no se imprime Sin dato, se bloquea y se explica", async () => {

@@ -107,7 +107,7 @@ describe("formatPdfValue", () => {
   });
   it("% y x van pegados a la cifra", () => {
     expect(formatPdfValue(4.2, "%")).toBe("4,2%");
-    expect(formatPdfValue(2.5, "x")).toBe("2,5x");
+    expect(formatPdfValue(2.5, "x")).toBe("2,50x");
   });
   it("otras unidades van con espacio y sin unidad queda el número", () => {
     expect(formatPdfValue(11.4, "meses")).toBe("11,4 meses");
@@ -158,27 +158,27 @@ describe("cifras", () => {
 describe("formatPdfParts", () => {
   it("%, x y $ van pegados a la cifra; el resto es unidad aparte", () => {
     expect(formatPdfParts(4.2, "%")).toEqual({ num: "4,2%", unit: null });
-    expect(formatPdfParts(2.5, "x")).toEqual({ num: "2,5x", unit: null });
+    expect(formatPdfParts(2.5, "x")).toEqual({ num: "2,50x", unit: null });
     expect(formatPdfParts(84000, "$")).toEqual({ num: "$84.000", unit: null });
     expect(formatPdfParts(84000, "USD")).toEqual({ num: "USD 84.000", unit: null });
     expect(formatPdfParts(84000, "(sin moneda)")).toEqual({ num: "84.000", unit: "(sin moneda)" });
     expect(formatPdfParts(7, null)).toEqual({ num: "7", unit: null });
   });
   it("respeta el formato numérico de la startup", () => {
-    expect(formatPdfParts(1234567.5, "USD", "en")).toEqual({ num: "USD 1,234,567.5", unit: null });
-    expect(formatPdfParts(1234567.5, "USD", "es")).toEqual({ num: "USD 1.234.567,5", unit: null });
+    expect(formatPdfParts(1234567.5, "USD", "en")).toEqual({ num: "USD 1,234,568", unit: null });
+    expect(formatPdfParts(1234567.5, "USD", "es")).toEqual({ num: "USD 1.234.568", unit: null });
   });
 });
 
 describe("formato numérico de la startup en el PDF", () => {
   it("en: coma de miles y punto decimal, también en la variación", () => {
     const html = withSection([block("MRR", { unit: "$", current: 1234567.5, change: 4.2 })], null, { numberFormat: "en" });
-    expect(html).toContain("$1,234,567.5");
+    expect(html).toContain("$1,234,568");
     expect(html).toContain("Sube 4.2% frente a marzo");
   });
   it("sin formato configurado se lee como es", () => {
     const html = withSection([block("MRR", { unit: "$", current: 1234567.5, change: 4.2 })]);
-    expect(html).toContain("$1.234.567,5");
+    expect(html).toContain("$1.234.568");
     expect(html).toContain("Sube 4,2% frente a marzo");
   });
 });

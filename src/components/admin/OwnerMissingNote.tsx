@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
+import styles from "./OwnerMissingNote.module.css";
 
 type OwnerCandidate = { company_id?: string | null; fund_id?: string | null; is_owner?: boolean; is_active?: boolean };
 type Org = { id: string; kind: "company" | "fund"; is_active: boolean; needs_owner?: boolean };
@@ -19,12 +20,15 @@ export function isWithoutOwner(org: Org, users: OwnerCandidate[]): boolean {
 export function OwnerMissingNote({ org, users }: { org: Org; users: OwnerCandidate[] }) {
   if (!isWithoutOwner(org, users)) return null;
   return (
-    <span className="mt-1 block text-xs text-danger">
-      <AlertCircle size={16} strokeWidth={1.5} aria-hidden="true" className="mr-1 inline-block align-text-bottom" />
-      Sin dueño.{" "}
-      <Link to="/admin/users" className="underline underline-offset-2 hover:no-underline">
-        Asignar desde Usuarios
-      </Link>
+    // En una sola línea y al lado de los miembros: así las filas con y sin aviso miden lo mismo.
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-danger">
+      <AlertCircle aria-hidden="true" className={styles.icon} />
+      <span>
+        Sin dueño.{" "}
+        <Link to="/admin/users" className="underline underline-offset-2 hover:no-underline">
+          Asignar desde Usuarios
+        </Link>
+      </span>
     </span>
   );
 }

@@ -36,6 +36,15 @@
   line-height: var(--leading-snug);
 }
 
+.open {
+  display: inline-block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-left: var(--space-1);
+  stroke-width: var(--icon-stroke);
+  vertical-align: middle;
+}
+
 .delta {
   display: inline-flex;
   align-items: center;

@@ -1,7 +1,7 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { Badge, Button, Card, CardMessage, CardRow, CardRows } from "@/components/ds";
-import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -12,6 +12,7 @@ import { API_BASE_URL } from "@/lib/apiConfig";
 import { Building2 } from "lucide-react";
 import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
 import { LoadingState } from "@/components/LoadingState";
+import { sectionAnchorDomId, useSectionAnchor } from "@/hooks/useSectionAnchor";
 
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
 const LIST_ALL_CONNECTIONS_URL = `${API_BASE_URL}/list-all-connections`;
@@ -75,6 +76,10 @@ export default function AdminFund() {
   const connections = loadedConnections ?? [];
   const activePortfolio = connections.filter((c) => c.status === "connected");
   const pendingCount = connections.filter((c) => c.status === "pending").length;
+  // `?bloque=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
+  const [planLoaded, setPlanLoaded] = useState(false);
+  const onPlanLoaded = useCallback(() => setPlanLoaded(true), []);
+  useSectionAnchor(["plan"], planLoaded && (loadedConnections !== null || connectionsFailed));
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
@@ -127,9 +132,11 @@ export default function AdminFund() {
                   </div>
                 </Card>
 
-                <Card>
-                  <FundPlanPanel fundId={fund.fund_id} fundName={fund.name} />
-                </Card>
+                <div id={sectionAnchorDomId("plan")} tabIndex={-1} className="scroll-mt-header rounded-card outline-none focus-visible:shadow-focus">
+                  <Card>
+                    <FundPlanPanel fundId={fund.fund_id} fundName={fund.name} onLoaded={onPlanLoaded} />
+                  </Card>
+                </div>
 
                 <Card title={loadedConnections ? `Portfolio (${activePortfolio.length})` : "Portfolio"}>
                   {connectionsFailed ? (

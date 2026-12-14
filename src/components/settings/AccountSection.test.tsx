@@ -1,14 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AccountSection } from "@/components/settings/AccountSection";
 
-vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: "user", email: "Ana@Ejemplo.test", is_owner: true, company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, signOut: vi.fn() }),
-}));
+const auth = vi.hoisted(() => ({ role: "user", email: "Ana@Ejemplo.test", is_owner: true, company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, signOut: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
+afterEach(() => vi.restoreAllMocks());
 
 function openAccount() {
-  render(<AccountSection />);
-  fireEvent.click(screen.getAllByRole("button", { name: "Eliminar mi cuenta" })[0]);
+  render(<AccountSection kind="account" />);
+  fireEvent.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
   return screen.getByLabelText(/Para confirmar, escribe/);
 }
 const confirmBtn = () => screen.getByRole("button", { name: "Eliminar" });
@@ -26,12 +26,32 @@ describe("Eliminar con texto exacto", () => {
   });
 
   it("organización: pide el nombre exacto", () => {
-    render(<AccountSection />);
+    render(<AccountSection kind="organization" />);
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
     const input = screen.getByLabelText(/Para confirmar, escribe/);
     fireEvent.change(input, { target: { value: "acme sa" } });
     expect(confirmBtn()).toBeDisabled();
     fireEvent.change(input, { target: { value: "Acme SA" } });
     expect(confirmBtn()).toBeEnabled();
+  });
+
+  it("FND-11: 'Tu cuenta' no ofrece eliminar la startup y la zona de peligro no ofrece eliminar la cuenta", () => {
+    const account = render(<AccountSection kind="account" />);
+    expect(screen.queryByRole("button", { name: "Eliminar la startup" })).not.toBeInTheDocument();
+    account.unmount();
+    render(<AccountSection kind="organization" />);
+    expect(screen.getByRole("heading", { name: "Zona de peligro" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar mi cuenta" })).not.toBeInTheDocument();
+  });
+
+  it("FND-11: tras el 2xx avisa hacia arriba con la fecha de borrado; antes no", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ purge_at: "2027-01-12T12:00:00Z" }), { status: 200 }));
+    const onDeleted = vi.fn();
+    render(<AccountSection kind="organization" onOrganizationDeleted={onDeleted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
+    fireEvent.change(screen.getByLabelText(/Para confirmar, escribe/), { target: { value: "Acme SA" } });
+    expect(onDeleted).not.toHaveBeenCalled();
+    fireEvent.click(confirmBtn());
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith({ kind: "startup", date: "12 de enero de 2027" }));
   });
 });

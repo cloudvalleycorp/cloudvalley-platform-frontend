@@ -4,12 +4,13 @@ import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useUrlState } from "@/hooks/useUrlState";
-import { Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen, Users } from "lucide-react";
+import { Plus, Compass, FolderPlus, ChevronRight, Inbox, FolderOpen } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { ActionLink, Button, Card } from "@/components/ds";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
@@ -191,47 +192,12 @@ export default function DataRoom() {
   const currentFolderName =
     current === UNCATEGORIZED ? "Sin categorizar" : current === null ? "Data Room" : folders.byId.get(current)?.name ?? "Data Room";
 
-  return (
-    <AppLayout>
-      <div className="page-container">
-        <PageHeader
-          size="compact"
-          title="Data Room"
-          subtitle={
-            loadFailed || documents.length === 0
-              ? "Tus documentos en carpetas, para compartirlos con tu fondo."
-              : `Tus documentos en carpetas, para compartirlos con tu fondo. ${totalUploaded} ${totalUploaded === 1 ? "documento" : "documentos"}${totalShared > 0 ? ` · ${totalShared} ${totalShared === 1 ? "compartido" : "compartidos"}` : ""}${totalMissing > 0 ? ` · ${totalMissing} por subir` : ""}.`
-          }
-          action={
-            is_owner && !roomIsEmpty ? (
-              <div className={styles.toolbar} role="group" aria-label="Vista del Data Room">
-                <Button
-                  variant={tab === "explore" ? "secondary" : "ghost"}
-                  onClick={() => setTab("explore")}
-                  aria-pressed={tab === "explore"}
-                  aria-current={tab === "explore" ? "page" : undefined}
-                  icon={<FolderOpen aria-hidden="true" />}
-                >
-                  Explorar
-                </Button>
-                <Button
-                  variant={tab === "access" ? "secondary" : "ghost"}
-                  onClick={() => setTab("access")}
-                  aria-pressed={tab === "access"}
-                  aria-current={tab === "access" ? "page" : undefined}
-                  icon={<Users aria-hidden="true" />}
-                >
-                  Accesos
-                </Button>
-              </div>
-            ) : undefined
-          }
-        />
-
-        {tab === "access" ? (
-          <AccessManagementTab companyId={company_id} documentIdsUnderFolder={documentIdsUnderFolder} onExplore={() => setTab("explore")} />
-        ) : (
-        <>
+  const showTabs = !!is_owner && !roomIsEmpty;
+  const view =
+    tab === "access" ? (
+      <AccessManagementTab companyId={company_id} documentIdsUnderFolder={documentIdsUnderFolder} onExplore={() => setTab("explore")} />
+    ) : (
+      <>
         {/* Breadcrumbs: con el Data Room vacío repetirían el título de la página. */}
         {!roomIsEmpty && (
         <nav aria-label="Ruta de carpetas" className={styles.crumbs}>
@@ -383,7 +349,34 @@ export default function DataRoom() {
             )}
           </>
         )}
-        </>
+      </>
+    );
+
+  return (
+    <AppLayout>
+      <div className="page-container">
+        <PageHeader
+          size="compact"
+          title="Data Room"
+          subtitle={
+            loadFailed || documents.length === 0
+              ? "Tus documentos en carpetas, para compartirlos con tu fondo."
+              : `Tus documentos en carpetas, para compartirlos con tu fondo. ${totalUploaded} ${totalUploaded === 1 ? "documento" : "documentos"}${totalShared > 0 ? ` · ${totalShared} ${totalShared === 1 ? "compartido" : "compartidos"}` : ""}${totalMissing > 0 ? ` · ${totalMissing} por subir` : ""}.`
+          }
+        />
+
+        {/* Explorar y Accesos son vistas, no acciones (FND-34): pestañas bajo el encabezado. Solo el dueño, y con algo que compartir. */}
+        {showTabs ? (
+          <Tabs value={tab} onValueChange={(v) => setTab(v === "access" ? "access" : "explore")}>
+            <TabsList aria-label="Vista del Data Room" className="mb-4">
+              <TabsTrigger value="explore">Explorar</TabsTrigger>
+              <TabsTrigger value="access">Accesos</TabsTrigger>
+            </TabsList>
+            <TabsContent value="explore" className="mt-0">{tab === "explore" && view}</TabsContent>
+            <TabsContent value="access" className="mt-0">{tab === "access" && view}</TabsContent>
+          </Tabs>
+        ) : (
+          view
         )}
       </div>
 

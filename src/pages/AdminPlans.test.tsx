@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminCompanies from "@/pages/AdminCompanies";
 import AdminFunds from "@/pages/AdminFunds";
+import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
 import AdminConnections from "@/pages/AdminConnections";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
@@ -191,12 +192,19 @@ describe("AdminFunds: plan, tope y cupos", () => {
     expect(posts("manage-funds")).toHaveLength(0);
   });
 
-  it("'Plan y seats' abre el panel del fondo y guarda con set_fund_plan, sin contadores", async () => {
-    routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ fund_id: "f1", fund_plan: fundPlanData({ connection_cap: 12 }), created: false }) : undefined);
+  it("ADM-24: 'Plan y seats' es un enlace a la ficha del fondo, sin diálogo en la lista", async () => {
     wrap(<AdminFunds />);
-    fireEvent.click(await screen.findByRole("button", { name: "Plan y seats de Fondo Norte" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Editar tope y vigencia/ }));
+    expect(await screen.findByRole("link", { name: "Plan y seats de Fondo Norte" })).toHaveAttribute("href", "/admin/funds/f1?bloque=plan");
+    expect(screen.queryByRole("button", { name: /Plan y seats/ })).not.toBeInTheDocument();
+  });
+
+  it("el panel del fondo guarda con set_fund_plan, sin contadores, y explica lugares y seats", async () => {
+    routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ fund_id: "f1", fund_plan: fundPlanData({ connection_cap: 12 }), created: false }) : undefined);
+    wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Editar tope y vigencia/ }));
+    expect(screen.getByText(/Lugares: cuántas startups puede conectar el fondo/)).toBeInTheDocument();
+    expect(screen.getByText("Lugares libres para conectar")).toBeInTheDocument();
+    expect(screen.getByText("Ninguno cargado")).toBeInTheDocument();
     const cap = await screen.findByLabelText(/Tope de startups conectadas/);
     fireEvent.change(cap, { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: "Ampliación acordada" } });

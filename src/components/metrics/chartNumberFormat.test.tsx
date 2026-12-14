@@ -25,26 +25,27 @@ vi.mock("recharts", () => ({
 
 const metric = { id: "mrr", name: "MRR", unit: "USD" } as unknown as MetricDef;
 const history = [
-  { year: 2026, month: 3, value: 100 },
-  { year: 2026, month: 4, value: 115 },
+  { year: 2026, month: 3, value: 80000 },
+  { year: 2026, month: 4, value: 92000 },
 ];
 
 const historyChart = (numberFormat: "es" | "en" | null, numberFormatLoading = false) =>
   render(<MetricHistoryChart metric={metric} history={history} numberFormat={numberFormat} numberFormatLoading={numberFormatLoading} />);
 
 describe("MetricHistoryChart: formato de numeración", () => {
+  // El eje abrevia desde 10.000; el tooltip dice el valor completo.
   it.each([
-    ["es", "+84000,0%", "$84,0k"],
-    ["en", "+84000.0%", "$84.0k"],
-    [null, "+84000,0%", "$84,0k"],
-  ] as const)("con %s formatea eje y tooltip en ambos modos", (nf, change, absolute) => {
+    ["es", "+84000,0%", "$84k", "$84.000"],
+    ["en", "+84000.0%", "$84k", "$84,000"],
+    [null, "+84000,0%", "$84k", "$84.000"],
+  ] as const)("con %s formatea eje y tooltip en ambos modos", (nf, change, absolute, full) => {
     historyChart(nf);
     const grouped = nf === "en" ? change.replace("84000", "84,000") : change.replace("84000", "84.000");
     expect(screen.getByTestId("eje")).toHaveTextContent(grouped);
     expect(screen.getByTestId("tooltip")).toHaveTextContent(grouped);
     fireEvent.click(screen.getByRole("button", { name: "$" }));
     expect(screen.getByTestId("eje")).toHaveTextContent(absolute);
-    expect(screen.getByTestId("tooltip")).toHaveTextContent(absolute);
+    expect(screen.getByTestId("tooltip")).toHaveTextContent(full);
   });
 
   it("al cambiar de % cambio a valor remonta el gráfico (sin animar desde la serie anterior)", () => {
@@ -62,19 +63,19 @@ describe("MetricHistoryChart: formato de numeración", () => {
   });
 });
 
-const series = [{ name: "MRR", unit: "USD", spark: [null, 84000], current: 84000 }];
+const series = [{ name: "MRR", unit: "USD", spark: [80000, 84000], current: 84000 }];
 const groupCharts = (numberFormat: "es" | "en" | null, numberFormatLoading = false) =>
   render(<UnitGroupCharts series={series} months={["mar", "abr"]} numberFormat={numberFormat} numberFormatLoading={numberFormatLoading} />);
 
 describe("UnitGroupCharts: formato de numeración", () => {
   it.each([
-    ["es", "$84,0k"],
-    ["en", "$84.0k"],
-    [null, "$84,0k"],
-  ] as const)("con %s formatea la leyenda y el eje", (nf, expected) => {
+    ["es", "$84.000", "$84k"],
+    ["en", "$84,000", "$84k"],
+    [null, "$84.000", "$84k"],
+  ] as const)("con %s formatea la leyenda (completa) y el eje", (nf, legend, axis) => {
     groupCharts(nf);
-    expect(screen.getByRole("button", { name: new RegExp("MRR") })).toHaveTextContent(expected);
-    expect(screen.getByTestId("eje")).toHaveTextContent(expected);
+    expect(screen.getByRole("button", { name: new RegExp("MRR") })).toHaveTextContent(legend);
+    expect(screen.getByTestId("eje")).toHaveTextContent(axis);
     expect(screen.queryByRole("status")).toBeNull();
   });
 

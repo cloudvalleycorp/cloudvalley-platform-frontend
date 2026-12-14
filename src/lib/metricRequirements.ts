@@ -224,7 +224,7 @@ export const PERIODICITY_LABELS: Record<MetricPeriodicity, string> = {
 
 // Formateo genérico de un valor de dashboard según el value_type del
 // requisito — el fondo define la unidad como texto libre (no es uno de los
-// units reconocidos por formatMetricValue en lib/metrics.ts, que es para el
+// units reconocidos por formatMetricUnit en lib/metrics.ts, que es para el
 // catálogo propio de una startup), así que acá el formato sale de
 // value_type, con unit como sufijo solo para "count"/casos no cubiertos.
 export function formatRequirementValue(

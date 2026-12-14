@@ -22,6 +22,7 @@ export function DataTable<T>({
   selectable = false,
   selectedKeys,
   onSelectionChange,
+  centerCells = false,
 }: {
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -34,6 +35,8 @@ export function DataTable<T>({
   selectable?: boolean;
   selectedKeys?: Set<string>;
   onSelectionChange?: (keys: Set<string>) => void;
+  /** Centra en vertical todas las celdas (también la de selección): el texto queda a la altura de los botones de la fila. */
+  centerCells?: boolean;
 }) {
   const allSelected = selectable && rows.length > 0 && rows.every((r) => selectedKeys?.has(rowKey(r)));
   const toggleAll = () => {
@@ -113,7 +116,7 @@ export function DataTable<T>({
               }
             >
               {selectable && (
-                <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                <td className={cn("px-5 py-4", centerCells && "align-middle")} onClick={(e) => e.stopPropagation()}>
                   <CheckboxBox
                     checked={!!selectedKeys?.has(rowKey(row))}
                     onCheckedChange={() => toggleRow(rowKey(row))}
@@ -124,7 +127,7 @@ export function DataTable<T>({
               {columns.map((col, i) => (
                 <td
                   key={i}
-                  className={cn("px-5 py-4", col.align === "right" && "text-right", col.cellClassName)}
+                  className={cn("px-5 py-4", centerCells && "align-middle", col.align === "right" && "text-right", col.cellClassName)}
                 >
                   {col.cell(row)}
                 </td>

@@ -32,6 +32,7 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { useReadOnly } from "@/hooks/useReadOnly";
+import { useCompanySettings } from "@/hooks/useCompanySettings";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
 // de KPIs mientras está abierto.
@@ -84,6 +85,7 @@ export default function Dashboard() {
   const defaultKpiIds = useMemo(() => defaultDashboardKpiIds(financial.metrics), [financial.metrics]);
   const kpisCompanyId = role === "user" ? company_id ?? null : null;
   const { kpiIds, loading: kpisLoading, saving: kpisSaving, saveKpis } = useDashboardKpis(kpisCompanyId, defaultKpiIds);
+  const companySettings = useCompanySettings();
   const kpiValues = useEvaluatedMetrics(company_id ?? null, kpisLoading ? NO_KPI_IDS : kpiIds, periodSpec, "actual");
 
   const handleChangeKpis = async (ids: string[]): Promise<KpiSaveOutcome> => {
@@ -206,13 +208,14 @@ export default function Dashboard() {
               metrics={financial.metrics}
               selectedIds={kpisLoading ? NO_KPI_IDS : kpiIds}
               values={kpiValues.values}
-              loading={kpisLoading || kpiValues.loading}
+              loading={kpisLoading || kpiValues.loading || companySettings.isLoading}
               monthLabel={monthLabel}
               saving={kpisSaving}
               onChangeSelected={handleChangeKpis}
               error={kpiValues.error}
               onRetry={kpiValues.retry}
               writeBlocked={writeBlocked}
+              numberFormat={companySettings.settings?.number_format ?? null}
             />
 
             <div className={`grid gap-4 items-stretch ${twoColumns ? "lg:grid-cols-2" : ""}`}>

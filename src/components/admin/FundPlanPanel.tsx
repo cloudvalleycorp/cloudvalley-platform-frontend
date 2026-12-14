@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
@@ -22,11 +22,11 @@ export function capText(plan: AdminFundPlanData | null): string {
   return `${plan.connected_count} de ${plan.connection_cap}`;
 }
 
-/** "2 usados de 5" cuando hay seats disponibles cargado; "Sin seats disponibles" con 0 (el servidor trata un cupo ausente como 0). */
+/** "2 de 5 usados"; "Ninguno cargado" cuando no hay cupo ni seats asignados (el servidor trata un cupo ausente como 0). */
 export function seatsText(plan: AdminFundPlanData | null): string {
   if (!plan) return "Sin dato";
   const quota = plan.seat_quota ?? 0;
-  if (quota === 0) return "Sin seats disponibles";
+  if (quota === 0 && !plan.seats_assigned_count) return "Ninguno cargado";
   return `${plan.seats_assigned_count ?? 0} de ${quota} usados`;
 }
 
@@ -48,7 +48,7 @@ export function reservedText(plan: AdminFundPlanData | null): string {
 }
 
 /** Plan del fondo, tope, ocupación e invitaciones reservadas (solo admin). Edición con motivo obligatorio. */
-export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: string }) {
+export function FundPlanPanel({ fundId, fundName, onLoaded }: { fundId: string; fundName: string; onLoaded?: () => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["admin-fund-plan", fundId],
@@ -56,6 +56,9 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
     retry: retryUnlessClientError,
   });
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!query.isLoading) onLoaded?.();
+  }, [query.isLoading, onLoaded]);
 
   if (query.isLoading) return <LoadingCard lines={3} />;
   if (query.isError || !query.data) {
@@ -68,10 +71,14 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
     <section aria-labelledby={`fund-plan-${fundId}`} className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <h2 id={`fund-plan-${fundId}`} className="text-base font-medium text-text">Plan y seats</h2>
-        <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
-          <Pencil size={14} aria-hidden="true" /> {plan ? "Editar tope y vigencia" : "Cargar tope y vigencia"}
+        <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" />} onClick={() => setEditing(true)}>
+          {plan ? "Editar tope y vigencia" : "Cargar tope y vigencia"}
         </Button>
       </div>
+
+      <p className="text-xs text-text-secondary">
+        Lugares: cuántas startups puede conectar el fondo. Seats Premium: startups conectadas a las que el fondo les asignó Premium, hasta el máximo que cargas aquí.
+      </p>
 
       {(data.missing_plan || !plan) && (
         <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
@@ -112,7 +119,7 @@ export function FundPlanPanel({ fundId, fundName }: { fundId: string; fundName: 
                 <td className="py-2 text-text">{creditsText(plan.ai_credits_monthly)}</td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Lugares disponibles</th>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Lugares libres para conectar</th>
                 <td className="py-2 text-text">{plan.connection_cap === null ? "Sin dato" : plan.available}</td>
               </tr>
             </tbody>

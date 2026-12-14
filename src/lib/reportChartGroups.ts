@@ -21,6 +21,28 @@ export function groupByUnit<T extends { unit: string | null }>(items: T[]): Unit
   return [...groups.entries()].map(([key, list]) => ({ key, items: list }));
 }
 
+// Dentro de una misma unidad, una serie cuyo máximo no llega a 1/8 del máximo del grupo quedaría plana contra el cero:
+// va a un gráfico aparte, con su propio eje.
+export const SMALL_SCALE_RATIO = 8;
+
+export function splitByScale<T extends { spark: (number | null)[] }>(groups: UnitGroup<T>[]): UnitGroup<T>[] {
+  return groups.flatMap((group) => {
+    // Pico en valor absoluto; null = la serie no tiene ningún dato y se queda donde está.
+    const peaks = group.items.map((item) => {
+      const values = item.spark.filter((v): v is number => v != null).map(Math.abs);
+      return values.length ? Math.max(...values) : null;
+    });
+    const top = Math.max(0, ...peaks.filter((p): p is number => p != null));
+    const isSmall = (i: number) => peaks[i] != null && (peaks[i] as number) < top / SMALL_SCALE_RATIO;
+    const small = group.items.filter((_, i) => isSmall(i));
+    if (small.length === 0) return [group];
+    return [
+      { key: group.key, items: group.items.filter((_, i) => !isSmall(i)) },
+      { key: `${group.key} (escala menor)`, items: small },
+    ];
+  });
+}
+
 // Un gráfico muestra como máximo cuatro series: hay cuatro pares de color y patrón de trazo (tokens --chart-N y
 // --chart-dash-N). Un grupo con más se parte en gráficos de hasta cuatro con splitSeriesGroups.
 export const MAX_SERIES_PER_CHART = 4;

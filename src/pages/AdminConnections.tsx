@@ -10,7 +10,8 @@ import { DataTable } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { EmptyState } from "@/components/EmptyState";
-import { Badge, Button, type BadgeVariant } from "@/components/ds";
+import { Badge, Button, IconButton, type BadgeVariant } from "@/components/ds";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTablePage } from "@/hooks/useTablePage";
 import { handleGatewayError } from "@/lib/adminGateway";
@@ -37,7 +38,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Network } from "lucide-react";
+import { MoreVertical, Network } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
 
 type StatusFilter = "all" | ConnectionStatus;
@@ -58,6 +59,14 @@ const STATUS_BADGE: Record<ConnectionStatus, BadgeVariant> = {
   disconnected: "neutral",
   expired: "neutral",
 };
+
+const ORG_LABEL = { company: "Startup", fund: "Fondo" } as const;
+
+/** "Startup · Ana Pérez": qué lado pidió la conexión y quién. Lo que el servidor no trae se dice, no se inventa. */
+function startedBy(c: AdminConnection): string {
+  const org = ORG_LABEL[c.requested_by_org_type];
+  return org ? `${org} · ${c.requested_by_name || "Sin dato"}` : "Sin dato";
+}
 
 function daysAgo(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -214,6 +223,10 @@ export default function AdminConnections() {
                 ),
               },
               {
+                header: "Inició",
+                cell: (c) => <span className="text-text-secondary">{startedBy(c)}</span>,
+              },
+              {
                 header: "Acciones",
                 align: "right",
                 cellClassName: "whitespace-nowrap",
@@ -228,14 +241,20 @@ export default function AdminConnections() {
                       </Button>
                     </div>
                   ) : c.status === "connected" ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={busyId === c.connection_id}
-                      onClick={() => setDisconnectTarget(c)}
-                    >
-                      Desconectar
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <IconButton
+                          size="sm"
+                          variant="ghost"
+                          disabled={busyId === c.connection_id}
+                          label={`Más acciones de ${c.company_name} con ${c.fund_name}`}
+                          icon={<MoreVertical aria-hidden="true" />}
+                        />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setDisconnectTarget(c)}>Desconectar</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ) : (
                     <span className="text-xs text-text-secondary">Sin acciones</span>
                   ),

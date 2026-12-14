@@ -2,8 +2,10 @@ import { useMemo } from "react";
 import { Pencil, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button, Skeleton } from "@/components/ds";
+import iconStyles from "@/styles/icon.module.css";
 import { type MetricDef, type RawField } from "@/lib/metrics";
-import { formatMetricUnit } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
+import { NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL, notApplicable } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { MONTH_LABELS } from "@/lib/metricPeriod";
 import { MetricHistoryChart, type MetricHistoryPoint } from "@/components/metrics/MetricHistoryChart";
@@ -70,12 +72,12 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               <div className="flex items-center gap-1">
                 {onOpenAssistant && (
                   <Button size="sm" variant="ghost" onClick={onOpenAssistant}>
-                    <Sparkles size={12} aria-hidden="true" /> Asistente
+                    <Sparkles className={iconStyles.icon} aria-hidden="true" /> Asistente
                   </Button>
                 )}
                 {onEdit && (
                   <Button size="sm" variant="ghost" onClick={() => onEdit(metric)}>
-                    <Pencil size={12} /> Editar
+                    <Pencil className={iconStyles.icon} aria-hidden="true" /> Editar
                   </Button>
                 )}
               </div>
@@ -103,7 +105,8 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 ) : (
                   <>
                     Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                    {formatMetricUnit(sorted[0].value, metric.unit, numberFormat, true)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                    {notApplicable(metric, sorted[0].value) ? NOT_APPLICABLE_LABEL : formatCardValue(sorted[0].value, metric.unit, numberFormat)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                    {notApplicable(metric, sorted[0].value) && <span className="block mt-1">{NOT_APPLICABLE_HELP}</span>}
                   </>
                 )}
               </div>
@@ -139,6 +142,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 rawFields={rawFields}
                 companyId={companyId ?? null}
                 entries={entries}
+                numberFormat={numberFormat}
               />
             )}
             {companyId && <MetricVersionHistoryPanel key={metric.id} metric={metric} companyId={companyId} />}

@@ -16,24 +16,36 @@ import {
   type DataFailure,
 } from "@/lib/dataAccount";
 
-// "Tu cuenta" (D131): la persona elimina sola su cuenta y, si es dueña, su startup o su fondo. Sin copia de datos y sin pedidos por correo.
+// Borrados (D131): la persona elimina sola su cuenta ("Tu cuenta", pestaña Mi cuenta) y, si es dueña, su startup o su fondo
+// ("Zona de peligro", pestaña de la organización, ADR-0088). Sin copia de datos y sin pedidos por correo.
 // Nada se da por hecho hasta el 2xx del servidor. Ningún botón es lleno: la pantalla ya tiene su acción principal y estas no deben competir con ella.
 
 const DANGER = "border-danger text-danger hover:bg-danger-subtle hover:text-danger";
 
 type Kind = "account" | "organization";
 
-export function AccountSection({ headerAction }: { headerAction?: ReactNode }) {
+export type DeletedOrganization = { kind: "startup" | "fondo"; date: string | null };
+
+export function AccountSection({
+  kind,
+  headerAction,
+  onOrganizationDeleted,
+}: {
+  kind: Kind;
+  headerAction?: ReactNode;
+  /** El aviso de "quedó desactivada" lo muestra Configuración: no se pierde al cambiar de pestaña. */
+  onOrganizationDeleted?: (deleted: DeletedOrganization) => void;
+}) {
   const { role, email, is_owner, company_id, fund_id, company_name, fund_name, signOut } = useAuth();
   const [open, setOpen] = useState<Kind | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DataFailure | null>(null);
-  const [scheduled, setScheduled] = useState<{ date: string | null } | null>(null);
 
   const orgKind = is_owner && role === "user" && company_id ? "startup" : is_owner && role === "investor" && fund_id ? "fondo" : null;
   const orgName = (orgKind === "startup" ? company_name : fund_name)?.trim() || null;
   if (role === "admin" || !email) return null;
+  if (kind === "organization" && !orgKind) return null;
 
   const expected = open === "organization" ? orgName ?? "" : email;
   // Coincidencia exacta: mayúsculas, tildes y espacios cuentan; no se recorta nada en silencio.
@@ -68,9 +80,9 @@ export function AccountSection({ headerAction }: { headerAction?: ReactNode }) {
     const res = await deleteOrganization(typed);
     setBusy(false);
     if (res.ok === true) {
-      setScheduled({ date: formatPurgeDate(res.purgeAt) });
       setOpen(null);
       setTyped("");
+      if (orgKind) onOrganizationDeleted?.({ kind: orgKind, date: formatPurgeDate(res.purgeAt) });
       return;
     }
     setError(res.reason);
@@ -79,40 +91,17 @@ export function AccountSection({ headerAction }: { headerAction?: ReactNode }) {
   const failure = error ? failureMessage(error) : null;
 
   return (
-    <SectionCard title="Tu cuenta" action={headerAction} padding="md">
-      <ul className="divide-y divide-border">
-        <li className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-base text-text-secondary">
-              Tu cuenta se desactiva ahora y tienes 30 días para recuperarla. Después se borran de forma definitiva tu perfil, tu correo, tu foto y tus conversaciones con el Asistente. Los datos de tu organización se conservan y dejan de mostrar tu nombre.
-            </p>
-          </div>
-          <Button type="button" variant="outline" size="sm" className={`shrink-0 ${DANGER}`} onClick={() => setOpen("account")}>
-            Eliminar mi cuenta
-          </Button>
-        </li>
-        {orgKind && (
-          <li className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              {scheduled ? (
-                <p role="status" className="text-base text-text">
-                  {orgKind === "startup" ? "La startup quedó desactivada." : "El fondo quedó desactivado."}{" "}
-                  {scheduled.date ? `Sus datos se borran de forma definitiva el ${scheduled.date}.` : "Sus datos se borran de forma definitiva a los 30 días."}
-                </p>
-              ) : (
-                <p className="text-base text-text-secondary">
-                  {orgKind === "startup" ? "La startup" : "El fondo"} se desactiva para todas las personas y sus datos se borran de forma definitiva a los 30 días.
-                </p>
-              )}
-            </div>
-            {!scheduled && (
-              <Button type="button" variant="outline" size="sm" className={`shrink-0 ${DANGER}`} onClick={() => setOpen("organization")}>
-                {orgKind === "startup" ? "Eliminar la startup" : "Eliminar el fondo"}
-              </Button>
-            )}
-          </li>
-        )}
-      </ul>
+    <SectionCard title={kind === "account" ? "Tu cuenta" : "Zona de peligro"} action={headerAction} padding="md">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 text-base text-text-secondary">
+          {kind === "account"
+            ? "Tu cuenta se desactiva ahora y tienes 30 días para recuperarla. Después se borran de forma definitiva tu perfil, tu correo, tu foto y tus conversaciones con el Asistente. Los datos de tu organización se conservan y dejan de mostrar tu nombre."
+            : `${orgKind === "startup" ? "La startup" : "El fondo"} se desactiva para todas las personas y sus datos se borran de forma definitiva a los 30 días.`}
+        </p>
+        <Button type="button" variant="outline" size="sm" className={`shrink-0 ${DANGER}`} onClick={() => setOpen(kind)}>
+          {kind === "account" ? "Eliminar mi cuenta" : orgKind === "startup" ? "Eliminar la startup" : "Eliminar el fondo"}
+        </Button>
+      </div>
 
       <FormDialog
         size="narrow"
@@ -177,7 +166,7 @@ export function AccountSection({ headerAction }: { headerAction?: ReactNode }) {
               </button>
             )}
             {failure.action === "team" && (
-              <Link to="/settings#organizacion" onClick={close} className="underline underline-offset-2 hover:no-underline">
+              <Link to="/settings?bloque=miembros" onClick={close} className="underline underline-offset-2 hover:no-underline">
                 Ir al equipo
               </Link>
             )}

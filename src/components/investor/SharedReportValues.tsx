@@ -1,7 +1,8 @@
 import type { MetricDef } from "@/lib/metrics";
 import type { ReportSection, ShareMode, ValuesSnapshot } from "@/lib/financialReports";
 import type { NumberFormat } from "@/lib/companySettings";
-import { formatAmount, formatMetricUnit, formatNumber } from "@/lib/formatAmount";
+import { formatMetricNumber, formatMetricUnit } from "@/lib/formatAmount";
+import { NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL, notApplicable } from "@/lib/metricApplicability";
 import { formatWhen } from "@/lib/recordHistory";
 import { Card } from "@/components/ds";
 
@@ -33,11 +34,11 @@ const isMoneyLike = (def: MetricDef) => def.value_type === "money" || (!!def.uni
 // Clave "none": un monto sin moneda se dice "(sin moneda)", nunca USD. Una métrica que no es un monto (porcentaje,
 // razón, meses, cantidad) no tiene moneda que faltar y usa su unidad.
 function noCurrencyText(def: MetricDef, value: number, numberFormat: NumberFormat | null): string {
-  if (isMoneyLike(def)) return `${formatNumber(value, numberFormat)} (sin moneda)`;
+  if (isMoneyLike(def)) return `${formatMetricNumber(value, "(sin moneda)", numberFormat)} (sin moneda)`;
   return formatMetricUnit(value, def.unit, numberFormat);
 }
 
-type CellValue = { text: string; key: string };
+type CellValue = { text: string; key: string; notApplicable?: boolean };
 
 /**
  * Valores de una métrica en un período del snapshot. Un null, una métrica ausente o un período ausente es "Sin dato",
@@ -53,13 +54,13 @@ export function snapshotCells(
   const entries = Object.entries(byCurrency ?? {}).filter(([, v]) => typeof v === "number" && Number.isFinite(v)) as [string, number][];
   return entries
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([cur, value]) => ({
-      key: cur,
-      text:
-        cur === "none"
-          ? noCurrencyText(def, value, numberFormat)
-          : formatAmount(value, { numberFormat, valueType: "money", currency: cur }),
-    }));
+    .map(([cur, value]) => {
+      if (notApplicable(def, value)) return { key: cur, text: NOT_APPLICABLE_LABEL, notApplicable: true };
+      return {
+        key: cur,
+        text: cur === "none" ? noCurrencyText(def, value, numberFormat) : `${cur} ${formatMetricNumber(value, cur, numberFormat)}`,
+      };
+    });
 }
 
 export function SharedSnapshotSections({
@@ -98,11 +99,18 @@ export function SharedSnapshotSections({
                         <div className="text-md font-medium text-text-muted">Sin dato</div>
                       ) : (
                         <ul className="space-y-1">
-                          {cells.map((c) => (
-                            <li key={c.key} className="font-display text-display-md font-normal tabular-nums tracking-heading leading-tight break-words">
-                              {c.text}
-                            </li>
-                          ))}
+                          {cells.map((c) =>
+                            c.notApplicable ? (
+                              <li key={c.key}>
+                                <span className="block text-md font-medium text-text-secondary">{c.text}</span>
+                                <span className="block text-xs text-text-secondary">{NOT_APPLICABLE_HELP}</span>
+                              </li>
+                            ) : (
+                              <li key={c.key} className="font-display text-display-md font-normal tabular-nums tracking-heading leading-tight break-words">
+                                {c.text}
+                              </li>
+                            )
+                          )}
                         </ul>
                       )}
                     </Card>

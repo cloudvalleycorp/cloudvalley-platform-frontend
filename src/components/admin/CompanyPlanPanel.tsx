@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -79,7 +79,7 @@ type Dialog =
  * Plan efectivo de una startup y sus fuentes (solo admin). Todo sale de `manage-plans`: después de cada escritura
  * se vuelve a leer del servidor, nunca se asume el resultado.
  */
-export function CompanyPlanPanel({ companyId, companyName }: { companyId: string; companyName: string }) {
+export function CompanyPlanPanel({ companyId, companyName, onLoaded }: { companyId: string; companyName: string; onLoaded?: () => void }) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["admin-company-plan", companyId],
@@ -89,6 +89,9 @@ export function CompanyPlanPanel({ companyId, companyName }: { companyId: string
   const funds = useFundOptions();
   const fundName = (id: string | null) => (id ? funds.data?.find((f) => f.fund_id === id)?.name ?? "Fondo sin nombre cargado" : null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  useEffect(() => {
+    if (!query.isLoading) onLoaded?.();
+  }, [query.isLoading, onLoaded]);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["admin-company-plan", companyId] });

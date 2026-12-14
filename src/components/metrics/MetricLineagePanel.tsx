@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link2 } from "lucide-react";
-import { formatMetricValue, sourceSettingsPath, type MetricDef, type RawField } from "@/lib/metrics";
+import iconStyles from "@/styles/icon.module.css";
+import { sourceSettingsPath, type MetricDef, type RawField } from "@/lib/metrics";
+import { NOT_APPLICABLE_LABEL, notApplicable } from "@/lib/metricApplicability";
+import { formatMetricUnit } from "@/lib/formatAmount";
+import type { NumberFormat } from "@/lib/companySettings";
 import { resolveMetricSources, resolveMetricSourceLeaves, type LineageLeaf } from "@/lib/metricLineage";
 import { GET_METRIC_LINEAGE_URL, LIST_RAW_FIELD_VALUES_URL, type RawFieldValueRow } from "@/lib/metricIntelligence";
 import { EVALUATE_METRICS_URL, type LineageNode } from "@/lib/financialData";
@@ -9,6 +13,7 @@ import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
 import type { AggregationNode } from "@/lib/querySpec";
 
 type Props = {
+  numberFormat: NumberFormat | null;
   metric: MetricDef;
   allMetrics: MetricDef[];
   rawFields: RawField[];
@@ -42,7 +47,7 @@ type LeafResult = { leaf: LineageLeaf; value: number | null; computable: boolean
 // y una hoja con filtros/ventana (que no se puede resumar sin re-implementar
 // esa lógica del lado del cliente) se marca "no desglosable" en vez de
 // mostrar un número inventado.
-export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, entries }: Props) {
+export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, entries, numberFormat }: Props) {
   const clientSources = resolveMetricSources(metric, allMetrics, rawFields);
   const [backendLineage, setBackendLineage] = useState<LineageNode[] | null>(null);
 
@@ -135,7 +140,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
   return (
     <div>
       <h4 className="text-xs text-text-secondary mb-2 flex items-center gap-2">
-        <Link2 size={12} strokeWidth={1.5} /> Origen
+        <Link2 className={iconStyles.icon} aria-hidden="true" /> Origen
       </h4>
       {backendLineage && backendLineage.length > 0 ? (
         <ul className="space-y-2 text-base">
@@ -179,7 +184,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
               Desglose de {MONTH_LABELS[now.getMonth()]} {now.getFullYear()}
             </p>
             {totalValue != null && (
-              <span className="text-xs font-medium tabular-nums">Total real: {formatMetricValue(totalValue, metric.unit)}</span>
+              <span className="text-xs font-medium tabular-nums">Total real: {notApplicable(metric, totalValue) ? NOT_APPLICABLE_LABEL : formatMetricUnit(totalValue, metric.unit, numberFormat, true)}</span>
             )}
           </div>
           {loadingBreakdown ? (
@@ -199,7 +204,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
                     </p>
                   </div>
                   <span className="shrink-0 text-xs tabular-nums tabular-nums text-text-secondary">
-                    {r.computable ? formatMetricValue(r.value, metric.unit) : "no desglosable"}
+                    {r.computable ? formatMetricUnit(r.value, metric.unit, numberFormat, true) : "no desglosable"}
                   </span>
                 </li>
               ))}

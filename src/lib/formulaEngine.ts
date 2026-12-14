@@ -6,7 +6,7 @@
 //
 // Split out of lib/metrics.ts on purpose: hot-formula-parser (~formulajs)
 // is a real dependency weight, and lib/metrics.ts's lightweight exports
-// (types, formatMetricValue) are imported by chunks — like MetricInfoSheet —
+// (types, formatMetricUnit) are imported by chunks — like MetricInfoSheet —
 // that never call evalFormula. Importing this file pulls the formula engine
 // in; importing lib/metrics.ts alone does not.
 import { Parser, SUPPORTED_FORMULAS } from "hot-formula-parser";

@@ -1,0 +1,28 @@
+/* Los @media usan 768px y 640px porque son los breakpoints md y sm de Tailwind (el proyecto no redefine `screens`) y CSS no admite
+   tokens dentro de una media query; layout.css hace lo mismo con 640px. Ancho visible del contenido: arranca donde termina el menú lateral y termina donde empieza el panel del Asistente.
+   Los anchos salen de los tokens (--sidebar-w vía --sidebar-width, ancho de íconos vía --sidebar-width-icon, --assistant-w);
+   el estado del menú y del panel se lee del DOM porque la barra no es hermana de ninguno de los dos. */
+.anchor {
+  left: 0;
+  right: 0;
+}
+
+@media (min-width: 768px) {
+  .anchor {
+    left: var(--sidebar-width);
+  }
+
+  :global(.app-shell:has([data-collapsible="icon"])) .anchor {
+    left: var(--sidebar-width-icon);
+  }
+
+  :global(.app-shell:has([data-collapsible="offcanvas"])) .anchor {
+    left: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  :global(body:has(aside[aria-label="Asistente"][aria-hidden="false"])) .anchor {
+    right: min(var(--assistant-w), var(--assistant-max-w));
+  }
+}
