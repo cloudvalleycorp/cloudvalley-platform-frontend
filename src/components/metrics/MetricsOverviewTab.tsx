@@ -16,7 +16,7 @@ import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { useMetricHighlights } from "@/hooks/useMetricHighlights";
 import { STANDARD_KEY_LABELS, STANDARD_KEY_ORDER, type FundRequiredMetricRow } from "@/lib/metricRequirements";
 import { useDashboardKpis } from "@/hooks/useDashboardKpis";
-import { DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
+import { DashboardKpiError, defaultDashboardKpiIds, kpiCurrencyNote, mergeKpiSeries, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { latestReading, periodMonthName, type MetricDef, type RawField, type InputsMap } from "@/lib/metrics";
 import { formatMetricUnit } from "@/lib/formatAmount";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,11 @@ type Props = {
   // click en "info" de una card llevaba al Explorador genérico, sin la
   // métrica preseleccionada.
   onOpenMetric: (metricId: string) => void;
+  // Moneda de cada valor cargado y meses con varias monedas (de list-records), como en el Dashboard.
+  currencies?: Record<string, Record<string, string | null>>;
+  valuesByCurrency?: Record<string, Record<string, Record<string, number>>>;
+  // list-records no respondió bien: lo cargado es desconocido, no "sin dato".
+  recordsFailed?: boolean;
 };
 
 // Mismo criterio de agrupación que financialCategoryTabs en
@@ -101,7 +106,7 @@ function lastNPeriodSpec(months: number) {
 // Destacados real (list-metric-highlights, ver Notas generales del handoff
 // de backend — no bloqueante por rate limit). Cada highlight trae `description`
 // como string, lista para mostrar.
-export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric }: Props) {
+export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric, currencies = {}, valuesByCurrency = {}, recordsFailed = false }: Props) {
   const auth = useOptionalAuth();
   // Crear métricas y buscar mejoras los autoriza el servidor solo a quien administra la startup: al miembro no se le ofrece.
   const isMember = auth?.role === "user" && !auth.is_owner;
@@ -265,7 +270,12 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     () => [...standardMetrics.map((m) => m.id), ...customKpiMetrics.map((m) => m.id)],
     [standardMetrics, customKpiMetrics]
   );
-  const { values, loading: loadingValues } = useEvaluatedMetrics(companyId, metricIds, periodSpec);
+  const { values: evaluatedValues, loading: loadingValues } = useEvaluatedMetrics(companyId, metricIds, periodSpec);
+  // evaluate-metrics solo devuelve las calculadas: las de carga salen de los registros, igual que en el Dashboard.
+  const values = useMemo(
+    () => mergeKpiSeries(metricIds, metrics, evaluatedValues, entries, periodSpec.period_to),
+    [metricIds, metrics, evaluatedValues, entries, periodSpec]
+  );
   // Datos de carga que ya tiene algún período del rango elegido (por input_key): lo que no está, "te falta cargar".
   const loadedInputs = useMemo<InputsMap>(() => {
     const now = new Date();
@@ -318,25 +328,67 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     const series = values[m.id] ?? {};
     const periods = Object.keys(series).sort();
     const { period: readingPeriod, current, prev, stale } = latestReading(series);
+    const isInput = m.metric_type === "input";
+    const note = kpiCurrencyNote(m, readingPeriod, periodSpec.period_to, currencies, valuesByCurrency);
+    if (isInput && recordsFailed) {
+      return (
+        <MetricValueCard
+          key={m.id}
+          name={label}
+          unit={m.unit}
+          onInfo={() => onOpenMetric(m.id)}
+          current={null}
+          compact
+          missing={[]}
+          error="No pudimos leer lo que cargaste. Prueba de nuevo en unos segundos."
+          change={null}
+          sparkData={[]}
+        />
+      );
+    }
+    if (note?.kind === "multi") {
+      // Varias monedas en un mes más reciente: no se elige una ni se suman.
+      return (
+        <MetricValueCard
+          key={m.id}
+          name={label}
+          unit={m.unit}
+          onInfo={() => onOpenMetric(m.id)}
+          current={null}
+          compact
+          missing={["monedas"]}
+          missingMessage={`Monedas distintas en ${periodMonthName(note.period)}. Revísalo en el Explorador.`}
+          change={null}
+          sparkData={[]}
+        />
+      );
+    }
+    // Con otra moneda o sin moneda el cambio contra el mes anterior no es comparable.
+    const comparable = !note;
+    // Otra moneda: la cifra va sin "$" y la tarjeta dice en qué moneda se cargó.
+    const cardUnit = note?.kind === "other" ? null : m.unit;
+    const currencyNote = note?.kind === "other" ? `Cargado en ${note.code}` : null;
+    const loadingCard = loadingValues && !isInput;
     const isNotApplicable = notApplicable(m, current);
     const before = applicableValue(m, prev);
-    const change = !isNotApplicable && current != null && before != null && before !== 0 ? ((current - before) / Math.abs(before)) * 100 : null;
+    const change = comparable && !isNotApplicable && current != null && before != null && before !== 0 ? ((current - before) / Math.abs(before)) * 100 : null;
     const sparkData = periods.map((p) => ({ v: applicableValue(m, series[p]) }));
-    const staleNote = stale && readingPeriod ? `Dato de ${periodMonthName(readingPeriod)}` : undefined;
+    const staleNote = [stale && readingPeriod ? `Dato de ${periodMonthName(readingPeriod)}` : null, currencyNote].filter(Boolean).join(". ") || undefined;
     return (
       <MetricValueCard
         key={m.id}
         name={label}
-        unit={m.unit}
+        unit={cardUnit}
+        withoutCurrency={note?.kind === "none"}
         subtitle={staleNote}
         numberFormat={numberFormat}
         numberFormatLoading={companySettings.isLoading}
         onInfo={() => onOpenMetric(m.id)}
         current={isNotApplicable ? null : current}
-        notApplicable={!loadingValues && isNotApplicable}
+        notApplicable={!loadingCard && isNotApplicable}
         compact
-        missing={loadingValues ? ["cargando"] : current == null ? ["sin datos"] : []}
-        missingMessage={loadingValues ? "Cargando…" : missingNotice(m)}
+        missing={loadingCard ? ["cargando"] : current == null ? ["sin datos"] : []}
+        missingMessage={loadingCard ? "Cargando…" : missingNotice(m)}
         change={change}
         sparkData={sparkData}
       />

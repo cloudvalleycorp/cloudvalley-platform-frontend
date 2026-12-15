@@ -123,6 +123,9 @@ export default function Metrics() {
               setSearchParams(params);
             }}
             entries={financial.entries}
+            currencies={financial.currencies}
+            valuesByCurrency={financial.valuesByCurrency}
+            recordsFailed={financial.recordsFailed}
             onGoToInput={(m) => setSearchParams({ tab: "explorer", load: m.id })}
             onOpenMetric={(id) => navigate(`/metrics/${id}`)}
           />

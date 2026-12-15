@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
 import type { MetricDef } from "@/lib/metrics";
@@ -17,8 +17,10 @@ vi.mock("@/contexts/AuthContext", () => ({ useOptionalAuth: () => ({ role: "user
 vi.mock("@/hooks/useDashboardKpis", () => ({
   useDashboardKpis: () => ({ kpiIds: ["m_mrr"], loading: false, saving: false, saveKpis: vi.fn() }),
 }));
+// evaluate-metrics omite las métricas de carga (metric_type "input"): devuelve solo las calculadas.
+const evaluatedMock = vi.hoisted(() => ({ values: {} as Record<string, Record<string, number>> }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
-  useEvaluatedMetrics: () => ({ values: { m_mrr: { "2026-09": 80000, "2026-10": 84000 } }, loading: false }),
+  useEvaluatedMetrics: () => ({ values: evaluatedMock.values, loading: false }),
 }));
 vi.mock("@/hooks/useMetricHighlights", () => ({
   useMetricHighlights: () => ({ highlights: null, loading: false, error: false, load: vi.fn() }),
@@ -50,7 +52,7 @@ const mrr: MetricDef = {
   source_role: null,
 };
 
-function renderOverview() {
+function renderOverview(extra: Partial<React.ComponentProps<typeof MetricsOverviewTab>> = {}) {
   return render(
     <MetricsOverviewTab
       companyId="c1"
@@ -63,12 +65,14 @@ function renderOverview() {
       onGoToExplorer={() => {}}
       onOpenMetric={() => {}}
       entries={{ m_mrr: { "2026-10": 84000 } }}
+      {...extra}
     />,
   );
 }
 
 beforeEach(() => {
   settingsMock.isLoading = false;
+  evaluatedMock.values = {};
 });
 
 describe("MetricsOverviewTab: formato de numeración cargando (ADR-0069)", () => {
@@ -89,5 +93,38 @@ describe("MetricsOverviewTab: formato de numeración cargando (ADR-0069)", () =>
     expect(screen.getByText("$84k")).toBeInTheDocument();
     expect(container.querySelector("[data-skeleton]")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("MetricsOverviewTab: las métricas de carga muestran lo cargado", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("una métrica de carga con dato en el período no dice 'Sin dato' aunque evaluate-metrics no la devuelva", () => {
+    renderOverview({ entries: { m_mrr: { "2026-11": 84000, "2026-12": 90000 } } });
+    expect(screen.getByText("$90k")).toBeInTheDocument();
+    expect(screen.queryByText("Sin dato en este período.")).toBeNull();
+  });
+
+  it("con el último dato en un mes anterior lo muestra rotulado con su mes", () => {
+    renderOverview({ entries: { m_mrr: { "2026-11": 84000 } } });
+    expect(screen.getByText("$84k")).toBeInTheDocument();
+    expect(screen.getByText("Dato de noviembre")).toBeInTheDocument();
+  });
+
+  it("un monto cargado en otra moneda no se muestra con $ y dice su moneda", () => {
+    const mrrUsd = { ...mrr, currency: "USD" };
+    renderOverview({ metrics: [mrrUsd], entries: { m_mrr: { "2026-12": 1500000 } }, currencies: { "2026-12": { mrr: "ARS" } } });
+    expect(screen.getByText("Cargado en ARS")).toBeInTheDocument();
+    expect(screen.queryByText(/\$1[.,]5/)).toBeNull();
+  });
+
+  it("si falló la lectura de lo cargado, la tarjeta de carga dice error y no 'Sin dato'", () => {
+    renderOverview({ entries: { m_mrr: { "2026-12": 90000 } }, recordsFailed: true });
+    expect(screen.getByText(/No pudimos leer lo que cargaste/)).toBeInTheDocument();
+    expect(screen.queryByText("Sin dato en este período.")).toBeNull();
   });
 });
