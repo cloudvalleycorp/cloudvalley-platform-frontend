@@ -1,3 +1,4 @@
+import { SHEETS_VISIBLE } from "@/lib/features";
 import { formatPlanDate, type MyPlan } from "@/lib/plans";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 
@@ -12,7 +13,9 @@ import { DEFAULT_MAX_UPLOAD_BYTES } from "@/lib/uploadValidation";
 
 export const MEMBER_MANAGED_BY_OWNER = "El plan lo gestiona el dueño de tu startup.";
 export const CHECK_FAILED_TEXT = "No pudimos verificar tu plan en este momento. Tus datos no cambian. Vuelve a intentarlo en unos segundos.";
-const KEEPS_READING = "Si no se renueva, tu startup pasa a Basic: conservas todo lo cargado y tus reportes, y ya no puedes subir ni actualizar planillas.";
+const KEEPS_READING = SHEETS_VISIBLE
+  ? "Si no se renueva, tu startup pasa a Basic: conservas todo lo cargado y tus reportes, y ya no puedes subir ni actualizar planillas."
+  : "Si no se renueva, tu startup pasa a Basic y conservas todo lo cargado y tus reportes.";
 
 export const PREMIUM_CONTACT_CTA = "Hablar sobre Premium";
 
@@ -23,13 +26,15 @@ export const BASIC_FEATURES = ["Data Room", "Reporting", "Roadmap", "Carga manua
 /** El Asistente solo se lista cuando está disponible en la cuenta: lo no disponible no figura como incluido. */
 export const ASSISTANT_FEATURE = "Asistente para consultar tus datos y generar fórmulas";
 export const ASSISTANT_FEATURE_OWNER = "Asistente para consultar tus datos, generar fórmulas y crear métricas y reportes que tú confirmas";
-export const PREMIUM_FEATURES = ["Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets", "Propuesta de a qué métrica va cada dato"] as const;
+export const PREMIUM_FEATURES: readonly string[] = SHEETS_VISIBLE
+  ? ["Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets", "Propuesta de a qué métrica va cada dato"]
+  : ["Conexión con Claude (en preparación)"];
 export const ASSISTANT_UNAVAILABLE = "El Asistente no está disponible en tu cuenta por ahora.";
 export const ASSISTANT_UNAVAILABLE_FUND = "El Asistente no está disponible para tu fondo por ahora.";
 export const ASSISTANT_UNVERIFIED = "No pudimos verificar tus consultas de IA en este momento.";
 
 /** El único bloque de Premium: qué suma y cómo pedir información. */
-export const PREMIUM_OFFER = {
+const PREMIUM_OFFER_SHEETS = {
   title: "Premium",
   lead: "La plataforma lee tu planilla y te propone dónde va cada dato. Tú revisas y confirmas antes de que se guarde.",
   listTitle: "Además de lo que ya tienes:",
@@ -42,6 +47,17 @@ export const PREMIUM_OFFER = {
   keeps: "Si Premium termina, conservas todo lo cargado y tus reportes.",
   member: "El plan lo gestiona el dueño de tu startup. Si te interesa Premium, coméntaselo.",
 } as const;
+
+// Claude todavía no existe: se dice "en preparación" y no se promete nada en presente.
+export const PREMIUM_OFFER: { title: string; lead: string; listTitle: string; items: readonly string[]; moreAi: string; keeps: string; member: string } = SHEETS_VISIBLE
+  ? PREMIUM_OFFER_SHEETS
+  : {
+      ...PREMIUM_OFFER_SHEETS,
+      lead: "Estamos preparando la conexión de Claude con los datos de tu startup.",
+      listTitle: "Con Premium, cuando esté lista:",
+      items: ["Consultas tus métricas desde Claude.", "Cargas datos desde Claude, con el origen a la vista, y puedes eliminarlos."],
+      moreAi: "Tienes más consultas del Asistente al mes.",
+    };
 
 export type StartupPlanView = {
   title: string;

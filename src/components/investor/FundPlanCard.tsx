@@ -12,6 +12,7 @@ import { seatsSummary, useFundSeatsQuery } from "@/lib/fundSeats";
 import { errorStatus } from "@/lib/loadError";
 import { formatPlanDate, planContactMailto, useMyPlanQuery } from "@/lib/plans";
 import { Mail } from "lucide-react";
+import { Link } from "react-router-dom";
 
 /**
  * Plan del fondo, vigencia, cupos "X de N" e invitaciones reservadas, en trato de tú (D104). Lo ven el dueño y el miembro
@@ -71,6 +72,14 @@ export function FundPlanCard() {
       )}
       {assistantState(query.data?.ai_credits) === "unavailable" && <p className="text-base text-text-secondary">{ASSISTANT_UNAVAILABLE_FUND}</p>}
       {assistantState(query.data?.ai_credits) === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
+      {!view.cause && fp.state !== "check_failed" && (
+        <p className="text-base text-text-secondary">
+          Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo.{" "}
+          <Link to="/settings?bloque=integraciones" className="text-text underline underline-offset-2 hover:no-underline">
+            Ver en Integraciones
+          </Link>
+        </p>
+      )}
       {view.cause && (
         <p role="status" data-testid="fund-plan-cause" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           {/* Una sola causa, con el contacto como enlace para el dueño y la pista de pedírselo al dueño para el miembro. */}

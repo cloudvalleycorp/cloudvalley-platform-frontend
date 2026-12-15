@@ -10,6 +10,7 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi st
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros del equipo</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
+vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined }) }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
 // La sección real se prueba en AccountSection.test: aquí importa dónde se monta y qué hace Configuración con su aviso.
 vi.mock("@/components/settings/AccountSection", () => ({

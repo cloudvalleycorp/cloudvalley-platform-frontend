@@ -3,7 +3,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { IntegrationsSection } from "./IntegrationsSection";
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ company_id: "c1" }) }));
+const auth = vi.hoisted(() => ({ role: "user" }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ company_id: "c1", role: auth.role, company_name: "Startup Uno", fund_name: "Fondo Uno" }) }));
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics", () => ({ track }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const supabase = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -85,22 +88,33 @@ describe("IntegrationsSection", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
-  it("muestra la tarjeta de Claude con el botón inactivo y 'Disponible pronto', sin enlace a ningún sitio", async () => {
+  it("'Conectar con Claude' abre un correo al equipo y registra el interés, sin simular una conexión", async () => {
     renderIt();
-    const boton = await screen.findByRole("button", { name: /Conectar con Claude/ });
-    expect(boton).toBeDisabled();
-    expect(screen.getByText(/Disponible pronto/)).toBeInTheDocument();
-    const marcas = screen.getAllByTestId("claude-mark");
-    expect(marcas.length).toBeGreaterThan(0);
-    marcas.forEach((m) => expect(m).toHaveAttribute("aria-hidden", "true"));
-    expect(screen.queryByRole("link", { name: /Claude/ })).not.toBeInTheDocument();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("claude"))).toBe(false);
+    const enlace = await screen.findByRole("link", { name: "Conectar con Claude" });
+    expect(enlace).toHaveAttribute("href", "mailto:team@cloudvalley.vc?subject=Conectar%20con%20Claude%3A%20Startup%20Uno");
+    expect(enlace).toHaveAccessibleDescription("La activamos contigo cuando esté lista. Se abre un correo a team@cloudvalley.vc.");
+    expect(enlace.querySelector("img")).toBeNull();
+    enlace.addEventListener("click", (e) => e.preventDefault()); // jsdom no navega a mailto
+    fireEvent.click(enlace);
+    expect(track).toHaveBeenCalledWith("claude_connect_clicked");
+    expect(screen.queryByText(/Conectado/)).not.toBeInTheDocument();
   });
 
   it("la tarjeta de Claude aparece aunque la lectura de Google todavía no haya terminado", () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
     renderIt();
-    expect(screen.getByRole("button", { name: /Conectar con Claude/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Conectar con Claude" })).toBeInTheDocument();
+    expect(screen.getByText("Google Sheets")).toBeInTheDocument();
+  });
+
+  it("sin acceso a Claude (founder sin Premium) no muestra la tarjeta", async () => {
+    render(
+      <MemoryRouter>
+        <IntegrationsSection showClaude={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Google Sheets")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Conectar con Claude" })).not.toBeInTheDocument();
   });
 
   it("sin planillas (investor o miembro) muestra solo Claude y no consulta cuentas de Google", async () => {
@@ -109,9 +123,34 @@ describe("IntegrationsSection", () => {
         <IntegrationsSection showSheets={false} />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("button", { name: /Conectar con Claude/ })).toBeDisabled();
+    expect(await screen.findByRole("link", { name: "Conectar con Claude" })).toBeInTheDocument();
     expect(screen.queryByText("Google Sheets")).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("el texto de Claude depende del rol y dice que está en preparación", async () => {
+    renderIt();
+    expect(await screen.findByText("Estamos preparando la conexión para consultar y cargar tus métricas desde Claude.")).toBeInTheDocument();
+    expect(screen.queryByText(/mismos permisos/)).not.toBeInTheDocument();
+  });
+
+  it("al investor le habla de su portfolio", async () => {
+    auth.role = "investor";
+    render(
+      <MemoryRouter>
+        <IntegrationsSection showSheets={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Estamos preparando la conexión para consultar desde Claude lo que las startups comparten con tu fondo.")).toBeInTheDocument();
+    auth.role = "user";
+  });
+
+  it("lo que ya funciona va primero: Google Sheets antes que Claude", async () => {
+    renderIt();
+    const sheets = await screen.findByText("Google Sheets");
+    const claude = screen.getByText("Claude");
+    expect(sheets.compareDocumentPosition(claude) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Conecta tus herramientas con CloudValley.")).toBeInTheDocument();
   });
 
   it("el texto no usa guiones largos ni jerga en inglés de error", async () => {

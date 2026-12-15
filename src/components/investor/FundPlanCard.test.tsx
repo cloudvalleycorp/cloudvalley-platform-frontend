@@ -36,6 +36,12 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
+  it("dice que la conexión con Claude está en preparación y lleva a Integraciones", async () => {
+    renderIt();
+    expect(await screen.findByText(/Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver en Integraciones" })).toHaveAttribute("href", "/settings?bloque=integraciones");
+  });
+
   it("no muestra etiqueta Basic ni Premium del fondo, ni al dueño ni al miembro, aunque el servidor mande plan", async () => {
     for (const [plan, can_manage] of [["basic", true], ["premium", true], ["basic", false], ["premium", false]] as const) {
       response = () => json({ fund_plan: fp({ plan, can_manage }) });

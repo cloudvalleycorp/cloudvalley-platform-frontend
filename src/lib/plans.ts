@@ -124,6 +124,12 @@ export function startupPlanSubject(companyName: string | null | undefined): stri
   return `Tu plan: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;
 }
 
+/** Asunto del pedido de conexión con Claude: dice de qué startup o fondo viene. */
+export function claudeConnectSubject(orgName: string | null | undefined): string {
+  const name = cleanSubjectText(orgName ?? "");
+  return name ? `Conectar con Claude: ${name}` : "Conectar con Claude";
+}
+
 /** Asunto de la consulta sobre Premium, con el mismo saneado que el resto de los asuntos. */
 export function premiumInterestSubject(companyName: string | null | undefined): string {
   return `Consulta sobre Premium: ${cleanSubjectText(companyName ?? "") || "mi startup"}`;

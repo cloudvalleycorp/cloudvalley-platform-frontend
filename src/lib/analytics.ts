@@ -19,6 +19,7 @@ export const EVENT_PROPERTIES = {
   report_created: [],
   report_shared: [],
   assistant_message_sent: [],
+  claude_connect_clicked: [],
 } as const;
 export type AnalyticsEvent = keyof typeof EVENT_PROPERTIES;
 export type DataLoadedKind = "document" | "workbook" | "manual";

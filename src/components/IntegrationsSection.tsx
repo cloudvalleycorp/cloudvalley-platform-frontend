@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { SkeletonSection } from "@/components/SkeletonSection";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { toast } from "sonner";
 import { CheckCircle2, AlertCircle, AlertTriangle, Plug, FileSpreadsheet, Unlink, ArrowRight } from "lucide-react";
@@ -20,6 +20,8 @@ import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { CONNECT_SHEET_URL } from "@/lib/metricsNavigation";
 import { handleMembershipError } from "@/lib/membership";
 import { ClaudeMark } from "@/components/ClaudeMark";
+import { claudeConnectSubject, planContactMailto } from "@/lib/plans";
+import { track } from "@/lib/analytics";
 
 const SHEETS = {
   name: "Google Sheets",
@@ -27,9 +29,9 @@ const SHEETS = {
   href: "/metrics?tab=sources&section=planillas",
 };
 
-export function IntegrationsSection({ headerAction, showSheets = true }: { headerAction?: ReactNode; showSheets?: boolean } = {}) {
+export function IntegrationsSection({ headerAction, showSheets = true, showClaude = true }: { headerAction?: ReactNode; showSheets?: boolean; showClaude?: boolean } = {}) {
   const navigate = useNavigate();
-  const { company_id } = useAuth();
+  const { company_id, role, company_name, fund_name } = useAuth();
   const [sheetsAccounts, setSheetsAccounts] = useState<GoogleAccount[]>([]);
   const [sheetsSourcePaused, setSheetsSourcePaused] = useState(false);
   const [loadingSheets, setLoadingSheets] = useState(showSheets);
@@ -125,47 +127,31 @@ export function IntegrationsSection({ headerAction, showSheets = true }: { heade
   }, [company_id]);
 
   return (
-    <section className="mt-12 pt-8 border-t border-border space-y-4">
+    <section className="space-y-4">
       <div>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-medium">Integraciones</h2>
           {headerAction}
         </div>
         <p className="text-xs text-text-secondary mt-1">
-          {showSheets ? "Conecta tu planilla para que las métricas se actualicen solas." : "Conecta tus herramientas con CloudValley."}
+          Conecta tus herramientas con CloudValley.
         </p>
       </div>
 
-      <div className="border border-border rounded-btn p-4">
-        <div className="flex items-center gap-2">
-          <ClaudeMark />
-          <span className="text-base font-medium">Claude</span>
-        </div>
-        <p className="text-xs text-text-secondary mt-1">
-          Consulta tus métricas y carga datos desde Claude, con los mismos permisos que tienes aquí.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" disabled className="min-h-control-touch">
-            <ClaudeMark size={12} /> <span className="ml-1">Conectar con Claude</span>
-          </Button>
-          <span className="text-xs text-text-secondary">Disponible pronto</span>
-        </div>
-      </div>
-
-      {!showSheets ? null : loadingSheets ? (
-        <SkeletonSection rows={2} columns={2} />
-      ) : (
+      {!showSheets ? null : (
         <div className="space-y-3">
-          <div className="border border-border rounded-btn p-4">
+          <div className="rounded-card border border-border bg-surface-card p-5">
             <div className="flex items-center gap-2">
-              <FileSpreadsheet size={14} strokeWidth={1.5} className="text-text-secondary" />
+              <FileSpreadsheet strokeWidth={1.5} className="size-4 text-text-secondary" />
               <span className="text-base font-medium">{SHEETS.name}</span>
             </div>
             <p className="text-xs text-text-secondary mt-1">{SHEETS.description}</p>
 
+            {loadingSheets && <Skeleton className="mt-3 h-8 w-surface-xs max-w-full" aria-label="Cargando…" role="status" />}
+
             {sheetsLoadFailed && (
               <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-danger">
-                <AlertCircle size={14} strokeWidth={1.5} className="shrink-0" aria-hidden />
+                <AlertCircle strokeWidth={1.5} className="size-4 shrink-0" aria-hidden />
                 <span>No pudimos consultar tus cuentas de Google. Prueba de nuevo en un momento.</span>
                 <Button size="sm" variant="outline" onClick={loadSheetsStatus}>
                   Reintentar
@@ -176,10 +162,10 @@ export function IntegrationsSection({ headerAction, showSheets = true }: { heade
             {sheetsSourcePaused && <PremiumLockedNotice className="mt-3" />}
 
             {/* Entrada única para conectar la primera planilla (A3): Fuentes de datos se abre aunque todavía no haya ninguna. */}
-            {!sheetsSourcePaused && !sheetsLoadFailed && sheetsAccounts.length === 0 && (
+            {!loadingSheets && !sheetsSourcePaused && !sheetsLoadFailed && sheetsAccounts.length === 0 && (
               <div className="mt-3">
-                <Button size="sm" className="min-h-control-touch" onClick={() => navigate(CONNECT_SHEET_URL)}>
-                  <Plug size={12} className="mr-1" /> Conectar una planilla
+                <Button size="sm" onClick={() => navigate(CONNECT_SHEET_URL)}>
+                  <Plug /> Conectar una planilla
                 </Button>
               </div>
             )}
@@ -192,11 +178,11 @@ export function IntegrationsSection({ headerAction, showSheets = true }: { heade
                     <div className="flex items-center gap-1 shrink-0">
                       {a.reconnect_required ? (
                         <Button size="sm" variant="outline" onClick={connectSheets} disabled={connectingSheets}>
-                          <AlertTriangle size={10} className="mr-1" /> Reconectar
+                          <AlertTriangle className="size-4 mr-1" /> Reconectar
                         </Button>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs uppercase tracking-normal text-text">
-                          <CheckCircle2 size={10} /> Conectada
+                          <CheckCircle2 className="size-4" /> Conectada
                         </span>
                       )}
                       <Button
@@ -205,13 +191,13 @@ export function IntegrationsSection({ headerAction, showSheets = true }: { heade
                         onClick={() => setConfirmDisconnectAccount(a)}
                         disabled={disconnectingAccountId === a.account_id}
                       >
-                        <Unlink size={10} className="mr-1" /> Desconectar
+                        <Unlink className="size-4 mr-1" /> Desconectar
                       </Button>
                     </div>
                   </div>
                 ))}
                 <Button size="sm" variant="outline" onClick={connectSheets} disabled={connectingSheets}>
-                  <Plug size={12} className="mr-1" /> Conectar otra cuenta
+                  <Plug /> Conectar otra cuenta
                 </Button>
               </div>
             )}
@@ -222,9 +208,32 @@ export function IntegrationsSection({ headerAction, showSheets = true }: { heade
                 onClick={() => navigate(SHEETS.href)}
                 className="text-xs text-text hover:underline mt-3 inline-flex min-h-control-touch items-center gap-1"
               >
-                Gestiona tus hojas conectadas en Fuentes <ArrowRight size={11} strokeWidth={1.5} />
+                Gestiona tus hojas conectadas en Fuentes <ArrowRight className="size-4" strokeWidth={1.5} />
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {showClaude && (
+        <div className="rounded-card border border-border bg-surface-card p-5">
+          <div className="flex items-center gap-2">
+            <ClaudeMark />
+            <span className="text-base font-medium">Claude</span>
+          </div>
+          <p className="text-xs text-text-secondary mt-1">
+            {role === "investor"
+              ? "Estamos preparando la conexión para consultar desde Claude lo que las startups comparten con tu fondo."
+              : "Estamos preparando la conexión para consultar y cargar tus métricas desde Claude."}
+          </p>
+          {/* Puerta de prueba: el equipo activa la conexión a mano; no se simula ningún estado conectado. */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <a href={planContactMailto(claudeConnectSubject(role === "investor" ? fund_name : company_name))} aria-describedby="claude-activacion" onClick={() => track("claude_connect_clicked")}>
+                Conectar con Claude
+              </a>
+            </Button>
+            <span id="claude-activacion" className="text-xs text-text-secondary">La activamos contigo cuando esté lista. Se abre un correo a team@cloudvalley.vc.</span>
           </div>
         </div>
       )}

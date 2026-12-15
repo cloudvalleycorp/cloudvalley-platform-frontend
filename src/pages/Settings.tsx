@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
+import { usePlanUsage } from "@/hooks/usePlanUsage";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
@@ -22,11 +23,17 @@ export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
-  const showIntegrations = hasOrganization;
   const showSheets = role === "user" && !!company_id && !!is_owner;
-  // La pestaña sale del bloque pedido en la URL (?bloque=), al entrar y en cada navegación a la propia pantalla.
+  // Claude: el fondo siempre; la startup solo con Premium vigente (el plan lo decide el servidor, get-plan).
+  const { data: planData, loading: planLoading } = usePlanUsage();
+  const premium = planData?.plan?.tier === "premium" && (planData.plan.state === "active" || planData.plan.state === "expiring");
+  const showClaude = hasOrganization && (role === "investor" || premium);
   const [params] = useSearchParams();
   const bloque = params.get("bloque");
+  // Con el plan aún en camino no se manda a "Mi cuenta" a quien entró por el enlace de Integraciones.
+  const waitingPlan = role === "user" && !!planLoading && bloque === "integraciones";
+  const showIntegrations = showSheets || showClaude || waitingPlan;
+  // La pestaña sale del bloque pedido en la URL (?bloque=), al entrar y en cada navegación a la propia pantalla.
   const { key } = useLocation();
   // Tras eliminar la organización el aviso queda aquí arriba. La pestaña de la organización solo existe mientras la sesión la trae:
   // si ya no la trae no se muestra una pestaña vacía y se vuelve a "Mi cuenta".
@@ -35,13 +42,14 @@ export default function Settings() {
   const showOrgTab = hasOrganization && !deleted;
   const tabFor = (b: string | null) => {
     if (showOrgTab && b && ORGANIZATION_BLOCKS.includes(b)) return "organizacion";
-    if (showIntegrations && b === "integraciones") return "integraciones";
+    if (b === "integraciones") return "integraciones";
     return b ? "cuenta" : null;
   };
   const [view, setView] = useState(() => ({ key, tab: tabFor(bloque) ?? "cuenta" }));
   // Ajuste durante el render: el bloque de destino ya está montado cuando useSectionAnchor lo busca.
   if (view.key !== key) setView({ key, tab: tabFor(bloque) ?? view.tab });
-  const tab = view.tab === "organizacion" && !showOrgTab ? "cuenta" : view.tab;
+  // Si la pestaña pedida no existe para esta cuenta (o el plan aún no llegó) se muestra "Mi cuenta".
+  const tab = (view.tab === "organizacion" && !showOrgTab) || (view.tab === "integraciones" && !showIntegrations) ? "cuenta" : view.tab;
   const setTab = (next: string) => setView({ key, tab: next });
   useSectionAnchor(SETTINGS_BLOCKS);
 
@@ -125,7 +133,7 @@ export default function Settings() {
           {showIntegrations && (
             <TabsContent value="integraciones" className="mt-6">
               <AnchorBlock id="integraciones" label="Integraciones">
-                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} />}
+                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} showClaude={showClaude} />}
               </AnchorBlock>
             </TabsContent>
           )}

@@ -36,7 +36,8 @@ export function PremiumOffer({ assistant = true, children }: { assistant?: boole
     <SectionCard title={PREMIUM_OFFER.title}>
       <p className="max-w-prose text-base text-text">{PREMIUM_OFFER.lead}</p>
       <p className="mb-2 mt-4 text-base text-text-secondary">{PREMIUM_OFFER.listTitle}</p>
-      <FeatureList items={[...PREMIUM_OFFER.items, ...(assistant ? [PREMIUM_OFFER.moreAi] : [])]} />
+      <FeatureList items={PREMIUM_OFFER.items} />
+      {assistant && <p className="mt-4 text-base text-text">{PREMIUM_OFFER.moreAi}</p>}
       <p className="mt-4 text-base text-text-secondary">{PREMIUM_OFFER.keeps}</p>
       {children && <div className="mt-4">{children}</div>}
     </SectionCard>
