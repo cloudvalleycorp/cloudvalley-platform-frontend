@@ -58,3 +58,11 @@ export function buildEntriesFromRecords(
   }
   return entries;
 }
+
+/** ?mes=AAAA-MM válido y no futuro -> { month, year }. Cualquier otro valor -> null (se usa el mes en curso). */
+export function parseMonthParam(value: string | null, now: Date = new Date()): { month: number; year: number } | null {
+  if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return null;
+  const [year, month] = value.split("-").map(Number);
+  if (year * 12 + month > now.getFullYear() * 12 + now.getMonth() + 1) return null;
+  return { month, year };
+}
