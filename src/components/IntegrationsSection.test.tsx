@@ -85,6 +85,35 @@ describe("IntegrationsSection", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
+  it("muestra la tarjeta de Claude con el botón inactivo y 'Disponible pronto', sin enlace a ningún sitio", async () => {
+    renderIt();
+    const boton = await screen.findByRole("button", { name: /Conectar con Claude/ });
+    expect(boton).toBeDisabled();
+    expect(screen.getByText(/Disponible pronto/)).toBeInTheDocument();
+    const marcas = screen.getAllByTestId("claude-mark");
+    expect(marcas.length).toBeGreaterThan(0);
+    marcas.forEach((m) => expect(m).toHaveAttribute("aria-hidden", "true"));
+    expect(screen.queryByRole("link", { name: /Claude/ })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("claude"))).toBe(false);
+  });
+
+  it("la tarjeta de Claude aparece aunque la lectura de Google todavía no haya terminado", () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    renderIt();
+    expect(screen.getByRole("button", { name: /Conectar con Claude/ })).toBeDisabled();
+  });
+
+  it("sin planillas (investor o miembro) muestra solo Claude y no consulta cuentas de Google", async () => {
+    render(
+      <MemoryRouter>
+        <IntegrationsSection showSheets={false} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: /Conectar con Claude/ })).toBeDisabled();
+    expect(screen.queryByText("Google Sheets")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("el texto no usa guiones largos ni jerga en inglés de error", async () => {
     const { container } = renderIt();
     await screen.findByText("Google Sheets");

@@ -19,6 +19,7 @@ import {
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { CONNECT_SHEET_URL } from "@/lib/metricsNavigation";
 import { handleMembershipError } from "@/lib/membership";
+import { ClaudeMark } from "@/components/ClaudeMark";
 
 const SHEETS = {
   name: "Google Sheets",
@@ -26,19 +27,19 @@ const SHEETS = {
   href: "/metrics?tab=sources&section=planillas",
 };
 
-export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode } = {}) {
+export function IntegrationsSection({ headerAction, showSheets = true }: { headerAction?: ReactNode; showSheets?: boolean } = {}) {
   const navigate = useNavigate();
   const { company_id } = useAuth();
   const [sheetsAccounts, setSheetsAccounts] = useState<GoogleAccount[]>([]);
   const [sheetsSourcePaused, setSheetsSourcePaused] = useState(false);
-  const [loadingSheets, setLoadingSheets] = useState(true);
+  const [loadingSheets, setLoadingSheets] = useState(showSheets);
   const [sheetsLoadFailed, setSheetsLoadFailed] = useState(false);
   const [connectingSheets, setConnectingSheets] = useState(false);
   const [confirmDisconnectAccount, setConfirmDisconnectAccount] = useState<GoogleAccount | null>(null);
   const [disconnectingAccountId, setDisconnectingAccountId] = useState<string | null>(null);
 
   const loadSheetsStatus = async () => {
-    if (!company_id) {
+    if (!showSheets || !company_id) {
       setLoadingSheets(false);
       return;
     }
@@ -131,11 +132,27 @@ export function IntegrationsSection({ headerAction }: { headerAction?: ReactNode
           {headerAction}
         </div>
         <p className="text-xs text-text-secondary mt-1">
-          Conecta tu planilla para que las métricas se actualicen solas.
+          {showSheets ? "Conecta tu planilla para que las métricas se actualicen solas." : "Conecta tus herramientas con CloudValley."}
         </p>
       </div>
 
-      {loadingSheets ? (
+      <div className="border border-border rounded-btn p-4">
+        <div className="flex items-center gap-2">
+          <ClaudeMark />
+          <span className="text-base font-medium">Claude</span>
+        </div>
+        <p className="text-xs text-text-secondary mt-1">
+          Consulta tus métricas y carga datos desde Claude, con los mismos permisos que tienes aquí.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" disabled className="min-h-control-touch">
+            <ClaudeMark size={12} /> <span className="ml-1">Conectar con Claude</span>
+          </Button>
+          <span className="text-xs text-text-secondary">Disponible pronto</span>
+        </div>
+      </div>
+
+      {!showSheets ? null : loadingSheets ? (
         <SkeletonSection rows={2} columns={2} />
       ) : (
         <div className="space-y-3">

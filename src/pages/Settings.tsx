@@ -21,8 +21,9 @@ const ORGANIZATION_BLOCKS = ["organizacion", "miembros", "zona-peligro"];
 export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
-  // Integraciones es del lado startup y solo la gestiona el dueño.
-  const showIntegrations = role === "user" && !!company_id && !!is_owner;
+  // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
+  const showIntegrations = hasOrganization;
+  const showSheets = role === "user" && !!company_id && !!is_owner;
   // La pestaña sale del bloque pedido en la URL (?bloque=), al entrar y en cada navegación a la propia pantalla.
   const [params] = useSearchParams();
   const bloque = params.get("bloque");
@@ -124,7 +125,7 @@ export default function Settings() {
           {showIntegrations && (
             <TabsContent value="integraciones" className="mt-6">
               <AnchorBlock id="integraciones" label="Integraciones">
-                {(copyLink) => <IntegrationsSection headerAction={copyLink} />}
+                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} />}
               </AnchorBlock>
             </TabsContent>
           )}

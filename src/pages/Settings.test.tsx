@@ -7,7 +7,7 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" as string | null, fund_id: null as string | null }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: auth.role, company_id: auth.company_id, fund_id: auth.fund_id, is_owner: auth.is_owner }) }));
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => <div>plan del fondo</div> }));
-vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
+vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: ({ showSheets }: { showSheets?: boolean }) => <div>{showSheets === false ? "integraciones sin planillas" : "integraciones"}</div> }));
 vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi startup</div> }));
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
@@ -36,18 +36,32 @@ describe("Settings", () => {
     noPrivacy();
   });
 
-  it("un miembro que no es dueño no ve Integraciones (no puede conectar planillas, D-08)", () => {
+  it("un miembro que no es dueño ve Integraciones pero sin planillas (D-08: no puede conectarlas)", () => {
     auth.is_owner = false;
-    // También con el enlace directo a Integraciones.
     render(
       <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
         <Settings />
       </MemoryRouter>
     );
-    expect(screen.queryByRole("tab", { name: "Integraciones" })).not.toBeInTheDocument();
-    expect(screen.queryByText("integraciones")).not.toBeInTheDocument();
-    expect(screen.getByText("perfil")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Integraciones" })).toBeInTheDocument();
+    expect(screen.getByText("integraciones sin planillas")).toBeInTheDocument();
     auth.is_owner = true;
+  });
+
+  it("el investor ve Integraciones (la tarjeta de Claude) y nunca las planillas", () => {
+    auth.role = "investor";
+    auth.company_id = null;
+    auth.fund_id = "f1";
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+    openTab("Integraciones");
+    expect(screen.getByText("integraciones sin planillas")).toBeInTheDocument();
+    auth.role = "user";
+    auth.company_id = "c1";
+    auth.fund_id = null;
   });
 
   it("D101: el plan del fondo ya no está en Configuración (vive en Tu plan) para ningún rol", () => {
