@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { safeGoogleAuthUrl } from "@/lib/safeUrl";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { toast } from "sonner";
-import { CheckCircle2, AlertCircle, AlertTriangle, Plug, FileSpreadsheet, Unlink, ArrowRight } from "lucide-react";
+import { CheckCircle2, AlertCircle, AlertTriangle, Plug, Lock, FileSpreadsheet, Unlink, ArrowRight } from "lucide-react";
 import {
   LIST_GOOGLE_ACCOUNTS_URL,
   CONNECT_SHEETS_URL,
@@ -20,6 +20,8 @@ import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { CONNECT_SHEET_URL } from "@/lib/metricsNavigation";
 import { handleMembershipError } from "@/lib/membership";
 import { ClaudeMark } from "@/components/ClaudeMark";
+import { Badge } from "@/components/ds";
+import { PREMIUM_OFFER } from "@/lib/planCopy";
 import { claudeConnectSubject, planContactMailto } from "@/lib/plans";
 import { track } from "@/lib/analytics";
 
@@ -29,7 +31,7 @@ const SHEETS = {
   href: "/metrics?tab=sources&section=planillas",
 };
 
-export function IntegrationsSection({ headerAction, showSheets = true, showClaude = true }: { headerAction?: ReactNode; showSheets?: boolean; showClaude?: boolean } = {}) {
+export function IntegrationsSection({ headerAction, showSheets = true, claude = "open", isOwner = false }: { headerAction?: ReactNode; showSheets?: boolean; claude?: "open" | "locked" | "hidden"; isOwner?: boolean } = {}) {
   const navigate = useNavigate();
   const { company_id, role, company_name, fund_name } = useAuth();
   const [sheetsAccounts, setSheetsAccounts] = useState<GoogleAccount[]>([]);
@@ -215,17 +217,32 @@ export function IntegrationsSection({ headerAction, showSheets = true, showClaud
         </div>
       )}
 
-      {showClaude && (
+      {claude !== "hidden" && (
         <div className="rounded-card border border-border bg-surface-card p-5">
           <div className="flex items-center gap-2">
             <ClaudeMark />
             <span className="text-base font-medium">Claude</span>
+            {claude === "locked" && (
+              <Badge icon={<Lock aria-hidden />}>Premium</Badge>
+            )}
           </div>
           <p className="text-xs text-text-secondary mt-1">
             {role === "investor"
               ? "Estamos preparando la conexión para consultar desde Claude lo que las startups comparten con tu fondo."
               : "Estamos preparando la conexión para consultar y cargar tus métricas desde Claude."}
           </p>
+          {claude === "locked" ? (
+            <div className="mt-3">
+              {isOwner ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/plan">Ver Premium</Link>
+                </Button>
+              ) : (
+                <p className="text-xs text-text-secondary">{PREMIUM_OFFER.member}</p>
+              )}
+            </div>
+          ) : (
+            <>
           {/* Puerta de prueba: el equipo activa la conexión a mano; no se simula ningún estado conectado. */}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline">
@@ -235,6 +252,8 @@ export function IntegrationsSection({ headerAction, showSheets = true, showClaud
             </Button>
             <span id="claude-activacion" className="text-xs text-text-secondary">La activamos contigo cuando esté lista. Se abre un correo a team@cloudvalley.vc.</span>
           </div>
+            </>
+          )}
         </div>
       )}
 

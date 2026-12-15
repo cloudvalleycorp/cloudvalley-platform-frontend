@@ -8,10 +8,11 @@ const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: auth.role, company_id: auth.company_id, fund_id: auth.fund_id, is_owner: auth.is_owner }) }));
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => <div>plan del fondo</div> }));
 vi.mock("@/components/IntegrationsSection", () => ({
-  IntegrationsSection: ({ showSheets, showClaude }: { showSheets?: boolean; showClaude?: boolean }) => (
+  IntegrationsSection: ({ showSheets, claude }: { showSheets?: boolean; claude?: string }) => (
     <div>
       {showSheets === false ? "integraciones sin planillas" : "integraciones"}
-      {showClaude && <span>con claude</span>}
+      {claude === "open" && <span>con claude</span>}
+      {claude === "locked" && <span>claude bloqueado</span>}
     </div>
   ),
 }));
@@ -74,24 +75,20 @@ describe("Settings", () => {
     auth.fund_id = null;
   });
 
-  it("founder sin Premium: el dueño ve las planillas sin Claude y el miembro no ve la pestaña", () => {
+  it("founder sin Premium: dueño y miembro ven Claude bloqueado; el miembro sin planillas", () => {
     plan.tier = "basic";
-    const first = render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
-        <Settings />
-      </MemoryRouter>
-    );
-    expect(screen.getByText("integraciones")).toBeInTheDocument();
-    expect(screen.queryByText("con claude")).not.toBeInTheDocument();
-    first.unmount();
-    auth.is_owner = false;
-    render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
-        <Settings />
-      </MemoryRouter>
-    );
-    expect(screen.queryByRole("tab", { name: "Integraciones" })).not.toBeInTheDocument();
-    expect(screen.getByText("perfil")).toBeInTheDocument();
+    for (const owner of [true, false]) {
+      auth.is_owner = owner;
+      const view = render(
+        <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+          <Settings />
+        </MemoryRouter>
+      );
+      expect(screen.getByText("claude bloqueado")).toBeInTheDocument();
+      expect(screen.queryByText("con claude")).not.toBeInTheDocument();
+      expect(screen.queryByText(/integraciones sin planillas/) === null).toBe(owner);
+      view.unmount();
+    }
     auth.is_owner = true;
     plan.tier = "premium";
   });

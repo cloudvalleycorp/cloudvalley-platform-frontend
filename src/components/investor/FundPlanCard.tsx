@@ -75,7 +75,7 @@ export function FundPlanCard() {
       {!view.cause && fp.state !== "check_failed" && (
         <p className="text-base text-text-secondary">
           Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo.{" "}
-          <Link to="/settings?bloque=integraciones" className="text-text underline underline-offset-2 hover:no-underline">
+          <Link to="/settings?bloque=integraciones" className="hit-target text-text underline underline-offset-2 hover:no-underline">
             Ver en Integraciones
           </Link>
         </p>

@@ -110,11 +110,33 @@ describe("IntegrationsSection", () => {
   it("sin acceso a Claude (founder sin Premium) no muestra la tarjeta", async () => {
     render(
       <MemoryRouter>
-        <IntegrationsSection showClaude={false} />
+        <IntegrationsSection claude="hidden" />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Google Sheets")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Conectar con Claude" })).not.toBeInTheDocument();
+  });
+
+  it("sin Premium la tarjeta se ve bloqueada: el dueño puede ir a Tu plan y no hay botón de conectar", () => {
+    render(
+      <MemoryRouter>
+        <IntegrationsSection showSheets={false} claude="locked" isOwner />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Claude")).toBeInTheDocument();
+    expect(screen.getByText("Premium")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver Premium" })).toHaveAttribute("href", "/plan");
+    expect(screen.queryByRole("link", { name: "Conectar con Claude" })).not.toBeInTheDocument();
+  });
+
+  it("sin Premium el miembro ve la tarjeta bloqueada y sabe que el plan lo gestiona el dueño", () => {
+    render(
+      <MemoryRouter>
+        <IntegrationsSection showSheets={false} claude="locked" isOwner={false} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/El plan lo gestiona el dueño de tu startup/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ver Premium|Conectar con Claude/ })).not.toBeInTheDocument();
   });
 
   it("sin planillas (investor o miembro) muestra solo Claude y no consulta cuentas de Google", async () => {

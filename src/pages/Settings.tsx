@@ -24,15 +24,17 @@ export default function Settings() {
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
   const showSheets = role === "user" && !!company_id && !!is_owner;
-  // Claude: el fondo siempre; la startup solo con Premium vigente (el plan lo decide el servidor, get-plan).
+  // Claude: el fondo siempre; la startup lo usa con Premium vigente (el plan lo decide el servidor, get-plan).
   const { data: planData, loading: planLoading } = usePlanUsage();
   const premium = planData?.plan?.tier === "premium" && (planData.plan.state === "active" || planData.plan.state === "expiring");
-  const showClaude = hasOrganization && (role === "investor" || premium);
+  // Sin Premium la startup la ve bloqueada, para saber que existe. Sin un plan verificado no se afirma nada y no se muestra.
+  const knownPlan = !!planData?.plan && planData.plan.state !== "check_failed";
+  const claude = !hasOrganization ? "hidden" : role === "investor" || premium ? "open" : knownPlan ? "locked" : "hidden";
   const [params] = useSearchParams();
   const bloque = params.get("bloque");
   // Con el plan aún en camino no se manda a "Mi cuenta" a quien entró por el enlace de Integraciones.
   const waitingPlan = role === "user" && !!planLoading && bloque === "integraciones";
-  const showIntegrations = showSheets || showClaude || waitingPlan;
+  const showIntegrations = showSheets || claude !== "hidden" || waitingPlan;
   // La pestaña sale del bloque pedido en la URL (?bloque=), al entrar y en cada navegación a la propia pantalla.
   const { key } = useLocation();
   // Tras eliminar la organización el aviso queda aquí arriba. La pestaña de la organización solo existe mientras la sesión la trae:
@@ -133,7 +135,7 @@ export default function Settings() {
           {showIntegrations && (
             <TabsContent value="integraciones" className="mt-6">
               <AnchorBlock id="integraciones" label="Integraciones">
-                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} showClaude={showClaude} />}
+                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} claude={claude} isOwner={!!is_owner} />}
               </AnchorBlock>
             </TabsContent>
           )}
