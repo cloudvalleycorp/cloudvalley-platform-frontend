@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { collectDataHealthIssues } from "@/lib/dataHealthIssues";
 import type { MetricDef } from "@/lib/metrics";
 import type { SheetConnection } from "@/lib/sheetsIntegration";
 
+// Estas pruebas describen la interfaz con planillas: el interruptor va encendido (apagado lo cubren los *.sheetsHidden).
+vi.mock("@/lib/features", async (orig) => ({ ...(await orig<typeof import("@/lib/features")>()), SHEETS_VISIBLE: true }));
 const calc = {
   id: "m1",
   name: "Margen",

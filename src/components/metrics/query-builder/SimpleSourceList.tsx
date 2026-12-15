@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RawFieldPicker } from "@/components/metrics/query-builder/RawFieldPicker";
 import { blankAggregationNode, wrapInArithmetic, type AggregationNode, type AggregationFn, type QuerySpec } from "@/lib/querySpec";
 import type { RawField } from "@/lib/metrics";
+import { SHEETS_VISIBLE } from "@/lib/features";
 
 // ¿Esta query se puede mostrar como una lista plana "fuente + fuente + ..."?
 // Solo agregaciones sin filtros/ventana, combinadas por suma — cualquier otra
@@ -26,6 +27,8 @@ export function buildSimpleSources(leaves: AggregationNode[]): QuerySpec | null 
   if (leaves.length === 0) return null;
   return leaves.slice(1).reduce<QuerySpec>((acc, leaf) => wrapInArithmetic("+", acc, leaf), leaves[0]);
 }
+
+const AGGREGATION_LABEL: Record<AggregationFn, string> = { sum: "Suma", count: "Cantidad", count_distinct: "Únicos", average: "Promedio" };
 
 type Props = {
   leaves: AggregationNode[];
@@ -52,6 +55,30 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
     onChange(buildSimpleSources(copy));
   };
   const addLeaf = () => onChange(buildSimpleSources([...leaves, blankAggregationNode()]));
+
+  // Planillas ocultas (ADR-0090): la fuente ya configurada se lee, no se edita. Así nadie la pierde al guardar,
+  // tampoco el miembro, que no carga los campos de la planilla.
+  if (!SHEETS_VISIBLE && leaves.length > 0) {
+    return (
+      <div className="space-y-2">
+        <p className="text-xs font-medium">Esta métrica sale de:</p>
+        <ul className="space-y-1">
+          {leaves.map((leaf, i) => {
+            const key = leaf.aggregation === "count_distinct" ? leaf.distinct_field_key : leaf.field_key;
+            const field = rawFields.find((f) => f.field_key === key);
+            return (
+              <li key={i} className="border border-border rounded-btn p-2 bg-surface-sidebar text-base">
+                {AGGREGATION_LABEL[leaf.aggregation]} de {field ? [field.sample_column, field.connection_label].filter(Boolean).join(" · ") : "un dato de planilla"}
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" onClick={onSwitchToAdvanced} className="hit-target text-xs text-text-secondary underline underline-offset-2 hover:text-text">
+          Cambiar la fórmula en el editor avanzado
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -109,9 +136,11 @@ export function SimpleSourceList({ leaves, onChange, rawFields, onSwitchToAdvanc
         </div>
       )}
 
-      <Button type="button" variant="secondary" size="sm" className="w-full border-dashed" onClick={addLeaf}>
-        <Plus size={13} /> Agregar {leaves.length > 0 ? "otra" : "una"} fuente
-      </Button>
+      {SHEETS_VISIBLE && (
+        <Button type="button" variant="secondary" size="sm" className="w-full border-dashed" onClick={addLeaf}>
+          <Plus size={13} /> Agregar {leaves.length > 0 ? "otra" : "una"} fuente
+        </Button>
+      )}
 
       {leaves.length > 0 && (
         <p className="text-xs text-text-secondary">

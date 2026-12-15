@@ -45,6 +45,7 @@ import { StageBadge } from "./StageBadge";
 import { cn } from "@/lib/utils";
 import { parseMetricsTab, metricsTabUrl, type MetricsTab } from "@/lib/metricsNavigation";
 import { useHasSheetConnections } from "@/hooks/useHasSheetConnections";
+import { SHEETS_VISIBLE } from "@/lib/features";
 import { BrandName } from "@/components/brand/BrandName";
 
 // Pie del sidebar (avatar + nombre + rol), mismo dato que ya arma el menú
@@ -149,8 +150,8 @@ function MetricsNavGroup() {
   const { pathname, search } = useLocation();
   const { company_id, is_owner } = useAuth();
   // "Fuentes de datos" y "Salud de datos" solo existen para quien tiene planillas conectadas (y las lista el dueño).
-  const { hasSheets } = useHasSheetConnections(company_id, !!is_owner);
-  const subItems = METRICS_SUB_ITEMS.filter((item) => hasSheets || (item.tab !== "sources" && item.tab !== "health"));
+  const { hasSheets } = useHasSheetConnections(company_id, !!is_owner && SHEETS_VISIBLE);
+  const subItems = METRICS_SUB_ITEMS.filter((item) => (SHEETS_VISIBLE && hasSheets) || (item.tab !== "sources" && item.tab !== "health"));
   const activeTab = currentMetricsTab(pathname, search);
   const inMetricsArea = activeTab !== null;
   const [open, setOpen] = useState(inMetricsArea);

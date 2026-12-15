@@ -10,7 +10,7 @@ import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { periodRange } from "@/lib/metricPeriod";
 import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
-import { usePremiumStatus } from "@/lib/features";
+import { usePremiumStatus, SHEETS_VISIBLE } from "@/lib/features";
 import { Button } from "@/components/ds";
 import { MetricsOverviewTab } from "@/components/metrics/MetricsOverviewTab";
 import { MetricsDataSourcesTab } from "@/components/metrics/MetricsDataSourcesTab";
@@ -56,7 +56,7 @@ export default function Metrics() {
   // (y desde esta pasada, también por Data Readiness en el Dashboard).
   const { rawFields, connections, accounts, loading: loadingSources, reload: reloadSources } = useSheetsSources(company_id, !!is_owner);
 
-  const premium = usePremiumStatus(company_id, !!is_owner);
+  const premium = usePremiumStatus(company_id, !!is_owner && SHEETS_VISIBLE);
 
   // Bug real (auditado 2026-09-21): sin guard de rol, investor/admin caían
   // acá con company_id null y los 4 tabs renderizaban vacíos/rotos sin
@@ -71,6 +71,8 @@ export default function Metrics() {
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   if (role !== "user") return <WrongRoleScreen area="startup" />;
+  // Planillas ocultas (ADR-0072, D170): Fuentes y Salud de datos no existen; los enlaces viejos vuelven al Overview.
+  if (!SHEETS_VISIBLE && (requestedTab === "sources" || requestedTab === "health")) return <Navigate to="/metrics" replace />;
 
   // Fuentes y Salud de datos solo existen si hay planillas conectadas; sin ellas se muestra el Explorador (valor por defecto)
   // con un aviso explícito, sin redirección muda ni pantalla en blanco.
@@ -79,7 +81,7 @@ export default function Metrics() {
   const activeTab: MetricsTab = sectionUnavailable ? "explorer" : requestedTab;
   // El aviso va donde se miran y cargan los números, no en Fuentes ni en Salud de datos.
   // Conectar planillas es del dueño: a un miembro no se le ofrece ni se le dice que es premium.
-  const showConnectPrompt = !!is_owner && !loadingSources && connections.length === 0 && (activeTab === "overview" || activeTab === "explorer");
+  const showConnectPrompt = SHEETS_VISIBLE && !!is_owner && !loadingSources && connections.length === 0 && (activeTab === "overview" || activeTab === "explorer");
 
   return (
     <AppLayout>
@@ -155,7 +157,7 @@ export default function Metrics() {
           <MetricsExplorerTab
             companyId={company_id}
             isOwner={is_owner}
-            canConnectSource={!!is_owner && !premium.locked}
+            canConnectSource={SHEETS_VISIBLE && !!is_owner && !premium.locked}
             metricId={metricId}
             navigate={navigate}
             rawFields={rawFields}

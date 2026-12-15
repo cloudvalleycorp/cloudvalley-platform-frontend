@@ -4,6 +4,7 @@ import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
 import type { MetricOption } from "@/components/metrics/query-builder/MetricRefPicker";
 import { blankAggregationNode, blankMetricRefNode, blankConstantNode, type QuerySpec } from "@/lib/querySpec";
 import type { RawField } from "@/lib/metrics";
+import { SHEETS_VISIBLE } from "@/lib/features";
 
 type Props = {
   value: QuerySpec | null;
@@ -24,9 +25,11 @@ export function QueryBuilder({ value, onChange, rawFields, metricOptions }: Prop
       <div className="space-y-2">
         <p className="text-xs text-text-secondary">Elige cómo empieza la consulta:</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankAggregationNode())}>
-            Agregación de datos
-          </Button>
+          {SHEETS_VISIBLE && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankAggregationNode())}>
+              Agregación de datos
+            </Button>
+          )}
           <Button type="button" variant="secondary" size="sm" onClick={() => onChange(blankMetricRefNode())}>
             Otra métrica
           </Button>

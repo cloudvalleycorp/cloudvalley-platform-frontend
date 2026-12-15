@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Info } from "lucide-react";
 import { ActionLink, Badge, Card, CardMessage, CardRow, CardRows, type BadgeVariant } from "@/components/ds";
 import { SkeletonSection } from "@/components/SkeletonSection";
+import { SHEETS_VISIBLE } from "@/lib/features";
 import type { HealthIssue, HealthIssueSeverity } from "@/lib/dataHealthIssues";
 
 type Props = {
@@ -64,7 +65,7 @@ export function DataReadinessSection({ issues, loading, error = false, onRetry }
               );
             })}
           </CardRows>
-          {issues.length > 6 && (
+          {SHEETS_VISIBLE && issues.length > 6 && (
             <div>
               <ActionLink asChild>
                 <Link to="/metrics?tab=health">Ver los {issues.length - 6} restantes en Salud de datos</Link>

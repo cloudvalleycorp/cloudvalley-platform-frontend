@@ -12,6 +12,7 @@ import {
   type ArithmeticOperator,
 } from "@/lib/querySpec";
 import type { RawField } from "@/lib/metrics";
+import { SHEETS_VISIBLE } from "@/lib/features";
 
 type LeafType = "aggregation" | "metric_ref" | "constant";
 
@@ -44,7 +45,8 @@ type Props = {
 // sin estado global ni ids sintéticos — el árbol completo vive en un solo
 // useState más arriba (draft.query en useMetricPropertyForm.ts).
 export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOptions, depth }: Props) {
-  const handleCombine = (op: ArithmeticOperator) => onChange(wrapInArithmetic(op, value));
+  // Planillas ocultas: el segundo operando nuevo es una métrica, no una agregación de columnas de planilla.
+  const handleCombine = (op: ArithmeticOperator) => onChange(wrapInArithmetic(op, value, SHEETS_VISIBLE ? undefined : blankMetricRefNode()));
 
   if (value.type === "arithmetic") {
     return (
@@ -96,7 +98,8 @@ export function QueryNodeEditor({ value, onChange, onRemove, rawFields, metricOp
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="aggregation">Agregación de datos</SelectItem>
+          {/* Una métrica que ya usa una agregación la conserva y se abre completa. */}
+          {(SHEETS_VISIBLE || value.type === "aggregation") && <SelectItem value="aggregation">Agregación de datos</SelectItem>}
           <SelectItem value="metric_ref">Otra métrica</SelectItem>
           <SelectItem value="constant">Número fijo</SelectItem>
         </SelectContent>

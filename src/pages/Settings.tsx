@@ -6,6 +6,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
 import { usePlanUsage } from "@/hooks/usePlanUsage";
+import { SHEETS_VISIBLE } from "@/lib/features";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
 import { ProfileSection } from "@/components/ProfileSection";
@@ -23,7 +24,7 @@ export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
-  const showSheets = role === "user" && !!company_id && !!is_owner;
+  const showSheets = SHEETS_VISIBLE && role === "user" && !!company_id && !!is_owner;
   // Claude: el fondo siempre; la startup lo usa con Premium vigente (el plan lo decide el servidor, get-plan).
   const { data: planData, loading: planLoading } = usePlanUsage();
   const premium = planData?.plan?.tier === "premium" && (planData.plan.state === "active" || planData.plan.state === "expiring");

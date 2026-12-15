@@ -28,7 +28,7 @@ import type { MetricClassWarning } from "@/lib/financialData";
 import { EXPLAIN_METRIC_DISCREPANCY_URL, type ExplainMetricDiscrepancyResponse, visibleHighlights } from "@/lib/metricIntelligence";
 import { toast } from "sonner";
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
-import { isPremiumLocked } from "@/lib/features";
+import { isPremiumLocked, SHEETS_VISIBLE } from "@/lib/features";
 import { LIST_METRIC_SOURCE_COVERAGE_URL, type ListMetricSourceCoverageResponse, type NewStandardKpiRow } from "@/lib/metricSourceCoverage";
 import { handleMembershipError } from "@/lib/membership";
 import { periodKey, toPeriodString } from "@/lib/metricPeriod";
@@ -345,7 +345,8 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
 
   // Un solo botón busca mejoras y destacados del período.
   const searchImprovements = () => {
-    void loadCoverage();
+    // La propuesta de conectar métricas a una planilla no existe con planillas ocultas (ADR-0072, D170).
+    if (SHEETS_VISIBLE) void loadCoverage();
     void loadHighlights();
   };
   const shownHighlights = highlights ? visibleHighlights(highlights) : [];

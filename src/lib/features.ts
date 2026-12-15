@@ -5,10 +5,15 @@ import { LIST_GOOGLE_ACCOUNTS_URL } from "@/lib/sheetsIntegration";
 // code "ai_feature_locked" (la empresa no tiene el plan) o 503 con "feature_check_failed" (no pudo verificarlo,
 // se puede reintentar y NO significa que no sea premium).
 // El texto no presenta Premium como algo que se compra en línea. Tuteo en la página de la startup (decisión del dueño).
-// Planillas ocultas, no borradas (ADR-0090): en true vuelven los textos de planillas.
-export const SHEETS_VISIBLE: boolean = false;
-
 export const PREMIUM_LOCKED_MESSAGE = "Esta función es parte de Premium.";
+
+/**
+ * Interruptor único de la interfaz de planillas (ADR-0072, D170, decisión del dueño del 2026-12-14: "solo ocúltalo, no lo borres").
+ * En false se oculta todo lo que ofrece leer, subir, conectar o sincronizar planillas (Excel, CSV, Google Sheets).
+ * No se borra código, rutas de servidor ni datos: el origen histórico de valores ya cargados se sigue mostrando.
+ * Volver a true restaura la interfaz anterior sin otro cambio.
+ */
+export const SHEETS_VISIBLE: boolean = false;
 export const AI_FEATURE_LOCKED = "ai_feature_locked";
 export const FEATURE_CHECK_FAILED = "feature_check_failed";
 

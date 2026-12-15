@@ -1,3 +1,4 @@
+import { SHEETS_VISIBLE } from "@/lib/features";
 // CAPA: Metrics Registry / Domain del Growth Tracker — el modelo de una
 // métrica (tipos, formatters) independiente de dónde se guarda. El catálogo
 // real vive en backend (list-metrics/upsert-metric-definition, ver
@@ -85,6 +86,8 @@ const SOURCE_SETTINGS_PATHS: Record<string, string> = {
  */
 export function sourceSettingsPath(source: string | null, connectionId?: string | null): string | null {
   if (!source) return null;
+  // Planillas ocultas (ADR-0090): no hay pantalla a la que llevar.
+  if (source === "sheet" && !SHEETS_VISIBLE) return null;
   const base = SOURCE_SETTINGS_PATHS[source];
   if (!base) return null;
   return connectionId ? `${base}?connection_id=${encodeURIComponent(connectionId)}` : base;

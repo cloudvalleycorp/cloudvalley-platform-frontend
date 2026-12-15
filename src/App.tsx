@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LoadingState } from "@/components/LoadingState";
 import { RequireStartup } from "@/components/RequireStartup";
+import { SheetsGate } from "@/components/SheetsGate";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Onboarding from "./pages/Onboarding";
@@ -111,7 +112,7 @@ const App = () => (
             <Route path="/roadmap" element={<RequireStartup><Roadmap /></RequireStartup>} />
             <Route path="/metrics" element={<RequireStartup><Metrics /></RequireStartup>} />
             <Route path="/metrics/:metricId" element={<RequireStartup><Metrics /></RequireStartup>} />
-            <Route path="/growth-tracker/sheets" element={<RequireStartup><Sources /></RequireStartup>} />
+            <Route path="/growth-tracker/sheets" element={<SheetsGate><RequireStartup><Sources /></RequireStartup></SheetsGate>} />
             <Route path="/reporting" element={<Reporting />} />
             <Route path="/reporting/:reportId" element={<RequireStartup><ReportEditor /></RequireStartup>} />
             <Route path="/data-room" element={<RequireStartup><DataRoom /></RequireStartup>} />

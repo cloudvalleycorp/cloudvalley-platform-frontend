@@ -12,6 +12,7 @@ import type { ImportLogEntry, MetricClassWarning } from "@/lib/financialData";
 import type { DataHealthIssue as BackendHealthIssue } from "@/lib/metricIntelligence";
 import { computeFreshness } from "@/lib/dataFreshness";
 import { resolveMetricSources } from "@/lib/metricLineage";
+import { SHEETS_VISIBLE } from "@/lib/features";
 
 export type HealthIssueSeverity = "critical" | "warning" | "info";
 
@@ -49,6 +50,10 @@ export function collectDataHealthIssues(input: {
 }): HealthIssue[] {
   const { accounts, connections, metrics, importLogs, rawFields, warnings, backendIssues } = input;
   const issues: HealthIssue[] = [];
+
+  // Planillas ocultas (ADR-0072, D170): los avisos de cuentas, conexiones, filas rechazadas y mapeos mandan a pantallas
+  // que no existen. Solo queda el conflicto entre métricas, que no depende de planillas.
+  if (!SHEETS_VISIBLE) return conflictIssues(metrics, warnings);
 
   for (const acc of accounts) {
     if (acc.reconnect_required) {
@@ -128,17 +133,7 @@ export function collectDataHealthIssues(input: {
     });
   }
 
-  for (const w of warnings) {
-    const names = w.metric_ids.map((id) => metrics.find((m) => m.id === id)?.name ?? id).join(" vs. ");
-    issues.push({
-      id: `conflict-${w.standard_key}`,
-      severity: "warning",
-      category: "Conflicto de métrica",
-      title: `${w.count} métricas miden lo mismo (${w.standard_key})`,
-      description: `${names}. Revisa por qué difieren o elimina la que sobra.`,
-      targetPath: "/metrics",
-    });
-  }
+  issues.push(...conflictIssues(metrics, warnings));
 
   for (const bi of backendIssues) {
     if (bi.type === "low_confidence_mapping") {
@@ -164,6 +159,20 @@ export function collectDataHealthIssues(input: {
 
   const order: Record<HealthIssueSeverity, number> = { critical: 0, warning: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+function conflictIssues(metrics: MetricDef[], warnings: MetricClassWarning[]): HealthIssue[] {
+  return warnings.map((w) => {
+    const names = w.metric_ids.map((id) => metrics.find((m) => m.id === id)?.name ?? id).join(" vs. ");
+    return {
+      id: `conflict-${w.standard_key}`,
+      severity: "warning" as const,
+      category: "Conflicto de métrica",
+      title: `${w.count} métricas miden lo mismo (${w.standard_key})`,
+      description: `${names}. Revisa por qué difieren o elimina la que sobra.`,
+      targetPath: "/metrics",
+    };
+  });
 }
 
 function metricReferencesField(metric: MetricDef, fieldKey: string): boolean {

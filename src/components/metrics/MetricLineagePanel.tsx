@@ -47,6 +47,17 @@ type LeafResult = { leaf: LineageLeaf; value: number | null; computable: boolean
 // y una hoja con filtros/ventana (que no se puede resumar sin re-implementar
 // esa lógica del lado del cliente) se marca "no desglosable" en vez de
 // mostrar un número inventado.
+/** Nombre de la planilla de origen: enlaza solo si hay una pantalla a la que ir. */
+function SourceName({ source }: { source: { connectionId: string; connectionLabel: string } }) {
+  const path = sourceSettingsPath("sheet", source.connectionId);
+  if (!path) return <span>{source.connectionLabel}</span>;
+  return (
+    <a href={path} className="underline underline-offset-2">
+      {source.connectionLabel}
+    </a>
+  );
+}
+
 export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, entries, numberFormat }: Props) {
   const clientSources = resolveMetricSources(metric, allMetrics, rawFields);
   const [backendLineage, setBackendLineage] = useState<LineageNode[] | null>(null);
@@ -157,9 +168,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
       ) : clientSources.length === 1 ? (
         <p className="text-base">
           Este cálculo viene de{" "}
-          <a href={sourceSettingsPath("sheet", clientSources[0].connectionId) ?? undefined} className="underline underline-offset-2">
-            {clientSources[0].connectionLabel}
-          </a>
+          <SourceName source={clientSources[0]} />
           .
         </p>
       ) : (
@@ -168,9 +177,7 @@ export function MetricLineagePanel({ metric, allMetrics, rawFields, companyId, e
           <ul className="space-y-1">
             {clientSources.map((s, i) => (
               <li key={`${s.connectionId}-${i}`}>
-                <a href={sourceSettingsPath("sheet", s.connectionId) ?? undefined} className="underline underline-offset-2">
-                  {s.connectionLabel}
-                </a>
+                <SourceName source={s} />
               </li>
             ))}
           </ul>

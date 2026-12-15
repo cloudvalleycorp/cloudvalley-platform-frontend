@@ -16,3 +16,10 @@ describe("features", () => {
     expect(isFeatureCheckFailed(403, { code: "ai_feature_locked" })).toBe(false);
   });
 });
+
+describe("interruptor de planillas (ADR-0072, D170)", () => {
+  it("la interfaz de planillas queda oculta por defecto", async () => {
+    const { SHEETS_VISIBLE } = await import("./features");
+    expect(SHEETS_VISIBLE).toBe(false);
+  });
+});

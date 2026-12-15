@@ -12,6 +12,7 @@ import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useRoadmap } from "@/hooks/useRoadmap";
 import { useFirstUseProgress } from "@/hooks/useFirstUseProgress";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
+import { SHEETS_VISIBLE } from "@/lib/features";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { collectDataHealthIssues } from "@/lib/dataHealthIssues";
 import { LIST_DATA_HEALTH_ISSUES_URL, type DataHealthIssue } from "@/lib/metricIntelligence";
@@ -75,7 +76,7 @@ export default function Dashboard() {
   // Sin ningún valor cargado el inicio es solo el saludo y los primeros pasos: KPIs, tareas y alertas vuelven con datos reales.
   const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
   const hasData = firstUse.hasValue;
-  const sources = useSheetsSources(company_id ?? null, !!is_owner);
+  const sources = useSheetsSources(company_id ?? null, !!is_owner && SHEETS_VISIBLE);
   // En solo lectura el servidor rechaza las escrituras: los vacíos explican la salida en vez de ofrecerlas.
   const { explanation: writeBlocked } = useReadOnly();
 
@@ -111,7 +112,8 @@ export default function Dashboard() {
   const [healthAttempt, setHealthAttempt] = useState(0);
   useEffect(() => {
     // Solo el dueño lee la salud de los datos: a un miembro el servidor le responde 403.
-    if (!company_id || !is_owner) return;
+    // Los avisos del servidor son de planillas (mapeos y valores atípicos): con planillas ocultas no se piden.
+    if (!company_id || !is_owner || !SHEETS_VISIBLE) return;
     fetch(`${LIST_DATA_HEALTH_ISSUES_URL}?company_id=${encodeURIComponent(company_id)}`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status));

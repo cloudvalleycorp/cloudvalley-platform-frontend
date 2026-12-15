@@ -16,9 +16,10 @@ import { usageOf, usageSentence } from "@/lib/metricUsage";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 import { QueryBuilder } from "@/components/metrics/query-builder/QueryBuilder";
 import { SimpleSourceList, flattenSimpleSources } from "@/components/metrics/query-builder/SimpleSourceList";
+import { SHEETS_VISIBLE } from "@/lib/features";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { type MetricDef, type RawField, sourceLabel, sourceSettingsPath } from "@/lib/metrics";
-import { blankAggregationNode } from "@/lib/querySpec";
+import { blankAggregationNode, blankMetricRefNode } from "@/lib/querySpec";
 import { cn } from "@/lib/utils";
 import { useMetricPropertyForm, type Draft } from "@/hooks/useMetricPropertyForm";
 
@@ -324,6 +325,8 @@ export function MetricPropertyPanel({
                       {!syncedFrom ? (
                         <>
                           <p className="text-base">Se carga a mano.</p>
+                          {SHEETS_VISIBLE && (
+                          <>
                           <p className="text-xs text-text-secondary mt-2">
                             No se puede reasignar esta carga a una integración desde aquí, pero sí puedes hacer que
                             este número salga de una fuente ya conectada: cambia el Tipo a "Calculada" y elige el
@@ -341,13 +344,15 @@ export function MetricPropertyPanel({
                           >
                             Cambiar a Calculada y elegir la fuente
                           </Button>
+                          </>
+                          )}
                         </>
-                      ) : settingsPath ? (
+                      ) : settingsPath && SHEETS_VISIBLE ? (
                         <a href={settingsPath} className="text-base text-text hover:underline">
                           Se sincroniza desde {syncedFrom} → ver conexión
                         </a>
                       ) : (
-                        <p className="text-base">Se sincroniza desde {syncedFrom}.</p>
+                        <p className="text-base">{SHEETS_VISIBLE ? "Se sincroniza desde" : "Viene de la planilla"} {syncedFrom}.</p>
                       )}
                     </FormField>
                   </AccordionContent>
@@ -389,14 +394,14 @@ export function MetricPropertyPanel({
                           </p>
                           <code className="block tabular-nums text-xs break-all">{draft.legacyFormulaExpression}</code>
                         </div>
-                        <Button type="button" variant="secondary" size="sm" onClick={() => setQuery(blankAggregationNode())}>
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setQuery(SHEETS_VISIBLE ? blankAggregationNode() : blankMetricRefNode())}>
                           Editar con el nuevo builder
                         </Button>
                         <p className="text-xs text-text-secondary">
                           No se convierte automáticamente: hay que reconstruirla desde cero.
                         </p>
                       </div>
-                    ) : simpleLeaves && !advancedMode ? (
+                    ) : simpleLeaves && !advancedMode && (SHEETS_VISIBLE || simpleLeaves.length > 0) ? (
                       <SimpleSourceList
                         leaves={simpleLeaves}
                         onChange={setQuery}
@@ -405,7 +410,7 @@ export function MetricPropertyPanel({
                       />
                     ) : (
                       <div className="space-y-2">
-                        {simpleLeaves && (
+                        {simpleLeaves && (SHEETS_VISIBLE || simpleLeaves.length > 0) && (
                           <button
                             type="button"
                             onClick={() => setAdvancedMode(false)}

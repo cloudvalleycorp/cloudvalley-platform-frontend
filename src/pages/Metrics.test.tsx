@@ -21,8 +21,10 @@ vi.mock("@/hooks/useFinancialMetrics", () => ({
   }),
 }));
 const premium = vi.hoisted(() => ({ locked: false }));
+// Estas pruebas describen la interfaz con planillas: el interruptor va encendido (apagado lo cubre Metrics.sheetsHidden).
 vi.mock("@/lib/features", async (orig) => ({
   ...(await orig<typeof import("@/lib/features")>()),
+  SHEETS_VISIBLE: true,
   usePremiumStatus: () => ({ loading: false, failed: false, locked: premium.locked, retry: vi.fn() }),
 }));
 const sheets = vi.hoisted(() => ({ connections: [] as unknown[] }));

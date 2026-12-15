@@ -55,7 +55,7 @@ const NOTE_500 =
   "Cerramos abril con el MRR por encima del plan gracias a dos contratos anuales que se firmaron la última semana. " +
   "El churn bajó porque el equipo de soporte empezó a contactar a las cuentas en riesgo antes de la renovación. " +
   "El burn subió por la compra de equipos y por dos contrataciones que estaban previstas para el trimestre siguiente. " +
-  "Para mayo esperamos un burn parecido y un cierre de ronda puente. Si algún número no coincide con tu planilla, avísanos antes de publicar.";
+  "Para mayo esperamos un burn parecido y un cierre de ronda puente. Si algún número no coincide con tus datos, avísanos antes de publicar.";
 
 function sectionsFor(id: CaseId): ReportPdfSection[] {
   const ingresos = [
