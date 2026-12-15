@@ -16,8 +16,8 @@ import { SHEETS_VISIBLE } from "@/lib/features";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { collectDataHealthIssues } from "@/lib/dataHealthIssues";
 import { LIST_DATA_HEALTH_ISSUES_URL, type DataHealthIssue } from "@/lib/metricIntelligence";
-import { periodRange } from "@/lib/metricPeriod";
-import { DashboardKpiError, defaultDashboardKpiIds, type KpiSaveOutcome } from "@/lib/dashboardKpis";
+import { periodRange, toPeriodString } from "@/lib/metricPeriod";
+import { DashboardKpiError, defaultDashboardKpiIds, mergeKpiSeries, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { useDashboardKpis } from "@/hooks/useDashboardKpis";
 import type { RoadmapTask } from "@/lib/roadmap";
 
@@ -88,6 +88,12 @@ export default function Dashboard() {
   const { kpiIds, loading: kpisLoading, saving: kpisSaving, saveKpis } = useDashboardKpis(kpisCompanyId, defaultKpiIds);
   const companySettings = useCompanySettings();
   const kpiValues = useEvaluatedMetrics(company_id ?? null, kpisLoading ? NO_KPI_IDS : kpiIds, periodSpec, "actual");
+
+  // evaluate-metrics no devuelve las métricas de carga: salen de los registros, como en el Explorador.
+  const kpiSeries = useMemo(() => {
+    const now = new Date();
+    return mergeKpiSeries(kpiIds, financial.metrics, kpiValues.values, financial.entries, toPeriodString(now.getMonth() + 1, now.getFullYear()));
+  }, [kpiIds, financial.metrics, financial.entries, kpiValues.values]);
 
   const handleChangeKpis = async (ids: string[]): Promise<KpiSaveOutcome> => {
     try {
@@ -209,13 +215,19 @@ export default function Dashboard() {
             <CompanyHealthStrip
               metrics={financial.metrics}
               selectedIds={kpisLoading ? NO_KPI_IDS : kpiIds}
-              values={kpiValues.values}
+              values={kpiSeries}
               loading={kpisLoading || kpiValues.loading || companySettings.isLoading}
               monthLabel={monthLabel}
               saving={kpisSaving}
               onChangeSelected={handleChangeKpis}
               error={kpiValues.error}
-              onRetry={kpiValues.retry}
+              inputsError={financial.recordsFailed}
+              currencies={financial.currencies}
+              valuesByCurrency={financial.valuesByCurrency}
+              onRetry={() => {
+                kpiValues.retry();
+                void financial.reload();
+              }}
               writeBlocked={writeBlocked}
               numberFormat={companySettings.settings?.number_format ?? null}
             />

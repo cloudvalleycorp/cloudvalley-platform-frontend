@@ -120,3 +120,62 @@ export async function saveDashboardKpiIds(companyId: string, ids: string[]): Pro
   const saved = (data as { kpi_metric_ids?: unknown } | null)?.kpi_metric_ids;
   return Array.isArray(saved) ? stringArray(saved) : ids;
 }
+
+// evaluate-metrics solo devuelve las métricas calculadas: las de carga (input) salen de los
+// registros, igual que en el Explorador. Se unen en una sola serie por métrica, con claves
+// "AAAA-MM" (las de los registros vienen sin cero) y el período en curso presente aunque no
+// tenga dato, para que latestReading marque "Dato de <mes>" igual en todas las tarjetas.
+export function mergeKpiSeries(
+  kpiIds: string[],
+  metrics: ReadonlyArray<{ id: string; metric_type?: string }>,
+  evaluated: Record<string, Record<string, number | null | undefined>>,
+  entries: Record<string, Record<string, number>>,
+  currentPeriod: string
+): Record<string, Record<string, number | null>> {
+  const out: Record<string, Record<string, number | null>> = { ...evaluated } as Record<string, Record<string, number | null>>;
+  const byId = new Map(metrics.map((m) => [m.id, m]));
+  for (const id of kpiIds) {
+    if (byId.get(id)?.metric_type !== "input") continue;
+    const series: Record<string, number | null> = {};
+    for (const [key, value] of Object.entries(entries[id] ?? {})) {
+      const [y, m] = key.split("-");
+      series[`${y}-${String(m).padStart(2, "0")}`] = value;
+    }
+    if (!(currentPeriod in series)) series[currentPeriod] = null;
+    out[id] = series;
+  }
+  return out;
+}
+
+export type KpiCurrencyNote =
+  | { kind: "multi"; period: string }
+  | { kind: "other"; code: string }
+  | { kind: "none" }
+  | null;
+
+// Un monto de carga se muestra con la moneda con que se cargó, igual que el Explorador: nunca un "$" que no es.
+// - multi: un mes más reciente que la lectura tiene varias monedas (list-records deja el valor en null): no se elige una.
+// - other: el valor se cargó en una moneda distinta a la de la métrica.
+// - none: se cargó sin moneda.
+export function kpiCurrencyNote(
+  metric: { metric_type?: string; value_type?: string | null; input_key?: string | null; currency?: string | null; unit?: string | null },
+  readingPeriod: string | null,
+  currentPeriod: string,
+  currencies: Record<string, Record<string, string | null>>,
+  valuesByCurrency: Record<string, Record<string, Record<string, number>>>
+): KpiCurrencyNote {
+  const key = metric.input_key;
+  if (metric.metric_type !== "input" || metric.value_type !== "money" || !key) return null;
+  let multi: string | null = null;
+  for (const [period, byKey] of Object.entries(valuesByCurrency)) {
+    if (!(key in (byKey ?? {})) || period > currentPeriod || (readingPeriod !== null && period <= readingPeriod)) continue;
+    if (multi === null || period > multi) multi = period;
+  }
+  if (multi) return { kind: "multi", period: multi };
+  const byKey = readingPeriod ? currencies[readingPeriod] : undefined;
+  if (!byKey || !(key in byKey)) return null;
+  const cur = byKey[key];
+  if (cur === null) return { kind: "none" };
+  const rowCurrency = metric.currency ?? (metric.unit && /^[A-Z]{3}$/.test(metric.unit) ? metric.unit : null);
+  return cur !== rowCurrency ? { kind: "other", code: cur } : null;
+}

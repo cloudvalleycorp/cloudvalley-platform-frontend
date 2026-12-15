@@ -54,6 +54,8 @@ type FinancialData = {
   // Con varias monedas en la misma celda: período -> input_key -> moneda ("none" = sin moneda) -> origen, autor y fecha.
   // Opcional en el servidor: sin él la sublínea de cada moneda queda como antes.
   recordMetaByCurrency: Record<string, Record<string, Record<string, RecordMeta>>>;
+  // list-records no respondió bien: los valores cargados son desconocidos, no "sin dato".
+  recordsFailed: boolean;
 };
 
 export type RecordMeta = {
@@ -179,7 +181,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     for (const p of list) privacy[p.metric_id] = p.is_public;
   }
 
-  return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta, recordMetaByCurrency };
+  return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta, recordMetaByCurrency, recordsFailed: !recordsRes.ok };
 }
 
 async function fetchImportLog(companyId: string): Promise<ImportLogEntry[]> {
@@ -223,6 +225,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const valuesByCurrency = data?.valuesByCurrency ?? {};
   const recordMeta = data?.recordMeta ?? {};
   const recordMetaByCurrency = data?.recordMetaByCurrency ?? {};
+  const recordsFailed = data?.recordsFailed ?? false;
 
   const logsQueryKey = ["financial-import-log", companyId] as const;
   const { data: logs = [], isLoading: loadingLogs } = useQuery({
@@ -462,6 +465,7 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     valuesByCurrency,
     recordMeta,
     recordMetaByCurrency,
+    recordsFailed,
     applyLocalEntry,
     togglePrivacy,
     inputKeyByMetricId,

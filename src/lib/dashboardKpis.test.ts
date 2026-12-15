@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { MetricDef } from "@/lib/metrics";
+import { latestReading, type MetricDef } from "@/lib/metrics";
 import {
   DASHBOARD_KPI_MAX,
   DashboardKpiError,
   defaultDashboardKpiIds,
   fetchDashboardKpiIds,
+  kpiCurrencyNote,
+  mergeKpiSeries,
   saveDashboardKpiIds,
   validateKpiSelection,
 } from "@/lib/dashboardKpis";
@@ -154,5 +156,48 @@ describe("saveDashboardKpiIds", () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 503, json: async () => Promise.reject(new Error("no json")) } as unknown as Response);
     const err = await saveDashboardKpiIds(COMPANY, ["m-arr"]).catch((e: unknown) => e);
     expect((err as DashboardKpiError).message).toBe("No pudimos guardar la selección.");
+  });
+});
+
+describe("mergeKpiSeries", () => {
+  const metrics = [
+    { id: "rev", metric_type: "input" },
+    { id: "arpu", metric_type: "calculated" },
+  ];
+  it("une las de carga con las calculadas, con claves AAAA-MM y el mes en curso sin dato", () => {
+    const out = mergeKpiSeries(["rev", "arpu"], metrics, { arpu: { "2026-11": 5, "2026-12": null } }, { rev: { "2026-9": 1, "2026-10": 2, "2026-11": 3 } }, "2026-12");
+    expect(out.arpu).toEqual({ "2026-11": 5, "2026-12": null });
+    expect(out.rev).toEqual({ "2026-09": 1, "2026-10": 2, "2026-11": 3, "2026-12": null });
+    const { period, current, stale } = latestReading(out.rev);
+    expect([period, current, stale]).toEqual(["2026-11", 3, true]);
+  });
+  it("una métrica de carga sin registros queda sin dato, no en cero", () => {
+    const out = mergeKpiSeries(["rev"], metrics, {}, {}, "2026-12");
+    expect(latestReading(out.rev).current).toBeNull();
+  });
+  it("con dato en el mes en curso no queda marcada como vieja", () => {
+    const out = mergeKpiSeries(["rev"], metrics, {}, { rev: { "2026-12": 7 } }, "2026-12");
+    expect(latestReading(out.rev)).toMatchObject({ current: 7, stale: false });
+  });
+});
+
+describe("kpiCurrencyNote", () => {
+  const money = { metric_type: "input", value_type: "money", input_key: "revenue", currency: "USD", unit: "USD" };
+  it("no aplica a métricas que no son monto de carga", () => {
+    expect(kpiCurrencyNote({ ...money, metric_type: "calculated" }, "2026-11", "2026-12", {}, {})).toBeNull();
+    expect(kpiCurrencyNote({ ...money, value_type: "count" }, "2026-11", "2026-12", {}, {})).toBeNull();
+  });
+  it("misma moneda que la métrica: sin nota", () => {
+    expect(kpiCurrencyNote(money, "2026-11", "2026-12", { "2026-11": { revenue: "USD" } }, {})).toBeNull();
+  });
+  it("otra moneda y sin moneda", () => {
+    expect(kpiCurrencyNote(money, "2026-11", "2026-12", { "2026-11": { revenue: "ARS" } }, {})).toEqual({ kind: "other", code: "ARS" });
+    expect(kpiCurrencyNote(money, "2026-11", "2026-12", { "2026-11": { revenue: null } }, {})).toEqual({ kind: "none" });
+  });
+  it("varias monedas solo cuenta si el mes es más reciente que la lectura y no futuro", () => {
+    const multi = { "2026-11": { revenue: { USD: 1, ARS: 2 } } };
+    expect(kpiCurrencyNote(money, "2026-10", "2026-12", {}, multi)).toEqual({ kind: "multi", period: "2026-11" });
+    expect(kpiCurrencyNote(money, "2026-11", "2026-12", {}, multi)).toBeNull();
+    expect(kpiCurrencyNote(money, "2026-10", "2026-10", {}, multi)).toBeNull();
   });
 });
