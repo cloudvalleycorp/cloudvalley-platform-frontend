@@ -32,6 +32,8 @@ import { isPremiumLocked, SHEETS_VISIBLE } from "@/lib/features";
 import { LIST_METRIC_SOURCE_COVERAGE_URL, type ListMetricSourceCoverageResponse, type NewStandardKpiRow } from "@/lib/metricSourceCoverage";
 import { handleMembershipError } from "@/lib/membership";
 import { periodKey, toPeriodString } from "@/lib/metricPeriod";
+import { compareWithPrevious, variationLabel } from "@/lib/variation";
+import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 
 type Props = {
   companyId: string | null;
@@ -57,6 +59,9 @@ type Props = {
   valuesByCurrency?: Record<string, Record<string, Record<string, number>>>;
   // list-records no respondió bien: lo cargado es desconocido, no "sin dato".
   recordsFailed?: boolean;
+  // Mes que se mira (?mes=AAAA-MM). Los KPIs muestran el último dato hasta ese mes.
+  period: { month: number; year: number };
+  onPeriodChange: (period: { month: number; year: number }) => void;
 };
 
 // Mismo criterio de agrupación que financialCategoryTabs en
@@ -92,10 +97,9 @@ function diffPctLabel(group: MetricDef[], values: Record<string, Record<string, 
   return `${pct.toFixed(1)}% de diferencia`;
 }
 
-function lastNPeriodSpec(months: number) {
-  const now = new Date();
-  const to = toPeriodString(now.getMonth() + 1, now.getFullYear());
-  const fromDate = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
+function lastNPeriodSpec(months: number, period: { month: number; year: number }) {
+  const to = toPeriodString(period.month, period.year);
+  const fromDate = new Date(period.year, period.month - 1 - (months - 1), 1);
   const from = toPeriodString(fromDate.getMonth() + 1, fromDate.getFullYear());
   return { period_from: from, period_to: to };
 }
@@ -106,7 +110,7 @@ function lastNPeriodSpec(months: number) {
 // Destacados real (list-metric-highlights, ver Notas generales del handoff
 // de backend — no bloqueante por rate limit). Cada highlight trae `description`
 // como string, lista para mostrar.
-export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric, currencies = {}, valuesByCurrency = {}, recordsFailed = false }: Props) {
+export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric, currencies = {}, valuesByCurrency = {}, recordsFailed = false, period, onPeriodChange }: Props) {
   const auth = useOptionalAuth();
   // Crear métricas y buscar mejoras los autoriza el servidor solo a quien administra la startup: al miembro no se le ofrece.
   const isMember = auth?.role === "user" && !auth.is_owner;
@@ -263,7 +267,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   };
 
   const rangeMonths = RANGE_MONTHS;
-  const periodSpec = useMemo(() => lastNPeriodSpec(RANGE_MONTHS), []);
+  const periodSpec = useMemo(() => lastNPeriodSpec(RANGE_MONTHS, period), [period]);
   // Todas las estándar (para detectar conflictos aunque no estén elegidas
   // como KPI) + las propias elegidas puntualmente como KPI.
   const metricIds = useMemo(
@@ -278,10 +282,9 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   );
   // Datos de carga que ya tiene algún período del rango elegido (por input_key): lo que no está, "te falta cargar".
   const loadedInputs = useMemo<InputsMap>(() => {
-    const now = new Date();
     const keys = new Set<string>();
     for (let i = 0; i < rangeMonths; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(period.year, period.month - 1 - i, 1);
       keys.add(periodKey(d.getMonth() + 1, d.getFullYear()));
     }
     const out: InputsMap = {};
@@ -291,7 +294,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       if (Object.keys(series).some((k) => keys.has(k))) out[m.input_key] = 1;
     }
     return out;
-  }, [metrics, entries]);
+  }, [metrics, entries, period, rangeMonths]);
 
   const { highlights, loading: loadingHighlights, error: highlightsError, load: loadHighlights } = useMetricHighlights(companyId);
 
@@ -327,7 +330,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   const metricCard = (m: MetricDef, label: string) => {
     const series = values[m.id] ?? {};
     const periods = Object.keys(series).sort();
-    const { period: readingPeriod, current, prev, stale } = latestReading(series);
+    const { period: readingPeriod, current, stale } = latestReading(series);
     const isInput = m.metric_type === "input";
     const note = kpiCurrencyNote(m, readingPeriod, periodSpec.period_to, currencies, valuesByCurrency);
     if (isInput && recordsFailed) {
@@ -370,8 +373,18 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     const currencyNote = note?.kind === "other" ? `Cargado en ${note.code}` : null;
     const loadingCard = loadingValues && !isInput;
     const isNotApplicable = notApplicable(m, current);
-    const before = applicableValue(m, prev);
-    const change = comparable && !isNotApplicable && current != null && before != null && before !== 0 ? ((current - before) / Math.abs(before)) * 100 : null;
+    // F.4 (D96), misma regla que el Dashboard: contra el mes calendario anterior y, sin él, contra el último anterior con dato, nombrado.
+    const comparison =
+      comparable && !isNotApplicable && readingPeriod
+        ? compareWithPrevious(Object.fromEntries(Object.entries(series).map(([p, v]) => [p, applicableValue(m, v)])), readingPeriod)
+        : { change: null, comparedPeriod: null, label: null };
+    const change = comparison.change;
+    const noComparisonNote =
+      !comparable || isNotApplicable || current == null
+        ? null
+        : comparison.comparedPeriod
+          ? `Sin variación: en ${variationLabel(comparison.comparedPeriod, readingPeriod as string).replace(/^vs\. /, "")} el valor fue 0`
+          : "Sin un mes anterior para comparar";
     const sparkData = periods.map((p) => ({ v: applicableValue(m, series[p]) }));
     const staleNote = [stale && readingPeriod ? `Dato de ${periodMonthName(readingPeriod)}` : null, currencyNote].filter(Boolean).join(". ") || undefined;
     return (
@@ -390,6 +403,8 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         missing={loadingCard ? ["cargando"] : current == null ? ["sin datos"] : []}
         missingMessage={loadingCard ? "Cargando…" : missingNotice(m)}
         change={change}
+        changeLabel={comparison.label}
+        noComparisonNote={loadingCard ? null : noComparisonNote}
         sparkData={sparkData}
       />
     );
@@ -424,7 +439,10 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
 
   // Sin ningún valor cargado no hay KPIs ni mejoras que mostrar: el vacío manda primero a cargar métricas.
   const hasAnyValue = Object.values(entries).some((byPeriod) => Object.keys(byPeriod).length > 0);
-  if (!hasAnyValue && !hasUnlinkedRequirement) {
+  const now = new Date();
+  const isCurrentMonth = period.month === now.getMonth() + 1 && period.year === now.getFullYear();
+  // Mirando un mes pasado sin datos no se pide "primero carga": las tarjetas dicen "sin dato" con el selector a mano.
+  if (!hasAnyValue && !hasUnlinkedRequirement && isCurrentMonth) {
     return (
       <EmptyState
         icon={BarChart3}
@@ -444,6 +462,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
         action={
           !noKpisShown ? (
             <div className="flex items-center gap-2 flex-wrap">
+              <PeriodSelect period={period} onChange={onPeriodChange} />
               <Button variant="secondary" size="sm" onClick={() => setKpiPickerOpen(true)}>
                 <SlidersHorizontal className={iconStyles.icon} aria-hidden="true" />
                 Elegir KPIs

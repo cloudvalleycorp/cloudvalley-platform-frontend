@@ -65,6 +65,8 @@ function renderOverview(extra: Partial<React.ComponentProps<typeof MetricsOvervi
       onGoToExplorer={() => {}}
       onOpenMetric={() => {}}
       entries={{ m_mrr: { "2026-10": 84000 } }}
+      period={{ month: new Date().getMonth() + 1, year: new Date().getFullYear() }}
+      onPeriodChange={() => {}}
       {...extra}
     />,
   );
@@ -126,5 +128,48 @@ describe("MetricsOverviewTab: las métricas de carga muestran lo cargado", () =>
     renderOverview({ entries: { m_mrr: { "2026-12": 90000 } }, recordsFailed: true });
     expect(screen.getByText(/No pudimos leer lo que cargaste/)).toBeInTheDocument();
     expect(screen.queryByText("Sin dato en este período.")).toBeNull();
+  });
+});
+
+describe("MetricsOverviewTab: comparativo y mes elegido", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("compara contra el mes calendario anterior y lo nombra", () => {
+    renderOverview({ entries: { m_mrr: { "2026-11": 100000, "2026-12": 90000 } } });
+    expect(screen.getByText("10% vs. noviembre")).toBeInTheDocument();
+    expect(screen.queryByText(/vs\. mes anterior/)).toBeNull();
+  });
+
+  it("sin el mes anterior compara con el último dato anterior y lo nombra, no dice 'mes anterior'", () => {
+    renderOverview({ entries: { m_mrr: { "2026-08": 100000, "2026-12": 90000 } } });
+    expect(screen.getByText("10% vs. agosto")).toBeInTheDocument();
+    expect(screen.queryByText(/vs\. mes anterior/)).toBeNull();
+  });
+
+  it("con un solo mes de dato dice que no hay con qué comparar", () => {
+    renderOverview({ entries: { m_mrr: { "2026-12": 90000 } } });
+    expect(screen.getByText("Sin un mes anterior para comparar")).toBeInTheDocument();
+  });
+
+  it("con el mes anterior en 0 dice por qué no hay variación", () => {
+    renderOverview({ entries: { m_mrr: { "2026-11": 0, "2026-12": 90000 } } });
+    expect(screen.getByText("Sin variación: en noviembre el valor fue 0")).toBeInTheDocument();
+  });
+
+  it("con un mes pasado elegido muestra el dato de ese mes, no uno posterior", () => {
+    renderOverview({ entries: { m_mrr: { "2026-09": 50000, "2026-10": 60000 } }, period: { month: 10, year: 2026 } });
+    expect(screen.getByText("$60k")).toBeInTheDocument();
+    expect(screen.getByText("20% vs. septiembre")).toBeInTheDocument();
+    expect(screen.queryByText(/Dato de/)).toBeNull();
+  });
+
+  it("con un mes pasado sin datos no pide 'primero carga': muestra las tarjetas", () => {
+    renderOverview({ entries: {}, period: { month: 3, year: 2026 } });
+    expect(screen.queryByText("Primero carga tus métricas.")).toBeNull();
+    expect(screen.getByText("KPIs principales")).toBeInTheDocument();
   });
 });

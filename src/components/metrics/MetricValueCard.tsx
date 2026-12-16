@@ -39,6 +39,10 @@ type Props = {
   notApplicable?: boolean;
   // Cifra abreviada ("$1,7M"): solo en el resumen de Métricas. Reporte y Explorador muestran el valor completo.
   compact?: boolean;
+  // Contra qué mes compara el cambio ("vs. noviembre", F.4). Sin él: "vs. mes anterior".
+  changeLabel?: string | null;
+  // Con valor y sin cambio que mostrar: por qué no hay comparación.
+  noComparisonNote?: string | null;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -59,7 +63,10 @@ export const MetricValueCard = memo(function MetricValueCard({
   withoutCurrency = false,
   notApplicable = false,
   compact = false,
+  changeLabel = null,
+  noComparisonNote = null,
 }: Props) {
+  const vsLabel = changeLabel ?? "vs. mes anterior";
   const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
   return (
     <div className="border border-border rounded-card bg-surface-card p-5">
@@ -120,8 +127,11 @@ export const MetricValueCard = memo(function MetricValueCard({
             </div>
             {notApplicable && <p className="text-xs text-text-secondary mt-1">{NOT_APPLICABLE_SHORT}</p>}
             {carried && current != null && <p className="text-xs text-text-secondary mt-1">{CARRIED_LEGEND}</p>}
+            {change == null && current != null && !notApplicable && noComparisonNote && (
+              <p className="text-xs text-text-secondary mt-1">{noComparisonNote}</p>
+            )}
             {change != null && changeAbs === 0 && (
-              <div className="text-xs text-text-secondary mt-1">{variationDelta(0, "vs. mes anterior").text}</div>
+              <div className="text-xs text-text-secondary mt-1">{variationDelta(0, vsLabel).text}</div>
             )}
             {change != null && changeAbs !== 0 && (
               <div className="text-xs text-text-secondary mt-1 flex items-center gap-1">
@@ -130,7 +140,7 @@ export const MetricValueCard = memo(function MetricValueCard({
                 ) : (
                   <ArrowDown className={iconStyles.icon} aria-hidden="true" />
                 )}
-                {variationDelta(change, "vs. mes anterior", numberFormat).text}
+                {variationDelta(change, vsLabel, numberFormat).text}
               </div>
             )}
           </>
