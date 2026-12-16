@@ -12,6 +12,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 }));
 
 const owner = vi.hoisted(() => ({ value: true }));
+const fns = vi.hoisted(() => ({ createAndUpload: vi.fn(), createFolder: vi.fn() }));
 const state = vi.hoisted(() => ({
   docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
   folders: { folders: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
@@ -21,7 +22,7 @@ vi.mock("@/hooks/useDocuments", () => ({
     ...state.docs,
     reload: vi.fn(),
     uploadFile: vi.fn(),
-    createAndUpload: vi.fn(),
+    createAndUpload: fns.createAndUpload,
     deleteDocument: vi.fn(),
     togglePrivacy: vi.fn(),
     setVerified: vi.fn(),
@@ -37,7 +38,7 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
     reload: vi.fn(),
     pathTo: () => [],
     descendantIds: () => new Set<string>(),
-    createFolder: vi.fn(),
+    createFolder: fns.createFolder,
     renameFolder: vi.fn(),
     moveFolder: vi.fn(),
     deleteFolder: vi.fn(),
@@ -203,5 +204,44 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   it("?carpeta=sin-categorizar se conserva", () => {
     renderAt("/data-room?carpeta=sin-categorizar");
     expect(screen.getByTestId("where").textContent).toBe("/data-room?carpeta=sin-categorizar");
+  });
+});
+
+describe("DataRoom: guía de documentos (ADR-0092)", () => {
+  beforeEach(() => {
+    owner.value = true;
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    fns.createAndUpload.mockReset().mockResolvedValue(true);
+    fns.createFolder.mockReset().mockResolvedValue("nueva-pitch");
+  });
+
+  const uploadPitchDeck = async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+    const file = new File(["%PDF"], "deck.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar documento" }));
+    await waitFor(() => expect(fns.createAndUpload).toHaveBeenCalled());
+    return file;
+  };
+
+  it("sin la carpeta de la categoría la crea en la raíz y sube el documento con su clave", async () => {
+    const file = await uploadPitchDeck();
+    expect(fns.createFolder).toHaveBeenCalledWith("Pitch", null);
+    expect(fns.createAndUpload).toHaveBeenCalledWith("nueva-pitch", "Pitch deck", file, null, true, "pitch_deck");
+  });
+
+  it("con la carpeta migrada de la categoría la usa y no crea otra", async () => {
+    state.folders.folders = [{ id: "c1_pitch", company_id: "c1", name: "Pitch", parent_folder_id: null, is_locked: true, roadmap_pillar_ids: [], order_index: 0, created_at: "" }];
+    await uploadPitchDeck();
+    expect(fns.createFolder).not.toHaveBeenCalled();
+    expect(fns.createAndUpload.mock.calls[0][0]).toBe("c1_pitch");
+  });
+
+  it("un miembro sube desde la guía en privado", async () => {
+    owner.value = false;
+    await uploadPitchDeck();
+    expect(fns.createAndUpload.mock.calls[0][4]).toBe(false);
   });
 });

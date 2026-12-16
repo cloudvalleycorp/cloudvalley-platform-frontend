@@ -21,6 +21,8 @@ import { FolderPickerDialog } from "@/components/dataRoom/FolderPickerDialog";
 import { DocumentRow } from "@/components/dataRoom/DocumentRow";
 import { StorageNotice } from "@/components/plan/StorageNotice";
 import { UploadDialog } from "@/components/dataRoom/UploadDialog";
+import { DataRoomGuide } from "@/components/dataRoom/DataRoomGuide";
+import { CATALOG_CATEGORIES, findCategoryFolderId, type CatalogDocument } from "@/lib/dataRoomCatalog";
 import { AccessManagementTab } from "@/components/dataRoom/AccessManagementTab";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReadOnly } from "@/hooks/useReadOnly";
@@ -85,6 +87,8 @@ export default function DataRoom() {
   const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<{ id: string; name: string } | null>(null);
   const [deletingFolderBusy, setDeletingFolderBusy] = useState(false);
   const [addingDocument, setAddingDocument] = useState(false);
+  // Ítem de la guía que se está subiendo: su carpeta se resuelve (o se crea) al guardar.
+  const [guideItem, setGuideItem] = useState<CatalogDocument | null>(null);
   const [savingUpload, setSavingUpload] = useState(false);
   const [deletingDoc, setDeletingDoc] = useState<DataRoomDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -266,6 +270,10 @@ export default function DataRoom() {
             </div>
             )}
 
+            {current === null && (
+              <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
+            )}
+
             {roomIsEmpty ? (
               <EmptyState
                 icon={FolderPlus}
@@ -273,7 +281,7 @@ export default function DataRoom() {
                 description={
                   readOnly.readOnly
                     ? "Aquí vas a ver tus carpetas y documentos, ordenados para compartirlos con tu fondo. Tu startup está en solo lectura: por ahora no puedes crear carpetas."
-                    : "Aquí vas a ver tus carpetas y documentos. Ordenarlos en un solo lugar te permite compartirlos con tu fondo cuando lo necesite. Crea tu primera carpeta para empezar."
+                    : "Aquí vas a ver tus carpetas y documentos, ordenados para compartirlos con tu fondo cuando lo necesite. Empieza por los de la guía de arriba o crea una carpeta propia."
                 }
                 action={readOnly.readOnly ? undefined : { label: "Crear carpeta", onClick: () => setCreatingFolder(true) }}
               />
@@ -440,6 +448,27 @@ export default function DataRoom() {
           const ok = await createAndUpload(currentFolderId, name, file, taskId, isPublic);
           setSavingUpload(false);
           if (ok) setAddingDocument(false);
+        }}
+      />
+
+      <UploadDialog
+        open={!!guideItem}
+        onOpenChange={(o) => !o && setGuideItem(null)}
+        folderLabel={CATALOG_CATEGORIES.find((c) => c.key === guideItem?.category)?.name ?? ""}
+        tasks={tasks}
+        busy={savingUpload}
+        isOwner={is_owner}
+        notice={<StorageNotice />}
+        fixedName={guideItem?.name ?? null}
+        onSubmit={async ({ name, file, isPublic }) => {
+          const category = CATALOG_CATEGORIES.find((c) => c.key === guideItem?.category);
+          if (!guideItem || !category || !company_id) return;
+          setSavingUpload(true);
+          // La carpeta de la categoría: la migrada o una con su nombre en la raíz; si no existe, se crea.
+          const folderId = findCategoryFolderId(category, company_id, folders.folders) ?? (await folders.createFolder(category.name, null));
+          const ok = folderId ? await createAndUpload(folderId, name, file, null, isPublic, guideItem.key) : false;
+          setSavingUpload(false);
+          if (ok) setGuideItem(null);
         }}
       />
 

@@ -18,6 +18,8 @@ type Props = {
   /** Aviso de espacio del plan (aparece desde el 80%). */
   notice?: ReactNode;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
+  /** Desde la guía del Data Room: el nombre ya está decidido, no se elige tarea ni se escribe. */
+  fixedName?: string | null;
 };
 
 // Quién ve el documento según la privacidad elegida. El servidor muestra al fondo conectado lo público y lo compartido
@@ -29,7 +31,7 @@ function visibilityHint(isOwner: boolean, isPublic: boolean) {
 }
 
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
-export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, notice, onSubmit }: Props) {
+export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, notice, onSubmit, fixedName = null }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -47,7 +49,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
   }, [open, isOwner]);
 
   const isOther = taskId === null;
-  const effectiveName = isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? "");
+  const effectiveName = fixedName ?? (isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? ""));
 
   const handleSubmit = () => {
     if (!effectiveName.trim()) {
@@ -71,13 +73,14 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       size="narrow"
       open={open}
       onOpenChange={onOpenChange}
-      title="Agregar documento"
+      title={fixedName ? `Subir ${fixedName}` : "Agregar documento"}
       description={`Carpeta: ${folderLabel}`}
       onSubmit={handleSubmit}
       submitLabel="Guardar documento"
       busy={busy}
     >
       {notice}
+      {!fixedName && (
       <TaskSelector
         label="Tarea del Roadmap (opcional)"
         hint={`Si eliges una tarea, queda cumplida al guardar el documento. ${visibilityHint(isOwner, isPublic)}`}
@@ -90,8 +93,10 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
         noneLabel="Otro documento (sin vincular)"
         showDoneSuffix
       />
+      )}
+      {fixedName && <p className={styles.help}>{visibilityHint(isOwner, isPublic)}</p>}
 
-      {isOther && (
+      {isOther && !fixedName && (
         <TextField label="Nombre" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" />
       )}
 
