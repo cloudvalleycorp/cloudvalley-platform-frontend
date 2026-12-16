@@ -17,6 +17,7 @@ La startup llega a un Data Room vacío y no sabe qué tiene que subir para una r
 - **Nombres en inglés** (decisión del dueño), como se usan en la industria. La descripción y el equivalente de LatAm, en español y en trato de tú, en la misma línea (nunca en un tooltip).
 - **Catálogo fijo en el código** (`src/lib/dataRoomCatalog.ts`). El servidor guarda la clave sin interpretarla (solo valida su formato). Que lo edite el admin queda para después.
 - El miembro también ve la guía y sube, en privado, como en el resto del Data Room (D57).
+- **El roadmap compartido no cambia** (decisión del dueño, 2026-12-16): el fondo sigue viendo las tareas pendientes que piden un documento, porque la tarea es del roadmap y no del Data Room. Lo que no ve es el documento sin subir: la tarea le llega sin documento vinculado.
 
 ## Análisis de cambio
 1. Sentido común: una startup nueva ve qué le van a pedir y por dónde empezar.
