@@ -27,6 +27,7 @@ const twMerge = extendTailwindMerge({
       shadow: [{ shadow: ["float", "focus"] }],
       tracking: [{ tracking: ["ui", "heading", "code"] }],
       z: [{ z: ["assistant"] }],
+      top: [{ top: ["header"] }],
     },
   },
 });

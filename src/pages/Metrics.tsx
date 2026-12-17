@@ -8,7 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
-import { periodRange } from "@/lib/metricPeriod";
+import { parseMonthParam, periodRange } from "@/lib/metricPeriod";
 import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
 import { usePremiumStatus, SHEETS_VISIBLE } from "@/lib/features";
 import { Button } from "@/components/ds";
@@ -48,7 +48,21 @@ export default function Metrics() {
   // + evaluación de conflictos. Explorador llama useFinancialMetrics por su
   // cuenta con su propio rango — evita acoplar su navegador de año/mes al de
   // estos tres tabs (ver comentario en MetricsExplorerTab.tsx).
-  const overviewRange = useMemo(() => periodRange({ month: now.getMonth() + 1, year: now.getFullYear() }, 12), []);
+  // Overview: ?mes=AAAA-MM elige el mes que se mira (filtro: reemplaza la entrada del historial). Inválido o futuro: mes en curso, con aviso.
+  const mesParam = requestedTab === "overview" ? searchParams.get("mes") : null;
+  const parsedMonth = parseMonthParam(mesParam);
+  const overviewPeriod = useMemo(
+    () => parsedMonth ?? { month: now.getMonth() + 1, year: now.getFullYear() },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [parsedMonth?.month, parsedMonth?.year]
+  );
+  const overviewMonthInvalid = mesParam !== null && parsedMonth === null;
+  const overviewRange = useMemo(() => periodRange(overviewPeriod, 12), [overviewPeriod]);
+  const setOverviewPeriod = (p: { month: number; year: number }) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("mes", `${p.year}-${String(p.month).padStart(2, "0")}`);
+    setSearchParams(next, { replace: true });
+  };
   const financial = useFinancialMetrics(company_id, overviewRange);
 
   // Campos crudos + conexiones + cuentas de Google — compartidos por
@@ -105,6 +119,12 @@ export default function Metrics() {
             </div>
           ))}
 
+        {activeTab === "overview" && overviewMonthInvalid && (
+          <p role="status" className="mb-6 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base text-text-secondary">
+            Ese mes no está disponible. Te mostramos el mes en curso.
+          </p>
+        )}
+
         {activeTab === "overview" && (
           <MetricsOverviewTab
             companyId={company_id}
@@ -126,6 +146,8 @@ export default function Metrics() {
             currencies={financial.currencies}
             valuesByCurrency={financial.valuesByCurrency}
             recordsFailed={financial.recordsFailed}
+            period={overviewPeriod}
+            onPeriodChange={setOverviewPeriod}
             onGoToInput={(m) => setSearchParams({ tab: "explorer", load: m.id })}
             onOpenMetric={(id) => navigate(`/metrics/${id}`)}
           />

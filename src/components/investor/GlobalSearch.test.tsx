@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -58,5 +60,48 @@ describe("GlobalSearch: error al cargar tareas", () => {
   it("sin error no hay aviso", () => {
     renderSearch("investor");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("GlobalSearch: posición anclada (INV-44)", () => {
+  it.each(["investor", "user"] as const)("%s: el panel ancla su borde superior y no se centra en vertical, para crecer solo hacia abajo", (role) => {
+    renderSearch(role);
+    const dialog = screen.getByRole("dialog");
+    const classes = Array.from(dialog.classList);
+    expect(classes).toContain("top-header");
+    expect(classes).toContain("translate-y-0");
+    expect(classes).not.toContain("top-1/2");
+    expect(classes).not.toContain("-translate-y-1/2");
+  });
+});
+
+describe("GlobalSearch: sin caída al abrir (INV-44)", () => {
+  it("anula el slide vertical del diálogo centrado: con el top fijo entraba desde arriba de la ventana", () => {
+    renderSearch("investor");
+    const classes = Array.from(screen.getByRole("dialog").classList);
+    expect(classes).toContain("data-[state=open]:!slide-in-from-top-0");
+    expect(classes).toContain("data-[state=closed]:!slide-out-to-top-0");
+  });
+});
+
+describe("GlobalSearch: alto acotado a la ventana (INV-44)", () => {
+  // jsdom no calcula layout: se comprueba la regla que limita el alto; la medida en px se hizo en navegador (844x360, 390x500, 1440x600).
+  const css = readFileSync(resolve(process.cwd(), "src/components/ui/command.module.css"), "utf8");
+
+  it("el panel no pasa de la ventana menos la barra superior y los márgenes, con tokens", () => {
+    expect(css).toMatch(/max-height:\s*calc\(100dvh - var\(--app-header-h\) - var\(--space-8\)\)/);
+  });
+
+  it("es una columna: el panel no usa grid y la lista puede encogerse y hacer scroll adentro", () => {
+    renderSearch("investor");
+    const classes = Array.from(screen.getByRole("dialog").classList);
+    expect(classes).toContain("flex");
+    expect(classes).toContain("flex-col");
+    expect(classes).not.toContain("grid");
+    expect(classes.some((c) => c.includes("dialog") && c !== "max-h-dialog")).toBe(true);
+    const list = document.querySelector("[cmdk-list]") as HTMLElement;
+    expect(list.className).toContain("min-h-0");
+    expect(list.className).toContain("max-h-list");
+    expect(list.className).toContain("overflow-y-auto");
   });
 });

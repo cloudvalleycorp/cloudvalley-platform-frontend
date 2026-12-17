@@ -61,12 +61,13 @@ function portfolioWideSurfaceForPath(pathname: string): PlatformAgentSurface {
 // /metrics cubre también /metrics/:metricId (mismo componente Metrics.tsx
 // para las dos rutas, ver App.tsx) — el prefijo alcanza. /reporting en
 // cambio necesita match exacto: /reporting/:reportId es ReportEditor, una
-// pantalla distinta con su Asistente propio (surface "report_editor") que
-// NO se consolidó acá — su contexto (reportId/período/métrica con el panel
-// de info abierto) es demasiado específico del editor como para resolverlo
-// solo por URL sin acoplar este layout a su estado interno. Todo lo demás
-// (Overview/Fuentes/Salud/Explorador de Metrics, y la lista de Reporting)
-// si se consolidó: ver 2026-09-06 más abajo.
+// pantalla distinta con su propio panel del Asistente (surface "report_editor") cuyo
+// contexto (reportId/período/métrica con el panel de info abierto) es demasiado
+// específico del editor como para resolverlo solo por URL. Desde FND-28 el botón
+// de ese panel también está en el header: ReportEditor pasa `onAssistantOpen` (ver
+// más abajo) y este layout no monta su panel genérico ahí. Todo lo demás
+// (Overview/Fuentes/Salud/Explorador de Metrics, y la lista de Reporting) usa el
+// panel genérico del layout.
 const FOUNDER_SURFACE_BY_PATH: { prefix: string; surface: PlatformAgentSurface; exact?: boolean }[] = [
   { prefix: "/roadmap", surface: "founder_roadmap" },
   { prefix: "/data-room", surface: "founder_data_room" },
@@ -79,20 +80,15 @@ function founderSurfaceForPath(pathname: string): PlatformAgentSurface {
   return match?.surface ?? "founder_dashboard";
 }
 
-// Contrato 2026-09-06: el Asistente pasó a vivir SOLO en el header para
-// founder — Metrics.tsx y Reporting.tsx (la lista, no ReportEditor) ya no
-// arman su propio botón/panel, ver AssistantContext.tsx para cómo un
-// componente anidado (ej. el detalle de una métrica) sigue pudiendo abrirlo.
-// Antes de esto cada pantalla tenía el suyo (bug real encontrado en vivo
-// 2026-09-05: /metrics y /reporting llegaron a mostrar DOS botones
-// "Asistente" a la vez, el del header con la superficie equivocada porque
-// FOUNDER_SURFACE_BY_PATH todavía no las cubría). /reporting/:reportId
-// (ReportEditor) es la única excepción: sigue con su propio panel, no entra
-// acá — ver el comentario de FOUNDER_SURFACE_BY_PATH.
-function founderHeaderAssistantAvailable(pathname: string): boolean {
-  if (pathname.startsWith("/dashboard")) return true;
-  return FOUNDER_SURFACE_BY_PATH.some((s) => (s.exact ? pathname === s.prefix : pathname.startsWith(s.prefix)));
-}
+// Contrato 2026-09-06: el Asistente vive SOLO en el header, en un único lugar. Desde FND-28 el botón
+// sale en toda página autenticada de startup, fondo y admin (antes el de la startup dependía de una
+// lista de rutas y faltaba en Conexiones, Configuración, Cuenta, Tu plan y Fuentes). Las pantallas sin
+// superficie propia usan la de respaldo del rol (founderSurfaceForPath, portfolioWideSurfaceForPath).
+// Ojo: en la startup esa de respaldo es "founder_dashboard", que para el backend significa pantalla de
+// dashboard con su plan de herramientas por defecto: el Asistente no recibe contexto de Conexiones,
+// Configuración, Cuenta, Tu plan ni Fuentes, y responde como si estuviera en el Dashboard. La única página con panel propio es ReportEditor: pasa `onAssistantOpen` y el
+// botón del header abre ese panel (con el reporte, el período y la métrica abierta) en vez del genérico.
+// Un componente anidado sigue abriéndolo por AssistantContext (ver AssistantContext.tsx).
 
 // Abre la barra lateral en pantallas chicas. Va dentro de SidebarProvider.
 function MenuButton() {
@@ -100,7 +96,7 @@ function MenuButton() {
   return <IconButton variant="ghost" size="sm" label="Abrir menú" icon={<PanelLeft aria-hidden="true" />} onClick={toggleSidebar} />;
 }
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({ children, onAssistantOpen }: { children: ReactNode; onAssistantOpen?: () => void }) {
   const {
     user,
     loading: authLoading,
@@ -179,14 +175,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
           ? "investor_company"
           : portfolioWideSurfaceForPath(location.pathname);
   // El del header es EL único Asistente del investor en toda la app, y desde
-  // 2026-09-06 también el único del founder salvo ReportEditor (que sigue
-  // con el suyo, ver comentario de FOUNDER_SURFACE_BY_PATH) — cubre
-  // Dashboard/Roadmap/Data Room/Métricas/Reporting(lista). Admin se suma
+  // 2026-09-06 también el único botón del founder (en ReportEditor el botón
+  // es este mismo, pero abre el panel propio del editor vía `onAssistantOpen`,
+  // ver más abajo) — cubre toda página autenticada. Admin se suma
   // 2026-09-21 (Fase 11 del plan de Admin, backend confirmado Bloque 6) —
   // una sola superficie ("admin_dashboard") en todas sus pantallas, sin
   // company_id (domain:"admin" lo maneja usePlatformAgent.ts).
-  const showHeaderAssistant =
-    role === "investor" || role === "admin" || (role === "user" && founderHeaderAssistantAvailable(location.pathname));
+  const showHeaderAssistant = role === "investor" || role === "admin" || role === "user";
+  // Página con su propio panel del Asistente (ReportEditor): el botón del header lo abre y no se monta el genérico.
+  // OJO: con `onAssistantOpen` se descarta `opts.metricFields` de openAssistant (el borrador de métrica de MetricPropertyPanel).
+  // Hoy ningún componente del editor lo usa; si alguien anida MetricPropertyPanel en ReportEditor, ese borrador se pierde.
+  const pageOwnsAssistantPanel = !!onAssistantOpen;
   // D106: el plan y los créditos son de la startup o del fondo, no de la persona. Sin organización no hay
   // "Tu plan" ni Asistente con datos: el panel explica y ofrece las salidas, sin pedir nada al backend.
   const noOrganization = (role === "user" && !company_id) || (role === "investor" && !fund_id);
@@ -248,6 +247,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <AssistantContextProvider
       value={{
         openAssistant: (opts) => {
+          if (onAssistantOpen) {
+            onAssistantOpen();
+            return;
+          }
           setAssistantMetricFields(opts?.metricFields);
           setAssistantOpen(true);
         },
@@ -293,7 +296,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </Button>
               )}
               {showHeaderAssistant && (
-                <Button size="sm" onClick={() => setAssistantOpen(true)} aria-label="Asistente" icon={<Sparkles aria-hidden="true" />}>
+                <Button size="sm" onClick={() => (onAssistantOpen ? onAssistantOpen() : setAssistantOpen(true))} aria-label="Asistente" icon={<Sparkles aria-hidden="true" />}>
                   <span className="hidden sm:inline">Asistente</span>
                 </Button>
               )}
@@ -374,10 +377,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
         />
       )}
 
-      {showHeaderAssistant && noOrganization && (role === "user" || role === "investor") && (
+      {showHeaderAssistant && !pageOwnsAssistantPanel && noOrganization && (role === "user" || role === "investor") && (
         <AssistantNoOrganizationPanel open={assistantOpen} onOpenChange={setAssistantOpen} role={role} />
       )}
-      {showHeaderAssistant && !noOrganization && (
+      {showHeaderAssistant && !pageOwnsAssistantPanel && !noOrganization && (
         <PlatformAgentPanel
           key={assistantCompanyId ?? "portfolio"}
           open={assistantOpen}
@@ -415,8 +418,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           // Antes solo lo mandaban los PlatformAgentPanel propios de cada
           // página (retirados de Metrics.tsx/Reporting.tsx/
           // MetricPropertyPanel.tsx, ver comentario de
-          // FOUNDER_SURFACE_BY_PATH — ReportEditor.tsx es la única excepción
-          // que sigue con el suyo) — el del header lo manda siempre ahora: es
+          // FOUNDER_SURFACE_BY_PATH; ReportEditor.tsx conserva su panel pero
+          // lo abre el botón de este header) — el del header lo manda siempre ahora: es
           // inofensivo en superficies que no lo usan.
           formulaSyntax={FORMULA_SYNTAX}
           // Mismo motivo: los paneles propios recargaban solo sus datos

@@ -4,7 +4,7 @@ import { FormDialog } from "@/components/FormDialog";
 import { SelectField, TextField } from "@/components/ds";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { TaskSelector } from "@/components/dataRoom/TaskSelector";
-import type { DataRoomTask } from "@/lib/dataRoom";
+import type { DataRoomTask, FolderSharingState } from "@/lib/dataRoom";
 import { validateUploadFile } from "@/lib/uploadValidation";
 
 type Props = {
@@ -15,6 +15,10 @@ type Props = {
   busy?: boolean;
   /** Un miembro sube documentos privados: decidir qué ve el fondo es de quien administra la startup (D57). */
   isOwner?: boolean;
+  /** La carpeta destino (o una ancestra) llega a algún fondo: "unknown" si no se pudo saber (ver folderSharingState). */
+  folderSharing?: FolderSharingState;
+  /** Fondos con los que está compartida la carpeta, si ya están cargados (el dueño); vacío si no se conocen. */
+  folderShareNames?: string[];
   /** Aviso de espacio del plan (aparece desde el 80%). */
   notice?: ReactNode;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
@@ -22,16 +26,35 @@ type Props = {
   fixedName?: string | null;
 };
 
-// Quién ve el documento según la privacidad elegida. El servidor muestra al fondo conectado lo público y lo compartido
-// (el documento o su carpeta): el texto no puede prometer menos que eso.
-function visibilityHint(isOwner: boolean, isPublic: boolean) {
-  if (!isOwner) return "El fondo lo ve solo si quien administra tu startup comparte con él el documento o su carpeta.";
-  if (isPublic) return "Con la privacidad elegida, tus fondos conectados pueden ver el documento.";
-  return "Con la privacidad elegida, el fondo lo ve solo si compartes con él el documento o su carpeta.";
+// Una sola línea de visibilidad debajo de Privacidad, siempre presente (no corre el botón Guardar). Depende de la opción elegida y
+// nunca afirma privacidad que no se sabe: con estado "unknown" lo dice.
+function joinNames(names: string[]) {
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0];
 }
 
+function visibilityLine(isOwner: boolean, isPublic: boolean, sharing: FolderSharingState, names: string[]): string {
+  if (isOwner) {
+    if (isPublic) return "Lo verán todos tus fondos conectados apenas lo subas, también los que conectes después.";
+    if (sharing === "shared") {
+      if (names.length === 0) return "Esta carpeta está compartida con al menos un fondo: lo verá apenas lo subas.";
+      return `Esta carpeta está compartida con ${joinNames(names)}: ${names.length > 1 ? "lo verán" : "lo verá"} apenas lo subas.`;
+    }
+    if (sharing === "unknown") return "No pudimos comprobar si esta carpeta está compartida. Si lo está, los fondos con acceso lo verán apenas lo subas.";
+    return "Ningún fondo lo verá hasta que lo compartas.";
+  }
+  if (sharing === "shared") return "Esta carpeta está compartida con al menos un fondo: lo verá apenas lo subas.";
+  if (sharing === "private") return "Ahora esta carpeta no está compartida. El fondo lo verá si quien administra tu startup comparte el documento o la carpeta.";
+  return "El fondo lo verá solo si quien administra tu startup comparte este documento o esta carpeta.";
+}
+
+const PRIVATE_OPTION: Record<FolderSharingState, string> = {
+  shared: "Solo los fondos con acceso a la carpeta",
+  private: "Privado, solo tu startup",
+  unknown: "Privado, salvo que la carpeta esté compartida",
+};
+
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
-export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, notice, onSubmit, fixedName = null }: Props) {
+export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, folderSharing = "unknown", folderShareNames = [], notice, onSubmit, fixedName = null }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -48,6 +71,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
     }
   }, [open, isOwner]);
 
+  const line = visibilityLine(isOwner, isPublic, folderSharing, folderShareNames);
   const isOther = taskId === null;
   const effectiveName = fixedName ?? (isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? ""));
 
@@ -83,7 +107,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       {!fixedName && (
       <TaskSelector
         label="Tarea del Roadmap (opcional)"
-        hint={`Si eliges una tarea, queda cumplida al guardar el documento. ${visibilityHint(isOwner, isPublic)}`}
+        hint="Si eliges una tarea, queda cumplida al guardar el documento."
         tasks={tasks}
         value={taskId}
         onChange={(v) => {
@@ -94,7 +118,6 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
         showDoneSuffix
       />
       )}
-      {fixedName && <p className={styles.help}>{visibilityHint(isOwner, isPublic)}</p>}
 
       {isOther && !fixedName && (
         <TextField label="Nombre" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" />
@@ -114,12 +137,11 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
 
       {isOwner ? (
         <SelectField label="Privacidad" value={isPublic ? "public" : "private"} onChange={(e) => setIsPublic(e.target.value === "public")}>
-          <option value="public">Visible para inversores conectados</option>
-          <option value="private">Privado · solo tú</option>
+          <option value="public">Visible para tus fondos conectados</option>
+          <option value="private">{PRIVATE_OPTION[folderSharing]}</option>
         </SelectField>
-      ) : (
-        <p className={styles.help}>El documento queda privado. Lo que ve el fondo lo define quien administra tu startup.</p>
-      )}
+      ) : null}
+      <p className={`${styles.help} ${styles.visibilityLine}`}>{line}</p>
     </FormDialog>
   );
 }

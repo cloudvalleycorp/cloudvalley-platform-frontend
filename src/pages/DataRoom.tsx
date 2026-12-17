@@ -30,7 +30,7 @@ import { useDocuments } from "@/hooks/useDocuments";
 import { useDocumentFolders } from "@/hooks/useDocumentFolders";
 import { useDataRoomTasks } from "@/hooks/useDataRoomTasks";
 import { useAllDocumentShares } from "@/hooks/useAllDocumentShares";
-import { LEGACY_CATEGORY_LABELS, type DataRoomDocument } from "@/lib/dataRoom";
+import { LEGACY_CATEGORY_LABELS, folderShareNames, folderSharingState, isDocumentShared, type DataRoomDocument, type FolderSharingState } from "@/lib/dataRoom";
 import InvestorDataRoom from "@/pages/InvestorDataRoom";
 import { LoadingState } from "@/components/LoadingState";
 import { LoadError } from "@/components/LoadError";
@@ -61,7 +61,7 @@ export default function DataRoom() {
   // sin request duplicado) — se reusa acá solo para saber qué carpetas ya
   // tienen algún share activo, sin agregar ningún fetch nuevo del lado
   // backend (list-all-document-shares no tiene equivalente por-carpeta).
-  const { shares: allShares } = useAllDocumentShares(company_id, !!is_owner);
+  const { shares: allShares, loading: sharesLoading, isError: sharesFailed } = useAllDocumentShares(company_id, !!is_owner);
   const sharedFolderIds = useMemo(
     () => new Set(allShares.filter((s) => s.resource_type === "folder" && !s.is_expired && s.folder_id).map((s) => s.folder_id!)),
     [allShares]
@@ -130,6 +130,30 @@ export default function DataRoom() {
 
   const currentFolderId = current === null || current === UNCATEGORIZED ? null : current;
   const breadcrumb = current === null || current === UNCATEGORIZED ? [] : folders.pathTo(currentFolderId);
+  // Dónde se sube: si la carpeta (o una ancestra) llega a algún fondo. El dueño lo sabe por la lista de shares cuando cargó sin error;
+  // el miembro, o el dueño con esa consulta cargando o fallada, lo lee de los documentos de la carpeta (shared_via_folder). Sin dato: "unknown".
+  const folderChainIds = breadcrumb.map((f) => f.id);
+  const folderSharing = folderSharingState({
+    sharesReady: !!is_owner && !sharesLoading && !sharesFailed,
+    folderChainIds,
+    sharedFolderIds,
+    folderDocuments: documents.filter((d) => d.folder_id === currentFolderId),
+  });
+  const folderShareNamesNow = is_owner && !sharesLoading && !sharesFailed ? folderShareNames(allShares, folderChainIds) : [];
+  // La guía sube a la carpeta de su categoría: el aviso de visibilidad se calcula sobre esa carpeta, no sobre la que está abierta.
+  // Si todavía no existe, se crea al guardar y nace sin compartir.
+  const guideCategory = guideItem ? CATALOG_CATEGORIES.find((c) => c.key === guideItem.category) : undefined;
+  const guideFolderId = guideCategory && company_id ? findCategoryFolderId(guideCategory, company_id, folders.folders) : null;
+  const guideChainIds = guideFolderId ? folders.pathTo(guideFolderId).map((f) => f.id) : [];
+  const guideFolderSharing: FolderSharingState = guideFolderId
+    ? folderSharingState({
+        sharesReady: !!is_owner && !sharesLoading && !sharesFailed,
+        folderChainIds: guideChainIds,
+        sharedFolderIds,
+        folderDocuments: documents.filter((d) => d.folder_id === guideFolderId),
+      })
+    : "private";
+  const guideShareNames = guideFolderId && is_owner && !sharesLoading && !sharesFailed ? folderShareNames(allShares, guideChainIds) : [];
 
   const childFolders = useMemo(() => {
     if (current === null) return folders.tree;
@@ -162,7 +186,7 @@ export default function DataRoom() {
 
   const totalUploaded = documents.filter((d) => d.status !== "missing").length;
   const totalMissing = documents.length - totalUploaded;
-  const totalShared = documents.filter((d) => d.status !== "missing" && (d.is_public || !!d.shared_connection_count)).length;
+  const totalShared = documents.filter((d) => d.status !== "missing" && isDocumentShared(d)).length;
 
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
@@ -441,6 +465,8 @@ export default function DataRoom() {
         tasks={tasks}
         busy={savingUpload}
         isOwner={is_owner}
+        folderSharing={folderSharing}
+        folderShareNames={folderShareNamesNow}
         notice={<StorageNotice />}
         onSubmit={async ({ name, file, taskId, isPublic }) => {
           if (currentFolderId === null) return;
@@ -458,6 +484,8 @@ export default function DataRoom() {
         tasks={tasks}
         busy={savingUpload}
         isOwner={is_owner}
+        folderSharing={guideFolderSharing}
+        folderShareNames={guideShareNames}
         notice={<StorageNotice />}
         fixedName={guideItem?.name ?? null}
         onSubmit={async ({ name, file, isPublic }) => {

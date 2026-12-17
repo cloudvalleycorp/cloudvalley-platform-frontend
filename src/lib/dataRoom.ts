@@ -119,6 +119,11 @@ export type DataRoomDocument = {
   // visibilidad heredada de una carpeta compartida) — para no tener que
   // pedir list-document-shares solo para pintar un badge en la fila.
   shared_connection_count?: number;
+  // true si la carpeta del documento, o una ancestra, está compartida con algún
+  // fondo (el fondo lo abre aunque shared_connection_count sea 0). false = ni
+  // directo ni por carpeta: privado de verdad. Puede FALTAR (backend viejo o
+  // list-shared-documents): faltar no significa privado.
+  shared_via_folder?: boolean;
   // Solo lado investor: cuándo vence la visibilidad de este documento para
   // vos, si vino de un share puntual (null si vino de is_public o de un
   // share sin vencimiento).
@@ -236,3 +241,59 @@ export const SIGNED_URL_QUERY_OPTIONS = {
   refetchOnMount: "always" as const,
   gcTime: 2 * 60_000,
 };
+
+/**
+ * Rótulo de compartido de un documento, sin afirmar nada que no se sepa.
+ * "Privado" solo con shared_via_folder === false explícito; si el campo falta
+ * y no hay shares directos devuelve null (la fila no muestra rótulo).
+ */
+export function documentSharingLabel(doc: DataRoomDocument): string | null {
+  if (doc.is_public) return "Visible";
+  if (doc.shared_connection_count) return `Compartido (${doc.shared_connection_count})`;
+  // Un documento por subir (sin archivo) no es visible para nadie todavía: el rótulo por carpeta no aplica (el resumen "N compartidos" también los excluye).
+  if (doc.status === "missing") return null;
+  if (doc.shared_via_folder === true) return "Compartido por carpeta";
+  if (doc.shared_via_folder === false) return "Privado";
+  return null;
+}
+
+/** El documento llega a algún fondo (público, share directo o carpeta compartida). */
+export function isDocumentShared(doc: DataRoomDocument): boolean {
+  return !!doc.is_public || !!doc.shared_connection_count || doc.shared_via_folder === true;
+}
+
+/** ¿La carpeta donde se sube un documento llega a algún fondo? "unknown" = no se pudo saber: no se afirma nada. */
+export type FolderSharingState = "shared" | "private" | "unknown";
+
+/**
+ * Estado de compartido de la carpeta destino (carpeta o ancestra), en tres valores. Cualquier señal de compartido gana:
+ * decir "compartido" de más es el error seguro (la persona cuida lo que sube), decir "privado" de menos sería afirmar una
+ * privacidad falsa. Las dos fuentes pueden estar desfasadas (se compartió desde otra sesión, o las dos consultas se refrescan
+ * a ritmos distintos), por eso ninguna manda sola.
+ * - Lista de shares (solo el dueño, y solo con la consulta cargada sin error: `sharesReady`): la cadena de carpetas contra
+ *   `sharedFolderIds`. Si alguna está compartida, "shared".
+ * - Documentos de la carpeta (`shared_via_folder` de list-documents, para dueño y miembro): los `missing` no cuentan (el servidor
+ *   les da false siempre). Alguno true, "shared".
+ * - "private" solo sin ninguna señal de compartido y con algo que lo afirme: la lista cargada o algún documento en false.
+ * - Sin nada de eso (consulta cargando o fallada, miembro, sin documentos con el dato): "unknown".
+ */
+export function folderSharingState(input: {
+  sharesReady: boolean;
+  folderChainIds: string[];
+  sharedFolderIds: ReadonlySet<string>;
+  folderDocuments: DataRoomDocument[];
+}): FolderSharingState {
+  const sharedByList = input.sharesReady && input.folderChainIds.some((id) => input.sharedFolderIds.has(id));
+  const known = input.folderDocuments.filter((d) => d.status !== "missing" && typeof d.shared_via_folder === "boolean");
+  if (sharedByList || known.some((d) => d.shared_via_folder === true)) return "shared";
+  if (input.sharesReady || known.some((d) => d.shared_via_folder === false)) return "private";
+  return "unknown";
+}
+
+/** Nombres de los fondos con los que la carpeta (o una ancestra) está compartida, sin repetir y sin shares vencidos. */
+export function folderShareNames(shares: AnyResourceShare[], folderChainIds: string[]): string[] {
+  const names = shares
+    .filter((s) => s.resource_type === "folder" && !s.is_expired && !!s.folder_id && folderChainIds.includes(s.folder_id) && !!s.counterpart_name)
+    .map((s) => s.counterpart_name);
+  return [...new Set(names)];
+}

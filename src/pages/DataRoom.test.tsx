@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DataRoom from "@/pages/DataRoom";
 // El uso de IA y espacio se prueba aparte (AiCreditsIndicator, StorageNotice); acá no hay QueryClient.
 vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined, role: "user", isOwner: true, refetch: () => {} }) }));
@@ -16,6 +17,10 @@ const fns = vi.hoisted(() => ({ createAndUpload: vi.fn(), createFolder: vi.fn() 
 const state = vi.hoisted(() => ({
   docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
   folders: { folders: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
+  shares: [] as unknown[],
+  sharesLoading: false,
+  sharesFailed: false,
+  path: [] as { id: string; name: string }[],
 }));
 vi.mock("@/hooks/useDocuments", () => ({
   useDocuments: () => ({
@@ -33,10 +38,10 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
   useDocumentFolders: () => ({
     ...state.folders,
     tree: [],
-    byId: new Map(),
+    byId: new Map((state.folders.folders as { id: string }[]).map((f) => [f.id, f])),
     nodeById: new Map(),
     reload: vi.fn(),
-    pathTo: () => [],
+    pathTo: () => state.path,
     descendantIds: () => new Set<string>(),
     createFolder: fns.createFolder,
     renameFolder: vi.fn(),
@@ -46,7 +51,7 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
 }));
 vi.mock("@/components/dataRoom/AccessManagementTab", () => ({ AccessManagementTab: () => <p>gestión de accesos</p> }));
 vi.mock("@/hooks/useDataRoomTasks", () => ({ useDataRoomTasks: () => ({ tasks: [] }) }));
-vi.mock("@/hooks/useAllDocumentShares", () => ({ useAllDocumentShares: () => ({ shares: [] }) }));
+vi.mock("@/hooks/useAllDocumentShares", () => ({ useAllDocumentShares: () => ({ shares: state.shares, loading: state.sharesLoading, isError: state.sharesFailed }) }));
 
 function Where() {
   const l = useLocation();
@@ -128,6 +133,12 @@ describe("DataRoom: resumen de documentos (FND-24)", () => {
     docs([priv("a", { is_public: true }), priv("b", { shared_connection_count: 2 }), priv("c"), priv("d", { status: "missing" })]);
     renderPage();
     expect(screen.getByText(/3 documentos · 2 compartidos · 1 por subir\./)).toBeInTheDocument();
+  });
+
+  it("cuenta como compartido el documento de una carpeta compartida", () => {
+    docs([priv("a", { shared_via_folder: true }), priv("b", { shared_via_folder: false }), priv("c")]);
+    renderPage();
+    expect(screen.getByText(/3 documentos · 1 compartido\./)).toBeInTheDocument();
   });
 
   it("un miembro que no es dueño ve el mismo resumen", () => {
@@ -243,5 +254,117 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     owner.value = false;
     await uploadPitchDeck();
     expect(fns.createAndUpload.mock.calls[0][4]).toBe(false);
+  });
+
+  // El aviso de visibilidad se calcula sobre la carpeta de la categoría, no sobre la que está abierta (FND-24 con ADR-0092).
+  it("sin la carpeta de la categoría avisa que nadie lo verá hasta compartirlo", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+    fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
+    expect(screen.getByText("Ningún fondo lo verá hasta que lo compartas.")).toBeInTheDocument();
+    expect(screen.queryByText(/No pudimos comprobar/)).not.toBeInTheDocument();
+  });
+
+  it("con la carpeta de la categoría compartida nombra al fondo que lo va a ver", () => {
+    state.folders.folders = [{ id: "c1_pitch", company_id: "c1", name: "Pitch", parent_folder_id: null, is_locked: true, roadmap_pillar_ids: [], order_index: 0, created_at: "" }];
+    state.path = [{ id: "c1_pitch", name: "Pitch" }];
+    state.shares = [{ resource_type: "folder", folder_id: "c1_pitch", counterpart_name: "Fondo Uno", is_expired: false }];
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+      fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
+      expect(screen.getByText("Esta carpeta está compartida con Fondo Uno: lo verá apenas lo subas.")).toBeInTheDocument();
+    } finally {
+      state.path = [];
+      state.shares = [];
+    }
+  });
+});
+
+describe("DataRoom: subir a una carpeta compartida (FND-24)", () => {
+  const folder = (id: string, parent: string | null) => ({ id, name: id, company_id: "c1", parent_folder_id: parent, is_locked: false, roadmap_pillar_ids: [], order_index: 0, created_at: "2026-11-01T00:00:00Z" });
+  const dd = (extra: object) => ({ id: "d1", name: "Doc", folder_id: "f1", status: "uploaded", is_public: false, ...extra });
+  afterEach(() => {
+    state.shares = [];
+    state.sharesLoading = false;
+    state.sharesFailed = false;
+    state.path = [];
+    owner.value = true;
+  });
+  const open = (docs: unknown[] = []) => {
+    state.docs = { documents: docs, loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.folders = { folders: [folder("f0", null), folder("f1", "f0")], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.path = [{ id: "f0", name: "f0" }, { id: "f1", name: "f1" }];
+    // Las filas con documentos montan ShareDialog, que usa react-query.
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/data-room?carpeta=f1"]}>
+          <DataRoom />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /Agregar documento/ })[0]);
+  };
+  const choosePrivate = () => fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
+  const folderShare = (folder_id: string, name = "Fondo Uno") => ({ resource_type: "folder", folder_id, counterpart_name: name, is_expired: false });
+
+  it("dueño, carpeta ancestra compartida: dice con quién y no ofrece 'solo tú'", () => {
+    state.shares = [folderShare("f0")];
+    open();
+    choosePrivate();
+    expect(screen.getByText("Esta carpeta está compartida con Fondo Uno: lo verá apenas lo subas.")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Solo los fondos con acceso a la carpeta" })).toBeInTheDocument();
+  });
+
+  it("dueño, shares cargados y carpeta sin compartir: Privado, solo tu startup", () => {
+    open();
+    choosePrivate();
+    expect(screen.getByRole("option", { name: "Privado, solo tu startup" })).toBeInTheDocument();
+    expect(screen.getByText("Ningún fondo lo verá hasta que lo compartas.")).toBeInTheDocument();
+  });
+
+  it("dueño: la lista de shares dice que no, pero un documento de la carpeta trae shared_via_folder true: compartida (la señal de compartido gana)", () => {
+    state.shares = [];
+    open([dd({ shared_via_folder: true })]);
+    choosePrivate();
+    expect(screen.getByRole("option", { name: "Solo los fondos con acceso a la carpeta" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Privado, solo tu startup" })).not.toBeInTheDocument();
+  });
+
+  it("dueño con la consulta de shares cargando: no afirma privacidad", () => {
+    state.sharesLoading = true;
+    state.shares = [];
+    open();
+    choosePrivate();
+    expect(screen.queryByRole("option", { name: "Privado, solo tu startup" })).not.toBeInTheDocument();
+    expect(screen.getByText(/No pudimos comprobar si esta carpeta está compartida\./)).toBeInTheDocument();
+  });
+
+  it("dueño con la consulta de shares fallada: no afirma privacidad", () => {
+    state.sharesFailed = true;
+    open();
+    choosePrivate();
+    expect(screen.queryByRole("option", { name: "Privado, solo tu startup" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Privado, salvo que la carpeta esté compartida" })).toBeInTheDocument();
+  });
+
+  it("dueño con la consulta fallada pero un documento de la carpeta con shared_via_folder true: compartida", () => {
+    state.sharesFailed = true;
+    open([dd({ shared_via_folder: true })]);
+    choosePrivate();
+    expect(screen.getByText("Esta carpeta está compartida con al menos un fondo: lo verá apenas lo subas.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["true", [dd({ shared_via_folder: true })], /Esta carpeta está compartida con al menos un fondo: lo verá apenas lo subas\./],
+    ["false", [dd({ shared_via_folder: false })], /Ahora esta carpeta no está compartida\./],
+    ["ausente", [dd({})], /El fondo lo verá solo si quien administra tu startup comparte este documento o esta carpeta\./],
+    ["solo un documento por subir", [dd({ status: "missing", shared_via_folder: false })], /El fondo lo verá solo si quien administra/],
+    ["carpeta vacía", [], /El fondo lo verá solo si quien administra/],
+  ])("miembro, documentos con shared_via_folder %s", (_n, docs, text) => {
+    owner.value = false;
+    open(docs as unknown[]);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Privacidad")).not.toBeInTheDocument();
   });
 });

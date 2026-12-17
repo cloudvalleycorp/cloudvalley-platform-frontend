@@ -235,6 +235,11 @@
   line-height: var(--leading-normal);
 }
 
+/* Línea de visibilidad del diálogo "Agregar documento": su texto cambia (de 1 a 3 líneas) al llegar los shares o al cambiar la opción, y el diálogo está centrado: sin alto reservado el botón Guardar saltaba bajo el cursor. */
+.visibilityLine {
+  min-height: calc(3 * var(--text-sm) * var(--leading-normal));
+}
+
 /* Grupos desplegables (Accesos y vista del fondo) */
 .groupName {
   flex: 1;

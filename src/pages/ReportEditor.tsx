@@ -68,7 +68,7 @@ import {
 } from "@/lib/financialReports";
 import { ShareModeField } from "@/components/reporting/ShareModeField";
 import { toast } from "sonner";
-import { AlertTriangle, MoreHorizontal, Plus, Eye, Pencil, Share2, FileText, Sparkles, Download, BarChart3, Trash2 } from "lucide-react";
+import { AlertTriangle, MoreHorizontal, Plus, Eye, Pencil, Share2, FileText, Download, BarChart3, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import iconStyles from "@/styles/icon.module.css";
 import {
@@ -930,7 +930,7 @@ export default function ReportEditor() {
   if (!company_id) return <Navigate to="/reporting" replace />;
 
   return (
-    <AppLayout>
+    <AppLayout onAssistantOpen={() => setAssistantOpen(true)}>
       <div className="page-container space-y-6">
         <nav className="text-xs text-text-secondary" aria-label="Migas de pan">
           <ActionLink asChild>
@@ -1014,9 +1014,6 @@ export default function ReportEditor() {
                   Actividad
                 </Button>
               )}
-              <Button variant="ghost" onClick={() => setAssistantOpen(true)} icon={<Sparkles aria-hidden="true" />}>
-                Asistente
-              </Button>
             </div>
 
             {pdfBlockedReason && (

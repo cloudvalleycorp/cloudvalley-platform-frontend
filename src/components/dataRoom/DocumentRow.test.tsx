@@ -127,6 +127,68 @@ describe("DocumentRow: alineación (FND-22)", () => {
   });
 });
 
+describe("DocumentRow: rótulo de compartido (FND-24)", () => {
+  const priv = { ...base, is_public: false } as DataRoomDocument;
+
+  it("miembro: carpeta compartida y sin shares directos dice Compartido por carpeta, nunca Privado", () => {
+    renderRow({ ...priv, shared_connection_count: 0, shared_via_folder: true }, true, false, "c1");
+    expect(screen.getByText("Compartido por carpeta")).toBeTruthy();
+    expect(screen.queryByText("Privado")).toBeNull();
+  });
+
+  it("miembro: Privado solo cuando el servidor afirma shared_via_folder false", () => {
+    renderRow({ ...priv, shared_connection_count: 0, shared_via_folder: false }, true, false, "c1");
+    expect(screen.getByText("Privado")).toBeTruthy();
+  });
+
+  it("miembro: si el campo falta no afirma privacidad", () => {
+    renderRow({ ...priv, shared_connection_count: 0 }, true, false, "c1");
+    expect(screen.queryByText("Privado")).toBeNull();
+    expect(screen.queryByText(/Compartido/)).toBeNull();
+  });
+
+  it("miembro: los shares directos ganan sobre la carpeta, y Visible sobre todo", () => {
+    const { unmount } = renderRow({ ...priv, shared_connection_count: 2, shared_via_folder: true }, true, false, "c1");
+    expect(screen.getByText("Compartido (2)")).toBeTruthy();
+    unmount();
+    renderRow({ ...priv, is_public: true, shared_via_folder: false }, true, false, "c1");
+    expect(screen.getByText("Visible")).toBeTruthy();
+  });
+
+  it("dueño: una sola regla que el miembro: carpeta, Privado afirmado por el servidor, y sin rótulo si no se sabe", () => {
+    const { unmount } = renderRow({ ...priv, shared_via_folder: true }, true, true, "c1");
+    expect(screen.getByText("Compartido por carpeta")).toBeTruthy();
+    unmount();
+    const second = renderRow({ ...priv, shared_via_folder: false }, true, true, "c1");
+    expect(screen.getByText("Privado")).toBeTruthy();
+    second.unmount();
+    renderRow(priv, true, true, "c1");
+    expect(screen.queryByText(/Compartido|Privado/)).toBeNull();
+  });
+
+  it("dueño: ve Visible y Compartido (n), igual que lo cuenta el resumen, y Privado solo si el servidor lo afirma", () => {
+    const { unmount } = renderRow({ ...priv, is_public: true, shared_via_folder: false }, true, true, "c1");
+    expect(screen.getByText("Visible")).toBeTruthy();
+    unmount();
+    renderRow({ ...priv, shared_connection_count: 2, shared_via_folder: false }, true, true, "c1");
+    expect(screen.getByText("Compartido (2)")).toBeTruthy();
+  });
+
+  it("un documento por subir (missing) no se rotula por carpeta ni como Privado", () => {
+    const { unmount } = renderRow({ ...priv, status: "missing", shared_via_folder: true } as DataRoomDocument, true, true, "c1");
+    expect(screen.queryByText("Compartido por carpeta")).toBeNull();
+    unmount();
+    renderRow({ ...priv, status: "missing", shared_via_folder: false } as DataRoomDocument, true, false, "c1");
+    expect(screen.queryByText("Privado")).toBeNull();
+  });
+
+  it("fondo (solo lectura): nunca ve Privado", () => {
+    renderRow({ ...priv, shared_via_folder: false }, false);
+    expect(screen.queryByText("Privado")).toBeNull();
+    expect(screen.getByText(/Compartido con el fondo/)).toBeTruthy();
+  });
+});
+
 const css = readFileSync(resolve(process.cwd(), "src/components/dataRoom/dataRoom.module.css"), "utf8");
 // jsdom no calcula layout: se comprueba la regla que alinea; la medida en px se hizo en navegador.
 const rule = (selector: string) => css.split("}").find((b) => b.split("{")[0].trim().endsWith(selector))?.split("{")[1] ?? "";

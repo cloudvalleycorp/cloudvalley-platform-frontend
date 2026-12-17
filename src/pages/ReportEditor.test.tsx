@@ -3,7 +3,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import ReportEditor from "@/pages/ReportEditor";
 
-vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+// El header real vive en AppLayout: el mock reproduce solo su botón Asistente, que llama a onAssistantOpen como el real.
+vi.mock("@/components/AppLayout", () => ({
+  AppLayout: ({ children, onAssistantOpen }: { children: React.ReactNode; onAssistantOpen?: () => void }) => (
+    <div>
+      <header>
+        <button type="button" onClick={onAssistantOpen}>Asistente</button>
+      </header>
+      {children}
+    </div>
+  ),
+}));
 const auth = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ role: "user", company_id: "c1", is_owner: auth.is_owner, loading: false, user: { id: "u1" } }),
@@ -19,7 +29,9 @@ vi.mock("@/hooks/useCompanySettings", () => ({ useCompanySettings: () => setting
 vi.mock("@/hooks/useMemberPermissions", () => ({ useMemberPermissions: () => ({ permissions: null, loading: false }) }));
 vi.mock("@/components/metrics/ReportSectionView", () => ({ ReportSectionView: () => <div>vista de sección</div> }));
 vi.mock("@/components/metrics/UnitGroupCharts", () => ({ UnitGroupCharts: () => null }));
-vi.mock("@/components/ai/PlatformAgentPanel", () => ({ PlatformAgentPanel: () => null }));
+vi.mock("@/components/ai/PlatformAgentPanel", () => ({
+  PlatformAgentPanel: ({ open, surface }: { open: boolean; surface: string }) => (open ? <div role="complementary" aria-label="panel del Asistente">{surface}</div> : null),
+}));
 vi.mock("@/components/metrics/ReportAnalyticsSheet", () => ({ ReportAnalyticsSheet: () => null }));
 
 function Where() {
@@ -167,6 +179,20 @@ describe("ReportEditor: errores de carga", () => {
     renderPage();
     expect(await screen.findByLabelText("Adquisición")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("ReportEditor: Asistente en la barra superior (FND-28)", () => {
+  it("la barra del reporte no tiene un botón Asistente propio y el del header abre el panel del editor", async () => {
+    mockFetch();
+    renderPage();
+    expect(await screen.findByLabelText("Adquisición")).toBeInTheDocument();
+    const buttons = screen.getAllByRole("button", { name: "Asistente" });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].closest("header")).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "panel del Asistente" })).not.toBeInTheDocument();
+    fireEvent.click(buttons[0]);
+    expect(screen.getByRole("complementary", { name: "panel del Asistente" })).toHaveTextContent("report_editor");
   });
 });
 

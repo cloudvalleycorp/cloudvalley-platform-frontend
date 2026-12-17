@@ -38,7 +38,12 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
   // FolderRow) vive en react-query bajo esta queryKey — este hook es un
   // useState aparte, sin invalidar esto acá quedan desactualizados hasta
   // que esa query se refresque por su cuenta (foco de ventana, etc).
-  const invalidateAllShares = () => queryClient.invalidateQueries({ queryKey: ["data-room-all-shares", companyId] });
+  // Los rótulos de compartido de cada fila y el resumen "N compartidos" salen de list-documents (shared_connection_count y
+  // shared_via_folder): compartir o dejar de compartir también los deja viejos, así que esa query se invalida junto con la otra.
+  const invalidateAllShares = () => {
+    void queryClient.invalidateQueries({ queryKey: ["data-room-documents", companyId] });
+    return queryClient.invalidateQueries({ queryKey: ["data-room-all-shares", companyId] });
+  };
 
   const load = async (resourceId: string) => {
     if (!companyId) return;
