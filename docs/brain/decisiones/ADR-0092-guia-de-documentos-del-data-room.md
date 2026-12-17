@@ -19,13 +19,21 @@ La startup llega a un Data Room vacío y no sabe qué tiene que subir para una r
 - El miembro también ve la guía y sube, en privado, como en el resto del Data Room (D57).
 - **El roadmap compartido no cambia** (decisión del dueño, 2026-12-16): el fondo sigue viendo las tareas pendientes que piden un documento, porque la tarea es del roadmap y no del Data Room. Lo que no ve es el documento sin subir: la tarea le llega sin documento vinculado.
 
+## Ajustes tras la revisión de diseño (decisión del dueño, 2026-12-17)
+`design-reviewer` rechazó la primera versión. El dueño aprobó corregir:
+- **Ubicación.** Con carpetas o documentos propios, la guía va debajo de la lista: antes medía cerca de 1.500 px y empujaba las carpetas fuera de la pantalla. Con el Data Room vacío, la guía es el punto de partida y "Crear carpeta" queda como alternativa en una línea, sin un segundo estado vacío.
+- **Componentes.** Título de `Card` y filas `CardRows`/`CardRow` del catálogo, con su padding y sus separadores.
+- **Privacidad.** Lo que se sube desde la guía nace privado, también para el dueño: son los documentos más sensibles (cap table, estados financieros, vesting). "Agregar documento" no cambia.
+- **Lo ya subido con otro nombre.** Mientras falte algo, la guía aclara que no hace falta volver a subirlo. Vincularlo queda en el backlog (BL-15).
+
 ## Análisis de cambio
 1. Sentido común: una startup nueva ve qué le van a pedir y por dónde empezar.
-2. Clics para subir el pitch deck con el Data Room vacío: antes 6 más tipeo y 4 decisiones (crear carpeta, nombrarla, abrirla, agregar documento, nombrarlo, elegir archivo); ahora 3 (Subir, elegir archivo, Guardar documento).
+2. Clics para subir el pitch deck con el Data Room vacío: antes 6 más tipeo y 4 decisiones (crear carpeta, nombrarla, abrirla, agregar documento, nombrarlo, elegir archivo); ahora 3 (Subir, elegir archivo, Subir documento).
 3. Roles: founder dueño y miembro ven la guía. El fondo no la ve y deja de ver documentos sin subir. Admin: sin pantalla nueva. Persona invitada: sin efecto.
 4. Estética: lista con filas y badges del catálogo existente. Descartado precrear 26 filas: abruma, ensucia los datos y las expone al fondo.
 5. Coherencia: amplía el alcance con aprobación del dueño (registrada en scope-lanzamiento.md). Mantiene Falta, Subido y Verificado (ADR-0005).
 
 ## Pendiente
-- "Ya lo tengo" (vincular un documento ya subido con otro nombre) y "No aplica": no están en esta versión.
+- "Ya lo tengo" (vincular un documento ya subido con otro nombre) y "No aplica": no están en esta versión (BL-15).
+- Lista negra o lista blanca para "sin subir": hoy el servidor (`is_unuploaded`) y la guía (`coveredCatalogKeys`) tratan como sin subir solo `status == "missing"`. Pasar a lista blanca (solo `uploaded` o `verified`) requiere comprobar antes, en producción y en solo lectura, que no haya documentos antiguos sin `status`. Se deciden los dos juntos.
 - Validar el catálogo con un abogado y con uno o dos fondos (lo pide el propio documento del dueño).
