@@ -374,7 +374,7 @@ export default function DesignSystem() {
             </li>
             <li>
               <NavItem href="#ds-nav" icon={<Map aria-hidden="true" />}>
-                Roadmap (reposo)
+                Tareas (reposo)
               </NavItem>
             </li>
             <li>
@@ -569,7 +569,7 @@ export default function DesignSystem() {
                   </NavItem>
                 </li>
                 <li>
-                  <NavItem href="#ds-ref">Roadmap</NavItem>
+                  <NavItem href="#ds-ref">Tareas</NavItem>
                 </li>
                 <li>
                   <NavItem href="#ds-ref">Métricas</NavItem>

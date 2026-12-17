@@ -312,7 +312,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
         audience="fund"
         onOpenChange={(o) => !o && setRequestingFor(null)}
         title={`Solicitar documento a ${requestingFor?.name ?? ""}`}
-        description="Se crea como una tarea que se completa con un documento en el Data Room. La startup la ve en su Roadmap con el nombre de tu fondo y sube el archivo desde ahí."
+        description="Se crea como una tarea que se completa con un documento en el Data Room. La startup la ve en sus Tareas, con el nombre de tu fondo, y sube el archivo desde ahí."
         defaultRequiresDoc
         onSaved={() => setRequestingFor(null)}
         companies={requestingFor ? [requestingFor] : []}

@@ -43,7 +43,7 @@ describe("Roadmap: errores de carga", () => {
   it("con un 500 muestra el aviso con Reintentar y no 'Todavía no hay tareas'", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
     renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tu roadmap");
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tus tareas");
     expect(screen.queryByText("Todavía no te han pedido tareas.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(roadmap.v.retry).toHaveBeenCalledTimes(1);
@@ -52,7 +52,7 @@ describe("Roadmap: errores de carga", () => {
   it("con un fallo de red también avisa", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: null };
     renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tu roadmap");
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tus tareas");
   });
 
   it("con un 403 dice que falta permiso, no que es un error técnico", () => {

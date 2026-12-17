@@ -117,7 +117,7 @@ export function DocumentRow({
           {showRoadmapBadge && doc.task_title && (
             <div className={styles.meta}>
               <FileText className={styles.metaIcon} aria-hidden="true" />
-              Roadmap: {doc.task_title}
+              Tarea: {doc.task_title}
             </div>
           )}
           {legacyCategoryLabel && <div className={styles.meta}>Categoría anterior: {legacyCategoryLabel}</div>}
@@ -136,7 +136,7 @@ export function DocumentRow({
       <div className={styles.docActions}>
         {canEdit && (
           <TaskSelector
-            label={`Tarea del Roadmap de ${doc.name}`}
+            label={`Tarea vinculada a ${doc.name}`}
             tasks={tasks}
             value={doc.task_id}
             onChange={onLinkTask}

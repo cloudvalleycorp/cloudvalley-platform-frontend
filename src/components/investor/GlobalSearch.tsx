@@ -40,7 +40,7 @@ const NAV_SHORTCUTS_INVESTOR = [
   { label: "Portfolio", to: "/portfolio", icon: Building2 },
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },
-  { label: "Tasks", to: "/tasks", icon: ListTodo },
+  { label: "Tareas", to: "/tasks", icon: ListTodo, keywords: ["roadmap", "tasks"] },
   { label: "Gestión", to: "/requisitos", icon: SlidersHorizontal },
   { label: "Conexiones", to: "/conexiones", icon: Network },
 ];
@@ -50,7 +50,7 @@ const NAV_SHORTCUTS_INVESTOR = [
 // no los de arriba (/overview, /portfolio, /tasks no existen para su rol).
 const NAV_SHORTCUTS_FOUNDER = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "Roadmap", to: "/roadmap", icon: Map },
+  { label: "Tareas", to: "/roadmap", icon: Map, keywords: ["roadmap", "tasks"] },
   { label: "Métricas", to: "/metrics", icon: BarChart3 },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
@@ -68,7 +68,7 @@ const NAV_SHORTCUTS_ADMIN = [
   { label: "Fondos", to: "/admin/funds", icon: Landmark },
   { label: "Planes y datos", to: "/admin/financial-data", icon: DollarSign },
   { label: "Planes y cobros", to: "/admin/plans", icon: DollarSign },
-  { label: "Catálogo Roadmap", to: "/admin/roadmap", icon: Map },
+  { label: "Catálogo de tareas", to: "/admin/roadmap", icon: Map, keywords: ["roadmap", "catálogo roadmap"] },
 ];
 
 type Props = {
@@ -175,7 +175,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
         )}
         <CommandGroup heading="Ir a">
           {navShortcuts.map((s) => (
-            <CommandItem key={s.to} value={s.label} onSelect={() => go(s.to)}>
+            <CommandItem key={s.to} value={s.label} keywords={"keywords" in s ? s.keywords : undefined} onSelect={() => go(s.to)}>
               <s.icon size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
               {s.label}
             </CommandItem>

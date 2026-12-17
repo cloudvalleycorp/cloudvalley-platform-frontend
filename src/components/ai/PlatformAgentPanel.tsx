@@ -302,7 +302,7 @@ function surfaceDescription(surface: PlatformAgentSurface): string {
     case "founder_dashboard":
       return "Pregúntame cómo viene tu startup, qué cambió y qué deberías priorizar.";
     case "founder_roadmap":
-      return "Pregúntame sobre tu roadmap de fundraising y qué tienes pendiente.";
+      return "Pregúntame sobre tus tareas de fundraising y qué tienes pendiente.";
     case "founder_data_room":
       return "Pregúntame sobre los documentos de tu Data Room.";
     case "report_editor":

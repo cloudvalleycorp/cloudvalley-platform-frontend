@@ -162,7 +162,7 @@ export default function Roadmap() {
       <div className="page-container">
         <PageHeader
           size="compact"
-          title="Roadmap"
+          title="Tareas"
           subtitle={
             <>
               <span className="block">Las tareas que te preparan para tu próxima ronda.</span>
@@ -193,7 +193,7 @@ export default function Roadmap() {
         {loadingRoadmap ? (
           <SkeletonSection rows={4} columns={2} />
         ) : roadmapError ? (
-          roadmapStatus === 401 ? null : <LoadError what="tu roadmap" status={roadmapStatus} onRetry={() => retryRoadmap()} />
+          roadmapStatus === 401 ? null : <LoadError what="tus tareas" status={roadmapStatus} onRetry={() => retryRoadmap()} />
         ) : tasks.length === 0 ? (
           // En solo lectura no hay botón: se explica quién puede destrabarlo (ADR-0024).
           <EmptyState

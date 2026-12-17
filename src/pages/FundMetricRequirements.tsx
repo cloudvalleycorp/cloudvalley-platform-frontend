@@ -355,7 +355,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-md font-medium text-text-secondary">Segmentos</h2>
-            <p className="text-base text-text-secondary mt-1">Agrupa startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tasks, por ejemplo "SaaS" o "Batch 2025".</p>
+            <p className="text-base text-text-secondary mt-1">Agrupa startups para comparar y filtrar por grupo en Portfolio, Reporting, Data Room y Tareas, por ejemplo "SaaS" o "Batch 2025".</p>
           </div>
           {segments.length > 0 && (
             <Button variant="primary" onClick={openCreateSegment} icon={<Plus aria-hidden="true" />}>

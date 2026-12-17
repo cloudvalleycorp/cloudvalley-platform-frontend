@@ -45,7 +45,7 @@ function ErrorNote({ children }: { children: string }) {
 const SECTIONS: { to: string; label: string; text: string }[] = [
   { to: "/overview", label: "Overview", text: "el resumen de tu portfolio" },
   { to: "/portfolio", label: "Portfolio", text: "las startups conectadas y sus métricas" },
-  { to: "/tasks", label: "Tasks", text: "las tareas que has pedido a tus startups" },
+  { to: "/tasks", label: "Tareas", text: "las tareas que has pedido a tus startups" },
   { to: "/requisitos", label: "Requisitos", text: "las métricas que pides reportar" },
   { to: "/plan", label: "Tu plan", text: "la vigencia de tu plan, tus lugares disponibles y tu uso de IA" },
 ];

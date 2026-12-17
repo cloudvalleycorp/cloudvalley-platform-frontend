@@ -114,7 +114,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
     <AppLayout>
       <div className="page-container space-y-6">
         <PageHeader
-          title="Tasks"
+          title="Tareas"
           subtitle={
             companies.length === 0 || tasks.length === 0
               ? "Las tareas que le pides a tus startups y cómo avanzan."
@@ -164,7 +164,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               <EmptyState
                 icon={ListTodo}
                 title="Todavía no has pedido tareas."
-                description="Aquí verás cada tarea que pidas, quién la tiene y si va vencida, para no perderle el rastro a tu portfolio. La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
+                description="Aquí verás cada tarea que pidas, quién la tiene y si va vencida, para no perderle el rastro a tu portfolio. La startup la ve en sus Tareas, con el nombre de tu fondo, y le avisamos por correo."
                 action={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
               />
             ) : groups.length === 0 ? (
@@ -268,7 +268,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
         audience="fund"
         onOpenChange={setCreating}
         title="Pedir una tarea"
-        description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
+        description="Elige a qué startups se la pides. La ven en sus Tareas, con el nombre de tu fondo, y les avisamos por correo."
         companies={companies}
         onSaved={refresh}
       />

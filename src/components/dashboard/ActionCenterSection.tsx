@@ -53,10 +53,10 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
     return (
       <Card title="Qué tengo pendiente">
         <p className="text-base text-text">No tienes tareas pendientes.</p>
-        <p className="text-base text-text-secondary">Aquí verás las tareas que te pida un fondo y las que crees en tu Roadmap, para saber qué hacer ahora.</p>
+        <p className="text-base text-text-secondary">Aquí verás las tareas que te pida un fondo y las que crees en Tareas, para saber qué hacer ahora.</p>
         <div>
           <Button asChild variant="secondary" size="sm">
-            <Link to="/roadmap">Ir a Roadmap</Link>
+            <Link to="/roadmap">Ir a Tareas</Link>
           </Button>
         </div>
       </Card>
@@ -93,7 +93,7 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
           {hiddenCount > 0 && (
             <div>
               <ActionLink asChild>
-                <Link to="/roadmap">Ver las {hiddenCount} restantes en Roadmap</Link>
+                <Link to="/roadmap">Ver las {hiddenCount} restantes en Tareas</Link>
               </ActionLink>
             </div>
           )}

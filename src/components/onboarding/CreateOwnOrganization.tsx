@@ -26,7 +26,7 @@ export function useCanCreateOwn(role: "user" | "investor"): CreateOwnKind | null
 export function confirmationText(kind: CreateOwnKind, name: string): string {
   const n = name.trim();
   return kind === "startup"
-    ? `Vas a crear la startup ${n}. Tu startup empieza con el plan Basic: puedes cargar tus datos, armar reportes, organizar tu roadmap y compartir con tu fondo. Una cuenta tiene una sola startup, así que no podrás crear otra con ella. ¿Confirmas?`
+    ? `Vas a crear la startup ${n}. Tu startup empieza con el plan Basic: puedes cargar tus datos, armar reportes, organizar tus tareas y compartir con tu fondo. Una cuenta tiene una sola startup, así que no podrás crear otra con ella. ¿Confirmas?`
     : `Vas a crear el fondo ${n}. Quedará pendiente de plan hasta que el equipo de CloudValley lo active, y hasta entonces no podrás invitar ni conectar startups. Una cuenta tiene un solo fondo, así que no podrás crear otro con ella. ¿Confirmas?`;
 }
 

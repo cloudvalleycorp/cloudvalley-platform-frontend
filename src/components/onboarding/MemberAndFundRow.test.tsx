@@ -40,7 +40,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("MemberWelcomeCard", () => {
   it("founder miembro sin nombre: lista lo que ve y lo que es del dueño, sin inventar permisos", () => {
     wrap(<MemberWelcomeCard kind="startup" />);
-    for (const l of ["Dashboard", "Roadmap", "Métricas", "Reporting", "Data Room", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
+    for (const l of ["Dashboard", "Tareas", "Métricas", "Reporting", "Data Room", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
     expect(screen.getByText(/Gestionar miembros, regenerar el código, cambiar el perfil de la startup y solicitar conexiones son acciones del dueño/)).toBeInTheDocument();
     expect(screen.getByText(/El servidor valida cada acción según tus permisos/)).toBeInTheDocument();
     expect(screen.getByText("Esto no bloquea nada: puedes seguir usando CloudValley ahora.")).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("MemberWelcomeCard", () => {
   it("investor miembro: sus secciones reales y sus límites", () => {
     auth.v = { role: "investor", fund_id: "f1", is_owner: false, full_name: null, user_id: "u9", refreshSession };
     wrap(<MemberWelcomeCard kind="fund" />);
-    for (const l of ["Overview", "Portfolio", "Tasks", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
+    for (const l of ["Overview", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
     expect(screen.getByText(/Invitar startups, asignar seats y solicitar conexiones son acciones del dueño/)).toBeInTheDocument();
   });
 

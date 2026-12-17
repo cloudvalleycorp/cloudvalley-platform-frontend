@@ -283,3 +283,16 @@ describe("Asistente: historial", () => {
     expect(await screen.findByText("Charla vieja")).toBeInTheDocument();
   });
 });
+
+describe("Asistente: texto visible de la sección Tareas", () => {
+  it("el saludo de la superficie founder_roadmap dice tareas y no roadmap", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, {})));
+    render(
+      <MemoryRouter>
+        <PlatformAgentPanel open onOpenChange={() => {}} companyId="c1" surface="founder_roadmap" uiContext={UI} onAgentWrote={vi.fn()} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Pregúntame sobre tus tareas de fundraising y qué tienes pendiente.")).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toMatch(/roadmap|tasks/i);
+  });
+});

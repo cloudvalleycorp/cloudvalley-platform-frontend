@@ -240,9 +240,9 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                     </div>
                     <div>
                       {tasksTruncated ? (
-                        <ActionLink asChild><Link to="/tasks">Ver todas en Tasks</Link></ActionLink>
+                        <ActionLink asChild><Link to="/tasks">Ver todas en Tareas</Link></ActionLink>
                       ) : (
-                        <Button onClick={() => navigate("/tasks")}>Ir a Tasks</Button>
+                        <Button onClick={() => navigate("/tasks")}>Ir a Tareas</Button>
                       )}
                     </div>
                   </>
@@ -273,7 +273,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                 )}
                 {!tasksFailed && openTasks.length > pendingTasks.length && (
                   <div>
-                    <ActionLink asChild><Link to="/tasks">Ver todas en Tasks</Link></ActionLink>
+                    <ActionLink asChild><Link to="/tasks">Ver todas en Tareas</Link></ActionLink>
                   </div>
                 )}
               </Card>
@@ -444,7 +444,7 @@ function AttentionCard({
         {!tasksFailed && overduePartial && (
           <p>
             Revisamos las primeras {loadedTasks} tareas y puede haber más vencidas.{" "}
-            <ActionLink asChild><button type="button" onClick={onSeeAll}>Ver todas en Tasks</button></ActionLink>
+            <ActionLink asChild><button type="button" onClick={onSeeAll}>Ver todas en Tareas</button></ActionLink>
           </p>
         )}
       </div>

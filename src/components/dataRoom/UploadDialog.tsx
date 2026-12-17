@@ -103,7 +103,7 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
     >
       {notice}
       <TaskSelector
-        label="Tarea del Roadmap (opcional)"
+        label="Tarea que cumple (opcional)"
         hint="Si eliges una tarea, queda cumplida al guardar el documento."
         tasks={tasks}
         value={taskId}

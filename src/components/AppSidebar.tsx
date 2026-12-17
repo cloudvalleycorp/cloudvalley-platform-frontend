@@ -98,7 +98,7 @@ function SidebarUserFooter() {
 // una empresa del portfolio.
 const items = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, end: true },
-  { title: "Roadmap", url: "/roadmap", icon: Map, end: true },
+  { title: "Tareas", url: "/roadmap", icon: Map, end: true },
   { title: "Reporting", url: "/reporting", icon: FileBarChart, end: false },
   { title: "Data Room", url: "/data-room", icon: FolderOpen, end: true },
   { title: "Conexiones", url: "/conexiones", icon: Network, end: true },
@@ -408,7 +408,7 @@ export function AppSidebar() {
                 <PortfolioNavGroup />
                 <SectionNavItem to="/reporting" end={false} icon={FileBarChart} label="Reporting" />
                 <SectionNavItem to="/data-room" end icon={FolderOpen} label="Data Room" />
-                <SectionNavItem to="/tasks" end icon={ListTodo} label="Tasks" />
+                <SectionNavItem to="/tasks" end icon={ListTodo} label="Tareas" />
                 <GestionNavGroup />
                 <SectionNavItem to="/conexiones" end icon={Network} label="Conexiones" />
               </SidebarMenu>

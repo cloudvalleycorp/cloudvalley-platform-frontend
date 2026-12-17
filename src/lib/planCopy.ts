@@ -22,7 +22,7 @@ export const PREMIUM_CONTACT_CTA = "Hablar sobre Premium";
 const MAX_MB = Math.round(DEFAULT_MAX_UPLOAD_BYTES / (1024 * 1024));
 
 /** Lo incluido se cuenta UNA sola vez en la pantalla. */
-export const BASIC_FEATURES = ["Data Room", "Reporting", "Roadmap", "Carga manual de datos"] as const;
+export const BASIC_FEATURES = ["Data Room", "Reporting", "Tareas", "Carga manual de datos"] as const;
 /** El Asistente solo se lista cuando está disponible en la cuenta: lo no disponible no figura como incluido. */
 export const ASSISTANT_FEATURE = "Asistente para consultar tus datos y generar fórmulas";
 export const ASSISTANT_FEATURE_OWNER = "Asistente para consultar tus datos, generar fórmulas y crear métricas y reportes que tú confirmas";

@@ -235,7 +235,7 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
     expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
     expect(ways).toHaveTextContent("Invita a una startup por correo.");
     expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
-    for (const l of ["Overview", "Portfolio", "Tasks", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
+    for (const l of ["Overview", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
   });
 
   it("sin invitaciones activas no ofrece invitar por correo", async () => {

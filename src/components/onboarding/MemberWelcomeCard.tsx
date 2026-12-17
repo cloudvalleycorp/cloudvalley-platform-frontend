@@ -16,7 +16,7 @@ type Item = { to: string; label: string };
 
 const STARTUP_SEES: Item[] = [
   { to: "/dashboard", label: "Dashboard" },
-  { to: "/roadmap", label: "Roadmap" },
+  { to: "/roadmap", label: "Tareas" },
   { to: "/metrics", label: "Métricas" },
   { to: "/reporting", label: "Reporting" },
   { to: "/data-room", label: "Data Room" },
@@ -25,7 +25,7 @@ const STARTUP_SEES: Item[] = [
 const FUND_SEES: Item[] = [
   { to: "/overview", label: "Overview" },
   { to: "/portfolio", label: "Portfolio" },
-  { to: "/tasks", label: "Tasks" },
+  { to: "/tasks", label: "Tareas" },
   { to: "/requisitos", label: "Requisitos" },
   { to: "/plan", label: "Tu plan" },
 ];

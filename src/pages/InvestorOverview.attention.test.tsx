@@ -250,11 +250,11 @@ describe("Necesitan atención: errores", () => {
     expect((st.tasks as { retry: ReturnType<typeof vi.fn> }).retry).toHaveBeenCalledTimes(1);
   });
 
-  it("total mayor que lo cargado con la última vencida avisa, ofrece Ver todas en Tasks y no afirma el vacío", () => {
+  it("total mayor que lo cargado con la última vencida avisa, ofrece Ver todas en Tareas y no afirma el vacío", () => {
     st.tasks = { ...st.tasks as object, tasks: [trow("t1", "c1", { is_overdue: true }), trow("t2", "c1", { is_overdue: true })], total: 250 };
     renderPage();
     expect(within(attentionCard()).getByText(/Revisamos las primeras 2 tareas y puede haber más vencidas\./)).toBeInTheDocument();
-    fireEvent.click(within(attentionCard()).getByRole("button", { name: "Ver todas en Tasks" }));
+    fireEvent.click(within(attentionCard()).getByRole("button", { name: "Ver todas en Tareas" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/tasks");
     expect(screen.queryByText(/Todas (tus|las) startups/)).not.toBeInTheDocument();
   });
@@ -385,17 +385,17 @@ describe("ADR-0083: ajustes de revisión", () => {
     expect(screen.getByText("Todas las startups de este filtro te enviaron un Update desde el 1 de noviembre y no tienen tareas vencidas.")).toBeInTheDocument();
   });
 
-  it("con más de 6 tareas abiertas ofrece Ver todas en Tasks", () => {
+  it("con más de 6 tareas abiertas ofrece Ver todas en Tareas", () => {
     st.tasks = { ...st.tasks as object, total: 7, tasks: Array.from({ length: 7 }, (_, i) => trow(`t${i}`, "c1")) };
     renderPage();
-    expect(within(tasksCard()).getByRole("link", { name: "Ver todas en Tasks" })).toHaveAttribute("href", "/tasks");
+    expect(within(tasksCard()).getByRole("link", { name: "Ver todas en Tareas" })).toHaveAttribute("href", "/tasks");
   });
 
   it("vacío de tareas con lista parcial no afirma que no hay", () => {
     st.tasks = { ...st.tasks as object, total: 120, tasks: [trow("d1", "c1", { status: "done" })] };
     renderPage();
     expect(within(tasksCard()).getByText("No hay tareas abiertas entre las primeras 1 que revisamos.")).toBeInTheDocument();
-    expect(within(tasksCard()).getByRole("link", { name: "Ver todas en Tasks" })).toBeInTheDocument();
+    expect(within(tasksCard()).getByRole("link", { name: "Ver todas en Tareas" })).toBeInTheDocument();
   });
 
   it("una tarea terminada no se cuenta ni se muestra", () => {

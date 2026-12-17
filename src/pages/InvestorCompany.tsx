@@ -117,7 +117,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "metrics", label: "Métricas" },
   { key: "updates", label: "Updates" },
   { key: "data-room", label: "Data Room" },
-  { key: "tasks", label: "Tasks" },
+  { key: "tasks", label: "Tareas" },
   { key: "activity", label: "Activity" },
 ];
 
@@ -836,7 +836,7 @@ function InvestorCompanyContent() {
                 <Card>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     {/* El fondo no ve "Readiness" (D85a, D96). */}
-                    <h2 className="text-md font-medium text-text-secondary">Tasks</h2>
+                    <h2 className="text-md font-medium text-text-secondary">Tareas</h2>
                     {/* Sin tareas pedidas el vacío de abajo ya ofrece "Pedir una tarea": no se repite aquí. */}
                     {fundTasks.length > 0 && (
                       <Button variant="primary" onClick={() => setAddingRequirement(true)} disabled={noAccess} icon={<Plus aria-hidden="true" />}>
@@ -862,7 +862,7 @@ function InvestorCompanyContent() {
                     <EmptyState
                       icon={Map}
                       title="Todavía no le has pedido tareas a esta startup."
-                      description="Aquí verás cada tarea que le pidas y si la cumple a tiempo. La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
+                      description="Aquí verás cada tarea que le pidas y si la cumple a tiempo. La startup la ve en sus Tareas, con el nombre de tu fondo, y le avisamos por correo."
                       action={{ label: "Pedir una tarea", onClick: () => setAddingRequirement(true) }}
                       bordered={false}
                       className="p-8"
@@ -943,7 +943,7 @@ function InvestorCompanyContent() {
           audience="fund"
           onOpenChange={setAddingRequirement}
           title={`Pedir una tarea a ${profile.name}`}
-          description="La startup la ve en su Roadmap con el nombre de tu fondo y le avisamos por correo."
+          description="La startup la ve en sus Tareas, con el nombre de tu fondo, y le avisamos por correo."
           onSaved={() => queryClient.invalidateQueries({ queryKey: ["shared-roadmap", company_id] })}
           companies={company_id ? [{ id: company_id, name: profile.name }] : []}
           hideTargetPicker

@@ -190,7 +190,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         onOpenChange={setAddingRequirement}
         audience="fund"
         title="Pedir una tarea"
-        description="Elige a qué startups se la pides. La ven en su Roadmap con el nombre de tu fondo y les avisamos por correo."
+        description="Elige a qué startups se la pides. La ven en sus Tareas, con el nombre de tu fondo, y les avisamos por correo."
         onSaved={() => queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] })}
         companies={companies}
       />

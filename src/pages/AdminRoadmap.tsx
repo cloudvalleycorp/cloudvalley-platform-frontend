@@ -243,8 +243,8 @@ export default function AdminRoadmap() {
     <AppLayout>
       <div className="page-container space-y-8">
         <PageHeader
-          title="Catálogo de Roadmap"
-          subtitle="Pilares y tareas que arman el roadmap de cada startup. Solo lo marcado como Global pesa en el readiness score."
+          title="Catálogo de tareas"
+          subtitle="Pilares y tareas que se asignan a cada startup. Solo lo marcado como Global pesa en el readiness score."
         />
 
         {loadingCatalog ? (
@@ -291,7 +291,7 @@ export default function AdminRoadmap() {
                     bordered={false}
                     icon={MapIcon}
                     title="No hay pilares todavía."
-                    description="Aquí verás los pilares que agrupan las tareas del roadmap. Crea el primero para poder agregar tareas."
+                    description="Aquí verás los pilares que agrupan las tareas de cada startup. Crea el primero para poder agregar tareas."
                     action={{ label: "Crear pilar", onClick: openNewPillar }}
                   />
                 }
@@ -370,8 +370,8 @@ export default function AdminRoadmap() {
                       title="No hay tareas todavía."
                       description={
                         pillars.length > 0
-                          ? "Aquí verás las tareas que arman el roadmap de cada startup. Crea la primera dentro de un pilar."
-                          : "Aquí verás las tareas que arman el roadmap de cada startup. Podrás crearlas cuando exista al menos un pilar."
+                          ? "Aquí verás las tareas que se asignan a cada startup. Crea la primera dentro de un pilar."
+                          : "Aquí verás las tareas que se asignan a cada startup. Podrás crearlas cuando exista al menos un pilar."
                       }
                       action={pillars.length > 0 ? { label: "Crear tarea", onClick: () => openNewTask(pillars[0].id) } : undefined}
                     />
@@ -388,7 +388,7 @@ export default function AdminRoadmap() {
         open={!!pillarDialog}
         onOpenChange={(o) => !o && setPillarDialog(null)}
         title={pillarDialog?.editing ? "Editar pilar" : "Nuevo pilar"}
-        description="Define un pilar del catálogo global de Roadmap y a qué startups aplica."
+        description="Define un pilar del catálogo global de tareas y a qué startups aplica."
         onSubmit={savePillar}
         submitLabel="Guardar"
         busy={busy}
@@ -450,7 +450,7 @@ export default function AdminRoadmap() {
         open={!!taskDialog}
         onOpenChange={(o) => !o && setTaskDialog(null)}
         title={taskDialog?.editing ? "Editar tarea" : "Nueva tarea"}
-        description="Define una tarea del catálogo global de Roadmap, dentro de un pilar."
+        description="Define una tarea del catálogo global, dentro de un pilar."
         onSubmit={saveTask}
         submitLabel="Guardar"
         busy={busy}
