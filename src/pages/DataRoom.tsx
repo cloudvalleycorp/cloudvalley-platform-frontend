@@ -294,22 +294,24 @@ export default function DataRoom() {
             </div>
             )}
 
-            {current === null && (
-              <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
-            )}
-
             {roomIsEmpty ? (
-              <EmptyState
-                icon={FolderPlus}
-                title="Todavía no has creado ninguna carpeta."
-                description={
-                  readOnly.readOnly
-                    ? "Aquí vas a ver tus carpetas y documentos, ordenados para compartirlos con tu fondo. Tu startup está en solo lectura: por ahora no puedes crear carpetas."
-                    : "Aquí vas a ver tus carpetas y documentos, ordenados para compartirlos con tu fondo cuando lo necesite. Empieza por los de la guía de arriba o crea una carpeta propia."
-                }
-                action={readOnly.readOnly ? undefined : { label: "Crear carpeta", onClick: () => setCreatingFolder(true) }}
-              />
+              // Data Room vacío: la guía es el punto de partida (ADR-0092). Crear una carpeta propia queda como alternativa en una línea,
+              // para no ofrecer dos arranques del mismo peso.
+              <>
+                <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
+                <p className={styles.guideAlternative}>
+                  {readOnly.readOnly
+                    ? "Tu startup está en solo lectura: por ahora no puedes crear carpetas ni subir documentos."
+                    : "También puedes ordenar tus documentos en carpetas propias."}
+                  {!readOnly.readOnly && (
+                    <Button variant="secondary" size="sm" icon={<FolderPlus aria-hidden="true" />} onClick={() => setCreatingFolder(true)}>
+                      Crear carpeta
+                    </Button>
+                  )}
+                </p>
+              </>
             ) : (
+              <>
               // Sin overflow-hidden (regla CLAUDE.md): las acciones de cada fila bajan de línea en pantallas angostas.
               <Card className={styles.listCard}>
                 {childFolders.length === 0 && visibleDocs.length === 0 && current !== null ? (
@@ -378,6 +380,11 @@ export default function DataRoom() {
                   </>
                 )}
               </Card>
+              {/* Con contenido propio, la guía va debajo: no empuja las carpetas del usuario fuera de la pantalla (ADR-0092). */}
+              {current === null && (
+                <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
+              )}
+              </>
             )}
           </>
         )}

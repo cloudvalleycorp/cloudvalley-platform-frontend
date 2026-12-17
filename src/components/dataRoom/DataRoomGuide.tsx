@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { CheckCircle2, Upload } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ds";
+import { Badge, Button, Card, CardRow, CardRows } from "@/components/ds";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import {
   CATALOG_CATEGORIES,
@@ -28,34 +28,26 @@ export function DataRoomGuide({ documents, canUpload, onUpload }: Props) {
     items: CATALOG_DOCUMENTS.filter((d) => d.category === c.key && !covered.has(d.key)),
   })).filter((g) => g.items.length > 0);
 
+  // Card con su título (h2) y filas del catálogo (CardRows/CardRow): el padding y los separadores los da el design system.
   return (
-    <section aria-labelledby="guia-data-room" className="mb-6">
-      <Card className={styles.listCard}>
-        <div className={styles.row}>
-          <span className={styles.text}>
-            <h2 id="guia-data-room" className={styles.name}>
-              Documentos que te va a pedir un fondo
-            </h2>
-            <span className={styles.meta} aria-live="polite">
-              {criticalDone} de {CRITICAL_TOTAL} críticos subidos
-            </span>
-          </span>
-        </div>
-        {pendingByCategory.length === 0 ? (
-          <div className={styles.row}>
-            <p className={styles.help}>
-              <CheckCircle2 className={styles.icon} aria-hidden="true" /> Ya subiste todos los documentos de la guía.
-            </p>
-          </div>
-        ) : (
-          pendingByCategory.map(({ category, items }) => (
-            <div key={category.key} className={styles.group}>
-              <h3 className={styles.groupName}>{category.name}</h3>
+    <Card title="Documentos que te va a pedir un fondo" className={styles.guide}>
+      <p className={styles.guideSummary} aria-live="polite">
+        {criticalDone} de {CRITICAL_TOTAL} críticos subidos
+      </p>
+      {pendingByCategory.length === 0 ? (
+        <p className={styles.guideSummary}>
+          <CheckCircle2 className={styles.icon} aria-hidden="true" /> Ya subiste todos los documentos de la guía.
+        </p>
+      ) : (
+        pendingByCategory.map(({ category, items }) => (
+          <div key={category.key}>
+            <h3 className={styles.guideCategory}>{category.name}</h3>
+            <CardRows>
               {items.map((item) => (
-                <div key={item.key} className={styles.row}>
+                <CardRow key={item.key}>
                   <span className={styles.text}>
                     <span className={styles.name}>
-                      {item.name}
+                      <span lang="en">{item.name}</span>
                       <Badge variant={item.criticality === "critical" ? "warning" : "neutral"}>{CRITICALITY_LABELS[item.criticality]}</Badge>
                     </span>
                     <span className={styles.meta}>{item.contains}</span>
@@ -66,12 +58,12 @@ export function DataRoomGuide({ documents, canUpload, onUpload }: Props) {
                       Subir
                     </Button>
                   )}
-                </div>
+                </CardRow>
               ))}
-            </div>
-          ))
-        )}
-      </Card>
-    </section>
+            </CardRows>
+          </div>
+        ))
+      )}
+    </Card>
   );
 }

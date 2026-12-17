@@ -437,3 +437,36 @@
   border-bottom-left-radius: var(--card-radius);
   border-bottom-right-radius: var(--card-radius);
 }
+
+/* Guía de documentos (ADR-0092): Card del catálogo con categorías como subtítulos. */
+.guide {
+  margin-top: var(--space-6);
+}
+
+.guideSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.guideCategory {
+  margin: var(--space-3) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: var(--tracking-ui);
+}
+
+/* Data Room vacío: la alternativa a la guía, en una línea. */
+.guideAlternative {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-4) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}

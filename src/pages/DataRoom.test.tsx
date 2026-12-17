@@ -76,7 +76,7 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     state.docs.errorStatus = 500;
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar el Data Room");
-    expect(screen.queryByText(/Todavía no has creado ninguna carpeta/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Documentos que te va a pedir un fondo")).not.toBeInTheDocument();
     expect(screen.queryByText(/documentos cargados/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(state.docs.retry).toHaveBeenCalledTimes(1);
@@ -98,9 +98,11 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/data-room")}`));
   });
 
-  it("sin error y sin carpetas sigue mostrando el estado vacío", () => {
+  it("sin error y sin carpetas el punto de partida es la guía, con crear carpeta como alternativa", () => {
     renderPage();
-    expect(screen.getByText(/Todavía no has creado ninguna carpeta/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" })).toBeInTheDocument();
+    expect(screen.getByText("También puedes ordenar tus documentos en carpetas propias.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear carpeta" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -254,6 +256,16 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     owner.value = false;
     await uploadPitchDeck();
     expect(fns.createAndUpload.mock.calls[0][4]).toBe(false);
+  });
+
+  // B2 de la revisión de diseño: con contenido propio, la guía va debajo de las carpetas y no las empuja fuera de la pantalla.
+  it("con contenido propio la guía queda después de la lista", () => {
+    state.docs.documents = [{ id: "d9", name: "Contrato propio", folder_id: null, status: "uploaded", is_public: false }];
+    renderPage();
+    const folder = screen.getByText("Sin categorizar");
+    const guide = screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" });
+    expect(folder.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("También puedes ordenar tus documentos en carpetas propias.")).not.toBeInTheDocument();
   });
 
   // El aviso de visibilidad se calcula sobre la carpeta de la categoría, no sobre la que está abierta (FND-24 con ADR-0092).

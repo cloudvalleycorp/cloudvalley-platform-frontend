@@ -17,6 +17,14 @@ describe("DataRoomGuide", () => {
     expect(screen.getAllByRole("button", { name: /^Subir / })).toHaveLength(25);
   });
 
+  // B1 de la revisión de diseño: las filas son CardRow del catálogo (con su padding y separador), bajo el título de la Card.
+  it("usa el título y las filas de Card del design system", () => {
+    render(<DataRoomGuide documents={[]} canUpload onUpload={vi.fn()} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Documentos que te va a pedir un fondo" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
+    expect(screen.getAllByRole("listitem")).toHaveLength(26);
+  });
+
   it("al apretar Subir entrega el ítem del catálogo", () => {
     const onUpload = vi.fn();
     render(<DataRoomGuide documents={[]} canUpload onUpload={onUpload} />);
