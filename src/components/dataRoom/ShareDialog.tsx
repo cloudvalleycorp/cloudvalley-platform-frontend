@@ -19,6 +19,8 @@ type Props = {
   /** Solo documentos: is_public no existe a nivel carpeta (ver backend). */
   isPublic?: boolean;
   onTogglePublic?: (next: boolean) => void;
+  /** Solo documentos: ya se ve por una carpeta compartida (shared_via_folder). Quitar el acceso aquí no lo oculta. */
+  sharedViaFolder?: boolean;
 };
 
 function toIsoEndOfDay(dateStr: string): string | null {
@@ -32,7 +34,7 @@ function toDateInputValue(iso: string | null): string {
 }
 
 /** Compartir un documento o carpeta con un fondo puntual, con vencimiento opcional — además del atajo "compartido con todos los conectados" (solo documentos, is_public). */
-export function ShareDialog({ open, onOpenChange, companyId, resourceType, resourceId, resourceName, isPublic, onTogglePublic }: Props) {
+export function ShareDialog({ open, onOpenChange, companyId, resourceType, resourceId, resourceName, isPublic, onTogglePublic, sharedViaFolder }: Props) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [connectionsFailed, setConnectionsFailed] = useState(false);
@@ -81,6 +83,10 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
         </Button>
       }
     >
+      {resourceType === "document" && sharedViaFolder && !isPublic && (
+        <p className={styles.help}>Los fondos con acceso a su carpeta ya ven este documento. Para que dejen de verlo, deja de compartir la carpeta: se ocultan también los demás documentos que contiene.</p>
+      )}
+
       {resourceType === "document" && onTogglePublic && (
         <Switch
           className={styles.sharePublic}

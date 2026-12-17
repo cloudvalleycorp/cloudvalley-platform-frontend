@@ -17,7 +17,7 @@ import { ShareDialog } from "@/components/dataRoom/ShareDialog";
 import { DocumentAnalyticsSheet } from "@/components/dataRoom/DocumentAnalyticsSheet";
 import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
 import { fileStateMessage } from "@/lib/uploadValidation";
-import type { DataRoomDocument, DataRoomTask } from "@/lib/dataRoom";
+import { documentSharingLabel, type DataRoomDocument, type DataRoomTask } from "@/lib/dataRoom";
 
 type Props = {
   doc: DataRoomDocument;
@@ -89,13 +89,10 @@ export function DocumentRow({
   const onlyDelete = doc.status === "missing" && !doc.file_url;
 
   // El estado de compartido va en la línea de detalle del nombre para que ícono y nombre empiecen en el mismo lugar en todas las filas.
-  const sharingBadge = isOwner ? (
-    !doc.is_public && !!doc.shared_connection_count ? <Badge>Compartido ({doc.shared_connection_count})</Badge> : null
-  ) : (
-    <Badge title="Solo un owner puede cambiar esto">
-      {doc.is_public ? "Visible" : doc.shared_connection_count ? `Compartido (${doc.shared_connection_count})` : "Privado"}
-    </Badge>
-  );
+  // Una sola regla para dueño y miembro: Visible, Compartido (n), Compartido por carpeta y Privado (solo si el servidor lo afirma).
+  // Sin rótulo solo cuando no se sabe o el documento está por subir: así "sin chip" nunca se lee como privado.
+  const sharingLabel = documentSharingLabel(doc);
+  const sharingBadge = sharingLabel ? <Badge title={isOwner ? undefined : "Solo un owner puede cambiar esto"}>{sharingLabel}</Badge> : null;
 
   return (
     <div id={`doc-${doc.id}`} className={cn(styles.row, styles.docRow, highlighted && styles.docHighlighted)}>
@@ -190,6 +187,7 @@ export function DocumentRow({
                     resourceName={doc.name}
                     isPublic={doc.is_public}
                     onTogglePublic={onTogglePrivacy}
+                    sharedViaFolder={doc.shared_via_folder === true}
                   />
                 )}
               </>
