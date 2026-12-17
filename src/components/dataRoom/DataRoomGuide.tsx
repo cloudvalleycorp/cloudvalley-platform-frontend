@@ -34,6 +34,10 @@ export function DataRoomGuide({ documents, canUpload, onUpload }: Props) {
       <p className={styles.guideSummary} aria-live="polite">
         {criticalDone} de {CRITICAL_TOTAL} críticos subidos
       </p>
+      {pendingByCategory.length > 0 && (
+        // Lo subido antes de la guía no tiene clave de catálogo: la guía no lo reconoce y no debe empujar a duplicarlo.
+        <p className={styles.guideSummary}>Si ya subiste alguno con otro nombre, no hace falta volver a subirlo.</p>
+      )}
       {pendingByCategory.length === 0 ? (
         <p className={styles.guideSummary}>
           <CheckCircle2 className={styles.icon} aria-hidden="true" /> Ya subiste todos los documentos de la guía.

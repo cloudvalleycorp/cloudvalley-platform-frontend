@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DataRoomGuide } from "@/components/dataRoom/DataRoomGuide";
+import { CATALOG_DOCUMENTS } from "@/lib/dataRoomCatalog";
 
 describe("DataRoomGuide", () => {
   it("cuenta los críticos subidos y saca de la lista lo ya subido", () => {
@@ -23,6 +24,16 @@ describe("DataRoomGuide", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Documentos que te va a pedir un fondo" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(6);
     expect(screen.getAllByRole("listitem")).toHaveLength(26);
+  });
+
+  // M4 de la revisión de diseño: lo subido antes de la guía no tiene catalog_key y la guía lo seguiría pidiendo.
+  it("avisa que no hace falta volver a subir lo que ya está con otro nombre, salvo con todo cubierto", () => {
+    const { unmount } = render(<DataRoomGuide documents={[]} canUpload onUpload={vi.fn()} />);
+    expect(screen.getByText("Si ya subiste alguno con otro nombre, no hace falta volver a subirlo.")).toBeInTheDocument();
+    unmount();
+    const all = CATALOG_DOCUMENTS.map((d) => ({ catalog_key: d.key, status: "uploaded" }));
+    render(<DataRoomGuide documents={all} canUpload onUpload={vi.fn()} />);
+    expect(screen.queryByText(/con otro nombre/)).not.toBeInTheDocument();
   });
 
   it("al apretar Subir entrega el ítem del catálogo", () => {
