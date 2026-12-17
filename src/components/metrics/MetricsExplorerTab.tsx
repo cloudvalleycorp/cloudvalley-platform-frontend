@@ -401,10 +401,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
           {pageMode === "data" && (
             <Tabs value={view} onValueChange={(v) => setView(v as "annual" | "monthly")}>
               <TabsList className="h-auto gap-1 bg-transparent p-0">
-                <TabsTrigger value="annual" title="Vista anual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                <TabsTrigger value="annual" title="Vista anual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
                   <Table2 className={iconStyles.icon} aria-hidden="true" /> Anual
                 </TabsTrigger>
-                <TabsTrigger value="monthly" title="Vista mensual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                <TabsTrigger value="monthly" title="Vista mensual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
                   <LayoutGrid className={iconStyles.icon} aria-hidden="true" /> Mensual
                 </TabsTrigger>
               </TabsList>
@@ -436,7 +436,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
             <Tabs value={activeCat} onValueChange={setActiveCat}>
               <TabsList className="h-auto gap-1 bg-transparent p-0">
                 {financialCategoryTabs.map((c) => (
-                  <TabsTrigger key={c.id} value={c.id} className="shrink-0 min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text data-[state=active]:shadow-none focus-visible:shadow-focus">
+                  <TabsTrigger key={c.id} value={c.id} className="shrink-0 min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
                     {c.label}
                   </TabsTrigger>
                 ))}

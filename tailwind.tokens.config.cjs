@@ -64,7 +64,8 @@ module.exports = {
     backgroundImage: { none: "none" },
     // Colores por defecto de bordes, anillos y su separación: sin esto Tailwind cae en currentColor, azul y blanco.
     borderColor: ({ theme }) => ({ ...theme("colors"), DEFAULT: token("border") }),
-    ringColor: ({ theme }) => ({ ...theme("colors"), DEFAULT: token("accent") }),
+    // Anillo por defecto de tinta, igual que --focus-ring (INV-30): el rojo de marca queda solo para errores.
+    ringColor: ({ theme }) => ({ ...theme("colors"), DEFAULT: token("text") }),
     ringOffsetColor: ({ theme }) => ({ ...theme("colors"), DEFAULT: token("bg") }),
     maxWidth: {
       0: "0", none: "none", full: "100%", min: "min-content", max: "max-content", fit: "fit-content",

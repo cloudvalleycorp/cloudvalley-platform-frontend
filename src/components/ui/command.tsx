@@ -41,16 +41,20 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
-  <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
-    <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-    <CommandPrimitive.Input
-      ref={ref}
-      className={cn(
-        "flex h-control-touch w-full rounded-btn bg-transparent py-3 text-base outline-none placeholder:text-text-secondary disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
+  <div className="border-b p-3 pr-12">
+    {/* El anillo de foco va en el contenedor completo (lupa y campo). El margen exterior deja
+        espacio para que no lo recorte el overflow-hidden y para que la X del diálogo quede fuera. */}
+    <div className="flex items-center rounded-btn px-3 focus-within:shadow-focus" cmdk-input-wrapper="">
+      <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+      <CommandPrimitive.Input
+        ref={ref}
+        className={cn(
+          "flex h-control-touch w-full rounded-btn bg-transparent py-3 text-base outline-none placeholder:text-text-secondary disabled:cursor-not-allowed disabled:opacity-50",
+          className,
+        )}
+        {...props}
+      />
+    </div>
   </div>
 ));
 

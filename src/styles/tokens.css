@@ -40,7 +40,11 @@
   --danger:#B91C1C; --danger-hover:#991B1B; --danger-subtle:#FEF2F2; --danger-border:#FECACA;
   --on-danger:#FFFFFF;
   --success:#15803D; --success-subtle:#F0FDF4; --warning:#B45309; --warning-subtle:#FFFBEB;
-  --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--accent); /* anillo doble opaco: 5,5:1 en claro, 5,6 a 6,3:1 en oscuro (2026-11-29) */
+  /* Anillo de foco doble y opaco, de tinta (INV-30, 2026-12-17): el rojo de marca queda solo para errores. El hueco de
+     2 px de --bg lo separa del control (también del botón primario, que es de tinta). Contraste WCAG del anillo con el
+     fondo adyacente: 17,5:1 sobre --bg y --surface-card y 16,0:1 sobre --surface-sidebar en claro; 18,9:1 sobre --bg y
+     16,7:1 sobre --surface-card y --surface-sidebar en oscuro. */
+  --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--text);
   --btn-h-sm:32px; --btn-h-md:36px; --btn-h-lg:40px;
   --control-h-touch:44px; /* alto visual solo para barras y controles móviles */
   --hit-target:44px; /* área táctil mínima en dispositivos táctiles */
@@ -156,7 +160,7 @@
   /* Agregados el 2026-11-29: sin ellos heredaban el fondo claro y el texto quedaba cerca de 1,6:1. */
   --success-subtle:#052E16; --warning-subtle:#2B1D06;
   --border-control:#78716C;
-  --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--text); /* tinta clara: ver el bloque :root (INV-30) */
 
   /* Alias de gráficos y monograma: se repiten para resolverse con los valores oscuros (ver :root). */
   --chart-grid:var(--border); --chart-axis:var(--border-strong); --chart-axis-text:var(--text-secondary);

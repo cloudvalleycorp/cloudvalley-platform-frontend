@@ -34,6 +34,16 @@
   }
 }
 
+/* INV-30: el anillo de foco (--focus-ring) es un box-shadow y el modo de alto contraste de Windows lo borra. Ahí se
+   dibuja un contorno con el color del sistema, con la misma geometría del anillo (2 px de hueco y 2 px de trazo). Es el
+   único lugar donde se hace: los módulos CSS ponen outline: none y por eso el !important. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: calc(2 * var(--border-width)) solid CanvasText !important;
+    outline-offset: calc(2 * var(--border-width)) !important;
+  }
+}
+
 /* INV-50: con scrollbar-gutter el lugar de la barra ya está reservado. Los diálogos (react-remove-scroll) miden ese
    lugar como "barra" y lo suman otra vez como margen del body al abrirse: sin esto el fondo se corre al abrir un diálogo. */
 html body[data-scroll-locked] {
