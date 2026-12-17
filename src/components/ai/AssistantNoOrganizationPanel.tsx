@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NoOrganizationActions } from "@/components/NoOrganizationActions";
 import { cn } from "@/lib/utils";
 import { entityWords } from "@/lib/membership";
+import iconStyles from "@/styles/icon.module.css";
+import { ASSISTANT_PANEL_ID, useAssistantDocked } from "@/hooks/useAssistantDocked";
 
 /**
  * Asistente de quien todavía no forma parte de una startup o un fondo (D106). No monta
@@ -19,8 +22,22 @@ export function AssistantNoOrganizationPanel({
   role: "user" | "investor";
 }) {
   const w = entityWords(role === "investor");
+  useAssistantDocked(open);
+
+  // Escape cierra el panel desde cualquier foco mientras está abierto (igual que PlatformAgentPanel).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Un diálogo o menú de Radix abierto encima ya atendió este Escape (frena el evento con preventDefault): cierra
+      // primero lo que está encima y el panel sigue abierto.
+      if (e.key === "Escape" && !e.defaultPrevented) onOpenChange(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onOpenChange]);
   return (
     <aside
+      id={ASSISTANT_PANEL_ID}
       aria-label="Asistente"
       aria-hidden={!open}
       {...(open ? {} : { inert: "" })}
@@ -31,11 +48,11 @@ export function AssistantNoOrganizationPanel({
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Sparkles size={16} className="text-text" aria-hidden="true" />
+          <Sparkles className={cn(iconStyles.icon, "text-text")} aria-hidden="true" />
           Asistente
         </h2>
         <Button variant="ghost" size="sm" aria-label="Cerrar Asistente" onClick={() => onOpenChange(false)}>
-          <X size={14} aria-hidden="true" />
+          <X className={iconStyles.icon} aria-hidden="true" />
         </Button>
       </div>
       <div className="space-y-4 px-6 py-5">

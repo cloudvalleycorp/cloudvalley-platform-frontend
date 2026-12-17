@@ -40,29 +40,26 @@ html body[data-scroll-locked] {
   margin-right: 0 !important;
 }
 
-/* Asistente acoplado (PlatformAgentPanel.tsx) — al abrirse le corre el
-   margen derecho al shell de la app en vez de taparla con un scrim, mismo
-   patrón que el mockup aprobado (body.agent-expanded). Vive en <body> en
-   vez de en un prop porque el panel se monta en más de un punto del árbol
-   (el del header en AppLayout.tsx, y el propio de ReportEditor.tsx) y
-   ambos deben poder correr el mismo shell sin acoplarse entre sí. */
-.app-shell {
+/* Asistente acoplado (PlatformAgentPanel.tsx): empieza debajo de la barra superior y, al abrirse, le corre el margen
+   derecho al contenido que va debajo de esa barra (.app-shell-body: aviso de plan y página) en vez de taparlo con un
+   scrim. La barra superior queda quieta y a todo el ancho: sus botones no cambian de lugar (INV-36). Un solo estado:
+   la clase agent-panel-open en <body>, que la ponen los dos paneles (el de AppLayout y el propio de ReportEditor) y
+   que lee también BulkSelectionBar.module.css. 761px es el corte de todo: por debajo el panel ocupa el ancho y no
+   hay margen. */
+.app-shell-body {
   transition: margin-right 0.2s ease;
-  /* El shell es un ítem flex con w-full: sin esto su mínimo es el min-content de la página (una tabla ancha) y no se achica
-     cuando el Asistente le corre el margen, así que el contenido quedaba debajo del panel. */
+  /* Ítem flex: sin esto su mínimo es el min-content de la página (una tabla ancha) y no se achica cuando el Asistente
+     le corre el margen, así que el contenido quedaba debajo del panel. */
   min-width: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-shell {
+  .app-shell-body {
     transition: none;
   }
 }
-body.agent-panel-open .app-shell {
-  margin-right: min(var(--assistant-w), var(--assistant-max-w));
-}
-@media (max-width: 760px) {
-  body.agent-panel-open .app-shell {
-    margin-right: 0;
+@media (min-width: 761px) {
+  body.agent-panel-open .app-shell-body {
+    margin-right: min(var(--assistant-w), var(--assistant-max-w));
   }
 }
 

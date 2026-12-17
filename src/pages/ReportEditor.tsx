@@ -930,7 +930,7 @@ export default function ReportEditor() {
   if (!company_id) return <Navigate to="/reporting" replace />;
 
   return (
-    <AppLayout onAssistantOpen={() => setAssistantOpen(true)}>
+    <AppLayout onAssistantOpen={() => setAssistantOpen(true)} assistantOpen={assistantOpen} onAssistantClose={() => setAssistantOpen(false)}>
       <div className="page-container space-y-6">
         <nav className="text-xs text-text-secondary" aria-label="Migas de pan">
           <ActionLink asChild>

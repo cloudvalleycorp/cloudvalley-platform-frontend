@@ -11,6 +11,7 @@ import { AiCreditsIndicator } from "@/components/plan/AiCreditsIndicator";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { InfoRow } from "@/components/InfoRow";
 import { QuerySummary } from "@/components/metrics/query-builder/QuerySummary";
+import { ASSISTANT_PANEL_ID, useAssistantDocked } from "@/hooks/useAssistantDocked";
 import { usePlatformAgent, type AskOptions } from "@/hooks/usePlatformAgent";
 import { slugify } from "@/hooks/useMetricPropertyForm";
 import { handleMembershipError } from "@/lib/membership";
@@ -422,16 +423,11 @@ export function PlatformAgentPanel({
 
   // Panel acoplado, no modal (ver comentario junto al JSX de más abajo): en
   // vez de un scrim que bloquea el resto de la página, achica el contenido
-  // corriéndole el margen derecho — mismo patrón que el mockup aprobado
+  // (el que va debajo de la barra superior, que queda quieta) corriéndole el margen derecho — mismo patrón que el mockup aprobado
   // (body.agent-expanded), vía una clase en <body> para que esto funcione
   // sin importar en qué punto del árbol esté montado este panel (acá en
   // AppLayout, o el propio de ReportEditor.tsx).
-  useEffect(() => {
-    document.body.classList.toggle("agent-panel-open", open);
-    return () => {
-      document.body.classList.remove("agent-panel-open");
-    };
-  }, [open]);
+  useAssistantDocked(open);
 
   // Ya no hay Radix Dialog que mueva el foco solo al abrir/cerrar (panel no
   // modal) — se hace a mano: entra al botón de cerrar al abrir.
@@ -771,7 +767,9 @@ export function PlatformAgentPanel({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleOpenChange(false);
+      // Un diálogo o menú de Radix abierto encima ya atendió este Escape (frena el evento con preventDefault): cierra
+      // primero lo que está encima y el panel sigue abierto.
+      if (e.key === "Escape" && !e.defaultPrevented) handleOpenChange(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -805,6 +803,7 @@ export function PlatformAgentPanel({
         primera vez que se abre, igual que el mockup aprobado. */}
     <aside
       ref={panelRef}
+      id={ASSISTANT_PANEL_ID}
       aria-label="Asistente"
       aria-hidden={!open}
       {...(open ? {} : { inert: "" })}

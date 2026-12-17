@@ -62,6 +62,11 @@ describe("AppLayout, cabecera a 375 px", () => {
     expect(screen.getByText("CloudValley")).toHaveClass("brand-title", "hidden", "sm:inline-block");
   });
 
+  it("el logo móvil tiene área táctil de 44 px (hit-target)", () => {
+    renderIt();
+    expect(screen.getByRole("link", { name: "CloudValley" })).toHaveClass("hit-target");
+  });
+
   it("la lupa y el Asistente son botones del catálogo con área táctil de 44 px", () => {
     renderIt();
     for (const name of [/^Buscar/, "Asistente"]) {

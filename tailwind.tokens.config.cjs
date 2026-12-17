@@ -97,6 +97,7 @@ module.exports = {
       },
       height: {
         ...controlSizes,
+        header: token("app-header-h"),
         "select-trigger": "var(--radix-select-trigger-height)",
         "nav-viewport": "var(--radix-navigation-menu-viewport-height)",
       },

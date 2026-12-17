@@ -296,3 +296,46 @@ describe("Asistente: texto visible de la sección Tareas", () => {
     expect(document.body.textContent ?? "").not.toMatch(/roadmap|tasks/i);
   });
 });
+
+describe("Asistente: Escape cierra primero lo que está encima (INV-36)", () => {
+  const mountWithClose = () => {
+    const onOpenChange = vi.fn();
+    render(
+      <MemoryRouter>
+        <PlatformAgentPanel open onOpenChange={onOpenChange} companyId="c1" surface="founder_dashboard" uiContext={UI} />
+      </MemoryRouter>
+    );
+    return onOpenChange;
+  };
+
+  it("Escape cierra el panel", () => {
+    const onOpenChange = mountWithClose();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("si un diálogo o menú encima ya atendió el Escape (defaultPrevented), el panel sigue abierto", () => {
+    const onOpenChange = mountWithClose();
+    const stopFirst = (e: Event) => e.preventDefault();
+    document.addEventListener("keydown", stopFirst, true); // Radix escucha en captura y frena el evento
+    fireEvent.keyDown(document, { key: "Escape" });
+    document.removeEventListener("keydown", stopFirst, true);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("el panel abierto marca <body> con agent-panel-open y la quita al cerrarse", () => {
+    const { rerender, unmount } = render(
+      <MemoryRouter>
+        <PlatformAgentPanel open onOpenChange={() => {}} companyId="c1" surface="founder_dashboard" uiContext={UI} />
+      </MemoryRouter>
+    );
+    expect(document.body.classList.contains("agent-panel-open")).toBe(true);
+    rerender(
+      <MemoryRouter>
+        <PlatformAgentPanel open={false} onOpenChange={() => {}} companyId="c1" surface="founder_dashboard" uiContext={UI} />
+      </MemoryRouter>
+    );
+    expect(document.body.classList.contains("agent-panel-open")).toBe(false);
+    unmount();
+  });
+});

@@ -9,7 +9,7 @@ import { AppSidebar } from "./AppSidebar";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteProfileScreen } from "@/components/CompleteProfileScreen";
-import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, Building2, BadgeCheck, PanelLeft } from "lucide-react";
+import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, BadgeCheck, PanelLeft } from "lucide-react";
 import { Button, IconButton } from "@/components/ds";
 import shell from "./AppShell.module.css";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -29,6 +29,7 @@ import { toPeriodString } from "@/lib/metricPeriod";
 import { GlobalSearch, useGlobalSearchShortcut } from "@/components/investor/GlobalSearch";
 import { AssistantContextProvider } from "@/contexts/AssistantContext";
 import { useStartup } from "@/hooks/useStartup";
+import { ASSISTANT_PANEL_ID } from "@/hooks/useAssistantDocked";
 import { PlanAccessBanner } from "@/components/plan/PlanAccessBanner";
 import { ReadOnlyNotice } from "@/components/plan/ReadOnlyNotice";
 import { BrandName } from "@/components/brand/BrandName";
@@ -96,7 +97,32 @@ function MenuButton() {
   return <IconButton variant="ghost" size="sm" label="Abrir menú" icon={<PanelLeft aria-hidden="true" />} onClick={toggleSidebar} />;
 }
 
-export function AppLayout({ children, onAssistantOpen }: { children: ReactNode; onAssistantOpen?: () => void }) {
+// Nombre de la startup o del fondo en la barra: texto, no un control (INV-45). Sin logo, solo el nombre; con logo, el
+// logo a 24 px sin marco ni fondo; si la imagen falla al cargar, vuelve a solo el nombre.
+function OrgName({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  return (
+    <span className="hidden sm:flex items-center gap-2 min-w-0" title={name}>
+      {logoUrl && !logoFailed && (
+        <img src={logoUrl} alt="" className="h-6 w-6 shrink-0 object-contain hidden md:block" onError={() => setLogoFailed(true)} />
+      )}
+      <span className="text-base font-medium text-text truncate min-w-0">{name}</span>
+    </span>
+  );
+}
+
+export function AppLayout({
+  children,
+  onAssistantOpen,
+  assistantOpen: pageAssistantOpen,
+  onAssistantClose,
+}: {
+  children: ReactNode;
+  onAssistantOpen?: () => void;
+  /** Solo con `onAssistantOpen`: si el panel propio de la página está abierto y cómo se cierra, para que el botón de la barra alterne. */
+  assistantOpen?: boolean;
+  onAssistantClose?: () => void;
+}) {
   const {
     user,
     loading: authLoading,
@@ -266,26 +292,16 @@ export function AppLayout({ children, onAssistantOpen }: { children: ReactNode; 
       <div className="app-shell min-h-screen flex w-full bg-bg text-text">
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 overflow-hidden flex items-center justify-between gap-3 border-b border-border bg-bg px-4 py-2 sm:px-8">
+          <header className="sticky top-0 z-40 overflow-hidden flex items-center justify-between gap-3 border-b border-border bg-bg px-4 sm:px-8 h-header">
             <div className="flex min-h-btn-lg items-center gap-3 min-w-0">
               <div className="md:hidden">
                 <MenuButton />
               </div>
-              <Link to="/" aria-label="CloudValley" className="md:hidden inline-flex items-center gap-2 text-md font-medium text-text shrink-0">
+              <Link to="/" aria-label="CloudValley" className="hit-target ml-1 md:hidden inline-flex items-center gap-2 text-md font-medium text-text shrink-0">
                 <img src="/logo.svg" alt="" className="h-6 w-6 shrink-0" />
                 <BrandName title className="hidden sm:inline-block text-lg" />
               </Link>
-              {orgLabel && (
-                <span className="hidden sm:flex items-center gap-2 min-w-0">
-                  <Avatar className="h-6 w-6 rounded-btn shrink-0 hidden md:flex">
-                    <AvatarImage src={orgLogoUrl ?? undefined} alt="" />
-                    <AvatarFallback className="rounded-btn text-xs font-semibold">
-                      <Building2 size={12} strokeWidth={1.5} />
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-base font-medium text-text truncate min-w-0">{orgLabel}</span>
-                </span>
-              )}
+              {orgLabel && <OrgName key={orgLogoUrl ?? ""} name={orgLabel} logoUrl={orgLogoUrl} />}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {role === "user" && <ReadOnlyNotice />}
@@ -296,7 +312,22 @@ export function AppLayout({ children, onAssistantOpen }: { children: ReactNode; 
                 </Button>
               )}
               {showHeaderAssistant && (
-                <Button size="sm" onClick={() => (onAssistantOpen ? onAssistantOpen() : setAssistantOpen(true))} aria-label="Asistente" icon={<Sparkles aria-hidden="true" />}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    // Con la barra quieta el botón queda encima del panel: alterna abrir y cerrar.
+                    if (onAssistantOpen) {
+                      if (pageAssistantOpen && onAssistantClose) onAssistantClose();
+                      else onAssistantOpen();
+                    } else {
+                      setAssistantOpen((o) => !o);
+                    }
+                  }}
+                  aria-label="Asistente"
+                  aria-expanded={onAssistantOpen ? !!pageAssistantOpen : assistantOpen}
+                  aria-controls={ASSISTANT_PANEL_ID}
+                  icon={<Sparkles aria-hidden="true" />}
+                >
                   <span className="hidden sm:inline">Asistente</span>
                 </Button>
               )}
@@ -362,8 +393,11 @@ export function AppLayout({ children, onAssistantOpen }: { children: ReactNode; 
               </DropdownMenu>
             </div>
           </header>
-          <PlanAccessBanner />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area={location.pathname.startsWith("/admin") ? "admin" : "startup"} /> : children}</main>
+          {/* Lo que va debajo de la barra: con el Asistente abierto se angosta (INV-36); la barra queda quieta y a todo el ancho. */}
+          <div className="app-shell-body flex-1 flex flex-col min-w-0">
+            <PlanAccessBanner />
+            <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">{blockedForOrgViewer ? <WrongRoleContent area={location.pathname.startsWith("/admin") ? "admin" : "startup"} /> : children}</main>
+          </div>
         </div>
       </div>
 

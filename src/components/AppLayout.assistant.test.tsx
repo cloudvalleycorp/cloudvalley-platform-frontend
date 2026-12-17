@@ -92,3 +92,61 @@ describe("AppLayout: el Asistente sale de un solo lugar de la barra superior (FN
     expect(screen.getAllByRole("button", { name: "Asistente" })).toHaveLength(1);
   });
 });
+
+describe("AppLayout: el botón Asistente alterna abrir y cerrar (INV-36)", () => {
+  it("panel genérico: un segundo toque lo cierra, con aria-expanded y aria-controls", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    renderAt("/dashboard");
+    const btn = () => headerAssistant()[0];
+    expect(btn()).toHaveAttribute("aria-expanded", "false");
+    expect(btn()).toHaveAttribute("aria-controls", "asistente-panel");
+    fireEvent.click(btn());
+    expect(btn()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog", { name: "panel genérico" })).toBeInTheDocument();
+    fireEvent.click(btn());
+    expect(btn()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("dialog", { name: "panel genérico" })).toBeNull();
+  });
+
+  it("página con panel propio: abierto, el botón llama a onAssistantClose y no a onAssistantOpen", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    const open = vi.fn();
+    const close = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/reporting/r1"]}>
+          <AppLayout onAssistantOpen={open} assistantOpen onAssistantClose={close}>
+            <p>contenido</p>
+          </AppLayout>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(headerAssistant()[0]).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(headerAssistant()[0]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("AppLayout: la barra superior queda fuera del contenido que se angosta (INV-36)", () => {
+  it("el aviso de plan y la página van dentro de .app-shell-body; la barra no", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    renderAt("/dashboard");
+    const body = document.querySelector(".app-shell-body");
+    expect(body).not.toBeNull();
+    expect(body).toContainElement(screen.getByRole("main"));
+    expect(body).not.toContainElement(screen.getByRole("banner"));
+    expect(document.querySelector(".app-shell")).not.toBeNull();
+  });
+
+  it("la barra mide --app-header-h con el borde adentro (h-header), para que el panel empiece justo debajo", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    renderAt("/dashboard");
+    expect(screen.getByRole("banner").className).toMatch(/\bh-header\b/);
+    expect(screen.getByRole("banner").className).not.toMatch(/\bpy-2\b/);
+  });
+});
