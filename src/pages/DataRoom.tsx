@@ -495,6 +495,7 @@ export default function DataRoom() {
         folderShareNames={guideShareNames}
         notice={<StorageNotice />}
         fixedName={guideItem?.name ?? null}
+        defaultPublic={false}
         onSubmit={async ({ name, file, isPublic }) => {
           const category = CATALOG_CATEGORIES.find((c) => c.key === guideItem?.category);
           if (!guideItem || !category || !company_id) return;

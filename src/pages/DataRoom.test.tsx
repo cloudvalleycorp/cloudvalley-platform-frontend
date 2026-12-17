@@ -234,15 +234,15 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
     const file = new File(["%PDF"], "deck.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [file] } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar documento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Subir documento" }));
     await waitFor(() => expect(fns.createAndUpload).toHaveBeenCalled());
     return file;
   };
 
-  it("sin la carpeta de la categoría la crea en la raíz y sube el documento con su clave", async () => {
+  it("sin la carpeta de la categoría la crea en la raíz y sube el documento con su clave, privado por defecto (M2)", async () => {
     const file = await uploadPitchDeck();
     expect(fns.createFolder).toHaveBeenCalledWith("Pitch", null);
-    expect(fns.createAndUpload).toHaveBeenCalledWith("nueva-pitch", "Pitch deck", file, null, true, "pitch_deck");
+    expect(fns.createAndUpload).toHaveBeenCalledWith("nueva-pitch", "Pitch deck", file, null, false, "pitch_deck");
   });
 
   it("con la carpeta migrada de la categoría la usa y no crea otra", async () => {
@@ -272,7 +272,7 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
   it("sin la carpeta de la categoría avisa que nadie lo verá hasta compartirlo", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
-    fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
+    expect(screen.getByLabelText("Privacidad")).toHaveValue("private");
     expect(screen.getByText("Ningún fondo lo verá hasta que lo compartas.")).toBeInTheDocument();
     expect(screen.queryByText(/No pudimos comprobar/)).not.toBeInTheDocument();
   });
@@ -284,7 +284,6 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     try {
       renderPage();
       fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
-      fireEvent.change(screen.getByLabelText("Privacidad"), { target: { value: "private" } });
       expect(screen.getByText("Esta carpeta está compartida con Fondo Uno: lo verá apenas lo subas.")).toBeInTheDocument();
     } finally {
       state.path = [];
