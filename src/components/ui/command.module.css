@@ -1,0 +1,4 @@
+/* Alto del panel de búsqueda: no pasa de la ventana menos la barra superior (--app-header-h), el margen de arriba (--space-4) y el de abajo (--space-4). Con la ventana baja la lista hace scroll adentro. */
+.dialog {
+  max-height: calc(100dvh - var(--app-header-h) - var(--space-8));
+}
