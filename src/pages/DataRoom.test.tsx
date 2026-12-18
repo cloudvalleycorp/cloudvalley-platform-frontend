@@ -268,6 +268,13 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     expect(screen.queryByText("También puedes ordenar tus documentos en carpetas propias.")).not.toBeInTheDocument();
   });
 
+  // N1 de la segunda revisión de diseño: un comentario // dentro de un fragmento JSX se renderiza como texto.
+  it("con contenido propio no muestra comentarios del código", () => {
+    state.docs.documents = [{ id: "d9", name: "Contrato propio", folder_id: null, status: "uploaded", is_public: false }];
+    const { container } = renderPage();
+    expect(container.textContent).not.toMatch(/Sin overflow-hidden|regla CLAUDE\.md/);
+  });
+
   // El aviso de visibilidad se calcula sobre la carpeta de la categoría, no sobre la que está abierta (FND-24 con ADR-0092).
   it("sin la carpeta de la categoría avisa que nadie lo verá hasta compartirlo", () => {
     renderPage();

@@ -312,7 +312,7 @@ export default function DataRoom() {
               </>
             ) : (
               <>
-              // Sin overflow-hidden (regla CLAUDE.md): las acciones de cada fila bajan de línea en pantallas angostas.
+              {/* Sin overflow-hidden (regla CLAUDE.md): las acciones de cada fila bajan de línea en pantallas angostas. */}
               <Card className={styles.listCard}>
                 {childFolders.length === 0 && visibleDocs.length === 0 && current !== null ? (
                   <EmptyState
