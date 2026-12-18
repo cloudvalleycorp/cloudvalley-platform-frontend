@@ -83,7 +83,7 @@ describe("InvestorCompany: pestaña Métricas unificada (D68)", () => {
 describe("InvestorCompany: fila de pestañas (INV-51)", () => {
   it("no muestra el control vertical con flechitas: la fila solo se desplaza en horizontal", async () => {
     renderAt("/companies/c1");
-    const fila = (await screen.findByRole("button", { name: "Overview" })).parentElement!;
+    const fila = (await screen.findByRole("button", { name: "Resumen" })).parentElement!;
     expect(fila).toHaveClass("overflow-x-auto");
     expect(fila).toHaveClass("overflow-y-hidden");
   });
@@ -281,7 +281,7 @@ describe("InvestorCompany: Volver según el origen (INV-31)", () => {
     expect(await screen.findByRole("link", { name: /Volver al portfolio/ })).toHaveAttribute("href", "/portfolio");
   });
   it.each([
-    ["/overview", /Volver a Overview/, "/overview"],
+    ["/overview", /Volver al Resumen/, "/overview"],
     ["/reporting", /Volver a Reporting/, "/reporting"],
     ["/tasks?filtro=vencidas", /Volver a Tareas/, "/tasks?filtro=vencidas"],
     ["/portfolio", /Volver al portfolio/, "/portfolio"],

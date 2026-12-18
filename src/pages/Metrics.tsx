@@ -24,7 +24,7 @@ import { LoadingState } from "@/components/LoadingState";
 // bar que antes se repetía acá arriba, duplicando exactamente esos mismos 4
 // destinos.
 const TAB_HEADER: Record<MetricsTab, { title: string; subtitle: string }> = {
-  overview: { title: "Overview", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
+  overview: { title: "Resumen", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
   sources: { title: "Fuentes de datos", subtitle: "Revisa qué tan al día está cada fuente y cuántas métricas dependen de ella." },
   health: { title: "Salud de datos", subtitle: "Problemas reales agrupados por severidad. Nada inventado." },
   explorer: { title: "Explorador", subtitle: "Carga tus números y entiende de dónde sale cada métrica." },

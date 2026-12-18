@@ -50,11 +50,11 @@ describe("regla 8: sin permiso se explica, no se redirige en silencio", () => {
     expect(screen.queryByText("contenido admin")).toBeNull();
     expect(screen.getByText(/Es para el equipo de administración\./)).toBeInTheDocument();
     expect(screen.queryByText(/Es para startups\./)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ir al Overview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ir al Resumen" }));
     expect(screen.getByText("overview")).toBeInTheDocument();
   });
 
-  it("un fondo en /dashboard ve la explicación dentro del layout y vuelve al Overview", () => {
+  it("un fondo en /dashboard ve la explicación dentro del layout y vuelve al Resumen", () => {
     auth = { ...base, role: "investor", isAdmin: false, isOrgViewer: true, fund_name: "Fondo" };
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -69,7 +69,7 @@ describe("regla 8: sin permiso se explica, no se redirige en silencio", () => {
     expect(screen.queryByText("contenido startup")).toBeNull();
     expect(screen.getByText("No tienes acceso a esta pantalla.")).toBeInTheDocument();
     expect(screen.getByText(/Es para startups\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Ir al Overview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ir al Resumen" }));
     expect(screen.getByText("overview")).toBeInTheDocument();
   });
 });

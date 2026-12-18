@@ -49,7 +49,7 @@ describe("MemberWelcomeCard", () => {
   it("investor miembro: sus secciones reales y sus límites", () => {
     auth.v = { role: "investor", fund_id: "f1", is_owner: false, full_name: null, user_id: "u9", refreshSession };
     wrap(<MemberWelcomeCard kind="fund" />);
-    for (const l of ["Overview", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
+    for (const l of ["Resumen", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
     expect(screen.getByText(/Invitar startups, asignar cobertura Premium y solicitar conexiones son acciones del dueño/)).toBeInTheDocument();
   });
 

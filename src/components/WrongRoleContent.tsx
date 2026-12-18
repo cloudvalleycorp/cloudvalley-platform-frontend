@@ -17,7 +17,7 @@ const AREA_NOTE: Record<WrongRoleArea, string> = {
 /** Inicio de cada perfil: a dónde ofrecemos volver. */
 export function homeForRole(role: string | null | undefined): { path: string; label: string; description: string } {
   if (role === "admin") return { path: "/admin", label: "Ir al panel de administración", description: "Tu cuenta empieza en el panel de administración." };
-  if (role === "investor") return { path: "/overview", label: "Ir al Overview", description: "Tu fondo empieza en el Overview." };
+  if (role === "investor") return { path: "/overview", label: "Ir al Resumen", description: "Tu fondo empieza en el Resumen." };
   return { path: "/dashboard", label: "Ir al Dashboard", description: "Tu startup empieza en el Dashboard." };
 }
 

@@ -23,7 +23,7 @@ const STARTUP_SEES: Item[] = [
   { to: "/plan", label: "Tu plan" },
 ];
 const FUND_SEES: Item[] = [
-  { to: "/overview", label: "Overview" },
+  { to: "/overview", label: "Resumen" },
   { to: "/portfolio", label: "Portfolio" },
   { to: "/tasks", label: "Tareas" },
   { to: "/requisitos", label: "Requisitos" },

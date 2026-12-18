@@ -96,7 +96,7 @@ describe("OrganizationSection", () => {
     expect(await screen.findByText(/Todavía no hay ningún dueño asignado/)).toBeInTheDocument();
   });
 
-  it("la insignia de rol es aditiva: admin dueño muestra Dueño y Admin; user dueño solo Dueño; user Miembro; investor su rol", async () => {
+  it("la insignia de rol es aditiva: admin dueño muestra Dueño y Admin; user dueño solo Dueño; user Miembro; investor Miembro; investor dueño solo Dueño", async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).includes("list-users"))
         return {
@@ -108,6 +108,7 @@ describe("OrganizationSection", () => {
               { user_id: "o1", email: "o@x.com", full_name: "Fundadora", role: "user", is_owner: true },
               { user_id: "m1", email: "m@x.com", full_name: "Miembra", role: "user", is_owner: false },
               { user_id: "i1", email: "i@x.com", full_name: "Inversora", role: "investor", is_owner: false },
+              { user_id: "i2", email: "i2@x.com", full_name: "Duena Fondo", role: "investor", is_owner: true },
             ],
           }),
         };
@@ -122,7 +123,12 @@ describe("OrganizationSection", () => {
     expect(within(fundadora).getByText("Dueño")).toBeInTheDocument();
     expect(within(fundadora).queryByText("Miembro")).not.toBeInTheDocument();
     expect(within(await row("Miembra")).getByText("Miembro")).toBeInTheDocument();
-    expect(within(await row("Inversora")).getByText("Inversor")).toBeInTheDocument();
+    expect(within(await row("Inversora")).getByText("Miembro")).toBeInTheDocument();
+    expect(within(await row("Inversora")).queryByText("Fondo")).not.toBeInTheDocument();
+    const duenaFondo = await row("Duena Fondo");
+    expect(within(duenaFondo).getByText("Dueño")).toBeInTheDocument();
+    expect(within(duenaFondo).queryByText("Miembro")).not.toBeInTheDocument();
+    expect(within(duenaFondo).queryByText("Fondo")).not.toBeInTheDocument();
   });
 
   it("Hacer dueño pide confirmación y cancelar no envía nada", async () => {

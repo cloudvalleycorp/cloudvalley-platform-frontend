@@ -77,7 +77,7 @@ describe("origen de la ficha de una startup (INV-31)", () => {
     expect(originState({ pathname: "/tasks", search: "?filtro=vencidas" })).toEqual({ from: "/tasks?filtro=vencidas" });
   });
   it("vuelve a cada origen conocido con su texto y conserva el search", () => {
-    expect(backTargetFromState({ from: "/overview" })).toEqual({ to: "/overview", label: "Volver a Overview" });
+    expect(backTargetFromState({ from: "/overview" })).toEqual({ to: "/overview", label: "Volver al Resumen" });
     expect(backTargetFromState({ from: "/reporting?segmento=s1" })).toEqual({ to: "/reporting?segmento=s1", label: "Volver a Reporting" });
     expect(backTargetFromState({ from: "/tasks" }).label).toBe("Volver a Tareas");
     expect(backTargetFromState({ from: "/data-room" }).label).toBe("Volver a Data Room");

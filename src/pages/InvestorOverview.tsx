@@ -146,7 +146,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
     <AppLayout>
       <div className="page-container space-y-8">
         <PageHeader
-          title="Overview"
+          title="Resumen"
           subtitle={noStartups ? "Cómo van las startups de tu portfolio y qué necesita tu atención." : `Cómo van las startups de tu portfolio y qué necesita tu atención. ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`}
           action={
             noStartups ? undefined : (

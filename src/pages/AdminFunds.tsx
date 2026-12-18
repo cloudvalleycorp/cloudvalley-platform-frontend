@@ -687,7 +687,7 @@ export default function AdminFunds() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces lo puedes reactivar desde Editar. Sus inversores pierden el vínculo con el fondo (no se restablece al reactivarlo; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces lo puedes reactivar desde Editar. Las personas del fondo pierden el vínculo con él (no se restablece al reactivarlo; sus cuentas no se eliminan) y se cancelan las conexiones y solicitudes pendientes del fondo."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}

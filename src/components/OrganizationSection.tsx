@@ -1,5 +1,6 @@
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
+import iconStyles from "@/styles/icon.module.css";
 import { Users, UserMinus, LogOut, Bell, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,8 +40,7 @@ type OrgMember = {
 
 const roleLabel = (r: string) => {
   if (r === "admin") return "Admin";
-  if (r === "investor") return "Inversor";
-  if (r === "user") return "Miembro";
+  if (r === "investor" || r === "user") return "Miembro";
   return r;
 };
 
@@ -295,14 +295,14 @@ export function OrganizationSection() {
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     {/* "Dueño" y el rol son privilegios independientes: la insignia
                         de dueño se suma al rol, y solo se omite el rol de fundador
-                        ordinario ("user") de un dueño para no repetir "Dueño" + "Miembro". */}
+                        ordinario ("user" o "investor") de un dueño para no repetir "Dueño" + "Miembro". */}
                     {m.is_owner && (
                       <Badge className="shrink-0 gap-1 text-xs font-medium">
-                        <Crown size={10} strokeWidth={1.5} />
+                        <Crown className={iconStyles.icon} />
                         Dueño
                       </Badge>
                     )}
-                    {!(m.is_owner && m.role === "user") && (
+                    {!(m.is_owner && (m.role === "user" || m.role === "investor")) && (
                       <Badge variant="secondary" className="shrink-0 text-xs font-medium">
                         {roleLabel(m.role)}
                       </Badge>

@@ -37,7 +37,7 @@ type AdminFund = { fund_id: string; name: string };
 // bien requeriría un fetch por empresa, no vale la pena para una primera
 // versión client-side.
 const NAV_SHORTCUTS_INVESTOR = [
-  { label: "Overview", to: "/overview", icon: Compass },
+  { label: "Resumen", to: "/overview", icon: Compass, keywords: ["overview"] },
   { label: "Portfolio", to: "/portfolio", icon: Building2 },
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },

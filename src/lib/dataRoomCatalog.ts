@@ -64,7 +64,7 @@ export const CATALOG_DOCUMENTS: CatalogDocument[] = [
   { key: "supplier_contracts", category: "contracts_hr", name: "Key supplier contracts", contains: "Los proveedores críticos para operar.", criticality: "recommended" },
   { key: "team_contracts", category: "contracts_hr", name: "Team contracts", contains: "Los contratos laborales y de contractors.", criticality: "important" },
 
-  { key: "pitch_deck", category: "pitch", name: "Pitch deck", contains: "La versión vigente para inversores.", criticality: "critical" },
+  { key: "pitch_deck", category: "pitch", name: "Pitch deck", contains: "La versión vigente para el fondo.", criticality: "critical" },
   { key: "one_pager", category: "pitch", name: "Executive one-pager", contains: "El resumen de una página de tu startup.", criticality: "critical" },
   { key: "team_memo", category: "pitch", name: "Team memo", contains: "Los founders, sus roles y su trayectoria.", criticality: "recommended" },
   { key: "customer_references", category: "pitch", name: "Customer references", contains: "Contactos o testimonios verificables.", criticality: "recommended" },

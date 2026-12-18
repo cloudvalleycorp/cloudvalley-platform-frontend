@@ -195,7 +195,7 @@ export function stripSensitiveParams(url: string, params: readonly string[] = SE
 
 /** Pantallas desde las que se llega a la ficha de una startup, con el nombre que lleva el "Volver a". */
 const ORIGIN_LABELS: ReadonlyArray<[string, string]> = [
-  ["/overview", "Overview"],
+  ["/overview", "al Resumen"],
   ["/portfolio", "al portfolio"],
   ["/reporting", "Reporting"],
   ["/tasks", "Tareas"],

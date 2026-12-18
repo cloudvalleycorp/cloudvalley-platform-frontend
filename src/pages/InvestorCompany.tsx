@@ -115,12 +115,12 @@ type CompanyProfile = {
 
 type TabKey = "overview" | "metrics" | "updates" | "data-room" | "tasks" | "activity";
 const TABS: { key: TabKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
+  { key: "overview", label: "Resumen" },
   { key: "metrics", label: "Métricas" },
   { key: "updates", label: "Updates" },
   { key: "data-room", label: "Data Room" },
   { key: "tasks", label: "Tareas" },
-  { key: "activity", label: "Activity" },
+  { key: "activity", label: "Actividad" },
 ];
 
 // Guardia de rol afuera del contenido: un perfil que no es fondo (startup o admin) no dispara los pedidos de datos del
@@ -886,7 +886,7 @@ function InvestorCompanyContent() {
               )}
 
               {tab === "activity" && (
-                <Card title="Activity">
+                <Card title="Actividad">
                   {noAccess ? (
                     <EmptyState
                       icon={FileText}

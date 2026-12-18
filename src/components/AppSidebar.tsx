@@ -73,7 +73,7 @@ function SubNav({ items }: { items: { to: string; label: string; active: boolean
 }
 
 const METRICS_SUB_ITEMS: { tab: MetricsTab; label: string }[] = [
-  { tab: "overview", label: "Overview" },
+  { tab: "overview", label: "Resumen" },
   { tab: "sources", label: "Fuentes de datos" },
   { tab: "health", label: "Salud de datos" },
   { tab: "explorer", label: "Explorador" },
@@ -351,7 +351,7 @@ export function AppSidebar() {
                     toggles inline — no escalaban con muchas startups o
                     requisitos reales. Gestión vuelve a tener lugar fijo aquí
                     (antes solo se llegaba desde un link dentro de Portfolio). */}
-                <SectionNavItem to="/overview" end icon={Compass} label="Overview" />
+                <SectionNavItem to="/overview" end icon={Compass} label="Resumen" />
                 <PortfolioNavGroup />
                 <SectionNavItem to="/reporting" end={false} icon={FileBarChart} label="Reporting" />
                 <SectionNavItem to="/data-room" end icon={FolderOpen} label="Data Room" />
