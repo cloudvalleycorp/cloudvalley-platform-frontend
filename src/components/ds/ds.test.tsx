@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type React from "react";
+import { Flag } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import {
   ActionLink,
@@ -226,6 +228,129 @@ describe("TaskRow", () => {
     const box = screen.getByRole("checkbox", { name: "Cargar métricas" });
     expect(box).toHaveAttribute("aria-invalid", "true");
     expect(box).toHaveAccessibleDescription("No se guardó el cambio.");
+  });
+
+  // Clases de la pill dentro de la fila: en estrecho puede partir línea (nunca puntos suspensivos); desde sm, como siempre.
+  const PILL_CLASS = "self-start max-sm:!whitespace-normal sm:self-auto";
+
+  // HTML de la fila sin área, tomado antes del arreglo de 390 px (2026-12-18): sin área nada cambia.
+  const noIds = (html: string) => html.replace(/«[^»]*»|:[^:"\s]+:/g, "ID");
+  const rowHtml = (ui: React.ReactElement) => {
+    const { container, unmount } = render(<TaskList>{ui}</TaskList>);
+    const html = noIds(container.querySelector("li")!.outerHTML);
+    unmount();
+    return html;
+  };
+
+  it("sin área el HTML de la fila es exactamente el de antes", () => {
+    expect(rowHtml(<TaskRow label="Cargar métricas" done={false} />)).toBe(
+      '<li class="_item_6946ed"><div class="_row_6946ed"><button type="button" role="checkbox" aria-checked="false" data-state="unchecked" value="on" class="_box_be6520 hit-target" aria-labelledby="ID-texto"></button><span id="ID-texto" class="_text_6946ed">Cargar métricas</span></div></li>',
+    );
+    expect(rowHtml(<TaskRow label="Abrir" done onOpen={() => undefined} />)).toBe(
+      '<li class="_item_6946ed"><div class="_row_6946ed _done_6946ed _clickable_6946ed"><button type="button" role="checkbox" aria-checked="true" data-state="checked" value="on" class="_box_be6520 hit-target" aria-labelledby="ID-texto"><span data-state="checked" style="pointer-events: none;"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span></button><button type="button" id="ID-texto" class="_text_6946ed _open_6946ed hit-target">Abrir</button></div></li>',
+    );
+    expect(rowHtml(<TaskRow label="Solo lectura" done={false} disabled error="No se guardó el cambio." />)).toBe(
+      '<li class="_item_6946ed"><div class="_row_6946ed _disabled_6946ed"><button type="button" role="checkbox" aria-checked="false" data-state="unchecked" data-disabled="" disabled="" value="on" class="_box_be6520 hit-target" aria-labelledby="ID-texto" aria-invalid="true" aria-describedby="ID-error"></button><span id="ID-texto" class="_text_6946ed">Solo lectura</span></div><p id="ID-error" class="_error_6946ed" role="alert"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>No se guardó el cambio.</p></li>',
+    );
+  });
+
+  it("con área, texto y pill comparten un contenedor en columna en estrecho y en fila desde sm", () => {
+    render(
+      <TaskList>
+        <TaskRow label="Enviar el Update" area="Crítica · Vence en 3 días" done={false} onOpen={() => undefined} />
+      </TaskList>,
+    );
+    const text = screen.getByRole("button", { name: "Enviar el Update" });
+    const pill = screen.getByText("Crítica · Vence en 3 días").parentElement!;
+    const stack = text.parentElement!;
+    expect(pill.parentElement).toBe(stack);
+    expect(stack.className.split(" ")).toEqual(expect.arrayContaining(["flex", "min-w-0", "flex-1", "flex-col", "sm:flex-row", "sm:items-center", "sm:gap-3"]));
+    // En estrecho la pill queda alineada con el texto y puede partir línea en lugar de recortarse.
+    expect(pill.className.split(" ")).toEqual(expect.arrayContaining(["self-start", "max-sm:!whitespace-normal", "sm:self-auto"]));
+    expect(text).toHaveClass("hit-target");
+  });
+
+  it("con área, en estrecho la fila se alinea arriba y la casilla va con la primera línea; desde sm no cambia", () => {
+    render(
+      <TaskList>
+        <TaskRow label="Preparar el data room para la ronda semilla con un título largo" area="Crítica · Vence en 3 días" done={false} onOpen={() => undefined} />
+      </TaskList>,
+    );
+    const box = screen.getByRole("checkbox", { name: "Preparar el data room para la ronda semilla con un título largo" });
+    const row = box.parentElement!;
+    const rowClasses = row.className.split(" ");
+    expect(rowClasses).toContain("max-sm:!items-start");
+    // Solo en estrecho: ninguna clase de alineación sin prefijo ni con sm: que cambie la fila desde sm.
+    expect(rowClasses.filter((c) => /items-|self-/.test(c))).toEqual(["max-sm:!items-start"]);
+    // La casilla lleva la clase del módulo cuyo margen solo existe debajo de sm (@media not all and (min-width: 640px)).
+    expect(box.className.split(" ")).toEqual(expect.arrayContaining([expect.stringMatching(/^_firstLine_/), "hit-target"]));
+    expect(box.className.split(" ").filter((c) => c.startsWith("sm:") || c.startsWith("max-sm:"))).toEqual([]);
+  });
+
+  it("sin área ni la fila ni la casilla llevan las clases de alineación arriba", () => {
+    render(
+      <TaskList>
+        <TaskRow label="Cargar métricas" done={false} />
+      </TaskList>,
+    );
+    const box = screen.getByRole("checkbox", { name: "Cargar métricas" });
+    expect(box.parentElement!.className).not.toContain("items-start");
+    expect(box.className).not.toMatch(/_firstLine_/);
+  });
+
+  it("con área y tono warning en el contenedor nuevo conserva ícono y texto completo", () => {
+    render(
+      <TaskList>
+        <TaskRow label="Enviar el Update" area="Crítica · Vencida hace 2 días" areaTone="warning" done={false} />
+      </TaskList>,
+    );
+    const pill = screen.getByText("Crítica · Vencida hace 2 días").parentElement!;
+    expect(pill.querySelector("svg")).not.toBeNull();
+    expect(pill.parentElement!.className).toContain("flex-col");
+    expect(pill.textContent).toBe("Crítica · Vencida hace 2 días");
+  });
+
+  const pillOf = (ui: React.ReactElement) => {
+    const { container, unmount } = render(<TaskList>{ui}</TaskList>);
+    const html = container.querySelector("li > div > div > span:last-child")?.outerHTML;
+    unmount();
+    return html;
+  };
+  const badgeOf = (ui: React.ReactElement) => {
+    const { container, unmount } = render(ui);
+    const html = container.firstElementChild?.outerHTML;
+    unmount();
+    return html;
+  };
+
+  it("sin areaTone la pill es exactamente la Badge neutral de antes, sin ícono", () => {
+    const pill = pillOf(<TaskRow label="Firmar IP assignment" area="IP y legal" done={false} />);
+    expect(pill).toBe(badgeOf(<Badge variant="neutral" className={PILL_CLASS}>IP y legal</Badge>));
+    expect(pill).not.toContain("<svg");
+  });
+
+  it("areaTone warning muestra la Badge warning con ícono y conserva el texto", () => {
+    const pill = pillOf(<TaskRow label="Enviar el Update" area="Crítica · Vencida hace 2 días" areaTone="warning" done={false} />);
+    expect(pill).toBe(badgeOf(<Badge variant="warning" className={PILL_CLASS}>Crítica · Vencida hace 2 días</Badge>));
+    expect(pill).not.toBe(badgeOf(<Badge variant="neutral" className={PILL_CLASS}>Crítica · Vencida hace 2 días</Badge>));
+    expect(pill).toContain("<svg");
+    expect(screen.queryByText("Crítica · Vencida hace 2 días")).toBeNull();
+  });
+});
+
+describe("Badge de prioridad", () => {
+  it("Crítica usa Badge neutral con ícono propio: mismo color que Recomendada y Opcional, distinta por ícono y texto", () => {
+    const { container } = render(
+      <>
+        <Badge variant="neutral" icon={<Flag aria-hidden="true" data-testid="flag" />}>Crítica</Badge>
+        <Badge variant="neutral">Recomendada</Badge>
+      </>,
+    );
+    const [critical, recommended] = Array.from(container.children);
+    expect(critical.className).toBe(recommended.className);
+    expect(critical.querySelector("svg")).not.toBeNull();
+    expect(recommended.querySelector("svg")).toBeNull();
+    expect(screen.getByText("Crítica")).toBeInTheDocument();
   });
 });
 

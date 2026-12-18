@@ -2,7 +2,7 @@
 // import.meta.env.DEV y el build de producción no lo incluye. Los datos son de ejemplo.
 import { useId, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
-import { ArrowUp, BarChart3, Download, FileText, FolderOpen, LayoutGrid, Map, Pencil, Plus } from "lucide-react";
+import { ArrowUp, BarChart3, Download, FileText, Flag, FolderOpen, LayoutGrid, Map, Pencil, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   ActionLink,
@@ -362,6 +362,11 @@ export default function DesignSystem() {
           <Badge variant="warning">Vence pronto</Badge>
           <Badge variant="danger">Vencido</Badge>
         </div>
+        <div className={styles.row}>
+          <Badge variant="neutral" icon={<Flag aria-hidden="true" />}>Crítica</Badge>
+          <Badge variant="neutral">Recomendada</Badge>
+          <Badge variant="neutral">Opcional</Badge>
+        </div>
       </Section>
 
       <Section title="NavItem" note="Sobre la superficie de la barra lateral. Activo con fondo y borde, ícono en el acento.">
@@ -494,6 +499,8 @@ export default function DesignSystem() {
               <TaskRow label="Abre el detalle (foco forzado)" area="Growth" done={false} onOpen={() => undefined} data-force="focus" />
               <TaskRow label="Solo lectura (deshabilitada)" area="Growth" done={false} disabled />
               <TaskRow label="Cargar métricas de septiembre" area="Growth" done={false} error="No se guardó el cambio. Vuelve a intentarlo." />
+              <TaskRow label="Enviar el Update de octubre (vencida)" area="Crítica · Vencida hace 2 días" areaTone="warning" done={false} />
+              <TaskRow label="Preparar el data room para la ronda semilla (pill larga: debajo del texto en pantallas estrechas)" area="Crítica · Vence en 3 días" done={false} onOpen={() => undefined} />
             </TaskList>
           </Card>
           <Card titleAs="h3" title="Lista vacía">

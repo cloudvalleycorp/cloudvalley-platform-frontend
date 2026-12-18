@@ -39,6 +39,58 @@ describe("orden", () => {
   });
 });
 
+describe("orden único con prioridad", () => {
+  const ids = (xs: unknown[]) => (xs as { id: string }[]).map((x) => x.id);
+  it("a igual fecha: Crítica, Recomendada, Opcional y sin prioridad", () => {
+    const d = "2026-12-20";
+    const sorted = sortTasks([
+      t({ id: "sin", due_date: d }),
+      t({ id: "opt", due_date: d, criticality: "optional" }),
+      t({ id: "rec", due_date: d, criticality: "recommended" }),
+      t({ id: "crit", due_date: d, criticality: "critical" }),
+    ]);
+    expect(ids(sorted)).toEqual(["crit", "rec", "opt", "sin"]);
+  });
+  it("la vencida va antes que la no vencida aunque la otra sea Crítica y más temprana", () => {
+    const sorted = sortTasks([
+      t({ id: "crit", due_date: "2026-12-01", criticality: "critical" }),
+      t({ id: "venc", due_date: "2026-12-10", is_overdue: true, criticality: "optional" }),
+    ]);
+    expect(ids(sorted)).toEqual(["venc", "crit"]);
+  });
+  it("una Crítica sin fecha no pasa sobre una Opcional con fecha", () => {
+    const sorted = sortTasks([
+      t({ id: "critSinFecha", criticality: "critical" }),
+      t({ id: "optConFecha", due_date: "2026-12-30", criticality: "optional" }),
+    ]);
+    expect(ids(sorted)).toEqual(["optConFecha", "critSinFecha"]);
+  });
+  it("la fecha manda sobre la prioridad y la creación desempata al final", () => {
+    const sorted = sortTasks([
+      t({ id: "critTarde", due_date: "2026-12-30", criticality: "critical" }),
+      t({ id: "optPronto", due_date: "2026-12-01", criticality: "optional" }),
+      t({ id: "viejaB", due_date: "2026-12-15", criticality: "critical", created_at: "2026-11-02" }),
+      t({ id: "viejaA", due_date: "2026-12-15", criticality: "critical", created_at: "2026-11-01" }),
+    ]);
+    expect(ids(sorted)).toEqual(["optPronto", "viejaA", "viejaB", "critTarde"]);
+  });
+  it("las cumplidas siguen al final aunque sean Críticas", () => {
+    const sorted = sortTasks([
+      t({ id: "done", status: "done", criticality: "critical", due_date: "2026-12-01" }),
+      t({ id: "opt", criticality: "optional" }),
+    ]);
+    expect(ids(sorted)).toEqual(["opt", "done"]);
+  });
+  it("el orden de los grupos no cambia: vencidas primero, luego alfabético, sin mirar la prioridad", () => {
+    const groups = groupTasksByStartup([
+      { ...t({ criticality: "critical", due_date: "2026-12-01" }), company_id: "a", company_name: "Alfa" },
+      { ...t({ criticality: "optional", is_overdue: true, due_date: "2026-11-01" }), company_id: "z", company_name: "Zeta" },
+      { ...t({ criticality: "critical" }), company_id: "b", company_name: "Beta" },
+    ]);
+    expect(groups.map((g) => g.name)).toEqual(["Zeta", "Alfa", "Beta"]);
+  });
+});
+
 describe("grupos de la startup", () => {
   it("fondos con vencidas primero, luego alfabético; después Mis tareas y De CloudValley", () => {
     const groups = groupStartupTasks(

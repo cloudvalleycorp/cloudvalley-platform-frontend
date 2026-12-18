@@ -19,6 +19,14 @@
   padding: var(--space-4) 0;
 }
 
+/* Con área y debajo de sm (640px, el mismo corte de layout.css y de max-sm), la fila se alinea arriba (max-sm:!items-start
+   en TaskRow.tsx) y la casilla baja lo justo para quedar centrada con la primera línea del título. */
+@media not all and (min-width: 640px) {
+  .firstLine {
+    margin-top: calc((var(--text-md) * var(--leading-snug) - var(--checkbox-size)) / 2);
+  }
+}
+
 .clickable {
   margin: 0 calc(-1 * var(--space-2));
   padding: var(--space-4) var(--space-2);

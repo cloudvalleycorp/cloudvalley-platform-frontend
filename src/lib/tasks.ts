@@ -20,6 +20,8 @@ export type TaskLike = {
   due_date: string | null;
   created_at: string | null;
   completed_at?: string | null;
+  /** Prioridad. Ausente o null = va última entre las de igual fecha. */
+  criticality?: Criticality | null;
 };
 
 export function isDone(t: { status: RoadmapTaskStatus }): boolean {
@@ -35,7 +37,17 @@ function dueKey(t: TaskLike): number {
   return t.due_date ? new Date(`${t.due_date}T00:00:00`).getTime() : Number.POSITIVE_INFINITY;
 }
 
-/** Pendientes primero: vencidas, luego vencimiento ascendente (sin fecha al final), luego creación. Cumplidas al final, la más reciente arriba. */
+// Mismo orden que el servidor (list-portfolio-tasks: CRITICALITY_ORDER): Crítica, Recomendada, Opcional; sin dato, al final.
+const CRITICALITY_RANK: Record<string, number> = { critical: 0, recommended: 1, optional: 2 };
+function criticalityRank(t: TaskLike): number {
+  return (t.criticality ? CRITICALITY_RANK[t.criticality] : undefined) ?? 99;
+}
+
+/**
+ * Orden único de tareas dentro de un grupo (D-orden): vencidas, luego vencimiento ascendente (sin fecha al final),
+ * a igual fecha Crítica, Recomendada, Opcional y sin prioridad, y al final creación. Cumplidas al final, la más reciente arriba.
+ * No ordena los grupos entre sí (eso lo hace `orderNamedGroups`).
+ */
 export function compareTasks(a: TaskLike, b: TaskLike): number {
   const aDone = isDone(a);
   const bDone = isDone(b);
@@ -44,6 +56,8 @@ export function compareTasks(a: TaskLike, b: TaskLike): number {
   if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1;
   const d = dueKey(a) - dueKey(b);
   if (d !== 0 && !Number.isNaN(d)) return d;
+  const c = criticalityRank(a) - criticalityRank(b);
+  if (c !== 0) return c;
   return (a.created_at ?? "").localeCompare(b.created_at ?? "");
 }
 

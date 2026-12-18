@@ -1,6 +1,7 @@
-import { useUrlState } from "@/hooks/useUrlState";
+import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { originState } from "@/lib/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -22,7 +23,8 @@ import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import { useDeleteStartupTask } from "@/hooks/useDeleteStartupTask";
 import { useReopenTask } from "@/hooks/useReopenTask";
-import { CRITICALITY_LABELS, dueLabel } from "@/lib/roadmap";
+import { CRITICALITY_LABELS, dueLabel, type Criticality } from "@/lib/roadmap";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   TASK_FILTERS,
   EVIDENCE_NOT_SHARED_MESSAGE,
@@ -35,7 +37,7 @@ import {
   type TaskFilter,
 } from "@/lib/tasks";
 import type { PortfolioTask } from "@/lib/portfolioIntelligence";
-import { ListTodo, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Flag, ListTodo, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function taskHref(task: PortfolioTask): string {
@@ -82,6 +84,15 @@ export default function InvestorTasks() {
 
 const FILTER_KEYS = TASK_FILTERS.map((f) => f.key);
 const PAGE_SIZE = 200;
+const CRITICALITY_KEYS = Object.keys(CRITICALITY_LABELS) as Criticality[];
+type CriticalityFilter = "" | Criticality;
+
+/** Estado que se pide al servidor (`status`). "Vencidas" no tiene parámetro: pide las pendientes y se refina en el cliente. */
+function serverStatus(f: TaskFilter): "pending" | "done" | undefined {
+  if (f === "pending" || f === "overdue") return "pending";
+  if (f === "done") return "done";
+  return undefined;
+}
 
 function InvestorTasksContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
@@ -91,16 +102,39 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
     replace: true,
     notice: (v) => `No reconocemos el filtro "${v}". Mostramos las pendientes.`,
   });
+  const [priority, setPriority, { invalid: invalidPriority }] = useUrlState<CriticalityFilter>("prioridad", "", {
+    allowed: CRITICALITY_KEYS,
+    replace: true,
+    notice: (v) => `No reconocemos la prioridad "${v}". Mostramos todas.`,
+  });
+  const [startupParam, setStartupParam] = useUrlState<string>("startup", "", { replace: true });
+  const patchUrl = useUrlPatch();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<PortfolioTask | null>(null);
   const [canceling, setCanceling] = useState<PortfolioTask | null>(null);
-  const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);
+  const { segments, segmentsLoading, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
+  // Una startup que ya no está conectada, o que queda fuera del segmento elegido, no se pide al servidor: se avisa y se quita.
+  const startupId = startupParam && filteredCompanies.some((c) => c.id === startupParam) ? startupParam : undefined;
+  useEffect(() => {
+    if (!startupParam || segmentsLoading || startupId) return;
+    toast.info("No encontramos esa startup en tu portfolio o en el segmento elegido. Mostramos todas.");
+    setStartupParam("", { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startupParam, startupId, segmentsLoading]);
+  // Una prioridad inválida se quita de la URL igual que una startup inválida (replace, sin entrada nueva en el historial).
+  useEffect(() => {
+    if (invalidPriority !== null) setPriority("", { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalidPriority]);
   const { deleteTask, deleting: cancelingSubmit } = useDeleteStartupTask();
   const { reopenTask, reopening } = useReopenTask();
 
   const { tasks, total, loading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({
     page_size: PAGE_SIZE,
     segment_id: selectedSegmentId,
+    company_ids: startupId ? [startupId] : undefined,
+    criticality: priority || undefined,
+    status: serverStatus(filter),
   });
   useUnauthorizedRedirect(tasksStatus);
   const queryClient = useQueryClient();
@@ -108,9 +142,25 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
 
   const groups = useMemo(() => groupTasksByStartup(tasks.filter((t) => matchesFilter(t, filter))), [tasks, filter]);
 
+  // Los contadores salen de lo que devolvió el servidor para este filtro, no de todo el portfolio.
   const overdueCount = tasks.filter((t) => !isDone(t) && t.is_overdue).length;
   const pendingCount = tasks.filter((t) => !isDone(t)).length;
+  const doneCount = tasks.length - pendingCount;
   const hidden = truncatedBy(total, tasks.length);
+  // Prioridad, startup o segmento elegidos de verdad. La pestaña por defecto (Pendientes) no cuenta como filtro elegido.
+  const refined = !!priority || !!startupId || !!selectedSegmentId;
+  const narrowed = refined || (filter !== "pending" && filter !== "all");
+  const clearFilters = () => patchUrl({ filtro: "all", prioridad: null, startup: null, segmento: null }, { replace: true });
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const counts =
+    filter === "done"
+      ? plural(doneCount, "cumplida", "cumplidas")
+      : filter === "overdue"
+        ? plural(overdueCount, "vencida", "vencidas")
+        : filter === "all"
+        ? `${plural(pendingCount, "pendiente", "pendientes")} · ${plural(overdueCount, "vencida", "vencidas")} · ${plural(doneCount, "cumplida", "cumplidas")}`
+        : `${plural(pendingCount, "pendiente", "pendientes")} · ${plural(overdueCount, "vencida", "vencidas")}`;
+  const countsScope = priority || startupId || selectedSegmentId ? " con los filtros elegidos" : "";
 
   return (
     <AppLayout>
@@ -120,7 +170,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
           subtitle={
             companies.length === 0 || tasks.length === 0
               ? "Las tareas que le pides a tus startups y cómo avanzan."
-              : `Las tareas que le pides a tus startups y cómo avanzan. ${pendingCount} pendiente${pendingCount === 1 ? "" : "s"} · ${overdueCount} vencida${overdueCount === 1 ? "" : "s"}.`
+              : `Las tareas que le pides a tus startups y cómo avanzan. ${counts}${countsScope}${hidden > 0 ? ` (de las primeras ${tasks.length})` : ""}.`
           }
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -158,11 +208,50 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               ))}
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={priority || "all"} onValueChange={(v) => setPriority(v === "all" ? "" : (v as Criticality))}>
+                <SelectTrigger className="w-full sm:w-auto sm:gap-2" aria-label="Filtrar por prioridad">
+                  <SelectValue placeholder="Todas las prioridades" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las prioridades</SelectItem>
+                  {CRITICALITY_KEYS.map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {CRITICALITY_LABELS[k]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {filteredCompanies.length > 1 && (
+                <Select value={startupId ?? "all"} onValueChange={(v) => setStartupParam(v === "all" ? "" : v)}>
+                  <SelectTrigger className="w-full sm:w-auto sm:gap-2" aria-label="Filtrar por startup">
+                    <SelectValue placeholder="Todas las startups" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas las startups</SelectItem>
+                    {filteredCompanies.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
             {loading ? (
               <LoadingState variant="centered" className="py-12" />
             ) : tasksFailed ? (
               tasksStatus === 401 ? null : <LoadError what="las tareas" status={tasksStatus} onRetry={retryTasks} forbiddenHint="Pídele acceso a la startup." />
-            ) : tasks.length === 0 ? (
+            ) : tasks.length === 0 && !narrowed && filter === "pending" ? (
+              <EmptyState
+                icon={ListTodo}
+                title="No hay tareas pendientes."
+                description="Aquí verás cada tarea que pidas, quién la tiene y si va vencida. Si ya pediste tareas y se cumplieron, las ves en Todas."
+                action={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
+                secondaryAction={{ label: "Ver todas", onClick: () => setFilter("all") }}
+              />
+            ) : tasks.length === 0 && !narrowed ? (
               <EmptyState
                 icon={ListTodo}
                 title="Todavía no has pedido tareas."
@@ -173,14 +262,15 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
               <EmptyState
                 icon={ListTodo}
                 title="Sin tareas aquí."
-                description="Ninguna tarea coincide con este filtro. Prueba con otro estado o muéstralas todas."
-                secondaryAction={{ label: "Ver todas", onClick: () => setFilter("all") }}
+                description="Ninguna tarea coincide con los filtros elegidos. Quítalos para ver todas."
+                action={{ label: "Quitar filtros", onClick: clearFilters }}
+                secondaryAction={{ label: "Pedir una tarea", onClick: () => setCreating(true) }}
               />
             ) : (
               <div className="space-y-4">
                 {hidden > 0 && (
                   <p role="status" className="text-base text-text-secondary">
-                    Mostramos las primeras {tasks.length} de {total} tareas. Filtra por segmento para ver el resto.
+                    Mostramos las primeras {tasks.length} de {total} tareas. Filtra por startup, prioridad o segmento para ver el resto.
                   </p>
                 )}
                 {groups.map((g) => {
@@ -215,24 +305,35 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                             done && task.evidence_not_shared ? EVIDENCE_NOT_SHARED_MESSAGE : null,
                           ].filter(Boolean).join(" · ");
                           return (
-                            <CardRow key={task.startup_task_id} className="flex-wrap">
-                              <button type="button" onClick={() => navigate(taskHref(task), { state: originState(location) })} className="hit-target min-w-0 basis-full text-left sm:flex-1 sm:basis-1/2 rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                            <CardRow key={task.startup_task_id} className="flex-wrap items-start sm:items-center">
+                              <button type="button" onClick={() => navigate(taskHref(task), { state: originState(location) })} className="hit-target min-w-0 flex-1 text-left sm:basis-1/2 rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
                                 <span className={cn("block text-base font-medium break-words", done ? "text-text-muted line-through" : "text-text")}>
                                   {task.title}
                                 </span>
                                 {sub && <span className="block text-xs text-text-secondary">{sub}</span>}
                               </button>
-                              <div className="flex max-w-full flex-wrap items-center gap-3">
-                              <Badge variant="neutral" className="shrink-0">{CRITICALITY_LABELS[task.criticality]}</Badge>
+                              {/* Por debajo de sm el contenedor deja de ser una caja: las acciones suben a la primera línea, a la derecha del título, y las pastillas van en su propia línea debajo. Desde sm queda como antes. */}
+                              <div className="flex min-w-0 max-w-full items-start gap-3 max-sm:contents sm:ml-auto sm:items-center">
+                              <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:order-3 max-sm:basis-full">
+                              <Badge
+                                variant="neutral"
+                                className="shrink-0"
+                                icon={task.criticality === "critical" ? <Flag aria-hidden="true" /> : undefined}
+                              >
+                                {CRITICALITY_LABELS[task.criticality]}
+                              </Badge>
                               {due && (
                                 <Badge variant={task.is_overdue ? "warning" : "neutral"} className="shrink-0 tabular-nums">
                                   {due}
                                 </Badge>
                               )}
+                              </div>
+                              {/* Por debajo de sm este bloque tampoco es una caja: Editar y Cancelar quedan en la primera línea con el título y Reabrir (con texto) baja a su propia línea, para no dejarle al título menos de lo que cabe. */}
+                              <div className="flex shrink-0 items-center gap-3 max-sm:contents">
                               {done && (
                                 <Button
                                   size="sm"
-                                  className="shrink-0"
+                                  className="shrink-0 max-sm:order-4 max-sm:self-start"
                                   disabled={reopening}
                                   aria-label={`Reabrir ${task.title}`}
                                   icon={<RotateCcw aria-hidden="true" />}
@@ -246,11 +347,12 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                                 </Button>
                               )}
                               {task.requested_by_user_id && (
-                                <IconButton variant="ghost" size="sm" label={`Editar ${task.title}`} icon={<Pencil aria-hidden="true" />} onClick={() => setEditing(task)} />
+                                <IconButton variant="ghost" size="sm" className="max-sm:order-2 max-sm:self-start" label={`Editar ${task.title}`} icon={<Pencil aria-hidden="true" />} onClick={() => setEditing(task)} />
                               )}
                               {task.requested_by_user_id && (
-                                <IconButton variant="danger" size="sm" label={`Cancelar tarea ${task.title}`} icon={<Trash2 aria-hidden="true" />} onClick={() => setCanceling(task)} />
+                                <IconButton variant="danger" size="sm" className="max-sm:order-2 max-sm:self-start" label={`Cancelar tarea ${task.title}`} icon={<Trash2 aria-hidden="true" />} onClick={() => setCanceling(task)} />
                               )}
+                              </div>
                               </div>
                             </CardRow>
                           );
