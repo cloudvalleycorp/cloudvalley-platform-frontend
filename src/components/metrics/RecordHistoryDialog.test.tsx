@@ -73,7 +73,7 @@ describe("RecordHistoryDialog", () => {
     setup();
     await screen.findByText(/Mario/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
-    expect(screen.getByText(/Vuelves el CAC de oct 2026 a USD 1\.000\. Los reportes ya compartidos no cambian\./)).toBeInTheDocument();
+    expect(screen.getByText(/Vuelves el CAC de oct 2026 a USD 1\.000\. Los reportes compartidos «Con datos actualizados» muestran el valor corregido; los compartidos «Como lo enviaste», no\./)).toBeInTheDocument();
     expect(spy.mock.calls.some(([u]) => String(u).includes("undo-record-change"))).toBe(false);
     expect(screen.queryByText(/Volviste/)).toBeNull();
   });

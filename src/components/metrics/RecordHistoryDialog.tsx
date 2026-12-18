@@ -230,7 +230,7 @@ export function RecordHistoryDialog({
         open={confirming}
         onOpenChange={(o) => !busy && setConfirming(o)}
         title={`Deshacer el último cambio de ${label}`}
-        description={`Vuelves el ${label} a ${restoreText}.${affectedMetrics && affectedMetrics.length > 0 ? ` Se recalculan ${affectedMetrics.length === 1 ? "la métrica" : "las métricas"} ${affectedMetrics.join(", ")}.` : ""} Los reportes ya compartidos no cambian.`}
+        description={`Vuelves el ${label} a ${restoreText}.${affectedMetrics && affectedMetrics.length > 0 ? ` Se recalculan ${affectedMetrics.length === 1 ? "la métrica" : "las métricas"} ${affectedMetrics.join(", ")}.` : ""} Los reportes compartidos «Con datos actualizados» muestran el valor corregido; los compartidos «Como lo enviaste», no.`}
         confirmLabel="Volver al valor anterior"
         busy={busy}
         onConfirm={() => void confirmUndo()}

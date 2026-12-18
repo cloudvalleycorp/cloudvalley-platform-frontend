@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
 
 const upsert = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -133,5 +134,77 @@ describe("AddRoadmapTaskDialog: textos de \"Se completa con\" por audiencia", ()
     expect(screen.getByText("La tarea se marca sola cuando la startup entrega lo que elijas. Si no eliges ninguna opción, la startup la marca como cumplida.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Un Update que la startup te comparta" })).toBeInTheDocument();
     expect(screen.queryByText(/la marcas tú/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AddRoadmapTaskDialog: pedido del fondo, startups primero (INV-29)", () => {
+  const base = { audience: "fund" as const, open: true, onOpenChange: () => {}, title: "Pedir una tarea", description: "d", onSaved: () => {} };
+
+  it("el orden es Título, Startups, Descripción, Vence, Más opciones y el foco queda en Título", () => {
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companies={companies} /></MemoryRouter>);
+    const labels = ["Título", "Startups a las que se la pides", "Descripción", "Vence", "Más opciones"];
+    const nodes = [
+      screen.getByLabelText("Título"),
+      screen.getByRole("group", { name: "Startups a las que se la pides" }),
+      screen.getByLabelText(/Descripción/),
+      screen.getByLabelText(/Vence/),
+      screen.getByRole("button", { name: "Más opciones" }),
+    ];
+    for (let i = 0; i < nodes.length - 1; i++) {
+      expect(nodes[i].compareDocumentPosition(nodes[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING, `${labels[i]} antes de ${labels[i + 1]}`).toBeTruthy();
+    }
+    expect(screen.getByLabelText("Título")).toHaveFocus();
+  });
+
+  it("sin startups conectadas no hay lista ni Quitar todas: explica, enlaza a Conexiones y desactiva Pedir tarea", () => {
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companies={[]} /></MemoryRouter>);
+    expect(screen.getByText("Todavía no tienes startups conectadas. Conecta startups desde Conexiones.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
+    expect(screen.queryByRole("button", { name: /Quitar todas|Elegir todas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pedir tarea" })).toBeDisabled();
+  });
+
+  it("mientras la lista carga muestra Cargando y no dice que no hay startups", () => {
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companiesLoading /></MemoryRouter>);
+    expect(screen.getByText("Cargando…")).toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no tienes startups/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pedir tarea" })).toBeDisabled();
+  });
+
+  it("con una sola startup queda elegida, sin Elegir todas, y se manda sin tocar nada", async () => {
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companies={[{ id: "c1", name: "Acme" }]} /></MemoryRouter>);
+    expect(screen.getByRole("checkbox", { name: "Acme" })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Quitar todas|Elegir todas/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Subir cap table" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
+    await waitFor(() => expect(upsert.fn).toHaveBeenCalledTimes(1));
+    expect(upsert.fn.mock.calls[0][0]).toMatchObject({ target_startup_ids: ["c1"] });
+  });
+
+  it("con varias startups sigue el Elegir todas", () => {
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companies={companies} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: "Elegir todas" }));
+    expect(screen.getByRole("button", { name: "Quitar todas" })).toBeInTheDocument();
+  });
+
+  it("sin startup elegida el error queda al pie y en el grupo (aria-describedby) y lleva al grupo", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<MemoryRouter><AddRoadmapTaskDialog {...base} companies={companies} /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText("Título"), { target: { value: "Subir cap table" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pedir tarea" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Elige al menos una startup.");
+    const group = screen.getByRole("group", { name: "Startups a las que se la pides" });
+    const described = group.getAttribute("aria-describedby");
+    expect(described).toBeTruthy();
+    expect(document.getElementById(described as string)).toHaveTextContent("Elige al menos una startup.");
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    // El foco queda en el primer checkbox de la lista y el único role="alert" está en el pie fijo, fuera del grupo.
+    expect(screen.getByRole("checkbox", { name: companies[0].name })).toHaveFocus();
+    expect(group).not.toContainElement(screen.getByRole("alert"));
+    expect(screen.getByRole("alert").parentElement).toContainElement(screen.getByRole("button", { name: "Pedir tarea" }));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(upsert.fn).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import { track } from "@/lib/analytics";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFirstUseProgress } from "@/hooks/useFirstUseProgress";
 import { useReportsList, useReportShares, reportsKey, reportSharesKey } from "@/hooks/useReportsList";
@@ -13,7 +13,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
-import { Badge, Button, Card, CardMessage, CardRow, CardRows, IconButton, SearchField, TextField } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardMessage, CardRow, CardRows, IconButton, SearchField, TextField } from "@/components/ds";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReadOnly } from "@/hooks/useReadOnly";
@@ -65,6 +65,17 @@ function formatReportPeriodLong(period: string): string {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${y}`;
 }
 
+// Un único cálculo del destino de una fila: el enlace del nombre y el botón lo comparten.
+// Dueño sin período: editor para fijarlo. Dueño con borrador o cambios sin publicar: edición.
+// Dueño con versión publicada al día, o quien no es dueño: vista previa.
+function reportDestination(r: ReportSummary, isOwner: boolean): { to: string; label: "Fijar período" | "Editar" | "Ver" } {
+  const base = `/reporting/${r.report_id}`;
+  if (!isOwner) return { to: `${base}?modo=vista-previa`, label: "Ver" };
+  if (!r.period) return { to: base, label: "Fijar período" };
+  if (r.published_version == null || r.has_unpublished_changes === true) return { to: `${base}?modo=editar`, label: "Editar" };
+  return { to: `${base}?modo=vista-previa`, label: "Ver" };
+}
+
 function longDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getDate()} de ${MONTHS_LONG_ES[d.getMonth()]}`;
@@ -83,7 +94,7 @@ function relativeAgo(iso: string): string {
 // Línea de datos de la fila, con el texto del mockup aprobado. shareCount null
 // = no mostrar nada de compartidos (no es dueño).
 function reportMeta(r: ReportSummary, shareCount: number | null): string {
-  if (!r.period) return "Sin período definido. Fija un mes para que el reporte no cambie solo.";
+  if (!r.period) return "Sin período definido. Fija un mes para que el reporte muestre los datos de ese mes.";
   const period = formatReportPeriodLong(r.period);
   const shared = shareCount == null ? null : shareCount > 0 ? `${shareCount} ${shareCount === 1 ? "fondo" : "fondos"}` : null;
   const parts: string[] = [period];
@@ -180,17 +191,35 @@ export default function Reporting() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, is_owner]);
   const [newName, setNewName] = useState("");
+  // Mientras no edites el campo, el nombre sugerido sigue al período elegido.
+  const [nameTouched, setNameTouched] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [newPeriod, setNewPeriod] = useState(() => {
     // El mes por defecto de un reporte nuevo es el último mes cerrado; el mes en curso sigue disponible en el selector.
     const { y, m } = parsePeriodString(lastCompletePeriod());
     return { month: m, year: y };
   });
   const [creating, setCreating] = useState(false);
+  const suggestedName = `Reporte de ${formatReportPeriodLong(toPeriodString(newPeriod.month, newPeriod.year))}`;
+  const nameValue = nameTouched ? newName : suggestedName;
+  const existingWithName = nameValue.trim()
+    ? reports.find((r) => r.name.trim().toLowerCase() === nameValue.trim().toLowerCase())
+    : undefined;
+  const handleCreateOpenChange = (open: boolean) => {
+    setCreateOpen(open);
+    if (!open) {
+      setNameTouched(false);
+      setNewName("");
+      setNameError(null);
+    }
+  };
 
   const createReport = async () => {
     if (!company_id) return;
-    if (!newName.trim()) {
-      toast.error("Nombre requerido");
+    if (!nameValue.trim()) {
+      setNameError("Ponle un nombre al reporte.");
+      nameRef.current?.focus();
       return;
     }
     setCreating(true);
@@ -201,7 +230,7 @@ export default function Reporting() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           company_id,
-          name: newName.trim(),
+          name: nameValue.trim(),
           period: toPeriodString(newPeriod.month, newPeriod.year),
         }),
       });
@@ -209,8 +238,7 @@ export default function Reporting() {
       const data = await res.json();
       track("report_created");
       toast.success("Reporte creado");
-      setCreateOpen(false);
-      setNewName("");
+      handleCreateOpenChange(false);
       navigate(`/reporting/${data.report_id}`);
     } catch {
       toast.error("No se pudo crear el reporte");
@@ -386,7 +414,7 @@ export default function Reporting() {
                 <CardRow key={r.report_id}>
                   <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <Link
-                      to={`/reporting/${r.report_id}`}
+                      to={reportDestination(r, !!is_owner).to}
                       className="block min-w-0 flex-1 rounded-btn focus-visible:outline-none focus-visible:shadow-focus"
                     >
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -398,14 +426,8 @@ export default function Reporting() {
                       </div>
                     </Link>
                     <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
-                      <Button
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/reporting/${r.report_id}`);
-                        }}
-                      >
-                        {is_owner && !r.period ? "Fijar período" : is_owner ? "Editar" : "Ver"}
+                      <Button asChild size="sm">
+                        <Link to={reportDestination(r, !!is_owner).to}>{reportDestination(r, !!is_owner).label}</Link>
                       </Button>
                       {is_owner && (
                         <IconButton
@@ -432,12 +454,12 @@ export default function Reporting() {
         size="narrow"
         busy={creating}
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={handleCreateOpenChange}
         title="Nuevo reporte"
         onSubmit={createReport}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+            <Button variant="ghost" onClick={() => handleCreateOpenChange(false)}>
               Cancelar
             </Button>
             <Button variant="primary" onClick={createReport} disabled={creating}>
@@ -449,11 +471,25 @@ export default function Reporting() {
         <TextField
           id="new-report-name"
           label="Nombre"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
+          ref={nameRef}
+          value={nameValue}
+          error={nameError ?? undefined}
+          onChange={(e) => {
+            setNewName(e.target.value);
+            setNameTouched(true);
+            setNameError(null);
+          }}
           placeholder="Por ejemplo, Reporte mensual"
         />
-        <FormField label="Período" helpText="El reporte muestra los datos de este mes y no cambia solo con el tiempo.">
+        {existingWithName && !nameError && (
+          <div role="status" className="flex flex-col items-start gap-1 text-xs text-text-secondary">
+            <p>Ya tienes un reporte con ese nombre. Puedes seguir, pero cuesta distinguirlos.</p>
+            <ActionLink asChild>
+              <Link to={reportDestination(existingWithName, !!is_owner).to}>Abrir el reporte existente</Link>
+            </ActionLink>
+          </div>
+        )}
+        <FormField label="Período" helpText="El reporte muestra los datos de este mes.">
           <PeriodSelect period={newPeriod} onChange={setNewPeriod} className="w-full" />
         </FormField>
       </FormDialog>

@@ -5,8 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Reporting from "@/pages/Reporting";
 
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+const auth = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" }, email: "a@b.c" }),
+  useAuth: () => ({ role: "user", company_id: "c1", is_owner: auth.is_owner, loading: false, user: { id: "u1" }, email: "a@b.c" }),
 }));
 
 function Where() {
@@ -155,5 +156,117 @@ describe("Reporting: diálogo Nuevo reporte", () => {
     const input = await screen.findByLabelText("Nombre");
     const field = input.closest("div") as HTMLElement;
     expect(field.className).not.toMatch(/(^|\s)p-\d/);
+  });
+});
+
+describe("Reporting: un solo destino por fila (FND-09)", () => {
+  beforeEach(() => {
+    auth.is_owner = true;
+  });
+  afterEach(() => {
+    auth.is_owner = true;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const cases: Array<[string, boolean, Record<string, unknown>, string, string]> = [
+    ["dueño, sin período", true, { period: null }, "Fijar período", "/reporting/r1"],
+    ["dueño, borrador", true, { published_version: null }, "Editar", "/reporting/r1?modo=editar"],
+    ["dueño, publicado con cambios sin publicar", true, { published_version: 2, has_unpublished_changes: true }, "Editar", "/reporting/r1?modo=editar"],
+    ["dueño, publicado al día", true, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?modo=vista-previa"],
+    ["no dueño, borrador", false, { published_version: null }, "Ver", "/reporting/r1?modo=vista-previa"],
+    ["no dueño, publicado", false, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?modo=vista-previa"],
+  ];
+
+  it.each(cases)("%s: rótulo y destino, y el enlace del nombre va al mismo lugar", async (_n, owner, patch, label, href) => {
+    auth.is_owner = owner;
+    mockFetch({ reports: () => ok({ reports: [{ ...REPORT, ...patch }] }) });
+    renderPage();
+    await screen.findByText("Reporte de octubre");
+    const row = screen.getByText("Reporte de octubre").closest("a") as HTMLElement;
+    expect(row).toHaveAttribute("href", href);
+    const btn = screen.getByRole("link", { name: label });
+    expect(btn).toHaveAttribute("href", href);
+    expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+  });
+
+  it("sin período el texto de la fila no promete que el reporte no cambia", async () => {
+    mockFetch({ reports: () => ok({ reports: [{ ...REPORT, period: null }] }) });
+    renderPage();
+    expect(await screen.findByText("Sin período definido. Fija un mes para que el reporte muestre los datos de ese mes.")).toBeInTheDocument();
+  });
+});
+
+async function pickPeriod(name: RegExp) {
+  const trigger = screen.getByRole("combobox", { name: "Seleccionar período" });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const option = await screen.findByRole("option", { name });
+  fireEvent.keyDown(option, { key: "Enter" });
+}
+
+describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
+  beforeEach(() => {
+    auth.is_owner = true;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("el nombre sugerido sale del mes elegido y la ayuda ya no dice que no cambia solo", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    expect(await screen.findByLabelText("Nombre")).toHaveValue("Reporte de Noviembre 2026");
+    expect(screen.getByText("El reporte muestra los datos de este mes.")).toBeInTheDocument();
+    expect(screen.queryByText(/no cambia solo/)).not.toBeInTheDocument();
+  });
+
+  it("si el usuario escribe, el nombre deja de seguir al período", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    const input = await screen.findByLabelText("Nombre");
+    fireEvent.change(input, { target: { value: "Mi reporte" } });
+    await pickPeriod(/Oct 2026/);
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Mi reporte");
+  });
+
+  it("sin tocar el nombre, cambiar el período cambia la sugerencia", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    await screen.findByLabelText("Nombre");
+    await pickPeriod(/Oct 2026/);
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Reporte de Octubre 2026");
+  });
+
+  it("nombre vacío: error en el campo, con foco, sin toast ni llamada de alta", async () => {
+    const fn = mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    const input = await screen.findByLabelText("Nombre");
+    fireEvent.change(input, { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear reporte" }));
+    expect(await screen.findByText("Ponle un nombre al reporte.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Nombre")).toHaveFocus();
+    expect(fn.mock.calls.some(([u]) => String(u).includes("create"))).toBe(false);
+  });
+
+  it("nombre repetido: aviso suave con enlace al existente, sin bloquear Crear reporte", async () => {
+    mockFetch({ reports: () => ok({ reports: [{ ...REPORT, name: "Reporte de Noviembre 2026" }] }) });
+    renderPage("/reporting?nuevo=1");
+    await screen.findByLabelText("Nombre");
+    expect(await screen.findByText("Ya tienes un reporte con ese nombre. Puedes seguir, pero cuesta distinguirlos.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir el reporte existente" })).toHaveAttribute("href", "/reporting/r1?modo=editar");
+    expect(screen.getByRole("button", { name: "Crear reporte" })).toBeEnabled();
+  });
+
+  it("sin coincidencia no hay aviso", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    await screen.findByLabelText("Nombre");
+    expect(screen.queryByText(/Ya tienes un reporte con ese nombre/)).not.toBeInTheDocument();
   });
 });

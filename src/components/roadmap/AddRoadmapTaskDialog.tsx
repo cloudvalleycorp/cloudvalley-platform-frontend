@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { Link } from "react-router-dom";
 import { FormDialog } from "@/components/FormDialog";
-import { Button, Checkbox, SelectField, TextAreaField, TextField } from "@/components/ds";
+import { LoadingState } from "@/components/LoadingState";
+import { ActionLink, Button, Checkbox, SelectField, TextAreaField, TextField } from "@/components/ds";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useRoadmapCatalogMutations } from "@/hooks/useRoadmapCatalogMutations";
 import { CRITICALITY_LABELS, type Criticality } from "@/lib/roadmap";
@@ -19,6 +21,8 @@ type Props = {
   // Presente (fondo): startups a las que se pide. Con hideTargetPicker se asume una sola (la de la
   // página actual) y se manda directo.
   companies?: { id: string; name: string }[];
+  // El fondo todavía no sabe a qué startups pedir: el grupo muestra "Cargando…" y "Pedir tarea" queda desactivado.
+  companiesLoading?: boolean;
   hideTargetPicker?: boolean;
   // Presente = modo edición: precarga el formulario y manda el id real de la tarea. Solo se mandan los
   // campos que cambiaste, así que lo que no tocás queda como estaba.
@@ -28,6 +32,8 @@ type Props = {
   /** Quién crea la tarea: define el texto de ayuda de "Se completa con". Explícita en cada llamador. */
   audience: "startup" | "fund";
 };
+
+const TARGETS_ERROR = "Elige al menos una startup.";
 
 // D83: una tarea no pide pilar. Compartido entre "Agregar tarea propia" (startup), "Pedir una tarea" (fondo,
 // creación) y la edición de una tarea ya creada. Título, descripción, vencimiento y startups a la vista;
@@ -39,6 +45,7 @@ export function AddRoadmapTaskDialog({
   description,
   onSaved,
   companies,
+  companiesLoading = false,
   hideTargetPicker,
   task,
   defaultRequiresDoc,
@@ -47,7 +54,9 @@ export function AddRoadmapTaskDialog({
   const { upsertTask } = useRoadmapCatalogMutations();
   const initial = () => (task ? draftFromTask(task) : emptyDraft({ requiresDoc: defaultRequiresDoc }));
   const [draft, setDraft] = useState<TaskDraft>(initial);
-  const [targetIds, setTargetIds] = useState<string[]>(() => (companies && hideTargetPicker ? companies.map((c) => c.id) : []));
+  // Con una sola startup no hay nada que elegir: se preselecciona.
+  const defaultTargets = () => (companies && (hideTargetPicker || companies.length === 1) ? companies.map((c) => c.id) : []);
+  const [targetIds, setTargetIds] = useState<string[]>(defaultTargets);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -57,12 +66,23 @@ export function AddRoadmapTaskDialog({
     if (open) requestId.current = newClientRequestId();
   }, [open]);
 
-  const picking = !task && !!companies && !hideTargetPicker;
+  const picking = !task && !hideTargetPicker && (!!companies || companiesLoading);
+  const loadingCompanies = picking && (companiesLoading || !companies);
+  const noCompanies = picking && !loadingCompanies && companies?.length === 0;
+  const singleCompany = picking && companies?.length === 1;
+  const groupRef = useRef<HTMLFieldSetElement>(null);
+  const firstTargetRef = useRef<HTMLButtonElement>(null);
+  const companyKey = companies?.map((c) => c.id).join(",") ?? "";
+  // La lista puede llegar después de abrir el diálogo: si resulta ser una sola, queda elegida.
+  useEffect(() => {
+    if (open && picking && singleCompany && companies) setTargetIds(companies.map((c) => c.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, picking, singleCompany, companyKey]);
 
   const resetAndOpenChange = (o: boolean) => {
     if (o) {
       setDraft(initial());
-      setTargetIds(companies && hideTargetPicker ? companies.map((c) => c.id) : []);
+      setTargetIds(defaultTargets());
       setError(null);
       setMoreOpen(false);
     }
@@ -76,7 +96,10 @@ export function AddRoadmapTaskDialog({
       return;
     }
     if (picking && targetIds.length === 0) {
-      setError("Elige al menos una startup.");
+      setError(TARGETS_ERROR);
+      // El foco va al primer checkbox y el scroll deja a la vista la leyenda y el comienzo de la lista, aunque el grupo sea más alto que el cuerpo.
+      firstTargetRef.current?.focus({ preventScroll: true });
+      groupRef.current?.scrollIntoView?.({ block: "start" });
       return;
     }
     setError(null);
@@ -104,8 +127,10 @@ export function AddRoadmapTaskDialog({
       title={title}
       description={description}
       onSubmit={save}
-      submitLabel={task ? "Guardar cambios" : companies ? "Pedir tarea" : "Agregar tarea"}
+      submitLabel={task ? "Guardar cambios" : companies || companiesLoading ? "Pedir tarea" : "Agregar tarea"}
       busy={saving}
+      submitDisabled={loadingCompanies || noCompanies}
+      error={error}
     >
       {/* El margen lateral deja lugar al anillo de foco dentro del área con scroll del diálogo. */}
       <div className="flex flex-col gap-4 px-1">
@@ -116,6 +141,62 @@ export function AddRoadmapTaskDialog({
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           placeholder="Ej: Subir cap table actualizada"
         />
+        {picking && (
+          <fieldset
+            ref={groupRef}
+            className="flex min-w-0 flex-col gap-2"
+            aria-describedby={error === TARGETS_ERROR ? "task-targets-error" : undefined}
+          >
+            <legend className="mb-2 text-base font-medium text-text">Startups a las que se la pides</legend>
+            {loadingCompanies ? (
+              <LoadingState variant="inline" />
+            ) : noCompanies || !companies ? (
+              <div className="flex flex-col items-start gap-1">
+                <p className="text-base text-text-secondary">Todavía no tienes startups conectadas. Conecta startups desde Conexiones.</p>
+                <ActionLink asChild>
+                  <Link to="/conexiones">Ir a Conexiones</Link>
+                </ActionLink>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-text-secondary">
+                    {singleCompany ? "Solo les llega a las que elijas ahora." : "Elige al menos una. Solo les llega a las que elijas ahora."}
+                  </p>
+                  {!singleCompany && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => setTargetIds(targetIds.length === companies.length ? [] : companies.map((c) => c.id))}
+                    >
+                      {targetIds.length === companies.length ? "Quitar todas" : "Elegir todas"}
+                    </Button>
+                  )}
+                </div>
+                <div className="flex flex-col gap-3 rounded-btn border border-border p-3">
+                  {companies.map((c, i) => (
+                    <Checkbox
+                      key={c.id}
+                      ref={i === 0 ? firstTargetRef : undefined}
+                      label={c.name}
+                      checked={targetIds.includes(c.id)}
+                      onCheckedChange={() =>
+                        setTargetIds(targetIds.includes(c.id) ? targetIds.filter((x) => x !== c.id) : [...targetIds, c.id])
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {error === TARGETS_ERROR && (
+              // Sin role="alert": el aviso que se anuncia es el del pie del diálogo.
+              <p id="task-targets-error" className="text-xs text-danger">
+                {TARGETS_ERROR}
+              </p>
+            )}
+          </fieldset>
+        )}
         <TextAreaField
           label="Descripción"
           hint="Opcional. Se ve al abrir el detalle de la tarea."
@@ -139,34 +220,6 @@ export function AddRoadmapTaskDialog({
             </Button>
           )}
         </div>
-        {picking && companies && (
-          <fieldset className="flex min-w-0 flex-col gap-2">
-            <legend className="mb-2 text-base font-medium text-text">Startups a las que se la pides</legend>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-text-secondary">Elige al menos una. Solo les llega a las que elijas ahora.</p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0"
-                onClick={() => setTargetIds(targetIds.length === companies.length ? [] : companies.map((c) => c.id))}
-              >
-                {targetIds.length === companies.length ? "Quitar todas" : "Elegir todas"}
-              </Button>
-            </div>
-            <div className="flex flex-col gap-3 rounded-btn border border-border p-3">
-              {companies.map((c) => (
-                <Checkbox
-                  key={c.id}
-                  label={c.name}
-                  checked={targetIds.includes(c.id)}
-                  onCheckedChange={() =>
-                    setTargetIds(targetIds.includes(c.id) ? targetIds.filter((x) => x !== c.id) : [...targetIds, c.id])
-                  }
-                />
-              ))}
-            </div>
-          </fieldset>
-        )}
         <Collapsible open={moreOpen} onOpenChange={setMoreOpen} className="flex flex-col items-start gap-3">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" size="sm" icon={<ChevronDown className={moreOpen ? "rotate-180" : undefined} aria-hidden="true" />}>
@@ -206,14 +259,6 @@ export function AddRoadmapTaskDialog({
             Le avisamos por correo a {notifyNames.length <= 3 ? notifyNames.join(", ") : `${notifyNames.length} startups`}.
           </p>
         )}
-        <div aria-live="polite">
-          {error && (
-            <p role="alert" className="flex items-center gap-1 text-base text-danger">
-              <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              {error}
-            </p>
-          )}
-        </div>
       </div>
     </FormDialog>
   );
