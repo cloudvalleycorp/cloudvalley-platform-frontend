@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { groupStartupTasks, isFundTask, sortTasks } from "@/lib/tasks";
 import { ActionLink, Button, Card, TaskList, TaskRow } from "@/components/ds";
@@ -10,6 +10,8 @@ type Props = {
   tasks: RoadmapTask[];
   loading: boolean;
   onToggleDone: (task: RoadmapTask) => void | Promise<unknown>;
+  // Abre el detalle como panel sobre el Dashboard, sin cambiar de página (FND-33).
+  onOpenTask: (task: RoadmapTask) => void;
 };
 
 // Qué tengo pendiente (D83): las pendientes agrupadas como en Roadmap, un grupo por fondo (con su nombre),
@@ -26,8 +28,7 @@ function areaLabel(t: RoadmapTask): string | undefined {
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
-export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
-  const navigate = useNavigate();
+export function ActionCenterSection({ tasks, loading, onToggleDone, onOpenTask }: Props) {
   const [confirming, setConfirming] = useState<RoadmapTask | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const pendingAll = tasks.filter((t) => t.status !== "done");
@@ -87,7 +88,7 @@ export function ActionCenterSection({ tasks, loading, onToggleDone }: Props) {
                     done={false}
                     disabled={busy.has(t.startup_task_id)}
                     onDoneChange={() => request(t)}
-                    onOpen={() => navigate(`/roadmap?task=${encodeURIComponent(t.startup_task_id)}`)}
+                    onOpen={() => onOpenTask(t)}
                   />
                 ))}
               </TaskList>

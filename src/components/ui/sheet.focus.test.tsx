@@ -38,3 +38,33 @@ describe("Sheet: al cerrar devuelve el foco y libera la página", () => {
     expect(opener.closest("[aria-hidden='true']")).toBeNull();
   });
 });
+
+describe("Sheet: el botón Cerrar tiene área táctil", () => {
+  it("lleva hit-target sin cambiar su tamaño visual", () => {
+    render(
+      <Sheet open>
+        <SheetContent>
+          <SheetTitle>Panel</SheetTitle>
+          <SheetDescription>Detalle</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    expect(screen.getByRole("button", { name: "Cerrar" })).toHaveClass("hit-target");
+  });
+});
+
+describe("SheetTitle: una palabra larga corta dentro de su caja", () => {
+  it("lleva break-words y conserva la clase que pase el consumidor", () => {
+    render(
+      <Sheet open>
+        <SheetContent>
+          <SheetTitle className="extra">Supercalifragilisticoexpialidos</SheetTitle>
+          <SheetDescription>Detalle</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    const title = screen.getByText("Supercalifragilisticoexpialidos");
+    expect(title.className).toContain("break-words");
+    expect(title.className).toContain("extra");
+  });
+});

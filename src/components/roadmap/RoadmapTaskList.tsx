@@ -29,7 +29,7 @@ type RowActions = {
 
 const defaultCanManage = (t: RoadmapTask) => !!t.requested_by_user_id;
 
-function UploadAction({ task, onUpload }: { task: RoadmapTask; onUpload?: (task: RoadmapTask, file: File) => void }) {
+export function UploadAction({ task, onUpload }: { task: RoadmapTask; onUpload?: (task: RoadmapTask, file: File) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const label = task.document_id ? "Reemplazar documento" : "Subir documento";
   return (

@@ -7,13 +7,19 @@ import type { RoadmapTask } from "@/lib/roadmap";
 const task = (over: Partial<RoadmapTask>) =>
   ({ startup_task_id: "s1", task_id: "t1", status: "pending", title: "Subir el cap table", due_date: null, is_overdue: false, scope: "fund", fund_name: "Fondo Norte", ...over }) as unknown as RoadmapTask;
 
-const renderIt = (tasks: RoadmapTask[], onToggleDone = vi.fn()) => {
+const renderIt = (tasks: RoadmapTask[], onToggleDone = vi.fn(), onOpenTask = vi.fn()) => {
   render(
     <MemoryRouter>
-      <ActionCenterSection tasks={tasks} loading={false} onToggleDone={onToggleDone} />
+      <ActionCenterSection tasks={tasks} loading={false} onToggleDone={onToggleDone} onOpenTask={onOpenTask} />
     </MemoryRouter>,
   );
   return onToggleDone;
+};
+
+const renderOpen = (tasks: RoadmapTask[]) => {
+  const onOpenTask = vi.fn();
+  renderIt(tasks, vi.fn(), onOpenTask);
+  return onOpenTask;
 };
 
 describe("Qué tengo pendiente: cumplir una tarea del fondo (FND-05)", () => {
@@ -83,5 +89,14 @@ describe("Qué tengo pendiente: orden global y prioridad (FND-04)", () => {
     renderIt([task({ criticality: "critical", due_date: iso, is_overdue: true })]);
     const pill = screen.getByText("Crítica · Vencida hace 2 días");
     expect(`${pill.className} ${pill.parentElement?.className ?? ""}`).toMatch(/warning/);
+  });
+});
+
+describe("Qué tengo pendiente: abrir una tarea (FND-33)", () => {
+  it("abrir el título avisa a la pantalla con la tarea y no navega a Roadmap", () => {
+    const t = task({});
+    const onOpenTask = renderOpen([t]);
+    fireEvent.click(screen.getByText("Subir el cap table"));
+    expect(onOpenTask).toHaveBeenCalledWith(t);
   });
 });

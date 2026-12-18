@@ -45,7 +45,7 @@ export function DocumentAnalyticsSheet({ open, onOpenChange, companyId, document
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className={cn(styles.panel, "shadow-none")}>
-        <SheetHeader className="text-left">
+        <SheetHeader className="pr-8 text-left">
           <SheetTitle>Actividad de este documento</SheetTitle>
           <SheetDescription>Quién lo abrió y quién lo descargó.</SheetDescription>
         </SheetHeader>

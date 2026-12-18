@@ -27,12 +27,13 @@ const docs = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useRoadmap", () => ({ useRoadmap: () => roadmap.v }));
 vi.mock("@/hooks/useDocuments", () => ({ useDocuments: () => docs.v }));
 
-const renderPage = () =>
+const renderPage = (path = "/dashboard") =>
   render(
-    <MemoryRouter initialEntries={["/dashboard"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/login" element={<div>pantalla de login</div>} />
+        <Route path="/roadmap" element={<div>pantalla de tareas</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -73,6 +74,26 @@ describe("Dashboard: errores de carga", () => {
   it("sin errores no hay avisos", () => {
     renderPage();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("centro de acción")).toBeInTheDocument();
+  });
+});
+
+describe("Dashboard: el detalle de una tarea es un panel sobre el Dashboard (FND-33)", () => {
+  const task = { startup_task_id: "st1", task_id: "t1", title: "Subir el deck", status: "pending", pillar_id: null, scope: "startup", requires_doc: true, requires_report: false, document_id: null, criticality: "critical", is_overdue: false, due_date: null, created_at: null };
+
+  it("abre el panel de la tarea de ?task= sin salir del Dashboard", async () => {
+    roadmap.v = { ...roadmap.v, tasks: [task] };
+    renderPage("/dashboard?task=st1");
+    expect(await screen.findByRole("heading", { name: "Subir el deck" })).toBeInTheDocument();
+    expect(screen.getByText("centro de acción")).toBeInTheDocument();
+    expect(screen.queryByText("pantalla de tareas")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Subir en Tareas/ })).toHaveAttribute("href", "/roadmap?task=st1");
+  });
+
+  it("una tarea inexistente no deja panel y se queda en el Dashboard", () => {
+    roadmap.v = { ...roadmap.v, tasks: [task] };
+    renderPage("/dashboard?task=nope");
+    expect(screen.queryByRole("heading", { name: "Subir el deck" })).not.toBeInTheDocument();
     expect(screen.getByText("centro de acción")).toBeInTheDocument();
   });
 });

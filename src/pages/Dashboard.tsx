@@ -33,6 +33,8 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { useReadOnly } from "@/hooks/useReadOnly";
+import { useUrlState } from "@/hooks/useUrlState";
+import { RoadmapTaskDetailSheet } from "@/components/roadmap/RoadmapTaskDetailSheet";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 
 // Arreglo estable: un [] nuevo en cada render reiniciaría el borrador del selector
@@ -148,6 +150,22 @@ export default function Dashboard() {
       }),
     [sources.accounts, sources.connections, financial.metrics, financial.logs, sources.rawFields, financial.warnings, backendHealthIssues]
   );
+  // El detalle de una tarea se abre sobre el Dashboard y vive en ?task= (FND-33): Atrás lo cierra, cerrar
+  // reemplaza la entrada, recargar lo reabre. Cumplir y subir no cambian: se hacen con la fila o en Tareas.
+  const [taskParam, setTaskParam] = useUrlState<string>("task", "");
+  const openTask = useMemo(
+    () => (taskParam ? (roadmap.tasks.find((t) => t.startup_task_id === taskParam) ?? null) : null),
+    [taskParam, roadmap.tasks],
+  );
+  // Regla 9: una tarea que ya no existe se avisa y se limpia de la URL; con la carga fallida o en curso no se decide nada.
+  useEffect(() => {
+    if (!taskParam || roadmap.loading || roadmap.error) return;
+    if (!roadmap.tasks.some((t) => t.startup_task_id === taskParam)) {
+      toast.info("No encontramos esa tarea. Puede que se haya eliminado.");
+      setTaskParam("", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskParam, roadmap.tasks, roadmap.loading, roadmap.error]);
   const handleToggleDone = async (task: RoadmapTask) => {
     await roadmap.toggleStatus(task.startup_task_id, "done");
   };
@@ -241,7 +259,7 @@ export default function Dashboard() {
                   </Card>
                 )
               ) : (
-                <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} onToggleDone={handleToggleDone} />
+                <ActionCenterSection tasks={roadmap.tasks} loading={roadmap.loading} onToggleDone={handleToggleDone} onOpenTask={(t) => setTaskParam(t.startup_task_id)} />
               )}
               <DataReadinessSection
                 issues={healthIssues}
@@ -257,6 +275,15 @@ export default function Dashboard() {
         {company_id && hasData && !pageLoading && <ReportViewsSection isOwner={!!is_owner} writeBlocked={writeBlocked} />}
         {company_id && <MemberWelcomeCard kind="startup" />}
       </div>
+
+      <RoadmapTaskDetailSheet
+        task={openTask}
+        onClose={() => setTaskParam("", { replace: true })}
+        startupActions={{
+          uploadLink: (t) => `/roadmap?task=${encodeURIComponent(t.startup_task_id)}`,
+          writeBlockedReason: writeBlocked,
+        }}
+      />
     </AppLayout>
   );
 }

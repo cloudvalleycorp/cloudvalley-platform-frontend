@@ -65,7 +65,7 @@ const SheetBody = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Conten
         {...props}
       >
         {children}
-        <SheetPrimitive.Close className="absolute right-4 top-4 rounded-btn opacity-70 transition-opacity data-[state=open]:bg-pill-bg hover:opacity-100 focus:outline-none focus:shadow-focus disabled:pointer-events-none">
+        <SheetPrimitive.Close className="hit-target absolute right-4 top-4 rounded-btn opacity-70 transition-opacity data-[state=open]:bg-pill-bg hover:opacity-100 focus:outline-none focus:shadow-focus disabled:pointer-events-none">
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </SheetPrimitive.Close>
@@ -97,7 +97,7 @@ const SheetTitle = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <SheetPrimitive.Title ref={ref} className={cn("text-lg font-semibold text-text", className)} {...props} />
+  <SheetPrimitive.Title ref={ref} className={cn("text-lg font-semibold text-text break-words", className)} {...props} />
 ));
 SheetTitle.displayName = SheetPrimitive.Title.displayName;
 

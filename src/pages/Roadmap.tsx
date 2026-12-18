@@ -1,10 +1,10 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { Map, Plus, Compass } from "lucide-react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { Map, Plus } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { SkeletonSection } from "@/components/SkeletonSection";
@@ -93,16 +93,9 @@ export default function Roadmap() {
     }
   };
 
-  // Deep-link desde el Action Center del Dashboard (?task=<startup_task_id>)
-  // — mismo patrón single-use que ?report=/?doc= en InvestorCompany.tsx: se
-  // consume una sola vez y se limpia de la URL. deepLinkTaskId (ref, capturado
-  // en el primer render) sobrevive a esa limpieza para poder mostrar el
-  // banner "Llegaste desde…" mientras esa misma tarea sigue abierta.
   // El detalle de una tarea es una tarea con URL (?task=<startup_task_id>): abrir hace push (Atrás lo cierra),
-  // cerrar reemplaza la entrada; recargar o compartir el enlace lo reabre. deepLinkTaskId (ref, capturado en el
-  // primer render) alimenta el banner "Llegaste desde…" mientras esa misma tarea sigue abierta.
-  const [searchParams] = useSearchParams();
-  const deepLinkTaskId = useRef(searchParams.get("task")).current;
+  // cerrar reemplaza la entrada; recargar o compartir el enlace lo reabre. El Dashboard abre este mismo detalle
+  // sobre sí mismo (FND-33); aquí llegan los enlaces (correo, "Subir en Tareas").
   const [taskParam, setTaskParam] = useUrlState<string>("task", "");
   const openTask = useMemo(
     () => (taskParam ? (tasks.find((t) => t.startup_task_id === taskParam) ?? null) : null),
@@ -183,13 +176,6 @@ export default function Roadmap() {
           }
         />
 
-        {deepLinkTaskId && openTask?.startup_task_id === deepLinkTaskId && (
-          <div className="mb-6 flex items-center gap-2 text-base text-text-secondary" aria-live="polite">
-            <Compass size={16} strokeWidth={1.5} aria-hidden="true" />
-            Llegaste desde el Dashboard.
-          </div>
-        )}
-
         {loadingRoadmap ? (
           <SkeletonSection rows={4} columns={2} />
         ) : roadmapError ? (
@@ -230,6 +216,7 @@ export default function Roadmap() {
       <RoadmapTaskDetailSheet
         task={openTask}
         onClose={() => setOpenTask(null)}
+        startupActions={{ onUpload: handleUpload, writeBlockedReason: readOnly.explanation }}
         ownTaskActions={
           openTask && canManageTask(openTask)
             ? {
