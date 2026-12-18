@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
-import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
 import { DataTable } from "@/components/DataTable";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
@@ -389,7 +388,6 @@ export default function AdminFinancialData() {
   return (
     <AppLayout>
       <div className="page-container">
-        <BackLink to="/admin" label="Volver a Ecosistema CloudValley" className="mb-6" />
         <PageHeader title="Planes y datos" subtitle="Qué plan tiene cada startup y el seguimiento de sus reportes mensuales." />
 
         <DataTableToolbar

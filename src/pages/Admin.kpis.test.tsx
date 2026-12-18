@@ -12,6 +12,7 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const urls: string[] = [];
 let failPeriod: string | null = null;
+let comparedTo: string | null = null;
 
 function Where() {
   const l = useLocation();
@@ -21,6 +22,7 @@ function Where() {
 beforeEach(() => {
   urls.length = 0;
   failPeriod = null;
+  comparedTo = null;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => {
     const url = String(u);
     urls.push(url);
@@ -28,7 +30,7 @@ beforeEach(() => {
       return json({
         counts: { active_companies: 7, active_funds: 2, active_users: 15 },
         deltas: { active_companies: 1, active_funds: 0, active_users: null },
-        compared_to_date: null,
+        compared_to_date: comparedTo,
       });
     if (url.includes("list-report-status")) {
       const period = new URL(url).searchParams.get("period");
@@ -63,11 +65,19 @@ describe("Admin: tarjetas de Ecosistema", () => {
     expect(screen.getByText("Incluye admins y demo. No mide uso. La lista suma las desactivadas.")).toBeInTheDocument();
   });
 
-  it("el cambio del mes va aparte de la definición, en las cuatro tarjetas", async () => {
+  it("el cambio dice contra qué fecha compara, no 'este mes' (ADM-16)", async () => {
+    comparedTo = "2026-12-12";
     renderPage();
-    expect(await screen.findByText("+1 este mes")).toBeInTheDocument();
-    expect(screen.getByText("Sin cambios este mes")).toBeInTheDocument();
+    expect(await screen.findByText("+1 desde el 12 de diciembre de 2026")).toBeInTheDocument();
+    expect(screen.getByText("Sin cambios desde el 12 de diciembre de 2026")).toBeInTheDocument();
     expect(screen.getByText("Sin comparación")).toBeInTheDocument();
+    expect(screen.queryByText(/este mes/)).toBeNull();
+  });
+
+  it("sin fecha de comparación, ninguna tarjeta inventa una: dice Sin comparación", async () => {
+    renderPage();
+    expect(await screen.findAllByText("Sin comparación")).toHaveLength(3);
+    expect(screen.queryByText(/desde el/)).toBeNull();
     expect(await screen.findByText("Ninguna hace más de 7 días")).toBeInTheDocument();
     expect(screen.getByText("Solicitudes sin resolver.")).toBeInTheDocument();
   });

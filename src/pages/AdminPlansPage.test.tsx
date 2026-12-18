@@ -92,6 +92,13 @@ describe("AdminPlansPage: acceso", () => {
 });
 
 describe("AdminPlansPage: fondos y seats", () => {
+  it("ADM-25: página de primer nivel del menú, sin enlace 'Volver a Ecosistema'", async () => {
+    wrap();
+    await screen.findByText("Fondo Norte");
+    expect(screen.queryByText(/Volver a Ecosistema/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Volver/ })).toBeNull();
+  });
+
   it("lista conectadas, vigencia, seats y marca el fondo que vence en menos de 30 días", async () => {
     wrap();
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;

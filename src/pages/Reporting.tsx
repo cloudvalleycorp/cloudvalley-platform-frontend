@@ -26,13 +26,12 @@ import {
   DELETE_FINANCIAL_REPORT_URL,
   type ReportSummary,
 } from "@/lib/financialReports";
-import { MONTH_LABELS, toPeriodString } from "@/lib/metricPeriod";
+import { MONTH_LABELS, toPeriodString, parsePeriodString } from "@/lib/metricPeriod";
+import { lastCompletePeriod } from "@/lib/variation";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { toast } from "sonner";
 import { FileText, Trash2, Search } from "lucide-react";
 import InvestorReporting from "@/pages/InvestorReporting";
-
-const now = new Date();
 
 const ESTADO_FILTROS = [
   { value: "todos", label: "Todos" },
@@ -181,7 +180,11 @@ export default function Reporting() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, is_owner]);
   const [newName, setNewName] = useState("");
-  const [newPeriod, setNewPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
+  const [newPeriod, setNewPeriod] = useState(() => {
+    // El mes por defecto de un reporte nuevo es el último mes cerrado; el mes en curso sigue disponible en el selector.
+    const { y, m } = parsePeriodString(lastCompletePeriod());
+    return { month: m, year: y };
+  });
   const [creating, setCreating] = useState(false);
 
   const createReport = async () => {
@@ -449,7 +452,6 @@ export default function Reporting() {
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="Por ejemplo, Reporte mensual"
-          className="p-1"
         />
         <FormField label="Período" helpText="El reporte muestra los datos de este mes y no cambia solo con el tiempo.">
           <PeriodSelect period={newPeriod} onChange={setNewPeriod} className="w-full" />

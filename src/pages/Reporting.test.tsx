@@ -122,3 +122,38 @@ describe("Reporting: se actualiza tras una escritura del Asistente", () => {
     expect(await screen.findByText("Reporte de octubre")).toBeInTheDocument();
   });
 });
+
+describe("Reporting: el mes de un reporte nuevo es el último mes cerrado (FND-19)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("el selector del diálogo arranca en el mes anterior, no en el mes en curso", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
+    expect(trigger).toHaveTextContent("Nov 2026");
+    expect(trigger).not.toHaveTextContent("Dic 2026");
+  });
+});
+
+describe("Reporting: diálogo Nuevo reporte", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("Nombre y Período comparten el mismo borde izquierdo: el campo Nombre no lleva relleno propio", async () => {
+    mockFetch({ reports: () => ok({ reports: [REPORT] }) });
+    renderPage("/reporting?nuevo=1");
+    const input = await screen.findByLabelText("Nombre");
+    const field = input.closest("div") as HTMLElement;
+    expect(field.className).not.toMatch(/(^|\s)p-\d/);
+  });
+});

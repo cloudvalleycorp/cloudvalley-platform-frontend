@@ -579,3 +579,25 @@ describe("ReportEditor: un solo bloque Enviar al fondo (D69)", () => {
     await waitFor(() => expect(err).toHaveBeenCalledWith(expect.stringContaining("Pídele a quien administra tu startup")));
   });
 });
+
+describe("ReportEditor: el mes por defecto es el último mes cerrado (FND-19)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("un reporte sin período guardado ni ?periodo= se previsualiza en el mes anterior al actual", async () => {
+    mockFetch({ report: () => json({ ...REPORT, period: null }) });
+    renderPage("/reporting/r1?modo=vista-previa");
+    const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
+    expect(trigger).toHaveTextContent("Nov 2026");
+  });
+
+  it("el período guardado del reporte no cambia", async () => {
+    mockFetch();
+    renderPage("/reporting/r1?modo=vista-previa");
+    const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
+    await waitFor(() => expect(trigger).toHaveTextContent("Oct 2026"));
+  });
+});

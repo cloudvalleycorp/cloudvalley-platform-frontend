@@ -49,7 +49,7 @@ import type { ReportPdfSection } from "@/lib/reportPdf";
 import { exportReportPdf, loadLogoDataUrl, openPdfTab, showReportPdf, PDF_FAILED_MESSAGE, PDF_LOGO_SUPPORTED_BY_BACKEND } from "@/lib/reportPdfExport";
 import { buildLivePdfSections, exportablePdfSections, hasPdfContent, pdfPeriodLabels, reportUsesRawFields } from "@/lib/reportPdfSections";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
-import { formatChangePercent, roundsToNoChange } from "@/lib/variation";
+import { formatChangePercent, roundsToNoChange, lastCompletePeriod } from "@/lib/variation";
 import { formatCardValue } from "@/lib/reportCardValue";
 import { NOT_APPLICABLE_HELP, NOT_APPLICABLE_LABEL } from "@/lib/metricApplicability";
 import {
@@ -78,8 +78,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-const now = new Date();
 
 function formatSavedPeriod(period: string): string {
   const { y, m } = parsePeriodString(period);
@@ -220,7 +218,9 @@ export default function ReportEditor() {
       const [y, m] = urlPeriodValid.split("-").map(Number);
       return { month: m, year: y };
     }
-    return { month: now.getMonth() + 1, year: now.getFullYear() };
+    // Sin período en la URL ni guardado en el reporte: el último mes cerrado (el guardado lo pisa al cargar).
+    const { y, m } = parsePeriodString(lastCompletePeriod());
+    return { month: m, year: y };
   });
   // Atrás/adelante cambia la URL sin remontar el componente: la vista tiene que
   // seguir a la URL, no al revés.
@@ -431,6 +431,7 @@ export default function ReportEditor() {
   const infoHistory = useMemo<MetricHistoryPoint[]>(() => {
     if (!openInfo) return [];
     const out: MetricHistoryPoint[] = [];
+    const now = new Date();
     let m = now.getMonth() + 1;
     let y = now.getFullYear();
     for (let i = 0; i < 12; i++) {

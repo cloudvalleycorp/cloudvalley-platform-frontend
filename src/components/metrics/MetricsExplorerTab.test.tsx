@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import { toast } from "sonner";
+
 import { MetricsExplorerTab } from "@/components/metrics/MetricsExplorerTab";
 import type { MetricDef } from "@/lib/metrics";
 
@@ -35,6 +37,7 @@ const financial = vi.hoisted(() => ({
   value: null as unknown,
 }));
 
+vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/hooks/useFinancialMetrics", () => ({
   useFinancialMetrics: () => financial.value,
 }));
@@ -261,5 +264,56 @@ describe("Explorador: vista, categoría y mes viven en la URL (M32, reglas 1, 2,
   it("una categoría que no existe cae en la primera y se corrige en la URL", () => {
     renderWithUrl("/metrics?tab=explorer&categoria=inexistente");
     expect(screen.getByTestId("url")).not.toHaveTextContent("inexistente");
+  });
+});
+
+describe("Explorador: el mes por defecto es el último mes cerrado (FND-19)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("sin ?mes= la carga mensual abre en el mes anterior al actual, y el año de la vista anual sigue siendo el actual", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual");
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", "2026-11");
+  });
+
+  it("en enero, el último mes cerrado es diciembre del año anterior", () => {
+    vi.setSystemTime(new Date(2027, 0, 5));
+    renderWithUrl("/metrics?tab=explorer&vista=mensual");
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", "2026-12");
+  });
+
+  it("un ?mes= válido no cambia", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual&mes=2026-12");
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", "2026-12");
+  });
+});
+
+describe("Explorador: aviso de ?mes= o ?anio= inválido", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 17));
+    vi.mocked(toast.info).mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("con ?mes=2026-13 avisa una sola vez y muestra el último mes cerrado", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual&mes=2026-13");
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("No reconocemos el mes"));
+    expect(screen.getByTestId("panel")).toHaveAttribute("data-period", "2026-11");
+  });
+
+  it("con ?anio= inválido avisa del año", () => {
+    renderWithUrl("/metrics?tab=explorer&anio=20x6");
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("No reconocemos el año"));
+  });
+
+  it("con un mes válido o sin parámetro no avisa", () => {
+    renderWithUrl("/metrics?tab=explorer&vista=mensual&mes=2026-10");
+    renderWithUrl("/metrics?tab=explorer&vista=mensual");
+    expect(toast.info).not.toHaveBeenCalled();
   });
 });

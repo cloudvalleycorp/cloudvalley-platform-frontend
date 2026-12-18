@@ -19,7 +19,8 @@ import { LayoutGrid, Table2, ListChecks, PencilLine, BarChart3 } from "lucide-re
 import iconStyles from "@/styles/icon.module.css";
 import { type MetricDef, type RawField, sourceLabel } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
-import { periodKey, prevMonth, toPeriodString, periodRange } from "@/lib/metricPeriod";
+import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString } from "@/lib/metricPeriod";
+import { lastCompletePeriod } from "@/lib/variation";
 import { periodLabel } from "@/lib/workbookDecisions";
 import { RAW_INPUT_KEYS } from "@/lib/financialReports";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
@@ -34,8 +35,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { MANUAL_FORM_PAUSED_MESSAGE } from "@/lib/financialData";
 import { labelForCategory } from "@/lib/metricCategories";
-
-const now = new Date();
 
 type ViewMode = "annual" | "monthly";
 const VIEW_KEY = "cv:metrics:view";
@@ -90,22 +89,29 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
   const activeCat = categoriaParam;
   const setActiveCat = (c: string) => setCategoriaParam(c);
   const patchUrl = useUrlPatch();
-  const [mesParam, , { invalid: mesInvalido }] = useUrlState<string>("mes", "");
-  const [anioParam, , { invalid: anioInvalido }] = useUrlState<string>("anio", "");
+  const [mesParam] = useUrlState<string>("mes", "");
+  const [anioParam] = useUrlState<string>("anio", "");
+  // useUrlState solo informa "invalid" con `allowed`; mes y año tienen formato, no lista: se calcula acá con la misma regla que los usa.
+  const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+  const ANIO_RE = /^\d{4}$/;
+  const mesInvalido = mesParam !== "" && !MES_RE.test(mesParam) ? mesParam : null;
+  const anioInvalido = anioParam !== "" && !ANIO_RE.test(anioParam) ? anioParam : null;
   // Regla 9: un valor inválido muestra el por defecto con un aviso concreto.
   useEffect(() => {
     if (vistaInvalida) toast.info(`No reconocemos la vista "${vistaInvalida}". Mostramos la vista ${view === "monthly" ? "mensual" : "anual"}.`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vistaInvalida]);
   useEffect(() => {
-    if (mesInvalido) toast.info(`No reconocemos el mes "${mesInvalido}". Mostramos el mes actual.`);
+    if (mesInvalido) toast.info(`No reconocemos el mes "${mesInvalido}". Mostramos el último mes cerrado.`);
     if (anioInvalido) toast.info(`No reconocemos el año "${anioInvalido}". Mostramos el año actual.`);
   }, [mesInvalido, anioInvalido]);
-  const mesValido = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesParam);
+  // Sin ?mes= válido, el último mes cerrado: el mes en curso está incompleto. La fecha se lee al renderizar.
+  const closedMonth = parsePeriodString(lastCompletePeriod());
+  const mesValido = MES_RE.test(mesParam);
   const period = mesValido
     ? { month: Number(mesParam.slice(5)), year: Number(mesParam.slice(0, 4)) }
-    : { month: now.getMonth() + 1, year: now.getFullYear() };
-  const year = /^\d{4}$/.test(anioParam) ? Number(anioParam) : now.getFullYear();
+    : { month: closedMonth.m, year: closedMonth.y };
+  const year = ANIO_RE.test(anioParam) ? Number(anioParam) : new Date().getFullYear();
   const setPeriod = (p: { month: number; year: number }) =>
     patchUrl({ mes: `${p.year}-${String(p.month).padStart(2, "0")}` }, { replace: true });
   const setYear = (y: number) => patchUrl({ anio: String(y) }, { replace: true });
@@ -348,8 +354,9 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
   const infoHistory = useMemo<MetricHistoryPoint[]>(() => {
     if (!openInfo) return [];
     const out: MetricHistoryPoint[] = [];
-    let m = now.getMonth() + 1;
-    let y = now.getFullYear();
+    const closed = parsePeriodString(lastCompletePeriod());
+    let m = closed.m;
+    let y = closed.y;
     for (let i = 0; i < 12; i++) {
       let v: number | null = null;
       if (openInfo.metric_type === "input" && openInfo.input_key) {

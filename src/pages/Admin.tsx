@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
 import { LIST_FINANCIAL_REPORT_STATUS_URL, currentPeriod, type ReportStatusEntry } from "@/lib/financialData";
+import { formatPlanDate } from "@/lib/plans";
 import { lastCompletePeriod, periodName, variationDelta } from "@/lib/variation";
 import { Badge, Button, Card, CardMessage, CardRow, CardRows, InteractiveCard, StatTile } from "@/components/ds";
 import { AlertTriangle, Compass, Download, FileBarChart } from "lucide-react";
@@ -43,10 +44,12 @@ function daysAgo(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
 }
 
-function deltaText(value: number | null): string {
-  if (value === null) return variationDelta(null, null).text;
-  if (value === 0) return variationDelta(0, "este mes").text;
-  return `${value > 0 ? "+" : ""}${value} este mes`;
+// El servidor compara contra el último corte diario anterior, no contra el mes: el texto dice contra qué fecha (ADM-16).
+function deltaText(value: number | null, comparedToDate: string | null): string {
+  const date = formatPlanDate(comparedToDate);
+  if (value === null || !date) return variationDelta(null, null).text;
+  if (value === 0) return variationDelta(0, `desde el ${date}`).text;
+  return `${value > 0 ? "+" : ""}${value} desde el ${date}`;
 }
 
 /** Importaciones con errores de un período (el período es el mes de los datos, no el día en que se cargaron). */
@@ -180,7 +183,7 @@ export default function Admin() {
             <StatTile
               label="Startups activas"
               value={String(kpis.counts.active_companies)}
-              delta={{ text: deltaText(kpis.deltas.active_companies) }}
+              delta={{ text: deltaText(kpis.deltas.active_companies, kpis.compared_to_date) }}
               context="Incluye demo. No mide uso."
               className={KPI_ALIGN}
               onOpen={() => navigate("/admin/companies?estado=active")}
@@ -188,7 +191,7 @@ export default function Admin() {
             <StatTile
               label="Fondos activos"
               value={String(kpis.counts.active_funds)}
-              delta={{ text: deltaText(kpis.deltas.active_funds) }}
+              delta={{ text: deltaText(kpis.deltas.active_funds, kpis.compared_to_date) }}
               context="Incluye demo. No mide uso."
               className={KPI_ALIGN}
               onOpen={() => navigate("/admin/funds?estado=active")}
@@ -196,7 +199,7 @@ export default function Admin() {
             <StatTile
               label="Usuarios activos"
               value={String(kpis.counts.active_users)}
-              delta={{ text: deltaText(kpis.deltas.active_users) }}
+              delta={{ text: deltaText(kpis.deltas.active_users, kpis.compared_to_date) }}
               context="Incluye admins y demo. No mide uso. La lista suma las desactivadas."
               className={KPI_ALIGN}
               onOpen={() => navigate("/admin/users")}

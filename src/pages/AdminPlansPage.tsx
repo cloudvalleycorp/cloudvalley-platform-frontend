@@ -1,5 +1,4 @@
 import { AppLayout } from "@/components/AppLayout";
-import { BackLink } from "@/components/BackLink";
 import { LoadingState } from "@/components/LoadingState";
 import { PageHeader } from "@/components/PageHeader";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
@@ -29,7 +28,6 @@ export default function AdminPlansPage() {
   return (
     <AppLayout>
       <div className="page-container space-y-6">
-        <BackLink to="/admin" label="Volver a Ecosistema CloudValley" />
         <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, cobertura Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
 
         <AnchorBlock id="registro" label="Registro" className="space-y-6">
