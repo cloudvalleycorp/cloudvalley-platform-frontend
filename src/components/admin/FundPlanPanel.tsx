@@ -22,12 +22,12 @@ export function capText(plan: AdminFundPlanData | null): string {
   return `${plan.connected_count} de ${plan.connection_cap}`;
 }
 
-/** "2 de 5 usados"; "Ninguno cargado" cuando no hay cupo ni seats asignados (el servidor trata un cupo ausente como 0). */
+/** "2 de 5 usadas"; "Ninguno cargado" cuando no hay cupo ni seats asignados (el servidor trata un cupo ausente como 0). */
 export function seatsText(plan: AdminFundPlanData | null): string {
   if (!plan) return "Sin dato";
   const quota = plan.seat_quota ?? 0;
   if (quota === 0 && !plan.seats_assigned_count) return "Ninguno cargado";
-  return `${plan.seats_assigned_count ?? 0} de ${quota} usados`;
+  return `${plan.seats_assigned_count ?? 0} de ${quota} usadas`;
 }
 
 /** Aviso al editar: bajar el cupo por debajo de lo asignado no quita ningún seat (blando hacia adelante), pero el admin debe saberlo. */
@@ -35,8 +35,8 @@ export function affectedSeatsWarning(plan: AdminFundPlanData | null, form: FundP
   const used = plan?.seats_assigned_count ?? 0;
   const quota = parseSeatQuota(form.seatQuota ?? "");
   if (quota !== null && !Number.isNaN(quota) && used > quota) {
-    const n = used === 1 ? "1 seat activo" : `${used} seats activos`;
-    return `El fondo tiene ${n} y el nuevo total de seats disponibles es ${quota}. No se quita ningún seat: solo se frenan las asignaciones nuevas.`;
+    const n = used === 1 ? "1 startup con cobertura Premium" : `${used} startups con cobertura Premium`;
+    return `El fondo tiene ${n} y la nueva cobertura Premium disponible es ${quota}. No se quita ninguna cobertura Premium: solo se frenan las asignaciones nuevas.`;
   }
   return null;
 }
@@ -70,14 +70,14 @@ export function FundPlanPanel({ fundId, fundName, onLoaded }: { fundId: string; 
   return (
     <section aria-labelledby={`fund-plan-${fundId}`} className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <h2 id={`fund-plan-${fundId}`} className="text-base font-medium text-text">Plan y seats</h2>
+        <h2 id={`fund-plan-${fundId}`} className="text-base font-medium text-text">Plan y cobertura Premium</h2>
         <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" />} onClick={() => setEditing(true)}>
           {plan ? "Editar tope y vigencia" : "Cargar tope y vigencia"}
         </Button>
       </div>
 
       <p className="text-xs text-text-secondary">
-        Lugares: cuántas startups puede conectar el fondo. Seats Premium: startups conectadas a las que el fondo les asignó Premium, hasta el máximo que cargas aquí.
+        Lugares: cuántas startups puede conectar el fondo. Cobertura Premium: startups conectadas a las que el fondo les asignó Premium, hasta el máximo que cargas aquí.
       </p>
 
       {(data.missing_plan || !plan) && (
@@ -89,7 +89,7 @@ export function FundPlanPanel({ fundId, fundName, onLoaded }: { fundId: string; 
       {plan && (
         <div className="overflow-x-auto">
           <table className="w-full text-base">
-            <caption className="sr-only">Plan y seats de {fundName}</caption>
+            <caption className="sr-only">Plan y cobertura Premium de {fundName}</caption>
             <tbody>
               <tr className="border-t border-border">
                 <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Vigencia</th>
@@ -100,7 +100,7 @@ export function FundPlanPanel({ fundId, fundName, onLoaded }: { fundId: string; 
                 </td>
               </tr>
               <tr className="border-t border-border">
-                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Seats Premium</th>
+                <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Cobertura Premium</th>
                 <td className="py-2 text-text">{seatsText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
@@ -209,7 +209,7 @@ export function FundPlanDialog({
       open
       onOpenChange={(o) => !o && !busy && onClose()}
       title={creating ? "Cargar tope y vigencia del fondo" : "Editar tope y vigencia del fondo"}
-      description={`Fondo: ${fundName}. Bajar el tope o los seats disponibles no desconecta a nadie ni quita seats: solo frena lo nuevo. El cambio queda registrado con tu motivo.`}
+      description={`Fondo: ${fundName}. Bajar el tope o la cobertura Premium disponible no desconecta a nadie ni quita cobertura Premium: solo frena lo nuevo. El cambio queda registrado con tu motivo.`}
       onSubmit={submit}
       submitLabel={busy ? "Guardando…" : "Guardar"}
       busy={busy}
@@ -231,9 +231,9 @@ export function FundPlanDialog({
         <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} aria-describedby={undefined} />
       </FormField>
       <FormField
-        label="Seats disponibles Premium"
+        label="Cobertura Premium disponible"
         htmlFor="fund-seat-quota"
-        helpText={creating ? "Cuántos seats Premium puede asignar el fondo. Vacío o 0: todavía no tiene seats." : "Vacío deja los seats disponibles como están. 0 deja al fondo sin seats nuevos."}
+        helpText={creating ? "Cuántas startups conectadas puede cubrir con Premium el fondo. Vacío o 0: todavía no tiene cobertura Premium." : "Vacío deja la cobertura Premium disponible como está. 0 deja al fondo sin cobertura Premium nueva."}
         error={submitted ? errors.seatQuota : undefined}
       >
         <Input

@@ -50,15 +50,15 @@ export function AdminFundsPlansBlock() {
   return (
     <SectionCard
       padding="sm"
-      title="Fondos y seats"
-      description="Tope de startups conectadas, vigencia y seats disponibles de cada fondo. Los cambios piden motivo y quedan registrados."
+      title="Fondos y cobertura Premium"
+      description="Tope de startups conectadas, vigencia y cobertura Premium disponible de cada fondo. Los cambios piden motivo y quedan registrados."
     >
       {query.isLoading ? (
         <LoadingCard lines={4} />
       ) : query.isError || !query.data ? (
         <LoadError what="los planes de los fondos" status={errorStatus(query.error)} onRetry={() => void query.refetch()} forbiddenHint="Solo un admin puede verlo." bordered={false} className="p-4" />
       ) : query.data.items.length === 0 ? (
-        <EmptyState icon={Building2} title="Todavía no hay fondos." description="Aquí verás el tope, la vigencia y los seats de cada fondo. Crea un fondo para cargar su plan." action={{ label: "Abrir Fondos", onClick: () => navigate("/admin/funds") }} bordered={false} className="p-8" />
+        <EmptyState icon={Building2} title="Todavía no hay fondos." description="Aquí verás el tope, la vigencia y la cobertura Premium de cada fondo. Crea un fondo para cargar su plan." action={{ label: "Abrir Fondos", onClick: () => navigate("/admin/funds") }} bordered={false} className="p-8" />
       ) : (
         <>
           {query.data.truncated && (
@@ -70,13 +70,13 @@ export function AdminFundsPlansBlock() {
               Desde sm es la tabla de siempre, con desplazamiento contenido y enfocable por si las columnas no caben. */}
           <div className="relative overflow-x-auto focus-visible:outline-none focus-visible:shadow-focus" role="region" aria-label="Tabla de fondos y planes" tabIndex={0}>
             <table className="w-full text-base max-sm:block" role="table">
-              <caption className="sr-only">Fondos, tope de conexiones, vigencia y seats</caption>
+              <caption className="sr-only">Fondos, tope de conexiones, vigencia y cobertura Premium</caption>
               <thead className="max-sm:sr-only" role="rowgroup">
                 <tr className="text-left text-xs text-text-secondary" role="row">
                   <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Fondo</th>
                   <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Conectadas</th>
                   <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Vigencia</th>
-                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Seats</th>
+                  <th scope="col" role="columnheader" className="py-2 pr-4 font-normal">Cobertura Premium</th>
                   <th scope="col" role="columnheader" className="py-2 font-normal"><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>
@@ -105,7 +105,7 @@ export function AdminFundsPlansBlock() {
                         )}
                       </td>
                       <td role="cell" className="py-2 pr-4 text-text max-sm:block max-sm:py-0 max-sm:pr-0">
-                        <span className="text-xs text-text-secondary sm:hidden">Seats: </span>
+                        <span className="text-xs text-text-secondary sm:hidden">Cobertura Premium: </span>
                         {seatsText(plan)}
                       </td>
                       <td role="cell" className="py-2 max-sm:block max-sm:pb-0">
@@ -113,8 +113,8 @@ export function AdminFundsPlansBlock() {
                           <Button size="sm" variant="secondary" onClick={() => setEditing(f)} aria-label={`Editar el plan de ${f.name}`}>
                             <Pencil size={14} aria-hidden="true" /> {plan ? "Editar" : "Cargar"}
                           </Button>
-                          <Button size="sm" variant="danger" onClick={() => setRevoking(f)} aria-label={`Revocar un seat de ${f.name}`}>
-                            Revocar seat
+                          <Button size="sm" variant="danger" onClick={() => setRevoking(f)} aria-label={`Quitar cobertura Premium en ${f.name}`}>
+                            Quitar cobertura Premium
                           </Button>
                         </div>
                       </td>
@@ -171,34 +171,34 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
     <ReasonDialog
       size="narrow"
       idPrefix="revoke-seat"
-      title={`Revocar un seat de ${fund.name}`}
-      description="El seat se cierra aunque no haya terminado el período mínimo. El seat vuelve a estar disponible para el fondo y la startup pierde el Premium que daba. Queda registrado con tu motivo."
-      submitLabel="Revocar seat"
+      title={`Quitar cobertura Premium en ${fund.name}`}
+      description="La cobertura Premium se cierra aunque no haya terminado el período mínimo. Vuelve a estar disponible para el fondo y la startup pierde el Premium que daba. Queda registrado con tu motivo."
+      submitLabel="Quitar cobertura Premium"
       submitVariant="destructive"
       onClose={onClose}
       onSubmit={async (reason) => {
-        if (!companyId) return "Elige el seat que quieres revocar.";
+        if (!companyId) return "Elige la startup a la que quieres quitar la cobertura Premium.";
         const result = await postManagePlans({ action: "revoke_seat", fund_id: fund.fund_id, company_id: companyId, reason });
         if (result.status === 401) redirectToLogin();
         if (!result.ok) return result.message;
-        toast.success(`Seat de ${nameOf(companyId)} revocado.`);
+        toast.success(`Cobertura Premium de ${nameOf(companyId)} quitada.`);
         await onDone();
         onClose();
         return null;
       }}
     >
       {seatsQ.isLoading ? (
-        <p className="text-base text-text-secondary" role="status">Cargando los seats del fondo…</p>
+        <p className="text-base text-text-secondary" role="status">Cargando la cobertura Premium del fondo…</p>
       ) : seatsQ.isError ? (
         <p role="alert" className="text-base text-danger">
-          No pudimos cargar los seats del fondo. Cierra y vuelve a abrir para reintentar.
+          No pudimos cargar la cobertura Premium del fondo. Cierra y vuelve a abrir para reintentar.
         </p>
       ) : (seatsQ.data ?? []).length === 0 ? (
-        <p className="text-base text-text-secondary">Este fondo no tiene seats activos. Aparecerán aquí cuando asigne uno a una startup.</p>
+        <p className="text-base text-text-secondary">Este fondo no tiene startups con cobertura Premium. Aparecerán aquí cuando asigne cobertura Premium a una startup.</p>
       ) : (
         <SelectField
           id="revoke-seat-company"
-          label="Seat"
+          label="Startup con cobertura Premium"
           hint={selected?.min_until ? `Período mínimo hasta el ${formatPlanDate(selected.min_until) ?? selected.min_until} (UTC).` : undefined}
           value={companyId}
           onChange={(e) => setCompanyId(e.target.value)}

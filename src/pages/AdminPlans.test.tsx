@@ -192,10 +192,19 @@ describe("AdminFunds: plan, tope y cupos", () => {
     expect(posts("manage-funds")).toHaveLength(0);
   });
 
-  it("ADM-24: 'Plan y seats' es un enlace a la ficha del fondo, sin diálogo en la lista", async () => {
+  it("ADM-24: 'Plan y cobertura' es un enlace a la ficha del fondo, sin diálogo en la lista", async () => {
     wrap(<AdminFunds />);
-    expect(await screen.findByRole("link", { name: "Plan y seats de Fondo Norte" })).toHaveAttribute("href", "/admin/funds/f1?bloque=plan");
-    expect(screen.queryByRole("button", { name: /Plan y seats/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Plan y cobertura Premium de Fondo Norte" })).toHaveAttribute("href", "/admin/funds/f1?bloque=plan");
+    expect(screen.queryByRole("button", { name: /Plan y cobertura/ })).not.toBeInTheDocument();
+  });
+
+  it("ADM-20: la lista de fondos no muestra 'seat' y el enlace por fila dice lo mismo que su nombre accesible", async () => {
+    const { container } = wrap(<AdminFunds />);
+    const link = await screen.findByRole("link", { name: "Plan y cobertura Premium de Fondo Norte" });
+    expect(link).toHaveTextContent("Plan y cobertura Premium");
+    expect(screen.getByRole("columnheader", { name: "Plan y conexiones" })).toBeInTheDocument();
+    expect(container.textContent ?? "").not.toMatch(/seat/i);
+    container.querySelectorAll("[aria-label]").forEach((el) => expect(el.getAttribute("aria-label")).not.toMatch(/seat/i));
   });
 
   it("el panel del fondo guarda con set_fund_plan, sin contadores, y explica lugares y seats", async () => {

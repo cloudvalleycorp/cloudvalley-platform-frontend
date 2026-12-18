@@ -32,7 +32,7 @@ const FUND_SEES: Item[] = [
 
 const OWNER_ONLY: Record<"startup" | "fund", string> = {
   startup: "Gestionar miembros, regenerar el código, cambiar el perfil de la startup y solicitar conexiones son acciones del dueño.",
-  fund: "Invitar startups, asignar seats y solicitar conexiones son acciones del dueño.",
+  fund: "Invitar startups, asignar cobertura Premium y solicitar conexiones son acciones del dueño.",
 };
 
 export function MemberWelcomeCard({ kind }: { kind: "startup" | "fund" }) {

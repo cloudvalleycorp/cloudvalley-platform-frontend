@@ -293,7 +293,7 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   covered_not_lower: "El tope de consultas de IA de las startups cubiertas tiene que ser menor que el tope mensual de IA del plan Premium propio.",
   covered_required: "Falta cargar el tope de consultas de IA de las startups cubiertas por un fondo.",
   fund_payer_not_allowed: "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.",
-  seat_not_found: "Esa startup no tiene un seat de ese fondo. Revisa la startup elegida.",
+  seat_not_found: "Esa startup no tiene cobertura Premium de ese fondo. Revisa la startup elegida.",
   fund_inactive: "El fondo está inactivo.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };

@@ -50,7 +50,7 @@ describe("MemberWelcomeCard", () => {
     auth.v = { role: "investor", fund_id: "f1", is_owner: false, full_name: null, user_id: "u9", refreshSession };
     wrap(<MemberWelcomeCard kind="fund" />);
     for (const l of ["Overview", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
-    expect(screen.getByText(/Invitar startups, asignar seats y solicitar conexiones son acciones del dueño/)).toBeInTheDocument();
+    expect(screen.getByText(/Invitar startups, asignar cobertura Premium y solicitar conexiones son acciones del dueño/)).toBeInTheDocument();
   });
 
   it("se omite si el nombre ya está cargado y para el dueño", () => {

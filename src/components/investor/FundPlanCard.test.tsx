@@ -65,7 +65,7 @@ describe("FundPlanCard (trato de tú)", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
       String(u).includes("manage-fund-seats") ? json({ quota: { total: 5, used: 2, free: 3 }, min_months: 3, startups: [], next_cursor: null }) : response());
     renderIt();
-    expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
+    expect(await screen.findByText("2 de 5 coberturas Premium usadas. Quedan 3.")).toBeInTheDocument();
   });
 
   it("con seats disponibles 0 lo dice con todas las letras", async () => {
@@ -73,7 +73,7 @@ describe("FundPlanCard (trato de tú)", () => {
       String(u).includes("manage-fund-seats") ? json({ quota: { total: 0, used: 0, free: 0 }, min_months: 3, startups: [], next_cursor: null }) : response());
     renderIt();
     await screen.findByText("Vigencia");
-    expect(screen.queryByText("Seats Premium")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cobertura Premium")).not.toBeInTheDocument();
   });
 
   it("tolera campos nuevos ausentes y un plan ausente o desconocido: sin fila Plan ni error", async () => {

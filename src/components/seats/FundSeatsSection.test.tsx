@@ -59,29 +59,29 @@ const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Mot
 describe("FundSeatsSection: lectura", () => {
   it("muestra el cupo, el período mínimo y la lista de startups conectadas", async () => {
     renderIt(true);
-    expect(await screen.findByText("1 de 3 seats usados. Quedan 2.")).toBeInTheDocument();
+    expect(await screen.findByText("1 de 3 coberturas Premium usadas. Quedan 2.")).toBeInTheDocument();
     expect(screen.getByText(/período mínimo de 3 meses/)).toBeInTheDocument();
     expect(screen.getByText("Acme")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Asignar cobertura Premium a Acme" })).toBeEnabled();
   });
 
   it("carga: la sección no se muestra hasta tener datos", async () => {
     renderIt(true);
-    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
-    expect(await screen.findByRole("heading", { name: "Seats Premium" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Cobertura Premium" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Cobertura Premium" })).toBeInTheDocument();
   });
 
   it("vacío: sin startups conectadas la sección no se muestra", async () => {
     list = () => json(body([]));
     await renderSettled();
-    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Cobertura Premium" })).toBeNull();
     expect(screen.queryByRole("button", { name: /seat/i })).toBeNull();
   });
 
   it("error 503: aviso con Reintentar, sin cupo inventado", async () => {
     list = () => json({ error: "x", code: "temporarily_unavailable" }, 503);
     renderIt(true);
-    expect(await screen.findByText("No pudimos cargar los seats.")).toBeInTheDocument();
+    expect(await screen.findByText("No pudimos cargar la cobertura Premium.")).toBeInTheDocument();
     expect(screen.queryByTestId("seats-summary")).toBeNull();
     list = () => json(body([startup()]));
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -91,7 +91,7 @@ describe("FundSeatsSection: lectura", () => {
   it("una respuesta fuera de contrato no se toma por un cupo", async () => {
     list = () => json({ algo: 1 });
     renderIt(true);
-    expect(await screen.findByText("No pudimos cargar los seats.")).toBeInTheDocument();
+    expect(await screen.findByText("No pudimos cargar la cobertura Premium.")).toBeInTheDocument();
   });
 
   it("etiqueta el origen de alta de la startup", async () => {
@@ -106,7 +106,7 @@ describe("FundSeatsSection: cupo 0 y cupo lleno", () => {
   it("cupo 0: la sección no se muestra y no hay forma de asignar", async () => {
     list = () => json(body([startup()], { total: 0, used: 0, free: 0 }));
     await renderSettled();
-    expect(screen.queryByRole("heading", { name: "Seats Premium" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Cobertura Premium" })).toBeNull();
     expect(screen.queryByRole("button", { name: /seat/i })).toBeNull();
     expect(posts()).toHaveLength(0);
   });
@@ -120,34 +120,34 @@ describe("FundSeatsSection: cupo 0 y cupo lleno", () => {
         ),
       );
     renderIt(true);
-    expect(await screen.findByRole("heading", { name: "Seats Premium" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Liberar el seat de Acme" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Asignar un seat a Beta" })).toBeDisabled();
+    expect(await screen.findByRole("heading", { name: "Cobertura Premium" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar cobertura Premium a Acme" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Asignar cobertura Premium a Beta" })).toBeDisabled();
   });
 
   it("cupo lleno: Asignar deshabilitado con el motivo", async () => {
     list = () => json(body([startup()], { total: 2, used: 2, free: 0 }));
     renderIt(true);
-    expect(await screen.findByText(/2 de 2 seats usados\. Quedan 0\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeDisabled();
-    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Usaste todos los seats");
+    expect(await screen.findByText(/2 de 2 coberturas Premium usadas\. Quedan 0\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Asignar cobertura Premium a Acme" })).toBeDisabled();
+    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Usaste toda la cobertura Premium");
   });
 });
 
 describe("FundSeatsSection: dueño asigna y libera", () => {
   it("asignar pide motivo, manda solo action, company_id y reason y refresca", async () => {
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
-    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar cobertura Premium a Acme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar cobertura Premium" }));
     expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
     typeReason("Acordado con el equipo de la startup");
     list = () => json(body([startup({ seat: seat() })], { total: 3, used: 2, free: 1 }));
-    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat asignado."));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar cobertura Premium" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobertura Premium asignada."));
     expect(posts()).toHaveLength(1);
     expect(posts()[0].body).toEqual({ action: "assign", company_id: "c1", reason: "Acordado con el equipo de la startup" });
-    await waitFor(() => expect(screen.getByTestId("seats-summary")).toHaveTextContent("2 de 3 seats usados. Queda 1."));
+    await waitFor(() => expect(screen.getByTestId("seats-summary")).toHaveTextContent("2 de 3 coberturas Premium usadas. Queda 1."));
   });
 
   it("doble clic en Asignar manda un solo pedido", async () => {
@@ -162,9 +162,9 @@ describe("FundSeatsSection: dueño asigna y libera", () => {
       return list();
     });
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar cobertura Premium a Acme" }));
     typeReason("Acordado con el equipo de la startup");
-    const confirm = screen.getByRole("button", { name: "Asignar seat" });
+    const confirm = screen.getByRole("button", { name: "Asignar cobertura Premium" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -176,61 +176,73 @@ describe("FundSeatsSection: dueño asigna y libera", () => {
   it("dentro del período mínimo: Liberar deshabilitado y con la fecha en UTC", async () => {
     list = () => json(body([startup({ seat: seat() })]));
     renderIt(true);
-    const btn = await screen.findByRole("button", { name: "Liberar el seat de Acme" });
+    const btn = await screen.findByRole("button", { name: "Quitar cobertura Premium a Acme" });
     expect(btn).toBeDisabled();
-    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Podrás liberarlo desde el 1 de diciembre de 2026 (UTC).");
+    expect(document.getElementById("seat-hint-c1")).toHaveTextContent("Podrás quitarla desde el 1 de diciembre de 2026 (UTC).");
     expect(screen.getByText(/Período mínimo hasta el 1 de diciembre de 2026 \(UTC\)/)).toBeInTheDocument();
   });
 
   it("pasado el período mínimo libera con motivo", async () => {
     list = () => json(body([startup({ seat: seat({ can_release: true }) })]));
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Liberar el seat de Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium a Acme" }));
     typeReason("La startup ya no lo necesita");
     list = () => json(body([startup()], { total: 3, used: 0, free: 3 }));
-    fireEvent.click(screen.getByRole("button", { name: "Liberar seat" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat liberado."));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobertura Premium quitada."));
     expect(posts()[0].body).toEqual({ action: "release", company_id: "c1", reason: "La startup ya no lo necesita" });
+  });
+
+  it("un solo verbo: 'Quitar cobertura Premium' en el botón, su nombre accesible y el diálogo, sin 'Liberar'", async () => {
+    list = () => json(body([startup({ seat: seat({ can_release: true }) })]));
+    renderIt(true);
+    const btn = await screen.findByRole("button", { name: "Quitar cobertura Premium a Acme" });
+    expect(btn).toHaveTextContent("Quitar cobertura Premium");
+    expect(document.body.textContent).not.toMatch(/Liberar|liberarlo/);
+    fireEvent.click(btn);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Quitar cobertura Premium");
+    expect(screen.getByRole("button", { name: "Quitar cobertura Premium" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Liberar/);
   });
 
   it("el servidor manda: 409 seat_min_period aunque el cliente creyera que podía, y muestra la fecha", async () => {
     list = () => json(body([startup({ seat: seat({ can_release: true }) })]));
     post = () => json({ error: "x", code: "seat_min_period", can_release_at: "2026-12-01T00:00:00+00:00" }, 409);
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Liberar el seat de Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium a Acme" }));
     typeReason("La startup ya no lo necesita");
-    fireEvent.click(screen.getByRole("button", { name: "Liberar seat" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Podrás liberarlo desde el 1 de diciembre de 2026 (UTC).");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Podrás quitarla desde el 1 de diciembre de 2026 (UTC).");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it.each([
     [404, "startup_not_connected", "Esa startup no está conectada a tu fondo. Recarga la lista."],
-    [409, "seat_quota_reached", "Tu fondo no tiene seats disponibles. Para ampliarlos, escribe a team@cloudvalley.vc."],
-    [409, "seats_not_configured", "Los seats todavía no están configurados. Escribe a team@cloudvalley.vc."],
-    [403, "owner_required", "Solo el dueño del fondo puede asignar o liberar seats."],
+    [409, "seat_quota_reached", "Tu fondo no tiene cobertura Premium disponible. Para ampliarla, escribe a team@cloudvalley.vc."],
+    [409, "seats_not_configured", "La cobertura Premium todavía no está configurada. Escribe a team@cloudvalley.vc."],
+    [403, "owner_required", "Solo el dueño del fondo puede asignar o quitar cobertura Premium."],
     [503, "temporarily_unavailable", "No pudimos completar la operación ahora. Vuelve a intentarlo en un momento."],
   ])("error %i %s: mensaje en el diálogo, sin éxito falso", async (status, code, message) => {
     post = () => json({ error: "x", code }, status);
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar cobertura Premium a Acme" }));
     typeReason("Acordado con el equipo de la startup");
-    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar cobertura Premium" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("error de red: mensaje y el diálogo sigue abierto", async () => {
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar cobertura Premium a Acme" }));
     typeReason("Acordado con el equipo de la startup");
     (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(async (_u: unknown, init?: RequestInit) => {
       if (init?.method === "POST") throw new TypeError("network");
       return list();
     });
-    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar cobertura Premium" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos conectar con el servidor");
-    expect(screen.getByRole("button", { name: "Asignar seat" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Asignar cobertura Premium" })).toBeEnabled();
   });
 });
 
@@ -238,9 +250,9 @@ describe("FundSeatsSection: miembro", () => {
   it("solo lee: ve el estado y la nota, sin botones de Asignar ni Liberar", async () => {
     list = () => json(body([startup(), startup({ company_id: "c2", company_name: "Beta", seat: seat({ can_release: true }) })]));
     renderIt(false);
-    expect(await screen.findByText("1 de 3 seats usados. Quedan 2.")).toBeInTheDocument();
+    expect(await screen.findByText("1 de 3 coberturas Premium usadas. Quedan 2.")).toBeInTheDocument();
     expect(screen.queryByText(/Solo el dueño del fondo/)).not.toBeInTheDocument(); // la nota única del miembro vive en Conexiones
-    const rows = within(screen.getByRole("list", { name: "Seats por startup conectada" }));
+    const rows = within(screen.getByRole("list", { name: "Cobertura Premium por startup conectada" }));
     expect(rows.queryByRole("button")).toBeNull();
     expect(posts()).toHaveLength(0);
   });
@@ -248,9 +260,9 @@ describe("FundSeatsSection: miembro", () => {
   it("si el servidor responde 403 owner_required a un POST (sesión desactualizada), lo informa", async () => {
     post = () => json({ error: "x", code: "owner_required" }, 403);
     renderIt(true);
-    fireEvent.click(await screen.findByRole("button", { name: "Asignar un seat a Acme" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Asignar cobertura Premium a Acme" }));
     typeReason("Acordado con el equipo de la startup");
-    fireEvent.click(screen.getByRole("button", { name: "Asignar seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Asignar cobertura Premium" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño del fondo");
   });
 });
@@ -261,8 +273,8 @@ describe("FundSeatsSection: plan del fondo vencido y sesión vencida", () => {
     renderIt(true);
     expect(await screen.findByTestId("seats-plan-expired")).toHaveTextContent("Mientras el plan siga vencido");
     expect(screen.getByTestId("seats-plan-expired")).not.toHaveTextContent(/venció|team@cloudvalley\.vc/); // causa, fecha y contacto: solo en el aviso de Conexiones
-    expect(screen.getByTestId("seats-plan-expired")).toHaveTextContent("no dan Premium");
-    expect(screen.getByRole("button", { name: "Asignar un seat a Acme" })).toBeDisabled();
+    expect(screen.getByTestId("seats-plan-expired")).toHaveTextContent("no da Premium y no puedes asignar cobertura Premium nueva");
+    expect(screen.getByRole("button", { name: "Asignar cobertura Premium a Acme" })).toBeDisabled();
     expect(screen.getAllByText(/Mientras el plan siga vencido/)).toHaveLength(1); // solo el aviso, no cada fila
   });
 

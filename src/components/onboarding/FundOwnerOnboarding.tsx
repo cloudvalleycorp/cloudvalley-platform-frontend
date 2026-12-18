@@ -276,7 +276,7 @@ function ConnectStep({ fundName, exitTo, onBack }: { fundName: string; exitTo: s
           </div>
           {seats.data && (
             <div>
-              <dt className="text-xs text-text-secondary">Seats Premium</dt>
+              <dt className="text-xs text-text-secondary">Cobertura Premium</dt>
               <dd className="text-text">{seatsSummary(seats.data.quota)}</dd>
             </div>
           )}
@@ -284,7 +284,7 @@ function ConnectStep({ fundName, exitTo, onBack }: { fundName: string; exitTo: s
         <ul className="list-disc pl-5 text-base text-text space-y-1">
           {fp.invitations_enabled !== false && <li>Invita a una startup por correo.</li>}
           <li>Solicita la conexión de una startup que ya usa <BrandName />.</li>
-          <li>Asigna seats Premium a tus startups conectadas.</li>
+          <li>Asigna cobertura Premium a tus startups conectadas.</li>
         </ul>
         <Button asChild variant="primary" size="lg" className="w-full">
           <Link to="/conexiones">Ir a Conexiones</Link>

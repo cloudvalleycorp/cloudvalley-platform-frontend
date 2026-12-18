@@ -222,6 +222,20 @@ export const PERIODICITY_LABELS: Record<MetricPeriodicity, string> = {
   annual: "Anual",
 };
 
+// INV-59: un requisito sin unidad no puede empezar con " · Mensual". Solo presentación: no se escribe ningún dato.
+export function requirementUnitLabel(unit: string | null | undefined): string {
+  return unit?.trim() || "Cantidad";
+}
+
+// INV-32: "5/6 al día" con 7 startups no cierra. El denominador (target_count) cuenta solo las startups a las que
+// se les exige el requisito; las que quedan fuera del portfolio se nombran con lo que el dato ya trae. Solo texto.
+export function coverageSummary(okCount: number, targetCount: number, portfolioTotal?: number): string {
+  const base = `${okCount}/${targetCount} al día`;
+  const notRequired = portfolioTotal === undefined ? 0 : portfolioTotal - targetCount;
+  if (notRequired <= 0) return base;
+  return `${base} (${notRequired} ${notRequired === 1 ? "no exigido" : "no exigidos"})`;
+}
+
 // Formateo genérico de un valor de dashboard según el value_type del
 // requisito — el fondo define la unidad como texto libre (no es uno de los
 // units reconocidos por formatMetricUnit en lib/metrics.ts, que es para el

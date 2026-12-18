@@ -232,7 +232,7 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
     renderAt("/onboarding?paso=3");
     const ways = await screen.findByTestId("fund-connect-ways");
     expect(ways).toHaveTextContent("3 de 10.");
-    expect(await screen.findByText("2 de 5 seats usados. Quedan 3.")).toBeInTheDocument();
+    expect(await screen.findByText("2 de 5 coberturas Premium usadas. Quedan 3.")).toBeInTheDocument();
     expect(ways).toHaveTextContent("Invita a una startup por correo.");
     expect(screen.getByRole("link", { name: "Ir a Conexiones" })).toHaveAttribute("href", "/conexiones");
     for (const l of ["Overview", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();

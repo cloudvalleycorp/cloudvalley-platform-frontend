@@ -26,15 +26,15 @@ export type SeatResult<T> = { ok: boolean; status: number; data: T | null; code:
 
 const ERRORS: Record<string, string> = {
   startup_not_connected: "Esa startup no está conectada a tu fondo. Recarga la lista.",
-  seat_quota_reached: "Tu fondo no tiene seats disponibles. Para ampliarlos, escribe a team@cloudvalley.vc.",
-  seats_not_configured: "Los seats todavía no están configurados. Escribe a team@cloudvalley.vc.",
-  seat_credits_not_configured: "Los seats todavía no están configurados. Escribe a team@cloudvalley.vc.",
-  owner_required: "Solo el dueño del fondo puede asignar o liberar seats.",
-  forbidden: "No tienes permiso para gestionar seats.",
+  seat_quota_reached: "Tu fondo no tiene cobertura Premium disponible. Para ampliarla, escribe a team@cloudvalley.vc.",
+  seats_not_configured: "La cobertura Premium todavía no está configurada. Escribe a team@cloudvalley.vc.",
+  seat_credits_not_configured: "La cobertura Premium todavía no está configurada. Escribe a team@cloudvalley.vc.",
+  owner_required: "Solo el dueño del fondo puede asignar o quitar cobertura Premium.",
+  forbidden: "No tienes permiso para gestionar la cobertura Premium.",
   fund_inactive: "Tu fondo está inactivo. Escribe a team@cloudvalley.vc.",
   reason_required: `El motivo es obligatorio y tiene que tener entre ${SEAT_REASON_MIN} y ${SEAT_REASON_MAX} caracteres.`,
   invalid_request: "No pudimos procesar la solicitud. Recarga la página y prueba de nuevo.",
-  seat_not_found: "Ese seat ya no existe. Recarga la lista.",
+  seat_not_found: "Esa cobertura Premium ya no existe. Recarga la lista.",
   temporarily_unavailable: "No pudimos completar la operación ahora. Vuelve a intentarlo en un momento.",
 };
 const NETWORK_MESSAGE = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
@@ -43,8 +43,8 @@ const NETWORK_MESSAGE = "No pudimos conectar con el servidor. Revisa tu conexió
 export function minPeriodMessage(canReleaseAt: string | null): string {
   const date = formatPlanDate(canReleaseAt);
   return date
-    ? `El seat todavía está dentro del período mínimo. Podrás liberarlo desde el ${date} (UTC).`
-    : "El seat todavía está dentro del período mínimo. No puedes liberarlo todavía.";
+    ? `La cobertura Premium todavía está dentro del período mínimo. Podrás quitarla desde el ${date} (UTC).`
+    : "La cobertura Premium todavía está dentro del período mínimo. No puedes quitarla todavía.";
 }
 
 function messageFor(status: number, code: string | null, canReleaseAt: string | null): string {
@@ -95,19 +95,19 @@ export function isValidSeatReason(reason: string): boolean {
 }
 
 /** Texto de cupo: "2 de 5 seats usados. Quedan 3." o el estado explícito de cupo 0. */
-export const NO_SEATS_TEXT = "Tu fondo todavía no tiene seats. Escribe a team@cloudvalley.vc.";
-export const SEATS_FULL_TEXT = "Usaste todos los seats de tu fondo. Para ampliarlos, escribe a team@cloudvalley.vc.";
+export const NO_SEATS_TEXT = "Tu fondo todavía no tiene cobertura Premium. Escribe a team@cloudvalley.vc.";
+export const SEATS_FULL_TEXT = "Usaste toda la cobertura Premium de tu fondo. Para ampliarla, escribe a team@cloudvalley.vc.";
 
 /** Cupo en 0 con seats ya asignados (el equipo lo bajó): no es "todavía no tiene seats". */
 export function noQuotaWithSeatsText(used: number): string {
-  const assigned = used === 1 ? "tiene 1 seat asignado" : `tiene ${used} seats asignados`;
-  return `Tu fondo ya no tiene cupo de seats y ${assigned}. Para asignar nuevos, escribe a team@cloudvalley.vc.`;
+  const assigned = used === 1 ? "tiene 1 startup con cobertura Premium" : `tiene ${used} startups con cobertura Premium`;
+  return `Tu fondo ya no tiene cobertura Premium disponible y ${assigned}. Para asignar nuevas, escribe a team@cloudvalley.vc.`;
 }
 
 export function seatsSummary(q: SeatQuota): string {
   if (q.total === 0) return q.used > 0 ? noQuotaWithSeatsText(q.used) : NO_SEATS_TEXT;
   const left = q.free === 1 ? "Queda 1." : `Quedan ${q.free}.`;
-  return `${q.used} de ${q.total} seats usados. ${left}`;
+  return `${q.used} de ${q.total} coberturas Premium usadas. ${left}`;
 }
 
 /** Primera página de seats del fondo (la usa /plan para el resumen). `enabled` evita pedirla a otros roles. */

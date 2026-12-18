@@ -260,7 +260,7 @@ function CreateLinkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
               <FormField label="Tope de startups conectadas" htmlFor="grant-cap" helpText={`De 1 a ${MAX_FUND_CAP_IN_LINK}.`}>
                 <Input id="grant-cap" type="number" inputMode="numeric" min={1} max={MAX_FUND_CAP_IN_LINK} value={f.connectionCap} onChange={(e) => set({ connectionCap: e.target.value })} />
               </FormField>
-              <FormField label="Seats disponibles" htmlFor="grant-seats" helpText="De 0 hasta el tope.">
+              <FormField label="Cobertura Premium disponible" htmlFor="grant-seats" helpText="De 0 hasta el tope.">
                 <Input id="grant-seats" type="number" inputMode="numeric" min={0} value={f.seatQuota} onChange={(e) => set({ seatQuota: e.target.value })} />
               </FormField>
             </div>

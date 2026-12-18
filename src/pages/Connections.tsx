@@ -59,7 +59,7 @@ const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 t
 const META = "text-xs text-text-secondary";
 const SLOTS_HELP = "Cada startup conectada usa uno de tus lugares disponibles. Las solicitudes a startups que ya están en CloudValley lo reservan hasta que responden o vencen.";
 // Una sola nota para el miembro del fondo en toda la pantalla (invitaciones y seats): Seats Premium ya no repite la suya.
-const INVITE_MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.";
+const INVITE_MEMBER_NOTE = "Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y quita cobertura Premium.";
 
 
 // Logo + vertical/website/LinkedIn de la contraparte — bonus que backend
@@ -796,7 +796,7 @@ export default function Connections() {
             )}
 
             {isFundSide && (
-              <AnchorBlock id="seats" label="Seats Premium" className="empty:hidden">
+              <AnchorBlock id="seats" label="Cobertura Premium" className="empty:hidden">
                 {(copyLink) => <FundSeatsSection isOwner={!!is_owner} headerAction={copyLink} />}
               </AnchorBlock>
             )}
@@ -965,7 +965,7 @@ export default function Connections() {
           <>
             ¿Eliminar la conexión con{" "}
             <span className="text-text font-medium">{disconnectTarget?.counterpart_name}</span>? Esta acción
-            no se puede deshacer. {isFundSide && "Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste un seat Premium, se cierra. "}
+            no se puede deshacer. {isFundSide && "Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste cobertura Premium, se cierra. "}
             Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
           </>
         }

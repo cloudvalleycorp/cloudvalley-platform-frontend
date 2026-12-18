@@ -96,7 +96,7 @@ describe("AdminPlansPage: fondos y seats", () => {
     wrap();
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
     expect(within(row).getByText("3 de 10")).toBeInTheDocument();
-    expect(within(row).getByText("2 de 5 usados")).toBeInTheDocument();
+    expect(within(row).getByText("2 de 5 usadas")).toBeInTheDocument();
     expect(within(row).queryByTestId("expiry-flag-f1")).toBeNull();
     const soon = screen.getByText("Fondo Vence").closest("tr")!;
     expect(within(soon).getByTestId("expiry-flag-f2")).toHaveTextContent("Por vencer");
@@ -109,13 +109,24 @@ describe("AdminPlansPage: fondos y seats", () => {
     expect(region).toHaveAttribute("tabindex", "0");
     const row = screen.getByText("Fondo Norte").closest("tr")!;
     expect(within(row).getByRole("button", { name: "Editar el plan de Fondo Norte" })).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: "Revocar un seat de Fondo Norte" })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" })).toBeInTheDocument();
+  });
+
+  it("ADM-20: la asignación Premium se llama 'Cobertura Premium' y ningún texto visible dice 'seat'", async () => {
+    wrap();
+    await screen.findByText("Fondo Norte");
+    expect(screen.getAllByText("Cobertura Premium").length).toBeGreaterThan(0);
+    const visible = () => document.body.textContent + " " + Array.from(document.querySelectorAll("[aria-label],[title],label")).map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("title") ?? ""} ${e.textContent ?? ""}`).join(" ");
+    expect(visible()).not.toMatch(/seat/i);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
+    await screen.findByText("Startup con cobertura Premium");
+    expect(visible()).not.toMatch(/seat/i);
   });
 
   it("no muestra etiqueta Basic ni Premium del fondo", async () => {
     wrap();
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
-    expect(row.textContent).not.toMatch(/Basic|Premium/);
+    expect((row.textContent ?? "").replace(/cobertura Premium/gi, "")).not.toMatch(/Basic|Premium/);
   });
 
   it("un fondo sin plan se lista como 'Sin plan' y deja cargarlo", async () => {
@@ -142,7 +153,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   it("editar manda solo lo cambiado (seats disponibles) con motivo, sin plan ni contadores", async () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
-    fireEvent.change(await screen.findByLabelText(/Seats disponibles Premium/), { target: { value: "8" } });
+    fireEvent.change(await screen.findByLabelText(/Cobertura Premium disponible/), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
@@ -153,9 +164,9 @@ describe("AdminPlansPage: fondos y seats", () => {
   it("bajar el cupo por debajo de lo asignado pide confirmación y no envía hasta confirmar", async () => {
     wrap();
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
-    fireEvent.change(await screen.findByLabelText(/Seats disponibles Premium/), { target: { value: "1" } });
+    fireEvent.change(await screen.findByLabelText(/Cobertura Premium disponible/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Reducción acordada con el fondo" } });
-    expect(screen.getByText(/El fondo tiene 2 seats activos y el nuevo total de seats disponibles es 1. No se quita ningún seat/)).toBeInTheDocument();
+    expect(screen.getByText(/El fondo tiene 2 startups con cobertura Premium y la nueva cobertura Premium disponible es 1. No se quita ninguna cobertura Premium/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText("Marca la confirmación para guardar.")).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
@@ -178,41 +189,41 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("revocar un seat pide startup y motivo y manda fund_id, company_id y reason", async () => {
     wrap();
-    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
     expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
     expect(posts()).toHaveLength(0);
     typeReason("Pedido del fondo por error de asignación");
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
-    expect(await screen.findByText("Elige el seat que quieres revocar.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
+    expect(await screen.findByText("Elige la startup a la que quieres quitar la cobertura Premium.")).toBeInTheDocument();
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toEqual({ action: "revoke_seat", fund_id: "f1", company_id: "c1", reason: "Pedido del fondo por error de asignación" });
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Seat de Acme revocado."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobertura Premium de Acme quitada."));
   });
 
   it("revocar un par sin seat: 404 seat_not_found se explica y no hay éxito falso", async () => {
     post = () => json({ error: "El seat no existe", code: "seat_not_found" }, 404);
     wrap();
-    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Beta" });
-    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c2" } });
+    fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c2" } });
     typeReason("Pedido del fondo por error de asignación");
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Esa startup no tiene un seat de ese fondo.");
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esa startup no tiene cobertura Premium de ese fondo.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("revocar con la sesión vencida (401) lleva a /login conservando el destino y no declara éxito", async () => {
     post = () => json({ error: "No autenticado" }, 401);
     wrap();
-    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c1" } });
     typeReason("Pedido del fondo por error de asignación");
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
     await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalledTimes(1));
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -220,11 +231,11 @@ describe("AdminPlansPage: fondos y seats", () => {
   it("revocar con 403 muestra que solo un admin puede", async () => {
     post = () => json({ error: "No autorizado" }, 403);
     wrap();
-    fireEvent.click(await screen.findByRole("button", { name: "Revocar un seat de Fondo Norte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
-    fireEvent.change(screen.getByLabelText("Seat"), { target: { value: "c1" } });
+    fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c1" } });
     typeReason("Pedido del fondo por error de asignación");
-    fireEvent.click(screen.getByRole("button", { name: "Revocar seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Solo un admin puede cambiar planes.");
   });
 });
@@ -264,7 +275,7 @@ describe("AdminPlansPage: ajustes globales", () => {
   it("edita el período mínimo con motivo y relee", async () => {
     wrap();
     await screen.findByTestId("seat-min-months");
-    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo del seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo de la cobertura Premium" }));
     fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "6" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
@@ -280,7 +291,7 @@ describe("AdminPlansPage: ajustes globales", () => {
   it("un período inválido no se envía", async () => {
     wrap();
     await screen.findByTestId("seat-min-months");
-    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo del seat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo de la cobertura Premium" }));
     fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "13" } });
     typeReason("Acuerdo comercial de seis meses");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));

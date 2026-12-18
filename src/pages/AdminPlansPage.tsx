@@ -30,7 +30,7 @@ export default function AdminPlansPage() {
     <AppLayout>
       <div className="page-container space-y-6">
         <BackLink to="/admin" label="Volver a Ecosistema CloudValley" />
-        <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, seats Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
+        <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, cobertura Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
 
         <AnchorBlock id="registro" label="Registro" className="space-y-6">
           <SignupSummaryCard />
@@ -51,7 +51,7 @@ export default function AdminPlansPage() {
             <PeopleWithoutOrganizationCard />
           </div>
         </AnchorBlock>
-        <AnchorBlock id="seats" label="Seats y piloto">
+        <AnchorBlock id="seats" label="Cobertura Premium y piloto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <SeatSettingsCard />
             <PilotSettingsCard />

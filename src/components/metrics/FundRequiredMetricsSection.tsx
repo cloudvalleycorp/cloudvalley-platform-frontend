@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ComplianceStatusPill } from "@/components/investor/ComplianceStatusPill";
 import { fetchSuggestedLinks, useMetricRequirementFulfillment } from "@/hooks/useMetricRequirementFulfillment";
-import { PERIODICITY_LABELS, type FundRequiredMetricRow, type SuggestedMetricLinkCandidate } from "@/lib/metricRequirements";
+import { PERIODICITY_LABELS, requirementUnitLabel, type FundRequiredMetricRow, type SuggestedMetricLinkCandidate } from "@/lib/metricRequirements";
 import type { MetricDef } from "@/lib/metrics";
 import { AlertCircle, Landmark } from "lucide-react";
 import styles from "./FundRequiredMetricsSection.module.css";
@@ -66,7 +66,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onC
                     {r.compliance_status !== "not_required_then" && <ComplianceStatusPill status={r.compliance_status} />}
                   </div>
                   <p className="text-xs text-text-secondary mt-1 break-words">
-                    {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
+                    {requirementUnitLabel(r.unit)} · {PERIODICITY_LABELS[r.periodicity]}
                     {r.description ? ` · ${r.description}` : ""}
                     {linkedMetric ? ` · Vinculada a "${linkedMetric.name}"` : ""}
                   </p>

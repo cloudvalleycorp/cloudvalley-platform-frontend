@@ -165,7 +165,7 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
   const credits = parseCredits(form.credits ?? "");
   if (credits !== null && Number.isNaN(credits)) errors.credits = CREDITS_RANGE_MESSAGE;
   const quota = parseSeatQuota(form.seatQuota ?? "");
-  if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `Los seats disponibles son un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
+  if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `La cobertura Premium disponible es un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
   if (form.validUntil && form.validUntil < today && form.validUntil !== opts.originalUntil) errors.validUntil = "La vigencia no puede estar en el pasado.";
   if (!isValidReason(form.reason)) errors.reason = `El motivo es obligatorio: entre ${REASON_MIN} y ${REASON_MAX} caracteres.`;
   return errors;

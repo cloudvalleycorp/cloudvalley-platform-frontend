@@ -65,7 +65,7 @@ function SettingShell({ title, description, loading, error, onRetry, status, act
 }
 
 // ---------------------------------------------------------------------------
-// Período mínimo del seat
+// Período mínimo de la cobertura
 // ---------------------------------------------------------------------------
 
 export function SeatSettingsCard() {
@@ -77,19 +77,19 @@ export function SeatSettingsCard() {
   const text = !data
     ? ""
     : data.valid === false
-      ? "El valor guardado no es válido. Mientras no lo corrijas, los fondos no pueden asignar seats."
+      ? "El valor guardado no es válido. Mientras no lo corrijas, los fondos no pueden asignar cobertura Premium."
       : `${data.min_months} ${data.min_months === 1 ? "mes" : "meses"}${data.configured ? "" : ". Aún no cargaste un valor: se usa el predeterminado"}`;
 
   return (
     <SettingShell
-      title="Período mínimo del seat"
-      description="Tiempo que un seat asignado no se puede liberar. Lo cuenta el servidor desde que el fondo lo asigna. Un cambio aplica a los seats que se asignen desde ahora."
+      title="Período mínimo de la cobertura Premium"
+      description="Tiempo que una cobertura Premium asignada no se puede quitar. Lo cuenta el servidor desde que el fondo la asigna. Un cambio aplica a las coberturas Premium que se asignen desde ahora."
       loading={q.isLoading}
       error={q.isError || !data}
       status={errorStatus(q.error)}
       onRetry={() => void q.refetch()}
       action={
-        <Button size="sm" variant="secondary" onClick={() => { setMonths(data?.min_months ? String(data.min_months) : ""); setEditing(true); }} disabled={!data} aria-label="Editar el período mínimo del seat">
+        <Button size="sm" variant="secondary" onClick={() => { setMonths(data?.min_months ? String(data.min_months) : ""); setEditing(true); }} disabled={!data} aria-label="Editar el período mínimo de la cobertura Premium">
           <Pencil size={14} aria-hidden="true" /> Editar
         </Button>
       }
@@ -99,7 +99,7 @@ export function SeatSettingsCard() {
         <ReasonDialog
           size="narrow"
           idPrefix="seat-settings"
-          title="Período mínimo del seat"
+          title="Período mínimo de la cobertura Premium"
           description="Meses entre 1 y 12. El cambio queda registrado con tu motivo."
           submitLabel="Guardar"
           onClose={() => setEditing(false)}

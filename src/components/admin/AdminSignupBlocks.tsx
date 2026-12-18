@@ -350,7 +350,7 @@ export function NewFundsWithoutPlanCard() {
   const pending = (q.data?.new_funds ?? []).filter((f) => f.missing_plan);
 
   return (
-    <SectionCard padding="sm" title="Fondos nuevos sin plan" description="Fondos que se crearon por su cuenta y todavía no tienen plan. Carga el tope de startups, los seats disponibles y la vigencia con motivo.">
+    <SectionCard padding="sm" title="Fondos nuevos sin plan" description="Fondos que se crearon por su cuenta y todavía no tienen plan. Carga el tope de startups, la cobertura Premium disponible y la vigencia con motivo.">
       {q.isLoading ? (
         <LoadingCard lines={2} />
       ) : q.isError || !q.data ? (

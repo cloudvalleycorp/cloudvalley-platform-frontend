@@ -30,6 +30,7 @@ import { LoadError } from "@/components/LoadError";
 import { useUrlPatch } from "@/hooks/useUrlState";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
 import {
+  coverageSummary,
   formatRequirementValue,
   PERIODICITY_LABELS,
   type MetricRequirement,
@@ -182,6 +183,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             companies={filteredCompanies}
             mandatory={mandatory}
             coverageById={coverageById}
+            portfolioTotal={companies.length}
             segments={segments}
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
@@ -415,6 +417,7 @@ function PortfolioCompareView({
   companies,
   mandatory,
   coverageById,
+  portfolioTotal,
   segments,
   selectedSegmentId,
   onSegmentChange,
@@ -422,6 +425,8 @@ function PortfolioCompareView({
   companies: PortfolioCompany[];
   mandatory: MetricRequirement[];
   coverageById: Map<string, MetricRequirementCoverage>;
+  /** Startups del portfolio sin filtros: la cobertura del servidor se calcula sobre todas, no sobre el segmento. */
+  portfolioTotal: number;
   segments: Segment[];
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
@@ -596,7 +601,7 @@ function PortfolioCompareView({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <h2 className="text-md font-medium text-text-secondary">{metric.name}</h2>
                   <p className="text-xs text-text-secondary tabular-nums">
-                    {cov ? `${cov.ok_count}/${cov.target_count} al día` : "Sin dato"}
+                    {cov ? coverageSummary(cov.ok_count, cov.target_count, portfolioTotal) : "Sin dato"}
                     {" · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
                     {compareMode === "average" && average !== undefined && ` · promedio del portfolio en ${periodName(period ?? "", new Date().getFullYear())}: ${formatRequirementValue(average, metric)}`}
@@ -647,6 +652,7 @@ function PortfolioTrendView({
   rowByKey: Map<string, { values: Record<string, number | null>; compliance_status: Record<string, string> }>;
   periods: string[];
 }) {
+  const completeLimit = lastCompletePeriod();
   if (periods.length < 2) {
     return <EmptyState icon={SlidersHorizontal} title="No hay suficientes períodos en este rango." description="Elige un rango más amplio para ver la tendencia." />;
   }
@@ -658,9 +664,13 @@ function PortfolioTrendView({
             <table className="w-full text-xs tabular-nums">
               <thead>
                 <tr className="text-text-secondary">
-                  <th className="text-left font-normal py-1 pr-3">Startup</th>
+                  <th className="text-left align-top font-normal py-1 pr-3">Startup</th>
                   {periods.map((p) => (
-                    <th key={p} className="text-right font-normal py-1 px-2 whitespace-nowrap">{periodName(p, new Date().getFullYear())}</th>
+                    <th key={p} className="text-right align-top font-normal py-1 px-2 whitespace-nowrap">
+                      {periodName(p, new Date().getFullYear())}
+                      {/* INV-33: el mes en curso todavía no cerró; se marca para no leerlo como un mes completo. */}
+                      {p > completeLimit && <span className="block text-text-secondary">parcial</span>}
+                    </th>
                   ))}
                 </tr>
               </thead>

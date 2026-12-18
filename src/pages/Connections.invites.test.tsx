@@ -145,7 +145,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     connections = [];
     asMember();
     renderIt();
-    expect(await screen.findByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.")).toBeInTheDocument();
+    expect(await screen.findByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y quita cobertura Premium.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Invitar startups|Buscar en CloudValley|Solicitar conexión/ })).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     asMember();
     renderIt();
     expect(await screen.findByText("nueva@startup.com")).toBeInTheDocument();
-    expect(screen.getByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y libera seats.")).toBeInTheDocument();
+    expect(screen.getByText("Solo el dueño del fondo envía, reenvía y revoca invitaciones, y asigna y quita cobertura Premium.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Invitar startups/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Reenviar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Revocar/ })).not.toBeInTheDocument();

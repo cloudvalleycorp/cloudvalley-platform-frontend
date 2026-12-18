@@ -59,7 +59,7 @@ describe("INV-25: conexiones del fondo en tabla", () => {
     expect(screen.queryByRole("button", { name: "Eliminar conexión" })).not.toBeInTheDocument();
     fireEvent.keyDown(await screen.findByRole("button", { name: "Más acciones de Acme" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar conexión" }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste un seat Premium, se cierra.");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste cobertura Premium, se cierra.");
   });
 
   it("el miembro no tiene 'Más acciones' y lee el batch sin editarlo", async () => {

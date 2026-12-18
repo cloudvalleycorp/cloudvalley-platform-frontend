@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Building2, Link2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Building2, Mail } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
@@ -387,7 +387,7 @@ export default function AdminCompanies() {
                         onClick={() => setResendTarget(c)}
                         label={`Reenviar acceso a ${c.name}`}
                         title="Reenviar acceso"
-                        icon={<Link2 aria-hidden="true" />}
+                        icon={<Mail aria-hidden="true" />}
                       />
                       <Button size="sm" variant="ghost" onClick={() => openEdit(c)}>
                         <Pencil aria-hidden="true" /> Editar

@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Link2, Users as UsersIcon, Download } from "lucide-react";
+import { Plus, Pencil, Trash2, Mail, Users as UsersIcon, Download } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
@@ -537,7 +537,7 @@ export default function AdminUsers() {
                       onClick={() => setResendTarget(u)}
                       label={`Reenviar acceso a ${u.full_name ?? u.email}`}
                       title="Reenviar acceso"
-                      icon={<Link2 aria-hidden="true" />}
+                      icon={<Mail aria-hidden="true" />}
                     />
                     <Button size="sm" variant="ghost" onClick={() => openEdit(u)}>
                       <Pencil aria-hidden="true" /> Editar

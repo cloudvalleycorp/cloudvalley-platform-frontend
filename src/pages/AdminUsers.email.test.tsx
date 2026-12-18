@@ -116,6 +116,26 @@ describe("AdminUsers: formato de email al crear (A-02)", () => {
     expect(resends).toEqual([{ user_id: "o1" }, { user_id: "o1" }]);
   });
 
+  it("el botón Reenviar acceso lleva un ícono de sobre y no de cadena, porque envía un correo y no copia un link (ADM-27)", async () => {
+    const users = [
+      { user_id: "o1", email: "dueno@acme.com", full_name: "Dueña", role: "user", company_id: "c1", company_name: "Acme", fund_id: null, fund_name: null, is_owner: true, is_active: true, created_at: null, last_login_at: null },
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => {
+      const url = String(u);
+      if (url.includes("list-companies")) return json({ companies: [] });
+      if (url.includes("list-funds")) return json({ funds: [] });
+      return json({ users });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><AdminUsers /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const boton = await screen.findByRole("button", { name: "Reenviar acceso a Dueña" });
+    expect(boton.querySelector("svg.lucide-mail")).not.toBeNull();
+    expect(boton.querySelector('svg[class*="lucide-link"]')).toBeNull();
+  });
+
   it("si el envío del acceso falla, avisa y no duplica el usuario", async () => {
     resendOk = false;
     await open();

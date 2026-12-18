@@ -31,7 +31,7 @@ import { BrandName } from "@/components/brand/BrandName";
 
 const VIA_LABEL: Record<string, string> = { fund_link: "Creada por enlace", fund_invitation: "Creada por invitación" };
 // El servidor ya bloquea asignar con el plan vencido; esto solo explica la consecuencia en seats. La causa, la fecha y el contacto están en el aviso de Conexiones.
-const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, los seats no dan Premium y no puedes asignar nuevos.";
+const FUND_PLAN_EXPIRED_SEATS_TEXT = "Mientras el plan siga vencido, la cobertura Premium no da Premium y no puedes asignar cobertura Premium nueva.";
 const NOTICE = "rounded-card border border-border bg-surface-sidebar px-4 py-3 text-base text-text";
 
 type Target = { startup: SeatStartup; kind: "assign" | "release" };
@@ -89,7 +89,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
       }
       return res.message;
     }
-    toast.success(target.kind === "assign" ? "Seat asignado." : "Seat liberado.");
+    toast.success(target.kind === "assign" ? "Cobertura Premium asignada." : "Cobertura Premium quitada.");
     setTarget(null);
     refresh();
     return null;
@@ -102,13 +102,13 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
       <div>
         <div className="flex items-center justify-between gap-2">
           <h3 id="fund-seats-title" className="text-md font-medium text-text-secondary">
-            Seats Premium
+            Cobertura Premium
           </h3>
           {headerAction}
         </div>
         <p className="text-base text-text-secondary mt-1">
-          Un seat da el plan Premium a una startup conectada a tu fondo, dentro de los seats disponibles que carga el equipo de <BrandName />.
-          {minMonths ? ` Una vez asignado, solo puedes liberarlo cuando termina el período mínimo de ${minMonths} ${minMonths === 1 ? "mes" : "meses"}.` : ""}
+          La cobertura Premium da el plan Premium a una startup conectada a tu fondo, dentro de la cobertura Premium disponible que carga el equipo de <BrandName />.
+          {minMonths ? ` Una vez asignada, solo puedes quitarla cuando termina el período mínimo de ${minMonths} ${minMonths === 1 ? "mes" : "meses"}.` : ""}
         </p>
       </div>
 
@@ -119,12 +119,12 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
       )}
 
       {query.isLoading ? (
-        <div aria-label="Cargando seats">
+        <div aria-label="Cargando cobertura Premium">
           <SkeletonSection rows={3} columns={3} />
         </div>
       ) : query.isError || !quota ? (
         <LoadError
-          what="los seats"
+          what="la cobertura Premium"
           status={query.error instanceof HttpError ? query.error.status : null}
           onRetry={() => void query.refetch()}
           forbiddenHint="Pide acceso al dueño del fondo."
@@ -139,13 +139,13 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
           {startups.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="Todavía no tienes startups conectadas a las que asignar un seat."
-              description={isOwner ? "Cuando se conecte una startup, podrás darle el plan Premium desde aquí." : "Cuando se conecte una startup, el dueño del fondo podrá asignarle un seat."}
+              title="Todavía no tienes startups conectadas a las que asignar cobertura Premium."
+              description={isOwner ? "Cuando se conecte una startup, podrás darle el plan Premium desde aquí." : "Cuando se conecte una startup, el dueño del fondo podrá asignarle cobertura Premium."}
               className="p-8"
             />
           ) : (
             <Card>
-            <CardRows aria-label="Seats por startup conectada">
+            <CardRows aria-label="Cobertura Premium por startup conectada">
               {startups.map((s) => {
                 const seat = s.seat;
                 const name = s.company_name || "Startup sin nombre";
@@ -161,7 +161,7 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                     <div className="min-w-0">
                       <div className="font-medium truncate">{name}</div>
                       <div className="text-xs text-text-secondary mt-1">
-                        {seat ? `Con seat${since ? ` desde el ${since}` : ""}${until ? ` · Período mínimo hasta el ${until} (UTC)` : ""}` : "Sin seat"}
+                        {seat ? `Con cobertura Premium${since ? ` desde el ${since}` : ""}${until ? ` · Período mínimo hasta el ${until} (UTC)` : ""}` : "Sin cobertura Premium"}
                         {s.via && VIA_LABEL[s.via] ? ` · ${VIA_LABEL[s.via]}` : ""}
                       </div>
                       {isOwner && hint && (
@@ -178,17 +178,17 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
                             variant="ghost"
                             disabled={!seat.can_release}
                             aria-describedby={releaseWhy ? hintId : undefined}
-                            aria-label={`Liberar el seat de ${name}`}
+                            aria-label={`Quitar cobertura Premium a ${name}`}
                             onClick={() => setTarget({ startup: s, kind: "release" })}
                           >
-                            Liberar
+                            Quitar cobertura Premium
                           </Button>
                         ) : (
                           <Button
                             size="sm"
                             disabled={!!assignBlock}
                             aria-describedby={assignBlock ? (planExpired ? "seats-plan-expired-notice" : hintId) : undefined}
-                            aria-label={`Asignar un seat a ${name}`}
+                            aria-label={`Asignar cobertura Premium a ${name}`}
                             onClick={() => setTarget({ startup: s, kind: "assign" })}
                           >
                             Asignar
@@ -215,13 +215,13 @@ export function FundSeatsSection({ isOwner, headerAction }: { isOwner: boolean; 
         <ReasonDialog
           size="narrow"
           idPrefix="seat"
-          title={target.kind === "assign" ? "Asignar un seat" : "Liberar el seat"}
+          title={target.kind === "assign" ? "Asignar cobertura Premium" : "Quitar cobertura Premium"}
           description={
             target.kind === "assign"
-              ? `Vas a asignar un seat a ${target.startup.company_name || "esta startup"}. Después del período mínimo podrás liberarlo.`
-              : `Vas a liberar el seat de ${target.startup.company_name || "esta startup"}. El seat vuelve a quedar disponible.`
+              ? `Vas a asignar cobertura Premium a ${target.startup.company_name || "esta startup"}. Después del período mínimo podrás quitarla.`
+              : `Vas a quitar la cobertura Premium de ${target.startup.company_name || "esta startup"}. La cobertura Premium vuelve a quedar disponible.`
           }
-          submitLabel={target.kind === "assign" ? "Asignar seat" : "Liberar seat"}
+          submitLabel={target.kind === "assign" ? "Asignar cobertura Premium" : "Quitar cobertura Premium"}
           onSubmit={submit}
           onClose={() => setTarget(null)}
         />

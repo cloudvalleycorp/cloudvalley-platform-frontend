@@ -60,7 +60,7 @@ export function FundPlanCard() {
             {/* Sin seats asignados la fila no se muestra: lo que no está disponible no se lista. */}
             {seats.data && seats.data.quota.total > 0 && (
               <tr className="border-t border-border">
-                <th scope="row" className="py-3 pr-4 text-left text-xs font-normal text-text-secondary">Seats Premium</th>
+                <th scope="row" className="py-3 pr-4 text-left text-xs font-normal text-text-secondary">Cobertura Premium</th>
                 <td className="py-3">{seatsSummary(seats.data.quota)}</td>
               </tr>
             )}

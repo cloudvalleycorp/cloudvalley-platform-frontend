@@ -52,7 +52,7 @@ describe("detalle de startup y de fondo del admin (A5)", () => {
   });
 });
 
-describe("ADM-24: la ficha como destino de 'Plan y seats' y 'Gestionar plan'", () => {
+describe("ADM-24: la ficha como destino de 'Plan y cobertura' y 'Gestionar plan'", () => {
   const open = (path: string, state: unknown, route: string, page: React.ReactNode) => {
     const [pathname, search] = path.split("?");
     render(

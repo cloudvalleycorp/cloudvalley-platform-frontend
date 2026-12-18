@@ -38,6 +38,8 @@ import { useSegments, useSegmentMutations } from "@/hooks/useSegments";
 import {
   VALUE_TYPE_LABELS,
   PERIODICITY_LABELS,
+  requirementUnitLabel,
+  coverageSummary,
   STANDARD_KEY_LABELS,
   TARGET_OPERATOR_LABELS,
   type MetricRequirement,
@@ -305,8 +307,8 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                         )}
                       </div>
                       <p className="text-xs text-text-secondary mt-1">
-                        {r.unit} · {PERIODICITY_LABELS[r.periodicity]}
-                        {r.mandatory && ` · ${cov?.ok_count ?? 0}/${target} al día`}
+                        {requirementUnitLabel(r.unit)} · {PERIODICITY_LABELS[r.periodicity]}
+                        {r.mandatory && ` · ${coverageSummary(cov?.ok_count ?? 0, target, companies.length)}`}
                         {r.target_value !== null && r.target_value !== undefined && r.target_operator &&
                           ` · Meta: ${TARGET_OPERATOR_LABELS[r.target_operator]} ${r.target_value}${r.unit ? ` ${r.unit}` : ""}`}
                         {r.description ? ` · ${r.description}` : ""}

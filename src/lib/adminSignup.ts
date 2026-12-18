@@ -226,7 +226,7 @@ export function buildCreateLinkPayload(f: LinkForm, reason: string, now = new Da
       const cap = parseIntIn(f.connectionCap, 1, MAX_FUND_CAP_IN_LINK);
       if (cap === null) return { error: `El tope de startups conectadas es de 1 a ${MAX_FUND_CAP_IN_LINK}.` };
       const quota = parseIntIn(f.seatQuota, 0, cap);
-      if (quota === null) return { error: "Los seats disponibles van de 0 hasta el tope de startups conectadas." };
+      if (quota === null) return { error: "La cobertura Premium disponible va de 0 hasta el tope de startups conectadas." };
       grant.connection_cap = cap;
       grant.seat_quota = quota;
     }
@@ -260,7 +260,7 @@ export const LINK_STATUS_ADMIN: Record<string, string> = {
 export function grantSummary(g: PlanGrantView | null, kind: SignupKind): string | null {
   if (!g) return null;
   const until = g.valid_until ? `hasta el ${g.valid_until}` : g.duration_months ? `${g.duration_months} ${g.duration_months === 1 ? "mes" : "meses"}` : "";
-  if (kind === "fund") return `${g.connection_cap ?? "?"} startups conectadas, ${g.seat_quota ?? 0} seats, ${until}`;
+  if (kind === "fund") return `${g.connection_cap ?? "?"} startups conectadas, ${g.seat_quota ?? 0} con cobertura Premium, ${until}`;
   const plan = g.plan === "premium" ? "Premium" : "Basic";
   return `${plan}, ${until}${g.ai_credits != null ? `, ${g.ai_credits} consultas de IA` : ""}`;
 }

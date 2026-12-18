@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Link2, Unlink, Landmark, Building2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Link2, Mail, Unlink, Landmark, Building2 } from "lucide-react";
 import { handleGatewayError } from "@/lib/adminGateway";
 import {
   REQUEST_CONNECTION_URL,
@@ -387,7 +387,7 @@ export default function AdminFunds() {
         />
 
         {fundPlansQuery.isError && (
-          <LoadError what="el plan y los seats de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
+          <LoadError what="el plan, las conexiones y la cobertura Premium de cada fondo" status={errorStatus(fundPlansQuery.error)} onRetry={() => void fundPlansQuery.refetch()} forbiddenHint="Solo un admin puede verlo." className="mb-6" />
         )}
         {fundPlansQuery.data?.truncated && (
           <p role="status" className="mb-4 text-xs text-text-secondary">Mostramos el plan de los primeros 1.000 fondos. Para ver el resto, abre su ficha.</p>
@@ -414,7 +414,7 @@ export default function AdminFunds() {
                 },
                 { header: "Estado", cell: (f) => <StatusBadge isActive={f.is_active} /> },
                 {
-                  header: "Plan y seats",
+                  header: "Plan y conexiones",
                   cell: (f) => {
                     if (fundPlansQuery.isLoading) return <LoadingState variant="inline" className="text-xs" />;
                     if (fundPlansQuery.isError) return <span className="text-xs text-text-secondary">Sin datos del plan</span>;
@@ -476,11 +476,11 @@ export default function AdminFunds() {
                         onClick={() => setResendTarget(f)}
                         label={`Reenviar acceso a ${f.name}`}
                         title="Reenviar acceso"
-                        icon={<Link2 aria-hidden="true" />}
+                        icon={<Mail aria-hidden="true" />}
                       />
                       <Button asChild size="sm" variant="ghost">
-                        <Link to={`/admin/funds/${f.fund_id}?bloque=plan`} aria-label={`Plan y seats de ${f.name}`}>
-                          Plan y seats
+                        <Link to={`/admin/funds/${f.fund_id}?bloque=plan`} aria-label={`Plan y cobertura Premium de ${f.name}`}>
+                          Plan y cobertura Premium
                         </Link>
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
@@ -528,7 +528,7 @@ export default function AdminFunds() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="Nuevo fondo"
-        description="Se crea activo y sin usuarios ni portfolio todavía. Puedes cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y seats."
+        description="Se crea activo y sin usuarios ni portfolio todavía. Puedes cargar ahora el tope de startups y el plan, o hacerlo después desde Plan y cobertura Premium."
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
