@@ -27,13 +27,17 @@ describe("DataRoomGuide", () => {
   });
 
   // M4 de la revisión de diseño: lo subido antes de la guía no tiene catalog_key y la guía lo seguiría pidiendo.
-  it("avisa que no hace falta volver a subir lo que ya está con otro nombre, salvo con todo cubierto", () => {
-    const { unmount } = render(<DataRoomGuide documents={[]} canUpload onUpload={vi.fn()} />);
-    expect(screen.getByText("Si ya subiste alguno con otro nombre, no hace falta volver a subirlo.")).toBeInTheDocument();
-    unmount();
-    const all = CATALOG_DOCUMENTS.map((d) => ({ catalog_key: d.key, status: "uploaded" }));
-    render(<DataRoomGuide documents={all} canUpload onUpload={vi.fn()} />);
-    expect(screen.queryByText(/con otro nombre/)).not.toBeInTheDocument();
+  it("avisa que no hace falta volver a subir lo que ya está con otro nombre solo si hay algo así (M4 y N3)", () => {
+    const line = "Si ya subiste alguno con otro nombre, no hace falta volver a subirlo.";
+    const { rerender } = render(<DataRoomGuide documents={[]} canUpload onUpload={vi.fn()} />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+    rerender(<DataRoomGuide documents={[{ catalog_key: "pitch_deck", status: "uploaded" }, { catalog_key: null, status: "missing" }]} canUpload onUpload={vi.fn()} />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+    rerender(<DataRoomGuide documents={[{ catalog_key: null, status: "uploaded" }]} canUpload onUpload={vi.fn()} />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    const all = [...CATALOG_DOCUMENTS.map((d) => ({ catalog_key: d.key, status: "uploaded" })), { catalog_key: null, status: "uploaded" }];
+    rerender(<DataRoomGuide documents={all} canUpload onUpload={vi.fn()} />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 
   it("al apretar Subir entrega el ítem del catálogo", () => {

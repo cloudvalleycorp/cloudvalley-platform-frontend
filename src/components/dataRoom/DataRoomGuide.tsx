@@ -22,6 +22,7 @@ type Props = {
 // Los subidos se cuentan arriba y salen de la lista: lo que queda es lo que falta.
 export function DataRoomGuide({ documents, canUpload, onUpload }: Props) {
   const covered = useMemo(() => coveredCatalogKeys(documents), [documents]);
+  const hasUnlinkedUploads = documents.some((d) => d.status !== "missing" && !d.catalog_key);
   const criticalDone = CATALOG_DOCUMENTS.filter((d) => d.criticality === "critical" && covered.has(d.key)).length;
   const pendingByCategory = CATALOG_CATEGORIES.map((c) => ({
     category: c,
@@ -34,8 +35,9 @@ export function DataRoomGuide({ documents, canUpload, onUpload }: Props) {
       <p className={styles.guideSummary} aria-live="polite">
         {criticalDone} de {CRITICAL_TOTAL} críticos subidos
       </p>
-      {pendingByCategory.length > 0 && (
+      {pendingByCategory.length > 0 && hasUnlinkedUploads && (
         // Lo subido antes de la guía no tiene clave de catálogo: la guía no lo reconoce y no debe empujar a duplicarlo.
+        // Solo se dice si existe algo así (N3): con el Data Room vacío no hay nada que aclarar.
         <p className={styles.guideSummary}>Si ya subiste alguno con otro nombre, no hace falta volver a subirlo.</p>
       )}
       {pendingByCategory.length === 0 ? (
