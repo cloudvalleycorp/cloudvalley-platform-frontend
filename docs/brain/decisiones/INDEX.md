@@ -50,3 +50,4 @@ Los IDs D1 a D131 (negocio, backend, roles) viven en `docs/decisiones/registro-d
 | [ADR-0043](ADR-0043-reintento-al-leer-la-sesion.md) | Un corte breve al leer la sesión se reintenta solo | 2026-12-04 | vigente |
 | [ADR-0044](ADR-0044-renovar-la-sesion-lee-la-vista-completa.md) | Renovar la sesión no borra lo que ya se sabía | 2026-12-04 | vigente |
 | [ADR-0091](ADR-0091-overview-elige-el-mes-y-compara-como-el-dashboard.md) | El Overview de Métricas elige el mes y compara como el Dashboard | 2026-12-15 | vigente |
+| [ADR-0092](ADR-0092-guia-de-documentos-del-data-room.md) | El Data Room trae una guía de los documentos que pide un fondo; el fondo solo ve documentos subidos o verificados | 2026-12-15, actualizada 2026-12-18 | vigente |

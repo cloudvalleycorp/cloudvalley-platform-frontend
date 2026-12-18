@@ -21,3 +21,4 @@ Agregar algo a esta lista requiere la aprobación explícita del dueño, en el c
 - Los componentes base de `components.md` entran como "componentes base".
 - Rebranding de los correos transaccionales que ya existen (plantillas de Resend), solo presentación: pedido del dueño en el chat el 2026-11-30 (ADR-0039).
 - Selector de mes en el Overview de Métricas (`?mes=AAAA-MM`): aprobado por el dueño en el chat el 2026-12-15 (ADR-0091).
+- Guía de documentos del Data Room (catálogo de 26 documentos, `catalog_key` en el servidor y el fondo sin ver documentos sin subir): aprobado por el dueño en el chat el 2026-12-15 (ADR-0092).

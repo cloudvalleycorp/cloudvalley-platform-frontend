@@ -118,7 +118,8 @@ export function useDocuments(companyId: string | null) {
     name: string,
     file: File,
     taskId: string | null,
-    isPublic: boolean
+    isPublic: boolean,
+    catalogKey: string | null = null
   ): Promise<boolean> => {
     if (!companyId) return false;
     // M19: antes de crear el documento (si no, quedaría un documento vacío sin archivo).
@@ -132,7 +133,14 @@ export function useDocuments(companyId: string | null) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_id: companyId, folder_id: folderId, name, task_id: taskId, is_public: isPublic }),
+        body: JSON.stringify({
+          company_id: companyId,
+          folder_id: folderId,
+          name,
+          task_id: taskId,
+          is_public: isPublic,
+          ...(catalogKey ? { catalog_key: catalogKey } : {}),
+        }),
       });
       if (await handleDocumentError(createRes, undefined, refreshPlanUsage)) return false;
       const { document_id } = await createRes.json();

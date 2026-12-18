@@ -22,6 +22,10 @@ type Props = {
   /** Aviso de espacio del plan (aparece desde el 80%). */
   notice?: ReactNode;
   onSubmit: (input: { name: string; file: File; taskId: string | null; isPublic: boolean }) => void;
+  /** Desde la guía del Data Room: el nombre ya está decidido, no se elige tarea ni se escribe. */
+  fixedName?: string | null;
+  /** Privacidad inicial para quien administra la startup. Desde la guía es false: son documentos sensibles (cap table, estados financieros) y nacen privados. */
+  defaultPublic?: boolean;
 };
 
 // Una sola línea de visibilidad debajo de Privacidad, siempre presente (no corre el botón Guardar). Depende de la opción elegida y
@@ -52,11 +56,11 @@ const PRIVATE_OPTION: Record<FolderSharingState, string> = {
 };
 
 /** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
-export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, folderSharing = "unknown", folderShareNames = [], notice, onSubmit }: Props) {
+export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, folderSharing = "unknown", folderShareNames = [], notice, onSubmit, fixedName = null, defaultPublic = true }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [isPublic, setIsPublic] = useState(isOwner);
+  const [isPublic, setIsPublic] = useState(isOwner && defaultPublic);
   const [fileError, setFileError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,14 +68,14 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       setTaskId(null);
       setName("");
       setFile(null);
-      setIsPublic(isOwner);
+      setIsPublic(isOwner && defaultPublic);
       setFileError(null);
     }
-  }, [open, isOwner]);
+  }, [open, isOwner, defaultPublic]);
 
   const line = visibilityLine(isOwner, isPublic, folderSharing, folderShareNames);
   const isOther = taskId === null;
-  const effectiveName = isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? "");
+  const effectiveName = fixedName ?? (isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? ""));
 
   const handleSubmit = () => {
     if (!effectiveName.trim()) {
@@ -95,13 +99,14 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       size="narrow"
       open={open}
       onOpenChange={onOpenChange}
-      title="Agregar documento"
+      title={fixedName ? `Subir ${fixedName}` : "Agregar documento"}
       description={`Carpeta: ${folderLabel}`}
       onSubmit={handleSubmit}
-      submitLabel="Guardar documento"
+      submitLabel={fixedName ? "Subir documento" : "Guardar documento"}
       busy={busy}
     >
       {notice}
+      {!fixedName && (
       <TaskSelector
         label="Tarea que cumple (opcional)"
         hint="Si eliges una tarea, queda cumplida al guardar el documento."
@@ -114,8 +119,9 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
         noneLabel="Otro documento (sin vincular)"
         showDoneSuffix
       />
+      )}
 
-      {isOther && (
+      {isOther && !fixedName && (
         <TextField label="Nombre" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" />
       )}
 

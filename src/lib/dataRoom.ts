@@ -88,6 +88,8 @@ export type DataRoomDocument = {
   category: DocumentCategory | null;
   name: string;
   status: DocumentStatus;
+  // Clave de la guía del Data Room (lib/dataRoomCatalog.ts). null o ausente: documento creado fuera de la guía.
+  catalog_key?: string | null;
   file_url: string | null;
   /** Solo si el servidor negó la URL de lectura: "inconsistent" (no coincide con lo registrado) o "unavailable" (no pudo verificarse). */
   file_state?: "inconsistent" | "unavailable";

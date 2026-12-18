@@ -13,6 +13,18 @@ vi.mock("@/contexts/AuthContext", () => ({
 }));
 
 const owner = vi.hoisted(() => ({ value: true }));
+const ro = vi.hoisted(() => ({ value: false }));
+vi.mock("@/hooks/useReadOnly", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useReadOnly")>();
+  return {
+    ...actual,
+    useReadOnly: () =>
+      ro.value
+        ? { readOnly: true, reason: "plan", explanation: "Tu startup está en solo lectura. Explicación de prueba.", writeProps: { disabled: true, "aria-disabled": true } }
+        : actual.useReadOnly(),
+  };
+});
+const fns = vi.hoisted(() => ({ createAndUpload: vi.fn(), createFolder: vi.fn() }));
 const state = vi.hoisted(() => ({
   docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
   folders: { folders: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
@@ -26,7 +38,7 @@ vi.mock("@/hooks/useDocuments", () => ({
     ...state.docs,
     reload: vi.fn(),
     uploadFile: vi.fn(),
-    createAndUpload: vi.fn(),
+    createAndUpload: fns.createAndUpload,
     deleteDocument: vi.fn(),
     togglePrivacy: vi.fn(),
     setVerified: vi.fn(),
@@ -42,7 +54,7 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
     reload: vi.fn(),
     pathTo: () => state.path,
     descendantIds: () => new Set<string>(),
-    createFolder: vi.fn(),
+    createFolder: fns.createFolder,
     renameFolder: vi.fn(),
     moveFolder: vi.fn(),
     deleteFolder: vi.fn(),
@@ -75,7 +87,7 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     state.docs.errorStatus = 500;
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar el Data Room");
-    expect(screen.queryByText(/Todavía no has creado ninguna carpeta/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Documentos que te va a pedir un fondo")).not.toBeInTheDocument();
     expect(screen.queryByText(/documentos cargados/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(state.docs.retry).toHaveBeenCalledTimes(1);
@@ -97,9 +109,15 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/data-room")}`));
   });
 
-  it("sin error y sin carpetas sigue mostrando el estado vacío", () => {
+  it("sin error y sin carpetas el punto de partida es la guía, con crear carpeta como alternativa", () => {
     renderPage();
-    expect(screen.getByText(/Todavía no has creado ninguna carpeta/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" })).toBeInTheDocument();
+    expect(screen.getByText("También puedes ordenar tus documentos en carpetas propias.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear carpeta" })).toBeInTheDocument();
+    // N2: la alternativa va antes de la guía, no después de los 26 botones Subir.
+    const create = screen.getByRole("button", { name: "Crear carpeta" });
+    const firstUpload = screen.getAllByRole("button", { name: /^Subir / })[0];
+    expect(create.compareDocumentPosition(firstUpload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -214,6 +232,98 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   it("?carpeta=sin-categorizar se conserva", () => {
     renderAt("/data-room?carpeta=sin-categorizar");
     expect(screen.getByTestId("where").textContent).toBe("/data-room?carpeta=sin-categorizar");
+  });
+});
+
+describe("DataRoom: guía de documentos (ADR-0092)", () => {
+  beforeEach(() => {
+    owner.value = true;
+    state.docs = { documents: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    state.folders = { folders: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    fns.createAndUpload.mockReset().mockResolvedValue(true);
+    fns.createFolder.mockReset().mockResolvedValue("nueva-pitch");
+  });
+
+  const uploadPitchDeck = async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+    const file = new File(["%PDF"], "deck.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir documento" }));
+    await waitFor(() => expect(fns.createAndUpload).toHaveBeenCalled());
+    return file;
+  };
+
+  it("sin la carpeta de la categoría la crea en la raíz y sube el documento con su clave, privado por defecto (M2)", async () => {
+    const file = await uploadPitchDeck();
+    expect(fns.createFolder).toHaveBeenCalledWith("Pitch", null);
+    expect(fns.createAndUpload).toHaveBeenCalledWith("nueva-pitch", "Pitch deck", file, null, false, "pitch_deck");
+  });
+
+  it("con la carpeta migrada de la categoría la usa y no crea otra", async () => {
+    state.folders.folders = [{ id: "c1_pitch", company_id: "c1", name: "Pitch", parent_folder_id: null, is_locked: true, roadmap_pillar_ids: [], order_index: 0, created_at: "" }];
+    await uploadPitchDeck();
+    expect(fns.createFolder).not.toHaveBeenCalled();
+    expect(fns.createAndUpload.mock.calls[0][0]).toBe("c1_pitch");
+  });
+
+  it("un miembro sube desde la guía en privado", async () => {
+    owner.value = false;
+    await uploadPitchDeck();
+    expect(fns.createAndUpload.mock.calls[0][4]).toBe(false);
+  });
+
+  // B2 de la revisión de diseño: con contenido propio, la guía va debajo de las carpetas y no las empuja fuera de la pantalla.
+  it("con contenido propio la guía queda después de la lista", () => {
+    state.docs.documents = [{ id: "d9", name: "Contrato propio", folder_id: null, status: "uploaded", is_public: false }];
+    renderPage();
+    const folder = screen.getByText("Sin categorizar");
+    const guide = screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" });
+    expect(folder.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("También puedes ordenar tus documentos en carpetas propias.")).not.toBeInTheDocument();
+  });
+
+  // N5: en solo lectura, el vacío usa la explicación común (quién puede hacer qué) y no ofrece crear ni subir.
+  it("en solo lectura el vacío explica qué hacer, sin Crear carpeta ni Subir", () => {
+    ro.value = true;
+    try {
+      renderPage();
+      expect(screen.getByText("Tu startup está en solo lectura. Explicación de prueba.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Crear carpeta" })).not.toBeInTheDocument();
+      expect(screen.queryAllByRole("button", { name: /^Subir / })).toHaveLength(0);
+    } finally {
+      ro.value = false;
+    }
+  });
+
+  // N1 de la segunda revisión de diseño: un comentario // dentro de un fragmento JSX se renderiza como texto.
+  it("con contenido propio no muestra comentarios del código", () => {
+    state.docs.documents = [{ id: "d9", name: "Contrato propio", folder_id: null, status: "uploaded", is_public: false }];
+    const { container } = renderPage();
+    expect(container.textContent).not.toMatch(/Sin overflow-hidden|regla CLAUDE\.md/);
+  });
+
+  // El aviso de visibilidad se calcula sobre la carpeta de la categoría, no sobre la que está abierta (FND-24 con ADR-0092).
+  it("sin la carpeta de la categoría avisa que nadie lo verá hasta compartirlo", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+    expect(screen.getByLabelText("Privacidad")).toHaveValue("private");
+    expect(screen.getByText("Ningún fondo lo verá hasta que lo compartas.")).toBeInTheDocument();
+    expect(screen.queryByText(/No pudimos comprobar/)).not.toBeInTheDocument();
+  });
+
+  it("con la carpeta de la categoría compartida nombra al fondo que lo va a ver", () => {
+    state.folders.folders = [{ id: "c1_pitch", company_id: "c1", name: "Pitch", parent_folder_id: null, is_locked: true, roadmap_pillar_ids: [], order_index: 0, created_at: "" }];
+    state.path = [{ id: "c1_pitch", name: "Pitch" }];
+    state.shares = [{ resource_type: "folder", folder_id: "c1_pitch", counterpart_name: "Fondo Uno", is_expired: false }];
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Subir Pitch deck" }));
+      expect(screen.getByText("Esta carpeta está compartida con Fondo Uno: lo verá apenas lo subas.")).toBeInTheDocument();
+    } finally {
+      state.path = [];
+      state.shares = [];
+    }
   });
 });
 
