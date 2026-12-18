@@ -82,7 +82,8 @@ describe("AdminStartup: Salud de la cuenta", () => {
     reportStatus = () =>
       json({ statuses: [{ company_id: "c1", period: "2026-10", status: "con_errores", last_import_log_id: "l1" }] });
     renderPage();
-    expect(await screen.findByText("Con errores")).toBeInTheDocument();
+    expect(await screen.findAllByText("Con errores")).not.toHaveLength(0);
+    expect(await screen.findByText(/tiene errores de importación/)).toBeInTheDocument();
     expect(screen.getByText(/octubre 2026 tiene errores de importación\./)).toBeInTheDocument();
     expect(screen.queryByText(/Último mes con datos/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver el historial" })).toHaveAttribute("href", "/admin/financial-data?empresa=c1&periodo=2026-10");

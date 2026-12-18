@@ -109,10 +109,10 @@ beforeEach(() => {
 });
 
 describe("Explorador: carga manual pausada (M30)", () => {
-  it("con notEnabled avisa la pausa y que hable con soporte, sin pedir que lo activen", () => {
+  it("con notEnabled avisa la pausa y el contacto, sin pedir que lo activen", () => {
     financial.value = { ...(financial.value as Record<string, unknown>), notEnabled: true };
     renderExplorer();
-    expect(screen.getByText("La carga manual está pausada para tu startup. Habla con el equipo de soporte.")).toBeInTheDocument();
+    expect(screen.getByText("La carga manual de tu startup está en pausa. Escríbenos a team@cloudvalley.vc.")).toBeInTheDocument();
     expect(screen.queryByText(/Pídele a CloudValley/)).not.toBeInTheDocument();
   });
   it("sin pausa no muestra el aviso", () => {

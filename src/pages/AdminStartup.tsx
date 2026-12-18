@@ -1,6 +1,7 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,12 +9,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Badge, Button, Card, CardMessage, TextAreaField, TextField } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardMessage, TextAreaField, TextField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
-import { latestLoadedPeriod } from "@/lib/financialData";
+import { latestLoadedPeriod, type ReportStatusEntry } from "@/lib/financialData";
+import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
+import { errorStatus } from "@/lib/loadError";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
@@ -45,13 +48,9 @@ type CompanyProfile = {
   internal_notes: string | null;
 };
 
+// Mismo endpoint y misma clave de caché que AdminUsers: el conteo de la ficha sale de la misma respuesta que la lista de destino.
+const LIST_USERS_URL = `${API_BASE_URL}/list-users`;
 type UserRow = { user_id: string; is_active: boolean; company_id: string | null };
-type ConnectionRow = {
-  connection_id: string;
-  status: string;
-  fund_id: string;
-  fund_name: string;
-};
 
 export default function AdminStartup() {
   const { id } = useParams();
@@ -90,6 +89,8 @@ export default function AdminStartup() {
   const [latestLoaded, setLatestLoaded] = useState<ReturnType<typeof latestLoadedPeriod> | undefined>(undefined);
   const [healthFailed, setHealthFailed] = useState(false);
   const [healthRun, setHealthRun] = useState(0);
+  // La misma respuesta de list-report-status alimenta "Últimos reportes" (sin pedir nada más).
+  const [statuses, setStatuses] = useState<Pick<ReportStatusEntry, "period" | "status">[]>([]);
   useEffect(() => {
     if (!id || !isAdmin) return;
     let cancelled = false;
@@ -100,7 +101,10 @@ export default function AdminStartup() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
-        if (Array.isArray(data?.statuses)) setLatestLoaded(latestLoadedPeriod(data.statuses));
+        if (Array.isArray(data?.statuses)) {
+          setStatuses(data.statuses);
+          setLatestLoaded(latestLoadedPeriod(data.statuses));
+        }
         else setHealthFailed(true);
       })
       .catch(() => {
@@ -110,6 +114,34 @@ export default function AdminStartup() {
       cancelled = true;
     };
   }, [id, isAdmin, healthRun]);
+  const recentReports = statuses
+    .filter((r) => (r.status === "reportado" || r.status === "con_errores") && typeof r.period === "string")
+    .sort((a, b) => (a.period < b.period ? 1 : -1))
+    .slice(0, 3);
+
+  // Miembros y conexiones: cada tarjeta carga por su cuenta; si una falla no bloquea la ficha ni a las demás.
+  const membersQuery = useQuery({
+    queryKey: ["admin-users"],
+    queryFn: async () => {
+      const res = await fetch(LIST_USERS_URL, { credentials: "include" });
+      if (await handleGatewayError(res)) throw new Error("No se pudo cargar usuarios");
+      const data = await res.json();
+      return (data.users ?? []) as UserRow[];
+    },
+    enabled: !!id && isAdmin,
+  });
+  const connectionsQuery = useQuery({
+    queryKey: ["admin-all-connections"],
+    queryFn: async () => {
+      const res = await fetch(LIST_ALL_CONNECTIONS_URL, { credentials: "include" });
+      if (await handleGatewayError(res)) throw new Error("No se pudo cargar conexiones");
+      const data = await res.json();
+      return (data.connections ?? []) as AdminConnection[];
+    },
+    enabled: !!id && isAdmin,
+  });
+  const activeMembers = (membersQuery.data ?? []).filter((u) => u.company_id === id && u.is_active).length;
+  const activeConnections = (connectionsQuery.data ?? []).filter((c) => c.company_id === id && c.status === "connected").length;
   const monthLabel = (period: string) => `${periodName(period)} ${period.split("-")[0]}`;
   const latestLoadedLabel = latestLoaded ? monthLabel(latestLoaded.period) : null;
   // Mes siguiente al último con datos: solo se muestra si hay un dato real y es anterior al último mes cerrado.
@@ -225,6 +257,69 @@ export default function AdminStartup() {
                         Solo mira los datos cargados. No dice si la startup compartió su Reporte ni si cumple lo que pide su fondo.
                       </p>
                     </div>
+                  )}
+                </Card>
+
+                <Card title="Miembros">
+                  {membersQuery.isLoading ? (
+                    <LoadingState variant="inline" />
+                  ) : membersQuery.isError ? (
+                    <CardMessage tone="error" onRetry={() => void membersQuery.refetch()}>
+                      No pudimos cargar los miembros.
+                    </CardMessage>
+                  ) : (
+                    <div className="text-base space-y-2">
+                      {activeMembers === 0 ? (
+                        <p className="text-text-secondary">Esta startup no tiene miembros activos.</p>
+                      ) : (
+                        <p>{activeMembers} {activeMembers === 1 ? "miembro activo" : "miembros activos"}</p>
+                      )}
+                      <ActionLink asChild className="min-h-btn-sm">
+                        <Link to={`/admin/users?empresa=${encodeURIComponent(id ?? "")}`}>Ver miembros</Link>
+                      </ActionLink>
+                    </div>
+                  )}
+                </Card>
+
+                <Card title="Conexiones">
+                  {connectionsQuery.isLoading ? (
+                    <LoadingState variant="inline" />
+                  ) : connectionsQuery.isError ? (
+                    <CardMessage tone="error" onRetry={() => void connectionsQuery.refetch()}>
+                      No pudimos cargar las conexiones.
+                    </CardMessage>
+                  ) : (
+                    <div className="text-base space-y-2">
+                      {activeConnections === 0 ? (
+                        <p className="text-text-secondary">Esta startup no tiene conexiones activas con fondos.</p>
+                      ) : (
+                        <p>{activeConnections} {activeConnections === 1 ? "conexión activa" : "conexiones activas"}</p>
+                      )}
+                      <ActionLink asChild className="min-h-btn-sm">
+                        <Link to={`/admin/connections?empresa=${encodeURIComponent(id ?? "")}`}>Ver conexiones</Link>
+                      </ActionLink>
+                    </div>
+                  )}
+                </Card>
+
+                <Card title="Últimos reportes">
+                  {healthFailed ? (
+                    <CardMessage tone="error" onRetry={() => setHealthRun((n) => n + 1)}>
+                      No pudimos cargar los reportes.
+                    </CardMessage>
+                  ) : latestLoaded === undefined ? (
+                    <LoadingState variant="inline" />
+                  ) : recentReports.length === 0 ? (
+                    <CardMessage tone="empty">Todavía no cargó datos.</CardMessage>
+                  ) : (
+                    <ul className="text-base space-y-1">
+                      {recentReports.map((r) => (
+                        <li key={r.period} className="flex items-center gap-3">
+                          <span>{monthLabel(r.period)}</span>
+                          <Badge variant={r.status === "con_errores" ? "danger" : "success"}>{r.status === "con_errores" ? "Con errores" : "Reportado"}</Badge>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </Card>
 

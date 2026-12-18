@@ -87,44 +87,64 @@ export default function AdminUsers() {
 
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
+  // La ficha de startup y la de fondo enlazan por id (`?empresa=` y `?fondo=`), no por nombre.
+  const [companyFilter] = useUrlState<string>("empresa", "", { replace: true });
+  const [fundFilter] = useUrlState<string>("fondo", "", { replace: true });
   const patchUrl = useUrlPatch();
   // "Ver en Usuarios" llega con el correo en el estado del router: siembra el buscador sin escribirlo en la URL. Mientras
   // dura, lo que se edita en el buscador tampoco va a la URL; al vaciarlo vuelve el comportamiento de siempre.
   const [seededSearch, setSeededSearch] = useState<string | null>((useLocation().state as { userSearch?: string } | null)?.userSearch ?? null);
   const shownSearch = seededSearch ?? search;
   const changeSearch = (value: string) => (seededSearch === null ? setSearch(value) : setSeededSearch(value || null));
-  const visibleUsers = useMemo(
-    () =>
-      users.filter((u) => {
-        if (roleFilter !== "all" && u.role !== roleFilter) return false;
-        const q = shownSearch.trim().toLowerCase();
-        if (!q) return true;
-        return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
-      }),
-    [users, shownSearch, roleFilter]
-  );
-
-  const { data: companies = [] } = useQuery({
+  const { data: companies = [], isSuccess: companiesLoaded } = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (!res.ok) return [] as Company[];
+      if (!res.ok) throw new Error("No se pudo cargar las startups");
       const data = await res.json();
       return (data.companies ?? []) as Company[];
     },
     enabled: isAdmin,
   });
 
-  const { data: funds = [] } = useQuery({
+  const { data: funds = [], isSuccess: fundsLoaded } = useQuery({
     queryKey: ["admin-funds"],
     queryFn: async () => {
       const res = await fetch(LIST_FUNDS_URL, { credentials: "include" });
-      if (!res.ok) return [] as Fund[];
+      if (!res.ok) throw new Error("No se pudo cargar los fondos");
       const data = await res.json();
       return (data.funds ?? []) as Fund[];
     },
     enabled: isAdmin,
   });
+
+  // Filtro por id: nombra la startup o el fondo; si el id no existe lo dice (solo cuando la lista de organizaciones cargó bien).
+  const idFilterName = companyFilter
+    ? companies.find((c) => c.company_id === companyFilter)?.name ?? null
+    : fundFilter
+      ? funds.find((f) => f.fund_id === fundFilter)?.name ?? null
+      : null;
+  // Un id que no existe no filtra: la lista queda completa y el aviso lo dice.
+  const idFilterUnknown = (companyFilter ? companiesLoaded : fundFilter ? fundsLoaded : false) && idFilterName === null;
+  // "3 usuarios, 2 activos": coherente con la tarjeta de la ficha, que cuenta solo las activas.
+  const idFilterRows = users.filter((u) => (companyFilter ? u.company_id === companyFilter : fundFilter ? u.fund_id === fundFilter : false));
+  const idFilterActive = idFilterRows.filter((u) => u.is_active).length;
+  const idFilterCounts = usersLoading || usersError ? "" : ` (${idFilterRows.length} ${idFilterRows.length === 1 ? "usuario" : "usuarios"}, ${idFilterActive} ${idFilterActive === 1 ? "activo" : "activos"})`;
+  const clearIdFilter = () => patchUrl({ empresa: null, fondo: null }, { replace: true });
+
+  const visibleUsers = useMemo(
+    () =>
+      users.filter((u) => {
+        if (roleFilter !== "all" && u.role !== roleFilter) return false;
+        if (companyFilter && !idFilterUnknown && u.company_id !== companyFilter) return false;
+        if (fundFilter && !idFilterUnknown && u.fund_id !== fundFilter) return false;
+        const q = shownSearch.trim().toLowerCase();
+        if (!q) return true;
+        return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
+      }),
+    [users, shownSearch, roleFilter, companyFilter, fundFilter, idFilterUnknown]
+  );
+
 
   // is_demo vive en company/fund (Bloque 5), no en el usuario — se resuelve
   // acá para poder mostrar el badge "Demo" en la fila de usuario.
@@ -465,6 +485,18 @@ export default function AdminUsers() {
           }
         />
 
+        {/* Mientras la lista de organizaciones carga o si falló, no hay nombre que mostrar: sin aviso (como en Conexiones). */}
+        {(companyFilter || fundFilter) && (companyFilter ? companiesLoaded : fundsLoaded) && (
+          <p className="mb-4 flex flex-wrap items-center gap-2 text-base text-text-secondary" role="status">
+            {idFilterUnknown
+              ? `No encontramos ${companyFilter ? "esa startup" : "ese fondo"}.`
+              : `Mostrando los usuarios de ${idFilterName}${idFilterCounts}.`}
+            <Button size="sm" variant="ghost" onClick={clearIdFilter}>
+              Quitar filtro
+            </Button>
+          </p>
+        )}
+
         {usersLoading ? (
           <SkeletonSection rows={6} columns={8} />
         ) : usersError ? (
@@ -555,7 +587,7 @@ export default function AdminUsers() {
                   icon={UsersIcon}
                   title="Ningún usuario coincide con el filtro."
                   description="Prueba con otro nombre, correo o rol, o quita los filtros."
-                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null }, { replace: true }); } }}
+                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null, empresa: null, fondo: null }, { replace: true }); } }}
                 />
               ) : (
                 <EmptyState

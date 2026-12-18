@@ -1,5 +1,5 @@
 import { track } from "@/lib/analytics";
-import { useUrlState } from "@/hooks/useUrlState";
+import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useAuth } from "@/contexts/AuthContext";
 import { useTablePage } from "@/hooks/useTablePage";
 import { handleGatewayError } from "@/lib/adminGateway";
+import { API_BASE_URL } from "@/lib/apiConfig";
 import {
   LIST_ALL_CONNECTIONS_URL,
   DECIDE_CONNECTION_URL,
@@ -40,6 +41,9 @@ import {
 import { toast } from "sonner";
 import { MoreVertical, Network } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
+
+const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
+const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
 
 type StatusFilter = "all" | ConnectionStatus;
 
@@ -77,6 +81,10 @@ export default function AdminConnections() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected", "expired"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
+  // La ficha de startup enlaza por id (`?empresa=`), y la de fondo con `?fondo=`.
+  const [companyFilter] = useUrlState<string>("empresa", "", { replace: true });
+  const [fundFilter] = useUrlState<string>("fondo", "", { replace: true });
+  const patchUrl = useUrlPatch();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data: connections = [], isLoading, error: connectionsError, refetch } = useQuery({
@@ -88,6 +96,28 @@ export default function AdminConnections() {
       return (data.connections ?? []) as AdminConnection[];
     },
     enabled: isAdmin,
+  });
+
+  // Para validar el id de `?empresa=` o `?fondo=` contra las organizaciones que existen (mismas listas que Usuarios).
+  const { data: companies = [], isSuccess: companiesLoaded } = useQuery({
+    queryKey: ["admin-companies-ids"],
+    queryFn: async () => {
+      const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
+      if (!res.ok) throw new Error("No se pudo cargar las startups");
+      const data = await res.json();
+      return (data.companies ?? []) as { company_id: string; name: string }[];
+    },
+    enabled: isAdmin && !!companyFilter,
+  });
+  const { data: funds = [], isSuccess: fundsLoaded } = useQuery({
+    queryKey: ["admin-funds-ids"],
+    queryFn: async () => {
+      const res = await fetch(LIST_FUNDS_URL, { credentials: "include" });
+      if (!res.ok) throw new Error("No se pudo cargar los fondos");
+      const data = await res.json();
+      return (data.funds ?? []) as { fund_id: string; name: string }[];
+    },
+    enabled: isAdmin && !companyFilter && !!fundFilter,
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin-all-connections"] });
@@ -142,7 +172,20 @@ export default function AdminConnections() {
   // Desconectar es destructivo: se confirma antes de enviar.
   const [disconnectTarget, setDisconnectTarget] = useState<AdminConnection | null>(null);
 
-  const visible = statusFilter === "all" ? connections : connections.filter((c) => c.status === statusFilter);
+  // Un id que no existe no filtra: la lista queda completa y el aviso lo dice. Sin la lista de organizaciones cargada no se afirma nada.
+  const orgListLoaded = companyFilter ? companiesLoaded : fundFilter ? fundsLoaded : false;
+  const orgName = companyFilter
+    ? companies.find((c) => c.company_id === companyFilter)?.name
+    : fundFilter
+      ? funds.find((f) => f.fund_id === fundFilter)?.name
+      : undefined;
+  const idFilterUnknown = orgListLoaded && orgName === undefined;
+  const byId = connections.filter(
+    (c) => idFilterUnknown || ((!companyFilter || c.company_id === companyFilter) && (!fundFilter || c.fund_id === fundFilter)),
+  );
+  const visible = statusFilter === "all" ? byId : byId.filter((c) => c.status === statusFilter);
+  const idFilterName = orgName ?? (companyFilter ? connections.find((c) => c.company_id === companyFilter)?.company_name : fundFilter ? connections.find((c) => c.fund_id === fundFilter)?.fund_name : undefined);
+  const clearIdFilter = () => patchUrl({ empresa: null, fondo: null }, { replace: true });
   const {
     query: search,
     setQuery: setSearch,
@@ -181,6 +224,19 @@ export default function AdminConnections() {
             </Select>
           }
         />
+
+        {(companyFilter || fundFilter) && !isLoading && !connectionsError && (orgListLoaded || idFilterName) && (
+          <p className="mb-4 flex flex-wrap items-center gap-2 text-base text-text-secondary" role="status">
+            {idFilterUnknown
+              ? `No encontramos ${companyFilter ? "esa startup" : "ese fondo"}.`
+              : byId.length === 0
+                ? `${companyFilter ? "Esta startup" : "Este fondo"} no tiene conexiones.`
+                : `Mostrando las conexiones de ${idFilterName}.`}
+            <Button size="sm" variant="ghost" onClick={clearIdFilter}>
+              Quitar filtro
+            </Button>
+          </p>
+        )}
 
         {isLoading ? (
           <SkeletonSection rows={6} columns={5} />
@@ -263,7 +319,7 @@ export default function AdminConnections() {
             rows={pagedConnections}
             rowKey={(c) => c.connection_id}
             emptyLabel={
-              connections.length > 0 ? (
+              byId.length > 0 || connections.length > 0 ? (
                 <EmptyState
                   bordered={false}
                   icon={Network}
@@ -274,6 +330,7 @@ export default function AdminConnections() {
                     onClick: () => {
                       setSearch("");
                       setStatusFilter("all");
+                      clearIdFilter();
                     },
                   }}
                 />

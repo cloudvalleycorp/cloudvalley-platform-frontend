@@ -113,7 +113,7 @@ function serverMessage(data: unknown, fallback: string): string {
 
 // submit-record responde 403 con este `code` cuando un admin pausó la carga manual de la empresa. Se reconoce por el code, nunca por el texto.
 export const MANUAL_FORM_DISABLED_CODE = "manual_form_disabled";
-export const MANUAL_FORM_PAUSED_MESSAGE = "La carga manual está pausada para tu startup. Habla con el equipo de soporte.";
+export const MANUAL_FORM_PAUSED_MESSAGE = "La carga manual de tu startup está en pausa. Escríbenos a team@cloudvalley.vc.";
 
 export type SubmitTextOutcome =
   | { status: "saved"; currencyMissing: boolean; refreshFailed?: boolean }

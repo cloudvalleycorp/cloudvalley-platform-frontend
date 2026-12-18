@@ -55,7 +55,7 @@ describe("submitRecordText", () => {
     expect(await submitRecordText({ ...base, text: "5", currency: "USD" })).toEqual({
       status: "forbidden",
       code: "manual_form_disabled",
-      message: "La carga manual está pausada para tu startup. Habla con el equipo de soporte.",
+      message: "La carga manual de tu startup está en pausa. Escríbenos a team@cloudvalley.vc.",
     });
   });
   it("la pausa se reconoce por el code, no por el texto", async () => {

@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
+import { TextAreaField } from "@/components/ds";
 import { PLAN_LABELS, PLAN_STATE_LABELS, fetchAllCompanyPlans, formatPlanDate } from "@/lib/plans";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { errorStatus } from "@/lib/loadError";
@@ -55,7 +56,12 @@ type Company = { company_id: string; name: string; is_active: boolean };
 // (premium) dejaron de ser un interruptor: `assign-source` ya no acepta `sheet` (responde 400 plan_managed_by_manage_plans).
 // Acá queda solo la carga manual, que viene incluida en toda startup y el admin puede pausar.
 type PlanFlag = "manual_form";
-type PlanState = { manual_form: boolean };
+type PlanState = { manual_form: boolean; paused_reason: string | null; paused_at: string | null };
+
+// Motivo de la pausa (ADM-21): el servidor exige de 3 a 500 caracteres al pausar; vacío o solo espacios cuenta como ausente.
+const REASON_MIN = 3;
+const REASON_MAX = 500;
+const REASON_HELP = "Nota interna: la startup no la ve. No incluyas datos personales.";
 const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off: string }[] = [
   { id: "manual_form", label: "Carga manual (incluida)", help: "Incluida en todos los planes. Páusala solo si hace falta.", on: "activa", off: "pausada" },
 ];
@@ -85,6 +91,29 @@ function periodHeader(period: string): string {
   return `Datos de ${periodName(period)} ${period.slice(0, 4)}`;
 }
 
+// Motivo interno de la pausa. Es texto de un tercero: se pinta siempre como texto de React.
+// `paused_by` es un id de sesión, no un nombre: esta pantalla no tiene con qué resolverlo, así que no se muestra.
+function pausedHead(plan: PlanState): string {
+  const date = formatPlanDate(plan.paused_at);
+  return date ? `Pausada el ${date}` : "Pausada";
+}
+
+function PausedNote({ plan }: { plan: PlanState }) {
+  // Con la carga manual activa no hay nada que decir. Pausada sin fecha ni motivo (pausa anterior a esta función o servidor viejo): "Pausada".
+  if (plan.manual_form) return null;
+  const head = pausedHead(plan);
+  const reason = plan.paused_reason;
+  // Una sola nota, bajo los interruptores. Por debajo de sm la columna es angosta: solo "Pausada el {fecha}" (el motivo completo
+  // se lee al abrir "Reactivar"). Desde sm: con el motivo, con tope de 3 líneas (`line-clamp-3` sin ninguna clase `block`, que pisaría
+  // su `display`) y el texto entero en `title`. La sangría alineada con la etiqueta del interruptor también es solo desde sm.
+  return (
+    <p className={`${styles.pausedNote} w-full min-w-0 break-words line-clamp-3 text-xs text-text-secondary`} title={reason ? `${head}: ${reason}` : head}>
+      {head}
+      {reason && <span className="max-sm:hidden">{`: ${reason}`}</span>}
+    </p>
+  );
+}
+
 export default function AdminFinancialData() {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
@@ -98,6 +127,10 @@ export default function AdminFinancialData() {
   const [loadingSources, setLoadingSources] = useState(true);
   const [sourcesError, setSourcesError] = useState<number | null>(null);
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  // Diálogo de pausa o reanudación de la carga manual: el interruptor no se mueve hasta que el servidor confirma.
+  const [toggleTarget, setToggleTarget] = useState<{ company: Company; enable: boolean } | null>(null);
+  const [reasonText, setReasonText] = useState("");
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   const { data: companies = [], error: companiesError, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies"],
@@ -156,8 +189,20 @@ export default function AdminFinancialData() {
         return;
       }
       const data = await res.json();
-      const list: { company_id: string; manual_form_enabled?: boolean }[] = Array.isArray(data?.sources) ? data.sources : [];
-      setPlans(Object.fromEntries(list.map((s) => [s.company_id, { manual_form: s.manual_form_enabled === true }])));
+      const list: { company_id: string; manual_form_enabled?: boolean; paused_reason?: unknown; paused_at?: unknown }[] = Array.isArray(data?.sources) ? data.sources : [];
+      // Un servidor viejo no manda paused_*: quedan en null y no se muestra nada extra.
+      setPlans(
+        Object.fromEntries(
+          list.map((s) => [
+            s.company_id,
+            {
+              manual_form: s.manual_form_enabled === true,
+              paused_reason: typeof s.paused_reason === "string" && s.paused_reason.trim() ? s.paused_reason : null,
+              paused_at: typeof s.paused_at === "string" ? s.paused_at : null,
+            },
+          ]),
+        ),
+      );
       setSourcesError(null);
     } catch {
       if (!silent) setPlans({});
@@ -178,38 +223,67 @@ export default function AdminFinancialData() {
     loadSources();
   }, [isAdmin]);
 
-  // assign-source con `set` toca solo la fuente indicada: apagar una nunca apaga la otra. El interruptor
-  // se mueve al instante y vuelve atrás si el servidor no confirma; después se relee el estado real.
-  const assignSource = async (company_id: string, source: PlanFlag, enable: boolean) => {
+  // assign-source con `set` toca solo la fuente indicada. El interruptor no se mueve antes de confirmar: abre el diálogo
+  // (motivo obligatorio al pausar, opcional al reanudar) y refleja el estado real que devuelve list-sources.
+  const openToggle = (company: Company, enable: boolean) => {
+    setToggleTarget({ company, enable });
+    setReasonText("");
+    setReasonError(null);
+  };
+  const closeToggle = () => {
+    if (assigningId) return;
+    setToggleTarget(null);
+  };
+  // La ayuda y el contador no desaparecen cuando hay un error: van junto a él.
+  const reasonHint = `${REASON_HELP} ${reasonText.length}/${REASON_MAX}`;
+  const reasonTrimmed = reasonText.trim();
+  const reasonLengthError = reasonTrimmed.length > REASON_MAX ? `Máximo ${REASON_MAX} caracteres.` : null;
+  const confirmToggle = async () => {
+    if (!toggleTarget) return;
+    const { company, enable } = toggleTarget;
+    const company_id = company.company_id;
+    const source: PlanFlag = "manual_form";
     const opt = PLAN_OPTIONS.find((o) => o.id === source)!;
-    const before = plans[company_id];
-    if (!before) return;
-    const revert = () => setPlans((p) => ({ ...p, [company_id]: { ...(p[company_id] ?? before), [source]: before[source] } }));
-    setPlans((p) => ({ ...p, [company_id]: { ...before, [source]: enable } }));
+    if (!enable && reasonTrimmed.length < REASON_MIN) {
+      setReasonError(`Escribe un motivo de al menos ${REASON_MIN} caracteres.`);
+      return;
+    }
+    if (reasonLengthError) {
+      setReasonError(reasonLengthError);
+      return;
+    }
+    setReasonError(null);
     setAssigningId(company_id);
     try {
       const res = await fetch(ASSIGN_FINANCIAL_SOURCE_URL, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_id, set: { [source]: enable } }),
+        body: JSON.stringify({ company_id, set: { [source]: enable }, ...(reasonTrimmed ? { reason: reasonTrimmed } : {}) }),
       });
       if (!res.ok) {
-        revert();
         const body = await res.json().catch(() => ({}));
-        const detail = typeof body?.message === "string" ? body.message : res.status === 403 ? "Solo un admin puede cambiar el plan." : "";
-        toast.error(`No pudimos actualizar el plan. El interruptor volvió a su estado anterior.${detail ? ` ${detail}` : ""}`);
+        const text = typeof body?.message === "string" && body.message ? body.message : typeof body?.error === "string" && /\s/.test(body.error.trim()) ? body.error : "";
+        if (body?.code === "reason_required" || body?.code === "reason_invalid") {
+          // El motivo se corrige en el mismo diálogo; el interruptor sigue como estaba.
+          setReasonError(text || "Revisa el motivo e inténtalo de nuevo.");
+          return;
+        }
+        setToggleTarget(null);
+        const detail = text || (res.status === 403 ? "Solo un admin puede cambiar el plan." : "");
+        toast.error(`No pudimos actualizar el plan. El interruptor sigue como estaba.${detail ? ` ${detail}` : ""}`);
         return;
       }
       const body = await res.json().catch(() => ({}));
       const changed: { source: string; is_active: boolean }[] = Array.isArray(body?.changed) ? body.changed : [];
       const mine = changed.find((c) => c.source === source);
+      setToggleTarget(null);
       if (mine) toast.success(`Plan actualizado: ${opt.label} ${mine.is_active ? opt.on : opt.off}.`);
       else toast.info(`${opt.label} ya estaba así, no hubo cambios.`);
       await loadSources(true);
     } catch {
-      revert();
-      toast.error("No pudimos actualizar el plan. Revisa tu conexión: el interruptor volvió a su estado anterior.");
+      setToggleTarget(null);
+      toast.error("No pudimos actualizar el plan. Revisa tu conexión: el interruptor sigue como estaba.");
     } finally {
       setAssigningId(null);
     }
@@ -436,7 +510,10 @@ export default function AdminFinancialData() {
         ) : (
           <DataTable
             columns={[
-              { header: "Startup", cell: (c: Company) => <span className="font-medium">{c.name}</span> },
+              { header: "Startup", cell: (c: Company) => (
+                  <span className="font-medium">{c.name}</span>
+                ),
+              },
               {
                 header: periodHeader(period),
                 cell: (c: Company) => {
@@ -496,18 +573,22 @@ export default function AdminFinancialData() {
                       {loadingSources ? (
                         <LoadingState variant="inline" className="text-xs" />
                       ) : (
-                        plans[c.company_id] &&
-                        PLAN_OPTIONS.map((opt) => (
-                            <Switch
-                              key={opt.id}
-                              label={opt.label}
-                              hint={opt.help}
-                              checked={plans[c.company_id][opt.id]}
-                              disabled={assigningId === c.company_id}
-                              onCheckedChange={(checked) => assignSource(c.company_id, opt.id, checked)}
-                              aria-label={`${opt.label} de ${c.name}`}
-                            />
-                        ))
+                        plans[c.company_id] && (
+                          <>
+                            {PLAN_OPTIONS.map((opt) => (
+                              <Switch
+                                key={opt.id}
+                                label={opt.label}
+                                hint={opt.help}
+                                checked={plans[c.company_id][opt.id]}
+                                disabled={assigningId === c.company_id}
+                                onCheckedChange={(checked) => openToggle(c, checked)}
+                                aria-label={`${opt.label} de ${c.name}`}
+                              />
+                            ))}
+                            <PausedNote plan={plans[c.company_id]} />
+                          </>
+                        )
                       )}
                     </div>
                   );
@@ -547,6 +628,51 @@ export default function AdminFinancialData() {
           />
         )}
       </div>
+
+      <FormDialog
+        size="narrow"
+        open={!!toggleTarget}
+        onOpenChange={(o) => !o && closeToggle()}
+        title={toggleTarget?.enable ? "Reactivar la carga manual" : "Pausar la carga manual"}
+        description={
+          toggleTarget?.enable
+            ? `${toggleTarget.company.name} volverá a poder cargar datos a mano.`
+            : toggleTarget
+              ? `${toggleTarget.company.name} no podrá cargar datos a mano hasta que lo reactives. Sus datos y reportes no se tocan.`
+              : ""
+        }
+        submitLabel={toggleTarget?.enable ? "Reactivar carga manual" : "Pausar carga manual"}
+        busy={!!assigningId}
+        onSubmit={() => void confirmToggle()}
+      >
+        {toggleTarget?.enable && plans[toggleTarget.company.company_id] && !plans[toggleTarget.company.company_id].manual_form && (
+          <p className="mb-4 break-words text-sm text-text-secondary">
+            {`${pausedHead(plans[toggleTarget.company.company_id])}.`}
+            {plans[toggleTarget.company.company_id].paused_reason ? ` Motivo: ${plans[toggleTarget.company.company_id].paused_reason}` : ""}
+          </p>
+        )}
+        <TextAreaField
+          id="pausa-motivo"
+          label={toggleTarget?.enable ? "Motivo (opcional)" : "Motivo"}
+          hint={reasonError ? undefined : reasonHint}
+          value={reasonText}
+          onChange={(e) => {
+            setReasonText(e.target.value);
+            setReasonError(null);
+          }}
+          error={reasonError ?? undefined}
+          // Siempre apunta a la ayuda: sin error la ayuda es el mensaje del campo; con error, el error más la ayuda aparte.
+          aria-describedby={reasonError ? "pausa-motivo-mensaje pausa-motivo-ayuda" : "pausa-motivo-mensaje"}
+          required={!toggleTarget?.enable}
+          autoFocus
+        />
+        {/* Con error, el campo pinta solo el error: la ayuda y el contador van aparte, debajo, en color secundario. */}
+        {reasonError && (
+          <p id="pausa-motivo-ayuda" className="mt-2 text-sm text-text-secondary">
+            {reasonHint}
+          </p>
+        )}
+      </FormDialog>
 
       <FormDialog
         size="xwide"

@@ -5,3 +5,10 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* Nota de pausa: empieza donde la etiqueta del interruptor (ancho del interruptor más su separación). */
+@media (min-width: 640px) {
+  .pausedNote {
+    padding-inline-start: calc(var(--switch-w) + var(--space-3));
+  }
+}
