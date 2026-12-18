@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { RouteTitle } from "@/components/RouteTitle";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { analyticsBeforeSend } from "@/lib/navigation";
 import { installReadOnlyFetchGuard } from "@/lib/readOnly";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -95,6 +96,7 @@ const App = () => (
       <Analytics beforeSend={analyticsBeforeSend} />
       <BrowserRouter>
         <RouteTitle />
+        <ScrollToTop />
         <DevPdfPreviewGate>
         <AuthProvider>
           <AnalyticsSession />

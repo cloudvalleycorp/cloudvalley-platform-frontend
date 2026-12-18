@@ -570,7 +570,7 @@ function InvestorCompanyContent() {
                 }
               />
 
-              <div className="flex items-center gap-1 border-b border-border mt-6 mb-8 overflow-x-auto">
+              <div className="flex items-center gap-1 border-b border-border mt-6 mb-8 overflow-x-auto overflow-y-hidden">
                 {TABS.map((t) => (
                   <button
                     key={t.key}

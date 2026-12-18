@@ -16,6 +16,8 @@ vi.mock("@/contexts/AuthContext", () => ({
     company_id: null,
     portfolio_company_ids: ["a", "b", "c"],
     portfolio_company_names: [],
+    full_name: "Ana Prueba",
+    email: "ana@example.com",
     signOut: vi.fn(),
   }),
 }));
@@ -42,5 +44,11 @@ describe("AppSidebar del fondo", () => {
     renderAt("/requisitos");
     expect(screen.getByRole("link", { name: "Métricas" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Segmentos" })).toBeNull();
+  });
+
+  it("no repite al usuario en el pie: su identidad vive solo en la barra superior (INV-56)", () => {
+    renderAt("/overview");
+    expect(screen.queryByText("Ana Prueba")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ana Prueba/ })).toBeNull();
   });
 });

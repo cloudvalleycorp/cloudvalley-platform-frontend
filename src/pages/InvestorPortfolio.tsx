@@ -122,6 +122,10 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
   const patchUrl = useUrlPatch();
+  const [search] = useUrlState<string>("q", "", { replace: true });
+  // El contador refleja lo que se ve: segmento, cohorte y búsqueda (INV-55).
+  const needle = search.trim().toLowerCase();
+  const shownCount = needle ? filteredCompanies.filter((c) => c.name.toLowerCase().includes(needle)).length : filteredCompanies.length;
 
   return (
     <AppLayout>
@@ -131,7 +135,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
           subtitle={
             companies.length === 0
               ? "Las startups conectadas con sus métricas."
-              : `${mode === "compare" ? "Compara tus startups métrica por métrica." : "Las startups conectadas con sus métricas."} ${filteredCompanies.length} startup${filteredCompanies.length === 1 ? "" : "s"}.`
+              : `${mode === "compare" ? "Compara tus startups métrica por métrica." : "Las startups conectadas con sus métricas."} ${shownCount} startup${shownCount === 1 ? "" : "s"}.`
           }
           action={
             companies.length === 0 ? undefined : (
@@ -344,7 +348,7 @@ function PortfolioCatalogView({
       {loading ? (
         <LoadingState variant="centered" className="py-12" />
       ) : visibleCompanies.length === 0 ? (
-        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
+        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." action={{ label: "Limpiar búsqueda", onClick: () => setSearch("") }} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibleCompanies.map((c) => {
@@ -428,7 +432,8 @@ function PortfolioCompareView({
   // resincronizar una lista de "incluidas" cada vez que cambia el catálogo
   // de requisitos obligatorios.
   const [excludedMetricIds, setExcludedMetricIds] = useState<Set<string>>(new Set());
-  const [search, setSearch] = useState("");
+  // La búsqueda vive en la URL (?q=) igual que en el catálogo, así el contador del encabezado la ve (INV-55).
+  const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Solo métricas numéricas se pueden graficar — value_type="text" no tiene
@@ -577,7 +582,7 @@ function PortfolioCompareView({
           description="Elige al menos una arriba para ver la comparación."
         />
       ) : searchedCompanies.length === 0 ? (
-        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." />
+        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." action={{ label: "Limpiar búsqueda", onClick: () => { setSearch(""); setVisibleCount(PAGE_SIZE); } }} />
       ) : compareMode === "trend" ? (
         <PortfolioTrendView metrics={selectedMetrics} companies={pagedCompanies} rowByKey={rowByKey} periods={periods} />
       ) : (

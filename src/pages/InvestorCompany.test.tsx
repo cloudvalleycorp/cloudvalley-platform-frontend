@@ -80,6 +80,15 @@ describe("InvestorCompany: pestaña Métricas unificada (D68)", () => {
   });
 });
 
+describe("InvestorCompany: fila de pestañas (INV-51)", () => {
+  it("no muestra el control vertical con flechitas: la fila solo se desplaza en horizontal", async () => {
+    renderAt("/companies/c1");
+    const fila = (await screen.findByRole("button", { name: "Overview" })).parentElement!;
+    expect(fila).toHaveClass("overflow-x-auto");
+    expect(fila).toHaveClass("overflow-y-hidden");
+  });
+});
+
 describe("InvestorCompany: versión enviada (D79)", () => {
   it("con share_mode fixed muestra solo la versión enviada (D-09)", async () => {
     metricsState.v = { ...metricsState.v, shareMode: "fixed", sentAt: "2026-10-15T12:00:00+00:00" };
