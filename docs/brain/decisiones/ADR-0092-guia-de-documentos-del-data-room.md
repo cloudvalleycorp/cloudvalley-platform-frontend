@@ -1,7 +1,7 @@
 # ADR-0092: El Data Room trae una guía de los documentos que pide un fondo
 
 - Fecha: 2026-12-15
-- Estado: vigente en código (aprobado por el dueño en el chat el 2026-12-15; falta desplegar el backend y verificar en navegador)
+- Estado: vigente en código (aprobado por el dueño en el chat el 2026-12-15; backend desplegado desde 98c860a; lista blanca del 2026-12-18 pendiente de despliegue; falta verificar en navegador)
 - Origen: pedido del dueño con su documento "Data Room: documentos requeridos para startups" (2026-12-10)
 - Secciones afectadas: Data Room (founder); vista del fondo (lo que comparte la startup)
 - Revisiones: `product-architect-ux` y `ux-critic` (2026-12-15), con fallas que cambiaron la propuesta inicial
@@ -12,7 +12,7 @@ La startup llega a un Data Room vacío y no sabe qué tiene que subir para una r
 ## Decisión (del dueño, sobre las recomendaciones de la revisión)
 - **Guía, no documentos precreados (opción A).** En la raíz del Data Room, una lista con los 26 documentos del catálogo en 6 categorías, cada uno con su criticidad (Crítico, Importante, Recomendado) y qué debe contener. No crea nada hasta que la startup sube un documento. Lo subido sale de la lista.
 - **"Subir"** abre el diálogo con el nombre ya puesto. La carpeta es la migrada de su categoría (`{company_id}_{clave}`), o una de la raíz con su nombre; si no existe, se crea. El documento guarda `catalog_key` para que la guía lo reconozca aunque se renombre o se mueva.
-- **El fondo nunca ve un documento sin subir** (`status == "missing"`), aunque sea público o esté en una carpeta compartida. Lo filtra el servidor en `list_visible_documents` (sus 4 consumidores).
+- **El fondo nunca ve un documento sin subir**, aunque sea público o esté en una carpeta compartida. Lo filtra el servidor en `list_visible_documents` (sus 4 consumidores) y en `track-document-view-event`. Desde el 2026-12-18 con lista blanca (ver abajo).
 - **Resumen: "X de 11 críticos subidos"**, no "verificados": hoy la verificación la marca la propia startup. No se menciona el 15% del readiness: no existe en el código.
 - **Nombres en inglés** (decisión del dueño), como se usan en la industria. La descripción y el equivalente de LatAm, en español y en trato de tú, en la misma línea (nunca en un tooltip).
 - **Catálogo fijo en el código** (`src/lib/dataRoomCatalog.ts`). El servidor guarda la clave sin interpretarla (solo valida su formato). Que lo edite el admin queda para después.
@@ -26,6 +26,12 @@ La startup llega a un Data Room vacío y no sabe qué tiene que subir para una r
 - **Privacidad.** Lo que se sube desde la guía nace privado, también para el dueño: son los documentos más sensibles (cap table, estados financieros, vesting). "Agregar documento" no cambia.
 - **Lo ya subido con otro nombre.** Mientras falte algo, la guía aclara que no hace falta volver a subirlo. Vincularlo queda en el backlog (BL-15).
 
+## Visibilidad para el fondo: lista blanca (decisión del dueño, 2026-12-18)
+- **Servidor:** `is_unuploaded` (`shared/resource_sharing.py`) deja ver al fondo solo un documento con `status` `uploaded` o `verified` (`FUND_VISIBLE_DOCUMENT_STATUSES`). Un `status` ausente o desconocido queda oculto: falla cerrada. Rama del backend `fix/dataroom-solo-subidos-visibles` (8bad416), apilada sobre producción (`feature/invitacion-fondo`) y sobre las guardas de pruebas.
+- **Guía (frontend):** `coveredCatalogKeys` sigue contando como cubierto todo documento con `status` distinto de `missing`. No se cambia.
+- **Por qué coinciden hoy:** los únicos valores que existen son `missing`, `uploaded` y `verified` (tipo `DocumentStatus` del frontend y valores que escriben las funciones del Data Room). La lectura de producción del 2026-12-18 dio 5 documentos, los 5 `uploaded`: no hay documentos antiguos sin `status`.
+- **Si aparece un valor nuevo:** el fondo no lo ve y la guía lo cuenta como cubierto. Hay que revisar las dos reglas juntas antes de agregarlo.
+
 ## Análisis de cambio
 1. Sentido común: una startup nueva ve qué le van a pedir y por dónde empezar.
 2. Clics para subir el pitch deck con el Data Room vacío: antes 6 más tipeo y 4 decisiones (crear carpeta, nombrarla, abrirla, agregar documento, nombrarlo, elegir archivo); ahora 3 (Subir, elegir archivo, Subir documento).
@@ -35,5 +41,5 @@ La startup llega a un Data Room vacío y no sabe qué tiene que subir para una r
 
 ## Pendiente
 - "Ya lo tengo" (vincular un documento ya subido con otro nombre) y "No aplica": no están en esta versión (BL-15).
-- Lista negra o lista blanca para "sin subir": hoy el servidor (`is_unuploaded`) y la guía (`coveredCatalogKeys`) tratan como sin subir solo `status == "missing"`. Pasar a lista blanca (solo `uploaded` o `verified`) requiere comprobar antes, en producción y en solo lectura, que no haya documentos antiguos sin `status`. Se deciden los dos juntos.
+- Desplegar la lista blanca del servidor (lo hace el dueño) y confirmarlo con `gcloud functions describe` (revisión nueva y `updateTime` posterior al 2026-12-18).
 - Validar el catálogo con un abogado y con uno o dos fondos (lo pide el propio documento del dueño).
