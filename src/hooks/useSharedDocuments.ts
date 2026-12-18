@@ -44,6 +44,13 @@ export function useSharedDocuments(companyId: string | null) {
   };
 }
 
+/** Orden del servidor de list-shared-documents (D179). El primero es el de siempre: no se envía. */
+export const SHARED_DOCUMENT_SORTS = ["created_at_asc", "created_at_desc", "name_asc", "name_desc"] as const;
+export type SharedDocumentSort = (typeof SHARED_DOCUMENT_SORTS)[number];
+export const DEFAULT_SHARED_DOCUMENT_SORT: SharedDocumentSort = "created_at_asc";
+/** Tope de `q` en el servidor: más de esto devuelve 400. */
+export const SHARED_DOCUMENT_SEARCH_MAX = 100;
+
 type PortfolioResult = { documents: DataRoomDocument[]; total: number; page: number; page_size: number };
 const EMPTY_PORTFOLIO: PortfolioResult = { documents: [], total: 0, page: 1, page_size: 50 };
 
@@ -52,12 +59,16 @@ async function fetchPortfolioDocuments(
   segmentId: string | undefined,
   category: string | undefined,
   page: number,
-  pageSize: number
+  pageSize: number,
+  q: string,
+  sort: SharedDocumentSort
 ): Promise<PortfolioResult> {
   const query = new URLSearchParams();
   if (companyIds && companyIds.length > 0) query.set("company_ids", companyIds.join(","));
   if (segmentId) query.set("segment_id", segmentId);
   if (category) query.set("category", category);
+  if (q) query.set("q", q);
+  if (sort !== DEFAULT_SHARED_DOCUMENT_SORT) query.set("sort", sort);
   query.set("page", String(page));
   query.set("page_size", String(pageSize));
   const res = await fetch(`${LIST_SHARED_DOCUMENTS_URL}?${query.toString()}`, { credentials: "include" });
@@ -81,12 +92,20 @@ export function usePortfolioDocuments(opts: {
   category?: string;
   page?: number;
   pageSize?: number;
+  /** Texto de búsqueda (el servidor filtra antes de paginar). Vacío = sin filtro. */
+  q?: string;
+  sort?: SharedDocumentSort;
+  /** false = no consulta (p. ej. una sección que hoy no se muestra). */
+  enabled?: boolean;
 }) {
-  const key = JSON.stringify(opts);
+  const q = (opts.q ?? "").trim();
+  const sort = opts.sort ?? DEFAULT_SHARED_DOCUMENT_SORT;
+  const key = JSON.stringify({ companyIds: opts.companyIds, segmentId: opts.segmentId, category: opts.category, page: opts.page, pageSize: opts.pageSize, q, sort });
   const { data = EMPTY_PORTFOLIO, isLoading: loading, error, refetch } = useQuery({
     queryKey: ["portfolio-documents", key],
     queryFn: () =>
-      fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, opts.page ?? 1, opts.pageSize ?? 50),
+      fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, opts.page ?? 1, opts.pageSize ?? 50, q, sort),
+    enabled: opts.enabled ?? true,
     retry: retryUnlessClientError,
     ...SIGNED_URL_QUERY_OPTIONS,
   });

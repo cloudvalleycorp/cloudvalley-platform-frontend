@@ -19,10 +19,16 @@ import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { DataRoomBreadcrumbTrail } from "@/components/dataRoom/DataRoomBreadcrumbTrail";
 import { FolderRow } from "@/components/dataRoom/FolderRow";
 import { DocumentRow } from "@/components/dataRoom/DocumentRow";
-import { usePortfolioDocuments } from "@/hooks/useSharedDocuments";
+import {
+  usePortfolioDocuments,
+  DEFAULT_SHARED_DOCUMENT_SORT,
+  SHARED_DOCUMENT_SEARCH_MAX,
+  type SharedDocumentSort,
+} from "@/hooks/useSharedDocuments";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
-import { groupSharedDocuments, filterDocumentsByQuery, recentDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
+import { groupSharedDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
 import { buildDataRoomTree, pathTo, findNode, ROOT_LEGACY_ID, type DataRoomTreeNode } from "@/lib/dataRoomTree";
 import { FolderOpen, Folder, ChevronDown, ChevronRight, Plus } from "lucide-react";
 
@@ -85,19 +91,33 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   // el segmento, lo cual lee como bug. Se deshabilita, no se ignora.
   const segmentDisabled = companyFilter !== "all";
 
-  const { documents, loading, isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = usePortfolioDocuments({
-    companyIds: companyFilter === "all" ? undefined : [companyFilter],
+  // Búsqueda y orden los resuelve el servidor (D179): el cliente ya no filtra sobre lo cargado. Solo en la vista de todas las
+  // startups (la de una startup navega por carpetas). La búsqueda se envía tras una pausa al escribir.
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SharedDocumentSort>(DEFAULT_SHARED_DOCUMENT_SORT);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const debouncedQuery = useDebouncedValue(query.trim(), 300);
+  const allStartups = companyFilter === "all";
+  const searching = allStartups && debouncedQuery !== "";
+  const sortChanged = allStartups && sort !== DEFAULT_SHARED_DOCUMENT_SORT;
+
+  const { documents, total, loading, isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = usePortfolioDocuments({
+    companyIds: allStartups ? undefined : [companyFilter],
     segmentId: segmentDisabled ? undefined : selectedSegmentId,
+    q: allStartups ? debouncedQuery : undefined,
+    sort: allStartups ? sort : undefined,
   });
   useUnauthorizedRedirect(docsStatus);
 
-  // Búsqueda por nombre de documento o de startup, solo en la vista de todas las startups (la de una startup navega por carpetas).
-  const [query, setQuery] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-  const searching = companyFilter === "all" && query.trim() !== "";
-  const visibleDocs = useMemo(() => (companyFilter === "all" ? filterDocumentsByQuery(documents, query) : documents), [documents, companyFilter, query]);
-  const groups = useMemo(() => groupSharedDocuments(visibleDocs, companyFilter === "all"), [visibleDocs, companyFilter]);
-  const recent = useMemo(() => (companyFilter === "all" && !searching ? recentDocuments(documents, 5) : []), [documents, companyFilter, searching]);
+  // "Subidos recientemente": los 5 últimos según el servidor (no los últimos de la página cargada). Solo sin búsqueda ni orden elegido.
+  const showRecent = allStartups && !searching && !sortChanged;
+  const { documents: recent } = usePortfolioDocuments({
+    segmentId: selectedSegmentId,
+    sort: "created_at_desc",
+    pageSize: 5,
+    enabled: showRecent,
+  });
+  const groups = useMemo(() => groupSharedDocuments(documents, allStartups), [documents, allStartups]);
 
   // Explorador con breadcrumbs cuando hay UNA empresa puntual elegida (Fase
   // 5b) — con "Todas las empresas" se mantiene la lista plana de arriba tal
@@ -150,8 +170,17 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   className={styles.filterField}
                   placeholder="Documento o startup"
                   value={query}
+                  maxLength={SHARED_DOCUMENT_SEARCH_MAX}
                   onChange={(e) => setQuery(e.target.value)}
                 />
+              )}
+              {companyFilter === "all" && (
+                <SelectField label="Ordenar por" className={styles.filterField} value={sort} onChange={(e) => setSort(e.target.value as SharedDocumentSort)}>
+                  <option value="created_at_asc">Más antiguos primero</option>
+                  <option value="created_at_desc">Más recientes primero</option>
+                  <option value="name_asc">Nombre A a Z</option>
+                  <option value="name_desc">Nombre Z a A</option>
+                </SelectField>
               )}
               {selectedCompany && (
                 <Button variant="primary" onClick={() => setRequestingFor(selectedCompany)} icon={<Plus aria-hidden="true" />}>
@@ -162,6 +191,15 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
             {segmentDisabled && segments.length > 0 && (
               <p className={styles.help}>
                 El filtro de segmento se desactiva al elegir una startup puntual.
+              </p>
+            )}
+
+            {allStartups && !loading && !docsFailed && total > 0 && (
+              <p className={styles.help} role="status">
+                {searching
+                  ? `${total} ${total === 1 ? "resultado" : "resultados"}`
+                  : `${total} ${total === 1 ? "documento" : "documentos"}`}
+                {total > documents.length && `. Se muestran los primeros ${documents.length}${searching ? "; afina la búsqueda para ver el resto" : ""}.`}
               </p>
             )}
 
@@ -250,14 +288,14 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   )}
                 </>
               )
-            ) : groups.length === 0 && searching ? (
+            ) : documents.length === 0 && searching ? (
               <EmptyState
                 icon={FolderOpen}
                 title="Ningún documento coincide con tu búsqueda."
-                description="Revisa el nombre o prueba con otra palabra."
+                description="Revisa el nombre del documento, de la startup o de la carpeta, o prueba con otra palabra."
                 action={{ label: "Quitar búsqueda", onClick: () => { setQuery(""); searchRef.current?.focus(); } }}
               />
-            ) : groups.length === 0 ? (
+            ) : documents.length === 0 ? (
               <EmptyState
                 icon={FolderOpen}
                 title={selectedSegmentId ? "Ninguna startup de este segmento ha compartido documentos." : "Todavía no hay documentos compartidos."}
@@ -269,7 +307,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               />
             ) : (
               <>
-              {recent.length > 0 && (
+              {showRecent && recent.length > 0 && (
                 <section aria-labelledby="dr-recientes" className="space-y-2">
                   <h2 id="dr-recientes" className="text-md font-medium text-text-secondary">Subidos recientemente</h2>
                   <Card className={styles.listCard}>

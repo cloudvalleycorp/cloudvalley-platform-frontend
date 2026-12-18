@@ -62,4 +62,43 @@ describe("lecturas del fondo: un fallo no se vuelve lista vacía", () => {
     await waitFor(() => expect(good.result.current.pillars).toHaveLength(1));
     expect(good.result.current.isError).toBe(false);
   });
+
+  it("usePortfolioDocuments: sin q ni sort la URL es la de siempre; con ellos los envía (D179)", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ documents: [], total: 0, page: 1, page_size: 50 }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const plain = renderHook(() => usePortfolioDocuments({ companyIds: ["c1"] }), { wrapper });
+    await waitFor(() => expect(plain.result.current.loading).toBe(false));
+    const defaults = renderHook(() => usePortfolioDocuments({ q: "   ", sort: "created_at_asc" }), { wrapper });
+    await waitFor(() => expect(defaults.result.current.loading).toBe(false));
+    const urls = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(urls[0]).toMatch(/\/list-shared-documents\?company_ids=c1&page=1&page_size=50$/);
+    expect(urls[1]).toMatch(/\/list-shared-documents\?page=1&page_size=50$/);
+
+    const full = renderHook(() => usePortfolioDocuments({ q: "  Balance  2026 ", sort: "name_desc" }), { wrapper });
+    await waitFor(() => expect(full.result.current.loading).toBe(false));
+    const url = new URL(String((fetchMock.mock.calls[2] as unknown[])[0]));
+    expect(url.searchParams.get("q")).toBe("Balance  2026");
+    expect(url.searchParams.get("sort")).toBe("name_desc");
+  });
+
+  it("usePortfolioDocuments: un 400 por q o sort es isError (no lista vacía) y enabled=false no consulta", async () => {
+    fail(400);
+    const bad = renderHook(() => usePortfolioDocuments({ q: "x" }), { wrapper });
+    await waitFor(() => expect(bad.result.current.isError).toBe(true));
+    expect(bad.result.current.errorStatus).toBe(400);
+    const off = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", off);
+    renderHook(() => usePortfolioDocuments({ enabled: false }), { wrapper });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(off).not.toHaveBeenCalled();
+  });
+
+  it("usePortfolioDocuments: q y sort forman parte de la clave de caché (otra búsqueda, otra consulta)", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ documents: [], total: 0 }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { rerender, result } = renderHook(({ q }: { q: string }) => usePortfolioDocuments({ q }), { wrapper, initialProps: { q: "a" } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    rerender({ q: "b" });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
 });
