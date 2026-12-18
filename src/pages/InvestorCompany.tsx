@@ -1,10 +1,10 @@
 import { openExternalUrl } from "@/lib/safeUrl";
-import { redirectToLogin } from "@/lib/navigation";
+import { backTargetFromState, redirectToLogin } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useDocumentTitleFor } from "@/hooks/useDocumentTitleFor";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Map, Download, Building2 } from "lucide-react";
@@ -137,6 +137,7 @@ function InvestorCompanyContent() {
   const { user, loading, isOrgViewer, fund_name, portfolio_company_ids, portfolio_company_names, user_id } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   // INV-57: la pestaña del navegador lleva el nombre de la startup que ya trae la sesión; mientras no esté, queda el título genérico.
   const titleIdx = portfolio_company_ids.findIndex((id) => id === company_id);
   useDocumentTitleFor(titleIdx >= 0 ? portfolio_company_names[titleIdx] : null, company_id);
@@ -509,13 +510,14 @@ function InvestorCompanyContent() {
   if (!user) return <LoginRedirect />;
   if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
 
+  const back = backTargetFromState(location.state);
   const idx = portfolio_company_ids.findIndex((id) => id === company_id);
   const name = idx >= 0 ? portfolio_company_names[idx] : null;
 
   return (
     <AppLayout>
       <div className="page-container">
-        <BackLink to="/portfolio" label="Volver al portfolio" className="mb-6" />
+        <BackLink to={back.to} label={back.label} className="mb-6" />
         {name === null ? (
           <EmptyState
             icon={Building2}

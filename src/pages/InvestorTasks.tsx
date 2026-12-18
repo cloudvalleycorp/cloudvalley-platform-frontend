@@ -1,8 +1,9 @@
 import { useUrlState } from "@/hooks/useUrlState";
+import { originState } from "@/lib/navigation";
 import { useMemo, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -84,6 +85,7 @@ const PAGE_SIZE = 200;
 
 function InvestorTasksContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [filter, setFilter] = useUrlState<TaskFilter>("filtro", "pending", {
     allowed: FILTER_KEYS,
     replace: true,
@@ -190,7 +192,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                       aria-labelledby={headingId}
                       title={
                         <span id={headingId}>
-                          <Link to={`/companies/${companyId}?tab=tasks`} className="hit-target hover:underline underline-offset-2">
+                          <Link to={`/companies/${companyId}?tab=tasks`} state={originState(location)} className="hit-target hover:underline underline-offset-2">
                             {g.name}
                           </Link>
                         </span>
@@ -214,7 +216,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                           ].filter(Boolean).join(" · ");
                           return (
                             <CardRow key={task.startup_task_id} className="flex-wrap">
-                              <button type="button" onClick={() => navigate(taskHref(task))} className="hit-target min-w-0 basis-full text-left sm:flex-1 sm:basis-1/2 rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                              <button type="button" onClick={() => navigate(taskHref(task), { state: originState(location) })} className="hit-target min-w-0 basis-full text-left sm:flex-1 sm:basis-1/2 rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
                                 <span className={cn("block text-base font-medium break-words", done ? "text-text-muted line-through" : "text-text")}>
                                   {task.title}
                                 </span>

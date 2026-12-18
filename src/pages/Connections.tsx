@@ -2,7 +2,7 @@ import { track } from "@/lib/analytics";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -38,7 +38,7 @@ import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
 import { useCohortParam } from "@/hooks/useCohortFilter";
 import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
-import { redirectToLogin } from "@/lib/navigation";
+import { redirectToLogin, originState } from "@/lib/navigation";
 import { errorStatus } from "@/lib/loadError";
 import { LoadError } from "@/components/LoadError";
 import { AnchorBlock } from "@/components/AnchorBlock";
@@ -117,6 +117,7 @@ const CONNECTION_BLOCKS = ["solicitudes", "enviadas", "activas", "seats", "histo
 
 export default function Connections() {
   const { user, loading, role, isAdmin, company_id, fund_id, email, is_owner } = useAuth();
+  const location = useLocation();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
@@ -676,7 +677,7 @@ export default function Connections() {
                           <div className="min-w-0 flex-1 flex items-center gap-3">
                             {/* Una sola línea: el nombre se corta con "…" (menos ancho en pantallas chicas) y los enlaces no bajan de línea. */}
                             <ActionLink asChild className="min-w-0 max-w-field-md font-medium sm:max-w-surface-sm">
-                              <Link to={`/companies/${c.counterpart_id}`}>
+                              <Link to={`/companies/${c.counterpart_id}`} state={originState(location)}>
                                 <span className="truncate" title={c.counterpart_name}>{c.counterpart_name}</span>
                               </Link>
                             </ActionLink>
@@ -706,7 +707,7 @@ export default function Connections() {
                       cell: (c: Connection) => (
                         <div className="flex items-center justify-end gap-2">
                           <Button size="sm" asChild>
-                            <Link to={`/companies/${c.counterpart_id}`} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
+                            <Link to={`/companies/${c.counterpart_id}`} state={originState(location)} aria-label={`Ver la ficha de ${c.counterpart_name}`}>
                               Ver ficha
                             </Link>
                           </Button>

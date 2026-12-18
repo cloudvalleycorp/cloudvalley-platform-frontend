@@ -1,6 +1,7 @@
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { originState } from "@/lib/navigation";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   CommandDialog,
   CommandInput,
@@ -81,6 +82,7 @@ type Props = {
 
 export function GlobalSearch({ open, onOpenChange, companies, role, companyId }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   // page_size chico — el palette es para encontrar algo puntual rápido, no
   // para listar todo el inbox; con texto el propio Command ya filtra client-side.
   // Cada hook solo se pide de verdad para el rol al que le corresponde
@@ -135,7 +137,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
 
   const go = (to: string) => {
     onOpenChange(false);
-    navigate(to);
+    navigate(to, to.startsWith("/companies/") ? { state: originState(location) } : undefined);
   };
 
   return (

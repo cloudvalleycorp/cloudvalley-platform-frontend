@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { FormDialog } from "@/components/FormDialog";
 import { LoadError } from "@/components/LoadError";
 import { SkeletonSection } from "@/components/SkeletonSection";
+import { useConnectedConnectionsQuery } from "@/hooks/useCohortFilter";
 import { errorStatus } from "@/lib/loadError";
 import {
   FUND_COHORTS_KEY,
@@ -28,6 +29,7 @@ import {
 export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boolean; onOpenChange: (open: boolean) => void; isOwner: boolean }) {
   const qc = useQueryClient();
   const list = useFundCohortsQuery(open);
+  const connectionsQ = useConnectedConnectionsQuery(open);
   const [newName, setNewName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -37,6 +39,12 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
   const inflight = useRef(false); // guarda síncrona: el estado llega tarde y el doble clic enviaría dos veces
 
   const cohorts = list.data ?? [];
+  // Solo conexiones activas (no invitaciones ni enlaces). Si no cargaron, "Sin dato": nunca 0.
+  const startupCount = (cohortId: string): string => {
+    if (!connectionsQ.isSuccess) return "Sin dato";
+    const n = connectionsQ.data.filter((c) => c.counterpart_type === "company" && c.fund_cohort?.id === cohortId).length;
+    return `${n} ${n === 1 ? "startup conectada" : "startups conectadas"}`;
+  };
   const refresh = () => qc.invalidateQueries({ queryKey: FUND_COHORTS_KEY });
 
   const run = async (key: string, task: () => Promise<{ ok: boolean; message: string }>, done: string, onError?: (m: string) => void): Promise<boolean> => {
@@ -90,7 +98,7 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
         open={open}
         onOpenChange={onOpenChange}
         title="Batches del fondo"
-        description="Agrupa tus startups con una lista propia. Cada startup conectada ve el batch que le asignas y ningún otro fondo lo ve. Si un batch está en uso, archívalo en lugar de eliminarlo."
+        description="Agrupa tus startups con una lista propia. Cada startup conectada ve el batch que le asignas y ningún otro fondo lo ve. El conteo de cada batch cuenta solo startups conectadas, no invitaciones ni enlaces. Si un batch está en uso, archívalo en lugar de eliminarlo."
         footer={<Button variant="secondary" onClick={() => onOpenChange(false)}>Cerrar</Button>}
       >
         {/* El margen interno evita que el anillo de foco se recorte en el cuerpo con scroll del diálogo. */}
@@ -100,7 +108,7 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
             <TextField
               className="w-full"
               label="Batch nuevo"
-              hint={`${cohorts.length} de ${MAX_COHORTS}. Incluye el año en el nombre, por ejemplo "Batch 1 2026". Hasta 40 caracteres.`}
+              hint={`${cohorts.length} de ${MAX_COHORTS}. Formato libre, por ejemplo "2026-Q1" o "Spring 2026". Hasta 40 caracteres.`}
               error={createError ? <span role="alert">{createError}</span> : undefined}
               id="cohort-new"
               value={newName}
@@ -166,6 +174,9 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
                     <div className="min-w-0 flex items-center gap-2">
                       <span className="font-medium truncate">{c.name}</span>
                       {c.archived && <Badge>Archivado</Badge>}
+                    </div>
+                    <div className="text-xs text-text-secondary">
+                      {startupCount(c.id)}
                     </div>
                     {isOwner && (
                       <div className="flex flex-wrap items-center gap-3">

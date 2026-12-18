@@ -20,8 +20,8 @@ export type MyCohort = { id: string; name: string };
 export function listFundCohorts() {
   return send<{ cohorts: FundCohort[] }>(`${MANAGE_FUND_INVITATIONS_URL}?entity=cohorts`, {});
 }
-export const createFundCohort = (name: string) => postJson<FundCohort>(MANAGE_FUND_INVITATIONS_URL, { action: "create_cohort", name });
-export const renameFundCohort = (id: string, name: string) => postJson<FundCohort>(MANAGE_FUND_INVITATIONS_URL, { action: "rename_cohort", cohort_id: id, name });
+export const createFundCohort = (name: string) => postJson<FundCohort>(MANAGE_FUND_INVITATIONS_URL, { action: "create_cohort", name: normalizeCohortName(name) });
+export const renameFundCohort = (id: string, name: string) => postJson<FundCohort>(MANAGE_FUND_INVITATIONS_URL, { action: "rename_cohort", cohort_id: id, name: normalizeCohortName(name) });
 export const setFundCohortArchived = (id: string, archived: boolean) =>
   postJson<FundCohort>(MANAGE_FUND_INVITATIONS_URL, { action: archived ? "archive_cohort" : "unarchive_cohort", cohort_id: id });
 export const deleteFundCohort = (id: string) => postJson<{ id: string; deleted: boolean }>(MANAGE_FUND_INVITATIONS_URL, { action: "delete_cohort", cohort_id: id });
@@ -48,9 +48,14 @@ export function useFundCohortsQuery(enabled: boolean) {
 
 export const activeCohorts = (cohorts: FundCohort[] | undefined) => (cohorts ?? []).filter((c) => !c.archived);
 
+/** Nombre como se guarda: espacios colapsados y sin el espacio antes de un guion pegado a lo que sigue ("Q6 -2026" pasa a "Q6-2026"). */
+export function normalizeCohortName(raw: string): string {
+  return raw.split(/\s+/).filter(Boolean).join(" ").replace(/ -(?=\S)/g, "-");
+}
+
 /** Validación local del nombre (el servidor decide): hasta 40 caracteres, sin saltos de línea ni caracteres de control. */
 export function cohortNameError(raw: string): string | null {
-  const name = raw.split(/\s+/).filter(Boolean).join(" ");
+  const name = normalizeCohortName(raw);
   if (!name) return "Escribe un nombre para el batch.";
   if (name.length > COHORT_NAME_MAX) return `El nombre puede tener hasta ${COHORT_NAME_MAX} caracteres.`;
   // eslint-disable-next-line no-control-regex

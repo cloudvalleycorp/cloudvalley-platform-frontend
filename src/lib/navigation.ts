@@ -192,3 +192,34 @@ export function stripSensitiveParams(url: string, params: readonly string[] = SE
     return url.split("?")[0];
   }
 }
+
+/** Pantallas desde las que se llega a la ficha de una startup, con el nombre que lleva el "Volver a". */
+const ORIGIN_LABELS: ReadonlyArray<[string, string]> = [
+  ["/overview", "Overview"],
+  ["/portfolio", "al portfolio"],
+  ["/reporting", "Reporting"],
+  ["/tasks", "Tareas"],
+  ["/data-room", "Data Room"],
+  ["/conexiones", "Conexiones"],
+];
+
+/** `state` para un enlace hacia la ficha: la ruta interna de la pantalla actual (con sus filtros en la URL). */
+export function originState(loc: { pathname: string; search?: string }): { from: string } | undefined {
+  const from = safeInternalPath(`${loc.pathname}${loc.search ?? ""}`);
+  return from ? { from } : undefined;
+}
+
+/**
+ * Destino y texto del "Volver" de la ficha. Sin origen válido (enlace pegado, recarga, pestaña nueva) o de una pantalla
+ * que no está en la lista, cae al portfolio. `from` viene de location.state, así que se revalida como ruta interna.
+ */
+export function backTargetFromState(state: unknown): { to: string; label: string } {
+  const fallback = { to: "/portfolio", label: "Volver al portfolio" };
+  const from = state && typeof state === "object" ? (state as { from?: unknown }).from : undefined;
+  if (typeof from !== "string") return fallback;
+  const safe = safeInternalPath(from);
+  if (!safe) return fallback;
+  const pathname = normalizePathname(safe.split(/[?#]/, 1)[0]);
+  const hit = ORIGIN_LABELS.find(([p]) => pathname === p);
+  return hit ? { to: safe, label: `Volver ${hit[1].startsWith("al ") ? "" : "a "}${hit[1]}` } : fallback;
+}

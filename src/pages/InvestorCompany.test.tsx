@@ -252,3 +252,32 @@ describe("InvestorCompany: actividad con nombres largos (FND-38)", () => {
     expect(el.querySelector("b")).toBeNull();
   });
 });
+
+describe("InvestorCompany: Volver según el origen (INV-31)", () => {
+  const renderFrom = (state: unknown) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[{ pathname: "/companies/c1", search: "?tab=metrics", state }]}>
+          <Routes>
+            <Route path="/companies/:company_id" element={<InvestorCompany />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+  it("llegando desde Tareas vuelve a Tareas con sus filtros", async () => {
+    renderFrom({ from: "/tasks?filtro=vencidas" });
+    const link = await screen.findByRole("link", { name: /Volver a Tareas/ });
+    expect(link).toHaveAttribute("href", "/tasks?filtro=vencidas");
+  });
+
+  it("sin origen cae al portfolio", async () => {
+    renderFrom(null);
+    expect(await screen.findByRole("link", { name: /Volver al portfolio/ })).toHaveAttribute("href", "/portfolio");
+  });
+
+  it("un origen externo no se usa", async () => {
+    renderFrom({ from: "https://evil.com/tasks" });
+    expect(await screen.findByRole("link", { name: /Volver al portfolio/ })).toHaveAttribute("href", "/portfolio");
+  });
+});

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { consumeNext, loginUrlWithNext, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
+import { backTargetFromState, originState, consumeNext, loginUrlWithNext, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
 
 describe("navigation", () => {
   beforeEach(() => sessionStorage.clear());
@@ -69,5 +69,29 @@ describe("destino por rol: normalización (H-09)", () => {
     expect(pathAllowedForRole("/OVERVIEW", "user")).toBe(false);
     expect(pathAllowedForRole("/Data-Room?doc=1", "investor")).toBe(false);
     expect(pathAllowedForRole("/Data-Room", "user")).toBe(true);
+  });
+});
+
+describe("origen de la ficha de una startup (INV-31)", () => {
+  it("guarda la pantalla de origen con sus filtros", () => {
+    expect(originState({ pathname: "/tasks", search: "?filtro=vencidas" })).toEqual({ from: "/tasks?filtro=vencidas" });
+  });
+  it("vuelve a cada origen conocido con su texto y conserva el search", () => {
+    expect(backTargetFromState({ from: "/overview" })).toEqual({ to: "/overview", label: "Volver a Overview" });
+    expect(backTargetFromState({ from: "/reporting?segmento=s1" })).toEqual({ to: "/reporting?segmento=s1", label: "Volver a Reporting" });
+    expect(backTargetFromState({ from: "/tasks" }).label).toBe("Volver a Tareas");
+    expect(backTargetFromState({ from: "/data-room" }).label).toBe("Volver a Data Room");
+    expect(backTargetFromState({ from: "/conexiones?cohorte=x" })).toEqual({ to: "/conexiones?cohorte=x", label: "Volver a Conexiones" });
+    expect(backTargetFromState({ from: "/portfolio?q=a" })).toEqual({ to: "/portfolio?q=a", label: "Volver al portfolio" });
+  });
+  it("sin origen o con un origen no interno cae al portfolio", () => {
+    const fallback = { to: "/portfolio", label: "Volver al portfolio" };
+    expect(backTargetFromState(null)).toEqual(fallback);
+    expect(backTargetFromState({})).toEqual(fallback);
+    expect(backTargetFromState({ from: "https://evil.com/overview" })).toEqual(fallback);
+    expect(backTargetFromState({ from: "//evil.com" })).toEqual(fallback);
+    expect(backTargetFromState({ from: "/%2F/overview" })).toEqual(fallback);
+    expect(backTargetFromState({ from: 5 })).toEqual(fallback);
+    expect(backTargetFromState({ from: "/settings" })).toEqual(fallback);
   });
 });

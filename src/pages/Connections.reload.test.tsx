@@ -46,7 +46,8 @@ describe("Conexiones: recarga al cerrar Administrar batches", () => {
     await screen.findByRole("dialog");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(listCalls).toBe(2);
+    // Carga inicial, el conteo por batch que pide el diálogo al abrirse y la recarga al cerrar.
+    expect(listCalls).toBe(3);
     expect(btn.isConnected).toBe(true);
     await waitFor(() => expect(document.activeElement).toBe(btn));
   });

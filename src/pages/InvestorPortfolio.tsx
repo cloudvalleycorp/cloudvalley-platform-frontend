@@ -1,8 +1,9 @@
 import { useUrlState } from "@/hooks/useUrlState";
+import { originState } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { useMemo, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -102,6 +103,7 @@ export default function InvestorPortfolio() {
 
 function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[] }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   // El toggle Lista/Comparar de antes ahora es navegación real del sidebar
   // (grupo colapsable "Portfolio" en AppSidebar.tsx, sub-ítems Catálogo/
@@ -221,7 +223,7 @@ export function PortfolioWithoutRequirements({ companies }: { companies: Portfol
         {companies.map((c) => (
           <li key={c.id}>
             <InteractiveCard asChild>
-              <Link to={`/companies/${c.id}`}>
+              <Link to={`/companies/${c.id}`} state={originState(location)}>
                 <span className="flex items-center gap-3 min-w-0">
                   <Avatar className="h-8 w-8 shrink-0">
                     <AvatarImage src={c.logo_url ?? undefined} alt="" />
@@ -260,6 +262,7 @@ function PortfolioCatalogView({
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
 }) {
+  const location = useLocation();
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   // F.4 (D96): el catálogo usa el ÚLTIMO MES COMPLETO. A principios de mes el mes en curso todavía no terminó y
   // marcaba "Sin reportar" a startups que sí reportaron. "Al día" es dato del último mes completo.
@@ -361,7 +364,7 @@ function PortfolioCatalogView({
             const extra = applicable.length - shown.length;
             return (
               <InteractiveCard key={c.id} asChild>
-                <Link to={`/companies/${c.id}`}>
+                <Link to={`/companies/${c.id}`} state={originState(location)}>
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar className="h-8 w-8 shrink-0">
                       <AvatarImage src={c.logo_url ?? undefined} alt="" />

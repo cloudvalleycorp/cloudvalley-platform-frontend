@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { originState } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { FundOnboardingRow } from "@/components/onboarding/FundOnboardingRow";
@@ -70,6 +71,7 @@ export default function InvestorOverview() {
 
 function InvestorOverviewContent({ companies, isOwner }: { companies: { id: string; name: string }[]; isOwner: boolean }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const noStartups = companies.length === 0;
   const now = new Date();
 
@@ -255,6 +257,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                         <CardRow key={t.startup_task_id}>
                           <Link
                             to={`/companies/${t.company_id}?tab=tasks`}
+                            state={originState(location)}
                             aria-label={`Abrir tareas de ${startupName}: ${t.title}`}
                             className="hit-target w-full min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
                           >
@@ -294,7 +297,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                       <CardRow key={`${e.related_id}-${i}`}>
                         <button
                           type="button"
-                          onClick={() => navigate(`/companies/${e.company_id}?tab=updates`)}
+                          onClick={() => navigate(`/companies/${e.company_id}?tab=updates`, { state: originState(location) })}
                           className="hit-target w-full min-w-0 flex items-center justify-between gap-3 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
                         >
                           <span className="truncate">{e.summary}</span>
@@ -348,6 +351,7 @@ function AttentionCard({
   onRetryTasks: () => void;
   onSeeAll: () => void;
 }) {
+  const location = useLocation();
   const [expanded, setExpanded] = useState(false);
 
   // Las dos fuentes fallaron: no hay nada que mostrar ni que afirmar.
@@ -389,6 +393,7 @@ function AttentionCard({
             <CardRow key={r.company_id}>
               <Link
                 to={`/companies/${r.company_id}?tab=${r.overdue > 0 ? "tasks" : "updates"}`}
+                state={originState(location)}
                 className="hit-target w-full min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-left rounded-btn hover:underline focus-visible:outline-none focus-visible:shadow-focus"
               >
                 <span className="min-w-0 truncate">{r.company_name}</span>

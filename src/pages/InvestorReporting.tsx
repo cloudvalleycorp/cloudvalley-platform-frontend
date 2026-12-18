@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { originState } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -19,7 +20,7 @@ import { lastCompletePeriod } from "@/lib/variation";
 import { FileBarChart } from "lucide-react";
 import { ActionLink, Card, CardRow, CardRows } from "@/components/ds";
 
-// Vista portfolio-wide: quién reportó, quién no, qué falta — responde de un
+// Vista portfolio-wide: quién reportó y quién no — responde de un
 // vistazo lo que hoy solo se ve entrando a cada empresa una por una. La
 // pestaña "Updates" del Company Workspace (InvestorCompany.tsx) muestra el
 // contenido real de un reporte puntual; esta pantalla es la vista agregada
@@ -58,6 +59,7 @@ export default function InvestorReporting() {
 
 function InvestorReportingContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
+  const location = useLocation();
   // Como Portfolio y Overview: arranca en el último mes completo, no en el mes en curso (parcial).
   const [period, setPeriod] = useState(() => {
     const [year, month] = lastCompletePeriod().split("-").map(Number);
@@ -74,7 +76,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
       <div className="page-container space-y-6">
         <PageHeader
           title="Reporting"
-          subtitle="Quién reportó, quién no, y qué falta"
+          subtitle="Quién reportó y quién no"
           action={
             <>
               <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
@@ -116,7 +118,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
                     <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1">
                         <ActionLink asChild>
-                          <button type="button" onClick={() => navigate(`/companies/${c.id}?tab=updates`)} className="text-left">
+                          <button type="button" onClick={() => navigate(`/companies/${c.id}?tab=updates`, { state: originState(location) })} className="text-left">
                             {c.name}
                           </button>
                         </ActionLink>
@@ -124,7 +126,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
                       <div className="flex items-center gap-3 shrink-0">
                         <ReportingStatusPill status={row?.status ?? "missing_data"} />
                         <span className="text-xs text-text-secondary text-right tabular-nums">
-                          {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "Sin dato"}
+                          {row?.updated_at ? new Date(row.updated_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" }) : "Sin update"}
                         </span>
                       </div>
                     </div>

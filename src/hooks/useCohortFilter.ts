@@ -27,9 +27,9 @@ export function useCohortParam(cohorts: FundCohort[], ready: boolean) {
   return { selected, setSelected: (v: string | undefined) => setParam(v ?? "") };
 }
 
-export function useCohortFilter<T extends { id: string }>(companies: T[], enabled: boolean) {
-  const cohortsQ = useFundCohortsQuery(enabled);
-  const connectionsQ = useQuery({
+/** Conexiones activas del propio fondo (list-connections no pagina: devuelve todas). Compartida por el filtro y el conteo por batch. */
+export function useConnectedConnectionsQuery(enabled: boolean) {
+  return useQuery({
     queryKey: COHORT_CONNECTIONS_KEY,
     enabled,
     staleTime: 30_000,
@@ -41,6 +41,11 @@ export function useCohortFilter<T extends { id: string }>(companies: T[], enable
       return (Array.isArray(data?.connections) ? data.connections : []) as Connection[];
     },
   });
+}
+
+export function useCohortFilter<T extends { id: string }>(companies: T[], enabled: boolean) {
+  const cohortsQ = useFundCohortsQuery(enabled);
+  const connectionsQ = useConnectedConnectionsQuery(enabled);
 
   const cohorts: FundCohort[] = cohortsQ.data ?? [];
   const ready = enabled && cohortsQ.isSuccess && connectionsQ.isSuccess;

@@ -7,6 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { surfaceExamples } from "@/lib/assistantExamples";
+import { usePlanUsage } from "@/hooks/usePlanUsage";
 import { AiCreditsIndicator } from "@/components/plan/AiCreditsIndicator";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { InfoRow } from "@/components/InfoRow";
@@ -315,48 +317,6 @@ function surfaceDescription(surface: PlatformAgentSurface): string {
   }
 }
 
-function surfaceExample(surface: PlatformAgentSurface, companyIds?: string[]) {
-  switch (surface) {
-    case "metrics":
-      return (
-        <>
-          Ej: "¿por qué subió el burn este mes?", "prepara mi próximo board update" o "¿cuál es mi mayor riesgo
-          financiero ahora?".
-        </>
-      );
-    case "investor_portfolio":
-    case "investor_overview":
-      return companyIds && companyIds.length > 0 ? (
-        <>Ej: "compara el Revenue de estas startups" o "¿cuál viene quemando más caja este trimestre?".</>
-      ) : (
-        <>Ej: "¿cómo viene mi portfolio este trimestre?" o "¿qué startup necesita más atención ahora?".</>
-      );
-    case "investor_reporting":
-      return <>Ej: "¿quién no reportó este trimestre?" o "¿qué startups tienen datos faltantes?".</>;
-    case "investor_data_room":
-      return <>Ej: "¿qué documentos financieros subió Acme este mes?" o "¿a quién le falta el cap table?".</>;
-    case "investor_tasks":
-      return <>Ej: "¿qué tengo vencido?" o "resúmeme mis tareas de esta semana".</>;
-    case "founder_dashboard":
-      return <>Ej: "¿por qué bajó el runway este mes?", "¿qué debería priorizar esta semana?" o "compara esto contra el plan post-ronda".</>;
-    case "founder_roadmap":
-      return <>Ej: "¿qué me falta para estar listo para levantar?" o "¿qué tareas críticas tengo pendientes?".</>;
-    case "founder_data_room":
-      return <>Ej: "¿qué documentos me faltan subir?" o "¿cuál es el estado de mi cap table?".</>;
-    case "report_editor":
-      return <>Ej: "agrega el ARR a este reporte" o "¿qué métricas me faltan para un board update completo?".</>;
-    case "admin_dashboard":
-      return <>Ej: "¿cuántas startups activas hay?" o "¿qué pasó esta semana en la plataforma?".</>;
-    default:
-      return (
-        <>
-          Ej: "¿por qué bajó el churn en marzo?", "crea una métrica de churn mensual sobre clientes activos" o "haz
-          el reporte del mes".
-        </>
-      );
-  }
-}
-
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -395,6 +355,11 @@ export function PlatformAgentPanel({
 }: Props) {
   const navigate = useNavigate();
   const { ask, asking } = usePlatformAgent(companyId, surface);
+  const { data: planData } = usePlanUsage();
+  // Cada pregunta consume un crédito de IA: sin Asistente o sin cupo no se ofrecen ejemplos para enviar.
+  const creditState = planData?.ai_credits?.state;
+  const examplesAvailable = creditState !== "exhausted" && creditState !== "unavailable";
+  const questionRef = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
@@ -921,7 +886,28 @@ export function PlatformAgentPanel({
           {loadingConversation && <p className="text-base text-text-secondary">Cargando conversación…</p>}
 
           {!loadingConversation && exchanges.length === 0 && !pendingQuestion && (
-            <p className="text-base text-text-secondary">{surfaceExample(surface, companyIds)}</p>
+            examplesAvailable && (
+              <div className="space-y-2" data-testid="ai-examples">
+                <p className="text-base text-text-secondary">Prueba con una de estas preguntas o escribe la tuya.</p>
+                <div className="flex flex-wrap gap-2">
+                  {surfaceExamples(surface, companyIds).map((ex) => (
+                    <Button
+                      key={ex}
+                      variant="outline"
+                      size="sm"
+                      disabled={asking}
+                      className="h-auto min-h-btn-sm py-1 whitespace-normal text-left"
+                      onClick={() => {
+                        setQuestion(ex);
+                        questionRef.current?.focus();
+                      }}
+                    >
+                      {ex}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )
           )}
 
           {exchanges.map((ex, exchangeIdx) => {
@@ -1169,6 +1155,7 @@ export function PlatformAgentPanel({
         <AiCreditsIndicator refreshKey={exchanges.length} className="px-6 pt-3 border-t border-border shrink-0" />
         <div className="px-6 py-4 border-t border-border shrink-0 flex items-end gap-2">
           <Textarea
+            ref={questionRef}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {

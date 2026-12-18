@@ -73,7 +73,8 @@ export function ConnectionCohort({
           <SelectField
             label="Batch"
             // En la tabla la columna ya dice "Batch": la etiqueta sale del flujo (solo lector de pantalla) para que no sume el hueco entre etiqueta y campo y el select quede alineado con el resto de la fila.
-            className={inTable ? "w-field-md [&>label]:sr-only" : undefined}
+            // `relative` ancla esa etiqueta (position absolute) a esta celda: sin él escapa del contenedor con scroll de la tabla y suma ancho al documento (395 px en un viewport de 390).
+            className={inTable ? "relative w-field-md [&>label]:sr-only" : undefined}
             id={`cohort-${connection.connection_id}`}
             value={current?.id ?? ""}
             disabled={busy}
