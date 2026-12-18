@@ -241,7 +241,7 @@ describe("Asistente: sesión vencida", () => {
 });
 
 describe("Asistente: historial", () => {
-  const LIST = { conversations: [{ conversation_id: "k1", title: "Charla vieja" }] };
+  const LIST = { conversations: [{ conversation_id: "k1", title: "Charla vieja", updated_at: "2026-12-09T15:00:00+00:00" }] };
 
   it("si falla abrir una conversación avisa y Reintentar la vuelve a pedir", async () => {
     let gets = 0;
@@ -278,9 +278,24 @@ describe("Asistente: historial", () => {
     renderPanel();
     fireEvent.keyDown(screen.getByRole("button", { name: "Historial de conversaciones" }), { key: "Enter" });
     expect(await screen.findByText("No pudimos cargar tus conversaciones.")).toBeInTheDocument();
-    expect(screen.queryByText(/Todavía no tuviste ninguna conversación/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no tienes conversaciones/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Charla vieja")).toBeInTheDocument();
+  });
+  it("el menú del historial se dibuja sobre el panel (z-assistant) y muestra la fecha (INV-43)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, LIST)));
+    renderPanel();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Historial de conversaciones" }), { key: "Enter" });
+    const item = await screen.findByText("Charla vieja");
+    expect(item.closest("[role=menu]")).toHaveClass("z-assistant");
+    expect(screen.getByText(/diciembre de 2026/)).toBeInTheDocument();
+  });
+
+  it("sin conversaciones muestra el estado vacío", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { conversations: [], total: 0, page: 1, page_size: 20 })));
+    renderPanel();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Historial de conversaciones" }), { key: "Enter" });
+    expect(await screen.findByText("Todavía no tienes conversaciones")).toBeInTheDocument();
   });
 });
 

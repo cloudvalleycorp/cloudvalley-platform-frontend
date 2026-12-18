@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { useRestoreFocus } from "@/components/ui/restore-focus";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -51,20 +52,35 @@ interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
 
-const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, ...props }, ref) => (
-    <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+// El cuerpo se monta solo con el panel abierto: ahí useRestoreFocus guarda quién lo abrió (los paneles se abren por estado,
+// sin SheetTrigger, y Radix dejaba el foco en <body> al cerrar; igual que ui/dialog.tsx).
+const SheetBody = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
+  ({ side = "right", className, children, onCloseAutoFocus, ...props }, ref) => {
+    const restoreFocus = useRestoreFocus(onCloseAutoFocus);
+    return (
+      <SheetPrimitive.Content
+        ref={ref}
+        onCloseAutoFocus={restoreFocus}
+        className={cn(sheetVariants({ side }), className)}
+        {...props}
+      >
         {children}
         <SheetPrimitive.Close className="absolute right-4 top-4 rounded-btn opacity-70 transition-opacity data-[state=open]:bg-pill-bg hover:opacity-100 focus:outline-none focus:shadow-focus disabled:pointer-events-none">
           <X className="h-4 w-4" />
           <span className="sr-only">Cerrar</span>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>
-    </SheetPortal>
-  ),
+    );
+  },
 );
+SheetBody.displayName = "SheetBody";
+
+const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>((props, ref) => (
+  <SheetPortal>
+    <SheetOverlay />
+    <SheetBody ref={ref} {...props} />
+  </SheetPortal>
+));
 SheetContent.displayName = SheetPrimitive.Content.displayName;
 
 const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

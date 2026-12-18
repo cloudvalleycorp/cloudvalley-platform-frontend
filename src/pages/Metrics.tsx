@@ -8,7 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
-import { parseMonthParam, periodRange } from "@/lib/metricPeriod";
+import { parseMonthParam, periodRange, parsePeriodString } from "@/lib/metricPeriod";
+import { lastCompletePeriod } from "@/lib/variation";
 import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
 import { usePremiumStatus, SHEETS_VISIBLE } from "@/lib/features";
 import { Button } from "@/components/ds";
@@ -29,8 +30,6 @@ const TAB_HEADER: Record<MetricsTab, { title: string; subtitle: string }> = {
   explorer: { title: "Explorador", subtitle: "Carga tus números y entiende de dónde sale cada métrica." },
 };
 
-const now = new Date();
-
 export default function Metrics() {
   const { role, company_id, is_owner, loading: authLoading, user } = useAuth();
   const { metricId } = useParams<{ metricId?: string }>();
@@ -48,11 +47,16 @@ export default function Metrics() {
   // + evaluación de conflictos. Explorador llama useFinancialMetrics por su
   // cuenta con su propio rango — evita acoplar su navegador de año/mes al de
   // estos tres tabs (ver comentario en MetricsExplorerTab.tsx).
-  // Overview: ?mes=AAAA-MM elige el mes que se mira (filtro: reemplaza la entrada del historial). Inválido o futuro: mes en curso, con aviso.
+  // Overview: ?mes=AAAA-MM elige el mes que se mira (filtro: reemplaza la entrada del historial). Inválido o futuro: último mes cerrado, con aviso (igual que el Explorador).
   const mesParam = requestedTab === "overview" ? searchParams.get("mes") : null;
   const parsedMonth = parseMonthParam(mesParam);
   const overviewPeriod = useMemo(
-    () => parsedMonth ?? { month: now.getMonth() + 1, year: now.getFullYear() },
+    () => {
+      if (parsedMonth) return parsedMonth;
+      // El mes en curso está incompleto: sin ?mes= válido se mira el último mes cerrado (helper compartido con el Explorador).
+      const closed = parsePeriodString(lastCompletePeriod());
+      return { month: closed.m, year: closed.y };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [parsedMonth?.month, parsedMonth?.year]
   );
@@ -121,7 +125,7 @@ export default function Metrics() {
 
         {activeTab === "overview" && overviewMonthInvalid && (
           <p role="status" className="mb-6 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base text-text-secondary">
-            Ese mes no está disponible. Te mostramos el mes en curso.
+            Ese mes no está disponible. Te mostramos el último mes cerrado.
           </p>
         )}
 

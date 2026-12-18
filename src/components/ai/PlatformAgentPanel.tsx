@@ -22,6 +22,7 @@ import { proposalRef, type ProposalRef } from "@/lib/agentProposal";
 import { isQuerySpec, type QuerySpec } from "@/lib/querySpec";
 import { reportNotes, reportProposals } from "@/lib/reportProposal";
 import { cn } from "@/lib/utils";
+import { formatWhen } from "@/lib/recordHistory";
 import {
   LIST_AGENT_CONVERSATIONS_URL,
   GET_AGENT_CONVERSATION_URL,
@@ -794,7 +795,8 @@ export function PlatformAgentPanel({
                     <History size={14} aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-surface-xs max-h-list overflow-y-auto p-2">
+                {/* z-assistant: sin él el menú (z-50) se abre detrás del panel (z-70) y el historial parece vacío (INV-43). */}
+                <DropdownMenuContent align="end" className="z-assistant w-surface-xs max-h-list overflow-y-auto p-2">
                   <p className="text-xs font-medium text-text-secondary px-2 py-2">Chats recientes</p>
                   {loadingConversations ? (
                     <p className="text-xs text-text-secondary px-2 py-2">Cargando…</p>
@@ -814,7 +816,7 @@ export function PlatformAgentPanel({
                       </Button>
                     </div>
                   ) : conversations.length === 0 ? (
-                    <p className="text-xs text-text-secondary px-2 py-2">Todavía no tuviste ninguna conversación.</p>
+                    <p className="text-xs text-text-secondary px-2 py-2">Todavía no tienes conversaciones</p>
                   ) : (
                     conversations.map((c) => (
                       <div key={c.conversation_id} className="group flex items-center gap-1 rounded-btn hover:bg-surface-sidebar px-1">
@@ -840,7 +842,12 @@ export function PlatformAgentPanel({
                             className="flex-1 min-w-0 flex items-center gap-2 text-left text-xs px-2 py-2"
                           >
                             <MessageSquare size={12} className="shrink-0 text-text-secondary" aria-hidden="true" />
-                            <span className="truncate">{c.title}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{c.title}</span>
+                              {c.updated_at && formatWhen(c.updated_at, null) && (
+                                <span className="block text-text-secondary">{formatWhen(c.updated_at, null)}</span>
+                              )}
+                            </span>
                           </button>
                         )}
                         <button

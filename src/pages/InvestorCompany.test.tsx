@@ -280,4 +280,16 @@ describe("InvestorCompany: Volver según el origen (INV-31)", () => {
     renderFrom({ from: "https://evil.com/tasks" });
     expect(await screen.findByRole("link", { name: /Volver al portfolio/ })).toHaveAttribute("href", "/portfolio");
   });
+  it.each([
+    ["/overview", /Volver a Overview/, "/overview"],
+    ["/reporting", /Volver a Reporting/, "/reporting"],
+    ["/tasks?filtro=vencidas", /Volver a Tareas/, "/tasks?filtro=vencidas"],
+    ["/portfolio", /Volver al portfolio/, "/portfolio"],
+  ])("el origen %s se conserva al cambiar de pestaña", async (from, name, href) => {
+    renderFrom({ from });
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tareas" }));
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+  });
 });

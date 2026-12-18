@@ -42,12 +42,12 @@ function rounded(value: number, digits: number): number {
 
 /**
  * Regla única de decimales para mostrar el valor de una métrica, igual en el Explorador, el reporte, la vista previa y
- * el PDF. Dinero: sin decimales si es entero o desde 1.000, si no 2. Porcentaje y meses: 1. Ratio (x): 2. Resto: hasta 2.
+ * el PDF. Dinero: desde 1.000 sin decimales; por debajo siempre 2 fijos, también en un valor entero (FND-17: un mes no puede salir "466" y el siguiente "468,29"). Porcentaje y meses: 1. Ratio (x): 2. Resto: hasta 2.
  * Devuelve solo el número: el símbolo o la unidad lo pone quien muestra. El dato guardado no cambia.
  */
 export function formatMetricNumber(value: number, unit: string | null, numberFormat: NumberFormat | null): string {
   if (isMoneyUnit(unit)) {
-    const digits = Number.isInteger(value) || Math.abs(value) >= 1_000 ? 0 : 2;
+    const digits = Math.abs(value) >= 1_000 ? 0 : 2;
     return fixed(rounded(value, digits), numberFormat, digits);
   }
   if (unit === "%" || unit === "meses") return fixed(rounded(value, 1), numberFormat, 1);
@@ -222,7 +222,8 @@ export function formatMetricUnit(value: number, unit: string | null, numberForma
     return `${n} (sin moneda)`;
   }
   if (unit === "USD") {
-    if (compact) return withDollar(Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : formatNumber(value, numberFormat, 0));
+    // Compacto: abreviado desde 1.000 ("$31k"); por debajo, 2 decimales fijos como el resto de la serie.
+    if (compact) return withDollar(Math.abs(value) >= 1_000 ? abbreviate(value, numberFormat) : fixed(rounded(value, 2), numberFormat, 2));
     return `USD ${formatMetricNumber(value, unit, numberFormat)}`;
   }
   // En una tarjeta no se rellena con ceros ("35%", no "35,0%"); la precisión es la misma.

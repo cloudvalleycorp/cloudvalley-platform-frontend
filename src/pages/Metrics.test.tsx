@@ -160,3 +160,31 @@ describe("Metrics: la puerta de la primera planilla", () => {
     premium.locked = false;
   });
 });
+
+describe("Metrics > Overview: el mes por defecto es el último mes cerrado (FND-19)", () => {
+  const closed = (() => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+    return { month: d.getMonth() + 1, year: d.getFullYear() };
+  })();
+  const open = (url: string) =>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Metrics />
+      </MemoryRouter>
+    );
+
+  it("sin ?mes= arranca en el último mes cerrado, no en el mes en curso", () => {
+    cleanup();
+    open("/metrics?tab=overview");
+    expect(overviewProps.last?.period).toEqual(closed);
+  });
+
+  it("un ?mes= inválido o futuro cae al último mes cerrado y lo avisa", () => {
+    for (const mes of ["basura", "2999-01"]) {
+      cleanup();
+      open(`/metrics?tab=overview&mes=${mes}`);
+      expect(overviewProps.last?.period).toEqual(closed);
+      expect(screen.getByText("Ese mes no está disponible. Te mostramos el último mes cerrado.")).toBeTruthy();
+    }
+  });
+});

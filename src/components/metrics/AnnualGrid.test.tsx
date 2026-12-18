@@ -207,7 +207,7 @@ describe("AnnualGrid: moneda por valor", () => {
   it("un mes con varias monedas muestra todas separadas por ' / ', sin elegir ni sumar, y no se edita", () => {
     renderGrid(false, { valuesByCurrency: { "2026-03": { cac: { USD: 100, ARS: 90000 } } } });
     const march = cells(cacRow())[2];
-    expect(march.startsWith("USD 100 / ARS 90.000")).toBe(true);
+    expect(march.startsWith("USD 100,00 / ARS 90.000")).toBe(true);
     expect(within(cacRow()).getByText(/Corrígelos desde la vista mensual/)).toHaveClass("sr-only");
     expect(within(cacRow()).queryByRole("button", { name: /USD 100/ })).toBeNull();
   });

@@ -155,7 +155,7 @@ function InvestorCompanyContent() {
     next.delete("report");
     next.delete("doc");
     // Cambiar de pestaña agrega una entrada al historial (push): Atrás vuelve a la pestaña anterior.
-    setSearchParams(next);
+    setSearchParams(next, { state: location.state });
   };
   const rawTab = rawTabParam;
   useEffect(() => {
@@ -163,7 +163,7 @@ function InvestorCompanyContent() {
       toast.info("Performance y KPIs ahora están juntos en la pestaña Métricas.");
       const next = new URLSearchParams(searchParams);
       next.set("tab", "metrics");
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: true, state: location.state });
       return;
     }
     if (rawTab && !TABS.some((t) => t.key === rawTab)) toast.info(`No reconocemos la pestaña "${rawTab}". Mostramos el resumen.`);

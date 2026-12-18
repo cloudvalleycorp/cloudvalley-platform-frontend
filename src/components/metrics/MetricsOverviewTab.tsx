@@ -31,8 +31,8 @@ import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { isPremiumLocked, SHEETS_VISIBLE } from "@/lib/features";
 import { LIST_METRIC_SOURCE_COVERAGE_URL, type ListMetricSourceCoverageResponse, type NewStandardKpiRow } from "@/lib/metricSourceCoverage";
 import { handleMembershipError } from "@/lib/membership";
-import { periodKey, toPeriodString } from "@/lib/metricPeriod";
-import { compareWithPrevious, variationLabel } from "@/lib/variation";
+import { periodKey, toPeriodString, parsePeriodString } from "@/lib/metricPeriod";
+import { compareWithPrevious, lastCompletePeriod, variationLabel } from "@/lib/variation";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 
 type Props = {
@@ -440,7 +440,11 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   // Sin ningún valor cargado no hay KPIs ni mejoras que mostrar: el vacío manda primero a cargar métricas.
   const hasAnyValue = Object.values(entries).some((byPeriod) => Object.keys(byPeriod).length > 0);
   const now = new Date();
-  const isCurrentMonth = period.month === now.getMonth() + 1 && period.year === now.getFullYear();
+  const closedMonth = parsePeriodString(lastCompletePeriod(now));
+  // El mes por defecto es el último cerrado; el mes en curso también cuenta como "el mes actual" para el vacío inicial.
+  const isCurrentMonth =
+    (period.month === now.getMonth() + 1 && period.year === now.getFullYear()) ||
+    (period.month === closedMonth.m && period.year === closedMonth.y);
   // Mirando un mes pasado sin datos no se pide "primero carga": las tarjetas dicen "sin dato" con el selector a mano.
   if (!hasAnyValue && !hasUnlinkedRequirement && isCurrentMonth) {
     return (

@@ -17,6 +17,27 @@ export function portfolioBarData(rows: PortfolioBarRow[], requirement: MetricReq
     }));
 }
 
+// Margen derecho del gráfico: lo que mide el rótulo más largo (con la tipografía del eje) más la separación de la barra y
+// un respiro, nunca menos que --space-12. Un valor largo ("$ 1.234.567,89") ya no se corta en el borde derecho, tampoco
+// a 390 px. Sin canvas (pruebas, SSR) estima 0,62 em por carácter, que sobra para cifras en Inter.
+export function labelReserve(labels: Array<string | null | undefined>): number | undefined {
+  const floor = chartTokenNumber("--space-12");
+  const size = chartTokenNumber("--text-xs");
+  if (!size) return floor;
+  const texts = labels.map((l) => (l == null ? "" : String(l)));
+  let longest = Math.max(0, ...texts.map((t) => t.length * size * 0.62));
+  if (typeof document !== "undefined") {
+    const ctx = document.createElement("canvas").getContext?.("2d");
+    if (ctx) {
+      ctx.font = `${size}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "sans-serif"}`;
+      const measured = Math.max(0, ...texts.map((t) => ctx.measureText(t).width));
+      if (Number.isFinite(measured) && measured > 0) longest = measured;
+    }
+  }
+  const room = Math.ceil(longest) + (chartTokenNumber("--space-1") ?? 0) + (chartTokenNumber("--space-2") ?? 0);
+  return Math.max(floor ?? 0, room);
+}
+
 // Ancho del eje de nombres: el del nombre más largo medido con la tipografía del eje, con tope en --chart-category-w.
 // Así en un teléfono no queda un hueco a la izquierda cuando los nombres son cortos, y un nombre largo sigue usando el
 // ancho completo del token. Sin canvas (pruebas, SSR) o sin medida válida se usa el tope.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { BarLabel } from "./PortfolioMetricBarChart";
-import { categoryAxisWidth, categoryTickProps } from "./portfolioBarData";
+import { categoryAxisWidth, labelReserve, categoryTickProps } from "./portfolioBarData";
 
 function renderLabel(props: Parameters<typeof BarLabel>[0]) {
   const { container } = render(
@@ -78,5 +78,22 @@ describe("categoryTickProps (texto del eje de nombres)", () => {
     expect(p.style).toEqual({ fontSize: "12px", fontFamily: "var(--font-sans)" });
     expect(p.fontSize).toBe(12);
     expect(p.fill).toBe("var(--chart-axis-text)");
+  });
+});
+
+describe("labelReserve (margen derecho para el rótulo de la barra más larga)", () => {
+  beforeEach(() => {
+    for (const [k, v] of [["--space-1", "4px"], ["--space-2", "8px"], ["--space-12", "48px"], ["--text-xs", "12px"]]) document.documentElement.style.setProperty(k, v);
+  });
+  afterEach(() => {
+    for (const k of ["--space-1", "--space-2", "--space-12", "--text-xs"]) document.documentElement.style.removeProperty(k);
+  });
+
+  it("un rótulo largo reserva más que el mínimo y uno corto no baja de --space-12", () => {
+    expect(labelReserve(["$1"])).toBe(48);
+    const long = labelReserve(["$ 1.234.567.890,76", "$217.76"]);
+    expect(long).toBeGreaterThan(48);
+    // 18 caracteres a 12 px: al menos lo que ocupa el texto, sin recortarlo.
+    expect(long).toBeGreaterThanOrEqual(18 * 12 * 0.5);
   });
 });

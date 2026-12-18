@@ -49,7 +49,7 @@ describe("Dashboard: métricas de carga y calculadas con la misma regla", () => 
 
   it("un monto cargado sin moneda lo dice", () => {
     renderIt({ rev: { "2026-11": 900, "2026-12": null }, arpu: {} }, { currencies: { "2026-11": { revenue: null } } });
-    expect(screen.getByText(/900 \(sin moneda\)/)).toBeInTheDocument();
+    expect(screen.getByText(/900,00 \(sin moneda\)/)).toBeInTheDocument();
   });
 
   it("con varias monedas en un mes más reciente no muestra un mes viejo como si fuera el último", () => {
@@ -67,12 +67,12 @@ describe("Dashboard: métricas de carga y calculadas con la misma regla", () => 
     renderIt({ rev: {}, arpu: { "2026-12": 503 } }, { inputsError: true });
     expect(screen.queryByText(/Cargar el dato de diciembre/)).not.toBeInTheDocument();
     expect(screen.getByText(/No pudimos calcular tus KPIs/)).toBeInTheDocument();
-    expect(screen.getByText("$503")).toBeInTheDocument();
+    expect(screen.getByText("$503,00")).toBeInTheDocument();
   });
 
   it("si falló el cálculo, las calculadas dicen error y las de carga siguen con su valor", () => {
     renderIt({ rev: { "2026-12": 700 }, arpu: {} }, { error: true });
-    expect(screen.getByText("$700")).toBeInTheDocument();
+    expect(screen.getByText("$700,00")).toBeInTheDocument();
     expect(screen.getByText(/No pudimos calcular tus KPIs/)).toBeInTheDocument();
   });
 });

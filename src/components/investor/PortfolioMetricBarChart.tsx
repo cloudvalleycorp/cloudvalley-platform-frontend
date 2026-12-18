@@ -1,7 +1,7 @@
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import type { MetricRequirement } from "@/lib/metricRequirements";
 import { chartTokenNumber } from "@/lib/reportChartGroups";
-import { categoryAxisWidth, categoryTickProps, portfolioBarData, type PortfolioBarRow as Row } from "./portfolioBarData";
+import { categoryAxisWidth, labelReserve, categoryTickProps, portfolioBarData, type PortfolioBarRow as Row } from "./portfolioBarData";
 
 type BarLabelProps = { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: unknown };
 
@@ -32,7 +32,7 @@ export function PortfolioMetricBarChart({ requirement, rows }: { requirement: Me
   const data = portfolioBarData(rows, requirement);
 
   const radius = chartTokenNumber("--chart-bar-radius");
-  const margin = { top: chartTokenNumber("--space-1"), right: chartTokenNumber("--space-12"), left: chartTokenNumber("--space-1"), bottom: chartTokenNumber("--space-1") };
+  const margin = { top: chartTokenNumber("--space-1"), right: labelReserve(data.map((d) => d.label)), left: chartTokenNumber("--space-1"), bottom: chartTokenNumber("--space-1") };
 
   return (
     <div style={{ height: `max(var(--chart-h-min), calc(${data.length} * var(--chart-bar-row) + var(--space-4)))` }}>

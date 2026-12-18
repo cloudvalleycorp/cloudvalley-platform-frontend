@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatMetricUnit, formatNumberExample, formatSignedChangePercent, toPlainNumber } from "@/lib/formatAmount";
+import { formatAmount, formatMetricNumber, formatMetricUnit, formatNumberExample, formatSignedChangePercent, toPlainNumber } from "@/lib/formatAmount";
 
 describe("formatSignedChangePercent: % de cambio de los gráficos (ADR-0069)", () => {
   it.each([
@@ -117,5 +117,16 @@ describe("formatAmount: el cero final de un monto con decimales no se pierde (D-
   it("un monto entero no suma decimales y uno con más de dos los conserva", () => {
     expect(formatAmount(10000, { numberFormat: "es", valueType: "money", currency: "USD" })).toBe("USD 10.000");
     expect(formatAmount(2500.125, { numberFormat: "es", valueType: "money", currency: "USD" })).toBe("USD 2.500,125");
+  });
+});
+
+describe("FND-17: el dinero lleva los mismos decimales en toda la serie", () => {
+  const serie = [466, 468.29, 468.2, 0];
+  it("formatMetricUnit completo y formatMetricNumber", () => {
+    expect(serie.map((v) => formatMetricUnit(v, "USD", "es"))).toEqual(["USD 466,00", "USD 468,29", "USD 468,20", "USD 0,00"]);
+    expect(serie.map((v) => formatMetricNumber(v, "USD", "en"))).toEqual(["466.00", "468.29", "468.20", "0.00"]);
+  });
+  it("compacto bajo 1.000 también fija 2 decimales", () => {
+    expect(serie.map((v) => formatMetricUnit(v, "USD", "es", true))).toEqual(["$466,00", "$468,29", "$468,20", "$0,00"]);
   });
 });

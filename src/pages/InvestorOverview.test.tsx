@@ -18,7 +18,13 @@ vi.mock("@/hooks/usePortfolioMetricsDashboard", () => ({
   usePortfolioMetricsDashboard: () => ({ rows: [], portfolioAggregates: {}, loading: false }),
 }));
 vi.mock("@/hooks/useReportingStatus", () => ({ useReportingStatus: () => ({ rows: [{ company_id: "c1", company_name: "Acme", status: "up_to_date" }], loading: false }) }));
-vi.mock("@/hooks/useActivity", () => ({ useActivity: () => ({ events: [], loading: false }) }));
+const activity = vi.hoisted(() => ({ args: [] as unknown[], events: [] as unknown[] }));
+vi.mock("@/hooks/useActivity", () => ({
+  useActivity: (a: unknown) => {
+    activity.args.push(a);
+    return { events: activity.events, loading: false };
+  },
+}));
 const tasks = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/hooks/usePortfolioTasks", () => ({ usePortfolioTasks: () => tasks.v }));
 
@@ -62,6 +68,21 @@ describe("InvestorOverview: errores de tareas", () => {
     renderPage();
     expect(screen.getByText("Tus startups no tienen tareas pendientes.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: Updates recientes (INV-01)", () => {
+  it("pide una página amplia de actividad (no 8 eventos mezclados con documentos) y muestra solo Updates compartidos", () => {
+    activity.args = [];
+    activity.events = [
+      { type: "document_uploaded", company_id: "c1", summary: "Acme subió un documento", related_id: "d1", occurred_at: "2026-12-10T00:00:00Z" },
+      { type: "report_shared", company_id: "c1", summary: "Acme compartió un reporte", related_id: "r1", occurred_at: "2026-12-09T00:00:00Z" },
+    ];
+    renderPage();
+    expect((activity.args[0] as { page_size: number }).page_size).toBeGreaterThanOrEqual(50);
+    expect(screen.getByText("Acme compartió un reporte")).toBeInTheDocument();
+    expect(screen.queryByText("Acme subió un documento")).not.toBeInTheDocument();
+    activity.events = [];
   });
 });
 

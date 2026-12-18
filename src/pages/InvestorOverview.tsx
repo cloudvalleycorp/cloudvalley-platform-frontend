@@ -100,7 +100,9 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
   const { tasks: allTasks, total: tasksTotal, loading: tasksLoading, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = usePortfolioTasks({ page_size: 100, segment_id: selectedSegmentId });
   useUnauthorizedRedirect(tasksStatus);
   useUnauthorizedRedirect(reportingStatus);
-  const { events, loading: activityLoading, isError: activityFailed, errorStatus: activityStatus, retry: retryActivity } = useActivity({ page_size: 8, segment_id: selectedSegmentId });
+  // INV-01: el servidor mezcla report_shared y document_uploaded y no filtra por tipo. Con 8 eventos, unos pocos documentos subidos
+  // dejaban afuera Updates compartidos recientes; se pide una página amplia (tope del servidor: 200) y recentUpdates filtra y recorta.
+  const { events, loading: activityLoading, isError: activityFailed, errorStatus: activityStatus, retry: retryActivity } = useActivity({ page_size: 50, segment_id: selectedSegmentId });
   // Solo cuentan las startups visibles con el filtro activo: una fila de otra startup no se cuenta ni se muestra.
   const tasks = useMemo(() => allTasks.filter((t) => filteredIds.has(t.company_id)), [allTasks, filteredIds]);
 

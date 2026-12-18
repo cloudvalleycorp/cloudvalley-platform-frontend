@@ -70,7 +70,7 @@ describe("SharedSnapshotSections", () => {
         numberFormat="es"
       />
     );
-    expect(screen.getByText("USD 100")).toBeInTheDocument();
+    expect(screen.getByText("USD 100,00")).toBeInTheDocument();
     expect(screen.getByText("ARS 90.000")).toBeInTheDocument();
     expect(screen.queryByText(/90\.100/)).not.toBeInTheDocument();
   });
@@ -92,8 +92,8 @@ describe("SharedSnapshotSections", () => {
     render(
       <SharedSnapshotSections sections={SECTIONS} metricById={DEFS} valuesSnapshot={{ "2026-10": { rev: { none: 5, ARS: 7 } } }} periodStr="2026-10" numberFormat="en" />
     );
-    expect(screen.getByText("5 (sin moneda)")).toBeInTheDocument();
-    expect(screen.getByText("ARS 7")).toBeInTheDocument();
+    expect(screen.getByText("5.00 (sin moneda)")).toBeInTheDocument();
+    expect(screen.getByText("ARS 7.00")).toBeInTheDocument();
   });
 
   it("formato de números es y en", () => {

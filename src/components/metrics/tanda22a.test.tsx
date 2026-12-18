@@ -199,9 +199,10 @@ describe("FND-16: Burn Multiple negativo", () => {
 describe("FND-17: un solo formato", () => {
   it.each([
     [468.29, "$468,29"],
-    [466, "$466"],
+    [466, "$466,00"],
     [33200, "$33.200"],
     [33200.5, "$33.201"],
+    [0, "$0,00"],
     [466.5, "$466,50"],
   ])("dinero %s se lee igual en el reporte", (value, text) => {
     expect(formatCardValue(value, "USD", "es")).toBe(text);
@@ -258,7 +259,7 @@ describe("FND-17: un solo formato", () => {
 
   it("el signo negativo va delante del símbolo en toda la app", () => {
     expect(formatMetricUnit(-30000, "USD", "es", true)).toBe("-$30k");
-    expect(formatMetricUnit(-58.5, "USD", "es", true)).toBe("-$59");
+    expect(formatMetricUnit(-58.5, "USD", "es", true)).toBe("-$58,50");
     expect(formatCardValue(-58500, "USD", "es")).toBe("-$58.500");
     expect(formatPdfValue(-58500, "$", "es")).toBe("-$58.500");
     expect(buildValueAxis([-150000, 0], "USD", "es").ticks.map(buildValueAxis([-150000, 0], "USD", "es").format)[0]).toBe("-$150k");
