@@ -296,19 +296,17 @@ export default function DataRoom() {
 
             {roomIsEmpty ? (
               // Data Room vacío: la guía es el punto de partida (ADR-0092). Crear una carpeta propia queda como alternativa en una línea,
-              // para no ofrecer dos arranques del mismo peso.
+              // arriba de la guía para que se vea sin recorrer los 26 ítems (N2); en solo lectura, la explicación común de qué hacer (N5).
               <>
-                <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
                 <p className={styles.guideAlternative}>
-                  {readOnly.readOnly
-                    ? "Tu startup está en solo lectura: por ahora no puedes crear carpetas ni subir documentos."
-                    : "También puedes ordenar tus documentos en carpetas propias."}
+                  {readOnly.readOnly ? readOnly.explanation : "También puedes ordenar tus documentos en carpetas propias."}
                   {!readOnly.readOnly && (
                     <Button variant="secondary" size="sm" icon={<FolderPlus aria-hidden="true" />} onClick={() => setCreatingFolder(true)}>
                       Crear carpeta
                     </Button>
                   )}
                 </p>
+                <DataRoomGuide documents={documents} canUpload={!readOnly.readOnly} onUpload={(item) => setGuideItem(item)} />
               </>
             ) : (
               <>

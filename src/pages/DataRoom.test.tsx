@@ -13,6 +13,17 @@ vi.mock("@/contexts/AuthContext", () => ({
 }));
 
 const owner = vi.hoisted(() => ({ value: true }));
+const ro = vi.hoisted(() => ({ value: false }));
+vi.mock("@/hooks/useReadOnly", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useReadOnly")>();
+  return {
+    ...actual,
+    useReadOnly: () =>
+      ro.value
+        ? { readOnly: true, reason: "plan", explanation: "Tu startup está en solo lectura. Explicación de prueba.", writeProps: { disabled: true, "aria-disabled": true } }
+        : actual.useReadOnly(),
+  };
+});
 const fns = vi.hoisted(() => ({ createAndUpload: vi.fn(), createFolder: vi.fn() }));
 const state = vi.hoisted(() => ({
   docs: { documents: [] as unknown[], loading: false, isError: false, errorStatus: null as number | null, retry: vi.fn() },
@@ -103,6 +114,10 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     expect(screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" })).toBeInTheDocument();
     expect(screen.getByText("También puedes ordenar tus documentos en carpetas propias.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear carpeta" })).toBeInTheDocument();
+    // N2: la alternativa va antes de la guía, no después de los 26 botones Subir.
+    const create = screen.getByRole("button", { name: "Crear carpeta" });
+    const firstUpload = screen.getAllByRole("button", { name: /^Subir / })[0];
+    expect(create.compareDocumentPosition(firstUpload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
@@ -266,6 +281,19 @@ describe("DataRoom: guía de documentos (ADR-0092)", () => {
     const guide = screen.getByRole("heading", { name: "Documentos que te va a pedir un fondo" });
     expect(folder.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText("También puedes ordenar tus documentos en carpetas propias.")).not.toBeInTheDocument();
+  });
+
+  // N5: en solo lectura, el vacío usa la explicación común (quién puede hacer qué) y no ofrece crear ni subir.
+  it("en solo lectura el vacío explica qué hacer, sin Crear carpeta ni Subir", () => {
+    ro.value = true;
+    try {
+      renderPage();
+      expect(screen.getByText("Tu startup está en solo lectura. Explicación de prueba.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Crear carpeta" })).not.toBeInTheDocument();
+      expect(screen.queryAllByRole("button", { name: /^Subir / })).toHaveLength(0);
+    } finally {
+      ro.value = false;
+    }
   });
 
   // N1 de la segunda revisión de diseño: un comentario // dentro de un fragmento JSX se renderiza como texto.
