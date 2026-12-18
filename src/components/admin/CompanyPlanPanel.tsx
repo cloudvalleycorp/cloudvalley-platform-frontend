@@ -123,7 +123,7 @@ export function CompanyPlanPanel({ companyId, companyName, onLoaded }: { company
           ) : (
             <p className="mt-1 text-base text-text-secondary">No se pudo calcular el plan que rige hoy.</p>
           )}
-          <p className="mt-1 text-xs text-text-secondary">Si hay más de un plan activo, rige el más alto. Agregar uno no reemplaza a los demás: para quitar uno, suspéndelo.</p>
+          <p className="mt-1 text-sm text-text-secondary">Si hay más de un plan activo, rige el más alto. Agregar uno no reemplaza a los demás: para quitar uno, suspéndelo.</p>
         </div>
         <Button size="sm" variant="secondary" icon={<Plus aria-hidden="true" />} onClick={() => setDialog({ kind: "grant" })}>
           Agregar plan
@@ -184,7 +184,7 @@ export function CompanyPlanPanel({ companyId, companyName, onLoaded }: { company
         </div>
       )}
 
-      <CompanyCreditOverride companyId={companyId} companyName={companyName} />
+      <CompanyCreditOverride companyId={companyId} companyName={companyName} override={data.credit_override} effective={data.ai_credits_effective} onChanged={() => void refresh()} />
 
       {dialog && (dialog.kind === "grant" || dialog.kind === "update") && (
         <SourceDialog

@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { openExternalUrl } from "@/lib/safeUrl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -11,7 +11,7 @@ import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Button, Card, CardMessage, SelectField } from "@/components/ds";
+import { Button, Card, CardMessage, SearchField, SelectField } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
@@ -22,7 +22,7 @@ import { DocumentRow } from "@/components/dataRoom/DocumentRow";
 import { usePortfolioDocuments } from "@/hooks/useSharedDocuments";
 import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
-import { groupSharedDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
+import { groupSharedDocuments, filterDocumentsByQuery, recentDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
 import { buildDataRoomTree, pathTo, findNode, ROOT_LEGACY_ID, type DataRoomTreeNode } from "@/lib/dataRoomTree";
 import { FolderOpen, Folder, ChevronDown, ChevronRight, Plus } from "lucide-react";
 
@@ -91,7 +91,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   });
   useUnauthorizedRedirect(docsStatus);
 
-  const groups = useMemo(() => groupSharedDocuments(documents, companyFilter === "all"), [documents, companyFilter]);
+  // Búsqueda por nombre de documento o de startup, solo en la vista de todas las startups (la de una startup navega por carpetas).
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searching = companyFilter === "all" && query.trim() !== "";
+  const visibleDocs = useMemo(() => (companyFilter === "all" ? filterDocumentsByQuery(documents, query) : documents), [documents, companyFilter, query]);
+  const groups = useMemo(() => groupSharedDocuments(visibleDocs, companyFilter === "all"), [visibleDocs, companyFilter]);
+  const recent = useMemo(() => (companyFilter === "all" && !searching ? recentDocuments(documents, 5) : []), [documents, companyFilter, searching]);
 
   // Explorador con breadcrumbs cuando hay UNA empresa puntual elegida (Fase
   // 5b) — con "Todas las empresas" se mantiene la lista plana de arriba tal
@@ -137,6 +143,16 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                 value={segmentDisabled ? undefined : selectedSegmentId}
                 onChange={setSelectedSegmentId}
               />
+              {companyFilter === "all" && (
+                <SearchField
+                  ref={searchRef}
+                  label="Buscar documento"
+                  className={styles.filterField}
+                  placeholder="Documento o startup"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
               {selectedCompany && (
                 <Button variant="primary" onClick={() => setRequestingFor(selectedCompany)} icon={<Plus aria-hidden="true" />}>
                   Solicitar documento
@@ -234,6 +250,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   )}
                 </>
               )
+            ) : groups.length === 0 && searching ? (
+              <EmptyState
+                icon={FolderOpen}
+                title="Ningún documento coincide con tu búsqueda."
+                description="Revisa el nombre o prueba con otra palabra."
+                action={{ label: "Quitar búsqueda", onClick: () => { setQuery(""); searchRef.current?.focus(); } }}
+              />
             ) : groups.length === 0 ? (
               <EmptyState
                 icon={FolderOpen}
@@ -245,9 +268,33 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                 }
               />
             ) : (
+              <>
+              {recent.length > 0 && (
+                <section aria-labelledby="dr-recientes" className="space-y-2">
+                  <h2 id="dr-recientes" className="text-md font-medium text-text-secondary">Subidos recientemente</h2>
+                  <Card className={styles.listCard}>
+                    {recent.map((doc) => (
+                      <div key={doc.id} className={styles.row}>
+                        <button type="button" onClick={() => openDoc(doc)} className={styles.rowMain}>
+                          <span className={styles.docLink}>
+                            <span className={styles.name}>
+                              {doc.name}
+                              {doc.company_name ? ` · ${doc.company_name}` : ""}
+                            </span>
+                            <span className={styles.metaCount}>
+                              {doc.uploaded_by_name ? `${doc.uploaded_by_name} · ` : ""}
+                              {new Date(doc.created_at).toLocaleDateString("es-AR", { day: "2-digit", month: "short" })}
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    ))}
+                  </Card>
+                </section>
+              )}
               <Card className={styles.listCard}>
                 {groups.map((group) => {
-                  const isOpen = openGroupKey === group.key;
+                  const isOpen = searching || openGroupKey === group.key;
                   return (
                     <div key={group.key} className={styles.group}>
                       <button
@@ -302,6 +349,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   );
                 })}
               </Card>
+              </>
             )}
           </>
         )}

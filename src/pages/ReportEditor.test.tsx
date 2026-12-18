@@ -486,6 +486,17 @@ describe("ReportEditor: compartir con un fondo (D55)", () => {
     expect(screen.getByText(/El fondo deja de verlo\. Lo que ya vio o descargó no se puede borrar\./)).toBeInTheDocument();
   });
 
+  it("FND-21: dejar de compartir pide confirmación y no se aplica hasta confirmar", async () => {
+    const onUnshare = vi.fn();
+    mockShareFetch({ shares: [share({ mode: "live", mode_chosen: true })], onUnshare });
+    renderPage();
+    fireEvent.click(await screen.findByRole("switch", { name: "Compartir con Fondo Norte" }));
+    expect(await screen.findByText("¿Dejar de compartir con Fondo Norte?")).toBeInTheDocument();
+    expect(onUnshare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Dejar de compartir" }));
+    await waitFor(() => expect(onUnshare).toHaveBeenCalledTimes(1));
+  });
+
   it("el texto visible no usa los nombres internos", async () => {
     mockShareFetch({ shares: [share({ mode: "fixed", mode_chosen: true, snapshot_missing: true })] });
     const { container } = renderPage();

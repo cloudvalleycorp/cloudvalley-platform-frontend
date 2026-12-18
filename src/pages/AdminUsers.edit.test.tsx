@@ -11,17 +11,21 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const user = { user_id: "u1", email: "ana@acme.com", full_name: "Ana", role: "user", company_id: "c1", company_name: "Acme", fund_id: null, fund_name: null, is_owner: false, is_active: true, created_at: null, last_login_at: null };
+const ownerFounder = { ...user, user_id: "u2", email: "dueno@acme.com", full_name: "Dueña", is_owner: true };
+const ownerFund = { ...user, user_id: "u3", email: "dueno@fondo.com", full_name: "Fondista", role: "investor", company_id: null, company_name: null, fund_id: "f1", fund_name: "Fondo X", is_owner: true };
+let users: unknown[] = [user];
 let patchResponse: () => Promise<Response>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  users = [user];
   patchResponse = async () => json({ error: "boom" }, 500);
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
     if (init?.method === "PATCH") return patchResponse();
     if (url.includes("list-companies")) return json({ companies: [{ company_id: "c1", name: "Acme", is_active: true }] });
     if (url.includes("list-funds")) return json({ funds: [] });
-    return json({ users: [user] });
+    return json({ users });
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -65,5 +69,39 @@ describe("AdminUsers: Editar usuario", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     release(json({}));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("ADM-10: abre sin el correo enfocado, con el correo de solo lectura hasta pedir cambiarlo", async () => {
+    await openEdit();
+    const email = screen.getByLabelText("Correo") as HTMLInputElement;
+    expect(document.activeElement).not.toBe(email);
+    expect(email.readOnly).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar correo" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Correo"));
+    expect((screen.getByLabelText("Correo") as HTMLInputElement).readOnly).toBe(false);
+  });
+
+  it("ADM-10: Desactivar y Eliminar viven en la zona de peligro, no junto a Cancelar y Guardar", async () => {
+    await openEdit();
+    const zone = screen.getByRole("heading", { name: "Zona de peligro" }).closest("section")!;
+    expect(zone).toHaveTextContent("Desactivar");
+    expect(zone).toHaveTextContent("Eliminar");
+    expect(screen.getByRole("button", { name: "Guardar" }).closest("section")).toBeNull();
+  });
+
+  it("ADM-14: la lista nombra Founder (no Usuario) y marca al dueño", async () => {
+    users = [ownerFounder, ownerFund, user];
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><AdminUsers /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const rowOf = async (email: string) => (await screen.findByText(email)).closest("tr")!;
+    expect(await rowOf("dueno@acme.com")).toHaveTextContent("Founder, dueño");
+    expect(await rowOf("dueno@fondo.com")).toHaveTextContent("Fondo, dueño");
+    const member = await rowOf("ana@acme.com");
+    expect(member).toHaveTextContent("Founder");
+    expect(member).not.toHaveTextContent("dueño");
+    expect(screen.queryByText("Usuario")).toBeNull();
   });
 });

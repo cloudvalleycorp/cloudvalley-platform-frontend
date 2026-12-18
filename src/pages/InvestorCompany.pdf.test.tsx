@@ -220,3 +220,18 @@ describe("InvestorCompany: exportar el update a PDF", () => {
     expect(tab.close).toHaveBeenCalled();
   });
 });
+
+describe("InvestorCompany: selector de mes sin parpadeo (INV-13)", () => {
+  it("con el listado cargado y sin selección resuelta no se pinta el selector de mes", async () => {
+    sharedState.v = shared({ selectedId: null, period: null, sections: null, name: null, loadingDetail: false });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Updates" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Seleccionar período" })).not.toBeInTheDocument();
+  });
+
+  it("un update legacy sin período ya resuelto sí muestra el selector de mes", async () => {
+    sharedState.v = shared({ period: null, reports: [{ report_id: "r1", name: "Legacy", period: null, published_version: 1, published_at: "2026-10-15T12:00:00Z" }] });
+    renderPage();
+    expect(await screen.findByRole("combobox", { name: "Seleccionar período" })).toBeInTheDocument();
+  });
+});

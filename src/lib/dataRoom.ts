@@ -297,3 +297,21 @@ export function folderShareNames(shares: AnyResourceShare[], folderChainIds: str
     .map((s) => s.counterpart_name);
   return [...new Set(names)];
 }
+
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Documentos cuyo nombre o cuya startup contienen el texto (sin distinguir mayúsculas ni tildes). Texto vacío: todos. */
+export function filterDocumentsByQuery(documents: DataRoomDocument[], query: string): DataRoomDocument[] {
+  const q = fold(query.trim());
+  if (!q) return documents;
+  return documents.filter((d) => fold(d.name).includes(q) || fold(d.company_name ?? "").includes(q));
+}
+
+/** Los `limit` documentos más recientes por fecha de carga (los de fecha ilegible quedan al final). */
+export function recentDocuments(documents: DataRoomDocument[], limit: number): DataRoomDocument[] {
+  const t = (d: DataRoomDocument) => {
+    const n = Date.parse(d.created_at);
+    return Number.isNaN(n) ? -Infinity : n;
+  };
+  return [...documents].sort((a, b) => t(b) - t(a)).slice(0, limit);
+}

@@ -104,8 +104,34 @@ describe("FundOnboardingRow", () => {
   it("el dueño con el perfil incompleto ve la fila que retoma el paso 1", async () => {
     wrap(<FundOnboardingRow />);
     expect(await screen.findByText("Completa el perfil de Fondo Norte")).toBeInTheDocument();
-    expect(screen.getByText(/Falta la vertical y la descripción/)).toBeInTheDocument();
+    expect(screen.getByText(/Faltan la vertical y la descripción/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Completar perfil" })).toHaveAttribute("href", "/onboarding?paso=1&next=%2Foverview");
+  });
+
+  it("móvil: la acción con borde visible va primero y el ícono usa el token del sistema (INV-38)", async () => {
+    wrap(<FundOnboardingRow />);
+    const link = await screen.findByRole("link", { name: "Completar perfil" });
+    expect(link.className).toContain("order-1");
+    expect(screen.getByRole("button", { name: "Ahora no" }).className).toContain("order-2");
+    const svg = screen.getByLabelText("Perfil del fondo pendiente").querySelector("svg");
+    expect(svg?.getAttribute("class")).toMatch(/icon/);
+    expect(svg?.getAttribute("width")).toBe("24"); // sin size suelto: el tamaño lo da --icon-sm por CSS
+  });
+
+  it("con una sola cosa pendiente dice Falta, con dos dice Faltan", async () => {
+    profile = { ...profile, vertical: "Fintech" };
+    wrap(<FundOnboardingRow />);
+    expect(await screen.findByText(/Falta la descripción\./)).toBeInTheDocument();
+  });
+
+  it("Ahora no la oculta y se recuerda al volver (INV-38)", async () => {
+    const { unmount } = wrap(<FundOnboardingRow />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ahora no" }));
+    expect(screen.queryByText("Completa el perfil de Fondo Norte")).toBeNull();
+    unmount();
+    wrap(<FundOnboardingRow />);
+    await waitFor(() => expect(fetchSpy()).toHaveBeenCalled());
+    expect(screen.queryByText("Completa el perfil de Fondo Norte")).toBeNull();
   });
 
   it("desaparece con el perfil completo", async () => {

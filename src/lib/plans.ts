@@ -190,6 +190,19 @@ export type AdminCompanyPlan = {
   effective: EffectivePlan | null;
   sources: PlanSource[];
   missing_plan: boolean;
+  /** D99 (aditivo, solo admin): excepción de tope de IA. `null` = no hay; ausente = el servidor no lo informó (versión anterior). */
+  credit_override?: CreditOverrideView | null;
+  /** Tope que rige hoy y de dónde sale. `value: null` = sin definir (no es 0). Ausente = el servidor no lo informó. */
+  ai_credits_effective?: { value: number | null; source: "override" | "plan" | "none" };
+};
+
+export type CreditOverrideView = {
+  ai_credits_monthly: number | null;
+  valid_until: string | null;
+  review_at: string | null;
+  /** true solo si el valor es válido y la vigencia no pasó: es la que rige. */
+  active: boolean;
+  reason: string | null;
 };
 
 export type AdminFundPlanData = {

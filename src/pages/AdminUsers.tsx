@@ -1,6 +1,6 @@
 import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -252,6 +252,12 @@ export default function AdminUsers() {
     if (ok) setResendTarget(null);
   };
 
+  const [emailUnlocked, setEmailUnlocked] = useState(false);
+  const editEmailRef = useRef<HTMLInputElement>(null);
+  // Al desbloquear el correo el botón se desmonta: el foco pasa al campo y no se pierde (ADM-10).
+  useEffect(() => {
+    if (emailUnlocked) editEmailRef.current?.focus();
+  }, [emailUnlocked]);
   const [createEmailError, setCreateEmailError] = useState<string | null>(null);
   const [sendAccessNow, setSendAccessNow] = useState(true);
 
@@ -419,6 +425,7 @@ export default function AdminUsers() {
       is_owner: !!u.is_owner,
     });
     setEditReactivate(false);
+    setEmailUnlocked(false);
     setEditError(null);
   };
 
@@ -478,7 +485,7 @@ export default function AdminUsers() {
               <SelectContent>
                 <SelectItem value="all">Todos los roles</SelectItem>
                 <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="user">Usuario</SelectItem>
+                <SelectItem value="user">Founder</SelectItem>
                 <SelectItem value="investor">Fondo</SelectItem>
               </SelectContent>
             </Select>
@@ -522,7 +529,7 @@ export default function AdminUsers() {
                 ),
               },
               { header: "Correo", ...COMPACT, cell: (u) => <span className="block max-w-field-md truncate text-text-secondary" title={u.email}>{u.email}</span> },
-              { header: "Rol", ...COMPACT, cell: (u) => <RoleBadge role={u.role} /> },
+              { header: "Rol", ...COMPACT, cell: (u) => <RoleBadge role={u.role} isOwner={!!u.is_owner} /> },
               {
                 header: "Startup / Fondo",
                 ...COMPACT,
@@ -645,7 +652,7 @@ export default function AdminUsers() {
             <SelectTrigger id="create-user-rol" className="mt-2"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="user">Usuario</SelectItem>
+              <SelectItem value="user">Founder</SelectItem>
               <SelectItem value="investor">Fondo</SelectItem>
             </SelectContent>
           </Select>
@@ -700,29 +707,33 @@ export default function AdminUsers() {
         description="Cambia sus datos, reasigna su rol o muévelo de startup/fondo."
         busy={busy}
         error={editError}
-        footerClassName="sm:justify-between"
+        onOpenAutoFocus={(e) => {
+          // Sin esto Radix enfoca y selecciona el correo: una tecla lo reemplazaría (ADM-10).
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
         footer={
           <>
-            <div className="flex flex-col-reverse gap-3 sm:flex-row">
-              {editing && editing.email !== currentEmail && (
-                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
-                  Eliminar
-                </Button>
-              )}
-              {editing?.is_active && (
-                <Button variant="secondary" onClick={() => deactivate(editing)} disabled={busy}>
-                  Desactivar
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-col-reverse gap-3 sm:flex-row">
-              <Button variant="ghost" onClick={() => setEditing(null)} disabled={busy}>Cancelar</Button>
-              <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
-            </div>
+            <Button variant="ghost" onClick={() => setEditing(null)} disabled={busy}>Cancelar</Button>
+            <Button variant="primary" onClick={update} disabled={busy}>Guardar</Button>
           </>
         }
       >
-        <TextField label="Correo" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <TextField
+            ref={editEmailRef}
+            className="min-w-0 flex-1"
+            label="Correo"
+            type="email"
+            value={editForm.email}
+            readOnly={!emailUnlocked}
+            hint={emailUnlocked ? "Cambiar el correo cambia con qué dirección ingresa esta persona." : undefined}
+            onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+          />
+          {!emailUnlocked && (
+            <Button className="w-full sm:w-auto" variant="secondary" onClick={() => setEmailUnlocked(true)} disabled={busy}>Cambiar correo</Button>
+          )}
+        </div>
         <TextField label="Nombre completo" value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} />
         <div>
           <Label htmlFor="edit-user-rol">Rol</Label>
@@ -730,7 +741,7 @@ export default function AdminUsers() {
             <SelectTrigger id="edit-user-rol" className="mt-2"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="user">Usuario</SelectItem>
+              <SelectItem value="user">Founder</SelectItem>
               <SelectItem value="investor">Fondo</SelectItem>
             </SelectContent>
           </Select>
@@ -776,6 +787,23 @@ export default function AdminUsers() {
         )}
         {editing && !editing.is_active && (
           <Switch label="Reactivar" checked={editReactivate} onCheckedChange={setEditReactivate} aria-label="Reactivar usuario" />
+        )}
+        {editing && ((editing.email !== currentEmail) || editing.is_active) && (
+          <section aria-labelledby="edit-user-danger" className="space-y-3 border-t border-border pt-4">
+            <h3 id="edit-user-danger" className="text-base font-medium text-text">Zona de peligro</h3>
+            <div className="flex flex-wrap gap-3">
+              {editing.is_active && (
+                <Button variant="secondary" onClick={() => deactivate(editing)} disabled={busy}>
+                  Desactivar
+                </Button>
+              )}
+              {editing.email !== currentEmail && (
+                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+                  Eliminar
+                </Button>
+              )}
+            </div>
+          </section>
         )}
       </FormDialog>
 

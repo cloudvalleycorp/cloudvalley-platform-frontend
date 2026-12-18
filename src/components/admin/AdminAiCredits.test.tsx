@@ -105,7 +105,7 @@ describe("Excepción de tope de IA por startup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ action: "set_credit_override", company_id: "c1", ai_credits_monthly: 40, valid_until: "2027-01-31", reason: "Acuerdo del piloto con el fundador" });
-    expect(await screen.findByText(/Excepción cargada: 40 consultas por mes, hasta el 31 de enero de 2027/)).toBeInTheDocument();
+    expect(await screen.findByText(/Excepción cargada, hasta el 31 de enero de 2027/)).toBeInTheDocument();
   });
 
   it("exige fecha y motivo", async () => {
@@ -119,7 +119,7 @@ describe("Excepción de tope de IA por startup", () => {
 
   it("quitar la excepción manda ai_credits_monthly null y solo el motivo", async () => {
     postResponse = () => json({ company_id: "c1", override: null, replaced: true });
-    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={{ ai_credits_monthly: 40, valid_until: "2027-01-31", review_at: null, active: true, reason: null }} />);
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
     reason("Termina el acuerdo del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
@@ -129,12 +129,48 @@ describe("Excepción de tope de IA por startup", () => {
 
   it("override_not_found y admin_is_member se explican", async () => {
     postResponse = () => json({ error: "x", code: "override_not_found" }, 404);
-    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={{ ai_credits_monthly: 40, valid_until: "2027-01-31", review_at: null, active: true, reason: null }} />);
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
     reason("Termina el acuerdo del piloto");
     fireEvent.click(screen.getByRole("button", { name: "Quitar excepción" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Esta startup no tiene una excepción de tope de IA cargada.");
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("ADM-07: excepción vigente visible y Quitar solo si existe", () => {
+  it("sin excepción informada por el servidor: lo dice y Quitar queda deshabilitado", () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={null} effective={{ value: 50, source: "plan" }} />);
+    expect(screen.getByText("No hay una excepción cargada.")).toBeInTheDocument();
+    expect(screen.getByTestId("credit-effective")).toHaveTextContent("50 consultas por mes (el de su plan)");
+    expect(screen.getByRole("button", { name: "Quitar excepción" })).toBeDisabled();
+  });
+  it("con servidor que no informa el dato: no ofrece Quitar a ciegas", () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" />);
+    expect(screen.getByText("No se pudo leer si ya hay una excepción cargada.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar excepción" })).toBeDisabled();
+  });
+  it("con excepción: la muestra con vigencia y habilita Quitar", () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={{ ai_credits_monthly: 40, valid_until: "2027-01-31", review_at: null, active: true, reason: "Piloto" }} effective={{ value: 40, source: "override" }} />);
+    expect(screen.getByTestId("credit-override-current")).toHaveTextContent("Excepción vigente, hasta el 31 de enero de 2027. Motivo: Piloto");
+    expect(screen.getByTestId("credit-override-current")).not.toHaveTextContent("40 consultas");
+    expect(screen.getByTestId("credit-effective")).toHaveTextContent("40 consultas por mes (por excepción)");
+    expect(screen.getByRole("heading", { name: "Tope de IA que rige hoy" })).toBeInTheDocument();
+    expect(screen.queryByText("Tope que rige hoy")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cambiar excepción" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar excepción" })).toBeEnabled();
+  });
+  it("sin tope efectivo informado: el título no muestra ningún valor", () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={null} />);
+    expect(screen.getByRole("heading", { name: "Tope mensual de IA de esta startup" })).toBeInTheDocument();
+    expect(screen.queryByTestId("credit-effective")).not.toBeInTheDocument();
+  });
+  it("excepción vencida: texto sin contradicción y el botón dice Fijar excepción", () => {
+    wrap(<CompanyCreditOverride companyId="c1" companyName="Acme" override={{ ai_credits_monthly: 40, valid_until: "2026-11-30", review_at: null, active: false, reason: "Piloto" }} />);
+    expect(screen.getByTestId("credit-override-current")).toHaveTextContent("Excepción sin efecto: venció el 30 de noviembre de 2026. Motivo: Piloto");
+    expect(screen.getByTestId("credit-override-current")).not.toHaveTextContent("vencida o sin efecto");
+    expect(screen.getByRole("button", { name: "Fijar excepción" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cambiar excepción" })).not.toBeInTheDocument();
   });
 });
 

@@ -203,6 +203,7 @@ export default function ReportEditor() {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [shares, setShares] = useState<ReportShare[]>([]);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [unshareTarget, setUnshareTarget] = useState<Connection | null>(null);
   // D55: modo con el que se comparte a un fondo nuevo. Siempre al día viene preseleccionado.
   const [newShareMode, setNewShareMode] = useState<ShareMode>(DEFAULT_SHARE_MODE);
   // Fondos a los que hay que reenviar "Como lo enviaste" apenas se publique la versión nueva que lo permite.
@@ -1430,7 +1431,7 @@ export default function ReportEditor() {
                               label={c.counterpart_name}
                               checked={isShared(c.connection_id)}
                               disabled={sharingId === c.connection_id}
-                              onCheckedChange={(checked) => toggleShare(c, checked)}
+                              onCheckedChange={(checked) => (checked ? toggleShare(c, true) : setUnshareTarget(c))}
                               aria-label={`Compartir con ${c.counterpart_name}`}
                             />
                             {sharingId === c.connection_id && (
@@ -1498,6 +1499,20 @@ export default function ReportEditor() {
           </>
         )}
       </div>
+
+      <ConfirmationDialog
+        open={unshareTarget !== null}
+        onOpenChange={(o) => !o && setUnshareTarget(null)}
+        title={`¿Dejar de compartir con ${unshareTarget?.counterpart_name ?? "este fondo"}?`}
+        description="El fondo deja de ver este reporte. Lo que ya vio o descargó no se puede borrar."
+        confirmLabel="Dejar de compartir"
+        variant="destructive"
+        onConfirm={() => {
+          const target = unshareTarget;
+          setUnshareTarget(null);
+          if (target) void toggleShare(target, false);
+        }}
+      />
 
       <ConfirmationDialog
         open={confirmRemoveSection !== null}

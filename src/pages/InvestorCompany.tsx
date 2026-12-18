@@ -57,6 +57,7 @@ import { StartupProfileOverview } from "@/components/investor/StartupProfileOver
 import { variationDelta, variationLabel } from "@/lib/variation";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
 import { freshnessLabels } from "@/lib/shareFreshness";
+import { reportOptionLabel, periodLabel, latestSharedPeriod } from "@/lib/sharedReportLabels";
 import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
@@ -491,15 +492,13 @@ function InvestorCompanyContent() {
   };
 
   // F.1: lo último que la startup le compartió al fondo.
-  const lastDataPeriod = useMemo(() => {
-    let last: string | null = null;
-    for (const series of Object.values(metrics.entries ?? {})) {
-      for (const [p, v] of Object.entries(series ?? {})) {
-        if (typeof v === "number" && Number.isFinite(v) && (last === null || p > last)) last = p;
-      }
-    }
-    return last;
-  }, [metrics.entries]);
+  // Período más reciente entre las series compartidas y los updates publicados. Las claves de las series son "AAAA-M" sin cero:
+  // comparar como texto daba "2026-9" > "2026-10" (septiembre como último dato con octubre ya cargado).
+  const lastDataPeriod = useMemo(() => latestSharedPeriod(metrics.entries, shared.reports), [metrics.entries, shared.reports]);
+  // El período del update elegido sale del listado (ya cargado), no del detalle: así el
+  // chip no parpadea con el selector de mes mientras el detalle carga.
+  // Con el listado cargado pero sin selección resuelta (la asigna un efecto) tampoco se pinta el selector de mes.
+  const updatePeriod = shared.period ?? shared.reports.find((r) => r.report_id === shared.selectedId)?.period ?? null;
   const lastUpdateAt = useMemo(() => {
     let last: string | null = null;
     for (const r of shared.reports) if (r.published_at && (last === null || r.published_at > last)) last = r.published_at;
@@ -630,21 +629,18 @@ function InvestorCompanyContent() {
                       {shared.reports.length > 1 && (
                         <Select value={shared.selectedId ?? undefined} onValueChange={shared.setSelectedId}>
                           <SelectTrigger className="w-full sm:w-auto" aria-label="Elegir update"><SelectValue /></SelectTrigger>
-                          <SelectContent>
+                          <SelectContent className="max-w-viewport">
                             {shared.reports.map((r) => (
-                              <SelectItem key={r.report_id} value={r.report_id}>{r.name}</SelectItem>
+                              <SelectItem key={r.report_id} value={r.report_id}>{reportOptionLabel(r)}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       )}
-                      {shared.reports.length > 0 &&
-                        (shared.period ? (
-                          <Badge variant="neutral">
-                            Período: {MONTH_LABELS[parsePeriodString(shared.period).m - 1]} {parsePeriodString(shared.period).y}
-                          </Badge>
-                        ) : (
-                          <PeriodSelect period={period} onChange={setPeriod} />
-                        ))}
+                      {shared.reports.length > 0 && updatePeriod ? (
+                        <Badge variant="neutral">Período: {periodLabel(updatePeriod)}</Badge>
+                      ) : (
+                        shared.reports.length > 0 && !!shared.selectedId && !shared.loadingDetail && <PeriodSelect period={period} onChange={setPeriod} />
+                      )}
                       {shared.selectedId && shared.sections && !noAccess && !shared.unavailable && !shared.snapshotMissing && (
                         <Button
                           onClick={handleExportPdf}
