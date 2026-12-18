@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Plus, Map, Download, Building2 } from "lucide-react";
 import iconStyles from "@/styles/icon.module.css";
 import { useAuth } from "@/contexts/AuthContext";
+import { businessModelLabel } from "@/lib/orgTaxonomy";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
@@ -563,7 +564,7 @@ function InvestorCompanyContent() {
                   <span className="inline-flex items-center gap-3 mt-1">
                     <StageBadge stage={profile.stage} />
                     {profile.business_model && (
-                      <span className="capitalize">{profile.business_model.replace("_", " ")}</span>
+                      <span>{businessModelLabel(profile.business_model)}</span>
                     )}
                     {profile.industry && <span>{profile.industry}</span>}
                   </span>

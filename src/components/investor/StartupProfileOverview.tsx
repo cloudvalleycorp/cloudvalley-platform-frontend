@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { ActionLink, Card } from "@/components/ds";
 import { StageBadge } from "@/components/StageBadge";
+import { businessModelLabel } from "@/lib/orgTaxonomy";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { periodName } from "@/lib/variation";
 
@@ -57,13 +58,13 @@ export function StartupProfileOverview({
 }) {
   const site = safeHttpUrl(profile.website_url) ?? safeHttpUrl(profile.website);
   const linkedin = safeHttpUrl(profile.linkedin_url);
-  const model = profile.business_model ? profile.business_model.replace(/_/g, " ") : null;
+  const model = businessModelLabel(profile.business_model);
   const target = profile.target_raise_usd != null ? `USD ${profile.target_raise_usd.toLocaleString("es-AR")}` : null;
 
   const rows: { label: string; value: React.ReactNode }[] = [];
   if (profile.stage) rows.push({ label: "Etapa", value: <StageBadge stage={profile.stage} /> });
   if (profile.industry) rows.push({ label: "Industria", value: profile.industry });
-  if (model) rows.push({ label: "Modelo de negocio", value: <span className="capitalize">{model}</span> });
+  if (model) rows.push({ label: "Modelo de negocio", value: model });
   if (profile.vertical) rows.push({ label: "Vertical", value: profile.vertical });
   if (site) rows.push({ label: "Sitio", value: <ExternalLinkText href={site} label={site.replace(/^https?:\/\//i, "").replace(/\/$/, "")} /> });
   if (linkedin) rows.push({ label: "LinkedIn", value: <ExternalLinkText href={linkedin} label="Perfil de LinkedIn" /> });

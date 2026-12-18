@@ -79,5 +79,7 @@ export const BUSINESS_MODELS = [
   { value: "other", label: "Otro" },
 ] as const;
 
+// Única función para mostrar el modelo de negocio: todos los roles ven la misma etiqueta del catálogo.
+// Un valor fuera del catálogo se muestra tal cual, sin guiones bajos y sin forzar mayúsculas.
 export const businessModelLabel = (value: string | null | undefined): string | null =>
-  value ? BUSINESS_MODELS.find((m) => m.value === value)?.label ?? value : null;
+  value ? BUSINESS_MODELS.find((m) => m.value === value)?.label ?? value.replace(/_/g, " ") : null;

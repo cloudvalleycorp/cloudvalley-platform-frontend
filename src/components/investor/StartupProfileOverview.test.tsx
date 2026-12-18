@@ -14,6 +14,11 @@ const renderIt = (profile: StartupProfileFields, extra: Partial<Parameters<typeo
   render(<StartupProfileOverview profile={profile} startupName="Acme" lastDataPeriod={null} lastUpdateAt={null} sharedLoading={false} {...extra} />);
 
 describe("Ficha de startup para el fondo: Overview (F.1)", () => {
+  it("el modelo de negocio del catálogo se ve como en la configuración de la startup (FND-36)", () => {
+    renderIt({ ...full, business_model: "saas" });
+    expect(screen.getByText("SaaS")).toBeInTheDocument();
+  });
+
   it("muestra etapa, industria, modelo, vertical, sitio público y LinkedIn", () => {
     renderIt(full);
     expect(screen.getByText("Seed")).toBeInTheDocument();

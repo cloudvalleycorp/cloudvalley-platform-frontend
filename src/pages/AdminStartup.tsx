@@ -23,6 +23,7 @@ import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { BrandName } from "@/components/brand/BrandName";
 import { sectionAnchorDomId, useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { adminBackLink } from "@/lib/adminBackLink";
+import { businessModelLabel } from "@/lib/orgTaxonomy";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
@@ -182,7 +183,7 @@ export default function AdminStartup() {
               subtitle={
                 <span className="inline-flex items-center gap-3">
                   <StageBadge stage={startup.stage} />
-                  {startup.business_model && <span>{startup.business_model}</span>}
+                  {startup.business_model && <span>{businessModelLabel(startup.business_model)}</span>}
                   {startup.industry && (
                     <>
                       <span>·</span>

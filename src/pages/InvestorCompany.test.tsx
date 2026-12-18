@@ -164,6 +164,25 @@ describe("InvestorCompany: ficha (F.1, D96)", () => {
     expect(screen.queryByText(/Readiness/)).not.toBeInTheDocument();
   });
 
+  it("la cabecera muestra el modelo de negocio con la etiqueta del catálogo y no el valor crudo (FND-36)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
+      company_id: "c1", name: "Acme", stage: "seed", industry: "Fintech", business_model: "saas", readiness_score: 64,
+    }) })));
+    renderAt("/companies/c1");
+    expect((await screen.findAllByText("SaaS")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Saas")).not.toBeInTheDocument();
+    expect(screen.queryByText("saas")).not.toBeInTheDocument();
+  });
+
+  it("un modelo de negocio fuera del catálogo se ve sin guiones bajos en la cabecera (FND-36)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
+      company_id: "c1", name: "Acme", stage: "seed", industry: "Fintech", business_model: "modelo_propio_x", readiness_score: 64,
+    }) })));
+    renderAt("/companies/c1");
+    expect((await screen.findAllByText("modelo propio x")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("modelo propio_x")).not.toBeInTheDocument();
+  });
+
   it("sin conexión viva (403) explica el motivo y a dónde ir", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) })));
     renderAt("/companies/c1");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Building2, ExternalLink, Landmark } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StageBadge } from "@/components/StageBadge";
+import { businessModelLabel } from "@/lib/orgTaxonomy";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import type { CounterpartProfile } from "@/lib/counterpartProfile";
 
@@ -69,7 +70,7 @@ export function OrganizationProfileView({ kind, profile, className, embedded = f
   const since = longDate(profile.connected_since);
   const isFund = kind === "fund";
   const Icon = isFund ? Landmark : Building2;
-  const model = profile.business_model ? profile.business_model.replace(/_/g, " ") : null;
+  const model = businessModelLabel(profile.business_model);
   const target = typeof profile.target_raise_usd === "number" ? `USD ${profile.target_raise_usd.toLocaleString("es-AR")}` : null;
 
   const rows: { label: string; value: React.ReactNode }[] = [];
@@ -77,7 +78,7 @@ export function OrganizationProfileView({ kind, profile, className, embedded = f
   if (!isFund) {
     if (profile.industry) rows.push({ label: "Industria", value: profile.industry });
     if (profile.stage) rows.push({ label: "Etapa", value: <StageBadge stage={profile.stage} /> });
-    if (model) rows.push({ label: "Modelo de negocio", value: <span className="capitalize">{model}</span> });
+    if (model) rows.push({ label: "Modelo de negocio", value: model });
     if (target) rows.push({ label: "Objetivo de ronda", value: target });
   }
   if (site) rows.push({ label: "Sitio", value: <SafeLink href={site} label={site.replace(/^https?:\/\//i, "").replace(/\/$/, "")} /> });
