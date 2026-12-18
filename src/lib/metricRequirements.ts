@@ -69,7 +69,7 @@ export type MetricRequirement = {
   name: string;
   description: string | null;
   why_it_matters: string | null;
-  unit: string;
+  unit: string | null;
   value_type: MetricValueType;
   periodicity: MetricPeriodicity;
   mandatory: boolean;
@@ -94,12 +94,12 @@ export type UpsertMetricRequirementRequest = {
   name: string;
   description?: string;
   why_it_matters?: string;
-  unit: string;
+  unit?: string | null; // INV-40: Texto no lleva unidad (null); Porcentaje guarda "%"
   value_type: MetricValueType;
   periodicity: MetricPeriodicity;
   metric_class?: MetricClass; // default "custom"
   standard_key?: string; // requerido si metric_class="standard", se descarta si no
-  target_value?: number;
+  target_value?: number | null; // null explícito: Texto no lleva meta
   target_operator?: TargetOperator;
 };
 
@@ -191,7 +191,7 @@ export type FundRequiredMetricRow = {
   name: string;
   description: string | null;
   why_it_matters: string | null;
-  unit: string;
+  unit: string | null;
   value_type: MetricValueType;
   periodicity: MetricPeriodicity;
 };
@@ -222,9 +222,36 @@ export const PERIODICITY_LABELS: Record<MetricPeriodicity, string> = {
   annual: "Anual",
 };
 
-// INV-59: un requisito sin unidad no puede empezar con " · Mensual". Solo presentación: no se escribe ningún dato.
-export function requirementUnitLabel(unit: string | null | undefined): string {
-  return unit?.trim() || "Cantidad";
+// INV-40: la unidad que se muestra depende del tipo de valor. Texto no lleva ninguna; Porcentaje es "%"; Dinero muestra la moneda
+// (o "Dinero" si no la hay) y Cantidad la unidad (o "Cantidad"). Devuelve "" cuando no hay nada que mostrar: quien arma la línea
+// descarta las partes vacías (ver joinRequirementParts). Solo presentación: no se escribe ningún dato.
+export function requirementUnitLabel(unit: string | null | undefined, valueType: MetricValueType): string {
+  const u = unit?.trim() ?? "";
+  if (valueType === "text") return "";
+  if (valueType === "percentage") return "%";
+  if (valueType === "money") return u || "Dinero";
+  return u || "Cantidad";
+}
+
+// Une las partes de una línea de detalle con " · " y descarta las vacías.
+export function joinRequirementParts(parts: (string | null | undefined | false)[]): string {
+  return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" · ");
+}
+
+// INV-40: la moneda es un código de 3 letras. Se valida contra la librería del navegador (Intl.supportedValuesOf), no contra una
+// lista a mano; si el entorno no la trae, alcanza con 3 letras A-Z.
+export function normalizeCurrencyCode(raw: string): string {
+  return raw.trim().toUpperCase();
+}
+export function isValidCurrencyCode(code: string): boolean {
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+  if (typeof intl.supportedValuesOf !== "function") return true;
+  try {
+    return intl.supportedValuesOf("currency").includes(code);
+  } catch {
+    return true;
+  }
 }
 
 // INV-32: "5/6 al día" con 7 startups no cierra. El denominador (target_count) cuenta solo las startups a las que
@@ -246,10 +273,27 @@ export function formatRequirementValue(
   requirement: Pick<MetricRequirement, "value_type" | "unit">
 ): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "Sin dato";
-  if (requirement.value_type === "money") return `$${value.toLocaleString()}`;
+  if (requirement.value_type === "money") {
+    const currency = normalizeCurrencyCode(requirement.unit ?? "");
+    return isValidCurrencyCode(currency) ? `${value.toLocaleString()} ${currency}` : `$${value.toLocaleString()}`;
+  }
   if (requirement.value_type === "percentage") return `${value.toFixed(1)}%`;
   if (requirement.value_type === "count") return value.toLocaleString();
   return requirement.unit ? `${value} ${requirement.unit}` : String(value);
+}
+
+// Valor de la meta de un requisito para la línea de la fila: sin unidad cruda ("pct") y con separador de miles ("1.000").
+export function formatRequirementTarget(
+  value: number,
+  requirement: Pick<MetricRequirement, "value_type" | "unit">
+): string {
+  const n = value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+  if (requirement.value_type === "percentage") return `${n}%`;
+  const unit = requirementUnitLabel(requirement.unit, requirement.value_type);
+  if (requirement.value_type === "text") return n;
+  // Sin unidad cargada, "Cantidad" o "Dinero" no son una unidad: solo el número.
+  const hasUnit = !!requirement.unit?.trim();
+  return hasUnit ? `${n} ${unit}` : n;
 }
 
 // Rótulo del estado sin vincular según quién lo mira. Para el fondo no es una acción suya, por eso dice de quién es el turno.

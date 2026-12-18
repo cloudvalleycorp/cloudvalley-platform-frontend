@@ -360,11 +360,21 @@ export default function Connections() {
     })();
   }, [browseOpen]);
 
+  // INV-14: la búsqueda no distingue tildes ni mayúsculas ("agil" encuentra "Ágil" y al revés).
+  const foldSearch = (v: string) => v.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  // Orden de la lista: disponibles, Pendiente y Conectado (estable: dentro de cada grupo queda el orden del servidor).
   const filteredTargets = useMemo(() => {
-    const q = orgSearch.trim().toLowerCase();
-    if (!q) return targets;
-    return targets.filter((t) => t.name.toLowerCase().includes(q));
-  }, [targets, orgSearch]);
+    const q = foldSearch(orgSearch.trim());
+    const rank = (id: string) => {
+      const st = relatedStatus.get(id);
+      return st === "connected" ? 2 : st === "pending" ? 1 : 0;
+    };
+    const matching = q ? targets.filter((t) => foldSearch(t.name).includes(q)) : targets;
+    return matching
+      .map((t, i) => ({ t, i }))
+      .sort((a, b) => rank(a.t.id) - rank(b.t.id) || a.i - b.i)
+      .map(({ t }) => t);
+  }, [targets, orgSearch, relatedStatus]);
 
   const submitRequest = async () => {
     if (!applyingTo) return;
@@ -848,7 +858,7 @@ export default function Connections() {
           setBrowseOpen(o);
           if (!o) setOrgSearch("");
         }}
-        title={`Buscar ${counterpartWords.a} ${counterpartWords.noun}`}
+        title={isFundSide ? "Buscar en CloudValley" : "Solicitar conexión"}
         footer={
           <Button onClick={() => setBrowseOpen(false)}>
             Cerrar
@@ -857,6 +867,11 @@ export default function Connections() {
       >
         {/* El margen interno evita que el anillo de foco se recorte en el cuerpo con scroll del diálogo. */}
         <div className="space-y-3 p-1">
+        {isFundSide && noSlotsCause && (
+          <p id="browse-no-slots-cause" role="status" className={NOTICE}>
+            {withContactLink(fundCauseNotice(noSlotsCause, { isOwner: !!is_owner, hasConnections: activeAll.length > 0, until: gate.until }))}
+          </p>
+        )}
         <SearchField label={`Buscar ${counterpartWords.noun}`} value={orgSearch} onChange={(e) => setOrgSearch(e.target.value)} />
         <div className="divide-y divide-border border border-border rounded-btn">
           {loadingTargets ? (
@@ -873,9 +888,40 @@ export default function Connections() {
             </div>
           ) : filteredTargets.length === 0 ? (
             <div className="p-4 text-base text-text-secondary text-center">
-              {orgSearch.trim()
-                ? `Sin resultados para "${orgSearch.trim()}". Prueba con otro nombre.`
-                : `Todavía no hay ${counterpartWords.noun}s disponibles para solicitar conexión.`}
+              {orgSearch.trim() ? (
+                isFundSide ? (
+                  <div className="space-y-3">
+                    <p>
+                      No encontramos «{orgSearch.trim()}» en CloudValley. Si la startup ya usa CloudValley, búscala por otro nombre.{" "}
+                      {is_owner
+                        ? canInvite
+                          ? "Si todavía no está, invítala por correo."
+                          : "Si todavía no está, no puedes invitarla por ahora."
+                        : "Si todavía no está, pídele a la persona dueña de tu fondo que la invite por correo."}
+                    </p>
+                    {is_owner && !canInvite && inviteGate.cause && <p>{withContactLink(FUND_INVITE_CAUSE_TEXT[inviteGate.cause])}</p>}
+                    {canInvite && (
+                      <Button
+                        variant="secondary"
+                        icon={<Mail aria-hidden="true" />}
+                        onClick={() => {
+                          setBrowseOpen(false);
+                          setOrgSearch("");
+                          openInvite();
+                        }}
+                      >
+                        Invitar startups
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  withContactLink(
+                    `No encontramos un fondo llamado «${orgSearch.trim()}». Prueba con otro nombre o pídele al fondo que te busque en CloudValley y te envíe la solicitud. Si el fondo todavía no está en CloudValley, escribe a team@cloudvalley.vc.`,
+                  )
+                )
+              ) : (
+                `Todavía no hay ${counterpartWords.noun}s disponibles para solicitar conexión.`
+              )}
             </div>
           ) : (
             filteredTargets.map((t) => {
@@ -892,6 +938,7 @@ export default function Connections() {
                       size="sm"
                       className="shrink-0"
                       disabled={!!noSlotsCause}
+                      aria-describedby={isFundSide && noSlotsCause ? "browse-no-slots-cause" : undefined}
                       onClick={() => {
                         setApplyingTo(t);
                         setMessage("");

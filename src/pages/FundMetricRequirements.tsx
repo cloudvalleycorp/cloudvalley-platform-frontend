@@ -1,6 +1,6 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -39,6 +39,10 @@ import {
   VALUE_TYPE_LABELS,
   PERIODICITY_LABELS,
   requirementUnitLabel,
+  formatRequirementTarget,
+  joinRequirementParts,
+  normalizeCurrencyCode,
+  isValidCurrencyCode,
   coverageSummary,
   STANDARD_KEY_LABELS,
   TARGET_OPERATOR_LABELS,
@@ -63,7 +67,9 @@ type Draft = {
   description: string;
   why_it_matters: string;
   unit: string;
-  value_type: MetricValueType;
+  value_type: MetricValueType | ""; // "" = sin elegir (INV-40: no hay tipo por defecto al crear)
+  // Lo guardado al abrir para editar: si el tipo no cambia, la unidad guardada se conserva.
+  original?: { unit: string | null; value_type: MetricValueType };
   periodicity: MetricPeriodicity;
   metric_class: MetricClass;
   standard_key: string;
@@ -76,7 +82,7 @@ function emptyDraft(): Draft {
     description: "",
     why_it_matters: "",
     unit: "",
-    value_type: "money",
+    value_type: "",
     periodicity: "monthly",
     metric_class: "custom",
     standard_key: "",
@@ -90,8 +96,9 @@ function draftFromRequirement(r: MetricRequirement): Draft {
     name: r.name,
     description: r.description ?? "",
     why_it_matters: r.why_it_matters ?? "",
-    unit: r.unit,
+    unit: r.unit ?? "",
     value_type: r.value_type,
+    original: { unit: r.unit, value_type: r.value_type },
     periodicity: r.periodicity,
     metric_class: r.metric_class ?? "custom",
     standard_key: r.standard_key ?? "",
@@ -198,25 +205,86 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
   const openCreate = () => setEditing(emptyDraft());
   const openEdit = (r: MetricRequirement) => setEditing(draftFromRequirement(r));
 
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ value_type?: string; unit?: string }>({});
+  // Un ref por campo que puede fallar al guardar: el foco va al primero con error.
+  const standardKeyRef = useRef<HTMLSelectElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const valueTypeRef = useRef<HTMLSelectElement>(null);
+  const unitRef = useRef<HTMLInputElement>(null);
+  const clearErrors = () => {
+    setFormError(null);
+    setFieldErrors({});
+  };
+  const changeDraft = (patch: Partial<Draft>) => {
+    setEditing((d) => (d ? { ...d, ...patch } : d));
+    clearErrors();
+  };
+  const closeEditing = () => {
+    setEditing(null);
+    clearErrors();
+  };
+
   const save = async () => {
     if (!editing) return;
-    if (!editing.name.trim() || !editing.unit.trim()) return;
-    if (editing.metric_class === "standard" && !editing.standard_key) return;
-    const target_value = editing.target_value.trim() ? Number(editing.target_value) : undefined;
+    clearErrors();
+    if (editing.metric_class === "standard" && !editing.standard_key) {
+      setFormError("Elige cuál métrica estándar es.");
+      standardKeyRef.current?.focus();
+      return;
+    }
+    if (!editing.name.trim()) {
+      setFormError("Escribe el nombre del requisito.");
+      nameRef.current?.focus();
+      return;
+    }
+    const valueType = editing.value_type;
+    if (!valueType) {
+      setFieldErrors({ value_type: "Elige el tipo de valor." });
+      setFormError("Elige el tipo de valor.");
+      valueTypeRef.current?.focus();
+      return;
+    }
+    // Unidad según el tipo. Editar sin cambiar el tipo conserva lo guardado salvo en los campos que el fondo puede tocar.
+    const typeChanged = !editing.original || editing.original.value_type !== valueType;
+    const typed = editing.unit.trim();
+    let unit: string | null;
+    if (valueType === "text") {
+      unit = typeChanged ? null : editing.original?.unit ?? null;
+    } else if (valueType === "percentage") {
+      unit = typeChanged ? "%" : editing.original?.unit ?? "%";
+    } else if (valueType === "money") {
+      const untouched = !typeChanged && typed === (editing.original?.unit ?? "").trim();
+      if (untouched) {
+        unit = editing.original?.unit ?? null;
+      } else {
+        const currency = normalizeCurrencyCode(typed);
+        if (currency && !isValidCurrencyCode(currency)) {
+          setFieldErrors({ unit: "Usa el código de 3 letras, como USD o EUR." });
+          setFormError("Usa el código de 3 letras, como USD o EUR.");
+          unitRef.current?.focus();
+          return;
+        }
+        unit = currency || null;
+      }
+    } else {
+      unit = typed || null;
+    }
+    const target_value = valueType === "text" ? null : editing.target_value.trim() ? Number(editing.target_value) : undefined;
     const id = await upsertRequirement({
       requirement_id: editing.requirement_id,
       name: editing.name.trim(),
       description: editing.description.trim() || undefined,
       why_it_matters: editing.why_it_matters.trim() || undefined,
-      unit: editing.unit.trim(),
-      value_type: editing.value_type,
+      unit,
+      value_type: valueType,
       periodicity: editing.periodicity,
       metric_class: editing.metric_class,
       standard_key: editing.metric_class === "standard" ? editing.standard_key : undefined,
       target_value,
-      target_operator: target_value !== undefined ? editing.target_operator : undefined,
+      target_operator: typeof target_value === "number" ? editing.target_operator : undefined,
     });
-    if (id) setEditing(null);
+    if (id) closeEditing();
   };
 
   const openMandatoryDialog = (r: MetricRequirement) => {
@@ -307,11 +375,14 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                         )}
                       </div>
                       <p className="text-xs text-text-secondary mt-1">
-                        {requirementUnitLabel(r.unit)} · {PERIODICITY_LABELS[r.periodicity]}
-                        {r.mandatory && ` · ${coverageSummary(cov?.ok_count ?? 0, target, companies.length)}`}
-                        {r.target_value !== null && r.target_value !== undefined && r.target_operator &&
-                          ` · Meta: ${TARGET_OPERATOR_LABELS[r.target_operator]} ${r.target_value}${r.unit ? ` ${r.unit}` : ""}`}
-                        {r.description ? ` · ${r.description}` : ""}
+                        {joinRequirementParts([
+                          requirementUnitLabel(r.unit, r.value_type),
+                          PERIODICITY_LABELS[r.periodicity],
+                          r.mandatory && coverageSummary(cov?.ok_count ?? 0, target, companies.length),
+                          r.target_value !== null && r.target_value !== undefined && r.target_operator &&
+                            `Meta: ${TARGET_OPERATOR_LABELS[r.target_operator]} ${formatRequirementTarget(r.target_value, r)}`,
+                          r.description,
+                        ])}
                       </p>
                     </div>
                   </div>
@@ -476,21 +547,49 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
       {/* Crear / editar definición — nunca pide fórmula, el fondo no calcula */}
       <FormDialog
         open={!!editing}
-        onOpenChange={(o) => !o && setEditing(null)}
+        onOpenChange={(o) => !o && closeEditing()}
         title={editing?.requirement_id ? "Editar requisito" : "Nuevo requisito"}
         description="Define qué necesitas medir. Cada startup decide cómo lo calcula con sus propios datos. Tú solo vas a ver el valor final."
         onSubmit={save}
         submitLabel={editing?.requirement_id ? "Guardar requisito" : "Crear requisito"}
         busy={saving}
         size="xwide"
+        error={formError}
       >
         {editing && (
           <>
+            <SelectField
+              label="Tipo de métrica"
+              hint={
+                editing.metric_class === "standard"
+                  ? "Comparable entre todas tus startups, como ARR o Burn."
+                  : "Un KPI que define cada startup, sin comparar entre ellas."
+              }
+              value={editing.metric_class}
+              onChange={(e) => changeDraft({ metric_class: e.target.value as MetricClass })}
+            >
+              <option value="custom">Propia de cada startup</option>
+              <option value="standard">Comparable entre startups</option>
+            </SelectField>
+            {editing.metric_class === "standard" && (
+              <SelectField
+                label="Cuál métrica estándar es"
+                ref={standardKeyRef}
+                value={editing.standard_key}
+                onChange={(e) => changeDraft({ standard_key: e.target.value })}
+              >
+                <option value="" disabled>Elige una</option>
+                {Object.entries(STANDARD_KEY_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </SelectField>
+            )}
             <TextField
               autoFocus
+              ref={nameRef}
               label="Nombre"
               value={editing.name}
-              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+              onChange={(e) => changeDraft({ name: e.target.value })}
               placeholder="Ej: Net Revenue Retention"
             />
             <TextAreaField
@@ -508,53 +607,50 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               onChange={(e) => setEditing({ ...editing, why_it_matters: e.target.value })}
               rows={2}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <TextField
-                label="Unidad"
-                value={editing.unit}
-                onChange={(e) => setEditing({ ...editing, unit: e.target.value })}
-                placeholder="%, USD..."
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <SelectField
                 label="Tipo de valor"
+                ref={valueTypeRef}
                 value={editing.value_type}
-                onChange={(e) => setEditing({ ...editing, value_type: e.target.value as MetricValueType })}
+                error={fieldErrors.value_type}
+                onChange={(e) => changeDraft({ value_type: e.target.value as MetricValueType, unit: "" })}
               >
+                <option value="" disabled>Elige un tipo</option>
                 {(Object.keys(VALUE_TYPE_LABELS) as MetricValueType[]).map((v) => (
                   <option key={v} value={v}>{VALUE_TYPE_LABELS[v]}</option>
                 ))}
               </SelectField>
+              {editing.value_type === "money" && (
+                <TextField
+                  label="Moneda"
+                  ref={unitRef}
+                  hint="Opcional"
+                  value={editing.unit}
+                  error={fieldErrors.unit}
+                  onChange={(e) => changeDraft({ unit: e.target.value })}
+                  placeholder="USD"
+                />
+              )}
+              {editing.value_type === "count" && (
+                <TextField
+                  label="Unidad"
+                  hint="Opcional"
+                  value={editing.unit}
+                  onChange={(e) => changeDraft({ unit: e.target.value })}
+                  placeholder="clientes"
+                />
+              )}
               <SelectField
                 label="Periodicidad"
                 value={editing.periodicity}
-                onChange={(e) => setEditing({ ...editing, periodicity: e.target.value as MetricPeriodicity })}
+                onChange={(e) => changeDraft({ periodicity: e.target.value as MetricPeriodicity })}
               >
                 {(Object.keys(PERIODICITY_LABELS) as MetricPeriodicity[]).map((p) => (
                   <option key={p} value={p}>{PERIODICITY_LABELS[p]}</option>
                 ))}
               </SelectField>
             </div>
-            <SelectField
-              label="Tipo de métrica"
-              hint="Estándar es comparable entre todas tus startups (ARR, Burn, Runway...). Propia es un KPI específico de esa startup."
-              value={editing.metric_class}
-              onChange={(e) => setEditing({ ...editing, metric_class: e.target.value as MetricClass })}
-            >
-              <option value="custom">Propia de cada startup</option>
-              <option value="standard">Estándar (comparable entre startups)</option>
-            </SelectField>
-            {editing.metric_class === "standard" && (
-              <SelectField
-                label="Cuál métrica estándar es"
-                value={editing.standard_key}
-                onChange={(e) => setEditing({ ...editing, standard_key: e.target.value })}
-              >
-                <option value="" disabled>Elige una</option>
-                {Object.entries(STANDARD_KEY_LABELS).map(([key, label]) => (
-                  <option key={key} value={key}>{label}</option>
-                ))}
-              </SelectField>
-            )}
+            {editing.value_type !== "text" && (
             <fieldset className="space-y-2">
               <legend className="text-base font-medium text-text mb-2">Meta</legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -577,6 +673,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               </div>
               <p className="text-xs text-text-secondary">Opcional: permite comparar cada startup contra tu objetivo, no solo contra el promedio del portfolio.</p>
             </fieldset>
+            )}
           </>
         )}
       </FormDialog>
