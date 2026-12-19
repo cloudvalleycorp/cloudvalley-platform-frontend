@@ -17,6 +17,7 @@ import {
   InteractiveCard,
   NavItem,
   NavList,
+  Pagination,
   ProgressBar,
   ProgressGroup,
   SearchField,
@@ -511,6 +512,13 @@ export default function DesignSystem() {
         </div>
       </Section>
 
+      <Section
+        title="Pagination"
+        note="Controlada (page, pageSize, total, onPageChange). Botones secondary sm, nunca primary. Con total 0 no se muestra; con una sola página, solo el resumen. Bajo 640 px el rango va en su línea. Los límites y la carga usan aria-disabled para no perder el foco."
+      >
+        <PaginationSamples />
+      </Section>
+
       <Section title="Input" note="Label siempre visible. 36 px de alto en escritorio y 44 px con puntero grueso.">
         <div className={styles.grid}>
           <TextField label="Nombre de la startup" placeholder="Por ejemplo, Nubo" hint="Se muestra a tu fondo." />
@@ -633,6 +641,58 @@ const DIALOG_SAMPLES: { size: FormDialogSize; label: string; title: string; desc
   { size: "regular", label: "Regular 576", title: "Nuevo usuario", description: "Formulario de cuatro a siete campos, con un error al pie.", fields: 4, withError: true },
   { size: "xwide", label: "Extra ancho 1120", title: "Nuevo requisito", description: "Formulario largo: campos cortos en fila y el cuerpo con su propio scroll.", fields: 10 },
 ];
+
+// Pagination (components.md). La primera es interactiva; las demás fijan un estado. Datos de ejemplo.
+function PaginationSamples() {
+  const [page, setPage] = useState(2);
+  const [manyPage, setManyPage] = useState(9);
+  const [filtered, setFiltered] = useState(false);
+  const noop = () => undefined;
+  return (
+    <Card>
+      <Labeled caption="Interactiva (340 documentos, 50 por página)">
+        <Pagination page={page} pageSize={50} total={340} onPageChange={setPage} label="Paginación de ejemplo" />
+      </Labeled>
+      <Labeled caption="Primera página (Anterior sin acción)">
+        <Pagination page={1} pageSize={50} total={340} onPageChange={noop} label="Paginación en la primera página" />
+      </Labeled>
+      <Labeled caption="Última página (Siguiente sin acción)">
+        <Pagination page={7} pageSize={50} total={340} onPageChange={noop} label="Paginación en la última página" />
+      </Labeled>
+      <Labeled caption="Cargando la página pedida">
+        <Pagination page={3} pageSize={50} total={340} onPageChange={noop} loading label="Paginación cargando" />
+      </Labeled>
+      <Labeled caption="Error al cargar la página">
+        <Pagination
+          page={3}
+          pageSize={50}
+          total={340}
+          onPageChange={noop}
+          error="No pudimos cargar esta página. Prueba de nuevo."
+          label="Paginación con error"
+        />
+      </Labeled>
+      <Labeled caption="Una sola página (solo el resumen)">
+        <Pagination page={1} pageSize={50} total={12} onPageChange={noop} />
+      </Labeled>
+      <Labeled caption="Miles (separador de miles y números tabulares)">
+        <Pagination page={120} pageSize={50} total={12345} onPageChange={noop} label="Paginación con miles" />
+      </Labeled>
+      <Labeled caption="Decenas de miles (cuatro cifras de página)">
+        <Pagination page={1200} pageSize={50} total={123480} onPageChange={noop} label="Paginación con decenas de miles" />
+      </Labeled>
+      <Labeled caption="Interactiva con muchas páginas (Anterior no se mueve al cambiar la cantidad de cifras)">
+        <Pagination page={manyPage} pageSize={50} total={12345} onPageChange={setManyPage} label="Paginación con muchas páginas" />
+      </Labeled>
+      <Labeled caption="Interactiva: de varias páginas a una sola (como al buscar)">
+        <Button variant="secondary" size="sm" onClick={() => setFiltered((f) => !f)}>
+          {filtered ? "Quitar el filtro" : "Filtrar"}
+        </Button>
+        <Pagination page={filtered ? 1 : 2} pageSize={50} total={filtered ? 12 : 340} onPageChange={noop} label="Paginación al filtrar" />
+      </Labeled>
+    </Card>
+  );
+}
 
 function DialogSamples() {
   const [open, setOpen] = useState<FormDialogSize | null>(null);

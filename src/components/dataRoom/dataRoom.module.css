@@ -194,6 +194,13 @@
   max-width: calc(var(--space-12) * 6);
 }
 
+/* En móvil los filtros apilados ocupan todo el ancho, igual que la paginación (mismo corte). */
+@media not all and (min-width: 640px) {
+  .filterField {
+    max-width: none;
+  }
+}
+
 .crumbs {
   display: flex;
   flex-wrap: wrap;

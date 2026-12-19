@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { openExternalUrl } from "@/lib/safeUrl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -11,7 +12,7 @@ import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { Button, Card, CardMessage, SearchField, SelectField } from "@/components/ds";
+import { Button, Card, CardMessage, Pagination, SearchField, SelectField } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { AddRoadmapTaskDialog } from "@/components/roadmap/AddRoadmapTaskDialog";
@@ -25,9 +26,10 @@ import {
   SHARED_DOCUMENT_SEARCH_MAX,
   type SharedDocumentSort,
 } from "@/hooks/useSharedDocuments";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUrlPatch } from "@/hooks/useUrlState";
 import { useDocumentViewTracking } from "@/hooks/useDocumentViewTracking";
 import { useSegmentFilter } from "@/hooks/useSegmentFilter";
+import { clampPage, pageCount } from "@/lib/pagination";
 import { groupSharedDocuments, type DataRoomDocument, type DataRoomFolder } from "@/lib/dataRoom";
 import { buildDataRoomTree, pathTo, findNode, ROOT_LEGACY_ID, type DataRoomTreeNode } from "@/lib/dataRoomTree";
 import { FolderOpen, Folder, ChevronDown, ChevronRight, Plus } from "lucide-react";
@@ -70,8 +72,31 @@ export default function InvestorDataRoom() {
   return <InvestorDataRoomContent companies={companies} />;
 }
 
+// Documentos por página del Data Room global: el mismo page_size que el servidor usa por defecto.
+const PAGE_SIZE = 50;
+const PAGE_ERROR = "No pudimos cargar esta página. Prueba de nuevo.";
+
 function InvestorDataRoomContent({ companies }: { companies: { id: string; name: string }[] }) {
   const [companyFilter, setCompanyFilter] = useState<string>("all");
+  // La página vive en la URL (?page=, estado de vista con valor). Cambiar de página hace push (Atrás vuelve a la anterior);
+  // cambiar cualquier filtro la borra en el mismo cambio (replace), así no se pide una página vieja con el filtro nuevo.
+  const [urlParams] = useSearchParams();
+  const patchUrl = useUrlPatch();
+  const patchUrlRef = useRef(patchUrl);
+  patchUrlRef.current = patchUrl;
+  const rawPage = urlParams.get("page");
+  const rawPageRef = useRef(rawPage);
+  rawPageRef.current = rawPage;
+  // La URL se actualiza en una transición del router y el filtro nuevo es un estado local inmediato: sin esta marca habría
+  // un render con el filtro nuevo y la página vieja, y con él un pedido de más. Vale hasta que ?page= desaparece de la URL.
+  const [urlPageStale, setUrlPageStale] = useState(false);
+  useEffect(() => {
+    if (rawPage === null) setUrlPageStale(false);
+  }, [rawPage]);
+  const resetPage = () => {
+    if (rawPageRef.current !== null) setUrlPageStale(true);
+    patchUrlRef.current({ page: null }, { replace: true });
+  };
   const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
   const [requestingFor, setRequestingFor] = useState<{ id: string; name: string } | null>(null);
   const { trackOpen } = useDocumentViewTracking();
@@ -84,7 +109,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
     trackOpen(doc.id);
   };
 
-  const { segments, selectedSegmentId, setSelectedSegmentId } = useSegmentFilter(companies);
+  const { segments, selectedSegmentId } = useSegmentFilter(companies);
   // Regla de UX confirmada en el mockup: angostar a una empresa puntual ya
   // determina el conjunto de documentos — combinarlo con un segmento no
   // hace nada o da cero resultados en silencio si esa empresa no está en
@@ -94,23 +119,130 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
   // Búsqueda y orden los resuelve el servidor (D179): el cliente ya no filtra sobre lo cargado. Solo en la vista de todas las
   // startups (la de una startup navega por carpetas). La búsqueda se envía tras una pausa al escribir.
   const [query, setQuery] = useState("");
+  // Texto que ya se envía al servidor: se confirma 300 ms después de la última tecla y, en ese mismo manejador, se borra ?page=.
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const appliedQueryRef = useRef("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const applyQuery = (value: string) => {
+    if (value === appliedQueryRef.current) return;
+    appliedQueryRef.current = value;
+    setAppliedQuery(value);
+    resetPage();
+  };
+  const onSearchChange = (value: string) => {
+    setQuery(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => applyQuery(value.trim()), 300);
+  };
+  const clearSearch = () => {
+    clearTimeout(searchTimer.current);
+    setQuery("");
+    applyQuery("");
+    searchRef.current?.focus();
+  };
   const [sort, setSort] = useState<SharedDocumentSort>(DEFAULT_SHARED_DOCUMENT_SORT);
   const searchRef = useRef<HTMLInputElement>(null);
-  const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const allStartups = companyFilter === "all";
-  const searching = allStartups && debouncedQuery !== "";
+  const searching = allStartups && appliedQuery !== "";
   const sortChanged = allStartups && sort !== DEFAULT_SHARED_DOCUMENT_SORT;
+  // Sin un valor numérico válido (o sin ?page=) es la página 1. El tope superior llega con el total del servidor (más abajo).
+  const requestedPage = allStartups && !urlPageStale ? clampPage(Number(rawPage), Number.MAX_SAFE_INTEGER) : 1;
 
-  const { documents, total, loading, isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = usePortfolioDocuments({
+  const {
+    documents,
+    total,
+    page: loadedPage,
+    loading,
+    isFetching,
+    isPlaceholderData,
+    isError: docsFailed,
+    errorStatus: docsStatus,
+    retry: retryDocs,
+  } = usePortfolioDocuments({
     companyIds: allStartups ? undefined : [companyFilter],
     segmentId: segmentDisabled ? undefined : selectedSegmentId,
-    q: allStartups ? debouncedQuery : undefined,
+    q: allStartups ? appliedQuery : undefined,
     sort: allStartups ? sort : undefined,
+    // Con una startup elegida se conserva la vista de carpetas de siempre, sin paginar.
+    page: requestedPage,
+    pageSize: PAGE_SIZE,
   });
   useUnauthorizedRedirect(docsStatus);
 
-  // "Subidos recientemente": los 5 últimos según el servidor (no los últimos de la página cargada). Solo sin búsqueda ni orden elegido.
-  const showRecent = allStartups && !searching && !sortChanged;
+  // Última página cargada bien y el filtro con el que se pidió: si falla otra página del mismo filtro se conserva el total
+  // para seguir mostrando la paginación con el error; si falla con otro filtro no se muestra una lista que no le corresponde.
+  const filterSig = JSON.stringify([companyFilter, segmentDisabled ? null : selectedSegmentId ?? null, appliedQuery, sort]);
+  const lastGood = useRef<{ sig: string; total: number } | null>(null);
+  useEffect(() => {
+    if (!loading && !docsFailed && !isPlaceholderData) lastGood.current = { sig: filterSig, total };
+  }, [loading, docsFailed, isPlaceholderData, filterSig, total]);
+  const pageFailed =
+    allStartups && docsFailed && docsStatus !== 401 && lastGood.current?.sig === filterSig && pageCount(lastGood.current.total, PAGE_SIZE) > 1;
+  // Página que falló (con su filtro). Al reintentar, TanStack Query vuelve a poner la consulta en "pending" y el error desaparece
+  // por un momento: sin esta marca el botón Reintentar se desmontaba y se veía otra página. Se borra al cambiar de página o de
+  // filtro y cuando la página pedida llega bien.
+  const [failed, setFailed] = useState<{ page: number; sig: string } | null>(null);
+  const failedHere = failed !== null && failed.page === requestedPage && failed.sig === filterSig;
+  const retrying = failedHere && isFetching;
+  // Se sigue mostrando el error de la página (sin lista de reemplazo) mientras falla o mientras se reintenta.
+  const showFail = pageFailed || retrying;
+  const shownTotal = showFail && lastGood.current ? lastGood.current.total : total;
+  const pages = pageCount(shownTotal, PAGE_SIZE);
+  const loaded = !loading && !docsFailed && !isPlaceholderData;
+  const listTopRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pageFailed) setFailed({ page: requestedPage, sig: filterSig });
+    else if (failed && !failedHere) setFailed(null);
+    else if (failed && loaded && !isFetching) {
+      // Reintento con éxito: el botón Reintentar ya no existe, así que el foco va al inicio de la lista (nunca a body).
+      setFailed(null);
+      listTopRef.current?.focus({ preventScroll: true });
+    }
+  }, [pageFailed, failed, failedHere, loaded, isFetching, requestedPage, filterSig]);
+  // Una página de la URL más allá de la última: se acota y se reemplaza la URL cuando llega el total (sin entrada nueva en el historial).
+  const outOfRange = allStartups && loaded && pages > 0 && requestedPage > pages;
+  useEffect(() => {
+    if (!allStartups || rawPage === null || !loaded) return;
+    const target = clampPage(requestedPage, pages);
+    if (String(target) !== rawPage) patchUrlRef.current({ page: target === 1 ? null : String(target) }, { replace: true });
+  }, [allStartups, rawPage, loaded, requestedPage, pages]);
+
+  const goToPage = (target: number) => {
+    setUrlPageStale(false);
+    patchUrl({ page: target <= 1 ? null : String(target) });
+    // Solo desplaza: no mueve el foco, que se queda en Anterior o Siguiente.
+    listTopRef.current?.scrollIntoView?.({ block: "start" });
+  };
+  const showPagination = allStartups && (showFail || (loaded && !outOfRange && documents.length > 0) || (!loading && !docsFailed && isPlaceholderData && documents.length > 0));
+  const paginationBlock = allStartups ? (
+    <div className="space-y-2">
+      <Pagination
+        page={showFail || !isPlaceholderData ? requestedPage : loadedPage}
+        pageSize={PAGE_SIZE}
+        total={shownTotal}
+        onPageChange={goToPage}
+        loading={retrying || (isFetching && isPlaceholderData)}
+        error={showFail ? PAGE_ERROR : undefined}
+        label="Paginación de documentos"
+      />
+      {showFail && (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-disabled={retrying || undefined}
+          aria-busy={retrying || undefined}
+          onClick={() => { if (!retrying) retryDocs(); }}
+        >
+          Reintentar
+        </Button>
+      )}
+    </div>
+  ) : null;
+
+  // "Subidos recientemente": los 5 últimos según el servidor (no los últimos de la página cargada). Solo sin búsqueda ni orden elegido
+  // y en la primera página: sobre la página 2 o más no tiene sentido (la lista de abajo ya no empieza por lo más nuevo ni por el principio).
+  const showRecent = allStartups && !searching && !sortChanged && requestedPage === 1;
   const { documents: recent } = usePortfolioDocuments({
     segmentId: selectedSegmentId,
     sort: "created_at_desc",
@@ -152,7 +284,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
         ) : (
           <>
             <div className={cn(styles.toolbar, styles.filters)}>
-              <SelectField label="Startup" className={styles.filterField} value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)}>
+              <SelectField label="Startup" className={styles.filterField} value={companyFilter} onChange={(e) => { setCompanyFilter(e.target.value); resetPage(); }}>
                 <option value="all">Todas las startups</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -161,7 +293,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               <SegmentFilterSelect
                 segments={segments}
                 value={segmentDisabled ? undefined : selectedSegmentId}
-                onChange={setSelectedSegmentId}
+                onChange={(id) => patchUrl({ segmento: id ?? null, page: null }, { replace: true })}
               />
               {companyFilter === "all" && (
                 <SearchField
@@ -171,11 +303,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   placeholder="Documento o startup"
                   value={query}
                   maxLength={SHARED_DOCUMENT_SEARCH_MAX}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => onSearchChange(e.target.value)}
                 />
               )}
               {companyFilter === "all" && (
-                <SelectField label="Ordenar por" className={styles.filterField} value={sort} onChange={(e) => setSort(e.target.value as SharedDocumentSort)}>
+                <SelectField label="Ordenar por" className={styles.filterField} value={sort} onChange={(e) => { setSort(e.target.value as SharedDocumentSort); resetPage(); }}>
                   <option value="created_at_asc">Más antiguos primero</option>
                   <option value="created_at_desc">Más recientes primero</option>
                   <option value="name_asc">Nombre A a Z</option>
@@ -194,16 +326,15 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               </p>
             )}
 
-            {allStartups && !loading && !docsFailed && total > 0 && (
+            {allStartups && !loading && !docsFailed && !outOfRange && total > 0 && (
               <p className={styles.help} role="status">
                 {searching
-                  ? `${total} ${total === 1 ? "resultado" : "resultados"}`
-                  : `${total} ${total === 1 ? "documento" : "documentos"}`}
-                {total > documents.length && `. Se muestran los primeros ${documents.length}${searching ? "; afina la búsqueda para ver el resto" : ""}.`}
+                  ? `${total.toLocaleString("es-AR")} ${total === 1 ? "resultado" : "resultados"}`
+                  : `${total.toLocaleString("es-AR")} ${total === 1 ? "documento" : "documentos"}`}
               </p>
             )}
 
-            {loading ? (
+            {showFail ? null : loading ? (
               <LoadingState variant="centered" className="py-12" />
             ) : docsFailed ? (
               docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pídele acceso a la startup." />
@@ -221,6 +352,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                     path={dataRoomBreadcrumbPath}
                     onNavigate={setCurrentFolderId}
                   />
+                  {!loading && !docsFailed && total > documents.length && (
+                    <p className={styles.help} role="status">
+                      {`Se muestran ${documents.length} de ${total.toLocaleString("es-AR")} documentos. Para ver el resto, elige Todas las startups y busca ${selectedCompany?.name ?? "la startup"}.`}
+                    </p>
+                  )}
                   {dataRoomChildFolders.length === 0 && dataRoomDocs.length === 0 ? (
                     <Card>
                       <CardMessage tone="empty">Esta carpeta está vacía. La startup todavía no ha compartido documentos aquí.</CardMessage>
@@ -288,12 +424,14 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   )}
                 </>
               )
+            ) : outOfRange ? (
+              <LoadingState variant="centered" className="py-12" />
             ) : documents.length === 0 && searching ? (
               <EmptyState
                 icon={FolderOpen}
                 title="Ningún documento coincide con tu búsqueda."
                 description="Revisa el nombre del documento, de la startup o de la carpeta, o prueba con otra palabra."
-                action={{ label: "Quitar búsqueda", onClick: () => { setQuery(""); searchRef.current?.focus(); } }}
+                action={{ label: "Quitar búsqueda", onClick: clearSearch }}
               />
             ) : documents.length === 0 ? (
               <EmptyState
@@ -330,6 +468,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   </Card>
                 </section>
               )}
+              <div
+                ref={listTopRef}
+                role="group"
+                tabIndex={-1}
+                aria-label={`Documentos, página ${requestedPage} de ${pages}`}
+                className="scroll-mt-6 rounded-btn outline-none focus-visible:shadow-focus"
+              >
               <Card className={styles.listCard}>
                 {groups.map((group) => {
                   const isOpen = searching || openGroupKey === group.key;
@@ -387,8 +532,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                   );
                 })}
               </Card>
+              </div>
               </>
             )}
+            {/* Un solo lugar para la paginación en la lista y en el error de página: así no se desmonta y el foco se queda en el botón. */}
+            {showPagination && paginationBlock}
           </>
         )}
       </div>

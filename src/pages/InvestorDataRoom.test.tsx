@@ -109,10 +109,13 @@ describe("InvestorDataRoom: búsqueda y orden en el servidor (INV-35, INV-39)", 
     expect(screen.queryByText("Subidos recientemente")).not.toBeInTheDocument();
   });
 
-  it("el contador usa total del servidor, no lo cargado", () => {
+  it("el contador usa total del servidor, no lo cargado, y no menciona los primeros 50", () => {
     main = { documents: [DOC], total: 120 };
     renderPage();
-    expect(screen.getByRole("status")).toHaveTextContent("120 documentos. Se muestran los primeros 1.");
+    expect(screen.getByRole("status")).toHaveTextContent(/^120 documentos$/);
+    expect(document.body.textContent).not.toMatch(/primeros|afina la búsqueda/);
+    // Con 120 y páginas de 50 hay tres páginas: la paginación está bajo la lista.
+    expect(screen.getByRole("navigation", { name: "Paginación de documentos" })).toHaveTextContent("Página 1 de 3");
   });
 
   it("un error del servidor (400) se muestra con Reintentar y no como lista vacía", () => {
@@ -127,6 +130,7 @@ describe("InvestorDataRoom: búsqueda y orden en el servidor (INV-35, INV-39)", 
     renderPage();
     fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
     expect(last().companyIds).toEqual(["c1"]);
+    expect(last().page).toBe(1);
     expect(last().q).toBeUndefined();
     expect(last().sort).toBeUndefined();
     expect(screen.queryByLabelText("Ordenar por")).not.toBeInTheDocument();

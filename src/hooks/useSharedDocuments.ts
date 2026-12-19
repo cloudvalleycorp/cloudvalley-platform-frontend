@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_SHARED_DOCUMENTS_URL, SIGNED_URL_QUERY_OPTIONS, type DataRoomDocument } from "@/lib/dataRoom";
 
@@ -85,7 +85,11 @@ async function fetchPortfolioDocuments(
   };
 }
 
-/** Data Room portfolio-wide (nuevo, /data-room) — company_ids/segment_id u omitido = todas las conectadas. Modo distinto y paginado, no confundir con useSharedDocuments (una sola empresa, sin paginar). */
+/**
+ * Data Room portfolio-wide (nuevo, /data-room) — company_ids/segment_id u omitido = todas las conectadas. Modo distinto y paginado, no confundir con useSharedDocuments (una sola empresa, sin paginar).
+ * Al cambiar solo de página se conserva la lista anterior hasta que llega la nueva (isPlaceholderData); si cambia cualquier otro
+ * parámetro (startup, segmento, búsqueda, orden) no se conserva: sería la lista de otra consulta.
+ */
 export function usePortfolioDocuments(opts: {
   companyIds?: string[];
   segmentId?: string;
@@ -100,14 +104,25 @@ export function usePortfolioDocuments(opts: {
 }) {
   const q = (opts.q ?? "").trim();
   const sort = opts.sort ?? DEFAULT_SHARED_DOCUMENT_SORT;
-  const key = JSON.stringify({ companyIds: opts.companyIds, segmentId: opts.segmentId, category: opts.category, page: opts.page, pageSize: opts.pageSize, q, sort });
-  const { data = EMPTY_PORTFOLIO, isLoading: loading, error, refetch } = useQuery({
-    queryKey: ["portfolio-documents", key],
-    queryFn: () =>
-      fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, opts.page ?? 1, opts.pageSize ?? 50, q, sort),
+  const page = opts.page ?? 1;
+  const pageSize = opts.pageSize ?? 50;
+  // La clave separa el filtro (todo menos la página) de la página: así se sabe si la consulta anterior es "la misma, otra página".
+  const filterKey = JSON.stringify({ companyIds: opts.companyIds, segmentId: opts.segmentId, category: opts.category, pageSize, q, sort });
+  const client = useQueryClient();
+  const queryKey = ["portfolio-documents", filterKey, page];
+  const { data = EMPTY_PORTFOLIO, isLoading: loading, isFetching, isPlaceholderData, error, refetch } = useQuery({
+    queryKey,
+    queryFn: () => fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, page, pageSize, q, sort),
+    // Si ESTA página ya falló y se vuelve a pedir, la consulta pasa a "pending": sin esta guarda se mostraría la lista de otra página
+    // (la anterior, mismo filtro) como si fuera la pedida mientras dura el reintento.
+    placeholderData: (previous, previousQuery) => {
+      const own = client.getQueryState(queryKey);
+      if (own && own.errorUpdatedAt > 0 && own.dataUpdatedAt === 0) return undefined;
+      return previousQuery?.queryKey[1] === filterKey ? previous : undefined;
+    },
     enabled: opts.enabled ?? true,
     retry: retryUnlessClientError,
     ...SIGNED_URL_QUERY_OPTIONS,
   });
-  return { ...data, loading, isError: !!error, errorStatus: errorStatus(error), retry: () => refetch() };
+  return { ...data, loading, isFetching, isPlaceholderData, isError: !!error, errorStatus: errorStatus(error), retry: () => refetch() };
 }

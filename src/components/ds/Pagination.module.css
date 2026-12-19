@@ -1,0 +1,90 @@
+/* Pagination (components.md). Solo tokens. Los botones son Button secondary sm: su alto, foco, hover y disabled salen de Button.module.css. */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-ui);
+  line-height: var(--leading-snug);
+}
+
+.summary {
+  margin: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Las áreas táctiles de 44 px de los botones crecen solo hacia arriba y abajo (son más anchos que 44): el gap
+   horizontal no las hace pisarse con el texto de la página. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* El texto real y el fantasma ("Página {pages} de {pages}", invisible y oculto al lector) comparten la celda: el ancho
+   queda fijo en el máximo y Anterior no se mueve al cambiar la cantidad de cifras (las cifras tabulares solo cubren
+   el caso de igual cantidad). */
+.status {
+  display: inline-grid;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.statusText,
+.statusGhost {
+  grid-area: 1 / 1;
+  justify-self: center;
+}
+
+.statusGhost {
+  visibility: hidden;
+}
+
+.error {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--danger);
+}
+
+.error svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Debajo de sm (640px, el mismo corte de layout.css y de TaskRow): el rango va en su línea y debajo
+   Anterior, "Página X de Y" y Siguiente ocupan el ancho, sin desborde a 390 px. */
+@media not all and (min-width: 640px) {
+  .pagination {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* Los botones no se encogen y el indicador toma la columna central (1fr): su ancho ya no depende del texto, así
+     que el fantasma no hace falta. El indicador visible es "X de Y" en una línea ("Página" queda para el lector, con
+     max-sm:sr-only en el componente): "1.200 de 2.470" entra en una columna de 308 px sin partir ni cambiar de alto. */
+  .controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .status {
+    display: grid;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .statusGhost {
+    display: none;
+  }
+}
