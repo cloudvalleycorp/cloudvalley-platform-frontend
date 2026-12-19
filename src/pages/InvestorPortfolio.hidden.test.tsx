@@ -17,7 +17,7 @@ const dash = vi.hoisted(() => ({ rows: [] as unknown[], periods: [] as string[] 
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     user: { id: "u" }, loading: false, role: "investor", isOrgViewer: true, fund_id: "f1", email: "a@b.c",
-    portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], portfolio_companies: [{ company_id: "c1", name: "Acme", logo_url: null }],
+    portfolio_company_ids: ["c1", "c2"], portfolio_company_names: ["Acme", "Beta"], portfolio_companies: [{ company_id: "c1", name: "Acme", logo_url: null }, { company_id: "c2", name: "Beta", logo_url: null }],
   }),
 }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -49,6 +49,12 @@ const hiddenRow = (periods: string[]) => ({
   live: false,
 });
 
+// Comparar necesita 2 startups a la vista (INV-18): el fondo del test tiene Acme y Beta, las dos con la celda oculta.
+const bothHidden = (periods: string[], over: Record<string, unknown> = {}) => [
+  { ...hiddenRow(periods), ...over },
+  { ...hiddenRow(periods), company_id: "c2", company_name: "Beta", ...over },
+];
+
 const renderAt = (url: string) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -61,7 +67,7 @@ const renderAt = (url: string) =>
 let csv: string | null = null;
 beforeEach(() => {
   csv = null;
-  dash.rows = [hiddenRow([PREV, period])];
+  dash.rows = bothHidden([PREV, period]);
   dash.periods = [PREV, period];
   // El CSV se arma en memoria: se captura el texto que se pasa al Blob.
   const RealBlob = Blob;
@@ -92,7 +98,7 @@ describe("Portfolio: celdas ocultas por la startup (S-D4)", () => {
   it("el gráfico recibe la celda sin valor y con estado oculto", () => {
     renderAt("/portfolio?mode=compare");
     const chart = screen.getByTestId("chart");
-    expect(chart.textContent).toBe("Acme|null|hidden");
+    expect(chart.textContent).toBe("Acme|null|hiddenBeta|null|hidden");
     expect(document.body.textContent).not.toMatch(SENTINEL_RE);
   });
 
@@ -106,16 +112,16 @@ describe("Portfolio: celdas ocultas por la startup (S-D4)", () => {
   it("la tendencia muestra 'No visible' en cada período, sin el valor", () => {
     renderAt("/portfolio?mode=compare");
     fireEvent.click(screen.getByRole("radio", { name: "Evolución" }));
-    expect(screen.getAllByText("No visible")).toHaveLength(2);
+    expect(screen.getAllByText("No visible")).toHaveLength(4);
     expect(screen.queryByText("Sin dato")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(SENTINEL_RE);
   });
 
   it("la tendencia rotula un faltante como 'Sin dato' (igual que el catálogo y el gráfico), no 'Sin reportar'", () => {
-    dash.rows = [{ ...hiddenRow([PREV, period]), values: { [PREV]: 5 }, compliance_status: {} }];
+    dash.rows = bothHidden([PREV, period], { values: { [PREV]: 5 }, compliance_status: {} });
     renderAt("/portfolio?mode=compare");
     fireEvent.click(screen.getByRole("radio", { name: "Evolución" }));
-    expect(screen.getByText("Sin dato")).toBeInTheDocument();
+    expect(screen.getAllByText("Sin dato")).toHaveLength(2);
     expect(screen.queryByText("Sin reportar")).not.toBeInTheDocument();
   });
 });

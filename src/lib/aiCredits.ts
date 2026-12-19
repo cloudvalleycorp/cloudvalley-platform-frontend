@@ -1,4 +1,4 @@
-import { PLAN_CONTACT_EMAIL, formatPlanDate } from "@/lib/plans";
+import { PLAN_CONTACT_EMAIL, PLATFORM_SETTINGS_NAME, formatPlanDate } from "@/lib/plans";
 
 // Tope mensual de IA (D99, D100). Contrato: `task-d99-backend-report.md`. Un crédito por consulta de IA; el pozo es de la
 // cuenta (startup o fondo) y se renueva el día 1. Textos de tú (D104). Nunca se muestran topes ni usos de otras partes.
@@ -27,7 +27,7 @@ export type AiCreditFailure = { code: AiCreditCode; message: string; retryable: 
 export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): AiCreditFailure {
   switch (code) {
     case "credits_exhausted": {
-      if (audience === "admin") return { code, message: "Se agotaron las consultas de IA del mes. Se renuevan el día 1. El tope se ajusta en Planes y cobros.", retryable: false };
+      if (audience === "admin") return { code, message: `Se agotaron las consultas de IA del mes. Se renuevan el día 1. El tope se ajusta en ${PLATFORM_SETTINGS_NAME}.`, retryable: false };
       const base = "Ya usaste tus consultas de IA de este mes. Se renuevan el día 1.";
       const exit =
         audience === "member"
@@ -38,7 +38,7 @@ export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): A
     case "ai_credits_not_configured":
       return {
         code,
-        message: audience === "admin" ? "El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en Planes y cobros." : AI_UNAVAILABLE_MESSAGE,
+        message: audience === "admin" ? `El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en ${PLATFORM_SETTINGS_NAME}.` : AI_UNAVAILABLE_MESSAGE,
         retryable: false,
       };
     case "ai_credits_check_failed":

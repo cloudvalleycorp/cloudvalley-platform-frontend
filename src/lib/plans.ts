@@ -10,6 +10,8 @@ export const MANAGE_PLANS_URL = `${API_BASE_URL}/manage-plans`;
 
 /** Dirección del equipo (D93.4). Constante del frontend, sin variable de entorno. */
 export const PLAN_CONTACT_EMAIL = "team@cloudvalley.vc";
+/** Nombre visible de la pantalla /admin/plans (menú, título y textos que la nombran). Solo es el rótulo: la lógica no lo compara. */
+export const PLATFORM_SETTINGS_NAME = "Ajustes de la plataforma";
 
 export type PlanTier = "basic" | "premium";
 export type PlanPayer = "none" | "startup" | "fund" | "granted";

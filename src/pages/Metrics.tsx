@@ -24,10 +24,10 @@ import { LoadingState } from "@/components/LoadingState";
 // bar que antes se repetía acá arriba, duplicando exactamente esos mismos 4
 // destinos.
 const TAB_HEADER: Record<MetricsTab, { title: string; subtitle: string }> = {
-  overview: { title: "Resumen", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
+  overview: { title: "Métricas", subtitle: "Tus KPIs principales, con tendencia real y el origen de cada número a un clic." },
   sources: { title: "Fuentes de datos", subtitle: "Revisa qué tan al día está cada fuente y cuántas métricas dependen de ella." },
   health: { title: "Salud de datos", subtitle: "Problemas reales agrupados por severidad. Nada inventado." },
-  explorer: { title: "Explorador", subtitle: "Carga tus números y entiende de dónde sale cada métrica." },
+  explorer: { title: "Valores", subtitle: "Carga tus números y mira de dónde sale cada métrica." },
 };
 
 export default function Metrics() {
@@ -108,7 +108,7 @@ export default function Metrics() {
 
         {sectionUnavailable && (
           <p role="status" className="mb-6 rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base text-text-secondary">
-            Esa sección no está disponible para tu startup todavía. Te mostramos el Explorador.
+            Esa sección no está disponible para tu startup todavía. Te mostramos Valores.
           </p>
         )}
 

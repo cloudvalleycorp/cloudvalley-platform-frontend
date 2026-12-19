@@ -4,9 +4,9 @@ import { titleForPath } from "@/lib/routeTitle";
 
 /** Actualiza document.title al cambiar de pantalla. */
 export function RouteTitle() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
-    document.title = titleForPath(pathname);
-  }, [pathname]);
+    document.title = titleForPath(pathname, search);
+  }, [pathname, search]);
   return null;
 }

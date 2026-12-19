@@ -145,7 +145,7 @@ describe("Mensajes de créditos: salida por rol, en tú", () => {
     expect(aiCreditFailure("credits_exhausted", "owner").message).toMatch(/Se renuevan el día 1\..*escríbenos a team@cloudvalley\.vc/);
     expect(aiCreditFailure("credits_exhausted", "member").message).toMatch(/Lo gestiona el dueño de la startup/);
     expect(aiCreditFailure("credits_exhausted", "fund").message).toMatch(/Para ampliar.*team@cloudvalley\.vc/);
-    expect(aiCreditFailure("credits_exhausted", "admin").message).toMatch(/Planes y cobros/);
+    expect(aiCreditFailure("credits_exhausted", "admin").message).toMatch(/Ajustes de la plataforma/);
   });
   it("ai_credits_check_failed es reintentable y el resto no", () => {
     expect(aiCreditFailure("ai_credits_check_failed", "owner").retryable).toBe(true);

@@ -360,7 +360,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           current={null}
           compact
           missing={["monedas"]}
-          missingMessage={`Monedas distintas en ${periodMonthName(note.period)}. Revísalo en el Explorador.`}
+          missingMessage={`Monedas distintas en ${periodMonthName(note.period)}. Revísalo en Valores.`}
           change={null}
           sparkData={[]}
         />
@@ -613,7 +613,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                   </div>
                   {warning?.suggested_source_roles && Object.keys(warning.suggested_source_roles).length > 0 && (
                     <p className="text-xs text-text-secondary mt-2">
-                      IA sugiere un rol de fuente. Asígnalo desde el Explorador para elegir cuál mostrar aquí.
+                      IA sugiere un rol de fuente. Asígnalo desde Valores para elegir cuál mostrar aquí.
                     </p>
                   )}
                 </div>

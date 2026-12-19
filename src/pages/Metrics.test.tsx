@@ -50,7 +50,7 @@ function Where() {
 }
 
 describe("Metrics: cableado de 'Cargar' desde el Overview", () => {
-  it("le pasa las entradas cargadas y el botón lleva al Explorador con ?load=<id>", () => {
+  it("le pasa las entradas cargadas y el botón lleva a Valores con ?load=<id>", () => {
     render(
       <MemoryRouter initialEntries={["/metrics?tab=overview"]}>
         <Metrics />
@@ -66,13 +66,30 @@ describe("Metrics: cableado de 'Cargar' desde el Overview", () => {
     expect(where).not.toContain("scenario");
   });
 
-  it("el subtítulo del Explorador describe la carga", () => {
+  it("FND-26: el H1 de ?tab=explorer es Valores y el del Resumen es Métricas, igual que el menú", () => {
     render(
       <MemoryRouter initialEntries={["/metrics?tab=explorer"]}>
         <Metrics />
       </MemoryRouter>
     );
-    expect(screen.getByText("Carga tus números y entiende de dónde sale cada métrica.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Valores" })).toBeInTheDocument();
+    expect(screen.queryByText("Explorador")).toBeNull();
+    cleanup();
+    render(
+      <MemoryRouter initialEntries={["/metrics"]}>
+        <Metrics />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Métricas" })).toBeInTheDocument();
+  });
+
+  it("el subtítulo de Valores describe la carga", () => {
+    render(
+      <MemoryRouter initialEntries={["/metrics?tab=explorer"]}>
+        <Metrics />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Carga tus números y mira de dónde sale cada métrica.")).toBeInTheDocument();
   });
 });
 
@@ -85,7 +102,7 @@ describe("Metrics: Fuentes y Salud solo con planillas conectadas", () => {
       </MemoryRouter>
     );
 
-  it.each(["sources", "health"])("sin conexiones, ?tab=%s muestra el Explorador con un aviso", (tab) => {
+  it.each(["sources", "health"])("sin conexiones, ?tab=%s muestra Valores con un aviso", (tab) => {
     sheets.connections = [];
     abrir(tab);
     expect(screen.getByRole("status")).toHaveTextContent("Esa sección no está disponible para tu startup todavía");
@@ -112,20 +129,20 @@ describe("Metrics: la puerta de la primera planilla", () => {
       </MemoryRouter>
     );
 
-  it("sin planillas, ?tab=sources&conectar=1 abre Fuentes de datos en vez de caer al Explorador", () => {
+  it("sin planillas, ?tab=sources&conectar=1 abre Fuentes de datos en vez de caer a Valores", () => {
     sheets.connections = [];
     abrir("/metrics?tab=sources&conectar=1");
     expect(screen.getByText("pantalla de fuentes")).toBeInTheDocument();
     expect(screen.queryByText(/Esa sección no está disponible/)).not.toBeInTheDocument();
   });
 
-  it("sin planillas, Salud de datos sigue cayendo al Explorador aunque venga conectar=1", () => {
+  it("sin planillas, Salud de datos sigue cayendo a Valores aunque venga conectar=1", () => {
     sheets.connections = [];
     abrir("/metrics?tab=health&conectar=1");
     expect(screen.getByText("explorador")).toBeInTheDocument();
   });
 
-  it("sin planillas, el Explorador ofrece 'Conectar una planilla' y lleva a la puerta", () => {
+  it("sin planillas, Valores ofrece 'Conectar una planilla' y lleva a la puerta", () => {
     sheets.connections = [];
     abrir("/metrics?tab=explorer");
     fireEvent.click(screen.getByRole("button", { name: "Conectar una planilla" }));

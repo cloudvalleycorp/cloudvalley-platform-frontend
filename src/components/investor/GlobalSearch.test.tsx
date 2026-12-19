@@ -105,3 +105,42 @@ describe("GlobalSearch: alto acotado a la ventana (INV-44)", () => {
     expect(list.className).toContain("overflow-y-auto");
   });
 });
+
+describe("GlobalSearch: Requisitos (INV-17)", () => {
+  it("el fondo encuentra Requisitos y la búsqueda vieja 'gestión' (con y sin tilde) sigue llevando a él", () => {
+    renderSearch("investor");
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "gestión" } });
+    expect(screen.getByRole("option", { name: /Requisitos/ })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "gestion" } });
+    expect(screen.getByRole("option", { name: /Requisitos/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Gestión" })).toBeNull();
+  });
+});
+
+describe("GlobalSearch del admin (ADM-13)", () => {
+  const renderAdmin = () =>
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <Routes>
+          <Route path="/admin" element={<GlobalSearch open onOpenChange={vi.fn()} companies={[]} role="admin" companyId={null} />} />
+          <Route path="/admin/plans" element={<div>pantalla de ajustes</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it("buscar el nombre viejo 'planes y cobros' encuentra Ajustes de la plataforma y lleva a /admin/plans", () => {
+    renderAdmin();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "planes y cobros" } });
+    const option = screen.getByRole("option", { name: /Ajustes de la plataforma/ });
+    fireEvent.click(option);
+    expect(screen.getByText("pantalla de ajustes")).toBeInTheDocument();
+  });
+
+  it("no queda un ítem con el nombre viejo y conserva Planes y datos y Catálogo de tareas", () => {
+    renderAdmin();
+    const names = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(names.some((n) => /^Planes y cobros/.test(n ?? ""))).toBe(false);
+    expect(names).toEqual(expect.arrayContaining([expect.stringMatching(/Planes y datos/), expect.stringMatching(/Catálogo de tareas/)]));
+  });
+});

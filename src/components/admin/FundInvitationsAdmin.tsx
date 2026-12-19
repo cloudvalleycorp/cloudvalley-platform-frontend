@@ -13,7 +13,7 @@ import { FormField } from "@/components/FormField";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { listFundInvitations, revokeFundInvitationAsAdmin, type FundInvitation } from "@/lib/fundInvitations";
-import { REASON_MAX, isValidReason, postManagePlans, type AdminFundPlanData } from "@/lib/plans";
+import { PLATFORM_SETTINGS_NAME, REASON_MAX, isValidReason, postManagePlans, type AdminFundPlanData } from "@/lib/plans";
 import { REASON_HELP, REASON_RANGE_MESSAGE, buildInviteSwitchPayload, validateInviteSwitchForm } from "@/lib/planForms";
 
 // Vista del admin de la invitación de startups por el fondo (spec mvp-invitacion-fondo 3.2, 3.4, 3.8 y 8.3).
@@ -21,7 +21,7 @@ import { REASON_HELP, REASON_RANGE_MESSAGE, buildInviteSwitchPayload, validateIn
 
 const DEFAULT_DAILY_MAX_HINT = "Es la cantidad máxima de invitaciones que el fondo puede enviar por día.";
 const COVERED_REQUIRED_FOR_SWITCH =
-  "Para activar las invitaciones de un fondo Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan).";
+  `Para activar las invitaciones de un fondo Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en ${PLATFORM_SETTINGS_NAME}, tope mensual de IA por plan).`;
 
 const STATUS_LABEL: Record<string, string> = { pending: "Pendiente", expired: "Vencida", redeemed: "Aceptada", revoked: "Revocada" };
 /** Razones de bloqueo del canje que el spec nombra (4.2, punto 3). Un código desconocido se muestra tal cual como respaldo. */
@@ -70,6 +70,8 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // La salida a Ajustes de la plataforma depende de la causa estructurada del servidor, no del texto del error.
+  const [showPlansLink, setShowPlansLink] = useState(false);
   const inflight = useRef(false); // guarda síncrona: el estado `busy` llega tarde y no frena un doble clic
   const form = { enabled, dailyMax, reason };
   const errors = validateInviteSwitchForm(form);
@@ -85,6 +87,7 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
     if (inflight.current) return;
     setSubmitted(true);
     setServerError(null);
+    setShowPlansLink(false);
     if (Object.keys(errors).length > 0) return;
     const payload = buildInviteSwitchPayload(fundId, form, original);
     if (Object.keys(payload).every((k) => ["action", "fund_id", "reason"].includes(k))) {
@@ -96,6 +99,7 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
     try {
       const result = await postManagePlans(payload);
       if (!result.ok) {
+        setShowPlansLink(result.code === "covered_required");
         setServerError(result.code === "covered_required" ? COVERED_REQUIRED_FOR_SWITCH : result.message);
         return;
       }
@@ -131,11 +135,12 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
       {serverError && (
         <p role="alert" className="text-base text-danger">
           {serverError}
-          {serverError.includes("Planes y cobros") && (
+          {showPlansLink && (
             <>
               {" "}
-              <Link to="/admin/plans?bloque=ajustes" className="underline underline-offset-2 hover:no-underline">
-                Ir a Planes y cobros
+              {/* El diálogo está abierto en la misma ruta que el ancla: se cierra antes de navegar. */}
+              <Link to="/admin/plans?bloque=ajustes" onClick={onClose} className="underline underline-offset-2 hover:no-underline">
+                Ir a {PLATFORM_SETTINGS_NAME}
               </Link>
             </>
           )}

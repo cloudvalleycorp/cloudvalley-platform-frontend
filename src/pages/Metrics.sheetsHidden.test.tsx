@@ -58,7 +58,7 @@ describe("Metrics con planillas ocultas", () => {
     expect(screen.queryByText("pantalla de fuentes")).not.toBeInTheDocument();
   });
 
-  it("el Explorador no ofrece 'Conectar una planilla' ni conectar una fuente", () => {
+  it("Valores no ofrece 'Conectar una planilla' ni conectar una fuente", () => {
     sheets.connections = [];
     open("/metrics?tab=explorer");
     expect(screen.queryByRole("button", { name: "Conectar una planilla" })).not.toBeInTheDocument();

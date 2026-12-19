@@ -11,7 +11,7 @@ import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
-import { REASON_MAX, fetchFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData } from "@/lib/plans";
+import { PLATFORM_SETTINGS_NAME, REASON_MAX, fetchFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData } from "@/lib/plans";
 import { FundInvitationsAdmin } from "@/components/admin/FundInvitationsAdmin";
 import { creditsText } from "@/components/admin/AiCreditsPlansCard";
 import { REASON_HELP, buildFundPlanPayload, parseSeatQuota, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
@@ -175,6 +175,8 @@ export function FundPlanDialog({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // La salida a Ajustes de la plataforma depende de la causa estructurada del servidor, no del texto del error.
+  const [showPlansLink, setShowPlansLink] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [mustConfirm, setMustConfirm] = useState(false);
   const errors = validateFundPlanForm(form, { creating, originalUntil: plan?.plan_valid_until ?? null });
@@ -183,6 +185,7 @@ export function FundPlanDialog({
   const submit = async () => {
     setSubmitted(true);
     setServerError(null);
+    setShowPlansLink(false);
     if (Object.keys(errors).length > 0) return;
     if (affectedSeatsWarning(plan, form) && !confirmed) {
       setMustConfirm(true);
@@ -197,7 +200,8 @@ export function FundPlanDialog({
     const result = await postManagePlans(payload);
     setBusy(false);
     if (!result.ok) {
-      setServerError(result.code === "covered_required" ? "Para pasar el fondo a Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en Planes y cobros, tope mensual de IA por plan)." : result.message);
+      setShowPlansLink(result.code === "covered_required");
+      setServerError(result.code === "covered_required" ? `Para pasar el fondo a Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en ${PLATFORM_SETTINGS_NAME}, tope mensual de IA por plan).` : result.message);
       return;
     }
     await onSaved();
@@ -270,11 +274,12 @@ export function FundPlanDialog({
       {serverError && (
         <p role="alert" className="text-base text-danger">
           {serverError}
-          {serverError.includes("Planes y cobros") && (
+          {showPlansLink && (
             <>
               {" "}
-              <Link to="/admin/plans?bloque=ajustes" className="underline underline-offset-2 hover:no-underline">
-                Ir a Planes y cobros
+              {/* El diálogo está abierto en la misma ruta que el ancla: se cierra antes de navegar. */}
+              <Link to="/admin/plans?bloque=ajustes" onClick={onClose} className="underline underline-offset-2 hover:no-underline">
+                Ir a {PLATFORM_SETTINGS_NAME}
               </Link>
             </>
           )}

@@ -143,8 +143,8 @@ export default function FundMetricRequirements() {
 }
 
 function FundMetricRequirementsContent({ companies }: { companies: { id: string; name: string }[] }) {
-  // Sub-tabs reales del sidebar (grupo colapsable "Gestión" en
-  // AppSidebar.tsx) en vez de las dos secciones apiladas en una sola
+  // Sub-tabs reales (el menú del fondo tiene un solo ítem "Requisitos"; Segmentos vive en ?tab=segments)
+  // en vez de las dos secciones apiladas en una sola
   // página — con muchos requisitos o segmentos, la página larga sin
   // buscador dejaba de ser usable.
   const [searchParams] = useSearchParams();
@@ -320,7 +320,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
     <AppLayout>
       <div className="page-container space-y-8">
         <PageHeader
-          title={<>Gestión <span className="text-text-secondary font-normal">{tab === "segments" ? "· Segmentos" : "· Métricas"}</span></>}
+          title={tab === "segments" ? "Segmentos" : "Requisitos"}
           subtitle={tab === "segments" ? "Grupos de startups para filtrar en el resto de la app" : "Lo que le pides a las startups de tu portfolio"}
         />
 

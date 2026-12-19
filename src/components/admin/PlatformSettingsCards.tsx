@@ -28,7 +28,7 @@ import {
   type SeatSettings,
 } from "@/lib/platformSettings";
 
-// Ajustes globales de la pantalla "Planes y cobros" (solo admin). Cada escritura pide motivo y queda auditada en el servidor.
+// Ajustes globales de la pantalla "Ajustes de la plataforma" (solo admin). Cada escritura pide motivo y queda auditada en el servidor.
 // El formulario pide lo que el servidor guarda; un valor vacío conserva el vigente (lo que el contrato permite).
 
 /** Escribe con el motivo y devuelve el mensaje de error (o null si salió bien). El servidor es la autoridad. */

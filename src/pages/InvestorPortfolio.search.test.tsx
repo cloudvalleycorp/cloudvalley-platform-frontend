@@ -40,8 +40,9 @@ describe("Portfolio: búsqueda sin resultados (INV-55)", () => {
     expect(screen.getByText(/2 startups\./)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Buscar startup…"), { target: { value: "zzz" } });
     expect(screen.getByText(/0 startups\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
+    // En Comparar el vacío es "Para comparar necesitas…" (INV-18) y su acción limpia también segmento y cohorte.
+    fireEvent.click(screen.getByRole("button", { name: url.includes("compare") ? "Quitar filtros" : "Limpiar búsqueda" }));
     expect(screen.getByText(/2 startups\./)).toBeInTheDocument();
-    expect(screen.queryByText("Ninguna startup coincide con la búsqueda.")).toBeNull();
+    expect(screen.queryByText(/Ninguna startup coincide con (la|tu) búsqueda\./)).toBeNull();
   });
 });

@@ -108,7 +108,7 @@ beforeEach(() => {
   };
 });
 
-describe("Explorador: carga manual pausada (M30)", () => {
+describe("Valores: carga manual pausada (M30)", () => {
   it("con notEnabled avisa la pausa y el contacto, sin pedir que lo activen", () => {
     financial.value = { ...(financial.value as Record<string, unknown>), notEnabled: true };
     renderExplorer();
@@ -121,7 +121,7 @@ describe("Explorador: carga manual pausada (M30)", () => {
   });
 });
 
-describe("Explorador: formato de numeración cargando (ADR-0069)", () => {
+describe("Valores: formato de numeración cargando (ADR-0069)", () => {
   it("mientras carga el formato muestra el skeleton y no la grilla de cifras", () => {
     settingsMock.isLoading = true;
     renderExplorer();
@@ -141,7 +141,7 @@ describe("Explorador: formato de numeración cargando (ADR-0069)", () => {
   });
 });
 
-describe("Explorador: la carga es la pantalla por defecto", () => {
+describe("Valores: la carga es la pantalla por defecto", () => {
   it("abre en la carga aunque la última vez se haya dejado el catálogo (la clave vieja ya no se lee)", () => {
     localStorage.setItem("cv:metrics:pageMode", "manage");
     renderExplorer();
@@ -173,7 +173,7 @@ describe("Explorador: la carga es la pantalla por defecto", () => {
   });
 });
 
-describe("Explorador: handoff ?load=<id> desde 'Te falta cargar'", () => {
+describe("Valores: handoff ?load=<id> desde 'Te falta cargar'", () => {
   it("pasa a la carga, vista mensual, cambia de categoría y enfoca la fila", () => {
     localStorage.setItem("cv:metrics:view", "annual");
     renderExplorer("/metrics?tab=explorer&load=m_eq");
@@ -202,7 +202,7 @@ describe("Explorador: handoff ?load=<id> desde 'Te falta cargar'", () => {
   });
 });
 
-describe("Explorador sin escenarios ni historial", () => {
+describe("Valores sin escenarios ni historial", () => {
   it("no hay 'Cargar escenario', ni Forecast ni Presupuesto, ni el historial de cargas", () => {
     renderExplorer();
     expect(document.body.textContent).not.toMatch(/Cargar escenario|Forecast|Presupuesto|Historial de cargas/);
@@ -229,7 +229,7 @@ function renderWithUrl(url: string) {
   );
 }
 
-describe("Explorador: vista, categoría y mes viven en la URL (M32, reglas 1, 2, 5, 6, 9)", () => {
+describe("Valores: vista, categoría y mes viven en la URL (M32, reglas 1, 2, 5, 6, 9)", () => {
   it("abre en la vista mensual y la categoría indicadas por el enlace", () => {
     renderWithUrl("/metrics?tab=explorer&vista=mensual&categoria=metricas");
     expect(screen.getByRole("tab", { name: /Mensual/ })).toHaveAttribute("aria-selected", "true");
@@ -267,7 +267,7 @@ describe("Explorador: vista, categoría y mes viven en la URL (M32, reglas 1, 2,
   });
 });
 
-describe("Explorador: el mes por defecto es el último mes cerrado (FND-19)", () => {
+describe("Valores: el mes por defecto es el último mes cerrado (FND-19)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 17));
@@ -291,7 +291,7 @@ describe("Explorador: el mes por defecto es el último mes cerrado (FND-19)", ()
   });
 });
 
-describe("Explorador: aviso de ?mes= o ?anio= inválido", () => {
+describe("Valores: aviso de ?mes= o ?anio= inválido", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 17));

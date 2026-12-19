@@ -10,7 +10,7 @@ const dash = vi.hoisted(() => ({ loading: false, failed: false, refreshing: fals
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     user: { id: "u" }, loading: false, role: "investor", isOrgViewer: true, fund_id: "f1", email: "a@b.c",
-    portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], portfolio_companies: [{ company_id: "c1", name: "Acme", logo_url: null }],
+    portfolio_company_ids: ["c1", "c2"], portfolio_company_names: ["Acme", "Beta"], portfolio_companies: [{ company_id: "c1", name: "Acme", logo_url: null }, { company_id: "c2", name: "Beta", logo_url: null }],
   }),
 }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -93,7 +93,7 @@ describe("Portfolio comparar: período y actualización", () => {
   it("al cambiar de rango avisa que se está actualizando y marca el bloque como ocupado", () => {
     dash.loading = false; dash.failed = false; dash.refreshing = true;
     const { container } = renderCompare();
-    expect(screen.getByText(/Actualizando la comparación de 1 startup/)).toBeInTheDocument();
+    expect(screen.getByText(/Actualizando la comparación de 2 startups/)).toBeInTheDocument();
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     dash.refreshing = false;
   });

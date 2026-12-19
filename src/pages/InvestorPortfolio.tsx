@@ -145,7 +145,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             <div className="flex flex-wrap items-center gap-2">
               {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
               <Button variant="ghost" asChild icon={<SlidersHorizontal aria-hidden="true" />}>
-                <Link to="/requisitos">Gestionar métricas</Link>
+                <Link to="/requisitos">Requisitos</Link>
               </Button>
               {companies.length > 0 && (
                 <Button onClick={() => setAddingRequirement(true)} icon={<Plus aria-hidden="true" />}>
@@ -171,7 +171,16 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         ) : reqFailed ? (
           <LoadError what="los requisitos de tu fondo" status={reqStatus} onRetry={retryReq} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
         ) : mandatory.length === 0 ? (
-          <PortfolioWithoutRequirements companies={filteredCompanies} />
+          <PortfolioWithoutRequirementsView
+            companies={filteredCompanies}
+            mode={mode}
+            portfolioTotal={companies.length}
+            segments={segments}
+            selectedSegmentId={selectedSegmentId}
+            onSegmentChange={setSelectedSegmentId}
+            filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
+            onClearFilters={() => patchUrl({ segmento: null, cohorte: null, q: null }, { replace: true })}
+          />
         ) : mode === "list" ? (
           <PortfolioCatalogView
             companies={filteredCompanies}
@@ -189,6 +198,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             segments={segments}
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
+            filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
+            onClearFilters={() => patchUrl({ segmento: null, cohorte: null, q: null }, { replace: true })}
           />
         )}
       </div>
@@ -203,6 +214,50 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
         companies={companies}
       />
     </AppLayout>
+  );
+}
+
+// Sin requisitos obligatorios la barra de búsqueda y filtros sigue a la vista y la búsqueda (?q=) se aplica igual
+// que con requisitos. En Comparar, con menos de 2 startups tras filtrar manda la salida de INV-18 debajo de la barra;
+// el estado "sin requisitos" solo manda cuando hay 2 o más.
+function PortfolioWithoutRequirementsView({
+  companies,
+  mode,
+  portfolioTotal,
+  segments,
+  selectedSegmentId,
+  onSegmentChange,
+  filtersActive,
+  onClearFilters,
+}: {
+  companies: PortfolioCompany[];
+  mode: ViewMode;
+  portfolioTotal: number;
+  segments: Segment[];
+  selectedSegmentId: string | undefined;
+  onSegmentChange: (id: string | undefined) => void;
+  filtersActive: boolean;
+  onClearFilters: () => void;
+}) {
+  const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
+  const needle = search.trim().toLowerCase();
+  const searched = useMemo(() => (needle ? companies.filter((c) => c.name.toLowerCase().includes(needle)) : companies), [companies, needle]);
+  return (
+    <div className="space-y-6">
+      <DataTableToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Buscar startup…"
+        filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
+      />
+      {mode === "compare" && searched.length < 2 ? (
+        <CompareNeedsTwo count={searched.length} portfolioTotal={portfolioTotal} filtered={filtersActive || needle !== ""} searching={needle !== ""} onClear={onClearFilters} />
+      ) : searched.length === 0 ? (
+        <EmptyState icon={Building2} title="Ninguna startup coincide con tu búsqueda." action={{ label: "Quitar filtros", onClick: onClearFilters }} />
+      ) : (
+        <PortfolioWithoutRequirements companies={searched} />
+      )}
+    </div>
   );
 }
 
@@ -424,6 +479,8 @@ function PortfolioCompareView({
   segments,
   selectedSegmentId,
   onSegmentChange,
+  filtersActive,
+  onClearFilters,
 }: {
   companies: PortfolioCompany[];
   mandatory: MetricRequirement[];
@@ -433,6 +490,10 @@ function PortfolioCompareView({
   segments: Segment[];
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
+  /** Hay segmento o cohorte elegidos en la URL. */
+  filtersActive: boolean;
+  /** Limpia segmento, cohorte y búsqueda. */
+  onClearFilters: () => void;
 }) {
   const [range, setRange] = useState<RelativeRange>({ kind: "last_6_months" });
   const [compareMode, setCompareMode] = useState<CompareMode>("snapshot");
@@ -528,6 +589,10 @@ function PortfolioCompareView({
         filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
       />
 
+      {searchedCompanies.length < 2 ? (
+        <CompareNeedsTwo count={searchedCompanies.length} portfolioTotal={portfolioTotal} filtered={filtersActive || search.trim() !== ""} searching={search.trim() !== ""} onClear={onClearFilters} />
+      ) : (
+      <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <RangeSelect value={range} onChange={setRange} />
         <ToggleGroup type="single" value={compareMode} onValueChange={(v) => v && setCompareMode(v as CompareMode)} className="justify-start">
@@ -589,8 +654,6 @@ function PortfolioCompareView({
           title="Deseleccionaste todas las métricas."
           description="Elige al menos una arriba para ver la comparación."
         />
-      ) : searchedCompanies.length === 0 ? (
-        <EmptyState icon={Building2} title="Ninguna startup coincide con la búsqueda." action={{ label: "Limpiar búsqueda", onClick: () => { setSearch(""); setVisibleCount(PAGE_SIZE); } }} />
       ) : compareMode === "trend" ? (
         <PortfolioTrendView metrics={selectedMetrics} companies={pagedCompanies} rowByKey={rowByKey} periods={periods} />
       ) : (
@@ -638,7 +701,48 @@ function PortfolioCompareView({
           </Button>
         </div>
       )}
+      </>
+      )}
     </div>
+  );
+}
+
+// Comparar necesita al menos 2 startups a la vista. Va debajo de la barra de búsqueda y filtros, nunca en su lugar,
+// para que quien filtró de más pueda corregirlo sin salir de la pantalla (INV-18).
+function CompareNeedsTwo({
+  count,
+  portfolioTotal,
+  filtered,
+  searching,
+  onClear,
+}: {
+  count: number;
+  portfolioTotal: number;
+  filtered: boolean;
+  searching: boolean;
+  onClear: () => void;
+}) {
+  const navigate = useNavigate();
+  if (!filtered) {
+    return (
+      <EmptyState
+        icon={Building2}
+        title="Para comparar necesitas al menos 2 startups conectadas."
+        description={`Hoy tienes ${portfolioTotal}.`}
+        action={{ label: "Ver catálogo", onClick: () => navigate("/portfolio") }}
+      />
+    );
+  }
+  if (count === 0 && searching) {
+    return <EmptyState icon={Building2} title="Ninguna startup coincide con tu búsqueda." action={{ label: "Quitar filtros", onClick: onClear }} />;
+  }
+  return (
+    <EmptyState
+      icon={Building2}
+      title="Para comparar necesitas al menos 2 startups."
+      description={`Con estos filtros ${count === 1 ? "queda 1" : `quedan ${count}`}.`}
+      action={{ label: "Quitar filtros", onClick: onClear }}
+    />
   );
 }
 

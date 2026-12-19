@@ -86,8 +86,16 @@ describe("AdminPlansPage: acceso", () => {
   it("un rol que no es admin ve la pantalla de rol equivocado y no pide nada", () => {
     auth.v = { user: { id: "u" }, loading: false, isAdmin: false, role: "user" };
     wrap();
-    expect(screen.queryByText("Planes y cobros")).toBeNull();
+    expect(screen.queryByText("Ajustes de la plataforma")).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("AdminPlansPage: nombre (ADM-13)", () => {
+  it("el H1 coincide con el rótulo del menú: Ajustes de la plataforma", async () => {
+    wrap();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ajustes de la plataforma" })).toBeInTheDocument();
+    expect(screen.queryByText(/Planes y cobros/)).toBeNull();
   });
 });
 

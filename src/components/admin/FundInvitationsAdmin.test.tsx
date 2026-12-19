@@ -105,6 +105,32 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/tope de consultas de IA de las startups cubiertas/);
   });
 
+  it("ADM-13: con code covered_required ofrece 'Ir a Ajustes de la plataforma' (por la causa, no por el texto) y el enlace cierra el diálogo", async () => {
+    fundPlan = { ...fundPlan, plan: "premium" };
+    routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ error: "texto cualquiera", code: "covered_required" }, 409) : undefined);
+    wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar invitaciones" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Invitaciones activadas" }));
+    reason("Piloto acordado con el fondo");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const link = await screen.findByRole("link", { name: "Ir a Ajustes de la plataforma" });
+    expect(link).toHaveAttribute("href", "/admin/plans?bloque=ajustes");
+    expect(screen.queryByText(/Planes y cobros/)).toBeNull();
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("ADM-13: un error de otra causa no ofrece el enlace a Ajustes de la plataforma", async () => {
+    routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ error: "Falló algo en Ajustes de la plataforma", code: "otra" }, 409) : undefined);
+    wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar invitaciones" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Invitaciones activadas" }));
+    reason("Piloto acordado con el fondo");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("link", { name: /Ir a/ })).toBeNull();
+  });
+
   it("doble clic en Guardar dentro del mismo act envía una sola vez", async () => {
     let release: (r: Response) => void = () => undefined;
     routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? new Promise<Response>((r) => (release = r)) : undefined);

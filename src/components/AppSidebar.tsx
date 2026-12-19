@@ -7,9 +7,9 @@ import {
   Network,
   Building2,
   Users,
-  DollarSign,
   FileBarChart,
   Compass,
+  Landmark,
   ListTodo,
   SlidersHorizontal,
   ChevronDown,
@@ -76,10 +76,11 @@ const METRICS_SUB_ITEMS: { tab: MetricsTab; label: string }[] = [
   { tab: "overview", label: "Resumen" },
   { tab: "sources", label: "Fuentes de datos" },
   { tab: "health", label: "Salud de datos" },
-  { tab: "explorer", label: "Explorador" },
+  // FND-26: "Explorador" pasa a "Valores" (sustantivo: mirar y cargar; coincide con "Cargar valores"). El valor de ?tab= no cambia.
+  { tab: "explorer", label: "Valores" },
 ];
 
-// /metrics/:metricId no lleva ?tab= (fuerza Explorador desde Metrics.tsx) —
+// /metrics/:metricId no lleva ?tab= (fuerza Valores desde Metrics.tsx) —
 // se resuelve acá también para que el sub-ítem correcto quede resaltado.
 // /growth-tracker/sheets es la pantalla de gestión detrás de "Fuentes de
 // datos" (ver GrowthTrackerSheets.tsx) — mismo criterio.
@@ -90,9 +91,8 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
   return null;
 }
 
-// Grupo colapsable en vez de un ítem plano — antes "Fuentes de datos" (el
-// flujo de Sheets/Excel) no tenía ninguna entrada de nav, solo se llegaba
-// por deep link. Collapsible con sub-lista de NavItem.
+// Grupo colapsable (FND-26): el rótulo "Métricas" navega a /metrics (Resumen) y la flecha, aparte, solo pliega o despliega,
+// igual que PortfolioNavGroup. Antes el padre era un botón que solo desplegaba (2 clics para llegar al Resumen).
 function MetricsNavGroup() {
   const { pathname, search } = useLocation();
   const { company_id, is_owner } = useAuth();
@@ -109,14 +109,21 @@ function MetricsNavGroup() {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <NavItem asChild active={inMetricsArea && !open} icon={<BarChart3 aria-hidden="true" />}>
-            <button type="button" className="w-full">
-              <span className="flex-1 truncate text-left">Métricas</span>
-              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
-            </button>
+        <div className="flex items-center gap-2">
+          <NavItem asChild active={inMetricsArea && !open} icon={<BarChart3 aria-hidden="true" />} className="flex-1 min-w-0">
+            <Link to={metricsTabUrl("overview")}>
+              <span className="flex-1 truncate">Métricas</span>
+            </Link>
           </NavItem>
-        </CollapsibleTrigger>
+          <CollapsibleTrigger asChild>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={open ? "Colapsar Métricas" : "Expandir Métricas"}
+              icon={<ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />}
+            />
+          </CollapsibleTrigger>
+        </div>
       </SidebarMenuItem>
       <CollapsibleContent>
         <SubNav items={subItems.map((item) => ({ to: metricsTabUrl(item.tab), label: item.label, active: activeTab === item.tab }))} />
@@ -133,8 +140,28 @@ function MetricsNavGroup() {
 // Comparar vuelve al menú del fondo por decisión expresa del dueño (2026-12-09, PA-23, ADR-0074).
 export const SHOW_COMPARE_NAV = true;
 // Fuera del MVP por decisión del dueño: "Segmentos" no se ofrece en el menú del fondo.
-// La ruta (/requisitos?tab=segments) y el código se conservan; para volver a mostrarlo, poné true.
+// La ruta (/requisitos?tab=segments) y el código se conservan. Hoy ya no hay consumidor del interruptor en el menú: si se
+// activa, Segmentos necesita su propia lógica de activo (el ítem "Requisitos" se marca por pathname).
 export const SHOW_OUT_OF_MVP_INVESTOR_NAV = false;
+
+// INV-18: dentro del Portfolio, Catálogo y Comparar conservan segmento, cohorte y búsqueda de la URL actual.
+// Desde otra ruta los enlaces van limpios (los filtros viejos no se arrastran de /overview ni de otra pantalla).
+const PORTFOLIO_FILTER_KEYS = ["segmento", "cohorte", "q"] as const;
+function portfolioHref(pathname: string, search: string, mode?: "compare"): string {
+  const params = new URLSearchParams();
+  if (pathname === "/portfolio") {
+    const current = new URLSearchParams(search);
+    for (const key of PORTFOLIO_FILTER_KEYS) {
+      const value = current.get(key);
+      if (value) params.set(key, value);
+    }
+  }
+  // mode va primero: la URL queda /portfolio?mode=compare&segmento=...
+  const query = new URLSearchParams(mode ? { mode } : undefined);
+  params.forEach((v, k) => query.set(k, v));
+  const qs = query.toString();
+  return qs ? `/portfolio?${qs}` : "/portfolio";
+}
 
 function PortfolioNavGroup() {
   const { pathname, search } = useLocation();
@@ -156,9 +183,9 @@ function PortfolioNavGroup() {
             clickear "Portfolio" solo abría la sub-lista en el propio
             sidebar en vez de mostrar contenido al medio, mismo problema
             encontrado y corregido en el mockup. */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <NavItem asChild active={inPortfolioArea && !open} icon={<Building2 aria-hidden="true" />} className="flex-1 min-w-0">
-            <Link to="/portfolio">
+            <Link to={portfolioHref(pathname, search)}>
               <span className="flex-1 truncate">Portfolio</span>
             </Link>
           </NavItem>
@@ -175,133 +202,8 @@ function PortfolioNavGroup() {
       <CollapsibleContent>
         <SubNav
           items={[
-            { to: "/portfolio", label: "Catálogo", active: inPortfolioArea && !isCompare },
-            ...(SHOW_COMPARE_NAV && canCompare ? [{ to: "/portfolio?mode=compare", label: "Comparar", active: inPortfolioArea && isCompare }] : []),
-          ]}
-        />
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-// Grupo colapsable Gestión (investor) — Métricas/Segmentos. Antes era un
-// ítem plano hacia /requisitos con las dos secciones apiladas en una sola
-// pantalla sin buscador — con muchos requisitos o segmentos reales deja de
-// ser usable, ver plan de rediseño investor.
-function GestionNavGroup() {
-  const { pathname, search } = useLocation();
-  const inGestionArea = pathname === "/requisitos";
-  const isSegments = new URLSearchParams(search).get("tab") === "segments";
-  const [open, setOpen] = useState(inGestionArea);
-  useEffect(() => {
-    if (inGestionArea) setOpen(true);
-  }, [inGestionArea]);
-
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <SidebarMenuItem>
-        {/* Mismo fix que PortfolioNavGroup: label navega (a Métricas) +
-            expande, la flecha es un target de click aparte que solo
-            pliega/despliega. */}
-        <div className="flex items-center gap-1">
-          <NavItem asChild active={inGestionArea && !open} icon={<SlidersHorizontal aria-hidden="true" />} className="flex-1 min-w-0">
-            <Link to="/requisitos">
-              <span className="flex-1 truncate">Gestión</span>
-            </Link>
-          </NavItem>
-          <CollapsibleTrigger asChild>
-            <IconButton
-              variant="ghost"
-              size="sm"
-              label={open ? "Colapsar Gestión" : "Expandir Gestión"}
-              icon={<ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />}
-            />
-          </CollapsibleTrigger>
-        </div>
-      </SidebarMenuItem>
-      <CollapsibleContent>
-        <SubNav
-          items={[
-            { to: "/requisitos", label: "Métricas", active: inGestionArea && !isSegments },
-            ...(SHOW_OUT_OF_MVP_INVESTOR_NAV ? [{ to: "/requisitos?tab=segments", label: "Segmentos", active: inGestionArea && isSegments }] : []),
-          ]}
-        />
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-// Grupo colapsable Gestión (admin) — Empresas/Usuarios/Fondos. Reemplaza los
-// 3 ítems planos que tenía la rama admin del sidebar hasta el rediseño
-// 2026-09-21 (Fase 2 del plan de Admin) — sin destino propio (a diferencia
-// de PortfolioNavGroup/GestionNavGroup de investor), así que el botón entero
-// es el CollapsibleTrigger, mismo patrón que MetricsNavGroup.
-function AdminGestionNavGroup() {
-  const { pathname } = useLocation();
-  const inGestionArea =
-    pathname.startsWith("/admin/companies") ||
-    pathname.startsWith("/admin/startup") ||
-    pathname.startsWith("/admin/users") ||
-    pathname.startsWith("/admin/funds") ||
-    pathname.startsWith("/admin/connections");
-  const [open, setOpen] = useState(inGestionArea);
-  useEffect(() => {
-    if (inGestionArea) setOpen(true);
-  }, [inGestionArea]);
-
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <NavItem asChild active={inGestionArea && !open} icon={<Users aria-hidden="true" />}>
-            <button type="button" className="w-full">
-              <span className="flex-1 truncate text-left">Gestión</span>
-              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
-            </button>
-          </NavItem>
-        </CollapsibleTrigger>
-      </SidebarMenuItem>
-      <CollapsibleContent>
-        <SubNav
-          items={[
-            { to: "/admin/companies", label: "Startups", active: pathname.startsWith("/admin/companies") || pathname.startsWith("/admin/startup") },
-            { to: "/admin/users", label: "Usuarios", active: pathname.startsWith("/admin/users") },
-            { to: "/admin/funds", label: "Fondos", active: pathname.startsWith("/admin/funds") },
-            { to: "/admin/connections", label: "Conexiones", active: pathname.startsWith("/admin/connections") },
-          ]}
-        />
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-// Grupo colapsable Datos (admin) — Datos financieros/Planes y datos. Mismo
-// criterio que AdminGestionNavGroup.
-function AdminDatosNavGroup() {
-  const { pathname } = useLocation();
-  const inDatosArea = pathname.startsWith("/admin/financial-data") || pathname.startsWith("/admin/plans") || pathname.startsWith("/admin/roadmap");
-  const [open, setOpen] = useState(inDatosArea);
-  useEffect(() => {
-    if (inDatosArea) setOpen(true);
-  }, [inDatosArea]);
-
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <NavItem asChild active={inDatosArea && !open} icon={<DollarSign aria-hidden="true" />}>
-            <button type="button" className="w-full">
-              <span className="flex-1 truncate text-left">Datos</span>
-              <ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
-            </button>
-          </NavItem>
-        </CollapsibleTrigger>
-      </SidebarMenuItem>
-      <CollapsibleContent>
-        <SubNav
-          items={[
-            { to: "/admin/financial-data", label: "Planes y datos", active: pathname.startsWith("/admin/financial-data") },
-            { to: "/admin/plans", label: "Planes y cobros", active: pathname.startsWith("/admin/plans") },
+            { to: portfolioHref(pathname, search), label: "Catálogo", active: inPortfolioArea && !isCompare },
+            ...(SHOW_COMPARE_NAV && canCompare ? [{ to: portfolioHref(pathname, search, "compare"), label: "Comparar", active: inPortfolioArea && isCompare }] : []),
           ]}
         />
       </CollapsibleContent>
@@ -314,9 +216,9 @@ function isNavActive(pathname: string, url: string, end: boolean) {
 }
 
 // Ítem plano de la barra: NavItem del catálogo sobre un Link; el activo lleva aria-current="page".
-function SectionNavItem({ to, end, icon: Icon, label }: { to: string; end: boolean; icon: LucideIcon; label: string }) {
+function SectionNavItem({ to, end, icon: Icon, label, extraActivePrefix }: { to: string; end: boolean; icon: LucideIcon; label: string; extraActivePrefix?: string }) {
   const { pathname } = useLocation();
-  const active = isNavActive(pathname, to, end);
+  const active = isNavActive(pathname, to, end) || (!!extraActivePrefix && isNavActive(pathname, extraActivePrefix, false));
   return (
     <SidebarMenuItem>
       <NavItem asChild active={active} icon={<Icon aria-hidden="true" />}>
@@ -345,18 +247,15 @@ export function AppSidebar() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {/* Rediseño Investor 2026-09: Portfolio y Gestión pasan a
-                    grupos colapsables con sub-ítems propios (Catálogo/
-                    Comparar, Métricas/Segmentos) en vez de ítems planos o
-                    toggles inline — no escalaban con muchas startups o
-                    requisitos reales. Gestión vuelve a tener lugar fijo aquí
-                    (antes solo se llegaba desde un link dentro de Portfolio). */}
+                {/* Portfolio es un grupo con Catálogo y Comparar. "Requisitos" es un ítem plano (INV-17, antes el
+                    grupo "Gestión" tenía un solo hijo visible); /requisitos?tab=segments sigue activo por pathname.
+                    Si se activa SHOW_OUT_OF_MVP_INVESTOR_NAV, Segmentos necesita su propia lógica de activo. */}
                 <SectionNavItem to="/overview" end icon={Compass} label="Resumen" />
                 <PortfolioNavGroup />
                 <SectionNavItem to="/reporting" end={false} icon={FileBarChart} label="Reporting" />
                 <SectionNavItem to="/data-room" end icon={FolderOpen} label="Data Room" />
                 <SectionNavItem to="/tasks" end icon={ListTodo} label="Tareas" />
-                <GestionNavGroup />
+                <SectionNavItem to="/requisitos" end icon={SlidersHorizontal} label="Requisitos" />
                 <SectionNavItem to="/conexiones" end icon={Network} label="Conexiones" />
               </SidebarMenu>
             </SidebarGroupContent>
@@ -385,16 +284,16 @@ export function AppSidebar() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {/* Rediseño Admin 2026-09-21 (Fase 2): antes 6 ítems planos,
-                    ahora agrupados por concepto igual que Investor
-                    (Portfolio/Gestión) — "Ecosistema" (dashboard) suelto
-                    arriba, "Gestión" (startups/usuarios/fondos) y "Datos"
-                    (financieros/roadmap) como grupos colapsables. Conexiones
-                    se suma al grupo Gestión recién cuando esa página exista
-                    (Fase 4, bloqueada por backend). */}
+                {/* ADM-13: menú plano de 8 ítems a 1 clic, sin grupos. "Ecosistema" solo se marca en /admin exacto;
+                    el resto por prefijo (startups incluye el detalle /admin/startup/:id). */}
                 <SectionNavItem to="/admin" end icon={Shield} label="Ecosistema" />
-                <AdminGestionNavGroup />
-                <AdminDatosNavGroup />
+                <SectionNavItem to="/admin/companies" end={false} icon={Building2} label="Startups" extraActivePrefix="/admin/startup" />
+                <SectionNavItem to="/admin/funds" end={false} icon={Landmark} label="Fondos" />
+                <SectionNavItem to="/admin/users" end={false} icon={Users} label="Usuarios" />
+                <SectionNavItem to="/admin/connections" end={false} icon={Network} label="Conexiones" />
+                <SectionNavItem to="/admin/financial-data" end={false} icon={BarChart3} label="Planes y datos" />
+                <SectionNavItem to="/admin/plans" end={false} icon={SlidersHorizontal} label="Ajustes de la plataforma" />
+                <SectionNavItem to="/admin/roadmap" end={false} icon={ListTodo} label="Catálogo de tareas" />
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

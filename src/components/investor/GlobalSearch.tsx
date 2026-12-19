@@ -42,7 +42,7 @@ const NAV_SHORTCUTS_INVESTOR = [
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },
   { label: "Tareas", to: "/tasks", icon: ListTodo, keywords: ["roadmap", "tasks"] },
-  { label: "Gestión", to: "/requisitos", icon: SlidersHorizontal },
+  { label: "Requisitos", to: "/requisitos", icon: SlidersHorizontal, keywords: ["gestion", "gestión", "metricas", "métricas"] },
   { label: "Conexiones", to: "/conexiones", icon: Network },
 ];
 
@@ -53,6 +53,7 @@ const NAV_SHORTCUTS_FOUNDER = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Tareas", to: "/roadmap", icon: Map, keywords: ["roadmap", "tasks"] },
   { label: "Métricas", to: "/metrics", icon: BarChart3 },
+  { label: "Valores", to: "/metrics?tab=explorer", icon: BarChart3, keywords: ["explorador", "cargar", "carga"] },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
   { label: "Configuración", to: "/settings", icon: Settings },
@@ -61,14 +62,15 @@ const NAV_SHORTCUTS_FOUNDER = [
 // Admin (sumado 2026-09-21, Fase 7 del plan de Admin) — antes `role==="admin"`
 // quedaba afuera de este palette a propósito (ver AppLayout.tsx, el botón
 // "Buscar" ni se mostraba). Nombres/rutas en paridad con el sidebar
-// reorganizado (AppSidebar.tsx, AdminGestionNavGroup/AdminDatosNavGroup).
-const NAV_SHORTCUTS_ADMIN = [
+// reorganizado (AppSidebar.tsx, menú plano del admin, ADM-13).
+export const NAV_SHORTCUTS_ADMIN = [
   { label: "Ecosistema", to: "/admin", icon: Shield },
   { label: "Startups", to: "/admin/companies", icon: Building2 },
-  { label: "Usuarios", to: "/admin/users", icon: Users },
   { label: "Fondos", to: "/admin/funds", icon: Landmark },
+  { label: "Usuarios", to: "/admin/users", icon: Users },
+  { label: "Conexiones", to: "/admin/connections", icon: Network },
   { label: "Planes y datos", to: "/admin/financial-data", icon: DollarSign },
-  { label: "Planes y cobros", to: "/admin/plans", icon: DollarSign },
+  { label: "Ajustes de la plataforma", to: "/admin/plans", icon: DollarSign, keywords: ["planes y cobros", "planes", "cobros", "registro", "legal", "ia", "topes", "invitaciones", "enlaces", "seats"] },
   { label: "Catálogo de tareas", to: "/admin/roadmap", icon: Map, keywords: ["roadmap", "catálogo roadmap"] },
 ];
 

@@ -53,6 +53,12 @@ describe("Menú lateral: idioma de la navegación (INV-19, INV-20)", () => {
     for (const forma of FORMAS_EN_INGLES) expect(textos).not.toContain(forma);
   });
 
+  it("el rol fondo no tiene Gestión en el menú: pasa a Requisitos (INV-17)", () => {
+    const textos = menuDe("investor", "/overview");
+    expect(textos).not.toContain("Gestión");
+    expect(textos).toContain("Requisitos");
+  });
+
   it("el fondo ve Resumen y Tareas; la startup ve Resumen dentro de Métricas", () => {
     expect(menuDe("investor", "/overview")).toEqual(expect.arrayContaining(["Resumen", "Tareas"]));
   });

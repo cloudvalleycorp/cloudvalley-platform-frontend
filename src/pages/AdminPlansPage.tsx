@@ -14,10 +14,11 @@ import { AiGlobalCard, PilotSettingsCard, SeatSettingsCard } from "@/components/
 import { useAuth } from "@/contexts/AuthContext";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
+import { PLATFORM_SETTINGS_NAME } from "@/lib/plans";
 
 const PLAN_BLOCKS = ["registro", "fondos", "enlaces", "startups", "seats", "ajustes", "invitaciones", "legales"] as const;
 
-// Planes y cobros (spec mvp-planes-seats-y-cobros 5): versión mínima. Solo admin; el servidor responde 403 a cualquier otro rol.
+// Ajustes de la plataforma (spec mvp-planes-seats-y-cobros 5; antes "Planes y cobros", nombre provisional hasta ADM-09): versión mínima. Solo admin; el servidor responde 403 a cualquier otro rol.
 // Basic está liberado y sin vencimiento: no hay prueba, solo lectura ni lista de startups sin fuente de plan.
 export default function AdminPlansPage() {
   const { isAdmin, loading } = useAuth();
@@ -28,7 +29,7 @@ export default function AdminPlansPage() {
   return (
     <AppLayout>
       <div className="page-container space-y-6">
-        <PageHeader title="Planes y cobros" subtitle="Registro, enlaces, topes de conexión, cobertura Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
+        <PageHeader title={PLATFORM_SETTINGS_NAME} subtitle="Registro, enlaces, topes de conexión, cobertura Premium y ajustes globales. Cada cambio pide un motivo y queda registrado." />
 
         <AnchorBlock id="registro" label="Registro" className="space-y-6">
           <SignupSummaryCard />

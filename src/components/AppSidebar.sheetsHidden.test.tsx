@@ -28,7 +28,7 @@ describe("AppSidebar de la startup con planillas ocultas", () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
-    await waitFor(() => expect(screen.getByRole("link", { name: "Explorador" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Valores" })).toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Resumen" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Fuentes de datos" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Salud de datos" })).not.toBeInTheDocument();

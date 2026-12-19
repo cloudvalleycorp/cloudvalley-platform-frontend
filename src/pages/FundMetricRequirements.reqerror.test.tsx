@@ -23,10 +23,10 @@ vi.mock("@/hooks/useSegments", () => ({
   useSegmentMutations: () => ({ upsertSegment: vi.fn(), deleteSegment: vi.fn(), saving: false }),
 }));
 
-const renderIt = () =>
+const renderIt = (url = "/requisitos") =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={["/requisitos"]}>
+      <MemoryRouter initialEntries={[url]}>
         <FundMetricRequirements />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -40,6 +40,15 @@ describe("Requisitos del fondo: error de carga", () => {
     expect(screen.queryByText(/Todavía no le has pedido nada/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(req.retry).toHaveBeenCalledTimes(1);
+  });
+  it("el título es Requisitos, sin el prefijo Gestión, y Segmentos con ?tab=segments (INV-17)", () => {
+    req.status = 500;
+    const { unmount } = renderIt();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Requisitos$/);
+    unmount();
+    renderIt("/requisitos?tab=segments");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Segmentos$/);
+    expect(screen.queryByText(/Gestión/)).toBeNull();
   });
   it("con 403 explica el permiso", () => {
     req.status = 403;
