@@ -66,3 +66,47 @@ export function parseMonthParam(value: string | null, now: Date = new Date()): {
   if (year * 12 + month > now.getFullYear() * 12 + now.getMonth() + 1) return null;
   return { month, year };
 }
+
+export type MonthParamKind = "ok" | "invalid" | "future" | "too_old";
+
+/**
+ * Clasifica ?mes=AAAA-MM para quien necesita decir por qué se ignora: "invalid" (formato roto), "future" (mes que todavía no
+ * empezó), "too_old" (más viejo que `oldest`, el mes más antiguo que se puede elegir) u "ok". Aparte de parseMonthParam, que
+ * solo devuelve el mes o null y usa Metrics.tsx.
+ */
+export function classifyMonthParam(
+  value: string | null,
+  now: Date,
+  oldest: { month: number; year: number },
+): MonthParamKind {
+  if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return "invalid";
+  const [year, month] = value.split("-").map(Number);
+  const index = year * 12 + month;
+  if (index > now.getFullYear() * 12 + now.getMonth() + 1) return "future";
+  if (index < oldest.year * 12 + oldest.month) return "too_old";
+  return "ok";
+}
+
+/** Cuántos meses hacia atrás (contando el actual) se pueden elegir en la ficha del fondo. */
+export const MAX_SELECTABLE_MONTHS = 36;
+
+/** El mes más antiguo elegible: MAX_SELECTABLE_MONTHS meses contando el actual. */
+export function oldestSelectableMonth(now: Date): { month: number; year: number } {
+  const d = new Date(now.getFullYear(), now.getMonth() - (MAX_SELECTABLE_MONTHS - 1), 1);
+  return { month: d.getMonth() + 1, year: d.getFullYear() };
+}
+
+const MONTH_NAMES_LONG = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** { month: 10, year: 2026 } -> "octubre 2026". */
+export function monthLongLabel(period: { month: number; year: number }): string {
+  return `${MONTH_NAMES_LONG[period.month - 1]} ${period.year}`;
+}
+
+/** Cantidad de meses de `a` a `b` (b posterior: positivo). */
+export function monthsBetween(a: { month: number; year: number }, b: { month: number; year: number }): number {
+  return (b.year - a.year) * 12 + (b.month - a.month);
+}

@@ -100,9 +100,10 @@ async function fetchConnectedCompanyMetrics(companyId: string, range: PeriodRang
  * este tipo de usuario (el servidor omite las no publicadas), por eso no hay
  * interruptor de privacidad, envío ni historial de cargas: no se escribe nada.
  */
-export function useConnectedCompanyMetrics(companyId: string | null, range: PeriodRange) {
+export function useConnectedCompanyMetrics(companyId: string | null, range: PeriodRange, reloadKey = 0) {
+  // reloadKey: quien muestra "Reintentar" lo sube para forzar un pedido nuevo (otra clave de caché).
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["connected-company-metrics", companyId, range.from, range.to],
+    queryKey: ["connected-company-metrics", companyId, range.from, range.to, reloadKey],
     queryFn: () => fetchConnectedCompanyMetrics(companyId!, range),
     enabled: !!companyId,
   });

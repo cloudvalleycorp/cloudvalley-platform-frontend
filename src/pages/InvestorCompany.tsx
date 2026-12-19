@@ -58,7 +58,9 @@ import { variationDelta, variationLabel } from "@/lib/variation";
 import { isWithoutCurrency } from "@/lib/valueCurrency";
 import { freshnessLabels } from "@/lib/shareFreshness";
 import { reportOptionLabel, periodLabel, latestSharedPeriod } from "@/lib/sharedReportLabels";
-import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, MONTH_LABELS } from "@/lib/metricPeriod";
+import { periodKey, prevMonth, toPeriodString, periodRange, parsePeriodString, classifyMonthParam, oldestSelectableMonth, monthLongLabel, monthsBetween, MAX_SELECTABLE_MONTHS } from "@/lib/metricPeriod";
+import { lastCompletePeriod } from "@/lib/variation";
+import { Label } from "@/components/ui/label";
 import { useRawFieldValues } from "@/hooks/useRawFieldValues";
 import { useMetricReportData } from "@/hooks/useMetricReportData";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
@@ -78,20 +80,11 @@ import { formatWhen } from "@/lib/recordHistory";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 
-const now = new Date();
-// Mismo horizonte que infoHistory de abajo (12 meses incluyendo el actual)
-// — punto de partida para el rango que le pide evaluate-metrics al abrir
-// el detalle de una métrica.
-const elevenMonthsAgo = (() => {
-  let m = now.getMonth() + 1;
-  let y = now.getFullYear();
-  for (let i = 0; i < 11; i++) {
-    const p = prevMonth(m, y);
-    m = p.m;
-    y = p.y;
-  }
-  return { m, y };
-})();
+// Datos que se piden de la ficha: 60 meses hacia atrás desde hoy. El selector de Métricas llega a 36 meses; los otros 24 son el margen
+// que necesitan SUMLAST, AVGLAST, YTD y formulaHistory (24 meses) para el mes más viejo elegible. Una sola carga y una sola clave de caché:
+// cambiar de mes no vuelve a pedir nada.
+const DATA_MONTHS_BACK = 60;
+const FORMULA_MARGIN_MONTHS = 24;
 
 type CompanyProfile = {
   company_id: string;
@@ -139,6 +132,8 @@ function InvestorCompanyContent() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const now = useMemo(() => new Date(), []);
+  const nowPeriod = useMemo(() => ({ month: now.getMonth() + 1, year: now.getFullYear() }), [now]);
   // INV-57: la pestaña del navegador lleva el nombre de la startup que ya trae la sesión; mientras no esté, queda el título genérico.
   const titleIdx = portfolio_company_ids.findIndex((id) => id === company_id);
   useDocumentTitleFor(titleIdx >= 0 ? portfolio_company_names[titleIdx] : null, company_id);
@@ -209,7 +204,10 @@ function InvestorCompanyContent() {
     })();
   }, [company_id]);
 
-  const [period, setPeriod] = useState({ month: now.getMonth() + 1, year: now.getFullYear() });
+  // Mes del update abierto en la pestaña Updates (selector del reporte legacy, update en vivo y PDF). No depende del mes de Métricas.
+  const [updateMonth, setUpdateMonth] = useState(() => ({ month: now.getMonth() + 1, year: now.getFullYear() }));
+  // Reintento real de la carga de Métricas: sube la clave de los pedidos de series y de campos de la fuente.
+  const [reloadKey, setReloadKey] = useState(0);
   const [openInfo, setOpenInfo] = useState<MetricDef | null>(null);
   const [openRoadmapTask, setOpenRoadmapTask] = useState<RoadmapTask | null>(null);
   const [editingTask, setEditingTask] = useState<RoadmapTask | null>(null);
@@ -225,11 +223,20 @@ function InvestorCompanyContent() {
   useEffect(() => {
     setCurrentFolderId(null);
   }, [company_id]);
-  // 24 meses de margen sobre el período elegido para que SUMLAST/AVGLAST/YTD
-  // sigan calculando — se recalcula (y refetchea) al cambiar de período.
-  const metricsRange = useMemo(() => periodRange(period, 24), [period]);
-  const metrics = useConnectedCompanyMetrics(company_id ?? null, metricsRange);
   const shared = useSharedFinancialReports(company_id ?? null);
+  // Rango fijo (no depende del mes elegido). Si un update es más viejo que lo que cubre, el rango llega hasta 24 meses antes de
+  // ese update: su margen de fórmulas queda como antes de INV-21 y nunca baja a un acumulado con menos meses sin avisar.
+  const metricsMonthsBack = useMemo(() => {
+    let back = DATA_MONTHS_BACK;
+    for (const r of shared.reports) {
+      if (!r.period || !/^\d{4}-\d{1,2}$/.test(r.period)) continue;
+      const { y, m } = parsePeriodString(r.period);
+      back = Math.max(back, monthsBetween({ month: m, year: y }, nowPeriod) + FORMULA_MARGIN_MONTHS);
+    }
+    return back;
+  }, [shared.reports, nowPeriod]);
+  const metricsRange = useMemo(() => periodRange(nowPeriod, metricsMonthsBack), [nowPeriod, metricsMonthsBack]);
+  const metrics = useConnectedCompanyMetrics(company_id ?? null, metricsRange, reloadKey);
   const sharedDocs = useSharedDocuments(company_id ?? null);
   useUnauthorizedRedirect(shared.errorStatus ?? sharedDocs.errorStatus);
   const roadmap = useSharedRoadmap(company_id ?? null);
@@ -268,7 +275,7 @@ function InvestorCompanyContent() {
     periodSyncedFor.current = shared.selectedId;
     if (shared.period) {
       const { y, m } = parsePeriodString(shared.period);
-      setPeriod({ month: m, year: y });
+      setUpdateMonth({ month: m, year: y });
     }
   }, [shared.selectedId, shared.period, shared.loadingDetail]);
 
@@ -312,13 +319,58 @@ function InvestorCompanyContent() {
     setCurrentFolderId(leafId);
   }, [deepLinkDocId, sharedDocs.documents]);
 
-  const { inputsForPeriod, currentInputs, prevInputs, prev, historyInputs, formulaHistory, baseRawFieldPeriods } =
-    useMetricReportData({ metrics: metrics.metrics, entries: metrics.entries, period });
+  // Mes de la pestaña Métricas: se DERIVA de la URL (?mes=AAAA-MM válido) o, sin ella, del último mes con dato de las series
+  // compartidas (sin contar los updates, para que abrir un update no cambie lo que se ve aquí), con tope en el mes en curso;
+  // sin ningún dato, el último mes cerrado. Un ?mes= ilegible, futuro o de hace más de 36 meses se ignora (la URL no se toca).
+  const oldestMonth = useMemo(() => oldestSelectableMonth(now), [now]);
+  const mesParam = searchParams.get("mes");
+  const mesKind = mesParam === null ? null : classifyMonthParam(mesParam, now, oldestMonth);
+  const defaultMonthKey = useMemo(() => {
+    const last = latestSharedPeriod(metrics.entries, []);
+    if (last) {
+      const { y, m } = parsePeriodString(last);
+      if (monthsBetween({ month: m, year: y }, nowPeriod) >= 0) return last;
+    }
+    return lastCompletePeriod(now);
+  }, [metrics.entries, nowPeriod, now]);
+  const metricsMonthKey = mesKind === "ok" && mesParam ? mesParam : defaultMonthKey;
+  const metricsMonth = useMemo(() => {
+    const { y, m } = parsePeriodString(metricsMonthKey);
+    return { month: m, year: y };
+  }, [metricsMonthKey]);
+  const defaultMonth = useMemo(() => {
+    const { y, m } = parsePeriodString(defaultMonthKey);
+    return { month: m, year: y };
+  }, [defaultMonthKey]);
+  const setMetricsMonth = (p: { month: number; year: number }) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("mes", `${p.year}-${String(p.month).padStart(2, "0")}`);
+    // Elegir un mes es un filtro: reemplaza la entrada del historial (cambiar de pestaña sí agrega una).
+    setSearchParams(next, { replace: true, state: location.state });
+  };
+  const monthNotice = (() => {
+    const def = monthLongLabel(defaultMonth);
+    if (mesKind === "invalid") return `Ese mes no es válido. Te mostramos ${def}.`;
+    const asked = mesParam && /^\d{4}-\d{2}$/.test(mesParam) ? monthLongLabel({ month: Number(mesParam.slice(5)), year: Number(mesParam.slice(0, 4)) }) : "";
+    if (mesKind === "future") return `El mes de ${asked} todavía no empezó. Te mostramos ${def}.`;
+    if (mesKind === "too_old") return `Puedes ver hasta ${MAX_SELECTABLE_MONTHS} meses atrás. Te mostramos ${def}.`;
+    return null;
+  })();
 
-  // Ver Metrics.tsx: misma idea, una sola resolución deduplicada de
-  // FIELDSUM/etc. para toda la pantalla.
+  // Dos usos del mismo cálculo en memoria: el mes de Métricas (tarjetas) y el del update (update en vivo y PDF).
+  const metricData = useMetricReportData({ metrics: metrics.metrics, entries: metrics.entries, period: metricsMonth });
+  const updateData = useMetricReportData({ metrics: metrics.metrics, entries: metrics.entries, period: updateMonth });
+  const { currentInputs, prevInputs, prev, historyInputs, formulaHistory } = updateData;
+  const { inputsForPeriod } = metricData;
+
+  // Ver Metrics.tsx: misma idea, una sola resolución deduplicada de FIELDSUM/etc. para toda la pantalla, con la unión
+  // (sin repetidos y ordenada: la clave del hook depende del orden) de los períodos de ambos consumidores.
   const allFormulas = useMemo(() => allCalcDefs.map((d) => d.formula_expression), [allCalcDefs]);
-  const { valuesByPeriod: rawFieldValuesByPeriod, loading: rawFieldsLoading, failure: rawFieldsFailure } = useRawFieldValues(company_id ?? null, baseRawFieldPeriods, allFormulas);
+  const rawPeriods = useMemo(
+    () => Array.from(new Set([...metricData.baseRawFieldPeriods, ...updateData.baseRawFieldPeriods])).sort(),
+    [metricData.baseRawFieldPeriods, updateData.baseRawFieldPeriods]
+  );
+  const { valuesByPeriod: rawFieldValuesByPeriod, loading: rawFieldsLoading, failure: rawFieldsFailure } = useRawFieldValues(company_id ?? null, rawPeriods, allFormulas, reloadKey);
 
   // Métricas calculadas nuevas (query-based) NO se resuelven con
   // evalFormula/formula_expression — ese camino solo sirve para métricas
@@ -331,7 +383,7 @@ function InvestorCompanyContent() {
   // 12 meses (MetricInfoSheet) pide su propio rango, más abajo, solo cuando
   // está abierto, para no sobrecargar evaluate-metrics con datos que nadie
   // está mirando.
-  const prevOfCurrent = prevMonth(period.month, period.year);
+  const prevOfCurrent = prevMonth(metricsMonth.month, metricsMonth.year);
   const queryMetricIds = useMemo(
     () => metrics.metrics.filter((m) => m.metric_type === "calculated" && m.query).map((m) => m.id),
     [metrics.metrics]
@@ -340,9 +392,20 @@ function InvestorCompanyContent() {
     company_id ?? null,
     queryMetricIds,
     queryMetricIds.length > 0
-      ? { period_from: toPeriodString(prevOfCurrent.m, prevOfCurrent.y), period_to: toPeriodString(period.month, period.year) }
+      ? { period_from: toPeriodString(prevOfCurrent.m, prevOfCurrent.y), period_to: toPeriodString(metricsMonth.month, metricsMonth.year) }
       : null
   );
+  // infoHistory (detalle de cada métrica) sigue mirando los últimos 12 meses desde hoy, no el mes elegido (backlog).
+  const elevenMonthsAgo = useMemo(() => {
+    let m = now.getMonth() + 1;
+    let y = now.getFullYear();
+    for (let i = 0; i < 11; i++) {
+      const p = prevMonth(m, y);
+      m = p.m;
+      y = p.y;
+    }
+    return { m, y };
+  }, [now]);
   const evaluatedHistory = useEvaluatedMetrics(
     company_id ?? null,
     openInfo?.metric_type === "calculated" && openInfo.query ? [openInfo.id] : [],
@@ -394,6 +457,73 @@ function InvestorCompanyContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openInfo, metrics.entries, rawFieldValuesByPeriod]);
 
+  // Métricas de la grilla que se calculan con campos de la fuente (FIELD*): mientras esos valores llegan se muestran en carga, y si no
+  // llegaron el error es de toda la pestaña (nunca "Sin dato" de un valor que no se pudo pedir).
+  const rawBasedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const m of allMetrics) {
+      if (m.metric_type !== "calculated" || m.query || !m.formula_expression) continue;
+      if (reportUsesRawFields([{ title: "", subtitle: null, blocks: [{ metric_id: m.id }] }], metricById, allCalcDefs)) ids.add(m.id);
+    }
+    return ids;
+  }, [allMetrics, metricById, allCalcDefs]);
+  const metricsLoadError = !!metrics.loadFailed || !!evaluated.error || (!!rawFieldsFailure && rawBasedIds.size > 0);
+  const retryMetrics = () => {
+    setReloadKey((k) => k + 1);
+    evaluated.retry?.();
+  };
+  const metricTileState = (m: MetricDef): "ready" | "loading" => {
+    if (m.metric_type === "calculated" && m.query) return evaluated.loading ? "loading" : "ready";
+    if (rawBasedIds.has(m.id)) return rawFieldsLoading ? "loading" : "ready";
+    return "ready";
+  };
+  // Opciones del selector: meses contiguos desde el primer mes con dato (series o updates) hasta el mes en curso (vivo o mixto)
+  // o el último mes con dato (versión fija, D79), más el mes pedido por la URL; tope de 36. Sin ningún dato: lista por defecto.
+  const monthOptions = useMemo<string[] | undefined>(() => {
+    const idx = (y: number, m: number) => y * 12 + (m - 1);
+    const found: number[] = [];
+    const add = (p: string) => {
+      if (!/^\d{4}-\d{1,2}$/.test(p)) return;
+      const { y, m } = parsePeriodString(p);
+      if (m >= 1 && m <= 12) found.push(idx(y, m));
+    };
+    for (const series of Object.values(metrics.entries)) for (const [p, v] of Object.entries(series ?? {})) if (typeof v === "number" && Number.isFinite(v)) add(p);
+    for (const r of shared.reports) if (r.period) add(r.period);
+    if (found.length === 0) return undefined;
+    const nowIdx = idx(nowPeriod.year, nowPeriod.month);
+    const first = Math.min(...found);
+    const end = metrics.shareMode === "fixed" ? Math.min(Math.max(...found), nowIdx) : nowIdx;
+    const requested = mesKind === "ok" && mesParam ? idx(Number(mesParam.slice(0, 4)), Number(mesParam.slice(5))) : null;
+    const set = new Set<number>();
+    for (let i = Math.max(first, end - (MAX_SELECTABLE_MONTHS - 1)); i <= end; i++) set.add(i);
+    if (requested !== null) set.add(requested);
+    const list = Array.from(set).sort((a, b) => a - b);
+    while (list.length > MAX_SELECTABLE_MONTHS) {
+      const drop = list[0] === requested ? 1 : 0;
+      list.splice(drop, 1);
+    }
+    return list.reverse().map((i) => `${Math.floor(i / 12)}-${(i % 12) + 1}`);
+  }, [metrics.entries, metrics.shareMode, shared.reports, nowPeriod, mesKind, mesParam]);
+  // El período del update elegido sale del listado (ya cargado), no del detalle.
+  const updatePeriod = shared.period ?? shared.reports.find((r) => r.report_id === shared.selectedId)?.period ?? null;
+  const updateLinkMonth = (() => {
+    if (!updatePeriod || !/^\d{4}-\d{1,2}$/.test(updatePeriod)) return null;
+    const { y, m } = parsePeriodString(updatePeriod);
+    return m >= 1 && m <= 12 ? { month: m, year: y } : null;
+  })();
+  const goToMetricsOfUpdate = () => {
+    if (!updateLinkMonth) return;
+    const { year: y, month: m } = updateLinkMonth;
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "metrics");
+    // Los períodos del servidor vienen como AAAA-M; la URL usa AAAA-MM.
+    next.set("mes", `${y}-${String(m).padStart(2, "0")}`);
+    next.delete("report");
+    next.delete("doc");
+    // Push: Atrás vuelve al update.
+    setSearchParams(next, { state: location.state });
+  };
+
   // PDF del update: se arma acá con lo mismo que se ve en pantalla; el servidor solo autoriza y convierte el HTML.
   // En versión fija sale del values_snapshot enviado; en vivo, del mismo resolver que ReportSectionView.
   const pdfIsLive = shared.mode !== "fixed";
@@ -411,7 +541,7 @@ function InvestorCompanyContent() {
         : [],
     [tab, pdfIsLive, shared.sections, metricById]
   );
-  const pdfEvalRange = periodRange(period, 5);
+  const pdfEvalRange = periodRange(updateMonth, 5);
   const pdfEvaluated = useEvaluatedMetrics(
     company_id ?? null,
     pdfQueryMetricIds,
@@ -441,13 +571,13 @@ function InvestorCompanyContent() {
     setExportingPdf(true);
     const pdfTab = openPdfTab();
     try {
-      const periodStr = pdfIsLive ? toPeriodString(period.month, period.year) : (shared.period ?? toPeriodString(period.month, period.year));
+      const periodStr = pdfIsLive ? toPeriodString(updateMonth.month, updateMonth.year) : (shared.period ?? toPeriodString(updateMonth.month, updateMonth.year));
       const { y, m } = parsePeriodString(periodStr);
       const sections = pdfIsLive
         ? buildLivePdfSections({
             sections: shared.sections,
             metricById,
-            period,
+            period: updateMonth,
             currentInputs,
             prevInputs,
             historyInputs,
@@ -498,7 +628,6 @@ function InvestorCompanyContent() {
   // El período del update elegido sale del listado (ya cargado), no del detalle: así el
   // chip no parpadea con el selector de mes mientras el detalle carga.
   // Con el listado cargado pero sin selección resuelta (la asigna un efecto) tampoco se pinta el selector de mes.
-  const updatePeriod = shared.period ?? shared.reports.find((r) => r.report_id === shared.selectedId)?.period ?? null;
   const lastUpdateAt = useMemo(() => {
     let last: string | null = null;
     for (const r of shared.reports) if (r.published_at && (last === null || r.published_at > last)) last = r.published_at;
@@ -606,11 +735,17 @@ function InvestorCompanyContent() {
 
               {tab === "metrics" && (
                 <MetricsGrid
-                  emptyText={`${profile.name} todavía no publicó métricas.`}
+                  emptyText={`${profile.name} no está compartiendo métricas con tu fondo.`}
                   noAccess={noAccess}
                   loading={metrics.loading}
+                  loadError={metricsLoadError}
+                  onRetry={retryMetrics}
                   metrics={allMetrics}
-                  currentPeriod={period}
+                  currentPeriod={metricsMonth}
+                  onPeriodChange={setMetricsMonth}
+                  periodOptions={monthOptions}
+                  notice={monthNotice}
+                  tileState={metricTileState}
                   resolveValue={resolveValue}
                   withoutCurrency={(m, month, year) => isWithoutCurrency(m, metrics.currencies, toPeriodString(month, year))}
                   onOpen={setOpenInfo}
@@ -639,7 +774,12 @@ function InvestorCompanyContent() {
                       {shared.reports.length > 0 && updatePeriod ? (
                         <Badge variant="neutral">Período: {periodLabel(updatePeriod)}</Badge>
                       ) : (
-                        shared.reports.length > 0 && !!shared.selectedId && !shared.loadingDetail && <PeriodSelect period={period} onChange={setPeriod} />
+                        shared.reports.length > 0 && !!shared.selectedId && !shared.loadingDetail && <PeriodSelect period={updateMonth} onChange={setUpdateMonth} />
+                      )}
+                      {shared.reports.length > 0 && updateLinkMonth && !noAccess && (
+                        <Button variant="ghost" size="sm" onClick={goToMetricsOfUpdate}>
+                          Ver todas las métricas de {monthLongLabel(updateLinkMonth)}
+                        </Button>
                       )}
                       {shared.selectedId && shared.sections && !noAccess && !shared.unavailable && !shared.snapshotMissing && (
                         <Button
@@ -653,6 +793,12 @@ function InvestorCompanyContent() {
                       )}
                     </div>
                   </div>
+                  {!noAccess && !shared.loadingReports && !shared.isError && shared.reports.length > 0 && (
+                    <p className="text-base text-text-secondary">
+                      Los updates que {profile.name} te envió. Cada uno es lo que quiso contarte de un mes.
+                      {shared.mode === "fixed" ? " Se ven tal como los envió." : ""}
+                    </p>
+                  )}
                   {pdfBlockedReason && shared.selectedId && shared.sections && !noAccess && !shared.unavailable && !shared.snapshotMissing && (
                     <p id="pdf-no-disponible" className="text-xs text-text-secondary sm:text-right">{pdfBlockedReason}</p>
                   )}
@@ -688,7 +834,7 @@ function InvestorCompanyContent() {
                       dataUpdatedAt={shared.dataUpdatedAt}
                       valuesSnapshot={shared.valuesSnapshot}
                       metricById={metricById}
-                      periodStr={shared.period ?? toPeriodString(period.month, period.year)}
+                      periodStr={shared.period ?? toPeriodString(updateMonth.month, updateMonth.year)}
                       numberFormat={shared.numberFormat}
                       timezone={shared.timezone}
                       renderLive={() => (
@@ -703,10 +849,10 @@ function InvestorCompanyContent() {
                               historyInputs={historyInputs}
                               formulaHistory={formulaHistory}
                               calcDefs={allCalcDefs}
-                              rawFieldValues={rawFieldValuesByPeriod[toPeriodString(period.month, period.year)] ?? {}}
+                              rawFieldValues={rawFieldValuesByPeriod[toPeriodString(updateMonth.month, updateMonth.year)] ?? {}}
                               prevRawFieldValues={rawFieldValuesByPeriod[toPeriodString(prev.m, prev.y)] ?? {}}
                               companyId={company_id ?? null}
-                              period={period}
+                              period={updateMonth}
                               onInfo={setOpenInfo}
                               numberFormat={shared.numberFormat}
                               currencies={metrics.currencies}
@@ -1005,8 +1151,14 @@ function MetricsGrid({
   emptyText,
   noAccess,
   loading,
+  loadError,
+  onRetry,
   metrics,
   currentPeriod,
+  onPeriodChange,
+  periodOptions,
+  notice,
+  tileState,
   resolveValue,
   withoutCurrency,
   onOpen,
@@ -1019,8 +1171,16 @@ function MetricsGrid({
   emptyText: string;
   noAccess: boolean;
   loading: boolean;
+  loadError: boolean;
+  onRetry: () => void;
   metrics: MetricDef[];
   currentPeriod: { month: number; year: number };
+  onPeriodChange: (p: { month: number; year: number }) => void;
+  periodOptions: string[] | undefined;
+  /** Aviso cuando el ?mes= de la URL no se pudo usar. */
+  notice: string | null;
+  /** "loading" mientras llega el valor de una métrica calculada: nunca se muestra "Sin dato" de un valor en camino. */
+  tileState: (m: MetricDef) => "ready" | "loading";
   resolveValue: (m: MetricDef, month: number, year: number) => number | null;
   withoutCurrency: (m: MetricDef, month: number, year: number) => boolean;
   onOpen: (m: MetricDef) => void;
@@ -1039,6 +1199,7 @@ function MetricsGrid({
     );
   }
   if (loading) return <LoadingState variant="centered" className="py-12" />;
+  if (loadError) return <LoadError what="las métricas" onRetry={onRetry} forbiddenHint="Pídele acceso a la startup." className="p-8" />;
   if (metrics.length === 0) {
     return <EmptyState icon={FileText} title={emptyText} description="Aquí verás sus métricas y cómo cambian mes a mes. Aparecen cuando la startup las comparte con tu fondo." className="p-8" />;
   }
@@ -1051,12 +1212,23 @@ function MetricsGrid({
   const freshness = freshnessLabels(shareMode, sentWhen, when);
   return (
     <div className="space-y-4">
-    {freshness.length > 0 && (
-      <p className="text-base text-text-secondary">{freshness.join(" · ")}</p>
+    {notice && (
+      <p role="status" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base text-text-secondary">
+        {notice}
+      </p>
     )}
+    <div className="flex items-center gap-3">
+      <Label htmlFor="metrics-month" className="text-text-secondary">Mes</Label>
+      <PeriodSelect id="metrics-month" period={currentPeriod} onChange={onPeriodChange} options={periodOptions} />
+    </div>
+    <p className="text-base text-text-secondary">
+      Valores de {monthLongLabel(currentPeriod)} y su cambio frente al mes anterior.
+      {freshness.length > 0 ? ` ${freshness.join(" · ")}` : ""}
+    </p>
     <p className="text-base text-text-secondary">Toca una métrica para ver qué es, cómo se calcula y su evolución.</p>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {metrics.map((m) => {
+        if (tileState(m) === "loading") return <StatTile key={m.id} label={m.name} value={null} state="loading" />;
         const raw = resolveValue(m, currentPeriod.month, currentPeriod.year);
         const isNotApplicable = notApplicable(m, raw);
         const current = applicableValue(m, raw);

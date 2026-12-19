@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { extractRawFieldQueries, resolveRawFieldQueries, type RawFieldFailure } from "@/lib/formulaEngine";
 
 /**
@@ -17,7 +17,9 @@ import { extractRawFieldQueries, resolveRawFieldQueries, type RawFieldFailure } 
 export function useRawFieldValues(
   companyId: string | null,
   periods: string[],
-  formulas: (string | null | undefined)[]
+  formulas: (string | null | undefined)[],
+  // Quien muestra "Reintentar" lo sube para volver a pedir los mismos períodos y fórmulas.
+  reloadKey = 0
 ): {
   valuesByPeriod: Record<string, Record<string, number | null>>;
   loading: boolean;
@@ -26,7 +28,9 @@ export function useRawFieldValues(
   failure: RawFieldFailure | null;
 } {
   const [valuesByPeriod, setValuesByPeriod] = useState<Record<string, Record<string, number | null>>>({});
-  const [loading, setLoading] = useState(false);
+  // Clave del último pedido ya resuelto: mientras no coincida con la actual hay un pedido pendiente, y `loading` es true
+  // desde el mismo render en que cambian los períodos (no un render después), así nadie lee "sin dato" de un mes que viene en camino.
+  const [settledKey, setSettledKey] = useState<string | null>(null);
   const [failure, setFailure] = useState<RawFieldFailure | null>(null);
 
   // Claves estables para el efecto: no queremos re-disparar solo porque los
@@ -34,6 +38,12 @@ export function useRawFieldValues(
   // realmente cambió.
   const periodsKey = periods.join(",");
   const formulasKey = formulas.filter(Boolean).join("\n---\n");
+  const hasQueries = useMemo(
+    () => formulasKey.split("\n---\n").filter(Boolean).some((f) => extractRawFieldQueries(f).length > 0),
+    [formulasKey]
+  );
+  const requestKey = `${companyId}|${periodsKey}|${formulasKey}|${reloadKey}`;
+  const pending = !!companyId && periodsKey !== "" && hasQueries && settledKey !== requestKey;
 
   useEffect(() => {
     const periodList = periodsKey ? periodsKey.split(",") : [];
@@ -48,7 +58,6 @@ export function useRawFieldValues(
     }
     let cancelled = false;
     let failed: RawFieldFailure | null = null;
-    setLoading(true);
     resolveRawFieldQueries(queries, companyId, periodList, (kind) => {
       failed = kind;
     })
@@ -58,12 +67,14 @@ export function useRawFieldValues(
         setFailure(failed);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setSettledKey(requestKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [companyId, periodsKey, formulasKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, periodsKey, formulasKey, reloadKey]);
 
-  return { valuesByPeriod, loading, failure };
+  // Un fallo anterior no se arrastra mientras hay un pedido nuevo en camino (un reintento).
+  return { valuesByPeriod, loading: pending, failure: pending ? null : failure };
 }
