@@ -1,4 +1,5 @@
 import { PLAN_CONTACT_EMAIL, PLATFORM_SETTINGS_NAME, formatPlanDate } from "@/lib/plans";
+import { ASSISTANT_UNAVAILABLE_FUND } from "@/lib/planCopy";
 
 // Tope mensual de IA (D99, D100). Contrato: `task-d99-backend-report.md`. Un crédito por consulta de IA; el pozo es de la
 // cuenta (startup o fondo) y se renueva el día 1. Textos de tú (D104). Nunca se muestran topes ni usos de otras partes.
@@ -22,11 +23,34 @@ export function creditAudience(role: string | null | undefined, isOwner: boolean
 /** Sin cuota o sin dato del servidor: no se habla de configuración ni de créditos. */
 export const AI_UNAVAILABLE_MESSAGE = `La IA no está disponible en tu cuenta por ahora. Escríbenos a ${PLAN_CONTACT_EMAIL}.`;
 
+/**
+ * D191: el tope de IA de los fondos es una definición única del admin; el fondo no lo gestiona. Un solo texto para
+ * "tope agotado o en 0" del fondo (panel, "Tu plan" y aviso de error). La startup no cambia. "Sin definición cargada" usa ASSISTANT_UNAVAILABLE_FUND.
+ */
+export const AI_EXHAUSTED_MESSAGE = "Se acabaron tus consultas de este mes. Se renuevan el día 1.";
+
+/** Texto del fondo cuando el Asistente no se ofrece: tope agotado o en 0, o sin definición cargada. */
+export function fundAssistantBlockedText(state: string | null | undefined): string {
+  return state === "exhausted" ? AI_EXHAUSTED_MESSAGE : ASSISTANT_UNAVAILABLE_FUND;
+}
+
+export type AssistantBlock = { message: string; /** El fondo tiene botón "Escribir al equipo". */ contact: boolean };
+
+/**
+ * Qué se muestra en lugar de la caja del Asistente del FONDO cuando `get-plan.ai_credits` ya dice que no hay consultas:
+ * `exhausted` (tope en 0 o gastado) o `not_configured`. D191 y ADR-0102: sin efecto para la startup ni el admin (null: queda la caja y manda el servidor).
+ */
+export function assistantCreditsBlock(state: string | null | undefined, audience: CreditAudience): AssistantBlock | null {
+  if (audience !== "fund" || (state !== "exhausted" && state !== "not_configured")) return null;
+  return { message: fundAssistantBlockedText(state), contact: true };
+}
+
 export type AiCreditFailure = { code: AiCreditCode; message: string; retryable: boolean };
 
 export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): AiCreditFailure {
   switch (code) {
     case "credits_exhausted": {
+      if (audience === "fund") return { code, message: AI_EXHAUSTED_MESSAGE, retryable: false };
       if (audience === "admin") return { code, message: `Se agotaron las consultas de IA del mes. Se renuevan el día 1. El tope se ajusta en ${PLATFORM_SETTINGS_NAME}.`, retryable: false };
       const base = "Ya usaste tus consultas de IA de este mes. Se renuevan el día 1.";
       const exit =
@@ -38,7 +62,12 @@ export function aiCreditFailure(code: AiCreditCode, audience: CreditAudience): A
     case "ai_credits_not_configured":
       return {
         code,
-        message: audience === "admin" ? `El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en ${PLATFORM_SETTINGS_NAME}.` : AI_UNAVAILABLE_MESSAGE,
+        message:
+          audience === "admin"
+            ? `El Asistente no está disponible por ahora: el tope mensual de IA de esta cuenta no está cargado. Se carga en ${PLATFORM_SETTINGS_NAME}.`
+            : audience === "fund"
+              ? ASSISTANT_UNAVAILABLE_FUND
+              : AI_UNAVAILABLE_MESSAGE,
         retryable: false,
       };
     case "ai_credits_check_failed":
@@ -151,6 +180,7 @@ export function aiMeterModel(c: AiCreditsView, audience: CreditAudience): AiMete
     case "exhausted": {
       const numbers = hasNumbers ? { used: c.used as number, limit: c.limit as number } : { used: null, limit: null };
       const label = hasNumbers ? `Usaste ${num(numbers.used as number)} de ${num(numbers.limit as number)} consultas de IA este mes` : base.label;
+      if (audience === "fund") return { ...base, ...numbers, label, summary: AI_EXHAUSTED_MESSAGE };
       return audience === "member"
         ? { ...base, ...numbers, label, summary: `Ya usaste tus consultas de IA de este mes. Se renuevan ${renewOn}.`, note: aiContactSentence(audience) }
         : { ...base, ...numbers, label, summary: `Ya usaste tus consultas de IA de este mes. Se renuevan ${renewOn}, o escríbenos a ${PLAN_CONTACT_EMAIL} para ampliar.` };

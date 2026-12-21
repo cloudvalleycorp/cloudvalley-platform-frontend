@@ -73,6 +73,14 @@ describe("Tu plan: consumo de IA del mes", () => {
     expect(meter.textContent).not.toMatch(/team@/);
   });
 
+  it("startup con tope en 0 (agotado, limit 0): conserva el medidor y el texto de siempre (D191 es solo del fondo)", async () => {
+    body = () => ({ plan: plan(), ai_credits: { state: "exhausted", used: 0, limit: 0, remaining: 0, renews_at: "2026-12-01T00:00:00+00:00" } });
+    renderUi(<Plan />);
+    const meter = await screen.findByTestId("ai-usage");
+    expect(meter).toHaveTextContent(`Ya usaste tus consultas de IA de este mes. Se renuevan el ${RENEWS}.`);
+    expect(screen.queryByText("El Asistente no está disponible en tu cuenta por ahora.")).not.toBeInTheDocument();
+  });
+
   it("no configurado o sin verificar: no se lista ni se ofrece el Asistente y no hay barra", async () => {
     body = () => ({ plan: plan(), ai_credits: { state: "not_configured", used: 0, limit: null, remaining: null, renews_at: null } });
     const first = renderUi(<Plan />);
@@ -141,10 +149,10 @@ describe("Plan del fondo: uso de IA", () => {
 });
 
 describe("Mensajes de créditos: salida por rol, en tú", () => {
-  it("credits_exhausted: el dueño sabe qué hacer; el miembro, quién gestiona; el fondo, a quién escribir; el admin, dónde ajustar", () => {
+  it("credits_exhausted: el dueño sabe qué hacer; el miembro, quién gestiona; el fondo, el texto único; el admin, dónde ajustar", () => {
     expect(aiCreditFailure("credits_exhausted", "owner").message).toMatch(/Se renuevan el día 1\..*escríbenos a team@cloudvalley\.vc/);
     expect(aiCreditFailure("credits_exhausted", "member").message).toMatch(/Lo gestiona el dueño de la startup/);
-    expect(aiCreditFailure("credits_exhausted", "fund").message).toMatch(/Para ampliar.*team@cloudvalley\.vc/);
+    expect(aiCreditFailure("credits_exhausted", "fund").message).toBe("Se acabaron tus consultas de este mes. Se renuevan el día 1.");
     expect(aiCreditFailure("credits_exhausted", "admin").message).toMatch(/Ajustes de la plataforma/);
   });
   it("ai_credits_check_failed es reintentable y el resto no", () => {

@@ -18,7 +18,8 @@ describe("Asistente: errores de consultas de IA (D99)", () => {
     const m = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("user", false) });
     expect(m.message).toMatch(/Lo gestiona el dueño de la startup/);
     const f = await agentFailureFromResponse(res(403, { code: "credits_exhausted" }), { confirming: false, audience: creditAudience("investor", true) });
-    expect(f.message).toMatch(/Para ampliar, escríbenos a team@cloudvalley\.vc/);
+    // D191: el fondo no ve salida de ampliación; un solo texto de tope agotado.
+    expect(f.message).toBe("Se acabaron tus consultas de este mes. Se renuevan el día 1.");
     expect(m.message + f.message).not.toMatch(/\d{2,}/);
   });
 

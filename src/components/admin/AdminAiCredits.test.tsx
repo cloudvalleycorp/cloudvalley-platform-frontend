@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
 import { CompanyCreditOverride } from "@/components/admin/CompanyCreditOverride";
+import { FundAiCreditsCard } from "@/components/admin/FundAiCreditsCard";
 import { FundPlanPanel } from "@/components/admin/FundPlanPanel";
 import { buildFundPlanPayload, parseCredits, validateFundPlanForm } from "@/lib/planForms";
 
@@ -178,16 +179,79 @@ describe("Tope mensual de IA del fondo", () => {
   it("el panel muestra 'Sin definir' cuando no hay tope", async () => {
     wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
     expect(await screen.findByText("Tope mensual de IA")).toBeInTheDocument();
-    expect(screen.getByText("Tope mensual de IA").nextSibling).toHaveTextContent("Sin definir");
+    expect(screen.getByText("Tope mensual de IA").nextSibling).toHaveTextContent("Sin cargar: el Asistente de este fondo no funciona hasta que se cargue la definición");
   });
 
-  it("el formulario manda ai_credits_monthly solo si se cargó, y nunca 0 por vacío", () => {
-    const orig = { plan: "basic" as const, cap: 5, until: null, credits: null };
-    const base = { cap: "", plan: "basic" as const, validUntil: "", reason: "motivo suficiente" };
-    expect(buildFundPlanPayload("f1", { ...base, credits: "" }, orig)).not.toHaveProperty("ai_credits_monthly");
-    expect(buildFundPlanPayload("f1", { ...base, credits: "0" }, orig)).toMatchObject({ ai_credits_monthly: 0 });
-    expect(buildFundPlanPayload("f1", { ...base, credits: "300" }, orig)).toMatchObject({ ai_credits_monthly: 300 });
-    expect(validateFundPlanForm({ ...base, credits: "1000001" }, { creating: false, originalUntil: null }).credits).toBeTruthy();
+  it("la ficha dice que usa la definición única cuando el servidor la informa", async () => {
+    fundPlan = { ...fundPlan, ai_credits_effective: { value: 300, source: "definition" } };
+    wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
+    expect(await screen.findByText("Tope mensual de IA")).toBeInTheDocument();
+    expect(screen.getByText("Tope mensual de IA").nextSibling).toHaveTextContent("Usa la definición única: 300 consultas por mes");
+  });
+
+  it("el formulario del fondo ya no tiene tope de IA ni lo manda (D191)", () => {
+    const orig = { cap: 5, until: null };
+    const base = { cap: "", validUntil: "", reason: "motivo suficiente" };
+    expect(buildFundPlanPayload("f1", base, orig)).not.toHaveProperty("ai_credits_monthly");
+    expect(buildFundPlanPayload("f1", { ...base, credits: "300" } as never, orig)).not.toHaveProperty("ai_credits_monthly");
+    expect(validateFundPlanForm({ ...base, credits: "1000001" } as never, { creating: false, originalUntil: null })).not.toHaveProperty("credits");
     expect(Number.isNaN(parseCredits("1.5"))).toBe(true);
+  });
+});
+
+describe("Consultas de IA de los fondos (definición única, D191)", () => {
+  let current: { ai_credits_monthly: number | null; configured: boolean };
+  beforeEach(() => {
+    current = { ai_credits_monthly: null, configured: false };
+    const base = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).getMockImplementation()!;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
+      if (String(u).includes("entity=fund_ai_credits")) return json({ fund_ai_credits: { ...current, updated_at: null, updated_by: null } });
+      return base(u, init);
+    });
+  });
+  const open = async () => {
+    wrap(<FundAiCreditsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: /^(Cargar|Editar) el tope de consultas de IA de los fondos$/ }));
+  };
+
+  it("sin cargar dice que el Asistente de todos los fondos no funciona", async () => {
+    wrap(<FundAiCreditsCard />);
+    expect(await screen.findByTestId("fund-ai-credits-value")).toHaveTextContent("Sin cargar: el Asistente de todos los fondos no funciona hasta que cargues el tope");
+  });
+
+  it("carga el tope con motivo y manda solo set_fund_ai_credits", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "200" } });
+    reason("Definición inicial de los fondos");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Tope de IA de los fondos guardado."));
+    expect(posts).toEqual([{ action: "set_fund_ai_credits", ai_credits_monthly: 200, reason: "Definición inicial de los fondos" }]);
+  });
+
+  it("al bajar, el 409 pide confirmar y se reintenta con confirm_affected_funds", async () => {
+    current = { ai_credits_monthly: 500, configured: true };
+    let n = 0;
+    postResponse = () => (n++ === 0 ? json({ code: "confirmation_required", affected_funds: 3, current: 500, requested: 100 }, 409) : json({ fund_ai_credits: {} }));
+    await open();
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "100" } });
+    reason("Ajuste del tope por costos");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Vas a bajar el tope de 3 fondos. Confirma para aplicarlo.")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar y guardar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(posts[1]).toMatchObject({ action: "set_fund_ai_credits", ai_credits_monthly: 100, confirm_affected_funds: 3 });
+  });
+
+  it("pilot_check_unavailable se explica y no declara éxito", async () => {
+    current = { ai_credits_monthly: 500, configured: true };
+    postResponse = () => json({ code: "pilot_check_unavailable", error: "x" }, 409);
+    await open();
+    fireEvent.change(screen.getByLabelText("Consultas de IA por mes"), { target: { value: "100" } });
+    reason("Ajuste del tope por costos");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos contar los fondos afectados");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

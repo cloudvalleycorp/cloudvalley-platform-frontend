@@ -1,7 +1,8 @@
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { Button, Card } from "@/components/ds";
-import { ASSISTANT_UNAVAILABLE_FUND, ASSISTANT_UNVERIFIED } from "@/lib/planCopy";
+import { ASSISTANT_UNVERIFIED } from "@/lib/planCopy";
+import { fundAssistantBlockedText } from "@/lib/aiCredits";
 import { assistantState } from "@/lib/assistantAvailability";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
@@ -67,11 +68,11 @@ export function FundPlanCard() {
           </tbody>
         </table>
       </div>
-      {query.data?.ai_credits && assistantState(query.data.ai_credits) === "available" && (
+      {query.data?.ai_credits && assistantState(query.data.ai_credits, "fund") === "available" && (
         <AiUsageMeter credits={query.data.ai_credits} audience="fund" hideContact={fp.can_manage} data-testid="ai-usage" />
       )}
-      {assistantState(query.data?.ai_credits) === "unavailable" && <p className="text-base text-text-secondary">{ASSISTANT_UNAVAILABLE_FUND}</p>}
-      {assistantState(query.data?.ai_credits) === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
+      {assistantState(query.data?.ai_credits, "fund") === "unavailable" && <p className="text-base text-text-secondary">{fundAssistantBlockedText(query.data?.ai_credits?.state)}</p>}
+      {assistantState(query.data?.ai_credits, "fund") === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
       {!view.cause && fp.state !== "check_failed" && (
         <p className="text-base text-text-secondary">
           Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo.{" "}
