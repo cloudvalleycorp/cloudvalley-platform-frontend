@@ -81,7 +81,20 @@ describe("Buscador del admin: paridad con el menú lateral", () => {
     renderAt("/admin");
     const nav = document.querySelector('[data-sidebar="menu"]') as HTMLElement;
     const links = within(nav).getAllByRole("link");
-    expect(NAV_SHORTCUTS_ADMIN.map((i) => i.label)).toEqual(links.map((a) => a.textContent?.trim()));
-    expect(NAV_SHORTCUTS_ADMIN.map((i) => i.to)).toEqual(MENU.map(([, to]) => to));
+    // D205 (ADM-09): el buscador suma una entrada por pestaña de Ajustes de la plataforma, que no existe en el menú
+    // (ese tiene una sola). Son enlaces con ?bloque= a /admin/plans. Todo lo demás coincide con el menú, en rótulo, ruta y orden.
+    const isTabShortcut = (to: string) => to.startsWith("/admin/plans?bloque=");
+    const menuShortcuts = NAV_SHORTCUTS_ADMIN.filter((i) => !isTabShortcut(i.to));
+    expect(menuShortcuts.map((i) => i.label)).toEqual(links.map((a) => a.textContent?.trim()));
+    expect(menuShortcuts.map((i) => i.to)).toEqual(MENU.map(([, to]) => to));
+  });
+
+  it("las entradas extra del buscador son solo las pestañas de Ajustes de la plataforma", () => {
+    const extras = NAV_SHORTCUTS_ADMIN.filter((i) => !MENU.some(([, to]) => to === i.to));
+    expect(extras.map((i) => i.to)).toEqual([
+      "/admin/plans?bloque=fondos",
+      "/admin/plans?bloque=ajustes",
+      "/admin/plans?bloque=legales",
+    ]);
   });
 });

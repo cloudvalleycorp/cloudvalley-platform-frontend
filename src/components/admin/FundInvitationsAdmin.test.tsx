@@ -105,7 +105,7 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/tope de consultas de IA de las startups cubiertas/);
   });
 
-  it("ADM-13: con code covered_required ofrece 'Ir a Ajustes de la plataforma' (por la causa, no por el texto) y el enlace cierra el diálogo", async () => {
+  it("ADM-13: con code covered_required ofrece 'Ir a la pestaña IA' (por la causa, no por el texto) y el enlace cierra el diálogo", async () => {
     fundPlan = { ...fundPlan, plan: "premium" };
     routes = (url, method) => (method === "POST" && url.includes("manage-plans") ? json({ error: "texto cualquiera", code: "covered_required" }, 409) : undefined);
     wrap(<FundPlanPanel fundId="f1" fundName="Fondo Norte" />);
@@ -113,7 +113,7 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Invitaciones activadas" }));
     reason("Piloto acordado con el fondo");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    const link = await screen.findByRole("link", { name: "Ir a Ajustes de la plataforma" });
+    const link = await screen.findByRole("link", { name: "Ir a la pestaña IA" });
     expect(link).toHaveAttribute("href", "/admin/plans?bloque=ajustes");
     expect(screen.queryByText(/Planes y cobros/)).toBeNull();
     fireEvent.click(link);

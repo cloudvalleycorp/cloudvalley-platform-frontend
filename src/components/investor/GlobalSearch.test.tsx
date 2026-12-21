@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { GlobalSearch } from "@/components/investor/GlobalSearch";
 
 const portfolio = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
@@ -135,6 +135,28 @@ describe("GlobalSearch del admin (ADM-13)", () => {
     const option = screen.getByRole("option", { name: /Ajustes de la plataforma/ });
     fireEvent.click(option);
     expect(screen.getByText("pantalla de ajustes")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Ajustes: planes y cobertura Premium", "planes y cobros", "/admin/plans?bloque=fondos"],
+    ["Ajustes: IA", "inteligencia artificial", "/admin/plans?bloque=ajustes"],
+    ["Ajustes: correos y legal", "no volver a escribir", "/admin/plans?bloque=legales"],
+  ])("D205: la entrada '%s' (buscando '%s') navega a %s", (label, query, url) => {
+    const Where = () => {
+      const l = useLocation();
+      return <div data-testid="where">{l.pathname + l.search}</div>;
+    };
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <Routes>
+          <Route path="/admin" element={<GlobalSearch open onOpenChange={vi.fn()} companies={[]} role="admin" companyId={null} />} />
+          <Route path="/admin/plans" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: query } });
+    fireEvent.click(screen.getByRole("option", { name: label }));
+    expect(screen.getByTestId("where")).toHaveTextContent(url);
   });
 
   it("no queda un ítem con el nombre viejo y conserva Planes y datos y Catálogo de tareas", () => {
