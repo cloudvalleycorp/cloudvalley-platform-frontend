@@ -5,6 +5,7 @@ import Metrics from "@/pages/Metrics";
 
 const owner = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/hooks/useReadOnly", () => ({ useReadOnly: () => ({ readOnly: false, reason: null, explanation: null, writeProps: {} }) }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ role: "user", company_id: "c1", is_owner: owner.is_owner, loading: false, user: { id: "u1" } }),
 }));

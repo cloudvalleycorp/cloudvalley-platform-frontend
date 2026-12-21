@@ -200,3 +200,71 @@ describe("useDocuments: recarga de las tareas del Data Room", () => {
     expect(keys).toEqual(expect.arrayContaining(["roadmap", "data-room-tasks", "data-room-documents"]));
   });
 });
+
+describe("useDocuments: Revisado (D204)", () => {
+  const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+  const pdf = () => new File(["abc"], "a.pdf", { type: "application/pdf" });
+  const doc = (over: Record<string, unknown>) => ({
+    id: "d1", folder_id: "f1", category: null, name: "Balance.pdf", status: "uploaded", file_url: null, task_id: null,
+    task_title: null, is_public: true, verified_at: null, verified_by: null, created_at: "2026-11-01T00:00:00Z", ...over,
+  });
+  const setup = async (d: Record<string, unknown>, handler: (path: string) => Response | Promise<Response> = () => json({ ok: true })) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/list-documents")) return json({ documents: [d] });
+        if (path.endsWith("/get-document-upload-url")) return json({ upload_url: "https://bucket/x", storage_path: "p" });
+        if (String(url).startsWith("https://bucket")) return json({});
+        return handler(path);
+      })
+    );
+    const { result } = renderHook(() => useDocuments("c1"), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    return result;
+  };
+
+  it("marcar: toast nuevo y verified_at poblado en la caché", async () => {
+    const ok = vi.spyOn(toast, "success").mockImplementation(() => "" as never);
+    const result = await setup(doc({ status: "uploaded" }));
+    await result.current.setVerified("d1", true);
+    expect(ok).toHaveBeenCalledWith("Marcado como revisado.");
+    await waitFor(() => expect(result.current.documents[0].status).toBe("verified"));
+    expect(result.current.documents[0].verified_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("quitar: toast nuevo y verified_at null", async () => {
+    const ok = vi.spyOn(toast, "success").mockImplementation(() => "" as never);
+    const result = await setup(doc({ status: "verified", verified_at: "2026-11-02T00:00:00Z", verified_by: "u1" }));
+    await result.current.setVerified("d1", false);
+    expect(ok).toHaveBeenCalledWith("Ya no figura como revisado.");
+    await waitFor(() => expect(result.current.documents[0].status).toBe("uploaded"));
+    expect(result.current.documents[0].verified_at).toBeNull();
+  });
+
+  it("fallo de red: texto nuevo y restaura status, verified_at y verified_by", async () => {
+    const err = vi.spyOn(toast, "error").mockImplementation(() => "" as never);
+    const result = await setup(doc({ status: "verified", verified_at: "2026-11-02T00:00:00Z", verified_by: "u1" }), () => {
+      throw new Error("red");
+    });
+    await result.current.setVerified("d1", false);
+    expect(err).toHaveBeenCalledWith("No pudimos actualizar el estado. Inténtalo de nuevo.");
+    await waitFor(() => expect(result.current.documents[0].status).toBe("verified"));
+    expect(result.current.documents[0].verified_at).toBe("2026-11-02T00:00:00Z");
+    expect(result.current.documents[0].verified_by).toBe("u1");
+  });
+
+  it("reemplazar el archivo de un documento revisado avisa que vuelve a figurar sin revisar", async () => {
+    const ok = vi.spyOn(toast, "success").mockImplementation(() => "" as never);
+    const result = await setup(doc({ status: "verified", verified_at: "2026-11-02T00:00:00Z", file_url: "https://x/a.pdf" }));
+    expect(await result.current.uploadFile("d1", pdf())).toBe(true);
+    expect(ok).toHaveBeenCalledWith("Archivo reemplazado. Vuelve a figurar sin revisar.");
+  });
+
+  it.each(["uploaded", "missing"])("subir sobre un documento %s sigue diciendo Documento cargado", async (status) => {
+    const ok = vi.spyOn(toast, "success").mockImplementation(() => "" as never);
+    const result = await setup(doc({ status }));
+    expect(await result.current.uploadFile("d1", pdf())).toBe(true);
+    expect(ok).toHaveBeenCalledWith("Documento cargado");
+  });
+});

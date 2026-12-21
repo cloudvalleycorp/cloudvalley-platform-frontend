@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Settings2 } from "lucide-react";
 import { Button, Card, CardMessage, StatTile, type StatDelta } from "@/components/ds";
 import { KpiPickerDialog } from "@/components/metrics/KpiPickerDialog";
-import { latestReading, periodMonthName, type MetricDef } from "@/lib/metrics";
-import { DASHBOARD_KPI_MAX, defaultDashboardKpiIds, kpiCurrencyNote, type KpiSaveOutcome } from "@/lib/dashboardKpis";
-import { compareWithPrevious, variationDelta } from "@/lib/variation";
+import { periodMonthName, type MetricDef } from "@/lib/metrics";
+import { defaultDashboardKpiIds, kpiCurrencyNote, kpiGridClass, kpiTileReading, type KpiSaveOutcome } from "@/lib/dashboardKpis";
+import { compareWithPrevious, lastCompletePeriod, periodName, variationDelta } from "@/lib/variation";
 import { formatMetricUnit } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { MetricInfoSheet } from "@/components/metrics/MetricInfoSheet";
@@ -31,6 +31,13 @@ type Props = {
   writeBlocked?: string | null;
   /** Formato de numeración de la startup; null = sin configurar, se lee como es. */
   numberFormat: NumberFormat | null;
+  /** Falló la lectura de la lista guardada de KPIs: no se muestra el default ni se deja elegir. */
+  kpisError?: boolean;
+  /** La lista viene guardada por la startup (true) o es la sugerida porque nunca se configuró (false). */
+  isSaved?: boolean;
+  onRetryKpis?: () => void;
+  /** Mostrar aquí la explicación de solo lectura. false cuando otra parte de la pantalla (la guía) ya la muestra. */
+  showWriteBlockedNote?: boolean;
 };
 
 function currentPeriod(): string {
@@ -38,8 +45,11 @@ function currentPeriod(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+// El mes de referencia es el último mes cerrado, igual que Métricas (lastCompletePeriod). Usa la hora del
+// navegador y la startup tiene huso propio: ese desfase (FND-12) no se resuelve aquí.
+// Regla por tarjeta (nunca dos cifras): valor del mes de referencia con su delta; sin él, el más reciente de toda
+// la serie con su mes (con delta solo si ese mes ya cerró); sin ninguno, cargar o "sin dato" del mes de referencia.
 // Delta siempre neutro (skill cloudvalley-brand): flecha y texto, sin color según el signo.
-// Misma regla en todo el producto (F.4): contra el mes calendario anterior, rotulado.
 function KpiTile({
   metric,
   series,
@@ -60,8 +70,11 @@ function KpiTile({
   valuesByCurrency: Record<string, Record<string, Record<string, number>>>;
 }) {
   const navigate = useNavigate();
-  const { period, current, stale } = latestReading(series);
-  const note = kpiCurrencyNote(metric, period, currentPeriod(), currencies, valuesByCurrency);
+  const reference = lastCompletePeriod();
+  const today = currentPeriod();
+  const currentYear = new Date().getFullYear();
+  const reading = kpiTileReading(series, reference, today);
+  const note = kpiCurrencyNote(metric, reading.kind === "none" ? null : reading.period, reference, currencies, valuesByCurrency);
   if (note?.kind === "multi") {
     // Varias monedas en un mes más reciente: no se elige una ni se suman.
     return (
@@ -73,43 +86,52 @@ function KpiTile({
       />
     );
   }
-  if (current == null && !canLoad) return <StatTile label={metric.name} value={null} context={`Sin dato en ${monthLabel}`} />;
-  if (current == null) {
-    // Sin dato la tarjeta entera lleva a cargarlo.
+  if (reading.kind === "none" && !canLoad) return <StatTile label={metric.name} value={null} context={`Sin dato en ${monthLabel}`} />;
+  if (reading.kind === "none") {
+    // Sin dato la tarjeta entera lleva a cargar el mes de referencia.
     return (
       <StatTile
         label={metric.name}
         value={null}
         context={`Cargar el dato de ${monthLabel}`}
-        onOpen={() => navigate(`/metrics?tab=explorer&period=${currentPeriod()}&load=${encodeURIComponent(metric.id)}`)}
+        onOpen={() => navigate(`/metrics?tab=explorer&period=${reference}&load=${encodeURIComponent(metric.id)}`)}
       />
     );
   }
-  if (notApplicable(metric, current)) return <StatTile label={metric.name} value={null} emptyLabel={NOT_APPLICABLE_LABEL} context={NOT_APPLICABLE_SHORT} onOpen={onDetail} />;
+  if (notApplicable(metric, reading.value)) return <StatTile label={metric.name} value={null} emptyLabel={NOT_APPLICABLE_LABEL} context={NOT_APPLICABLE_SHORT} onOpen={onDetail} />;
   const comparable = Object.fromEntries(Object.entries(series).map(([p, v]) => [p, applicableValue(metric, v)]));
-  // Con otra moneda o sin moneda el cambio contra el mes anterior no es comparable.
-  const comparison = period && !note ? compareWithPrevious(comparable, period) : { change: null, label: null };
-  const { change } = comparison;
-  const delta: StatDelta = variationDelta(change, comparison.label, numberFormat);
+  // Con otra moneda o sin moneda el cambio contra el mes anterior no es comparable. El mes en curso no lleva delta: no cerró.
+  let delta: StatDelta | undefined;
+  if (!(reading.kind === "latest" && reading.current)) {
+    const comparison = !note ? compareWithPrevious(comparable, reading.period) : { change: null, label: null };
+    delta = variationDelta(comparison.change, comparison.label, numberFormat);
+  }
+  const context =
+    reading.kind === "latest"
+      ? reading.current
+        ? `Dato de ${periodName(reading.period, currentYear)}, mes en curso`
+        : `Dato de ${periodName(reading.period, currentYear)}`
+      : undefined;
   return (
     <StatTile
       label={metric.name}
       value={
         note?.kind === "other"
-          ? `${note.code} ${formatMetricUnit(current, null, numberFormat, true)}`
-          : formatMetricUnit(current, metric.unit, numberFormat, true, note?.kind === "none")
+          ? `${note.code} ${formatMetricUnit(reading.value, null, numberFormat, true)}`
+          : formatMetricUnit(reading.value, metric.unit, numberFormat, true, note?.kind === "none")
       }
       delta={delta}
-      context={stale && period ? `Dato de ${periodMonthName(period)}` : undefined}
+      context={context}
+      onOpen={onDetail}
     />
   );
 }
 
-const TILE_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
-
-export function CompanyHealthStrip({ metrics, selectedIds, values, loading, monthLabel, saving, onChangeSelected, error = false, inputsError = false, currencies = {}, valuesByCurrency = {}, onRetry, writeBlocked = null, numberFormat }: Props) {
+export function CompanyHealthStrip({ metrics, selectedIds, values, loading, monthLabel, saving, onChangeSelected, error = false, inputsError = false, currencies = {}, valuesByCurrency = {}, onRetry, writeBlocked = null, numberFormat, kpisError = false, isSaved = true, onRetryKpis, showWriteBlockedNote = true }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Detalle en el mismo lugar de una tarjeta que no aplica: ahí está la explicación.
+  // El mensaje de error se desmonta al reintentar: el foco pasa al título para no caer en <body>.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // Ficha de la métrica: definición e historial (también explica una tarjeta que no aplica).
   const [detail, setDetail] = useState<MetricDef | null>(null);
   const byId = useMemo(() => new Map(metrics.map((m) => [m.id, m])), [metrics]);
   const tiles = selectedIds.map((id) => byId.get(id)).filter((m): m is MetricDef => m !== undefined);
@@ -117,49 +139,68 @@ export function CompanyHealthStrip({ metrics, selectedIds, values, loading, mont
   // Cada tarjeta falla por su propia fuente: las de carga leen registros, las calculadas leen evaluate-metrics.
   const tileFailed = (m: MetricDef) => (m.metric_type === "input" ? inputsError : error);
   const anyFailed = !loading && tiles.some(tileFailed);
-  // Varias monedas en un mes no es un dato que falte: el aviso de "sin dato" no aplica.
-  const isMissing = (m: MetricDef) => {
-    const { period, current } = latestReading(values[m.id] ?? {});
-    return current == null && kpiCurrencyNote(m, period, currentPeriod(), currencies, valuesByCurrency)?.kind !== "multi";
-  };
-  const someMissing = !loading && tiles.some((m) => !tileFailed(m) && isMissing(m));
+  // "Datos de <mes>" se dice una vez y solo si alguna tarjeta muestra el mes de referencia o lo pide ("Cargar"/"Sin dato").
+  const referencePeriod = lastCompletePeriod();
+  const showMonthPhrase =
+    !loading && !kpisError && tiles.some((m) => !tileFailed(m) && kpiTileReading(values[m.id] ?? {}, referencePeriod, currentPeriod()).kind !== "latest");
+
+  // Sin tarjetas hay dos casos: sin lista guardada y sin métricas estándar, o lista guardada cuyas métricas ya no están.
+  const emptyCard = !loading && !kpisError && tiles.length === 0;
+  const showSuggestedNote = !isSaved && tiles.length > 0 && !loading && !writeBlocked && !kpisError;
+  // Una sola línea auxiliar bajo el título: el rótulo de la lista sugerida o, en solo lectura, su explicación (excluyentes).
+  const showWriteNote = !!writeBlocked && showWriteBlockedNote && !emptyCard;
 
   return (
     <section aria-labelledby="kpis-titulo" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="kpis-titulo" className="text-md font-medium text-text-secondary">
-          Cómo estamos
-        </h2>
-        {!writeBlocked && (
-          <Button size="sm" onClick={() => setPickerOpen(true)} icon={<Settings2 aria-hidden="true" />}>
-            {tiles.length === 0 && !loading ? "Elegir KPIs" : `KPIs (${tiles.length}/${DASHBOARD_KPI_MAX})`}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="kpis-titulo" ref={headingRef} tabIndex={-1} className="text-md focus-visible:outline-none font-medium text-text-secondary">
+            KPIs principales
+          </h2>
+          {showMonthPhrase && <span className="text-sm text-text-secondary">Datos de {monthLabel}</span>}
+        </div>
+        {!emptyCard && (
+          <Button size="sm" {...(writeBlocked ? { "aria-disabled": true, title: writeBlocked } : {})} disabled={kpisError || loading || !!writeBlocked} onClick={() => setPickerOpen(true)} icon={<Settings2 aria-hidden="true" />}>
+            Elegir KPIs
           </Button>
         )}
       </div>
-      {loading ? (
+      {showSuggestedNote && <p className="text-base text-text-secondary">Son las cifras estándar de tu startup. Para elegir otras, usa el botón Elegir KPIs.</p>}
+      {showWriteNote && <p className="text-base text-text-secondary">{writeBlocked}</p>}
+      {kpisError ? (
+        <Card>
+          <CardMessage
+            tone="error"
+            onRetry={() => {
+              onRetryKpis?.();
+              headingRef.current?.focus();
+            }}
+          >
+            No pudimos cargar tus KPIs.
+          </CardMessage>
+        </Card>
+      ) : loading ? (
         <div aria-live="polite">
           <span className="sr-only">Cargando KPIs…</span>
-          <div className={TILE_GRID} aria-hidden="true">
+          <div className={kpiGridClass(3)} aria-hidden="true">
             {Array.from({ length: 3 }).map((_, i) => (
               <StatTile key={i} label="Cargando…" value={null} state="loading" />
             ))}
           </div>
         </div>
       ) : tiles.length === 0 ? (
-        <Card titleAs="h3" title="Todavía no has elegido KPIs para esta startup.">
-          <p className="text-base text-text-secondary">
-            Aquí verás las cifras que elijas, con su cambio frente al período anterior, para saber de un vistazo cómo va tu startup.
-          </p>
-          {writeBlocked && <p className="text-base text-text-secondary">{writeBlocked}</p>}
-          <div>
-            <Button asChild variant="secondary" size="sm">
-              <Link to="/metrics">Ir a Métricas</Link>
+        <Card titleAs="h3" title={isSaved ? "Las cifras que elegiste ya no están disponibles." : "Todavía no has elegido KPIs para esta startup."}>
+          {!isSaved && <p className="text-base text-text-secondary">Elige hasta 12 cifras para ver de un vistazo cómo va tu startup.</p>}
+          {writeBlocked && showWriteBlockedNote && <p className="text-base text-text-secondary">{writeBlocked}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" {...(writeBlocked ? { "aria-disabled": true, title: writeBlocked } : {})} disabled={!!writeBlocked} onClick={() => setPickerOpen(true)} icon={<Settings2 aria-hidden="true" />}>
+              Elegir KPIs
             </Button>
           </div>
         </Card>
       ) : (
         <>
-          <div className={TILE_GRID}>
+          <div className={kpiGridClass(tiles.length)}>
             {tiles.map((m) =>
               tileFailed(m) ? (
                 <StatTile key={m.id} label={m.name} value={null} state="error" />
@@ -184,12 +225,6 @@ export function CompanyHealthStrip({ metrics, selectedIds, values, loading, mont
             </CardMessage>
           )}
         </>
-      )}
-      {/* Se dice una sola vez, no en cada tarjeta. */}
-      {someMissing && tiles.length > 0 && (
-        <p className="text-base text-text-secondary">
-          {writeBlocked ?? "Una cifra sin dato no cuenta como cero. Al cargarla verás su valor y cómo cambió."}
-        </p>
       )}
       {detail && (
         <MetricInfoSheet

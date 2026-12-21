@@ -78,8 +78,12 @@ describe("RegionalSettingsSection", () => {
     api.get.mockResolvedValue(unconfigured);
     renderIt();
     await screen.findByText(/Todavía no configuraste/);
-    expect(screen.getByText(/America\/Argentina\/Buenos_Aires/)).toBeInTheDocument();
+    expect(screen.getByText("Tu navegador indica América/Argentina/Buenos Aires (UTC-3).")).toBeInTheDocument();
     expect(api.save).not.toHaveBeenCalled();
+    // La frase puede cortar entre palabras: sin nowrap en su contenedor (desbordaba a 390 px con husos largos).
+    const note = screen.getByTestId("browser-zone-note");
+    expect(note.className).not.toMatch(/whitespace-nowrap/);
+    expect(note.className).toMatch(/break-words/);
     api.save.mockResolvedValue({ configured: true, number_format: null, timezone: "America/Argentina/Buenos_Aires" });
     fireEvent.click(screen.getByRole("button", { name: /Usar este huso/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
@@ -177,6 +181,34 @@ describe("RegionalSettingsSection", () => {
     expect(await screen.findByText(/Todavía no configuraste/)).toBeInTheDocument();
   });
 
+  it("un 403 plan_read_only al guardar dice que está en solo lectura, no que falte ser el dueño", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockRejectedValue(new CompanySettingsError("x", 403, undefined, "plan_read_only"));
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Tu startup está en solo lectura.");
+    expect(alert).not.toHaveTextContent("Solo el dueño");
+  });
+
+  it("los formatos salen de NumberFormatChoice, sin pre-marcar y con el mismo texto que las otras pantallas", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    expect(screen.getAllByRole("radio").every((r) => r.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(screen.getByText("Punto para miles, coma para decimales")).toBeInTheDocument();
+    expect(screen.queryByText("Sugerido")).toBeNull();
+  });
+
+  it("la nota del formato corta equilibrada (sin palabra suelta)", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    expect(document.getElementById("number-format-note")?.className).toMatch(/text-pretty/);
+  });
+
   it("403 al guardar muestra el mensaje del dueño y no dice que se guardó", async () => {
     api.get.mockResolvedValue(unconfigured);
     api.save.mockRejectedValue(new CompanySettingsError("forbidden raw", 403));
@@ -184,7 +216,7 @@ describe("RegionalSettingsSection", () => {
     await screen.findByText(/Todavía no configuraste/);
     fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Solo el dueño de la startup puede cambiar esta configuración.");
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -196,7 +228,7 @@ describe("RegionalSettingsSection", () => {
     fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No pudimos guardar tu configuración. Prueba de nuevo en un momento.");
+    expect(alert).toHaveTextContent("No pudimos guardar la configuración. Prueba de nuevo.");
     expect(alert.textContent).not.toMatch(/boom|upstream/);
   });
 

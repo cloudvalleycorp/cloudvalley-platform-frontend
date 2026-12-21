@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminPlansPage from "@/pages/AdminPlansPage";
 
@@ -29,14 +29,20 @@ const plan = (over: Record<string, unknown> = {}) => ({
 const fundRow = (id: string, name: string, over: Record<string, unknown> = {}) => ({ fund_id: id, name, is_active: true, missing_plan: false, fund_plan: plan(over) });
 
 const asAdmin = () => (auth.v = { user: { id: "a" }, loading: false, isAdmin: true, role: "admin" });
-const wrap = () =>
+// D205: la página tiene 4 pestañas y getByRole no ve las inactivas: cada test abre la pestaña de su bloque (?bloque=<id>).
+const renderPage = (bloque?: string) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <AdminPlansPage />
+      <MemoryRouter initialEntries={[bloque ? `/admin/plans?bloque=${bloque}` : "/admin/plans"]}>
+        <Routes>
+          <Route path="/admin/plans" element={<AdminPlansPage />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+const wrap = renderPage;
+// Radix activa la pestaña con mousedown (botón principal), no con click.
+const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0, ctrlKey: false });
 const posts = () => calls.filter((c) => c.method === "POST");
 const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
 
@@ -119,7 +125,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   });
 
   it("la tabla es una región con nombre y enfocable por teclado, y las acciones de cada fila están en la fila (teléfono)", async () => {
-    wrap();
+    wrap("fondos");
     const region = await screen.findByRole("region", { name: "Tabla de fondos y planes" });
     expect(region).toHaveAttribute("tabindex", "0");
     const row = screen.getByText("Fondo Norte").closest("tr")!;
@@ -128,7 +134,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   });
 
   it("ADM-20: la asignación Premium se llama 'Cobertura Premium' y ningún texto visible dice 'seat'", async () => {
-    wrap();
+    wrap("fondos");
     await screen.findByText("Fondo Norte");
     expect(screen.getAllByText("Cobertura Premium").length).toBeGreaterThan(0);
     const visible = () => document.body.textContent + " " + Array.from(document.querySelectorAll("[aria-label],[title],label")).map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("title") ?? ""} ${e.textContent ?? ""}`).join(" ");
@@ -146,7 +152,7 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("un fondo sin plan se lista como 'Sin plan' y deja cargarlo", async () => {
     funds = () => json({ funds: [{ fund_id: "f9", name: "Fondo Nuevo", is_active: true, missing_plan: true, fund_plan: null }], next_cursor: null });
-    wrap();
+    wrap("fondos");
     const row = (await screen.findByText("Sin plan")).closest("tr")!;
     expect(within(row).getByText("Sin plan")).toBeInTheDocument();
     expect(within(row).getByRole("button", { name: /Editar el plan de Fondo Nuevo/ })).toHaveTextContent("Cargar");
@@ -166,7 +172,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   });
 
   it("editar manda solo lo cambiado (seats disponibles) con motivo, sin plan ni contadores", async () => {
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
     fireEvent.change(await screen.findByLabelText(/Cobertura Premium disponible/), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
@@ -177,7 +183,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   });
 
   it("bajar el cupo por debajo de lo asignado pide confirmación y no envía hasta confirmar", async () => {
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
     fireEvent.change(await screen.findByLabelText(/Cobertura Premium disponible/), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Reducción acordada con el fondo" } });
@@ -193,7 +199,7 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("409 pilot_cap_exceeded muestra el texto del servidor y no declara éxito", async () => {
     post = () => json({ error: "La suma de topes de conexión de los fondos activos pasaría a 30 y el límite del piloto es 20.", code: "pilot_cap_exceeded" }, 409);
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Editar el plan de Fondo Norte" }));
     fireEvent.change(await screen.findByLabelText(/Tope de startups conectadas/), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
@@ -203,7 +209,7 @@ describe("AdminPlansPage: fondos y seats", () => {
   });
 
   it("revocar un seat pide startup y motivo y manda fund_id, company_id y reason", async () => {
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     fireEvent.click(screen.getByRole("button", { name: "Quitar cobertura Premium" }));
     expect(await screen.findByText(/El motivo es obligatorio/)).toBeInTheDocument();
@@ -221,7 +227,7 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("revocar un par sin seat: 404 seat_not_found se explica y no hay éxito falso", async () => {
     post = () => json({ error: "El seat no existe", code: "seat_not_found" }, 404);
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Beta" });
     fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c2" } });
@@ -233,7 +239,7 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("revocar con la sesión vencida (401) lleva a /login conservando el destino y no declara éxito", async () => {
     post = () => json({ error: "No autenticado" }, 401);
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
     fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c1" } });
@@ -245,7 +251,7 @@ describe("AdminPlansPage: fondos y seats", () => {
 
   it("revocar con 403 muestra que solo un admin puede", async () => {
     post = () => json({ error: "No autorizado" }, 403);
-    wrap();
+    wrap("fondos");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar cobertura Premium en Fondo Norte" }));
     await screen.findByRole("option", { name: "Acme" });
     fireEvent.change(screen.getByLabelText("Startup con cobertura Premium"), { target: { value: "c1" } });
@@ -288,7 +294,7 @@ describe("AdminPlansPage: ajustes globales", () => {
   });
 
   it("edita el período mínimo con motivo y relee", async () => {
-    wrap();
+    wrap("seats");
     await screen.findByTestId("seat-min-months");
     fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo de la cobertura Premium" }));
     fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "6" } });
@@ -304,7 +310,7 @@ describe("AdminPlansPage: ajustes globales", () => {
   });
 
   it("un período inválido no se envía", async () => {
-    wrap();
+    wrap("seats");
     await screen.findByTestId("seat-min-months");
     fireEvent.click(screen.getByRole("button", { name: "Editar el período mínimo de la cobertura Premium" }));
     fireEvent.change(screen.getByLabelText("Meses"), { target: { value: "13" } });
@@ -315,7 +321,7 @@ describe("AdminPlansPage: ajustes globales", () => {
   });
 
   it("edita el límite total y el tope global de IA con motivo", async () => {
-    wrap();
+    wrap("seats");
     await screen.findByTestId("pilot-values");
     fireEvent.click(screen.getByRole("button", { name: "Editar el límite total de conexiones" }));
     fireEvent.change(screen.getByLabelText(/Máximo de conexiones entre todos los fondos/), { target: { value: "40" } });
@@ -324,8 +330,9 @@ describe("AdminPlansPage: ajustes globales", () => {
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toMatchObject({ action: "set_pilot_settings", max_fund_connection_cap_total: 40 });
 
-    await screen.findByTestId("ai-global-values");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    openTab("IA");
+    await screen.findByTestId("ai-global-values");
     fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
     fireEvent.click(screen.getByLabelText("Encendido"));
     fireEvent.change(screen.getByLabelText(/Tope mensual \(dólares/), { target: { value: "50" } });
@@ -338,7 +345,7 @@ describe("AdminPlansPage: ajustes globales", () => {
 
   it("si el servidor rechaza el tope global, se muestra el motivo", async () => {
     post = () => json({ error: "Para encender el tope global hay que cargar monthly_cap_usd_cents y usd_per_credit_micro", code: "validation_error" }, 400);
-    wrap();
+    wrap("ajustes");
     await screen.findByTestId("ai-global-values");
     fireEvent.click(screen.getByRole("button", { name: "Editar el tope global de IA" }));
     fireEvent.click(screen.getByLabelText("Encendido"));
@@ -356,9 +363,13 @@ describe("AdminPlansPage: ajustes globales", () => {
     expect(await screen.findByTestId("seat-min-months")).toBeInTheDocument();
   });
 
-  it("incluye las tarjetas existentes de IA por plan e invitaciones", async () => {
-    wrap();
-    expect(await screen.findByText("Tope mensual de IA por plan")).toBeInTheDocument();
-    expect(screen.getByText("Invitación de startups por los fondos")).toBeInTheDocument();
+  it("incluye la tarjeta existente de IA por plan en la pestaña IA", async () => {
+    wrap("ajustes");
+    expect(await screen.findByText("Tope mensual de IA por plan")).toBeVisible();
+  });
+
+  it("incluye la tarjeta existente de invitaciones en la pestaña Altas y registro", async () => {
+    wrap("invitaciones");
+    expect(await screen.findByText("Invitación de startups por los fondos")).toBeVisible();
   });
 });

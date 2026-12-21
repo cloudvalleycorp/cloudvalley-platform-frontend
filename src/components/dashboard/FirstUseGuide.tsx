@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Circle } from "lucide-react";
 import { ActionLink, Button, Card } from "@/components/ds";
@@ -7,15 +6,7 @@ import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useFirstUseProgress } from "@/hooks/useFirstUseProgress";
 
-const storageKey = (companyId: string) => `cv_first_use_guide_hidden:${companyId}`;
-
-function readHidden(companyId: string): boolean {
-  try {
-    return localStorage.getItem(storageKey(companyId)) === "1";
-  } catch {
-    return false;
-  }
-}
+import { useFirstUseGuideHidden } from "@/hooks/useFirstUseGuideHidden";
 
 type Step = { id: string; label: string; to: string; done: boolean };
 
@@ -35,7 +26,7 @@ export function FirstUseGuide({
   alwaysVisible?: boolean;
   writeBlocked?: string | null;
 }) {
-  const [stored, setHidden] = useState(() => readHidden(companyId));
+  const [stored, hide] = useFirstUseGuideHidden(companyId);
   const hidden = stored && !alwaysVisible;
   const progress = useFirstUseProgress(companyId, isOwner, !hidden);
   useUnauthorizedRedirect(progress.errorStatus);
@@ -66,15 +57,6 @@ export function FirstUseGuide({
 
   // Regla única: solo el primer paso pendiente es botón lleno; los demás son enlaces de texto.
   const firstPendingId = steps.find((s) => !s.done)?.id;
-
-  const hide = () => {
-    setHidden(true);
-    try {
-      localStorage.setItem(storageKey(companyId), "1");
-    } catch {
-      // sin localStorage la guía se oculta igual en esta sesión
-    }
-  };
 
   return (
     <Card aria-labelledby="primeros-pasos-titulo">

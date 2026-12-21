@@ -19,6 +19,7 @@ import { LIST_DATA_HEALTH_ISSUES_URL, type DataHealthIssue } from "@/lib/metricI
 import { periodRange, toPeriodString } from "@/lib/metricPeriod";
 import { DashboardKpiError, defaultDashboardKpiIds, mergeKpiSeries, type KpiSaveOutcome } from "@/lib/dashboardKpis";
 import { useDashboardKpis } from "@/hooks/useDashboardKpis";
+import { useFirstUseGuideHidden } from "@/hooks/useFirstUseGuideHidden";
 import type { RoadmapTask } from "@/lib/roadmap";
 
 import { CompanyHealthStrip } from "@/components/dashboard/CompanyHealthStrip";
@@ -26,6 +27,7 @@ import { ReportViewsSection } from "@/components/dashboard/ReportViewsSection";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
+import { lastCompletePeriod, periodName } from "@/lib/variation";
 import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
 import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
 import { OnboardingRedirect } from "@/components/dashboard/OnboardingRedirect";
@@ -78,6 +80,15 @@ export default function Dashboard() {
   // Sin ningún valor cargado el inicio es solo el saludo y los primeros pasos: KPIs, tareas y alertas vuelven con datos reales.
   const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
   const hasData = firstUse.hasValue;
+  // La guía muestra la explicación de solo lectura cuando se ve; la franja de KPIs solo si la guía no se ve (una sola vez).
+  // Sigue el "Ocultar guía" hecho en esta sesión (estado compartido con la guía): al ocultarla, la explicación sigue visible una vez.
+  const [guideHidden] = useFirstUseGuideHidden(company_id ?? null);
+  const guideShown =
+    !!company_id &&
+    !guideHidden &&
+    !firstUse.loading &&
+    !firstUse.isError &&
+    !(firstUse.hasValue && firstUse.hasReport && (!is_owner || firstUse.hasShare));
   const sources = useSheetsSources(company_id ?? null, !!is_owner && SHEETS_VISIBLE);
   // En solo lectura el servidor rechaza las escrituras: los vacíos explican la salida en vez de ofrecerlas.
   const { explanation: writeBlocked } = useReadOnly();
@@ -87,7 +98,7 @@ export default function Dashboard() {
   // calcula el default para después reemplazarlo.
   const defaultKpiIds = useMemo(() => defaultDashboardKpiIds(financial.metrics), [financial.metrics]);
   const kpisCompanyId = role === "user" ? company_id ?? null : null;
-  const { kpiIds, loading: kpisLoading, saving: kpisSaving, saveKpis } = useDashboardKpis(kpisCompanyId, defaultKpiIds);
+  const { kpiIds, loading: kpisLoading, error: kpisError, isSaved: kpisSaved, retry: retryKpis, saving: kpisSaving, saveKpis } = useDashboardKpis(kpisCompanyId, defaultKpiIds);
   const companySettings = useCompanySettings();
   const kpiValues = useEvaluatedMetrics(company_id ?? null, kpisLoading ? NO_KPI_IDS : kpiIds, periodSpec, "actual");
 
@@ -174,7 +185,8 @@ export default function Dashboard() {
   // es-AR devuelve en minúscula ("domingo, 4 de octubre"): solo la primera letra va en mayúscula.
   const todayRaw = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const today = todayRaw.charAt(0).toUpperCase() + todayRaw.slice(1);
-  const monthLabel = new Date().toLocaleDateString("es-AR", { month: "long" });
+  // Mes de referencia de los KPIs: el último mes cerrado, con el año si no es el corriente.
+  const monthLabel = periodName(lastCompletePeriod(), new Date().getFullYear());
 
   // Guardas de rol: van después de todos los hooks (rules-of-hooks). Esperar
   // authLoading antes de evaluar el rol evita rebotes a /admin en una recarga.
@@ -237,6 +249,9 @@ export default function Dashboard() {
               loading={kpisLoading || kpiValues.loading || companySettings.isLoading}
               monthLabel={monthLabel}
               saving={kpisSaving}
+              kpisError={kpisError}
+              isSaved={kpisSaved}
+              onRetryKpis={retryKpis}
               onChangeSelected={handleChangeKpis}
               error={kpiValues.error}
               inputsError={financial.recordsFailed}
@@ -247,6 +262,7 @@ export default function Dashboard() {
                 void financial.reload();
               }}
               writeBlocked={writeBlocked}
+              showWriteBlockedNote={!guideShown}
               numberFormat={companySettings.settings?.number_format ?? null}
             />
 

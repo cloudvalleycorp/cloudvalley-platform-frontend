@@ -140,7 +140,7 @@ function InviteSwitchDialog({ fundId, fundName, plan, onClose }: { fundId: strin
               {" "}
               {/* El diálogo está abierto en la misma ruta que el ancla: se cierra antes de navegar. */}
               <Link to="/admin/plans?bloque=ajustes" onClick={onClose} className="underline underline-offset-2 hover:no-underline">
-                Ir a {PLATFORM_SETTINGS_NAME}
+                Ir a la pestaña IA
               </Link>
             </>
           )}

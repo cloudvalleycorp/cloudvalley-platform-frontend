@@ -1,0 +1,16 @@
+/* Selección única en tarjetas (components.md): toda la fila pulsable, alto mínimo del área táctil. */
+.choiceCard {
+  min-height: var(--hit-target);
+}
+
+.icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+  flex-shrink: 0;
+}
+
+/* La línea del ejemplo mide como un Badge (texto xs, padding y borde), con o sin "Sugerido": las dos opciones quedan del mismo alto. */
+.exampleLine {
+  min-height: calc(var(--text-xs) * var(--leading-snug) + 2 * var(--space-1) + 2 * var(--border-width));
+}

@@ -12,6 +12,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));
 vi.mock("@/hooks/useCompanySettings", () => ({ useCompanySettings: () => settingsHook.v }));
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => startupHook.v }));
 vi.mock("@/components/settings/TimezoneCombobox", () => ({
+  timezoneLabel: (z: string) => z.split("/").pop()!.replace(/_/g, " "),
   TimezoneCombobox: ({ value }: { value: string | null }) => <div data-testid="tz">{value}</div>,
 }));
 
@@ -91,7 +92,7 @@ describe("OwnerOnboarding", () => {
     expect(guardar).toBeEnabled();
     fireEvent.click(guardar);
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({ timezone: "America/Argentina/Buenos_Aires", number_format: "es", base_currency: "ARS" })
+      expect(save).toHaveBeenCalledWith({ timezone: "America/Argentina/Buenos_Aires", number_format: "es" })
     );
     await waitFor(() => expect(screen.getByText("Paso 3 de 3")).toBeInTheDocument());
   });
@@ -102,8 +103,64 @@ describe("OwnerOnboarding", () => {
     expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName("Moneda base: sin elegir");
   });
 
+  it("la moneda empieza sin elegir aunque el huso la sugiera, y no se envía base_currency", async () => {
+    renderAt("/onboarding?paso=2");
+    expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName("Moneda base: sin elegir");
+    expect(screen.getByText("Se propone al cargar valores de dinero. Puedes elegir otra en cada valor.")).toBeInTheDocument();
+    expect(screen.queryByText(/Sugerida por tu huso horario/)).toBeNull();
+    expect(screen.getByText("Lo detectó tu navegador. Cámbialo si estás de viaje.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).not.toHaveProperty("base_currency");
+  });
+
+  it("mientras guarda, los controles quedan deshabilitados y no se ofrece 'Cámbialo si estás de viaje'", () => {
+    settingsHook.v = { ...settingsHook.v, isSaving: true };
+    renderAt("/onboarding?paso=2");
+    expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toBeDisabled();
+    expect(screen.queryByText(/Cámbialo si estás de viaje/)).toBeNull();
+  });
+
+  it("el motivo del botón va debajo y ligado a él", () => {
+    renderAt("/onboarding?paso=2");
+    expect(screen.getByRole("button", { name: "Guardar y seguir" })).toHaveAccessibleDescription("Confirma el formato de números para guardar.");
+  });
+
+  it("con un huso guardado distinto del detectado no se dice 'Cámbialo si estás de viaje'", () => {
+    settingsHook.v = { ...settingsHook.v, settings: { ...noSettings, timezone: "America/Mexico_City", missing: ["number_format", "base_currency"] } };
+    renderAt("/onboarding?paso=2");
+    expect(screen.queryByText(/Cámbialo si estás de viaje/)).toBeNull();
+  });
+
+  it("un 403 plan_read_only al guardar no dice 'Solo el dueño'; sin ese code sí lo dice el servidor", async () => {
+    save.mockRejectedValueOnce(Object.assign(new Error("Tu startup está en solo lectura."), { status: 403, code: "plan_read_only" }));
+    renderAt("/onboarding?paso=2");
+    fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tu startup está en solo lectura.");
+    expect(screen.queryByText(/Solo el dueño/)).toBeNull();
+  });
+
+  it("el formato es un grupo de radio con flechas y la detectada lleva Sugerido sin estar marcada", async () => {
+    renderAt("/onboarding?paso=2");
+    const es = screen.getByRole("radio", { name: /1\.234,56/ });
+    expect(es).toHaveAccessibleName(/Sugerido/);
+    expect(es).toHaveAttribute("aria-checked", "false");
+    es.focus();
+    fireEvent.keyDown(es, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByRole("radio", { name: /1,234\.56/ })).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("la moneda ya guardada se muestra y manda sobre la sugerencia", () => {
+    settingsHook.v = { ...settingsHook.v, settings: { ...noSettings, base_currency: "EUR", missing: ["timezone", "number_format"] } };
+    renderAt("/onboarding?paso=2");
+    expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName(/Euro|EUR/);
+  });
+
   it("un error al guardar se muestra y deja reintentar", async () => {
-    save.mockRejectedValueOnce(new Error("El formato de números no es válido."));
+    save.mockRejectedValueOnce(Object.assign(new Error("El formato de números no es válido."), { status: 400 }));
     renderAt("/onboarding?paso=2");
     fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));

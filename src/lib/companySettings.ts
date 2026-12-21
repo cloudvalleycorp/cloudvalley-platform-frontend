@@ -4,6 +4,8 @@ import { redirectToLogin } from "@/lib/navigation";
 // sin documento guardado viene configured=false y ambos valores en null, no
 // hay un valor por defecto escondido. Los campos ausentes en el POST no se tocan.
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { TERMS_REQUIRED_CODE } from "@/lib/legal";
+import { PLAN_READ_ONLY_CODE } from "@/lib/readOnly";
 
 export const GET_COMPANY_SETTINGS_URL = `${API_BASE_URL}/get-company-settings`;
 export const SET_COMPANY_SETTINGS_URL = `${API_BASE_URL}/set-company-settings`;
@@ -23,12 +25,41 @@ export type CompanySettings = {
 export class CompanySettingsError extends Error {
   status: number | null;
   field?: string;
-  constructor(message: string, status: number | null, field?: string) {
+  // Código del servidor en un 403 (p. ej. "plan_read_only"): distingue "no eres el dueño" de "tu startup está en solo lectura".
+  code?: string;
+  constructor(message: string, status: number | null, field?: string, code?: string) {
     super(message);
     this.name = "CompanySettingsError";
     this.status = status;
     this.field = field;
+    this.code = code;
   }
+}
+
+export const PLAN_READ_ONLY_MESSAGE = "Tu startup está en solo lectura.";
+
+export const OWNER_ONLY_MESSAGE = "Solo el dueño de la startup puede cambiar esta configuración.";
+export const SAVE_FAILED_MESSAGE = "No pudimos guardar la configuración. Prueba de nuevo.";
+
+export type SaveFailure = { msg: string | null; code?: string };
+
+/**
+ * Mensaje de un guardado fallido, UNO para todas las pantallas. `msg` null = sin alerta (la puerta global de
+ * términos ya lo explica). Con `plan_read_only` conserva el code: quien tiene la explicación de solo lectura a la
+ * vista descarta el mensaje al renderizar. Otro 403 es, para el dueño, un tema de permisos.
+ */
+export function saveFailure(err: unknown): SaveFailure {
+  const e = err as { status?: number | null; field?: string; code?: string; message?: string } | null;
+  if (e?.status === 403) {
+    if (e.code === TERMS_REQUIRED_CODE) return { msg: null, code: e.code };
+    if (e.code === PLAN_READ_ONLY_CODE) return { msg: PLAN_READ_ONLY_MESSAGE, code: e.code };
+    return { msg: OWNER_ONLY_MESSAGE, code: e.code };
+  }
+  if (e?.status === 400) {
+    if (e.field === "timezone") return { msg: "El huso horario no es válido. Elígelo de la lista." };
+    if (e.message) return { msg: e.message };
+  }
+  return { msg: SAVE_FAILED_MESSAGE };
 }
 
 const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.";
@@ -84,7 +115,17 @@ async function handle(
     redirectToLogin();
     throw new CompanySettingsError("Tu sesión terminó. Inicia sesión de nuevo.", 401);
   }
-  if (res.status === 403) throw new CompanySettingsError(forbiddenMessage, 403);
+  if (res.status === 403) {
+    let code: string | undefined;
+    try {
+      const body = await res.json();
+      if (typeof body?.code === "string") code = body.code;
+    } catch {
+      // cuerpo ilegible: es un 403 de permisos
+    }
+    if (code === PLAN_READ_ONLY_CODE) throw new CompanySettingsError(PLAN_READ_ONLY_MESSAGE, 403, undefined, code);
+    throw new CompanySettingsError(forbiddenMessage, 403, undefined, code);
+  }
   if (res.status === 400) {
     let field: string | undefined;
     try {
@@ -132,7 +173,7 @@ export function saveCompanySettings(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ company_id: companyId, ...patch }),
     },
-    "Solo el dueño de la startup puede cambiar esta configuración.",
+    OWNER_ONLY_MESSAGE,
     "No pudimos guardar la configuración. Prueba de nuevo en un momento.",
   );
 }

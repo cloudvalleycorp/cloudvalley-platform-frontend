@@ -24,9 +24,9 @@ describe("DocumentStatusBadge (INV-49)", () => {
     expect(cls("Falta")).not.toBe(cls("Subido"));
   });
 
-  it("Verificado sigue en éxito, con ícono y texto", () => {
+  it("Revisado sigue en éxito, con ícono y texto", () => {
     const { container } = render(<DocumentStatusBadge status="verified" />);
-    expect(cls("Verificado")).toMatch(/success/);
+    expect(cls("Revisado")).toMatch(/success/);
     expect(container.querySelector("svg")).not.toBeNull();
   });
 });

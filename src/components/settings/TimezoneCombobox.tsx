@@ -38,7 +38,7 @@ export function normalizeSearch(text: string): string {
 }
 
 // Nombre legible: "America/Argentina/Buenos_Aires" -> "América/Argentina/Buenos Aires (UTC-3)".
-function timezoneLabel(zone: string): string {
+export function timezoneLabel(zone: string): string {
   const parts = zone.split("/").map((p) => p.replace(/_/g, " "));
   if (AREAS[parts[0]]) parts[0] = AREAS[parts[0]];
   const offset = offsetLabel(zone);

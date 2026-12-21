@@ -19,7 +19,7 @@ const renderIt = (values: Record<string, Record<string, number | null>>, extra: 
         selectedIds={["rev", "arpu"]}
         values={values}
         loading={false}
-        monthLabel="diciembre"
+        monthLabel="noviembre"
         saving={false}
         onChangeSelected={vi.fn()}
         numberFormat={null}
@@ -35,9 +35,11 @@ describe("Dashboard: métricas de carga y calculadas con la misma regla", () => 
   });
   afterEach(() => vi.useRealTimers());
 
-  it("las de carga y las calculadas arrastran noviembre con el mismo rótulo", () => {
+  it("las de carga y las calculadas muestran el mes de referencia (noviembre) igual", () => {
     renderIt({ rev: { "2026-11": 33200, "2026-12": null }, arpu: { "2026-11": 503, "2026-12": null } });
-    expect(screen.getAllByText("Dato de noviembre")).toHaveLength(2);
+    // Noviembre es el mes de referencia: ambas lo muestran sin rótulo propio y la frase va una sola vez.
+    expect(screen.getAllByText("Datos de noviembre")).toHaveLength(1);
+    expect(screen.queryByText(/Dato de noviembre/)).not.toBeInTheDocument();
     expect(screen.queryByText("Sin dato")).not.toBeInTheDocument();
   });
 
@@ -65,7 +67,7 @@ describe("Dashboard: métricas de carga y calculadas con la misma regla", () => 
 
   it("si falló la lectura de lo cargado, las de carga dicen error y las calculadas siguen con su valor", () => {
     renderIt({ rev: {}, arpu: { "2026-12": 503 } }, { inputsError: true });
-    expect(screen.queryByText(/Cargar el dato de diciembre/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cargar el dato de noviembre/)).not.toBeInTheDocument();
     expect(screen.getByText(/No pudimos calcular tus KPIs/)).toBeInTheDocument();
     expect(screen.getByText("$503,00")).toBeInTheDocument();
   });

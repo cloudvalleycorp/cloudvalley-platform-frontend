@@ -2,21 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SectionCard } from "@/components/SectionCard";
 import { LoadingState } from "@/components/LoadingState";
 import { FormField } from "@/components/FormField";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
-import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
-import type { NumberFormat } from "@/lib/companySettings";
+import { TimezoneCombobox, timezoneLabel } from "@/components/settings/TimezoneCombobox";
+import styles from "./regional.module.css";
+import { saveFailure, type NumberFormat, type SaveFailure } from "@/lib/companySettings";
+import { NumberFormatChoice } from "@/components/settings/NumberFormatChoice";
 import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import { suggestCurrency } from "@/lib/currencies";
-
-const FORMATS: { value: NumberFormat; label: string; example: string }[] = [
-  { value: "es", label: "Punto para miles y coma para decimales", example: "1.234,56" },
-  { value: "en", label: "Coma para miles y punto para decimales", example: "1,234.56" },
-];
 
 const OWNER_ONLY = "Solo el dueño de la startup puede cambiar esto. Pídeselo a quien creó la cuenta.";
 
@@ -30,10 +25,10 @@ function messageFor(err: unknown, action: "cargar" | "guardar"): string {
   return `No pudimos ${action} tu configuración. Prueba de nuevo en un momento.`;
 }
 
-function ErrorNote({ children }: { children: string }) {
+export function ErrorNote({ children }: { children: string }) {
   return (
     <p role="alert" className="flex items-start gap-2 text-base text-danger">
-      <AlertCircle size={16} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden />
+      <AlertCircle className={`${styles.icon} mt-1`} aria-hidden />
       <span>{children}</span>
     </p>
   );
@@ -65,7 +60,7 @@ export function RegionalSettingsSection() {
   const [format, setFormat] = useState<NumberFormat | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
   const [baseCurrency, setBaseCurrency] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveFail, setSaveFail] = useState<SaveFailure | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -90,18 +85,18 @@ export function RegionalSettingsSection() {
   const dirty = Object.keys(patch).length > 0;
 
   const onSave = async () => {
-    setSaveError(null);
+    setSaveFail(null);
     try {
       await save(patch);
       toast.success("Configuración guardada.");
     } catch (e) {
-      setSaveError(messageFor(e, "guardar"));
+      setSaveFail(saveFailure(e));
     }
   };
 
   const title = (
     <span className="inline-flex items-center gap-2">
-      <Globe size={14} strokeWidth={1.5} className="text-text-secondary" />
+      <Globe className={`${styles.icon} text-text-secondary`} aria-hidden />
       Números, huso horario y moneda
     </span>
   );
@@ -147,23 +142,8 @@ export function RegionalSettingsSection() {
 
         <fieldset className="space-y-2" disabled={disabled}>
           <legend className="text-base font-medium mb-2">Formato de números</legend>
-          <RadioGroup
-            value={format ?? ""}
-            onValueChange={(v) => setFormat(v as NumberFormat)}
-            disabled={disabled}
-            aria-describedby="number-format-note"
-          >
-            {FORMATS.map((f) => (
-              <div key={f.value} className="flex items-center gap-3 min-h-control-touch">
-                <RadioGroupItem value={f.value} id={`number-format-${f.value}`} disabled={disabled} />
-                <Label htmlFor={`number-format-${f.value}`} className="text-base font-normal flex flex-wrap items-baseline gap-x-2">
-                  <span className="tabular-nums text-text font-medium">{f.example}</span>
-                  <span className="text-text-secondary">{f.label}</span>
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-          <p id="number-format-note" className="text-xs text-text-secondary">
+          <NumberFormatChoice idPrefix="number-format" value={format} suggested={null} onChange={setFormat} disabled={disabled} describedBy="number-format-note" />
+          <p id="number-format-note" className="text-xs text-text-secondary text-pretty">
             Los valores ya cargados no cambian. Los números que cargues a partir de ahora se leen con este formato.
           </p>
         </fieldset>
@@ -171,7 +151,7 @@ export function RegionalSettingsSection() {
         <FormField
           label="Huso horario"
           htmlFor="company-timezone"
-          helpText={settings.timezone ? undefined : "Todavía no has elegido un huso horario."}
+          helpText={suggested && timezone === suggested && canEdit ? "Lo detectó tu navegador. Cámbialo si estás de viaje." : undefined}
         >
           <TimezoneCombobox
             id="company-timezone"
@@ -183,7 +163,9 @@ export function RegionalSettingsSection() {
           />
           {showSuggestion && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs text-text-secondary">Tu navegador indica {suggested}.</span>
+              <span data-testid="browser-zone-note" className="min-w-0 basis-full break-words text-xs text-text-secondary">
+                Tu navegador indica {timezoneLabel(suggested)}.
+              </span>
               <Button variant="outline" size="sm" onClick={() => setTimezone(suggested)}>
                 Usar este huso
               </Button>
@@ -194,11 +176,12 @@ export function RegionalSettingsSection() {
         <FormField
           label="Moneda base"
           htmlFor="company-base-currency"
-          helpText={settings.base_currency ? "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor." : "Todavía no has elegido una moneda base."}
+          helpText="Se propone al cargar valores de dinero. Puedes elegir otra en cada valor."
         >
           <CurrencyCombobox
             id="company-base-currency"
             label="Moneda base"
+            placeholder="Elige tu moneda"
             value={baseCurrency}
             suggested={currencySuggestion}
             onChange={setBaseCurrency}
@@ -206,7 +189,7 @@ export function RegionalSettingsSection() {
           />
         </FormField>
 
-        {saveError && <ErrorNote>{saveError}</ErrorNote>}
+        {saveFail?.msg && <ErrorNote>{saveFail.msg}</ErrorNote>}
 
         {canEdit && (
           <div className="flex items-center justify-end gap-3">

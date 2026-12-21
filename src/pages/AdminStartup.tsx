@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
-import { ActionLink, Badge, Button, Card, CardMessage, TextAreaField, TextField } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardMessage, TextAreaField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_BASE_URL } from "@/lib/apiConfig";
@@ -26,7 +26,8 @@ import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { BrandName } from "@/components/brand/BrandName";
 import { sectionAnchorDomId, useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { adminBackLink } from "@/lib/adminBackLink";
-import { businessModelLabel } from "@/lib/orgTaxonomy";
+import { BUSINESS_MODELS, businessModelLabel } from "@/lib/orgTaxonomy";
+import { ListSelect } from "@/components/ListSelect";
 
 const GET_COMPANY_PROFILE_URL = `${API_BASE_URL}/get-company-profile`;
 const LIST_FINANCIAL_REPORT_STATUS_URL = `${API_BASE_URL}/list-report-status`;
@@ -175,7 +176,8 @@ export default function AdminStartup() {
         body: JSON.stringify({
           company_id: id,
           stage: editStage || undefined,
-          business_model: editModel.trim() || null,
+          // Un valor heredado que no se tocó se reenvía tal cual; solo cambia si el admin eligió otra opción.
+          business_model: editModel === (startup?.business_model ?? "") ? (startup?.business_model ?? null) : editModel || null,
           internal_notes: editNotes.trim() || null,
         }),
       });
@@ -334,7 +336,7 @@ export default function AdminStartup() {
                     <div>
                       <Label htmlFor="startup-stage">Etapa</Label>
                       <Select value={editStage} onValueChange={(v: Stage) => setEditStage(v)}>
-                        <SelectTrigger id="startup-stage" className="mt-2"><SelectValue placeholder="Elegir…" /></SelectTrigger>
+                        <SelectTrigger id="startup-stage" className="mt-2 h-control-touch"><SelectValue placeholder="Elegir…" /></SelectTrigger>
                         <SelectContent>
                           {(Object.keys(STAGE_LABELS) as Stage[]).map((s) => (
                             <SelectItem key={s} value={s}>{STAGE_LABELS[s]}</SelectItem>
@@ -342,7 +344,12 @@ export default function AdminStartup() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <TextField label="Modelo de negocio" value={editModel} onChange={(e) => setEditModel(e.target.value)} placeholder="Ej: SaaS B2B" />
+                    <div>
+                      <Label htmlFor="startup-business-model">Modelo de negocio</Label>
+                      <div className="mt-2">
+                        <ListSelect id="startup-business-model" value={editModel} onChange={setEditModel} options={BUSINESS_MODELS} placeholder="Elegir…" />
+                      </div>
+                    </div>
                   </div>
                   <TextAreaField
                     label={

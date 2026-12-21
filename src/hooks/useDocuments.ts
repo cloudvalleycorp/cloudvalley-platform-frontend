@@ -161,6 +161,7 @@ export function useDocuments(companyId: string | null) {
   /** Sube (o reemplaza) el archivo de un documento ya creado. */
   const uploadFile = async (documentId: string, file: File): Promise<boolean> => {
     if (!companyId) return false;
+    const wasReviewed = documents.find((d) => d.id === documentId)?.status === "verified";
     const invalid = validateUploadFile(file);
     if (invalid) {
       toast.error(invalid);
@@ -229,7 +230,7 @@ export function useDocuments(companyId: string | null) {
       });
       if (await handleDocumentError(confirmRes, undefined, refreshPlanUsage)) return false;
       track("data_loaded", { kind: "document" });
-      toast.success("Documento cargado");
+      toast.success(wasReviewed ? "Archivo reemplazado. Vuelve a figurar sin revisar." : "Documento cargado");
       reload();
       return true;
     } catch {
@@ -278,9 +279,21 @@ export function useDocuments(companyId: string | null) {
 
   const setVerified = async (documentId: string, verified: boolean) => {
     if (!companyId) return;
-    const prevStatus = documents.find((d) => d.id === documentId)?.status;
+    const prevDoc = documents.find((d) => d.id === documentId);
+    const restore = () =>
+      setLocalDocs((prev) =>
+        prev.map((d) =>
+          d.id === documentId && prevDoc
+            ? { ...d, status: prevDoc.status, verified_at: prevDoc.verified_at, verified_by: prevDoc.verified_by }
+            : d,
+        ),
+      );
     setLocalDocs((prev) =>
-      prev.map((d) => (d.id === documentId ? { ...d, status: verified ? "verified" : "uploaded" } : d))
+      prev.map((d) =>
+        d.id === documentId
+          ? { ...d, status: verified ? "verified" : "uploaded", verified_at: verified ? new Date().toISOString() : null }
+          : d,
+      ),
     );
     try {
       const res = await fetch(SET_DOCUMENT_VERIFIED_URL, {
@@ -290,17 +303,13 @@ export function useDocuments(companyId: string | null) {
         body: JSON.stringify({ company_id: companyId, document_id: documentId, verified }),
       });
       if (await handleDocumentError(res)) {
-        setLocalDocs((prev) =>
-          prev.map((d) => (d.id === documentId && prevStatus ? { ...d, status: prevStatus } : d))
-        );
+        restore();
       } else {
-        toast.success(verified ? "Documento verificado" : "Verificación revertida");
+        toast.success(verified ? "Marcado como revisado." : "Ya no figura como revisado.");
       }
     } catch {
-      toast.error("No se pudo actualizar la verificación");
-      setLocalDocs((prev) =>
-        prev.map((d) => (d.id === documentId && prevStatus ? { ...d, status: prevStatus } : d))
-      );
+      toast.error("No pudimos actualizar el estado. Inténtalo de nuevo.");
+      restore();
     }
   };
 

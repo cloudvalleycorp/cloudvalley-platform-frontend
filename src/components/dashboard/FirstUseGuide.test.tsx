@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
+import { useFirstUseGuideHidden } from "@/hooks/useFirstUseGuideHidden";
 
 type Resp = { status?: number; body?: unknown } | "network";
 let responses: Record<string, Resp>;
@@ -168,6 +169,26 @@ describe("FirstUseGuide", () => {
     const { container } = renderGuide();
     expect(container).toBeEmptyDOMElement();
     expect(calls).toEqual([]);
+  });
+
+  it("al ocultarla avisa a quien depende de ella en la misma sesión (hook compartido)", async () => {
+    responses["list-records"] = { body: withValue };
+    function Probe() {
+      const [hidden] = useFirstUseGuideHidden("c1");
+      return <p>{hidden ? "oculta" : "visible"}</p>;
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Probe />
+          <FirstUseGuide companyId="c1" isOwner />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(screen.getByText("visible")).toBeInTheDocument();
+    await screen.findByRole("link", { name: "Arma tu primer reporte" });
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar guía" }));
+    expect(await screen.findByText("oculta")).toBeInTheDocument();
   });
 
   it("si localStorage no está disponible igual se oculta en esta sesión", async () => {

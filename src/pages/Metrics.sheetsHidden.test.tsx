@@ -6,6 +6,7 @@ import Metrics from "@/pages/Metrics";
 
 // Interruptor de planillas apagado (valor real de SHEETS_VISIBLE, ADR-0072 y D170): sin mock de features.
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/hooks/useReadOnly", () => ({ useReadOnly: () => ({ readOnly: false, reason: null, explanation: null, writeProps: {} }) }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ role: "user", company_id: "c1", is_owner: true, loading: false, user: { id: "u1" } }),
 }));

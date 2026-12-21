@@ -28,6 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useStartup } from "@/hooks/useStartup";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { ListSelect } from "@/components/ListSelect";
 
 const GET_MY_ORGANIZATION_URL = `${API_BASE_URL}/get-my-organization`;
 const INVITE_MEMBER_BY_EMAIL_URL = `${API_BASE_URL}/invite-member-by-email`;
@@ -35,24 +36,6 @@ const INVITE_MEMBER_BY_EMAIL_URL = `${API_BASE_URL}/invite-member-by-email`;
 // Etapa y modelo de negocio los puede cambiar el dueño de la startup (D76); el fondo los ve en la ficha.
 import { BUSINESS_MODELS, INDUSTRIES, VERTICALS, businessModelLabel } from "@/lib/orgTaxonomy";
 
-/** Lista cerrada. Si la cuenta ya tenía un valor escrito a mano que no está en la lista, se conserva como opción hasta que elija otro. */
-function ListSelect({ id, value, onChange, options, placeholder }: { id: string; value: string; onChange: (v: string) => void; options: readonly { value: string; label: string }[]; placeholder: string }) {
-  const extra = value && !options.some((o) => o.value === value) ? [{ value, label: value }] : [];
-  return (
-    <Select value={value || undefined} onValueChange={onChange}>
-      <SelectTrigger id={id} className="h-control-touch">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {[...extra, ...options].map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 const asOptions = (list: readonly string[]) => list.map((v) => ({ value: v, label: v }));
 
 const STAGE_OPTIONS = [
