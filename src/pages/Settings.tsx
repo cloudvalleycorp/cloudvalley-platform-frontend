@@ -15,6 +15,8 @@ import { AccountSection, type DeletedOrganization } from "@/components/settings/
 import { SessionLegalLinks } from "@/components/legal/LegalParts";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
+import { useMemoryBadge } from "@/hooks/useMemoryBadge";
+import { CountBadge } from "@/components/ds";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 import { MemorySection } from "@/components/settings/memory/MemorySection";
 import { AiConnectionsSection } from "@/components/settings/memory/AiConnectionsSection";
@@ -31,6 +33,7 @@ function blockFromPath(pathname: string): string | null {
 export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
+  const { count: pendingCount, label: pendingLabel } = useMemoryBadge();
   // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
   const showSheets = SHEETS_VISIBLE && role === "user" && !!company_id && !!is_owner;
   // Claude: el fondo siempre; la startup lo usa con Premium vigente (el plan lo decide el servidor, get-plan).
@@ -100,7 +103,10 @@ export default function Settings() {
           {showOrgTab && (
             <TabsList>
               <TabsTrigger value="cuenta">Mi cuenta</TabsTrigger>
-              <TabsTrigger value="organizacion">{role === "investor" ? "Mi organización" : "Mi startup"}</TabsTrigger>
+              <TabsTrigger value="organizacion" className="gap-2">
+                {role === "investor" ? "Mi organización" : "Mi startup"}
+                <CountBadge count={pendingCount} label={pendingLabel} />
+              </TabsTrigger>
               {showIntegrations && <TabsTrigger value="integraciones">Integraciones</TabsTrigger>}
             </TabsList>
           )}

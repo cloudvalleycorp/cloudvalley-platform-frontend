@@ -24,10 +24,14 @@ export const memoriaKeys = {
   connections: ["memoria", "connections"] as const,
 };
 
+const BADGE_MIN_INTERVAL_MS = 60_000;
+
 const readOptions = { retry: retryMemoriaRead, refetchOnWindowFocus: false } as const;
 
-export function useMemoryCount(enabled = true) {
-  return useQuery({ queryKey: memoriaKeys.count, queryFn: ({ signal }) => fetchCountPending(signal), enabled, ...readOptions });
+/** `refreshOnFocus`: para la insignia del menú. Vuelve a leer al recuperar el foco, con 60 s como mínimo entre pedidos. */
+export function useMemoryCount(enabled = true, options?: { refreshOnFocus?: boolean }) {
+  const focus = options?.refreshOnFocus ? { refetchOnWindowFocus: true, staleTime: BADGE_MIN_INTERVAL_MS } : {};
+  return useQuery({ queryKey: memoriaKeys.count, queryFn: ({ signal }) => fetchCountPending(signal), enabled, ...readOptions, ...focus });
 }
 
 /** Solo para quien puede confirmar (`puede_confirmar`): para el resto el servidor responde 403 confirm_not_allowed. */

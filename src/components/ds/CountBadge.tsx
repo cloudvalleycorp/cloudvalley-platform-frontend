@@ -25,7 +25,7 @@ export function CountBadge({ count, label, max = 9, placement = "inline", classN
   const cap = Number.isInteger(max) && max > 0 ? max : 9;
   const shown = count > cap ? `${cap}+` : String(count);
   return (
-    <span className={cn(styles.badge, placement === "corner" && styles.corner, className)} data-count={count}>
+    <span className={cn(styles.badge, placement === "corner" && styles.corner, placement === "corner" && count > cap && styles.wide, className)} data-count={count}>
       <span aria-hidden="true">{shown}</span>
       <span className="sr-only">{label}</span>
     </span>

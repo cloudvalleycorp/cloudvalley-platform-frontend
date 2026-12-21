@@ -16,6 +16,13 @@ describe("CountBadge (insignia de pendientes)", () => {
     expect(screen.queryByText("12")).toBeNull();
   });
 
+  it("en la esquina, solo con tope (9+) lleva la clase ancha que le da aire al signo", () => {
+    const { container, rerender } = render(<CountBadge count={3} label="3 por confirmar" placement="corner" />);
+    expect(container.firstElementChild?.className).not.toMatch(/wide/);
+    rerender(<CountBadge count={12} label="12 por confirmar" placement="corner" />);
+    expect(container.firstElementChild?.className).toMatch(/wide/);
+  });
+
   it("respeta un tope propio", () => {
     render(<CountBadge count={120} label="120 por confirmar" max={99} />);
     expect(screen.getByText("99+")).toBeInTheDocument();
