@@ -519,8 +519,11 @@ export function PlatformAgentPanel({
     setLoadingConversations(true);
     setConversationsError(false);
     try {
-      const params = new URLSearchParams({ surface });
-      if (companyId) params.set("company_id", companyId);
+      // D206: el historial no se acota por pantalla (sin `surface`): el servidor lista todas las conversaciones
+      // de la persona según su rol. Solo el investor viendo una startup concreta pide esa startup con company_id;
+      // founder y admin se resuelven por la sesión y el investor sin startup pide las del portfolio.
+      const params = new URLSearchParams();
+      if (surface === "investor_company" && companyId) params.set("company_id", companyId);
       const res = await fetch(`${LIST_AGENT_CONVERSATIONS_URL}?${params.toString()}`, { credentials: "include" });
       if (res.status === 401) {
         redirectToLogin();
