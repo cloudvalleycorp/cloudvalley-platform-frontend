@@ -24,6 +24,7 @@ function allTexts(): string[] {
   const nombre = "Ana";
   for (const value of Object.values(t) as unknown[]) {
     if (typeof value === "string") out.push(value);
+    else if (value && typeof value === "object") out.push(...(Object.values(value) as string[]));
     else if (typeof value === "function") {
       const fn = value as (...a: unknown[]) => unknown;
       const tries: unknown[][] = [
@@ -59,6 +60,28 @@ describe("catálogo de memoria: variables y plurales", () => {
     expect(t.proposal_origin_own("1 ene", "X")).toContain("desde tu IA");
     expect(t.proposal_origin_no_connection("1 ene", null)).toContain("por una persona que ya no está.");
     expect(nombreDe("   ")).toBe("una persona que ya no está");
+  });
+
+  it("rótulos de motivo y fragmento van aparte del valor y sin comillas", () => {
+    expect(t.proposal_reason_label).toBe("Motivo según la IA, sin verificar");
+    expect(t.proposal_fragment_label).toBe("Lo que leyó la IA");
+    expect(t.third_party_label).toBe("Texto propuesto por la IA");
+  });
+
+  it("las frases marcan cada texto de tercero (nombre y cliente) y sin marca quedan como texto plano", () => {
+    const m = (x: string) => `[${x}]`;
+    expect(t.proposal_origin("1 ene", "Ana", "IA", m)).toContain("la IA de [Ana], que se identifica como «[IA]».");
+    expect(t.proposal_origin_no_connection("1 ene", null, m)).toContain("por [una persona que ya no está].");
+    expect(t.entry_confirmed_by("Beto", m)).toBe("Confirmada por [Beto].");
+    expect(t.revert_other_hint("Ana", m)).toContain("Solo [Ana], que la conectó");
+  });
+
+  it("rótulos de acción y tipo: conocidos y desconocidos", () => {
+    expect(t.action_labels.crear).toBe("Nueva entrada");
+    expect(t.type_labels.regla_de_metrica).toBe("Regla de métrica");
+    expect(t.action_unknown).toBe("Propuesta");
+    expect(t.type_unknown).toBe("Otro");
+    expect(t.date_unknown).toBe("fecha desconocida");
   });
 
   it("archived_count: plural, singular y 'al menos' con truncado", () => {

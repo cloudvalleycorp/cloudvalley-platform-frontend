@@ -236,7 +236,7 @@ Sale de `brain-list-pending`, de la propuesta más antigua a la más nueva (hast
 | Fragmento | `fragmento_fuente` | "Lo que leyó la IA: «…»" |
 | Origen | `proponente_nombre`, `conexion.cliente`, `propuesta_por_ti`, `created_at` | `proposal_origin`, `proposal_origin_own` o `proposal_origin_no_connection` |
 | Vence | `expires_at` | `proposal_expires_days`. Si quedan 3 días o menos: `proposal_expires_soon`, con ícono `Clock` y peso 500, sin color (en la marca, warning significa solo "Vencida") |
-| Acciones | `proposal_id`, `hash` | **Confirmar** (variante según DR-1) y **Descartar** (ghost sm). El hash no se muestra. Cuando una tarjeta sale de la lista (confirmada, descartada o recargada), el foco pasa al título de la siguiente tarjeta. Si no queda ninguna, pasa al subtítulo "Por confirmar" (CA-43) |
+| Acciones | `proposal_id`, `hash` | **Confirmar** (secondary sm, siempre; ver DR-1) y **Descartar** (ghost sm). El hash no se muestra. Cuando una tarjeta sale de la lista (confirmada, descartada o recargada), el foco pasa al título de la siguiente tarjeta. Si no queda ninguna, pasa al subtítulo "Por confirmar" (CA-43) |
 
 **Recuadro de tercero** (vacío 6). Cubre "Dice hoy", el texto propuesto, el motivo y el fragmento:
 - Borde de 1px `--border-control` y fondo `--surface-sidebar` (componente `ThirdPartyText`, ya construido; `--border` daba poco contraste). Nunca colores de sistema (success, warning, danger, accent) ni íconos de estado.
@@ -612,8 +612,8 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `proposal_title_label` | Recuadro | Título |
 | `proposal_metric` | Tarjeta | Métrica: {métrica} |
 | `proposal_date` | Tarjeta | Fecha: {fecha} |
-| `proposal_reason` | Tarjeta | Motivo según la IA, sin verificar: {motivo} |
-| `proposal_fragment` | Tarjeta | Lo que leyó la IA: «{fragmento}» |
+| `proposal_reason_label` | Tarjeta, rótulo del motivo | Motivo según la IA, sin verificar (el motivo va después de dos puntos, como texto plano) |
+| `proposal_fragment_label` | Tarjeta, rótulo del fragmento | Lo que leyó la IA (el fragmento va después de dos puntos, sin comillas « », como texto plano) |
 | `proposal_origin` | Tarjeta | Propuesta el {fecha} desde la IA de {nombre}, que se identifica como «{cliente}». Puede venir de algo que la IA leyó: revísala antes de confirmar. |
 | `proposal_origin_own` | Tarjeta | Propuesta el {fecha} desde tu IA, que se identifica como «{cliente}». Puede venir de algo que la IA leyó: revísala antes de confirmar. |
 | `proposal_origin_no_connection` | Tarjeta | Propuesta el {fecha} por {nombre}. No tenemos datos de la IA que la hizo. Revísala antes de confirmar. |
@@ -849,7 +849,7 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 - CA-40 (**NOT TESTED** hasta confirmar con una llamada real el estado HTTP que devuelve el servidor MCP ante una credencial revocada; el código indica 401 `connection_revoked`, `shared/mcp_facade.py:100`): Desconectar responde 200, aparece `ai_disconnected` y la fila sale. La siguiente llamada al servidor MCP con esa credencial responde 401 `connection_revoked`. Si la conexión ya estaba revocada en otra pestaña, también responde 200, con el mismo toast. Con un doble que responde 404 `connection_not_available`, se recarga la lista y se decide por ella. Ante un 503, el diálogo sigue abierto con el error. Se prueba con founder e investor.
 - CA-41: el contenido hostil en `cliente` se ve literal. Con la lista vacía y `org_habilitada: true` aparecen `ai_connections_empty`, `ai_connections_empty_help`, la dirección e instrucciones desde `clientes`. Con `interruptor: false` aparece `ai_connect_paused`; con `derecho: false`, `ai_connect_no_plan`; con `org_habilitada: false` y conexiones vivas, `ai_connect_org_disabled` y la lista. Con `org_habilitada: false`, sin conexiones y sin llegar por la ruta, el bloque no aparece. Se prueba en el fondo con `ai_connections_intro_fund`.
 - CA-42: la línea "Tus IA conectadas: {n}. Ver" muestra el número de la lista y lleva con 1 clic a Conexiones de IA con el foco en el bloque. Con la lista en error, la línea no aparece y Memoria carga normal.
-- CA-43: después de confirmar o descartar, el foco pasa al título de la siguiente tarjeta, o al subtítulo "Por confirmar" si no queda ninguna. Con DR-1, el primary pasa a la siguiente que se pueda confirmar.
+- CA-43: después de confirmar o descartar, el foco pasa al título de la siguiente tarjeta, o al subtítulo "Por confirmar" si no queda ninguna. Con DR-1 (v10), todos los Confirmar son secondary: no hay primary que mover.
 - CA-44: con `mcp-connections-list` en error, Conexiones de IA se oculta (salvo por la ruta, que muestra el error con Reintentar), y en Memoria desaparecen la casilla y la línea de IA conectadas sin romper nada.
 - CA-45: mientras R-0 no esté desplegado, el enlace `/settings?bloque=memoria` que deja la IA abre igual la pestaña con el foco en Memoria (alias).
 - CA-47 (W4 y A): una startup sin `ai_load` y con conexiones vivas ve `ai_connect_no_plan` sin dirección, sus filas con "En pausa por el plan" y Desconectar. La siguiente llamada MCP responde 403 `plan_no_ai`. Se prueba con dueña y con miembro (cada una ve su línea).
@@ -896,7 +896,7 @@ Estado de todos: **NOT TESTED**.
 - **P-6 (ley, vacío 2):** declarar la auditoría de 365 días como interés legítimo de seguridad y anonimizarla en la purga (R-9). **Recomendado: sí.**
 
 ### Para `design-reviewer`
-- **DR-1 (resuelto con el dueño):** primary en la tarjeta más antigua que se pueda confirmar (no vencida ni con un 409 a la vista). Cuando una tarjeta sale, el primary y el foco pasan a la siguiente. Puede ser una decisión de seguridad: si `cybersecurity` prefiere que todas vayan como secondary, para no empujar a confirmar, se cambia.
+- **DR-1 (resuelto, ronda de correcciones del 2026-12-21):** todos los Confirmar son **secondary** (opción "todo secundario", `cybersecurity` C-2): ningún botón empuja a confirmar. Cuando una tarjeta sale, el foco pasa a la siguiente. Antes: primary en la tarjeta confirmable más antigua.
 - **DR-2 (resuelto con el dueño):** lista plana para todos, ordenada por tipo, con Deshacer ghost por fila. Agrupar por conexión solo si hay más de 3 entradas por conexión, y no antes de ver entradas reales.
 - **DR-3 (resuelto):** la casilla va en la nueva propiedad `children` de `ConfirmationDialog`. Pasa por `design-system-architect`.
 
@@ -1057,7 +1057,7 @@ Fuente: `brain_config.py` [verificado]. Los valores iniciales los puede subir el
 1. **Sentido común.** Un bloque que contesta "qué sabe la IA y qué me pide confirmar", con una acción por propuesta. Deshacer y desconectar en una sola decisión, con la casilla.
 2. **Clics.** Confirmar: 2 o 3. Interruptor: 4, u 8 si hay que volver a entrar. Deshacer: 5, 6 con la casilla, 9 o 10 si hay que volver a entrar.
 3. **Roles.** Las cuatro vistas, la organización sin dueño, el admin y la persona con dos conexiones están cubiertos. Los textos se eligen por datos, no por suposiciones de rol.
-4. **Estética.** Una sola primary (DR-1). Recuadro de tercero neutral. Se descartó el diff en colores (el color no puede ser la única señal) y el segundo botón del diálogo (dos acciones destructivas en el mismo lugar).
+4. **Estética.** Ningún primary en Memoria: Confirmar es secondary en todas las tarjetas (DR-1, C-2). Recuadro de tercero neutral. Se descartó el diff en colores (el color no puede ser la única señal) y el segundo botón del diálogo (dos acciones destructivas en el mismo lugar).
 5. **Coherencia.** Respeta D186, D187, D189, D190, D203, ADR-0016 y D104. Ajusta el texto de D188 y registra su contradicción con el código.
 
 ---

@@ -1,0 +1,25 @@
+/* Texto de terceros fuera del recuadro (entradas en uso): siempre texto plano, con corte seguro y dirección aislada. */
+.plain {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+.focusable {
+  outline: none;
+  border-radius: var(--btn-radius);
+}
+
+.focusable:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* Íconos de línea junto al texto: tamaño y trazo del set (tokens). */
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}

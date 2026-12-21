@@ -10,7 +10,17 @@ export const entidadDe = (role: string | null | undefined): Entidad => (role ===
 /** `{nombre}`: si viene `null`, "una persona que ya no está". */
 export const nombreDe = (nombre: string | null | undefined): string => (nombre && nombre.trim() ? nombre : "una persona que ya no está");
 
-const cliente = (c: string) => `«${c}»`;
+/**
+ * Marca de un texto de tercero dentro de una frase: la pantalla lo envuelve en <bdi> para que un nombre con letras de
+ * otra dirección no reordene el resto de la oración. Por defecto no marca nada y la frase es texto plano.
+ */
+export type Mark = (s: string) => string;
+const plainMark: Mark = (s) => s;
+export const MARK_OPEN = "\uE000";
+export const MARK_CLOSE = "\uE001";
+export const markThirdParty: Mark = (s) => `${MARK_OPEN}${s}${MARK_CLOSE}`;
+
+const cliente = (c: string, m: Mark = plainMark) => `«${m(c)}»`;
 const minuscula = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 // ---------------------------------------------------------------------------
@@ -88,16 +98,29 @@ export const memoriaText = {
   proposal_label_before: "Dice hoy",
   proposal_label_archive: "Se deja de usar",
   proposal_title_label: "Título",
+  date_unknown: "fecha desconocida",
+  action_labels: { crear: "Nueva entrada", reemplazar: "Cambia una entrada", archivar: "Archiva una entrada", restaurar: "Restaura una entrada" } as Record<string, string>,
+  action_unknown: "Propuesta",
+  type_labels: {
+    contexto: "Contexto",
+    regla_de_metrica: "Regla de métrica",
+    glosario: "Glosario",
+    decision: "Decisión",
+    criterio: "Criterio",
+    tesis: "Tesis",
+    criterio_de_seguimiento: "Criterio de seguimiento",
+  } as Record<string, string>,
+  type_unknown: "Otro",
   proposal_metric: (metrica: string) => `Métrica: ${metrica}`,
   proposal_date: (fecha: string) => `Fecha: ${fecha}`,
-  proposal_reason: (motivo: string) => `Motivo según la IA, sin verificar: ${motivo}`,
-  proposal_fragment: (fragmento: string) => `Lo que leyó la IA: «${fragmento}»`,
-  proposal_origin: (fecha: string, nombre: string | null, clienteDeclarado: string) =>
-    `Propuesta el ${fecha} desde la IA de ${nombreDe(nombre)}, que se identifica como ${cliente(clienteDeclarado)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
-  proposal_origin_own: (fecha: string, clienteDeclarado: string) =>
-    `Propuesta el ${fecha} desde tu IA, que se identifica como ${cliente(clienteDeclarado)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
-  proposal_origin_no_connection: (fecha: string, nombre: string | null) =>
-    `Propuesta el ${fecha} por ${nombreDe(nombre)}. No tenemos datos de la IA que la hizo. Revísala antes de confirmar.`,
+  proposal_reason_label: "Motivo según la IA, sin verificar",
+  proposal_fragment_label: "Lo que leyó la IA",
+  proposal_origin: (fecha: string, nombre: string | null, clienteDeclarado: string, m: Mark = plainMark) =>
+    `Propuesta el ${fecha} desde la IA de ${m(nombreDe(nombre))}, que se identifica como ${cliente(clienteDeclarado, m)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
+  proposal_origin_own: (fecha: string, clienteDeclarado: string, m: Mark = plainMark) =>
+    `Propuesta el ${fecha} desde tu IA, que se identifica como ${cliente(clienteDeclarado, m)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
+  proposal_origin_no_connection: (fecha: string, nombre: string | null, m: Mark = plainMark) =>
+    `Propuesta el ${fecha} por ${m(nombreDe(nombre))}. No tenemos datos de la IA que la hizo. Revísala antes de confirmar.`,
   proposal_expires_days: proposalExpiresDays,
   proposal_expired_inline: (ctx: PideContext) => `Esta propuesta venció y ya no se puede confirmar. ${pideProponer(ctx)}`,
   proposal_confirm: "Confirmar",
@@ -115,16 +138,18 @@ export const memoriaText = {
   memory_empty: (entidad: Entidad) =>
     `Todavía no hay nada en la memoria de tu ${entidad}. Cuando una IA conectada por tu equipo proponga una regla o un criterio, aparecerá aquí para que la confirmes.`,
   entries_truncated: "Hay más en uso que no aparecen aquí.",
-  entry_origin: (nombre: string | null, clienteDeclarado: string) => `Anotada desde la IA de ${nombreDe(nombre)}, que se identifica como ${cliente(clienteDeclarado)}.`,
-  entry_origin_no_connection: (nombre: string | null) => `Anotada por ${nombreDe(nombre)}.`,
-  entry_confirmed_by: (nombre: string | null) => `Confirmada por ${nombreDe(nombre)}.`,
+  entry_origin: (nombre: string | null, clienteDeclarado: string, m: Mark = plainMark) =>
+    `Anotada desde la IA de ${m(nombreDe(nombre))}, que se identifica como ${cliente(clienteDeclarado, m)}.`,
+  entry_origin_no_connection: (nombre: string | null, m: Mark = plainMark) => `Anotada por ${m(nombreDe(nombre))}.`,
+  entry_confirmed_by: (nombre: string | null, m: Mark = plainMark) => `Confirmada por ${m(nombreDe(nombre))}.`,
   entry_version: (version: number) => `Versión ${version}`,
   revert_button: "Deshacer todo lo de esta conexión de IA",
-  revert_confirm_title: (nombre: string | null) => `Deshacer lo que anotó la IA de ${nombreDe(nombre)}`,
+  revert_confirm_title: (nombre: string | null, m: Mark = plainMark) => `Deshacer lo que anotó la IA de ${m(nombreDe(nombre))}`,
   revert_confirm_body: revertConfirmBody,
   revert_disconnect_checkbox: (fechaConexion: string) => `Desconectar también esta IA (conectada el ${fechaConexion}). Dejará de funcionar hasta que la vuelvas a conectar.`,
   revert_disconnect_chat_note: "Si la estás usando ahora en un chat, también se corta ahí.",
-  revert_other_hint: (nombre: string | null) => `Si esta IA sigue conectada, puede volver a proponer. Solo ${nombreDe(nombre)}, que la conectó, puede desconectarla.`,
+  revert_other_hint: (nombre: string | null, m: Mark = plainMark) =>
+    `Si esta IA sigue conectada, puede volver a proponer. Solo ${m(nombreDe(nombre))}, que la conectó, puede desconectarla.`,
   revert_go_to_connections: "Ir a Conexiones de IA",
   revert_other_gone_hint: (entidad: Entidad) => `Esta IA era de una persona que ya no está en tu ${entidad}: ya no puede proponer.`,
   revert_confirm_action: revertConfirmAction,
