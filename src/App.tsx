@@ -119,6 +119,7 @@ const App = () => (
             <Route path="/reporting/:reportId" element={<RequireStartup><ReportEditor /></RequireStartup>} />
             <Route path="/data-room" element={<RequireStartup><DataRoom /></RequireStartup>} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/memoria" element={<Settings />} />
             <Route path="/account" element={<Account />} />
             <Route path="/plan" element={<Plan />} />
             <Route path="/funds/:fund_id" element={<FundProfile />} />

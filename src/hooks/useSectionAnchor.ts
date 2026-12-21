@@ -1,5 +1,5 @@
 import { useEffect, type MutableRefObject } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 const USER_EVENTS = ["wheel", "touchstart", "keydown", "mousedown"] as const;
 /** Tope (ms) para realinear el bloque mientras la página termina de cargar. */
@@ -9,13 +9,21 @@ export const REALIGN_MAX_MS = 4000;
 export const sectionAnchorDomId = (id: string) => `bloque-${id}`;
 
 /**
- * Ancla de bloque en la URL (`?bloque=<id>`): al cargar hace scroll al bloque y le da foco accesible.
+ * Ancla de bloque en la URL: al cargar hace scroll al bloque y le da foco accesible.
+ * El bloque sale de `fromPath` (derivado de la ruta, p. ej. `/settings/memoria`) y, si no hay, de `?bloque=<id>`.
  * Un valor que no está en `ids` se ignora sin error. `ready` permite esperar a que el bloque exista en el DOM.
  * `internalChange` (opcional): si `.current` es true, el cambio de URL lo hizo la propia página (p. ej. una pestaña): no hace scroll ni foco y baja la marca.
+ * El efecto depende también de `location.key`: volver al mismo bloque con una navegación nueva vuelve a enfocarlo.
  */
-export function useSectionAnchor(ids: readonly string[], ready = true, internalChange?: MutableRefObject<boolean>): string | null {
+export function useSectionAnchor(
+  ids: readonly string[],
+  ready = true,
+  internalChange?: MutableRefObject<boolean>,
+  fromPath: string | null = null,
+): string | null {
+  const location = useLocation();
   const [params] = useSearchParams();
-  const raw = params.get("bloque");
+  const raw = fromPath ?? params.get("bloque");
   const active = raw !== null && ids.includes(raw) ? raw : null;
   useEffect(() => {
     if (!active || !ready) return;
@@ -41,6 +49,6 @@ export function useSectionAnchor(ids: readonly string[], ready = true, internalC
     const timer = window.setTimeout(stop, REALIGN_MAX_MS);
     USER_EVENTS.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
     return stop;
-  }, [active, ready]);
+  }, [active, ready, location.key]);
   return active;
 }

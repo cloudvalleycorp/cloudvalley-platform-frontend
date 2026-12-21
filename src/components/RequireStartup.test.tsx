@@ -64,7 +64,7 @@ describe("rutas de la startup en App.tsx", () => {
     "/data-room",
   ];
   // Ya resuelven la falta de startup dentro de la página (pantalla propia) o no son de la startup.
-  const SELF_HANDLED = ["/dashboard", "/reporting", "/plan", "/settings", "/account", "/conexiones", "/onboarding", "/invitations"];
+  const SELF_HANDLED = ["/dashboard", "/reporting", "/plan", "/settings", "/settings/memoria", "/account", "/conexiones", "/onboarding", "/invitations"];
 
   it.each(FOUNDER_ROUTES)("%s va envuelta en RequireStartup", (path) => {
     const line = source.split("\n").find((l) => l.includes(`path="${path}"`));

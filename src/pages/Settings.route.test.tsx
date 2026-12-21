@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import Settings from "@/pages/Settings";
+
+vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "user", company_id: "c1", fund_id: null, is_owner: true }) }));
+vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
+vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi startup</div> }));
+vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
+vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
+vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
+
+let nav: ReturnType<typeof useNavigate>;
+function Probe() {
+  nav = useNavigate();
+  const loc = useLocation();
+  return <output data-testid="url">{loc.pathname + loc.search}</output>;
+}
+
+// Igual que App.tsx: el mismo elemento en dos rutas, así el estado de la pantalla sobrevive a la navegación.
+function setup(initial: string) {
+  return render(
+    <MemoryRouter initialEntries={[initial]}>
+      <Probe />
+      <Routes>
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/memoria" element={<Settings />} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+const selected = (name: string) => screen.getByRole("tab", { name }).getAttribute("aria-selected") === "true";
+const go = (to: string | number) => act(() => void (nav as (t: string | number) => void)(to));
+
+describe("Settings: pestaña derivada de la ruta (N1)", () => {
+  it("entrar por /settings/memoria abre la pestaña de la organización", () => {
+    setup("/settings/memoria");
+    expect(selected("Mi startup")).toBe(true);
+  });
+
+  it("navegar de /settings a /settings/memoria dentro de la pantalla cambia la pestaña, y atrás y adelante la siguen", () => {
+    setup("/settings");
+    expect(selected("Mi cuenta")).toBe(true);
+    go("/settings/memoria");
+    expect(selected("Mi startup")).toBe(true);
+    go(-1);
+    expect(selected("Mi cuenta")).toBe(true);
+    go(1);
+    expect(selected("Mi startup")).toBe(true);
+  });
+
+  it("un clic en la pestaña solo cambia el estado local y no toca la URL", () => {
+    setup("/settings/memoria");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Mi cuenta" }), { button: 0 });
+    expect(selected("Mi cuenta")).toBe(true);
+    expect(screen.getByTestId("url").textContent).toBe("/settings/memoria");
+  });
+
+  it("el alias ?bloque= sigue funcionando y navegar con otro alias vuelve a fijar la pestaña", () => {
+    setup("/settings?bloque=integraciones");
+    expect(selected("Integraciones")).toBe(true);
+    go("/settings?bloque=organizacion");
+    expect(selected("Mi startup")).toBe(true);
+    go("/settings?bloque=conexiones-ia");
+    expect(selected("Mi startup")).toBe(true);
+  });
+
+  it("un bloque desconocido no rompe y deja la pestaña de la cuenta", () => {
+    setup("/settings?bloque=no-existe");
+    expect(selected("Mi cuenta")).toBe(true);
+    expect(screen.getByText("perfil")).toBeInTheDocument();
+  });
+});

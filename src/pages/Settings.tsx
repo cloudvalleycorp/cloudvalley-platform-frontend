@@ -17,8 +17,14 @@ import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 
-const SETTINGS_BLOCKS = ["perfil", "organizacion", "miembros", "zona-peligro", "integraciones", "novedades", "tu-cuenta"] as const;
-const ORGANIZATION_BLOCKS = ["organizacion", "miembros", "zona-peligro"];
+const SETTINGS_BLOCKS = ["perfil", "organizacion", "miembros", "zona-peligro", "integraciones", "novedades", "tu-cuenta", "memoria", "conexiones-ia"] as const;
+const ORGANIZATION_BLOCKS = ["organizacion", "miembros", "zona-peligro", "memoria", "conexiones-ia"];
+
+/** Bloque pedido: la ruta propia (`/settings/memoria`) manda; `?bloque=` sigue valiendo como alias. */
+function blockFromPath(pathname: string): string | null {
+  const match = /^\/settings\/(memoria|conexiones-ia)\/?$/.exec(pathname);
+  return match ? match[1] : null;
+}
 
 export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
@@ -32,12 +38,14 @@ export default function Settings() {
   const knownPlan = !!planData?.plan && planData.plan.state !== "check_failed";
   const claude = !hasOrganization ? "hidden" : role === "investor" || premium ? "open" : knownPlan ? "locked" : "hidden";
   const [params] = useSearchParams();
-  const bloque = params.get("bloque");
+  // Bloque pedido: la ruta propia (/settings/memoria) manda; ?bloque= sigue valiendo como alias.
+  const { key, pathname } = useLocation();
+  const fromPath = blockFromPath(pathname);
+  const bloque = fromPath ?? params.get("bloque");
   // Con el plan aún en camino no se manda a "Mi cuenta" a quien entró por el enlace de Integraciones.
   const waitingPlan = role === "user" && !!planLoading && bloque === "integraciones";
   const showIntegrations = showSheets || claude !== "hidden" || waitingPlan;
   // La pestaña sale del bloque pedido en la URL (?bloque=), al entrar y en cada navegación a la propia pantalla.
-  const { key } = useLocation();
   // Tras eliminar la organización el aviso queda aquí arriba. La pestaña de la organización solo existe mientras la sesión la trae:
   // si ya no la trae no se muestra una pestaña vacía y se vuelve a "Mi cuenta".
   const [deleted, setDeleted] = useState<DeletedOrganization | null>(null);
@@ -54,7 +62,7 @@ export default function Settings() {
   // Si la pestaña pedida no existe para esta cuenta (o el plan aún no llegó) se muestra "Mi cuenta".
   const tab = (view.tab === "organizacion" && !showOrgTab) || (view.tab === "integraciones" && !showIntegrations) ? "cuenta" : view.tab;
   const setTab = (next: string) => setView({ key, tab: next });
-  useSectionAnchor(SETTINGS_BLOCKS);
+  useSectionAnchor(SETTINGS_BLOCKS, true, undefined, fromPath);
 
   return (
     <AppLayout>
