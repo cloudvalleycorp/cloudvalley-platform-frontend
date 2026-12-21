@@ -50,6 +50,15 @@ describe("companySettings", () => {
     expect(s.number_format).toBe("es");
   });
 
+  it("un 403 con code plan_read_only es solo lectura, no falta de permiso de dueño", async () => {
+    fetchMock.mockResolvedValueOnce(json(403, { error: "forbidden", code: "plan_read_only" }));
+    await expect(saveCompanySettings("c1", { timezone: "UTC" })).rejects.toMatchObject({
+      status: 403,
+      code: "plan_read_only",
+      message: "Tu startup está en solo lectura.",
+    });
+  });
+
   it("403 y 400 traen status y mensaje claro", async () => {
     fetchMock.mockResolvedValueOnce(json(403, { error: "forbidden", message: "x" }));
     await expect(saveCompanySettings("c1", { timezone: "UTC" })).rejects.toMatchObject({
@@ -103,5 +112,17 @@ describe("companySettings", () => {
     fetchMock.mockResolvedValue(json(401, { error: "unauthorized" }));
     await expect(getCompanySettings("c1")).rejects.toMatchObject({ status: 401 });
     expect(assign).toHaveBeenCalledWith("/login?next=%2Fmetrics%3Ftab%3Dexplorer");
+  });
+});
+
+describe("saveFailure: un solo mensaje para las tres pantallas", () => {
+  it("403 sin code, términos, solo lectura, huso inválido y resto", async () => {
+    const { saveFailure } = await import("@/lib/companySettings");
+    expect(saveFailure({ status: 403 }).msg).toBe("Solo el dueño de la startup puede cambiar esta configuración.");
+    expect(saveFailure({ status: 403, code: "request_not_allowed" }).msg).toBe("Solo el dueño de la startup puede cambiar esta configuración.");
+    expect(saveFailure({ status: 403, code: "terms_acceptance_required" }).msg).toBeNull();
+    expect(saveFailure({ status: 403, code: "plan_read_only" })).toEqual({ msg: "Tu startup está en solo lectura.", code: "plan_read_only" });
+    expect(saveFailure({ status: 400, field: "timezone" }).msg).toBe("El huso horario no es válido. Elígelo de la lista.");
+    expect(saveFailure({ status: null, message: "crudo" }).msg).toBe("No pudimos guardar la configuración. Prueba de nuevo.");
   });
 });

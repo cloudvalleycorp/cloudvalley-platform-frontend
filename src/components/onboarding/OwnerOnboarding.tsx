@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStartup } from "@/hooks/useStartup";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
@@ -14,14 +13,18 @@ import { LoadingState } from "@/components/LoadingState";
 import { LoadError } from "@/components/LoadError";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { FormField } from "@/components/FormField";
+import { NumberFormatChoice } from "@/components/settings/NumberFormatChoice";
+import { ErrorNote } from "@/components/settings/RegionalSettingsSection";
 import { TimezoneCombobox } from "@/components/settings/TimezoneCombobox";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { saveOwnName } from "@/lib/ownName";
 import { redirectToLogin, safeInternalPath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
-import type { NumberFormat } from "@/lib/companySettings";
-import { FORMAT_PREVIEW, suggestCurrency, suggestNumberFormat, suggestTimezone } from "@/lib/onboardingRegion";
+import { OWNER_ONLY_MESSAGE, PLAN_READ_ONLY_MESSAGE, saveFailure, type NumberFormat } from "@/lib/companySettings";
+import { PLAN_READ_ONLY_CODE } from "@/lib/readOnly";
+import { suggestCurrency } from "@/lib/currencies";
+import { FORMAT_PREVIEW, suggestNumberFormat, suggestTimezone } from "@/lib/onboardingRegion";
 import { markOnboardingSkipped } from "@/lib/onboardingState";
 
 const STEPS = ["1", "2", "3"] as const;
@@ -52,15 +55,6 @@ function timezoneList(extra: (string | null)[]): string[] {
   set.add("UTC");
   for (const z of extra) if (z) set.add(z);
   return Array.from(set).sort();
-}
-
-function ErrorNote({ children }: { children: string }) {
-  return (
-    <p role="alert" className="flex items-start gap-2 text-base text-danger">
-      <AlertCircle size={16} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </p>
-  );
 }
 
 /**
@@ -96,7 +90,7 @@ export function OwnerOnboarding() {
   const suggestedFormat = useMemo(() => suggestNumberFormat(), []);
   const [timezone, setTimezone] = useState<string | null>(suggestedZone);
   const [format, setFormat] = useState<NumberFormat | null>(null);
-  const [currency, setCurrency] = useState<string>(() => suggestCurrency(suggestedZone) ?? "");
+  const [currency, setCurrency] = useState<string>("");
 
   const [seeded, setSeeded] = useState(false);
   useEffect(() => {
@@ -161,9 +155,10 @@ export function OwnerOnboarding() {
     navigate(exitTo, { replace: true });
   };
 
-  const failure = (status: number | null, serverMessage?: string): string => {
+  const failure = (status: number | null, serverMessage?: string, code?: string): string => {
     if (status === 400 && serverMessage && /ya existe/i.test(serverMessage)) return "Ya existe una startup con ese nombre. Prueba con otro.";
-    if (status === 403) return "Solo el dueño de la startup puede hacer este cambio.";
+    if (status === 403 && code === PLAN_READ_ONLY_CODE) return PLAN_READ_ONLY_MESSAGE;
+    if (status === 403) return OWNER_ONLY_MESSAGE;
     return "No pudimos guardar los datos. Revisa tu conexión y prueba de nuevo.";
   };
 
@@ -190,7 +185,7 @@ export function OwnerOnboarding() {
       }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        setError(failure(res.status, typeof data?.error === "string" ? data.error : undefined));
+        setError(failure(res.status, typeof data?.error === "string" ? data.error : undefined, typeof data?.code === "string" ? data.code : undefined));
         return;
       }
       // El nombre y el de la startup viajan en la sesión: se refrescan para que el encabezado los muestre. Si falla, no bloquea el paso.
@@ -213,7 +208,7 @@ export function OwnerOnboarding() {
       });
       setStep("3");
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "No pudimos guardar la configuración. Prueba de nuevo.");
+      setError(saveFailure(e).msg);
     }
   };
 
@@ -221,7 +216,8 @@ export function OwnerOnboarding() {
   const needsStage = !startup?.stage;
   const needsModel = !startup?.business_model;
   const formatChosen = format !== null;
-  const currencySuggestion = suggestCurrency(suggestedZone);
+  // La sugerencia sale del huso elegido; solo se ofrece primero, nunca se elige sola.
+  const currencySuggestion = suggestCurrency({ timezone });
 
   return (
     <AuthShell wide>
@@ -284,50 +280,35 @@ export function OwnerOnboarding() {
                   ? `Según tu navegador, lo más probable es ${FORMAT_PREVIEW[suggestedFormat]}. Confírmalo con un clic.`
                   : "No pudimos deducirlo de tu navegador. Elige cómo escribes los números."}
               </p>
-              <div role="radiogroup" aria-label="Formato de números" className="grid gap-2 sm:grid-cols-2">
-                {(["es", "en"] as NumberFormat[]).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    role="radio"
-                    aria-checked={format === f}
-                    onClick={() => setFormat(f)}
-                    className={cn(
-                      "hit-target text-left p-3 rounded-btn border focus-visible:outline-none focus-visible:shadow-focus",
-                      format === f ? "border-text bg-surface-sidebar" : "border-border-control bg-surface-card hover:bg-btn-ghost-hover-bg"
-                    )}
-                  >
-                    <div className="font-medium tabular-nums">{FORMAT_PREVIEW[f]}</div>
-                    <div className="text-xs text-text-secondary mt-1">
-                      {f === "es" ? "Punto para miles, coma para decimales" : "Coma para miles, punto para decimales"}
-                      {suggestedFormat === f ? " · Sugerido" : ""}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <NumberFormatChoice idPrefix="ob-format" value={format} suggested={suggestedFormat} onChange={setFormat} disabled={isSaving} />
             </fieldset>
 
-            <FormField label="Huso horario" htmlFor="ob-timezone" helpText={suggestedZone ? `Sugerido por tu navegador: ${suggestedZone}.` : undefined}>
-              <TimezoneCombobox id="ob-timezone" value={timezone} zones={zones} suggested={suggestedZone} onChange={setTimezone} />
+            <FormField label="Huso horario" htmlFor="ob-timezone" helpText={suggestedZone && timezone === suggestedZone && !isSaving ? "Lo detectó tu navegador. Cámbialo si estás de viaje." : undefined}>
+              <TimezoneCombobox id="ob-timezone" value={timezone} zones={zones} suggested={suggestedZone} onChange={setTimezone} disabled={isSaving} />
             </FormField>
 
-            <FormField
-              label="Moneda base"
-              htmlFor="ob-currency"
-              helpText={
-                currencySuggestion && currency === currencySuggestion
-                  ? "Sugerida por tu huso horario. Puedes elegir otra en cada valor."
-                  : "Se propone al cargar valores de dinero. Puedes elegir otra en cada valor."
-              }
-            >
-              <CurrencyCombobox id="ob-currency" label="Moneda base" value={currency || null} suggested={currencySuggestion} onChange={setCurrency} />
+            <FormField label="Moneda base" htmlFor="ob-currency" helpText="Se propone al cargar valores de dinero. Puedes elegir otra en cada valor.">
+              <CurrencyCombobox id="ob-currency" label="Moneda base" placeholder="Elige tu moneda" value={currency || null} suggested={currencySuggestion} onChange={setCurrency} disabled={isSaving} />
             </FormField>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
-          {!formatChosen && <p className="text-xs text-text-secondary text-center">Confirma el formato de números para guardar.</p>}
-          <Button variant="primary" size="lg" className="w-full" onClick={submitStep2} disabled={!formatChosen || isSaving}>
-            {isSaving ? "Guardando…" : "Guardar y seguir"}
-          </Button>
+          <div className="space-y-2">
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              onClick={submitStep2}
+              disabled={!formatChosen || isSaving}
+              aria-describedby={!formatChosen ? "ob-reason" : undefined}
+            >
+              {isSaving ? "Guardando…" : "Guardar y seguir"}
+            </Button>
+            {!formatChosen && (
+              <p id="ob-reason" className="text-xs text-text-secondary text-center">
+                Confirma el formato de números para guardar.
+              </p>
+            )}
+          </div>
           <StepActions onBack={() => setStep("1")} onSkip={skip} disabled={isSaving} />
         </div>
       )}
