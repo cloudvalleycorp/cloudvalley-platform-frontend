@@ -27,6 +27,7 @@ import { NOT_YOURS_MESSAGE } from "@/lib/memberPermissions";
 import { toMetricDef, type MetricDef } from "@/lib/metrics";
 import { periodKey, buildEntriesFromRecords } from "@/lib/metricPeriod";
 import { periodLabel } from "@/lib/workbookDecisions";
+import { authorNames } from "@/lib/recordHistory";
 import type { FundRequiredMetricRow } from "@/lib/metricRequirements";
 
 type PeriodRange = { from: string; to: string };
@@ -65,6 +66,9 @@ export type RecordMeta = {
   // Quién corrigió el valor por última vez y cuándo (D70). El investor no lo recibe.
   edited_by_user_id: string | null;
   edited_at: string | null;
+  // Nombres que resuelve el servidor junto a cada id (opcionales: un servidor viejo no los manda).
+  submitted_by_name?: string | null;
+  edited_by_name?: string | null;
 };
 
 /** Dato para abrir el historial de un valor recién corregido o eliminado (aviso "Deshacer"). */
@@ -126,7 +130,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     if (data?.record_ids && typeof data.record_ids === "object") recordIds = data.record_ids as Record<string, Record<string, string>>;
     const meta = data?.record_meta;
     if (meta && typeof meta === "object") {
-      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null; origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null }>>)) {
+      for (const [period, byKey] of Object.entries(meta as Record<string, Record<string, { currency?: string | null; origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null; submitted_by_name?: string | null; edited_by_name?: string | null }>>)) {
         for (const [key, m] of Object.entries(byKey ?? {})) {
           (currencies[period] ??= {})[key] = m?.currency ?? null;
           (recordMeta[period] ??= {})[key] = {
@@ -135,13 +139,14 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
             submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
             edited_by_user_id: typeof m?.edited_by_user_id === "string" ? m.edited_by_user_id : null,
             edited_at: typeof m?.edited_at === "string" ? m.edited_at : null,
+            ...authorNames(m),
           };
         }
       }
     }
     const metaMulti = data?.record_meta_by_currency;
     if (metaMulti && typeof metaMulti === "object") {
-      for (const [period, byKey] of Object.entries(metaMulti as Record<string, Record<string, Record<string, { origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null }>>>)) {
+      for (const [period, byKey] of Object.entries(metaMulti as Record<string, Record<string, Record<string, { origin?: string | null; submitted_by_user_id?: string | null; submitted_at?: string | null; edited_by_user_id?: string | null; edited_at?: string | null; submitted_by_name?: string | null; edited_by_name?: string | null }>>>)) {
         for (const [key, byCur] of Object.entries(byKey ?? {})) {
           for (const [cur, m] of Object.entries(byCur ?? {})) {
             ((recordMetaByCurrency[period] ??= {})[key] ??= {})[cur] = {
@@ -150,6 +155,7 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
               submitted_at: typeof m?.submitted_at === "string" ? m.submitted_at : null,
               edited_by_user_id: typeof m?.edited_by_user_id === "string" ? m.edited_by_user_id : null,
               edited_at: typeof m?.edited_at === "string" ? m.edited_at : null,
+              ...authorNames(m),
             };
           }
         }

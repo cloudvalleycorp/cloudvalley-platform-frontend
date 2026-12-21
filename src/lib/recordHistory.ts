@@ -16,6 +16,8 @@ export type HistoryEntry = {
   action: "update" | "delete" | "undo" | "unknown";
   at: string;
   by_user_id: string | null;
+  // Nombre que resuelve el servidor ("Persona eliminada" si la cuenta se borró). Opcional: un servidor viejo no lo manda.
+  by_name?: string | null;
   reason: string | null;
   previous_value: number | null;
   new_value: number | null;
@@ -57,6 +59,20 @@ function toNumberOrNull(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/** Nombre de autor que manda el servidor: texto no vacío y nunca con aspecto de correo (se usa como nombre, jamás un correo). */
+export function authorName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim();
+  return name && !name.includes("@") ? name : null;
+}
+
+/** Solo agrega los campos de nombre que el servidor mandó (contrato aditivo: sin ellos la forma del dato no cambia). */
+export function authorNames(m: { submitted_by_name?: unknown; edited_by_name?: unknown } | null | undefined) {
+  const submitted = authorName(m?.submitted_by_name);
+  const edited = authorName(m?.edited_by_name);
+  return { ...(submitted ? { submitted_by_name: submitted } : {}), ...(edited ? { edited_by_name: edited } : {}) };
+}
+
 function toEntry(raw: Record<string, unknown>): HistoryEntry {
   const action = raw.action === "update" || raw.action === "delete" || raw.action === "undo" ? raw.action : "unknown";
   return {
@@ -64,6 +80,7 @@ function toEntry(raw: Record<string, unknown>): HistoryEntry {
     action,
     at: typeof raw.at === "string" ? raw.at : "",
     by_user_id: typeof raw.by_user_id === "string" && raw.by_user_id ? raw.by_user_id : null,
+    ...(authorName(raw.by_name) ? { by_name: authorName(raw.by_name) } : {}),
     reason: typeof raw.reason === "string" && raw.reason ? raw.reason : null,
     previous_value: toNumberOrNull(raw.previous_value),
     new_value: toNumberOrNull(raw.new_value),

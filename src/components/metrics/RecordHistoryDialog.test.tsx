@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
-import type { HistoryEntry } from "@/lib/recordHistory";
+import { authorName, type HistoryEntry } from "@/lib/recordHistory";
 
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
@@ -150,6 +150,28 @@ describe("RecordHistoryDialog", () => {
     await screen.findByText(/Mario/);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(screen.getByText(/Vuelves el CAC de oct 2026 a USD 900\./)).toBeInTheDocument();
+  });
+
+  it("usa by_name del servidor (también eliminada o inactiva) y nunca un correo", async () => {
+    mockFetch(() =>
+      json(200, { history: [
+        { ...update, by_user_id: "u7", by_name: "Persona eliminada" },
+        { ...older, audit_id: "a0", by_user_id: "u8", by_name: "Ana Inactiva" },
+        { ...older, audit_id: "a00", at: "2026-09-01T15:00:00Z", by_user_id: "u6", by_name: "x@y.com" },
+      ] }),
+    );
+    setup({ memberName: () => null });
+    await screen.findByText(/Persona eliminada/);
+    expect(screen.getByText(/Por Ana Inactiva/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("@");
+    expect(screen.getByText(/Por Un miembro del equipo/)).toBeInTheDocument();
+  });
+
+  it("sin by_name y con un correo como nombre en la lista de usuarios: texto neutro", async () => {
+    mockFetch(() => json(200, { history: [update] }));
+    setup({ memberName: (id) => authorName(id === "u1" ? "diego@example.test" : null) });
+    await screen.findByText(/Por Un miembro del equipo/);
+    expect(document.body.textContent).not.toContain("@");
   });
 
   it("cada entrada lleva un encabezado y la fecha en un elemento time", async () => {
