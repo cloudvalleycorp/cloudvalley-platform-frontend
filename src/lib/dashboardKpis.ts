@@ -130,14 +130,28 @@ export function mergeKpiSeries(
   metrics: ReadonlyArray<{ id: string; metric_type?: string }>,
   evaluated: Record<string, Record<string, number | null | undefined>>,
   entries: Record<string, Record<string, number>>,
-  currentPeriod: string
+  currentPeriod: string,
+  // Si se pasa, se descartan los períodos posteriores (el Explorador con un mes pasado elegido no debe leer datos más nuevos).
+  upTo?: string
 ): Record<string, Record<string, number | null>> {
+  const ordinal = (key: string): number => {
+    const [y, m] = key.split("-");
+    return Number(y) * 12 + Number(m);
+  };
+  const limit = upTo ? ordinal(upTo) : null;
+  const within = (key: string) => limit === null || ordinal(key) <= limit;
   const out: Record<string, Record<string, number | null>> = { ...evaluated } as Record<string, Record<string, number | null>>;
+  if (limit !== null) {
+    for (const [id, series] of Object.entries(out)) {
+      out[id] = Object.fromEntries(Object.entries(series ?? {}).filter(([key]) => within(key))) as Record<string, number | null>;
+    }
+  }
   const byId = new Map(metrics.map((m) => [m.id, m]));
   for (const id of kpiIds) {
     if (byId.get(id)?.metric_type !== "input") continue;
     const series: Record<string, number | null> = {};
     for (const [key, value] of Object.entries(entries[id] ?? {})) {
+      if (!within(key)) continue;
       const [y, m] = key.split("-");
       series[`${y}-${String(m).padStart(2, "0")}`] = value;
     }
@@ -178,4 +192,41 @@ export function kpiCurrencyNote(
   if (cur === null) return { kind: "none" };
   const rowCurrency = metric.currency ?? (metric.unit && /^[A-Z]{3}$/.test(metric.unit) ? metric.unit : null);
   return cur !== rowCurrency ? { kind: "other", code: cur } : null;
+}
+
+// Lectura de una tarjeta del Dashboard (nunca dos cifras en una tarjeta).
+// - reference: hay valor en el mes de referencia (el último mes cerrado), con delta.
+// - latest: no hay valor en el mes de referencia; se muestra el más reciente de toda la serie (incluido el mes en curso).
+//   `current` marca el mes en curso: sin delta porque el mes no cerró.
+// - none: ninguna cifra en toda la serie.
+export type KpiTileReading =
+  | { kind: "reference"; period: string; value: number }
+  | { kind: "latest"; period: string; value: number; current: boolean }
+  | { kind: "none" };
+
+const hasNumber = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+
+export function kpiTileReading(
+  series: Record<string, number | null | undefined>,
+  referencePeriod: string,
+  currentPeriod: string,
+): KpiTileReading {
+  const atReference = series[referencePeriod];
+  if (hasNumber(atReference)) return { kind: "reference", period: referencePeriod, value: atReference };
+  const withData = Object.keys(series).filter((p) => hasNumber(series[p])).sort();
+  if (withData.length === 0) return { kind: "none" };
+  const last = withData[withData.length - 1];
+  return { kind: "latest", period: last, value: series[last] as number, current: last >= currentPeriod };
+}
+
+// Columnas de la rejilla de KPIs del Dashboard según la cantidad de tarjetas. Clases literales y completas
+// (Tailwind no ve las armadas con texto). Hasta xl: 1 columna, y 2 desde sm. Desde 2xl la última fila más
+// llena: se elige 3 o 4 columnas (empate a 4). Con n <= 2, dos columnas; con n = 4 no se pasa a 3 en xl (queda 2x2).
+export function kpiGridClass(n: number): string {
+  if (n <= 2) return "grid gap-4 sm:grid-cols-2";
+  if (n === 4) return "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4";
+  // Llenado de la última fila con 3 y con 4 columnas; empate, 4.
+  const fill3 = (n % 3 === 0 ? 3 : n % 3) / 3;
+  const fill4 = (n % 4 === 0 ? 4 : n % 4) / 4;
+  return fill4 >= fill3 ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 }

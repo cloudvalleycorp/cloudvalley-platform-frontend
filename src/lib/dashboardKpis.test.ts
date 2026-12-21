@@ -175,6 +175,13 @@ describe("mergeKpiSeries", () => {
     const out = mergeKpiSeries(["rev"], metrics, {}, {}, "2026-12");
     expect(latestReading(out.rev).current).toBeNull();
   });
+  it("con upTo descarta los períodos posteriores, en las de carga y en las calculadas, comparando año y mes como número", () => {
+    const entries = { rev: { "2026-7": 70, "2026-9": 90, "2026-10": 100, "2026-12": 120, "2027-1": 130 } };
+    const out = mergeKpiSeries(["rev", "arpu"], metrics, { arpu: { "2026-9": 1, "2026-11": 5, "2026-12": 6 } }, entries, "2026-11", "2026-11");
+    expect(out.rev).toEqual({ "2026-07": 70, "2026-09": 90, "2026-10": 100, "2026-11": null });
+    expect(out.arpu).toEqual({ "2026-9": 1, "2026-11": 5 });
+    expect(latestReading(out.rev)).toMatchObject({ period: "2026-10", current: 100 });
+  });
   it("con dato en el mes en curso no queda marcada como vieja", () => {
     const out = mergeKpiSeries(["rev"], metrics, {}, { rev: { "2026-12": 7 } }, "2026-12");
     expect(latestReading(out.rev)).toMatchObject({ current: 7, stale: false });

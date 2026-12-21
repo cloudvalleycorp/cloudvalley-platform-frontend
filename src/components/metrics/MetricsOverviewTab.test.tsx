@@ -13,6 +13,7 @@ const settingsMock = vi.hoisted(() => ({ isLoading: false }));
 vi.mock("@/hooks/useCompanySettings", () => ({
   useCompanySettings: () => ({ settings: settingsMock.isLoading ? null : { number_format: "es", timezone: null }, isLoading: settingsMock.isLoading }),
 }));
+vi.mock("@/hooks/useReadOnly", () => ({ useReadOnly: () => ({ readOnly: false, reason: null, explanation: null, writeProps: {} }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useOptionalAuth: () => ({ role: "user", is_owner: true }) }));
 vi.mock("@/hooks/useDashboardKpis", () => ({
   useDashboardKpis: () => ({ kpiIds: ["m_mrr"], loading: false, saving: false, saveKpis: vi.fn() }),
@@ -165,6 +166,16 @@ describe("MetricsOverviewTab: comparativo y mes elegido", () => {
     expect(screen.getByText("$60k")).toBeInTheDocument();
     expect(screen.getByText("20% vs. septiembre")).toBeInTheDocument();
     expect(screen.queryByText(/Dato de/)).toBeNull();
+  });
+
+  it("con un mes pasado elegido y datos de meses posteriores, la tarjeta muestra el valor de ese mes con su delta, no el último cargado", () => {
+    renderOverview({
+      entries: { m_mrr: { "2026-07": 70000, "2026-08": 80000, "2026-09": 90000, "2026-10": 100000, "2026-11": 110000, "2026-12": 120000 } },
+      period: { month: 11, year: 2026 },
+    });
+    expect(screen.getByText("$110k")).toBeInTheDocument();
+    expect(screen.queryByText("$120k")).toBeNull();
+    expect(screen.getByText("10% vs. octubre")).toBeInTheDocument();
   });
 
   it("con un mes pasado sin datos no pide 'primero carga': muestra las tarjetas", () => {

@@ -1,12 +1,13 @@
 import { aiCreditFailureFromBody, creditAudience } from "@/lib/aiCredits";
 import { useOptionalAuth } from "@/contexts/AuthContext";
-import { useMemo, useState } from "react";
+import { useReadOnly } from "@/hooks/useReadOnly";
+import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, BarChart3, Sparkles, Wand2, SlidersHorizontal } from "lucide-react";
 import iconStyles from "@/styles/icon.module.css";
 import { SectionCard } from "@/components/SectionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadingState } from "@/components/LoadingState";
-import { Badge, Button, Skeleton, SkeletonGroup } from "@/components/ds";
+import { Badge, Button, CardMessage, Skeleton, SkeletonGroup } from "@/components/ds";
 import { FundRequiredMetricsSection } from "@/components/metrics/FundRequiredMetricsSection";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
 import { MissingInputsNotice } from "@/components/metrics/MissingInputsNotice";
@@ -112,6 +113,7 @@ function lastNPeriodSpec(months: number, period: { month: number; year: number }
 // como string, lista para mostrar.
 export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired, privacy, rawFields, loading, onChanged, onGoToExplorer, entries = {}, onGoToInput, onOpenMetric, currencies = {}, valuesByCurrency = {}, recordsFailed = false, period, onPeriodChange }: Props) {
   const auth = useOptionalAuth();
+  const ro = useReadOnly();
   // Crear métricas y buscar mejoras los autoriza el servidor solo a quien administra la startup: al miembro no se le ofrece.
   const isMember = auth?.role === "user" && !auth.is_owner;
   const companySettings = useCompanySettings();
@@ -231,8 +233,10 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   // propia como sí se podía desde el Dashboard: inconsistencia real
   // encontrada en vivo 2026-10-07, se unifica acá.
   const [kpiPickerOpen, setKpiPickerOpen] = useState(false);
+  // El mensaje de error se desmonta al reintentar: el foco pasa a la tarjeta para no caer en <body>.
+  const kpisCardRef = useRef<HTMLDivElement>(null);
   const defaultKpiIds = useMemo(() => defaultDashboardKpiIds(metrics), [metrics]);
-  const { kpiIds, loading: kpisLoading, saving: kpisSaving, saveKpis } = useDashboardKpis(companyId, defaultKpiIds);
+  const { kpiIds, loading: kpisLoading, error: kpisError, isSaved: kpisSaved, retry: retryKpis, saving: kpisSaving, saveKpis } = useDashboardKpis(companyId, defaultKpiIds);
   const standardIdByKey = useMemo(
     () => new Map(metrics.filter((m) => m.metric_class === "standard" && m.standard_key).map((m) => [m.standard_key as string, m.id])),
     [metrics]
@@ -277,7 +281,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
   const { values: evaluatedValues, loading: loadingValues } = useEvaluatedMetrics(companyId, metricIds, periodSpec);
   // evaluate-metrics solo devuelve las calculadas: las de carga salen de los registros, igual que en el Dashboard.
   const values = useMemo(
-    () => mergeKpiSeries(metricIds, metrics, evaluatedValues, entries, periodSpec.period_to),
+    () => mergeKpiSeries(metricIds, metrics, evaluatedValues, entries, periodSpec.period_to, periodSpec.period_to),
     [metricIds, metrics, evaluatedValues, entries, periodSpec]
   );
   // Datos de carga que ya tiene algún período del rango elegido (por input_key): lo que no está, "te falta cargar".
@@ -461,22 +465,36 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     <div className="space-y-8">
       {hasUnlinkedRequirement && requirements}
 
-      <SectionCard
-        title="KPIs principales"
-        action={
-          !noKpisShown ? (
+      <div ref={kpisCardRef} tabIndex={-1} aria-label="KPIs principales" role="group" className="outline-none">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-md font-medium text-text-secondary">KPIs principales</h2>
+          {!noKpisShown || kpisError || kpisLoading ? (
             <div className="flex items-center gap-2 flex-wrap">
               <PeriodSelect period={period} onChange={onPeriodChange} />
-              <Button variant="secondary" size="sm" onClick={() => setKpiPickerOpen(true)}>
+              <Button variant="secondary" size="sm" {...ro.writeProps} disabled={kpisError || kpisLoading || ro.readOnly} onClick={() => setKpiPickerOpen(true)}>
                 <SlidersHorizontal className={iconStyles.icon} aria-hidden="true" />
                 Elegir KPIs
               </Button>
             </div>
-          ) : undefined
-        }
-      >
+          ) : null}
+        </div>
+        {ro.readOnly && !noKpisShown && <p className="text-sm text-text-secondary">{ro.explanation}</p>}
+        {!noKpisShown && !kpisSaved && !kpisLoading && !kpisError && !loadingValues && !ro.readOnly && (
+          <p className="text-base text-text-secondary">Son las cifras estándar de tu startup. Para elegir otras, usa el botón Elegir KPIs.</p>
+        )}
         {noKpisShown &&
-          (kpisLoading ? (
+          (kpisError ? (
+            <CardMessage
+              tone="error"
+              onRetry={() => {
+                retryKpis();
+                kpisCardRef.current?.focus();
+              }}
+            >
+              No pudimos cargar tus KPIs.
+            </CardMessage>
+          ) : kpisLoading ? (
             <LoadingState variant="inline" label="Cargando tus KPIs…" />
           ) : metrics.length === 0 ? (
             <EmptyState
@@ -491,13 +509,16 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
               action={isMember ? undefined : { label: "Ver mis métricas", onClick: () => onGoToExplorer() }}
             />
           ) : (
+            <>
             <EmptyState
               bordered={false}
               icon={BarChart3}
-              title="Aquí verás tus KPIs principales"
-              description="Te muestran de un vistazo el último valor y su cambio. Todavía no hay ninguno para mostrar."
-              action={{ label: "Elegir KPIs", onClick: () => setKpiPickerOpen(true) }}
+              title={kpisSaved ? "Las cifras que elegiste ya no están disponibles." : "Todavía no has elegido KPIs para esta startup."}
+              description={kpisSaved ? undefined : "Elige hasta 12 cifras para ver de un vistazo cómo va tu startup."}
+              action={{ label: "Elegir KPIs", onClick: () => setKpiPickerOpen(true), disabled: ro.readOnly }}
             />
+            {ro.explanation && <p className="text-center text-sm text-text-secondary">{ro.explanation}</p>}
+            </>
           ))}
         {!noKpisShown && loadingValues && <LoadingState variant="inline" label="Cargando tus KPIs…" />}
         {/* Un solo anuncio por grilla mientras carga el formato (ADR-0069); las tarjetas no anuncian. */}
@@ -619,21 +640,22 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
                 </div>
               );
             }
-            return metricCard(group[0], STANDARD_KEY_LABELS[key]);
+            return metricCard(group[0], group[0].name);
           })}
           {customKpiMetrics.map((m) => metricCard(m, m.name))}
         </div>
         {!noKpisShown && !loadingValues && kpiCardsWithoutData > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center gap-3">
             <p className="text-base text-text-secondary">
               {kpiCardsWithoutData === 1 ? "1 KPI no tiene dato en este período." : `${kpiCardsWithoutData} KPIs no tienen dato en este período.`} Su valor aparece cuando cargues los datos que usa.
             </p>
-            <Button variant="secondary" size="sm" onClick={() => onGoToExplorer()}>
+            <Button variant="secondary" size="sm" {...ro.writeProps} onClick={() => onGoToExplorer()}>
               Cargar valores
             </Button>
           </div>
         )}
-      </SectionCard>
+      </div>
+      </div>
 
       {!hasUnlinkedRequirement && requirements}
 

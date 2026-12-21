@@ -51,16 +51,18 @@ describe("Dashboard: tarjetas de carga y calculadas", () => {
   it("una métrica de carga con datos hasta noviembre se ve igual que una calculada, no como sin dato", () => {
     financial.v = { ...base, entries: { rev: { "2026-10": 30800, "2026-11": 33200 } } };
     renderPage();
-    expect(screen.getAllByText("Dato de noviembre")).toHaveLength(2);
+    // Noviembre es el mes de referencia (hoy es 15 de diciembre): sin rótulo por tarjeta y con la frase una sola vez.
+    expect(screen.getAllByText("Datos de noviembre")).toHaveLength(1);
+    expect(screen.queryByText(/Dato de noviembre/)).not.toBeInTheDocument();
     expect(screen.queryByText("Sin dato")).not.toBeInTheDocument();
   });
 
   it("si falla la lectura de lo cargado no dice sin dato ni invita a cargar de nuevo", () => {
     financial.v = { ...base, recordsFailed: true };
     renderPage();
-    expect(screen.queryByText(/Cargar el dato de diciembre/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cargar el dato de/)).not.toBeInTheDocument();
     expect(screen.getByText(/No pudimos calcular tus KPIs/)).toBeInTheDocument();
-    expect(screen.getByText("Dato de noviembre")).toBeInTheDocument();
+    expect(screen.getByText("Datos de noviembre")).toBeInTheDocument();
   });
 
   it("un valor cargado en pesos no se muestra con el símbolo del dólar", () => {
