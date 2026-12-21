@@ -24,7 +24,7 @@ type Props = {
   tasks: DataRoomTask[];
   /** Subir/reemplazar/eliminar/vincular tarea — true para cualquier miembro del equipo, false para un inversor. */
   canEdit: boolean;
-  /** Privacidad y verificación — true solo para el owner de la startup. */
+  /** Privacidad y revisión — true solo para el owner de la startup. */
   isOwner: boolean;
   /** Necesario para ShareDialog (fetch de conexiones/shares) — null del lado investor, donde isOwner ya es false y el botón de compartir no se muestra. */
   companyId?: string | null;
@@ -94,6 +94,17 @@ export function DocumentRow({
   const sharingLabel = documentSharingLabel(doc);
   const sharingBadge = sharingLabel ? <Badge title={isOwner ? undefined : "Solo un owner puede cambiar esto"}>{sharingLabel}</Badge> : null;
 
+  // D204: "Revisado" significa que la startup revisó su archivo. Sin fecha válida no hay línea (el badge ya lo dice).
+  const reviewedAt = doc.status === "verified" && doc.verified_at ? new Date(doc.verified_at) : null;
+  const reviewedLine =
+    reviewedAt && !Number.isNaN(reviewedAt.getTime())
+      ? `${canEdit ? "Revisado el" : "Revisado por la startup el"} ${reviewedAt.toLocaleDateString("es-AR", {
+          day: "numeric",
+          month: "short",
+          ...(reviewedAt.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
+        })}`
+      : null;
+
   return (
     <div id={`doc-${doc.id}`} className={cn(styles.row, styles.docRow, highlighted && styles.docHighlighted)}>
       <div className={styles.docInfo}>
@@ -108,6 +119,7 @@ export function DocumentRow({
               {new Date(doc.created_at).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" })}
             </div>
           )}
+          {reviewedLine && <div className={styles.meta}>{reviewedLine}</div>}
           {fileStateNote && (
             <div role="status" className={cn(styles.meta, styles.metaWarning)}>
               <AlertTriangle className={styles.metaIcon} aria-hidden="true" />
@@ -215,7 +227,7 @@ export function DocumentRow({
                 {isOwner && doc.status !== "missing" && (
                   <DropdownMenuItem onClick={() => onSetVerified(doc.status !== "verified")} className={styles.menuItem}>
                     <ShieldCheck aria-hidden="true" />
-                    {doc.status === "verified" ? "Quitar verificación" : "Marcar como verificado"}
+                    {doc.status === "verified" ? "Quitar revisado" : "Marcar como revisado"}
                   </DropdownMenuItem>
                 )}
                 {doc.file_url && isOwner && companyId && (

@@ -75,12 +75,12 @@ const openMenu = () => {
 const menuNames = () => screen.queryAllByRole("menuitem").map((m) => m.textContent);
 
 describe("DocumentRow: acciones por rol (INV-48 y FND-22)", () => {
-  it("dueño: Abrir y Compartir visibles; menú con Descargar, Reemplazar, Verificar, Ver actividad y Eliminar", () => {
+  it("dueño: Abrir y Compartir visibles; menú con Descargar, Reemplazar, Marcar como revisado, Ver actividad y Eliminar", () => {
     renderRow(withFile, true, true, "c1");
     expect(screen.getByRole("button", { name: "Abrir Balance.pdf" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Compartir Balance.pdf/ })).toBeTruthy();
     openMenu();
-    expect(menuNames()).toEqual(["Descargar", "Reemplazar", "Marcar como verificado", "Ver actividad", "Eliminar"]);
+    expect(menuNames()).toEqual(["Descargar", "Reemplazar", "Marcar como revisado", "Ver actividad", "Eliminar"]);
   });
 
   it("miembro: Abrir y menú con Descargar, Reemplazar y Eliminar", () => {
@@ -209,5 +209,44 @@ describe("DocumentRow: badge de estado y Eliminar discreto", () => {
     expect(del.className).toContain("hit-target");
     expect(del.getAttribute("title")).toBe("Eliminar Balance.pdf");
     expect(css).toMatch(/\.deleteQuiet:hover,\s*\.docActions \.deleteQuiet:focus-visible\s*\{\s*color: var\(--danger\);/);
+  });
+});
+
+describe("DocumentRow: Revisado (D204)", () => {
+  const reviewed = { ...withFile, status: "verified", verified_at: "2026-11-05T12:00:00Z" } as DataRoomDocument;
+  const line = (re: RegExp) => screen.queryByText(re);
+
+  it("dueño, miembro y fondo ven la línea con el texto de su rol", () => {
+    const o = renderRow(reviewed, true, true, "c1");
+    expect(line(/^Revisado el 5 nov/)).not.toBeNull();
+    o.unmount();
+    const m = renderRow(reviewed, true, false, "c1");
+    expect(line(/^Revisado el 5 nov/)).not.toBeNull();
+    m.unmount();
+    renderRow(reviewed, false);
+    expect(line(/^Revisado por la startup el 5 nov/)).not.toBeNull();
+    expect(line(/^Revisado el /)).toBeNull();
+  });
+
+  it("subido con verified_at viejo no muestra la línea", () => {
+    renderRow({ ...withFile, status: "uploaded", verified_at: "2026-11-05T12:00:00Z" } as DataRoomDocument, true, true, "c1");
+    expect(line(/Revisado/)).toBeNull();
+  });
+
+  it.each([null, "no-es-fecha"])("revisado con verified_at %s no muestra la línea y el badge dice Revisado", (v) => {
+    renderRow({ ...reviewed, verified_at: v } as DataRoomDocument);
+    expect(line(/^Revisado (el|por)/)).toBeNull();
+    expect(screen.getByText("Revisado")).toBeTruthy();
+  });
+
+  it("dueño con documento revisado ve Quitar revisado; el miembro no ve ninguna acción", () => {
+    const o = renderRow(reviewed, true, true, "c1");
+    openMenu();
+    expect(menuNames()).toContain("Quitar revisado");
+    o.unmount();
+    renderRow(reviewed, true, false, "c1");
+    openMenu();
+    expect(menuNames()).not.toContain("Quitar revisado");
+    expect(menuNames()).not.toContain("Marcar como revisado");
   });
 });
