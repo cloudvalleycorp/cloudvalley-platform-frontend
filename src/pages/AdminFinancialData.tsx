@@ -13,6 +13,7 @@ import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { ImportLogTable } from "@/components/financial/ImportLogTable";
 import { useAuth } from "@/contexts/AuthContext";
+import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { Badge, Button, IconButton, Switch, TextField, type BadgeVariant } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import {
@@ -76,6 +77,15 @@ const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: BadgeVariant
 };
 
 /** "2026-11" -> "noviembre 2026". Un período mal formado se muestra tal cual. */
+const PERIOD_WINDOW_MONTHS = 36;
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+// Válido: formato AAAA-MM y no posterior al mes en curso (un período futuro no tiene datos que pedir).
+const isValidPeriod = (p: string) => PERIOD_RE.test(p) && p <= currentMonthKey();
+const currentMonthKey = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+};
+
 function monthLabel(period: string): string {
   return /^\d{4}-\d{2}$/.test(period) ? `${periodName(period)} ${period.slice(0, 4)}` : period;
 }
@@ -121,6 +131,25 @@ export default function AdminFinancialData() {
   const [period, setPeriod] = useUrlState<string>("periodo", lastCompletePeriod(), { replace: true });
   const [companyFilter, setCompanyFilter] = useUrlState<string>("empresa", "all", { replace: true });
   const [statuses, setStatuses] = useState<Record<string, ReportStatusEntry>>({});
+  // Selector de mes del catálogo: 36 meses hasta el mes en curso, del más nuevo al más viejo. Un período de la URL
+  // fuera de esa ventana lo muestra PeriodSelect igual, para no desfasar el selector.
+  const periodOptions = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: PERIOD_WINDOW_MONTHS }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      return `${d.getFullYear()}-${d.getMonth() + 1}`;
+    });
+  }, []);
+  const periodValue = useMemo(() => {
+    const m = /^(\d{4})-(\d{2})$/.exec(period);
+    const ok = m && Number(m[2]) >= 1 && Number(m[2]) <= 12;
+    const [y, mo] = (ok ? [m[1], m[2]] : lastCompletePeriod().split("-")) as [string, string];
+    return { year: Number(y), month: Number(mo) };
+  }, [period]);
+  // Un ?periodo= inválido en la URL vuelve al último mes cerrado, en vez de pedir un período roto al servidor.
+  useEffect(() => {
+    if (!isValidPeriod(period)) setPeriod(lastCompletePeriod());
+  }, [period, setPeriod]);
   const [loadingStatuses, setLoadingStatuses] = useState(true);
   const [statusesError, setStatusesError] = useState<{ status: number | null } | null>(null);
   const [plans, setPlans] = useState<Record<string, PlanState>>({});
@@ -155,6 +184,7 @@ export default function AdminFinancialData() {
   const location = useLocation();
 
   const loadStatuses = async () => {
+    if (!isValidPeriod(period)) return; // el efecto de arriba ya lo reemplaza por el último mes cerrado
     setLoadingStatuses(true);
     try {
       const params = new URLSearchParams({ period });
@@ -468,8 +498,17 @@ export default function AdminFinancialData() {
           className="items-start"
           filters={
             <>
-              <div>
-                <TextField label="Período" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} hint="Por defecto, el último mes cerrado." className="w-field-lg max-w-full" />
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="financial-period">Período</Label>
+                <PeriodSelect
+                  id="financial-period"
+                  aria-describedby="financial-period-ayuda"
+                  className="w-field-lg max-w-full"
+                  period={periodValue}
+                  options={periodOptions}
+                  onChange={({ month, year }) => setPeriod(`${year}-${String(month).padStart(2, "0")}`)}
+                />
+                <p id="financial-period-ayuda" className="text-sm text-text-secondary">Por defecto, el último mes cerrado.</p>
               </div>
               {/* Misma columna y separación que TextField: etiquetas y controles quedan a la misma altura. */}
               <div className="flex flex-col gap-2">
