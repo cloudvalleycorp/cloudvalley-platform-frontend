@@ -61,8 +61,10 @@ function renderPage() {
 describe("Admin: tarjetas de Ecosistema", () => {
   it("cada tarjeta lleva su definición como contexto", async () => {
     renderPage();
-    expect(await screen.findAllByText("Incluye demo. No mide uso.")).toHaveLength(2);
-    expect(screen.getByText("Incluye admins y demo. No mide uso. La lista suma las desactivadas.")).toBeInTheDocument();
+    expect(await screen.findAllByText("No incluye cuentas demo. No mide uso.")).toHaveLength(2);
+    expect(screen.getByText("Incluye admins. No incluye usuarios de cuentas demo, que la lista sí muestra. No mide uso.")).toBeInTheDocument();
+    // El backend excluye las cuentas demo de las tres cifras: ningún texto debe decir que las incluye.
+    expect(screen.queryByText(/Incluye[^.]*demo/)).toBeNull();
   });
 
   it("el cambio dice contra qué fecha compara, no 'este mes' (ADM-16)", async () => {
@@ -85,7 +87,7 @@ describe("Admin: tarjetas de Ecosistema", () => {
   it.each([
     ["Startups activas", "/admin/companies?estado=active"],
     ["Fondos activos", "/admin/funds?estado=active"],
-    ["Usuarios activos", "/admin/users"],
+    ["Usuarios activos", "/admin/users?estado=active"],
   ])("la tarjeta %s lleva a %s", async (label, target) => {
     renderPage();
     const tile = (await screen.findByText(label)).closest("button, [role='button'], a") as HTMLElement;
@@ -110,9 +112,9 @@ describe("Admin: tarjetas de Ecosistema", () => {
       r.onload = () => resolve(String(r.result));
       r.readAsText(blob as unknown as Blob);
     });
-    expect(text).toContain("Startups activas (incluye demo),7");
-    expect(text).toContain("Fondos activos (incluye demo),2");
-    expect(text).toContain("Usuarios activos (incluye admins y demo),15");
+    expect(text).toContain("Startups activas (sin cuentas demo),7");
+    expect(text).toContain("Fondos activos (sin cuentas demo),2");
+    expect(text).toContain("Usuarios activos (incluye admins, sin usuarios de cuentas demo),15");
   });
 
   it.each([

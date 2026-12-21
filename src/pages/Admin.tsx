@@ -139,9 +139,9 @@ export default function Admin() {
     if (!kpis) return;
     const lines = [
       "métrica,valor",
-      `Startups activas (incluye demo),${kpis.counts.active_companies}`,
-      `Fondos activos (incluye demo),${kpis.counts.active_funds}`,
-      `Usuarios activos (incluye admins y demo),${kpis.counts.active_users}`,
+      `Startups activas (sin cuentas demo),${kpis.counts.active_companies}`,
+      `Fondos activos (sin cuentas demo),${kpis.counts.active_funds}`,
+      `Usuarios activos (incluye admins, sin usuarios de cuentas demo),${kpis.counts.active_users}`,
       `Conexiones pendientes,${pendingText}`,
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -184,7 +184,7 @@ export default function Admin() {
               label="Startups activas"
               value={String(kpis.counts.active_companies)}
               delta={{ text: deltaText(kpis.deltas.active_companies, kpis.compared_to_date) }}
-              context="Incluye demo. No mide uso."
+              context="No incluye cuentas demo. No mide uso."
               className={KPI_ALIGN}
               onOpen={() => navigate("/admin/companies?estado=active")}
             />
@@ -192,7 +192,7 @@ export default function Admin() {
               label="Fondos activos"
               value={String(kpis.counts.active_funds)}
               delta={{ text: deltaText(kpis.deltas.active_funds, kpis.compared_to_date) }}
-              context="Incluye demo. No mide uso."
+              context="No incluye cuentas demo. No mide uso."
               className={KPI_ALIGN}
               onOpen={() => navigate("/admin/funds?estado=active")}
             />
@@ -200,9 +200,9 @@ export default function Admin() {
               label="Usuarios activos"
               value={String(kpis.counts.active_users)}
               delta={{ text: deltaText(kpis.deltas.active_users, kpis.compared_to_date) }}
-              context="Incluye admins y demo. No mide uso. La lista suma las desactivadas."
+              context="Incluye admins. No incluye usuarios de cuentas demo, que la lista sí muestra. No mide uso."
               className={KPI_ALIGN}
-              onOpen={() => navigate("/admin/users")}
+              onOpen={() => navigate("/admin/users?estado=active")}
             />
             <StatTile
               label="Conexiones pendientes"

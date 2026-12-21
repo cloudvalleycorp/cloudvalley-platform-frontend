@@ -87,6 +87,7 @@ export default function AdminUsers() {
 
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
   const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
+  const [statusFilter, setStatusFilter] = useUrlState<"all" | "active" | "inactive">("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
   // La ficha de startup y la de fondo enlazan por id (`?empresa=` y `?fondo=`), no por nombre.
   const [companyFilter] = useUrlState<string>("empresa", "", { replace: true });
   const [fundFilter] = useUrlState<string>("fondo", "", { replace: true });
@@ -136,13 +137,14 @@ export default function AdminUsers() {
     () =>
       users.filter((u) => {
         if (roleFilter !== "all" && u.role !== roleFilter) return false;
+        if (statusFilter !== "all" && u.is_active !== (statusFilter === "active")) return false;
         if (companyFilter && !idFilterUnknown && u.company_id !== companyFilter) return false;
         if (fundFilter && !idFilterUnknown && u.fund_id !== fundFilter) return false;
         const q = shownSearch.trim().toLowerCase();
         if (!q) return true;
         return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
       }),
-    [users, shownSearch, roleFilter, companyFilter, fundFilter, idFilterUnknown]
+    [users, shownSearch, roleFilter, statusFilter, companyFilter, fundFilter, idFilterUnknown]
   );
 
 
@@ -480,15 +482,25 @@ export default function AdminUsers() {
           onSearchChange={changeSearch}
           searchPlaceholder="Buscar por nombre o correo…"
           filters={
-            <Select value={roleFilter} onValueChange={(v: "all" | Role) => setRoleFilter(v)}>
-              <SelectTrigger className="w-field-md" aria-label="Filtrar por rol"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos los roles</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="user">Founder</SelectItem>
-                <SelectItem value="investor">Fondo</SelectItem>
-              </SelectContent>
-            </Select>
+            <>
+              <Select value={roleFilter} onValueChange={(v: "all" | Role) => setRoleFilter(v)}>
+                <SelectTrigger className="w-field-md" aria-label="Filtrar por rol"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los roles</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="user">Founder</SelectItem>
+                  <SelectItem value="investor">Fondo</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={statusFilter} onValueChange={(v: "all" | "active" | "inactive") => setStatusFilter(v)}>
+                <SelectTrigger className="w-field-md" aria-label="Filtrar por estado"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los estados</SelectItem>
+                  <SelectItem value="active">Activos</SelectItem>
+                  <SelectItem value="inactive">Inactivos</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
           }
         />
 
@@ -593,8 +605,8 @@ export default function AdminUsers() {
                   bordered={false}
                   icon={UsersIcon}
                   title="Ningún usuario coincide con el filtro."
-                  description="Prueba con otro nombre, correo o rol, o quita los filtros."
-                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null, empresa: null, fondo: null }, { replace: true }); } }}
+                  description="Prueba con otro nombre, correo, rol o estado, o quita los filtros."
+                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null, estado: null, empresa: null, fondo: null }, { replace: true }); } }}
                 />
               ) : (
                 <EmptyState
