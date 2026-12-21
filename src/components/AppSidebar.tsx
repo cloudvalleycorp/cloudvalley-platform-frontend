@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   Map,
   BarChart3,
+  Table2,
   FolderOpen,
   Shield,
   Network,
@@ -33,8 +34,6 @@ import { useStartup } from "@/hooks/useStartup";
 import { StageBadge } from "./StageBadge";
 import { cn } from "@/lib/utils";
 import { parseMetricsTab, metricsTabUrl, type MetricsTab } from "@/lib/metricsNavigation";
-import { useHasSheetConnections } from "@/hooks/useHasSheetConnections";
-import { SHEETS_VISIBLE } from "@/lib/features";
 import { BrandName } from "@/components/brand/BrandName";
 
 // La identidad de quien está conectado vive solo en la barra superior (AppLayout), con su menú (INV-56).
@@ -72,7 +71,10 @@ function SubNav({ items }: { items: { to: string; label: string; active: boolean
   );
 }
 
-const METRICS_SUB_ITEMS: { tab: MetricsTab; label: string }[] = [
+// Sub-ítems del antiguo grupo "Métricas" (FND-26). El menú ya no los muestra (D213): las planillas están ocultas
+// (SHEETS_VISIBLE=false, ADR-0072) y quedan solo "Métricas" y "Valores". Se conservan, sin borrar, para cuando vuelvan
+// "Fuentes de datos" y "Salud de datos": entonces se reactivan junto con useHasSheetConnections (hook intacto) y SHEETS_VISIBLE=true.
+export const METRICS_SUB_ITEMS: { tab: MetricsTab; label: string }[] = [
   { tab: "overview", label: "Resumen" },
   { tab: "sources", label: "Fuentes de datos" },
   { tab: "health", label: "Salud de datos" },
@@ -91,44 +93,31 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
   return null;
 }
 
-// Grupo colapsable (FND-26): el rótulo "Métricas" navega a /metrics (Resumen) y la flecha, aparte, solo pliega o despliega,
-// igual que PortfolioNavGroup. Antes el padre era un botón que solo desplegaba (2 clics para llegar al Resumen).
-function MetricsNavGroup() {
+// D213 (FND-26): "Métricas" y "Valores" son dos ítems planos a 1 clic (antes un grupo desplegable). El activo se calcula con
+// currentMetricsTab y se usa Link, no NavLink: NavLink ignora el ?tab= y marcaría "Métricas" también dentro de Valores.
+// "Métricas" (Resumen) es la pestaña overview: incluye /metrics sin tab, un ?tab inválido y parámetros como ?mes=.
+// "Valores" es ?tab=explorer y el detalle /metrics/:id. Con ?tab=sources o health (planillas ocultas, Metrics.tsx redirige)
+// no se marca ninguno.
+function MetricsNavItems() {
   const { pathname, search } = useLocation();
-  const { company_id, is_owner } = useAuth();
-  // "Fuentes de datos" y "Salud de datos" solo existen para quien tiene planillas conectadas (y las lista el dueño).
-  const { hasSheets } = useHasSheetConnections(company_id, !!is_owner && SHEETS_VISIBLE);
-  const subItems = METRICS_SUB_ITEMS.filter((item) => (SHEETS_VISIBLE && hasSheets) || (item.tab !== "sources" && item.tab !== "health"));
   const activeTab = currentMetricsTab(pathname, search);
-  const inMetricsArea = activeTab !== null;
-  const [open, setOpen] = useState(inMetricsArea);
-  useEffect(() => {
-    if (inMetricsArea) setOpen(true);
-  }, [inMetricsArea]);
-
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <>
       <SidebarMenuItem>
-        <div className="flex items-center gap-2">
-          <NavItem asChild active={inMetricsArea && !open} icon={<BarChart3 aria-hidden="true" />} className="flex-1 min-w-0">
-            <Link to={metricsTabUrl("overview")}>
-              <span className="flex-1 truncate">Métricas</span>
-            </Link>
-          </NavItem>
-          <CollapsibleTrigger asChild>
-            <IconButton
-              variant="ghost"
-              size="sm"
-              label={open ? "Colapsar Métricas" : "Expandir Métricas"}
-              icon={<ChevronDown aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />}
-            />
-          </CollapsibleTrigger>
-        </div>
+        <NavItem asChild active={activeTab === "overview"} icon={<BarChart3 aria-hidden="true" />}>
+          <Link to={metricsTabUrl("overview")}>
+            <span className="truncate">Métricas</span>
+          </Link>
+        </NavItem>
       </SidebarMenuItem>
-      <CollapsibleContent>
-        <SubNav items={subItems.map((item) => ({ to: metricsTabUrl(item.tab), label: item.label, active: activeTab === item.tab }))} />
-      </CollapsibleContent>
-    </Collapsible>
+      <SidebarMenuItem>
+        <NavItem asChild active={activeTab === "explorer"} icon={<Table2 aria-hidden="true" />}>
+          <Link to={metricsTabUrl("explorer")}>
+            <span className="truncate">Valores</span>
+          </Link>
+        </NavItem>
+      </SidebarMenuItem>
+    </>
   );
 }
 
@@ -327,7 +316,7 @@ export function AppSidebar() {
               {items.slice(0, 2).map((item) => (
                 <SectionNavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
               ))}
-              <MetricsNavGroup />
+              <MetricsNavItems />
               {items.slice(2).map((item) => (
                 <SectionNavItem key={item.url} to={item.url} end={item.end} icon={item.icon} label={item.title} />
               ))}

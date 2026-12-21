@@ -59,11 +59,13 @@ describe("Menú lateral: idioma de la navegación (INV-19, INV-20)", () => {
     expect(textos).toContain("Requisitos");
   });
 
-  it("el fondo ve Resumen y Tareas; la startup ve Resumen dentro de Métricas", () => {
+  it("el fondo ve Resumen y Tareas", () => {
     expect(menuDe("investor", "/overview")).toEqual(expect.arrayContaining(["Resumen", "Tareas"]));
   });
 
-  it("la startup ve Resumen dentro de Métricas", () => {
-    expect(menuDe("user", "/metrics")).toEqual(expect.arrayContaining(["Resumen", "Tareas"]));
+  it("la startup ve Métricas y Valores como ítems directos, sin Resumen", () => {
+    const textos = menuDe("user", "/metrics");
+    expect(textos).toEqual(expect.arrayContaining(["Métricas", "Valores", "Tareas"]));
+    expect(textos).not.toContain("Resumen");
   });
 });
