@@ -168,7 +168,7 @@ const MenubarLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <MenubarPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-2 text-base font-semibold", inset && "pl-8", className)}
+    className={cn("px-2 py-2 text-base font-medium", inset && "pl-8", className)}
     {...props}
   />
 ));

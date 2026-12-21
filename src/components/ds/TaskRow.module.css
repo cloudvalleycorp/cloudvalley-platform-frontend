@@ -42,7 +42,7 @@
   min-width: 0;
   color: var(--text);
   font-size: var(--text-md);
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   line-height: var(--leading-snug);
   text-align: left;
 }

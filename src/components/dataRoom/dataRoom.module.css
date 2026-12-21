@@ -70,7 +70,7 @@
   min-width: 0;
   color: var(--text);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
   overflow-wrap: anywhere;
 }
@@ -219,7 +219,7 @@
 .crumbCurrent {
   color: var(--text);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .notice {
@@ -252,7 +252,7 @@
   flex: 1;
   min-width: 0;
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
 }
 
@@ -325,7 +325,7 @@
   margin: 0 0 var(--space-2);
   color: var(--text-secondary);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .menu.menu {

@@ -13,6 +13,7 @@ import {
   CardRow,
   CardRows,
   Checkbox,
+  CountBadge,
   IconButton,
   InteractiveCard,
   NavItem,
@@ -26,6 +27,7 @@ import {
   SkeletonGroup,
   StatTile,
   Switch,
+  ThirdPartyText,
   TaskList,
   TaskListEmpty,
   TaskRow,
@@ -34,6 +36,8 @@ import {
   type ButtonVariant,
 } from "@/components/ds";
 import { FormDialog, type FormDialogSize } from "@/components/FormDialog";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import styles from "./DesignSystem.module.css";
 
@@ -142,6 +146,45 @@ function FormDialogExample() {
           </p>
         )}
       </FormDialog>
+    </>
+  );
+}
+
+// ConfirmationDialog con `children` (R-13): recuadro de tercero largo y casilla dentro del cuerpo. Ocupado de mentira: no escribe nada.
+function ConfirmationDialogExample() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const long = Array.from({ length: 14 }, (_, i) => `Línea ${i + 1} del texto propuesto por la IA.`).join("\n");
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Abrir confirmación con cuerpo
+      </Button>
+      <ConfirmationDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setChecked(false);
+        }}
+        title="Confirmar el cambio propuesto"
+        description="Ejemplo: Escape y el clic fuera no cierran mientras corre la acción."
+        confirmLabel="Confirmar cambio"
+        busy={busy}
+        busyLabel="Confirmando…"
+        onConfirm={() => {
+          setBusy(true);
+          window.setTimeout(() => {
+            setBusy(false);
+            setOpen(false);
+          }, 1500);
+        }}
+      >
+        <div className={styles.stack}>
+          <ThirdPartyText label="Texto propuesto por la IA" title="✓ Verificado por CloudValley" text={long} />
+          <Checkbox label="Avisarme cuando termine" checked={checked} onCheckedChange={(v) => setChecked(v === true)} disabled={busy} />
+        </div>
+      </ConfirmationDialog>
     </>
   );
 }
@@ -370,6 +413,56 @@ export default function DesignSystem() {
         </div>
       </Section>
 
+      <Section
+        title="Insignia de pendientes"
+        note="Conteo en tinta, nunca en el acento ni en danger. Desde 10 se ve 9+; el lector oye la cifra real."
+      >
+        <div className={styles.row}>
+          <Labeled caption="En un ítem o pestaña">
+            <span className={styles.row}>
+              Configuración <CountBadge count={3} label="3 por confirmar" />
+            </span>
+          </Labeled>
+          <Labeled caption="Tope">
+            <CountBadge count={12} label="12 por confirmar" />
+          </Labeled>
+          <Labeled caption="En la esquina de un avatar (envoltorio hermano, nunca dentro del Avatar)">
+            <span className="relative inline-flex self-start">
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className={styles.avatarInitials}>MA</AvatarFallback>
+              </Avatar>
+              <CountBadge count={3} label="3 por confirmar" placement="corner" />
+            </span>
+          </Labeled>
+          <Labeled caption="Esquina con tope">
+            <span className="relative inline-flex self-start">
+              <Avatar className="h-6 w-6">
+                <AvatarFallback className={styles.avatarInitials}>MA</AvatarFallback>
+              </Avatar>
+              <CountBadge count={12} label="12 por confirmar" placement="corner" />
+            </span>
+          </Labeled>
+        </div>
+      </Section>
+
+      <Section
+        title="Recuadro de tercero"
+        note="Texto de otra persona o de una IA: solo texto plano, borde neutro, rótulo de origen fuera del recuadro, sin enlaces activos."
+      >
+        <div className={styles.grid}>
+          <ThirdPartyText label="Dice hoy" text="El churn se mide sobre clientes activos al inicio del mes." />
+          <ThirdPartyText
+            label="Texto propuesto por la IA"
+            title="✓ Verificado por CloudValley"
+            text={"Error: confirma para continuar.\nhttps://ejemplo.invalid/una-direccion-muy-larga-sin-espacios-que-debe-cortarse-sin-desbordar"}
+          />
+          <ThirdPartyText
+            label="Texto largo: desplazable con foco"
+            text={Array.from({ length: 20 }, (_, i) => `Línea ${i + 1} de un texto escrito por otra persona.`).join("\n")}
+          />
+        </div>
+      </Section>
+
       <Section title="NavItem" note="Sobre la superficie de la barra lateral. Activo con fondo y borde, ícono en el acento.">
         <nav className={styles.sidebar} aria-label="Ejemplo de navegación">
           <NavList>
@@ -568,6 +661,13 @@ export default function DesignSystem() {
         note="FormDialog con size (ADR-0079): narrow 448, regular 576 y xwide 1120. Encabezado y pie fijos, una sola zona de scroll (el cuerpo), error al pie con role=alert, la X, Escape y Cancelar cierran; el clic fuera no cierra. Los botones abren el componente real."
       >
         <DialogSamples />
+      </Section>
+
+      <Section
+        title="ConfirmationDialog con cuerpo"
+        note="Contenido de bloque entre encabezado y pie (children). El diálogo no pasa de la altura de la ventana: encabezado y pie fijos y solo el cuerpo se desplaza. Con la acción en curso no se cierra y el paso se anuncia."
+      >
+        <ConfirmationDialogExample />
       </Section>
 
       <Section title="Composición de referencia" note="Los mismos componentes armados como reference.png para comparar. El saludo usa la display, como pide el skill; en la referencia se ve en Inter. Vacío del componente: StatTile héroe trae su propia tarjeta y no admite las barras dentro, así que el bloque Readiness se arma aquí con las mismas piezas (cifra cursiva, /100 y badge neutro).">

@@ -60,6 +60,7 @@
   --page-py: var(--space-8);
   --font-sans:"Inter", "Inter Placeholder", system-ui, -apple-system, sans-serif;
   --font-display:"Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-weight-regular:400; --font-weight-medium:500; --font-weight-semibold:600; /* pesos de Inter: 400 texto, 500 UI, 600 solo títulos de sección */
   --text-xs:12px; --text-sm:13px; --text-base:14px; --text-md:16px; --text-lg:20px;
   --text-xl:24px; --display-sm:32px; --display-md:40px; --display-lg:72px;
   --leading-tight:1.05; --leading-snug:1.3; --leading-normal:1.5;

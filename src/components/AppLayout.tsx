@@ -351,7 +351,7 @@ export function AppLayout({
                   <Button variant="ghost" size="sm">
                     <Avatar className="h-6 w-6">
                       <AvatarImage src={avatar_url ?? undefined} alt="" />
-                      <AvatarFallback className="text-xs font-semibold">
+                      <AvatarFallback className="text-xs font-medium">
                         {displayName.trim().slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -362,7 +362,7 @@ export function AppLayout({
                   <DropdownMenuLabel className="flex items-center gap-2">
                     <Avatar className="h-8 w-8 shrink-0">
                       <AvatarImage src={avatar_url ?? undefined} alt="" />
-                      <AvatarFallback className="text-xs font-semibold">
+                      <AvatarFallback className="text-xs font-medium">
                         {displayName.trim().slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>

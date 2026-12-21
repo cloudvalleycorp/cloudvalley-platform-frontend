@@ -56,7 +56,7 @@ module.exports = {
       ...Object.fromEntries(["base", "md"].map((s) => [s, [token(`text-${s}`), { lineHeight: token("leading-normal") }]])),
       ...Object.fromEntries(["sm", "md", "lg"].map((s) => [`display-${s}`, token(`display-${s}`)])),
     },
-    fontWeight: { normal: "400", medium: "500", semibold: "600" },
+    fontWeight: { normal: token("font-weight-regular"), medium: token("font-weight-medium"), semibold: token("font-weight-semibold") },
     lineHeight: { tight: token("leading-tight"), snug: token("leading-snug"), normal: token("leading-normal") },
     letterSpacing: { normal: "0", ui: token("tracking-ui"), heading: token("tracking-heading"), code: token("tracking-code") },
     boxShadow: { none: "none", focus: token("focus-ring"), float: token("shadow-float") },

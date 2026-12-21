@@ -10,7 +10,7 @@
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--tracking-ui);
   text-decoration: none;
   cursor: pointer;

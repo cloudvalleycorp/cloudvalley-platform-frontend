@@ -1,0 +1,56 @@
+/* Recuadro de tercero (components.md): texto de otra persona o de una IA. Neutro: nunca success, warning, danger ni accent. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-family: var(--font-sans);
+}
+
+/* Rótulo de origen: lo escribe el producto, fuera del recuadro. */
+.label {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+}
+
+.box {
+  min-width: 0;
+  max-height: var(--list-max-h);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--btn-radius);
+  /* Fondo de la barra lateral y no el de la tarjeta: con borde de control y fondo de tarjeta se leería como un campo editable. */
+  background: var(--surface-sidebar);
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  /* Los caracteres de dirección del texto ajeno no salen del recuadro ni reordenan la interfaz. */
+  unicode-bidi: isolate;
+}
+
+.box:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.title,
+.text {
+  margin: 0;
+  /* Conserva los saltos de línea como texto y corta palabras o URLs largas sin desbordar. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin-bottom: var(--space-1);
+}
+
+/* Dentro del cuerpo de un diálogo, el único contenedor que se desplaza es el cuerpo: sin desplazamientos anidados ni borde cortado. */
+:global([data-confirmation-body]) .box {
+  max-height: none;
+  overflow: visible;
+}

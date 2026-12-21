@@ -10,7 +10,7 @@
 .label {
   color: var(--text);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
 }
 
