@@ -9,6 +9,7 @@ import { AdminPublicLinksCard } from "@/components/admin/AdminPublicLinks";
 import { AdminSignupLinksCard } from "@/components/admin/AdminSignupLinks";
 import { NewFundsWithoutPlanCard, NewStartupsCard, PeopleWithoutOrganizationCard, SignupSettingsCard, SignupSummaryCard, TurnstileCard } from "@/components/admin/AdminSignupBlocks";
 import { AiCreditsPlansCard } from "@/components/admin/AiCreditsPlansCard";
+import { FundAiCreditsCard } from "@/components/admin/FundAiCreditsCard";
 import { InvitationSettingsCard } from "@/components/admin/InvitationSettingsCard";
 import { AiGlobalCard, PilotSettingsCard, SeatSettingsCard } from "@/components/admin/PlatformSettingsCards";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,6 +60,7 @@ export default function AdminPlansPage() {
         <AnchorBlock id="ajustes" label="Ajustes globales de IA" className="space-y-6">
           <AiGlobalCard />
           <AiCreditsPlansCard />
+          <FundAiCreditsCard />
         </AnchorBlock>
         <AnchorBlock id="invitaciones" label="Invitaciones">
           <InvitationSettingsCard />

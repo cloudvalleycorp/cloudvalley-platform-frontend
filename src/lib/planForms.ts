@@ -120,8 +120,6 @@ export function parseCredits(text: string): number | null {
 export const CREDITS_RANGE_MESSAGE = `El tope es un número entero entre 0 y ${MAX_AI_CREDITS.toLocaleString("es-AR")}.`;
 
 export type FundPlanFormState = {
-  /** Tope mensual de IA del fondo. Vacío = no se toca (o sin definir al crear). */
-  credits?: string;
   /** Texto del campo. Vacío = "sin definir", nunca 0. */
   cap: string;
   /** Ya no se manda: el fondo no tiene plan Basic o Premium (el Premium es de cada startup, por seat). Se acepta por compatibilidad. */
@@ -133,7 +131,7 @@ export type FundPlanFormState = {
   reason: string;
 };
 
-export type FundPlanFormErrors = Partial<Record<"cap" | "credits" | "seatQuota" | "validUntil" | "reason", string>>;
+export type FundPlanFormErrors = Partial<Record<"cap" | "seatQuota" | "validUntil" | "reason", string>>;
 
 export const MAX_SEAT_QUOTA = 1000;
 
@@ -162,8 +160,6 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
   } else if (Number.isNaN(cap) || cap < 0 || cap > 10000) {
     errors.cap = "El tope es un número entero entre 0 y 10000.";
   }
-  const credits = parseCredits(form.credits ?? "");
-  if (credits !== null && Number.isNaN(credits)) errors.credits = CREDITS_RANGE_MESSAGE;
   const quota = parseSeatQuota(form.seatQuota ?? "");
   if (quota !== null && Number.isNaN(quota)) errors.seatQuota = `La cobertura Premium disponible es un número entero entre 0 y ${MAX_SEAT_QUOTA}.`;
   if (form.validUntil && form.validUntil < today && form.validUntil !== opts.originalUntil) errors.validUntil = "La vigencia no puede estar en el pasado.";
@@ -172,12 +168,10 @@ export function validateFundPlanForm(form: FundPlanFormState, opts: { creating: 
 }
 
 /** Cuerpo de `set_fund_plan`. El tope vacío no se manda (no se convierte en 0); sin contadores ni `plan` (el fondo no tiene plan Basic o Premium). */
-export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { cap: number | null; until: string | null; credits?: number | null; seatQuota?: number | null; plan?: PlanTier | null } | null): Record<string, unknown> {
+export function buildFundPlanPayload(fundId: string, form: FundPlanFormState, original: { cap: number | null; until: string | null; seatQuota?: number | null; plan?: PlanTier | null } | null): Record<string, unknown> {
   const payload: Record<string, unknown> = { action: "set_fund_plan", fund_id: fundId, reason: form.reason.trim() };
   const cap = parseCap(form.cap);
   if (cap !== null && !Number.isNaN(cap) && (!original || original.cap !== cap)) payload.connection_cap = cap;
-  const credits = parseCredits(form.credits ?? "");
-  if (credits !== null && !Number.isNaN(credits) && (!original || (original.credits ?? null) !== credits)) payload.ai_credits_monthly = credits;
   const quota = parseSeatQuota(form.seatQuota ?? "");
   if (quota !== null && !Number.isNaN(quota) && (!original || (original.seatQuota ?? null) !== quota)) payload.seat_quota = quota;
   const until = form.validUntil || null;
@@ -285,6 +279,13 @@ export function buildInvitationSettingsPayload(form: InvitationSettingsForm): Re
     resend_cooldown_seconds: parseWholeNumber(form.resendCooldown),
     reason: form.reason.trim(),
   };
+}
+
+/** D191: definición única del tope de IA de todos los fondos. Al bajar, el servidor pide `confirm_affected_funds` (409) y se reintenta con ese número. */
+export function buildFundAiCreditsPayload(credits: number, reason: string, confirmAffectedFunds?: number): Record<string, unknown> {
+  const payload: Record<string, unknown> = { action: "set_fund_ai_credits", ai_credits_monthly: credits, reason: reason.trim() };
+  if (confirmAffectedFunds !== undefined) payload.confirm_affected_funds = confirmAffectedFunds;
+  return payload;
 }
 
 /** Cupo de IA de una startup cubierta por un fondo: se guarda en la definición del plan Premium. */

@@ -158,6 +158,21 @@ export async function fetchPlanDefinitions(): Promise<Record<"basic" | "premium"
   return { basic: defs.basic, premium: defs.premium };
 }
 
+/** D191: definición única del tope mensual de IA de TODOS los fondos (`manage-plans?entity=fund_ai_credits`). */
+export type FundAiCreditsDefinition = {
+  ai_credits_monthly: number | null;
+  configured: boolean;
+  updated_at: string | null;
+  updated_by: string | null;
+};
+
+export async function fetchFundAiCredits(): Promise<FundAiCreditsDefinition> {
+  const data = await getManagePlans({ entity: "fund_ai_credits" });
+  const d = (data.fund_ai_credits ?? {}) as Partial<FundAiCreditsDefinition>;
+  const value = typeof d.ai_credits_monthly === "number" ? d.ai_credits_monthly : null;
+  return { ai_credits_monthly: value, configured: value !== null && d.configured !== false, updated_at: d.updated_at ?? null, updated_by: d.updated_by ?? null };
+}
+
 export const REASON_MIN = 10;
 export const REASON_MAX = 500;
 export const MAX_CONNECTION_CAP = 10000;
@@ -216,8 +231,10 @@ export type AdminFundPlanData = {
   occupied: number;
   available: number;
   plan_valid_until: string | null;
-  // D99: tope mensual de IA del fondo; null = sin definir (no es 0).
+  /** LEGADO (D191): el fondo ya no tiene tope propio. No se muestra ni se manda. */
   ai_credits_monthly?: number | null;
+  /** D191: tope que rige al fondo, siempre de la definición única. `value: null` = sin cargar (no es 0). */
+  ai_credits_effective?: { value: number | null; source: "definition" | "none" };
   // Invitación de startups por el fondo (spec 3.8). Opcionales: respuestas anteriores no los traen.
   invitations_enabled?: boolean;
   invite_daily_max?: number | null;
@@ -310,6 +327,8 @@ const ADMIN_PLAN_ERRORS: Record<string, string> = {
   fund_payer_not_allowed: "Un fondo ya no puede pagar el plan de una startup. Elige a la startup o un acceso liberado.",
   seat_not_found: "Esa startup no tiene cobertura Premium de ese fondo. Revisa la startup elegida.",
   fund_inactive: "El fondo está inactivo.",
+  pilot_check_unavailable: "No pudimos contar los fondos afectados, así que no se puede bajar el tope ahora. Prueba de nuevo en unos minutos o súbelo.",
+  fund_ai_credits_is_global: "El tope de IA de los fondos es uno solo para todos. Cámbialo en la tarjeta Consultas de IA de los fondos.",
   plan_fields_not_allowed: "Ese dato del plan solo se cambia desde el panel de planes.",
 };
 

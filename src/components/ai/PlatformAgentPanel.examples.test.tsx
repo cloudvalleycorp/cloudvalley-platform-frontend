@@ -7,7 +7,7 @@ import type { PlatformAgentSurface } from "@/lib/aiInsights";
 
 const plan = vi.hoisted(() => ({ state: undefined as string | undefined }));
 vi.mock("@/hooks/usePlanUsage", () => ({
-  usePlanUsage: () => ({ data: plan.state ? { ai_credits: { state: plan.state } } : undefined, role: "user", isOwner: true, refetch: () => {} }),
+  usePlanUsage: () => ({ data: plan.state ? { ai_credits: { state: plan.state } } : undefined, role: "user", isOwner: true, refetch: () => {}, invalidate: () => {} }),
 }));
 
 const UI = { selectedMetricId: null, selectedCategoryId: null, selectedReportId: null, currentPeriodId: null };

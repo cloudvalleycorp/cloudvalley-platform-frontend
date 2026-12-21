@@ -15,11 +15,13 @@ type Props = {
    * "los últimos 12 meses desde hoy". Con ella, el mes en curso lleva "(en curso)" en su rótulo.
    */
   options?: string[];
+  /** Opcional: asocia un texto de ayuda al control. Sin ella no cambia nada. */
+  "aria-describedby"?: string;
 };
 
 // Shared by Metrics.tsx, ReportEditor.tsx, and InvestorCompany.tsx — always
 // "last 12 months from today", regardless of which one is currently selected.
-export function PeriodSelect({ period, onChange, className, id, options: given }: Props) {
+export function PeriodSelect({ period, onChange, className, id, options: given, "aria-describedby": describedBy }: Props) {
   const now = new Date();
   const currentMonthValue = `${now.getFullYear()}-${now.getMonth() + 1}`;
   const options = given
@@ -48,7 +50,7 @@ export function PeriodSelect({ period, onChange, className, id, options: given }
         onChange({ month: m, year: y });
       }}
     >
-      <SelectTrigger id={id} className={cn("w-auto gap-2", className)} aria-label="Seleccionar período">
+      <SelectTrigger id={id} className={cn("w-auto gap-2", className)} aria-label="Seleccionar período" aria-describedby={describedBy}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

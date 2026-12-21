@@ -20,6 +20,8 @@ export type AgentFailure = {
   message: string;
   /** proposal_gone: venció, ya se usó o no existe (no se reintenta). forbidden: sin permiso. retry: vale volver a probar. */
   kind: "proposal_gone" | "forbidden" | "retry";
+  /** El servidor rechazó por un código de créditos de IA: el panel vuelve a pedir el plan para reflejar el estado real. */
+  credit?: boolean;
 };
 
 export function networkFailure(): AgentFailure {
@@ -51,7 +53,7 @@ export async function agentFailureFromResponse(res: Response, ctx: { confirming:
   }
   // D99: consultas de IA. El código manda sobre el estado; cada rol ve su salida y nunca el tope de otra cuenta.
   const credit = aiCreditFailureFromBody(body, ctx.audience ?? "owner");
-  if (credit) return { status, kind: credit.retryable ? "retry" : "forbidden", message: credit.message };
+  if (credit) return { status, kind: credit.retryable ? "retry" : "forbidden", message: credit.message, credit: true };
   if (ctx.confirming && (status === 404 || status === 409 || status === 410)) {
     return { status, kind: "proposal_gone", message: PROPOSAL_UNAVAILABLE_TEXT };
   }

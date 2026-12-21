@@ -5,10 +5,13 @@ import { toast } from "sonner";
 import { Sparkles, Send, RotateCcw, History, Pencil, Trash2, MessageSquare, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Button as DsButton } from "@/components/ds";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { surfaceExamples } from "@/lib/assistantExamples";
 import { usePlanUsage } from "@/hooks/usePlanUsage";
+import { creditAudience, assistantCreditsBlock } from "@/lib/aiCredits";
+import { planContactMailto } from "@/lib/plans";
 import { AiCreditsIndicator } from "@/components/plan/AiCreditsIndicator";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { InfoRow } from "@/components/InfoRow";
@@ -356,10 +359,11 @@ export function PlatformAgentPanel({
 }: Props) {
   const navigate = useNavigate();
   const { ask, asking } = usePlatformAgent(companyId, surface);
-  const { data: planData } = usePlanUsage();
+  const { data: planData, role: authRole, isOwner: authIsOwner, invalidate: invalidatePlan } = usePlanUsage();
   // Cada pregunta consume un crédito de IA: sin Asistente o sin cupo no se ofrecen ejemplos para enviar.
   const creditState = planData?.ai_credits?.state;
-  const examplesAvailable = creditState !== "exhausted" && creditState !== "unavailable";
+  const blocked = assistantCreditsBlock(planData?.ai_credits?.state, creditAudience(authRole, authIsOwner));
+  const examplesAvailable = creditState !== "exhausted" && creditState !== "unavailable" && !blocked;
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
@@ -401,6 +405,24 @@ export function PlatformAgentPanel({
     if (open) closeBtnRef.current?.focus();
   }, [open]);
 
+  // Al pasar al bloque informativo se limpia el fallo anterior: ya no hay nada que reintentar.
+  const isBlocked = !!blocked;
+  // La caja se desmonta: el foco pasa al bloque para que teclado y lector sigan en el mismo punto (solo al cambiar, no al abrir).
+  const blockRef = useRef<HTMLDivElement>(null);
+  const wasBlocked = useRef(isBlocked);
+  useEffect(() => {
+    if (isBlocked) setFailure(null);
+    if (isBlocked && !wasBlocked.current) blockRef.current?.focus();
+    wasBlocked.current = isBlocked;
+  }, [isBlocked]);
+
+  // Al abrir se vuelve a pedir el plan: si el admin ya cargó el tope, el panel lo sabe sin recargar la página.
+  const invalidatePlanRef = useRef(invalidatePlan);
+  invalidatePlanRef.current = invalidatePlan;
+  useEffect(() => {
+    if (open) invalidatePlanRef.current();
+  }, [open]);
+
   // Si la sesión venció a mitad de una pregunta, al volver se recupera lo que se había escrito.
   useEffect(() => {
     if (!open) return;
@@ -434,7 +456,9 @@ export function PlatformAgentPanel({
       // Con 401 el borrador queda guardado para recuperarlo después de iniciar sesión.
       if (result.failure.status !== 401) clearDraft();
       setQuestion((cur) => (cur.trim() ? cur : q));
-      setFailure({ message: result.failure.message, retry: () => void send(q, opts) });
+      // Un fallo de créditos no se reintenta: se vuelve a pedir el plan y el panel pasa al bloque informativo.
+      if (result.failure.credit) invalidatePlan();
+      setFailure({ message: result.failure.message, retry: result.failure.kind === "retry" ? () => void send(q, opts) : undefined });
       return;
     }
     clearDraft();
@@ -884,12 +908,22 @@ export function PlatformAgentPanel({
               </Button>
             </div>
           </div>
-          <p className="text-xs text-text-secondary mt-2">{surfaceDescription(surface)}</p>
+          {!blocked && <p className="text-xs text-text-secondary mt-2">{surfaceDescription(surface)}</p>}
           {/* D120: aviso fijo, siempre visible antes del primer mensaje y sin interruptor. */}
           <p className="text-xs text-text-secondary mt-1" data-testid="ai-notice">{AI_NOTICE}</p>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          {blocked && (
+            <div ref={blockRef} tabIndex={-1} data-testid="ai-credits-block" className="space-y-3 outline-none">
+              <p role="status" className="text-base text-text">{blocked.message}</p>
+              {blocked.contact && (
+                <DsButton size="sm" variant="secondary" asChild>
+                  <a href={planContactMailto("Consultas de IA del Asistente")}>Escribir al equipo</a>
+                </DsButton>
+              )}
+            </div>
+          )}
           {loadingConversation && <p className="text-base text-text-secondary">Cargando conversación…</p>}
 
           {!loadingConversation && exchanges.length === 0 && !pendingQuestion && (
@@ -1147,7 +1181,7 @@ export function PlatformAgentPanel({
             </div>
           )}
 
-          {failure && !pendingQuestion && (
+          {failure && !pendingQuestion && !blocked && (
             <div role="alert" className="rounded-btn border border-danger-border bg-danger-subtle p-3 space-y-2">
               <p className="text-base text-text">{failure.message}</p>
               {failure.retry && (
@@ -1159,31 +1193,35 @@ export function PlatformAgentPanel({
           )}
         </div>
 
-        <AiCreditsIndicator refreshKey={exchanges.length} className="px-6 pt-3 border-t border-border shrink-0" />
-        <div className="px-6 py-4 border-t border-border shrink-0 flex items-end gap-2">
-          <Textarea
-            ref={questionRef}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                // Enter que confirma una composición (IME) no envía.
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                e.preventDefault();
-                // Con una consulta en curso, Enter no envía de nuevo.
-                if (asking || inFlight.current) return;
-                handleAsk();
-              }
-            }}
-            rows={2}
-            placeholder="Escribe tu pedido…"
-            aria-label="Escribe tu pedido…"
-            className="resize-none"
-          />
-          <Button size="sm" onClick={handleAsk} disabled={!question.trim() || asking} aria-label="Enviar">
-            <Send size={14} aria-hidden="true" className={asking ? "animate-pulse" : undefined} />
-          </Button>
-        </div>
+        {!blocked && (
+          <>
+          <AiCreditsIndicator refreshKey={exchanges.length} className="px-6 pt-3 border-t border-border shrink-0" />
+          <div className="px-6 py-4 border-t border-border shrink-0 flex items-end gap-2">
+            <Textarea
+              ref={questionRef}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  // Enter que confirma una composición (IME) no envía.
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  // Con una consulta en curso, Enter no envía de nuevo.
+                  if (asking || inFlight.current) return;
+                  handleAsk();
+                }
+              }}
+              rows={2}
+              placeholder="Escribe tu pedido…"
+              aria-label="Escribe tu pedido…"
+              className="resize-none"
+            />
+            <Button size="sm" onClick={handleAsk} disabled={!question.trim() || asking} aria-label="Enviar">
+              <Send size={14} aria-hidden="true" className={asking ? "animate-pulse" : undefined} />
+            </Button>
+          </div>
+          </>
+        )}
     </aside>
     <ConfirmationDialog
       open={!!deleteTarget}

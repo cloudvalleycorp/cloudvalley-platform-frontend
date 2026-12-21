@@ -65,18 +65,67 @@ describe("AdminFinancialData: período y rótulos", () => {
     expect(screen.getByText("Por defecto, el último mes cerrado.")).toBeInTheDocument();
   });
 
-  it("el campo de mes tiene ancho suficiente (w-field-lg) y no pasa del contenedor en móvil", async () => {
-    renderPage();
-    const input = await screen.findByLabelText("Período");
-    const box = input.closest("div.w-field-lg") as HTMLElement | null;
-    expect(box).not.toBeNull();
-    expect(box!.className).toContain("max-w-full");
+  it("el período es el selector del catálogo (no un input month nativo) con 36 meses y el en curso rotulado", async () => {
+    const { container } = renderPage();
+    const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
+    expect(container.querySelector('input[type="month"]')).toBeNull();
+    expect(trigger).toHaveTextContent("Nov 2026");
+    expect(trigger.className).toContain("w-field-lg");
+    expect(trigger.className).toContain("max-w-full");
+    fireEvent.click(trigger);
+    const opts = await screen.findAllByRole("option");
+    expect(opts).toHaveLength(36);
+    expect(opts[0]).toHaveTextContent("Dic 2026 (en curso)");
+    expect(opts[35]).toHaveTextContent("Ene 2024");
   });
 
-  it("los filtros se alinean arriba: la ayuda de Período no desplaza a Startup", async () => {
+  it("elegir otro mes pide ese período al servidor", async () => {
     renderPage();
-    const input = await screen.findByLabelText("Período");
-    expect(input.closest("div.flex-wrap")?.className).toContain("items-start");
+    fireEvent.click(await screen.findByRole("combobox", { name: "Seleccionar período" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Mar 2025$/ }));
+    await waitFor(() => expect(statusUrls.some((u) => u.includes("period=2025-03"))).toBe(true));
+    expect(await screen.findByText("Datos de marzo 2025")).toBeInTheDocument();
+  });
+
+  it("un ?periodo= inválido vuelve al último mes cerrado", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/admin/financial-data?periodo=basura"]}>
+          <AdminFinancialData />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText("Datos de noviembre 2026")).toBeInTheDocument();
+    expect(statusUrls.every((u) => !u.includes("basura"))).toBe(true);
+  });
+
+  it("un ?periodo= futuro vuelve al último mes cerrado y no se pide al servidor", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/admin/financial-data?periodo=2030-01"]}>
+          <AdminFinancialData />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText("Datos de noviembre 2026")).toBeInTheDocument();
+    expect(statusUrls.every((u) => !u.includes("2030"))).toBe(true);
+    expect(screen.getByRole("combobox", { name: "Seleccionar período" })).toHaveTextContent("Nov 2026");
+  });
+
+  it("la ayuda queda referenciada por aria-describedby del selector", async () => {
+    renderPage();
+    const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
+    const help = screen.getByText("Por defecto, el último mes cerrado.");
+    expect(trigger.getAttribute("aria-describedby")).toBe(help.id);
+    expect(help.className).toContain("text-text-secondary");
+  });
+
+  it("la etiqueta Período está asociada al selector y la ayuda no desplaza a Startup", async () => {
+    renderPage();
+    expect(await screen.findByLabelText("Período")).toBe(screen.getByRole("combobox", { name: "Seleccionar período" }));
+    expect(screen.getByLabelText("Período").closest("div.flex-wrap")?.className).toContain("items-start");
   });
 
   it("si list-report-status falla avisa con Reintentar y la celda muestra Sin dato, nunca Sin cargar", async () => {

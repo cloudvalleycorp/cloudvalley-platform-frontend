@@ -13,7 +13,6 @@ import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { PLATFORM_SETTINGS_NAME, REASON_MAX, fetchFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData } from "@/lib/plans";
 import { FundInvitationsAdmin } from "@/components/admin/FundInvitationsAdmin";
-import { creditsText } from "@/components/admin/AiCreditsPlansCard";
 import { REASON_HELP, buildFundPlanPayload, parseSeatQuota, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
 
 /** "3 de 10" cuando hay tope, "Sin definir" cuando el fondo no tiene tope cargado. Un tope de 0 es 0, no "sin definir". */
@@ -39,6 +38,13 @@ export function affectedSeatsWarning(plan: AdminFundPlanData | null, form: FundP
     return `El fondo tiene ${n} y la nueva cobertura Premium disponible es ${quota}. No se quita ninguna cobertura Premium: solo se frenan las asignaciones nuevas.`;
   }
   return null;
+}
+
+/** D191: la fila de IA de la ficha dice qué rige hoy al fondo; viene de `fund_plan.ai_credits_effective`, nunca de un valor propio. */
+export function fundAiCreditsText(plan: AdminFundPlanData | null): string {
+  const value = plan?.ai_credits_effective?.value;
+  if (typeof value === "number") return `Usa la definición única: ${value.toLocaleString("es-AR")} ${value === 1 ? "consulta" : "consultas"} por mes`;
+  return "Sin cargar: el Asistente de este fondo no funciona hasta que se cargue la definición";
 }
 
 export function reservedText(plan: AdminFundPlanData | null): string {
@@ -116,7 +122,7 @@ export function FundPlanPanel({ fundId, fundName, onLoaded }: { fundId: string; 
               </tr>
               <tr className="border-t border-border">
                 <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Tope mensual de IA</th>
-                <td className="py-2 text-text">{creditsText(plan.ai_credits_monthly)}</td>
+                <td className="py-2 text-text">{fundAiCreditsText(plan)}</td>
               </tr>
               <tr className="border-t border-border">
                 <th scope="row" className="py-2 pr-4 text-left text-xs font-normal text-text-secondary">Lugares libres para conectar</th>
@@ -162,12 +168,11 @@ export function FundPlanDialog({
 }) {
   const creating = !plan;
   const original = useMemo(
-    () => (plan ? { cap: plan.connection_cap, until: plan.plan_valid_until, credits: plan.ai_credits_monthly ?? null, seatQuota: plan.seat_quota ?? 0 } : null),
+    () => (plan ? { cap: plan.connection_cap, until: plan.plan_valid_until, seatQuota: plan.seat_quota ?? 0 } : null),
     [plan],
   );
   const [form, setForm] = useState<FundPlanFormState>({
     cap: plan && plan.connection_cap !== null && plan.connection_cap !== undefined ? String(plan.connection_cap) : "",
-    credits: plan?.ai_credits_monthly !== null && plan?.ai_credits_monthly !== undefined ? String(plan.ai_credits_monthly) : "",
     seatQuota: plan ? String(plan.seat_quota ?? 0) : "",
     validUntil: plan?.plan_valid_until ?? "",
     reason: "",
@@ -225,14 +230,6 @@ export function FundPlanDialog({
         error={submitted ? errors.cap : undefined}
       >
         <Input id="fund-cap" type="number" inputMode="numeric" min={0} max={10000} step={1} value={form.cap} onChange={(e) => set({ cap: e.target.value })} />
-      </FormField>
-      <FormField
-        label="Tope mensual de IA del fondo (consultas)"
-        htmlFor="fund-credits"
-        helpText="Son las consultas de IA por mes del Asistente del fondo. Vacío deja el valor como está (sin definir si todavía no se cargó); 0 deja al fondo sin IA."
-        error={submitted ? errors.credits : undefined}
-      >
-        <Input id="fund-credits" type="number" inputMode="numeric" min={0} step={1} value={form.credits ?? ""} onChange={(e) => set({ credits: e.target.value })} aria-describedby={undefined} />
       </FormField>
       <FormField
         label="Cobertura Premium disponible"
