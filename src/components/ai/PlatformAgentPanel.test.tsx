@@ -297,6 +297,53 @@ describe("Asistente: historial", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Historial de conversaciones" }), { key: "Enter" });
     expect(await screen.findByText("Todavía no tienes conversaciones")).toBeInTheDocument();
   });
+
+  const openHistoryMenu = () =>
+    fireEvent.keyDown(screen.getByRole("button", { name: "Historial de conversaciones" }), { key: "Enter" });
+
+  it("D206: el listado no manda surface ni company_id para el founder y pinta conversaciones creadas en otra pantalla", async () => {
+    const fetchMock = vi.fn(async () => json(200, { conversations: [{ ...LIST.conversations[0], surface: "metrics" }], total: 1, page: 1, page_size: 20 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <MemoryRouter>
+        
+          <PlatformAgentPanel open onOpenChange={() => {}} companyId="c1" surface="founder_roadmap" uiContext={UI} />
+        
+      </MemoryRouter>
+    );
+    openHistoryMenu();
+    expect(await screen.findByText("Charla vieja")).toBeInTheDocument();
+    const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
+    expect(url.searchParams.has("surface")).toBe(false);
+    expect(url.searchParams.has("company_id")).toBe(false);
+  });
+
+  it("D206: el investor viendo una startup manda company_id y el del portfolio no", async () => {
+    const fetchMock = vi.fn(async () => json(200, LIST));
+    vi.stubGlobal("fetch", fetchMock);
+    const mount = (surface: "investor_company" | "investor_portfolio", companyId: string | null) =>
+      render(
+        <MemoryRouter>
+          
+            <PlatformAgentPanel open onOpenChange={() => {}} companyId={companyId} surface={surface} uiContext={UI} />
+          
+        </MemoryRouter>
+      );
+    const first = mount("investor_company", "c9");
+    openHistoryMenu();
+    await screen.findByText("Charla vieja");
+    const u1 = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
+    expect(u1.searchParams.get("company_id")).toBe("c9");
+    expect(u1.searchParams.has("surface")).toBe(false);
+    first.unmount();
+    fetchMock.mockClear();
+    mount("investor_portfolio", null);
+    openHistoryMenu();
+    await screen.findByText("Charla vieja");
+    const u2 = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
+    expect(u2.searchParams.has("company_id")).toBe(false);
+    expect(u2.searchParams.has("surface")).toBe(false);
+  });
 });
 
 describe("Asistente: texto visible de la sección Tareas", () => {
