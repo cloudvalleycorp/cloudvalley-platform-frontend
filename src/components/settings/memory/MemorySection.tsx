@@ -22,7 +22,7 @@ import { fetchCountPending, loginUrlFor, memoriaErrorKind, type MemoriaErrorKind
 import { formatMemoryDate, safeOrNull, safeText, typeLabel } from "@/lib/memoriaFormat";
 import { entidadDe, markThirdParty, memoriaText } from "@/lib/memoriaText";
 import { Marked } from "./Marked";
-import { BLOCKING } from "./memoryLogic";
+import { BLOCKING, pauseCause } from "./memoryLogic";
 import { ProposalCard } from "./ProposalCard";
 import { ReauthPanel } from "./ReauthPanel";
 import { RevertDialog } from "./RevertDialog";
@@ -49,7 +49,7 @@ const readError = (kind: MemoriaErrorKind) => (kind === "read_limit" ? memoriaTe
 type Reauth = { key: string; afterDisconnect?: boolean };
 
 export function MemorySection({ requested = false, onReadyChange }: { requested?: boolean; onReadyChange?: (ready: boolean) => void }) {
-  const { role, company_id, fund_id, company_name, fund_name } = useAuth();
+  const { role, company_id, fund_id, company_name, fund_name, is_owner } = useAuth();
   const navigate = useNavigate();
   const applicable = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   const entidad = entidadDe(role);
@@ -167,6 +167,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   const nConns = connList?.length ?? 0;
   const showConnLine = conns.isSuccess && (nConns > 0 || (conns.data?.org_habilitada === true && conns.data?.interruptor !== false));
   const archived = entries.data?.archivadas ?? 0;
+  const connCause = conns.isSuccess && conns.data ? pauseCause(conns.data, role, is_owner === true) : null;
 
   const goLogin = () => navigate(loginUrlFor("/settings/memoria"));
 
@@ -287,7 +288,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
 
             {showConnLine && (
               <div className="flex flex-wrap items-center gap-2 text-base text-text-secondary">
-                <span>{memoriaText.memory_connections_line(nConns)}</span>
+                <span>{connCause !== null && nConns > 0 ? memoriaText.memory_connections_line_paused(nConns) : memoriaText.memory_connections_line(nConns)}</span>
                 <ActionLink asChild>
                   <Link to="/settings/conexiones-ia">{memoriaText.memory_connections_link}</Link>
                 </ActionLink>

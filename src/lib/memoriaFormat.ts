@@ -48,3 +48,23 @@ export function isExpired(iso: string | null | undefined, now: number = Date.now
 export const actionLabel = (accion: string): string => memoriaText.action_labels[accion] ?? memoriaText.action_unknown;
 /** Tipo desconocido: "Otro". */
 export const typeLabel = (tipo: string): string => memoriaText.type_labels[tipo] ?? memoriaText.type_unknown;
+
+/** Fecha y hora larga en es-AR ("3 de octubre de 2026, 14:30"). `null` si no hay fecha válida. */
+export function formatMemoryDateTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString("es-AR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** Fecha relativa para "Último uso": hoy, ayer, hace N días (hasta 30) y después la fecha larga. `null` si no hay fecha válida. */
+export function formatRelativeDay(iso: string | null | undefined, now: number = Date.now()): string | null {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const days = Math.floor((now - t) / 86_400_000);
+  if (days < 1) return "hoy";
+  if (days === 1) return "ayer";
+  if (days <= 30) return `hace ${days} días`;
+  return formatMemoryDate(iso);
+}

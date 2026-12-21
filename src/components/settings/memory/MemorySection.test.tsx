@@ -186,6 +186,12 @@ describe("estados del bloque Memoria", () => {
 });
 
 describe("encabezado, pendientes y en uso", () => {
+  it("línea de conexiones: con una causa de pausa y conexiones dice en pausa, igual que la fila del otro bloque", async () => {
+    routes["mcp-connections-list"] = () => ({ body: conns({ interruptor: false }) });
+    setup();
+    expect(await screen.findByText("Tus IA conectadas: 1, en pausa.")).toBeInTheDocument();
+  });
+
   it("encabezado: insignia, línea de conexiones, aviso del fondo y línea de archivadas", async () => {
     h.auth = { role: "investor", company_id: null, fund_id: "f1", company_name: null, fund_name: "Fondo Norte" };
     setup();

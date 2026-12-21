@@ -11,6 +11,7 @@ vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => 
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
 vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => <div>memoria</div> }));
+vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => <div>conexiones de ia</div> }));
 
 let nav: ReturnType<typeof useNavigate>;
 function Probe() {
@@ -27,6 +28,7 @@ function setup(initial: string) {
       <Routes>
         <Route path="/settings" element={<Settings />} />
         <Route path="/settings/memoria" element={<Settings />} />
+        <Route path="/settings/conexiones-ia" element={<Settings />} />
       </Routes>
     </MemoryRouter>
   );
@@ -38,6 +40,12 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
   it("entrar por /settings/memoria abre la pestaña de la organización", () => {
     setup("/settings/memoria");
     expect(selected("Mi startup")).toBe(true);
+  });
+
+  it("entrar por /settings/conexiones-ia abre la pestaña de la organización y el bloque está presente", () => {
+    setup("/settings/conexiones-ia");
+    expect(selected("Mi startup")).toBe(true);
+    expect(screen.getByText("conexiones de ia")).toBeInTheDocument();
   });
 
   it("navegar de /settings a /settings/memoria dentro de la pantalla cambia la pestaña, y atrás y adelante la siguen", () => {

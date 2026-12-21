@@ -84,7 +84,7 @@ Con R-8 (decidido), `brain-list-entries` trae solo las vigentes y el conteo de a
 
 ## 1. Objetivo, quién la usa y alcance
 
-**Pregunta que responde el bloque:** "¿Qué sabe la IA de mi {organización} y qué me pide que confirme?"
+**Pregunta que responde el bloque:** "¿Qué sabe la IA de mi {nombre_org} y qué me pide que confirme?"
 
 **Acción principal:** confirmar o descartar una propuesta, de a una.
 
@@ -415,7 +415,7 @@ Sumar "Conectar tu IA" a Tu plan es R-15.
 | Parte | Campo | Cómo se muestra |
 |---|---|---|
 | IA | `cliente` | "Una IA que se identifica como «{cliente}»". Texto plano. Si el nombre viene vacío: "Una IA sin nombre" |
-| Estado | `estado`, `org_habilitada`, `derecho`, `solo_duenos` | Badge neutro, siempre sin color de éxito ni de error. Muestra "En pausa" si `org_habilitada === false`; "En pausa por el plan" si `derecho === false` en una startup; "En pausa" si `solo_duenos === true` y la persona no es dueña; "Conectada" en otro caso (W4 y A) |
+| Estado | `interruptor`, `org_habilitada`, `derecho`, `solo_duenos` | Badge neutro, siempre sin color de éxito ni de error. Sale de la función pura `pauseCause` (una sola causa, gana la primera que se cumple): `interruptor === false` ("global"), luego `org_habilitada === false` ("org"), luego `derecho === false` solo en startup ("plan"), luego `solo_duenos === true` siendo miembro ("owners"), y si no `null`. Global, org y owners muestran "En pausa"; plan muestra "En pausa por el plan"; `null` muestra "Conectada". Con `interruptor === false` y `derecho === false` la fila dice "En pausa". Desconectar siempre está disponible. El interruptor global detiene también las conexiones existentes (503 `mcp_disabled`) sin revocarlas [verificado en el backend]. La misma causa decide la línea del bloque (`connectBlock`) y la línea de Memoria. |
 | Conectada | `creada` | "Conectada el {fecha y hora}" |
 | Último uso | `ultimo_uso` | "Último uso: {fecha relativa}", o "Todavía no la usaste" |
 | Vence | `vence` | "Vence el {fecha}", con énfasis sin color si faltan 3 días o menos |
@@ -575,7 +575,7 @@ Se actúa por `code`. Un `code` desconocido se trata como `temporarily_unavailab
 ## 6. Textos finales
 
 ### Variables
-- `{organización}`: `company_name` o `fund_name`.
+- `{nombre_org}`: `company_name` o `fund_name`.
 - `{entidad}`: "startup" o "fondo".
 - `{cliente}`: `conexion.cliente`, entre comillas angulares.
 - `{nombre}`: el nombre que corresponda. Si viene `null`, "una persona que ya no está".
@@ -599,7 +599,7 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | Clave | Dónde | Texto |
 |---|---|---|
 | `memory_title` | Título | Memoria |
-| `memory_intro` | Descripción | Lo que las IA conectadas por tu equipo saben de {organización}: reglas, decisiones y términos que tu equipo confirmó. |
+| `memory_intro` | Descripción | Lo que las IA conectadas por tu equipo saben de {nombre_org}: reglas, decisiones y términos que tu equipo confirmó. |
 | `fund_memory_notice` | Fondo | Confirma solo reglas y criterios de tu fondo, no cifras de tus startups: esta memoria se conserva aunque una startup se desconecte. |
 | `pending_title` | Subtítulo | Por confirmar |
 | `pending_badge` | Insignia | {n} por confirmar |
@@ -689,33 +689,40 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `memory_load_error` | Error | No pudimos cargar la memoria. Prueba de nuevo. Botón: "Reintentar" |
 | `generic_action_error` | Acción | No pudimos completar la acción. Recarga la página y prueba de nuevo. |
 | `ai_connections_title` | Bloque | Conexiones de IA |
-| `ai_connections_intro` | Descripción, startup | Las IA que conectaste a {organización}. Pueden leer sus métricas y su memoria, y proponer entradas que tu equipo confirma. |
-| `ai_connections_intro_fund` | Descripción, fondo | Las IA que conectaste a {organización}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma. |
+| `ai_connections_intro` | Descripción, startup | Las IA que conectaste a {nombre_org}. Pueden leer sus métricas y su memoria, y proponer entradas que tu equipo confirma. |
+| `ai_connections_intro_fund` | Descripción, fondo | Las IA que conectaste a {nombre_org}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma. |
 | `ai_connections_scope` | Línea | Solo ves las IA que conectaste tú. Cada persona desconecta las suyas. |
-| `ai_connections_empty` | Vacío | No tienes ninguna IA conectada a {organización}. |
-| `ai_connections_empty_help` | Vacío, segunda línea | Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en la organización. |
+| `ai_connections_empty` | Vacío | No tienes ninguna IA conectada a {nombre_org}. |
+| `ai_connections_empty_help` | Vacío, segunda línea | Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en tu {entidad}. |
 | `ai_connect_address_label` | Conectar | Dirección para tu IA: {dirección} |
 | `ai_connect_copy` | Botón | Copiar dirección |
 | `ai_connect_copied` | Toast | Dirección copiada. |
+| `ai_connect_open_client` | Enlace junto a los pasos de cada cliente (solo si `url_abrir` es https) | Abrir {cliente} |
+| `ai_connect_title` | Encabezado (h3) del bloque de dirección, copiar y pasos | Conectar una IA |
+| `ai_connections_list_label` | Nombre accesible de la lista de conexiones | Tus conexiones |
+| `ai_who_can_connect_saving` | Rótulo del botón del diálogo de "Solo los dueños" mientras guarda, y línea aria-live bajo la regla mientras se guarda | Guardando… |
+| `ai_disconnecting` | Rótulo del botón de Desconectar mientras corre | Desconectando… |
+| `memory_connections_line_paused` | Encabezado de Memoria, con causa de pausa y `n > 0` | Tus IA conectadas: {n}, en pausa. Ver |
+| `ai_connect_copy_error` | Toast de error, si el portapapeles falla | No pudimos copiar la dirección. Selecciónala y cópiala a mano. |
 | `ai_connect_steps_title` | Conectar | Cómo agregarla en {cliente_registrado} |
 | `ai_connect_address_error` | Conectar, `direccion` en `null` | No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc. |
 | `ai_connect_how` | Conectar | Copia esta dirección y agrégala como conector en tu IA. |
 | `ai_connect_no_clients` | Conectar, sin `clientes` | Agrega esta dirección como conector en tu IA. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc. |
-| `ai_connect_paused` | Conectar | Conectar una IA está en pausa por ahora. |
+| `ai_connect_paused` | Conectar, causa global | Usar una IA conectada está en pausa por ahora. Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa. |
 | `ai_connect_no_plan` | Conectar, startup | Tu plan actual no incluye usar una IA conectada. Tus conexiones siguen guardadas, pero no funcionan hasta que tu plan lo incluya. Más una línea por rol. Dueña: "Si te interesa, escríbenos." (enlace `planContactMailto`). Miembro: "El plan lo gestiona el dueño de tu startup. Si te interesa, coméntaselo." Cuando Tu plan lo liste (R-15), se agrega: "Puedes ver qué incluye cada plan en Tu plan." |
-| `ai_connect_org_disabled` | Conectar | Tu organización no tiene habilitado el acceso desde la IA por ahora. |
-| `ai_connect_owners_only` | Conectar, miembro con `solo_duenos` | Tu organización permite conectar una IA solo a sus dueños. Si quieres conectar la tuya, pídele al dueño de tu {entidad} que lo permita para todas las personas. |
+| `ai_connect_org_disabled` | Conectar, causa org | Conectar una IA todavía no está habilitado para tu {entidad}. Si te interesa, escríbenos a team@cloudvalley.vc. |
+| `ai_connect_owners_only` | Conectar, miembro con `solo_duenos` | En tu {entidad}, solo los dueños pueden conectar una IA. Si quieres conectar la tuya, pídele a un dueño que lo permita para todas las personas. |
 | `ai_who_can_connect_title` | Dueña | Quién puede conectar una IA |
-| `ai_who_can_connect_all` | Opción | Todas las personas de {organización} |
+| `ai_who_can_connect_all` | Opción | Todas las personas de {nombre_org} |
 | `ai_who_can_connect_owners` | Opción | Solo los dueños |
 | `ai_who_can_connect_help` | Dueña, solo con `solo_duenos === false` | Cada persona conecta su propia IA con su cuenta. |
 | `ai_owners_only_confirm_title` | Diálogo | Permitir conectar una IA solo a los dueños |
-| `ai_owners_only_confirm_body` | Diálogo | Las IA que ya conectaron los miembros de {organización} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar la suya. |
-| `ai_owners_only_confirm_action` | Botón | Solo los dueños |
+| `ai_owners_only_confirm_body` | Diálogo | Las IA que ya conectaron los miembros de {nombre_org} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar la suya. |
+| `ai_owners_only_confirm_action` | Botón | Permitir solo a los dueños |
 | `ai_who_can_connect_saved` | Toast | Guardamos quién puede conectar una IA. |
 | `ai_who_can_connect_already` | Toast | Ya estaba así: otra persona dueña lo cambió hace poco. |
-| `ai_owners_only_effect` | Línea bajo el radio, dueña con `solo_duenos === true` | Con esta regla, las IA que conectaron los miembros de {organización} no funcionan. Si eliges Todas las personas, puede que cada miembro tenga que volver a conectar la suya. |
-| `ai_connect_owners_unknown` | Conectar, `solo_duenos` en `null` | No pudimos confirmar si tu organización permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele al dueño de tu {entidad} que lo permita. |
+| `ai_owners_only_effect` | Línea bajo el radio, dueña con `solo_duenos === true` | Con esta regla, las IA que conectaron los miembros de {nombre_org} no funcionan. Si eliges Todas las personas, puede que cada miembro tenga que volver a conectar la suya. |
+| `ai_connect_owners_unknown` | Conectar, `solo_duenos` en `null` | No pudimos confirmar si tu {entidad} permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele a un dueño que lo permita. |
 | `ai_who_can_connect_error` | Error | No pudimos guardar el cambio. Prueba de nuevo. |
 | `ai_who_can_connect_unknown` | Línea | No pudimos leer quién puede conectar una IA. Prueba de nuevo en unos minutos. |
 | `ai_connections_load_error` | Error | No pudimos cargar tus conexiones de IA. Prueba de nuevo. Botón: "Reintentar" |
@@ -725,8 +732,8 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `ai_connection_last_use` | Fila | Último uso: {fecha} (Si es `null`: "Todavía no la usaste") |
 | `ai_connection_expires` | Fila | Vence el {fecha} |
 | `ai_disconnect_button` | Fila | Desconectar |
-| `ai_disconnect_title` | Diálogo | Desconectar la IA que se identifica como «{cliente}» |
-| `ai_disconnect_body` | Diálogo | Esta IA dejará de poder leer las métricas y la memoria de {organización} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva. |
+| `ai_disconnect_title` | Diálogo | Desconectar la IA que se identifica como «{cliente}». Si la IA no declaró nombre: Desconectar una IA sin nombre |
+| `ai_disconnect_body` | Diálogo | Esta IA dejará de poder leer las métricas y la memoria de {nombre_org} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva. |
 | `ai_disconnect_action` | Botón | Desconectar |
 | `ai_disconnected` | Toast | Desconectamos esta IA. |
 | `ai_not_in_list` | Toast | Esta IA ya no figura entre tus conexiones. Actualizamos la lista. |
@@ -856,6 +863,8 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 - CA-48: un miembro con `solo_duenos: true` ve el bloque, `ai_connect_owners_only`, sin dirección ni "Copiar dirección", y sus conexiones con "En pausa". Ningún texto nombra a una persona.
 - CA-49: la dueña cambia a "Solo los dueños" con sesión reciente. Confirma, `POST /mcp-set-owners-only` responde 200 `{solo_duenos: true}`, la lista se relee y el historial de `mcp_org_settings` suma una entrada con valor anterior y nuevo; `mcp_config_audit` no cambia. Sin sesión reciente, el 401 `reauth_required` muestra el panel "Volver a entrar" y no se escribe nada. Volver a "Todas las personas" no pide confirmación y guarda `false` explícito. Un miembro o el admin que llaman a la función directo reciben 403 `not_allowed`. La dueña de una startup sin plan ve el interruptor.
 - CA-50: con `org_habilitada: false`, fuera de la ruta el bloque y la línea no aparecen si no hay conexiones; por la ruta se ve `ai_connect_org_disabled`. Con conexiones, las filas dicen "En pausa".
+- CA-51b (precedencia): con varias causas a la vez, la fila, la línea del bloque y la línea de Memoria usan la misma causa, la primera de global, org, plan y owners. Con `interruptor: false` y conexiones, la fila dice "En pausa" (no "En pausa por el plan") y conserva Desconectar; la línea de Memoria dice `memory_connections_line_paused`.
+- CA-66 (terminología): ningún texto del bloque Conexiones de IA ni de su línea en Memoria dice "organización", ni para founder ("startup") ni para investor ("fondo"), comprobado por rol. El nombre propio de la entidad llega como {nombre_org}.
 - CA-51: con `interruptor: false`, por la ruta se ve `ai_connect_paused`, sin dirección ni interruptor del dueño. Fuera de la ruta solo aparece si hay conexiones.
 - CA-52: un investor con `clientes` vacío ve la dirección, "Copiar dirección" y `ai_connect_no_clients`.
 - CA-53 (W1): T5-4b no se publica sin `direccion`. Con `direccion: null` no aparece "Copiar dirección" y se ve `ai_connect_address_error`. Ningún texto menciona una dirección que no está en pantalla.
@@ -1087,6 +1096,8 @@ Fuente: `brain_config.py` [verificado]. Los valores iniciales los puede subir el
 
 ## 17. Fallas que busqué en este flujo
 
+**Límite aceptado (null sin false).** Con un campo en `null` y ninguno en `false`, `pauseCause` devuelve `null` y la fila dice "Conectada": describe el registro, no afirma que funcione. No se agrega el estado "Estado sin confirmar" ni una línea de motivo por fila.
+
 1. **La ruta no cambiaba la pestaña** (N1). Corregido con la URL derivada en cada navegación y `location.key`. Riesgo residual: otro bloque de Configuración que dependa del `useState` actual. Lo cubre CA-24.
 2. **La sesión vence con el diálogo abierto** (N2). Se relee al pulsar. Residual: vence entre la lectura y el POST (menos de 1 s). Lo cubre `reauth_required` en cada paso.
 3. **Afirmar "sigue conectada" sin saberlo** (N3). Fuera del caso propio y activo, se usa un condicional.
@@ -1144,7 +1155,7 @@ Fuente: `brain_config.py` [verificado]. Los valores iniciales los puede subir el
 | Vacío 6 | Recuadro sin regla | Recuadro de tercero, CA-27 |
 | Vacío 7 | Sin regla | Todo 403 recarga, CA-11 |
 | Vacío 8 | Sin límites | Sección 13, CA-30 |
-| Vacío 9 | Sin organización nombrada | `{organización}`, una por sesión |
+| Vacío 9 | Sin organización nombrada | `{nombre_org}`, una por sesión |
 | Vacío 10 | "Vence el {fecha}" | "Vence en {n} días", énfasis, CA-29 |
 | Vacío 11 | Sin pausa | Se oculta (el código no permite solo lectura), MCP-57 |
 | Vacío 12 | Sesión larga | Registro de quién y desde dónde; firma de `cybersecurity` |

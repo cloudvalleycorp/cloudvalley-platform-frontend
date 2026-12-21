@@ -109,14 +109,17 @@ export type McpConnection = {
   alcance: string;
 };
 
+/** Vista pública de un cliente de IA habilitado: `pasos` son de 1 a 3 líneas de texto plano (hasta 160 caracteres); `url_abrir` es https y está en el dominio del cliente. */
+export type McpPublicClient = { nombre: string; url_abrir: string; pasos: string[] };
+
 export type McpConnectionsList = {
   connections: McpConnection[];
   /** startup: Premium vigente; fondo: siempre true. `null` si no se pudo leer. */
   derecho: boolean | null;
   org_habilitada: boolean | null;
   interruptor: boolean | null;
-  /** Vista pública de los clientes habilitados. El contrato no fija su forma: se conserva tal cual llega. */
-  clientes: unknown[];
+  /** Clientes de IA habilitados (backend `mcp_oauth_clients.list_enabled_clients`, verificado en código). Texto del admin de CloudValley, no de un tercero, pero se muestra como texto plano. */
+  clientes: McpPublicClient[];
   /** URL a pegar en la IA. `null` si falta o no es https: nunca se inventa. */
   direccion: string | null;
   /** Valor efectivo de la regla de dueños. `null` si no se pudo leer. */

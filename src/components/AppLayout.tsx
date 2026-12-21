@@ -244,6 +244,7 @@ export function AppLayout({
     location.pathname.startsWith("/tasks") ||
     location.pathname === "/account" ||
     location.pathname === "/settings" ||
+    ["/settings/memoria", "/settings/conexiones-ia"].includes(location.pathname) || // rutas propias de Memoria y Conexiones de IA: el fondo también las usa
     location.pathname === "/conexiones" ||
     location.pathname === "/requisitos" ||
     location.pathname === "/plan" || // D101: el fondo también tiene "Tu plan"

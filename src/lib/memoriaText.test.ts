@@ -173,3 +173,35 @@ describe("catálogo de memoria: tono (D104)", () => {
     for (const s of texts) expect(s, s).not.toMatch(/\{[a-z_ñ]+\}/i);
   });
 });
+
+describe("claves de la ronda de correcciones de Conexiones de IA", () => {
+  it("textos nuevos y variante de IA sin nombre", () => {
+    expect(t.ai_connect_title).toBe("Conectar una IA");
+    expect(t.ai_connections_list_label).toBe("Tus conexiones");
+    expect(t.ai_owners_only_confirm_action).toBe("Permitir solo a los dueños");
+    expect(t.ai_who_can_connect_saving).toBe("Guardando…");
+    expect(t.ai_disconnecting).toBe("Desconectando…");
+    expect(t.ai_disconnect_title("")).toBe("Desconectar una IA sin nombre");
+    expect(t.ai_disconnect_title("X")).toBe("Desconectar la IA que se identifica como «X»");
+  });
+});
+
+describe("terminología: ningún texto del bloque Conexiones de IA ni de su línea en Memoria dice organización", () => {
+  it("ai_* y memory_connections_*, con startup y con fondo", () => {
+    for (const entidad of ["startup", "fondo"] as const) {
+      for (const [key, value] of Object.entries(t)) {
+        if (!key.startsWith("ai_") && !key.startsWith("memory_connections")) continue;
+        const out = typeof value === "function" ? (value as (...a: unknown[]) => unknown)(key === "ai_connection_last_use" ? null : key.includes("entidad") ? entidad : entidadArg(key, entidad), entidad) : value;
+        expect(String(out), key).not.toMatch(/organizaci/i);
+      }
+    }
+  });
+  it("línea de Memoria en pausa y textos con entidad", () => {
+    expect(t.memory_connections_line_paused(2)).toBe("Tus IA conectadas: 2, en pausa.");
+    expect(t.ai_connect_owners_only("fondo")).toBe("En tu fondo, solo los dueños pueden conectar una IA. Si quieres conectar la tuya, pídele a un dueño que lo permita para todas las personas.");
+    expect(t.ai_connect_org_disabled("startup")).toContain("para tu startup");
+  });
+});
+function entidadArg(key: string, entidad: string): string {
+  return ["ai_connect_org_disabled", "ai_connect_owners_only", "ai_connect_owners_unknown", "ai_connections_empty_help"].includes(key) ? entidad : "Acme";
+}

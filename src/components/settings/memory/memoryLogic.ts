@@ -42,3 +42,18 @@ export function revertToastText(r: RevertResult, entidad: Entidad, disconnected:
   if (r.truncado) msg = `${msg} ${memoriaText.revert_truncated}`;
   return disconnected ? `${memoriaText.disconnected_prefix} ${msg}` : msg;
 }
+
+/** Por qué una conexión de IA no funciona hoy. Una sola causa, la primera que se cumple. `null`: nada indica una pausa. */
+export type PauseCause = "global" | "org" | "plan" | "owners" | null;
+
+export function pauseCause(
+  d: { interruptor: boolean | null; org_habilitada: boolean | null; derecho: boolean | null; solo_duenos: boolean | null },
+  role: string | null | undefined,
+  isOwner: boolean,
+): PauseCause {
+  if (d.interruptor === false) return "global";
+  if (d.org_habilitada === false) return "org";
+  if (d.derecho === false && role === "user") return "plan";
+  if (d.solo_duenos === true && !isOwner) return "owners";
+  return null;
+}

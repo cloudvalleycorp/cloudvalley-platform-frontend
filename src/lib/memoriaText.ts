@@ -55,6 +55,8 @@ export const archivedCount = (n: number, truncado = false) => {
 };
 
 export const memoryConnectionsLine = (n: number) => (n === 0 ? "No tienes IA conectadas." : `Tus IA conectadas: ${n}.`);
+/** Con una causa de pausa y conexiones guardadas: ninguna funciona, así que no se afirma que estén conectadas sin más. */
+export const memoryConnectionsLinePaused = (n: number) => `Tus IA conectadas: ${n}, en pausa.`;
 
 export const revertConfirmBody = (n: number, truncado: boolean, ctx: PideContext) => {
   const pide = pideProponerMin(ctx);
@@ -134,6 +136,7 @@ export const memoriaText = {
   entries_title: "En uso",
   archived_count: archivedCount,
   memory_connections_line: memoryConnectionsLine,
+  memory_connections_line_paused: memoryConnectionsLinePaused,
   memory_connections_link: "Ver",
   memory_empty: (entidad: Entidad) =>
     `Todavía no hay nada en la memoria de tu ${entidad}. Cuando una IA conectada por tu equipo proponga una regla o un criterio, aparecerá aquí para que la confirmes.`,
@@ -202,22 +205,26 @@ export const memoriaText = {
     `Las IA que conectaste a ${organizacion}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma.`,
   ai_connections_scope: "Solo ves las IA que conectaste tú. Cada persona desconecta las suyas.",
   ai_connections_empty: (organizacion: string) => `No tienes ninguna IA conectada a ${organizacion}.`,
-  ai_connections_empty_help: "Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en la organización.",
+  ai_connections_empty_help: (entidad: Entidad) => `Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en tu ${entidad}.`,
   ai_connect_address_label: (direccion: string) => `Dirección para tu IA: ${direccion}`,
   ai_connect_copy: "Copiar dirección",
   ai_connect_copied: "Dirección copiada.",
+  ai_connect_copy_error: "No pudimos copiar la dirección. Selecciónala y cópiala a mano.",
+  ai_connect_open_client: (clienteRegistrado: string) => `Abrir ${clienteRegistrado}`,
+  ai_connect_title: "Conectar una IA",
+  ai_connections_list_label: "Tus conexiones",
   ai_connect_steps_title: (clienteRegistrado: string) => `Cómo agregarla en ${clienteRegistrado}`,
   ai_connect_address_error: "No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc.",
   ai_connect_how: "Copia esta dirección y agrégala como conector en tu IA.",
   ai_connect_no_clients: "Agrega esta dirección como conector en tu IA. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc.",
-  ai_connect_paused: "Conectar una IA está en pausa por ahora.",
+  ai_connect_paused: "Usar una IA conectada está en pausa por ahora. Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa.",
   ai_connect_no_plan: "Tu plan actual no incluye usar una IA conectada. Tus conexiones siguen guardadas, pero no funcionan hasta que tu plan lo incluya.",
   ai_connect_no_plan_owner: "Si te interesa, escríbenos.",
   ai_connect_no_plan_member: "El plan lo gestiona el dueño de tu startup. Si te interesa, coméntaselo.",
   ai_connect_no_plan_see_plan: "Puedes ver qué incluye cada plan en Tu plan.",
-  ai_connect_org_disabled: "Tu organización no tiene habilitado el acceso desde la IA por ahora.",
+  ai_connect_org_disabled: (entidad: Entidad) => `Conectar una IA todavía no está habilitado para tu ${entidad}. Si te interesa, escríbenos a team@cloudvalley.vc.`,
   ai_connect_owners_only: (entidad: Entidad) =>
-    `Tu organización permite conectar una IA solo a sus dueños. Si quieres conectar la tuya, pídele al dueño de tu ${entidad} que lo permita para todas las personas.`,
+    `En tu ${entidad}, solo los dueños pueden conectar una IA. Si quieres conectar la tuya, pídele a un dueño que lo permita para todas las personas.`,
   ai_who_can_connect_title: "Quién puede conectar una IA",
   ai_who_can_connect_all: (organizacion: string) => `Todas las personas de ${organizacion}`,
   ai_who_can_connect_owners: "Solo los dueños",
@@ -225,13 +232,15 @@ export const memoriaText = {
   ai_owners_only_confirm_title: "Permitir conectar una IA solo a los dueños",
   ai_owners_only_confirm_body: (organizacion: string) =>
     `Las IA que ya conectaron los miembros de ${organizacion} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar la suya.`,
-  ai_owners_only_confirm_action: "Solo los dueños",
+  ai_owners_only_confirm_action: "Permitir solo a los dueños",
+  ai_who_can_connect_saving: "Guardando…",
+  ai_disconnecting: "Desconectando…",
   ai_who_can_connect_saved: "Guardamos quién puede conectar una IA.",
   ai_who_can_connect_already: "Ya estaba así: otra persona dueña lo cambió hace poco.",
   ai_owners_only_effect: (organizacion: string) =>
     `Con esta regla, las IA que conectaron los miembros de ${organizacion} no funcionan. Si eliges Todas las personas, puede que cada miembro tenga que volver a conectar la suya.`,
   ai_connect_owners_unknown: (entidad: Entidad) =>
-    `No pudimos confirmar si tu organización permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele al dueño de tu ${entidad} que lo permita.`,
+    `No pudimos confirmar si tu ${entidad} permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele a un dueño que lo permita.`,
   ai_who_can_connect_error: "No pudimos guardar el cambio. Prueba de nuevo.",
   ai_who_can_connect_unknown: "No pudimos leer quién puede conectar una IA. Prueba de nuevo en unos minutos.",
   ai_connections_load_error: "No pudimos cargar tus conexiones de IA. Prueba de nuevo.",
@@ -243,7 +252,8 @@ export const memoriaText = {
   ai_connection_last_use: (fecha: string | null) => (fecha ? `Último uso: ${fecha}` : "Todavía no la usaste"),
   ai_connection_expires: (fecha: string) => `Vence el ${fecha}`,
   ai_disconnect_button: "Desconectar",
-  ai_disconnect_title: (clienteDeclarado: string) => `Desconectar la IA que se identifica como ${cliente(clienteDeclarado)}`,
+  ai_disconnect_title: (clienteDeclarado: string) =>
+    clienteDeclarado.trim() ? `Desconectar la IA que se identifica como ${cliente(clienteDeclarado)}` : "Desconectar una IA sin nombre",
   ai_disconnect_body: (organizacion: string) =>
     `Esta IA dejará de poder leer las métricas y la memoria de ${organizacion} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva.`,
   ai_disconnect_action: "Desconectar",

@@ -25,6 +25,7 @@ vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => 
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
 vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => <div>memoria</div> }));
+vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => <div>conexiones de ia</div> }));
 
 const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
 const noPrivacy = () => {

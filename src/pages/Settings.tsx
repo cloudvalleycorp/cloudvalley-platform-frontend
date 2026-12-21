@@ -17,6 +17,7 @@ import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { RegionalSettingsSection } from "@/components/settings/RegionalSettingsSection";
 import { MemorySection } from "@/components/settings/memory/MemorySection";
+import { AiConnectionsSection } from "@/components/settings/memory/AiConnectionsSection";
 
 const SETTINGS_BLOCKS = ["perfil", "organizacion", "miembros", "zona-peligro", "integraciones", "novedades", "tu-cuenta", "memoria", "conexiones-ia"] as const;
 const ORGANIZATION_BLOCKS = ["organizacion", "miembros", "zona-peligro", "memoria", "conexiones-ia"];
@@ -65,7 +66,8 @@ export default function Settings() {
   const setTab = (next: string) => setView({ key, tab: next });
   // El foco espera a que Memoria avise que terminó de cargar y está visible.
   const [memoryReady, setMemoryReady] = useState(false);
-  useSectionAnchor(SETTINGS_BLOCKS, bloque !== "memoria" || memoryReady, undefined, fromPath);
+  const [aiReady, setAiReady] = useState(false);
+  useSectionAnchor(SETTINGS_BLOCKS, (bloque !== "memoria" || memoryReady) && (bloque !== "conexiones-ia" || aiReady), undefined, fromPath);
 
   return (
     <AppLayout>
@@ -137,6 +139,8 @@ export default function Settings() {
               </div>
               {/* Memoria solo aparece donde sirve: el propio bloque decide si se ve (ver flujo Memoria, sección 3.1). */}
               <MemorySection requested={bloque === "memoria"} onReadyChange={setMemoryReady} />
+              {/* Conexiones de IA, debajo de Memoria: se ve si hay conexiones o si se puede conectar (flujo Memoria, sección 3.8). */}
+              <AiConnectionsSection requested={bloque === "conexiones-ia"} onReadyChange={setAiReady} />
               {is_owner && !deleted && (
                 <AnchorBlock id="zona-peligro" label="Zona de peligro" className="empty:hidden">
                   {(copyLink) => <AccountSection kind="organization" headerAction={copyLink} onOrganizationDeleted={setDeleted} />}

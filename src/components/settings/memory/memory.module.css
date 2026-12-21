@@ -23,3 +23,8 @@
   height: var(--icon-sm);
   stroke-width: var(--icon-stroke);
 }
+
+/* Tarjeta de selección única: alto mínimo del área de toque. */
+.choiceCard {
+  min-height: var(--hit-target);
+}
