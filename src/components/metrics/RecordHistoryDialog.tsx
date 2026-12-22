@@ -5,7 +5,7 @@ import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { LoadingState } from "@/components/LoadingState";
 import { formatAmount } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
-import { getRecordHistory, undoRecordChange, formatWhen, type HistoryEntry } from "@/lib/recordHistory";
+import { getRecordHistory, undoRecordChange, formatWhen, authorName, type HistoryEntry } from "@/lib/recordHistory";
 
 type Props = {
   open: boolean;
@@ -201,7 +201,7 @@ export function RecordHistoryDialog({
         ) : (
           <ol className="divide-y divide-border">
             {entries.map((e) => {
-              const who = memberName(e.by_user_id) ?? FALLBACK_NAME;
+              const who = authorName(e.by_name) ?? memberName(e.by_user_id) ?? FALLBACK_NAME;
               const when = formatWhen(e.at, timezone, true);
               return (
                 <li key={e.audit_id} className="py-3 first:pt-0">

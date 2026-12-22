@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LIST_USERS_URL } from "@/lib/membership";
+import { authorName } from "@/lib/recordHistory";
 
 type Member = { user_id: string; full_name: string | null };
 
@@ -25,8 +26,8 @@ export function useMemberNames(companyId: string | null) {
   return useCallback(
     (userId: string | null): string | null => {
       if (!userId) return null;
-      const name = data?.find((m) => m.user_id === userId)?.full_name?.trim();
-      return name || null;
+      // Nunca un correo como nombre: si full_name tiene aspecto de correo, se trata como sin nombre.
+      return authorName(data?.find((m) => m.user_id === userId)?.full_name);
     },
     [data],
   );

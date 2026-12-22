@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { originState } from "@/lib/navigation";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { LoginRedirect } from "@/components/LoginRedirect";
@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LoadingState } from "@/components/LoadingState";
-import { ActionLink, Badge, Button, Card, CardRow, CardRows, StatTile } from "@/components/ds";
+import { ActionLink, Badge, Button, Card, CardRow, CardRows, SkeletonGroup, StatTile } from "@/components/ds";
 import { useMetricRequirements } from "@/hooks/useMetricRequirements";
 import { usePortfolioMetricsDashboard } from "@/hooks/usePortfolioMetricsDashboard";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
@@ -84,13 +84,16 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
     () => requirements.filter((r) => r.mandatory && r.metric_class === "standard"),
     [requirements]
   );
-  const { rows, portfolioAggregates, loading: dashLoading, failed: dashFailedRaw, rateLimited, forbidden, refetch: refetchDash } = usePortfolioMetricsDashboard(
-    { range: "last_6_months" },
-    { requirementIds: standardMandatory.map((r) => r.requirement_id), segmentId: selectedSegmentId }
-  );
-  const filteredIds = useMemo(() => new Set(filteredCompanies.map((c) => c.id)), [filteredCompanies]);
   // INV-02: el mismo período que Portfolio, el último mes completo. Nunca el mes en curso (parcial) ni "el último que traiga una fila".
   const latestPeriod = lastCompletePeriod();
+  // Sin requisitos conocidos no se pide el dashboard: sin requirement_ids el servidor calcularía todo el portfolio. Si fallaron o no hay obligatorias estándar, no hay cifras que pedir.
+  const dashEnabled = !reqLoading && !reqFailed && standardMandatory.length > 0;
+  // El Resumen solo usa ese mes: se pide solo ese período (no seis meses) para que el servidor calcule menos.
+  const { portfolioAggregates, loading: dashLoading, refreshing: dashRefreshing, failed: dashFailedRaw, rateLimited, forbidden, refetch: refetchDash } = usePortfolioMetricsDashboard(
+    { period: latestPeriod },
+    { requirementIds: standardMandatory.map((r) => r.requirement_id), segmentId: selectedSegmentId, enabled: dashEnabled }
+  );
+  const filteredIds = useMemo(() => new Set(filteredCompanies.map((c) => c.id)), [filteredCompanies]);
 
   const { rows: reportingRows, loading: reportingLoading, isError: reportingFailed, errorStatus: reportingStatus, reload: reloadReporting } = useReportingStatus(
     latestPeriod,
@@ -140,7 +143,10 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
     [events]
   );
 
-  const loading = dashLoading || reportingLoading || tasksLoading || !!reqLoading;
+  // El dashboard es lo más lento: no bloquea el resto. Solo las cifras que salen de él muestran su skeleton.
+  // refreshing = se ve lo de otra consulta (por ejemplo antes de conocer los requisitos): no se presenta como el dato pedido.
+  const dashPending = !dashEnabled || dashLoading || !!dashRefreshing;
+  const loading = reportingLoading || tasksLoading || !!reqLoading;
 
   return (
     <AppLayout>
@@ -193,7 +199,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
             ) : dashFailed ? (
               <LoadError what="los indicadores del portfolio" status={dashStatus} onRetry={() => void refetchDash()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <MetricsGrid pending={dashPending}>
                 {standardMandatory.map((r) => {
                   const agg = latestPeriod ? portfolioAggregates[r.requirement_id]?.[latestPeriod] : undefined;
                   const value = agg ? (r.value_type === "percentage" ? agg.avg : agg.sum) ?? null : null;
@@ -201,13 +207,14 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
                     <StatTile
                       key={r.requirement_id}
                       label={r.name}
-                      value={value !== null && value !== undefined ? formatRequirementValue(value, r) : null}
+                      state={dashPending ? "loading" : "ready"}
+                      value={!dashPending && value !== null && value !== undefined ? formatRequirementValue(value, r) : null}
                       context={`Datos de ${periodName(latestPeriod, now.getFullYear())}`}
                     />
                   );
                 })}
                 <StatTile label="Startups" value={String(filteredCompanies.length)} />
-              </div>
+              </MetricsGrid>
             )}
 
             <div className="grid lg:grid-cols-2 gap-4 items-start">
@@ -318,6 +325,12 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
       </div>
     </AppLayout>
   );
+}
+
+// Mientras llegan las cifras del dashboard, un solo anuncio para todo el bloque (no uno por tarjeta).
+function MetricsGrid({ pending, children }: { pending: boolean; children: ReactNode }) {
+  const cls = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4";
+  return pending ? <SkeletonGroup label="Cargando los indicadores del portfolio" className={cls}>{children}</SkeletonGroup> : <div className={cls}>{children}</div>;
 }
 
 // Con 7 filas se muestran todas: plegar para ocultar una sola obliga a un clic que no ahorra nada.

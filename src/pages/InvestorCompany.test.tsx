@@ -226,6 +226,40 @@ describe("InvestorCompany: título de la pestaña del navegador (INV-57)", () =>
     screen.getByText("ir a Acme").click();
     await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
   });
+  it("el nombre se conserva al cambiar de pestaña, con atrás y adelante, y al entrar con ?tab=", async () => {
+    const tabs = ["Métricas", "Updates", "Tareas", "Data Room", "Actividad", "Resumen"];
+    const Atras = () => {
+      const navigate = useNavigate();
+      return (<><button onClick={() => navigate(-1)}>atras</button><button onClick={() => navigate(1)}>adelante</button></>);
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/companies/c1?tab=data-room"]}>
+          <RouteTitle />
+          <Atras />
+          <GoTo to="/companies/c2?tab=metrics">ir a Beta</GoTo>
+          <Routes>
+            <Route path="/companies/:company_id" element={<InvestorCompany />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
+    for (const t of tabs) {
+      const btn = await screen.findByRole("button", { name: new RegExp(`^${t}`) });
+      fireEvent.click(btn);
+      await waitFor(() => expect(btn).toHaveAttribute("aria-current", "page"));
+      expect(document.title).toBe("Acme | CloudValley");
+    }
+    screen.getByText("atras").click();
+    await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
+    screen.getByText("adelante").click();
+    await waitFor(() => expect(document.title).toBe("Acme | CloudValley"));
+    screen.getByText("ir a Beta").click();
+    await waitFor(() => expect(document.title).toBe("Beta | CloudValley"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Updates/ }));
+    expect(document.title).toBe("Beta | CloudValley");
+  });
   it("una startup que no está en la sesión deja el título genérico", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

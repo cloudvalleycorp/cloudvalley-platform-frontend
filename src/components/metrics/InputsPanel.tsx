@@ -14,11 +14,11 @@ import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "@/lib/formatAmount";
 import type { NumberFormat } from "@/lib/companySettings";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
-import { formatWhen } from "@/lib/recordHistory";
+import { authorName, formatWhen } from "@/lib/recordHistory";
 import { NOT_YOURS_MESSAGE } from "@/lib/memberPermissions";
 
 // Origen y última corrección de un valor (los campos de corrección son opcionales: el investor no los recibe).
-type RecordMetaLike = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null; edited_by_user_id?: string | null; edited_at?: string | null };
+type RecordMetaLike = { origin: string | null; submitted_by_user_id: string | null; submitted_at: string | null; edited_by_user_id?: string | null; edited_at?: string | null; submitted_by_name?: string | null; edited_by_name?: string | null };
 
 type Props = {
   inputs: MetricDef[];
@@ -134,7 +134,7 @@ export function InputsPanel({
   // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
   const originLineFor = (meta: RecordMetaLike | undefined): string | null => {
     if (!meta || meta.origin !== "manual") return null;
-    const who = meta.submitted_by_user_id ? ` por ${resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
+    const who = meta.submitted_by_user_id ? ` por ${authorName(meta.submitted_by_name) ?? resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
     return `Cargado a mano${who}${when ? ` el ${when}` : ""}`;
   };
@@ -142,7 +142,7 @@ export function InputsPanel({
   // "Corregido por {nombre} el {fecha}": solo si el servidor informó la corrección.
   const editedLineFor = (meta: RecordMetaLike | undefined): string | null => {
     if (!meta?.edited_at && !meta?.edited_by_user_id) return null;
-    const who = meta.edited_by_user_id ? ` por ${resolveName(meta.edited_by_user_id) ?? "Un miembro del equipo"}` : "";
+    const who = meta.edited_by_user_id ? ` por ${authorName(meta.edited_by_name) ?? resolveName(meta.edited_by_user_id) ?? "Un miembro del equipo"}` : "";
     const when = meta.edited_at ? formatWhen(meta.edited_at, timezone) : "";
     return `Corregido${who}${when ? ` el ${when}` : ""}`;
   };

@@ -13,6 +13,8 @@ type Options = {
   requirementIds?: string[];
   metricIds?: string[]; // KPIs propios (origin="own_metric"), contrato ampliado 2026-08-23
   segmentId?: string;
+  // Opcional (por defecto true): false no pide nada. Con enabled=false el estado no es "cargando" (no hay fetch): quien lo use no debe leerlo como "sin datos".
+  enabled?: boolean;
 };
 
 // Serializa PortfolioMetricsDashboardParams (3 modos mutuamente
@@ -27,13 +29,14 @@ function paramsToQuery(params: PortfolioMetricsDashboardParams): Record<string, 
   return { period_from: params.period_from, period_to: params.period_to };
 }
 
-async function fetchDashboard(params: PortfolioMetricsDashboardParams, opts: Options): Promise<Result> {
+async function fetchDashboard(params: PortfolioMetricsDashboardParams, opts: Options, signal?: AbortSignal): Promise<Result> {
   const query = new URLSearchParams(paramsToQuery(params));
   if (opts.requirementIds && opts.requirementIds.length > 0) query.set("requirement_ids", opts.requirementIds.join(","));
   if (opts.metricIds && opts.metricIds.length > 0) query.set("metric_ids", opts.metricIds.join(","));
   if (opts.segmentId) query.set("segment_id", opts.segmentId);
   const res = await fetch(`${LIST_PORTFOLIO_METRICS_DASHBOARD_URL}?${query.toString()}`, {
     credentials: "include",
+    signal,
   });
   if (res.status === 403) return { ...EMPTY, forbidden: true };
   // 429 es un rate limit propio de este endpoint (el más costoso del set,
@@ -71,12 +74,14 @@ export function usePortfolioMetricsDashboard(params: PortfolioMetricsDashboardPa
   const metricKey = [...(opts.metricIds ?? [])].sort().join(",");
   const { data = EMPTY, isLoading: loading, isError, refetch, isPlaceholderData } = useQuery({
     queryKey: ["portfolio-metrics-dashboard", periodKey, reqKey, metricKey, opts.segmentId ?? ""],
-    queryFn: () => fetchDashboard(params, opts),
+    // signal: salir de la pantalla o cambiar de clave cancela la petición en curso.
+    queryFn: ({ signal }) => fetchDashboard(params, opts, signal),
     // Cambiar de rango o de métrica no borra la pantalla: se muestra lo anterior hasta que llega lo nuevo (la carga en frío tarda unos segundos).
     placeholderData: keepPreviousData,
     // 429 no se reintenta automático — la spec pide "sin reintento
     // inmediato", así que no sumamos más presión al rate limit del fondo.
     retry: () => false,
+    enabled: opts.enabled ?? true,
   });
   return {
     periods: data.periods,
