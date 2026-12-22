@@ -18,7 +18,7 @@ vi.stubGlobal("fetch", fetchMock);
 afterEach(() => fetchMock.mockClear());
 
 describe("AppSidebar de la startup con planillas ocultas", () => {
-  it("el grupo Métricas no muestra Fuentes de datos ni Salud de datos aunque haya conexiones", async () => {
+  it("el menú de la startup no muestra Fuentes de datos ni Salud de datos aunque haya conexiones", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={["/metrics"]}>
@@ -29,7 +29,7 @@ describe("AppSidebar de la startup con planillas ocultas", () => {
       </QueryClientProvider>
     );
     await waitFor(() => expect(screen.getByRole("link", { name: "Valores" })).toBeInTheDocument());
-    expect(screen.getByRole("link", { name: "Resumen" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Métricas" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Fuentes de datos" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Salud de datos" })).not.toBeInTheDocument();
     // El menú puede pedir otras cosas; lo que no debe consultar son las conexiones de planillas.

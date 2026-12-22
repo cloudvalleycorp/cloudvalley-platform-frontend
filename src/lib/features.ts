@@ -11,7 +11,8 @@ export const PREMIUM_LOCKED_MESSAGE = "Esta función es parte de Premium.";
  * Interruptor único de la interfaz de planillas (ADR-0072, D170, decisión del dueño del 2026-12-14: "solo ocúltalo, no lo borres").
  * En false se oculta todo lo que ofrece leer, subir, conectar o sincronizar planillas (Excel, CSV, Google Sheets).
  * No se borra código, rutas de servidor ni datos: el origen histórico de valores ya cargados se sigue mostrando.
- * Volver a true restaura la interfaz anterior sin otro cambio.
+ * Volver a true restaura la interfaz de planillas en las páginas. El menú lateral ya no tiene el grupo Métricas (D213):
+ * para volver a ofrecer Fuentes y Salud de datos allí, hay que reactivar METRICS_SUB_ITEMS en AppSidebar.tsx.
  */
 export const SHEETS_VISIBLE: boolean = false;
 export const AI_FEATURE_LOCKED = "ai_feature_locked";

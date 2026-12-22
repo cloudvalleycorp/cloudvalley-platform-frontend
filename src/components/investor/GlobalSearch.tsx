@@ -16,7 +16,7 @@ import { Button } from "@/components/ds";
 import { usePortfolioTasks } from "@/hooks/usePortfolioTasks";
 import { useRoadmap } from "@/hooks/useRoadmap";
 import { API_BASE_URL } from "@/lib/apiConfig";
-import { Compass, Building2, FileBarChart, FolderOpen, ListTodo, Network, SlidersHorizontal, LayoutDashboard, Map, BarChart3, Settings, Shield, Users, Landmark, DollarSign } from "lucide-react";
+import { Compass, Building2, FileBarChart, FolderOpen, ListTodo, Network, SlidersHorizontal, LayoutDashboard, Map, BarChart3, Table2, Settings, Shield, Users, Landmark, DollarSign } from "lucide-react";
 
 // Mismas URLs que ya arma cada página admin por su cuenta (Admin.tsx,
 // AdminCompanies.tsx, AdminUsers.tsx, AdminFunds.tsx) — sin lib compartida
@@ -52,8 +52,8 @@ const NAV_SHORTCUTS_INVESTOR = [
 const NAV_SHORTCUTS_FOUNDER = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Tareas", to: "/roadmap", icon: Map, keywords: ["roadmap", "tasks"] },
-  { label: "Métricas", to: "/metrics", icon: BarChart3 },
-  { label: "Valores", to: "/metrics?tab=explorer", icon: BarChart3, keywords: ["explorador", "cargar", "carga"] },
+  { label: "Métricas", to: "/metrics", icon: BarChart3, keywords: ["resumen"] },
+  { label: "Valores", to: "/metrics?tab=explorer", icon: Table2, keywords: ["explorador", "cargar", "carga"] },
   { label: "Data Room", to: "/data-room", icon: FolderOpen },
   { label: "Reporting", to: "/reporting", icon: FileBarChart },
   { label: "Configuración", to: "/settings", icon: Settings },

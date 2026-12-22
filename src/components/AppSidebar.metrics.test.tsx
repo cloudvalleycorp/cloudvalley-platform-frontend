@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { GlobalSearch } from "@/components/investor/GlobalSearch";
 
-// FND-26. Con planillas ocultas (valor real de SHEETS_VISIBLE) el grupo tiene exactamente 2 hijos.
+// D213 (FND-26): el grupo Métricas se elimina; con planillas ocultas (valor real de SHEETS_VISIBLE) hay dos ítems planos.
 const owner = vi.hoisted(() => ({ is_owner: true }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
@@ -40,80 +40,95 @@ const renderAt = (path: string) =>
     </QueryClientProvider>,
   );
 
-const hijos = () => {
-  const links = [...document.querySelectorAll("a")].map((a) => a.textContent?.trim());
-  return links.slice(links.indexOf("Métricas") + 1, links.indexOf("Reporting"));
-};
+const activos = () => [...document.querySelectorAll("a")].filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent?.trim());
+const metricas = () => screen.getByRole("link", { name: "Métricas" });
+const valores = () => screen.getByRole("link", { name: "Valores" });
 
-describe.each([true, false])("Menú de la startup: grupo Métricas (FND-26), dueño=%s", (isOwner) => {
+describe.each([true, false])("Menú de la startup: Métricas y Valores como ítems planos (D213), dueño=%s", (isOwner) => {
   beforeEach(() => {
     owner.is_owner = isOwner;
   });
 
-  it("el rótulo Métricas es un enlace a /metrics y la flecha aparte solo pliega", () => {
+  it("sin grupo ni pliegue: dos enlaces con sus destinos, sin Resumen ni botón de expandir", () => {
     renderAt("/dashboard");
-    const rotulo = screen.getByRole("link", { name: "Métricas" });
-    expect(rotulo).toHaveAttribute("href", "/metrics");
-    expect(screen.queryByRole("button", { name: "Métricas" })).toBeNull();
-    const flecha = screen.getByRole("button", { name: "Expandir Métricas" });
-    expect(flecha).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(flecha);
-    expect(screen.getByTestId("where")).toHaveTextContent("/dashboard");
-    expect(screen.getByRole("button", { name: "Colapsar Métricas" })).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Colapsar Métricas" }));
-    expect(screen.getByRole("button", { name: "Expandir Métricas" })).toBeInTheDocument();
-    expect(screen.getByTestId("where")).toHaveTextContent("/dashboard");
+    expect(metricas()).toHaveAttribute("href", "/metrics");
+    expect(valores()).toHaveAttribute("href", "/metrics?tab=explorer");
+    expect(screen.queryByRole("button", { name: /Expandir|Colapsar/ })).toBeNull();
+    expect(document.querySelector("[aria-expanded]")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Resumen" })).toBeNull();
+    const links = [...document.querySelectorAll("a")].map((a) => a.textContent?.trim());
+    expect(links.slice(links.indexOf("Tareas") + 1, links.indexOf("Reporting"))).toEqual(["Métricas", "Valores"]);
   });
 
-  it("un clic en el rótulo lleva al Resumen sin pasar por el desplegable", () => {
+  it("un clic en cada ítem lleva directo a su destino", () => {
     renderAt("/dashboard");
-    fireEvent.click(screen.getByRole("link", { name: "Métricas" }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/metrics");
+    fireEvent.click(valores());
+    expect(screen.getByTestId("where")).toHaveTextContent("/metrics?tab=explorer");
+    fireEvent.click(metricas());
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/metrics$/);
   });
 
-  it("con planillas ocultas tiene exactamente 2 hijos, en orden: Resumen y Valores", () => {
-    renderAt("/metrics");
-    expect(hijos()).toEqual(["Resumen", "Valores"]);
-    expect(screen.getByRole("link", { name: "Valores" })).toHaveAttribute("href", "/metrics?tab=explorer");
-    expect(screen.queryByText("Explorador")).toBeNull();
+  it.each([
+    ["/dashboard", "Dashboard"],
+    ["/metrics", "Métricas"],
+    ["/metrics?tab=overview", "Métricas"],
+    ["/metrics?tab=zzz", "Métricas"],
+    ["/metrics?mes=2026-11", "Métricas"],
+    ["/metrics?tab=explorer", "Valores"],
+    ["/metrics?tab=explorer&mes=2026-11", "Valores"],
+    ["/metrics/m_cac", "Valores"],
+  ])("en %s el único activo es %s", (path, esperado) => {
+    renderAt(path);
+    expect(activos()).toEqual(esperado ? [esperado] : []);
   });
 
-  it("/metrics marca Resumen y /metrics?tab=explorer marca Valores", () => {
-    const { unmount } = renderAt("/metrics");
-    expect(screen.getByRole("link", { name: "Resumen" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Valores" })).not.toHaveAttribute("aria-current");
-    unmount();
-    renderAt("/metrics?tab=explorer");
-    expect(screen.getByRole("link", { name: "Valores" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Resumen" })).not.toHaveAttribute("aria-current");
-  });
-
-  it("el detalle /metrics/<id> sigue resaltando Valores", () => {
-    renderAt("/metrics/m_cac");
-    expect(screen.getByRole("link", { name: "Valores" })).toHaveAttribute("aria-current", "page");
-  });
-
-  it("los enlaces viejos con ?tab=sources o health no rompen el menú (sin planillas no hay hijo marcado de más)", () => {
+  it("los enlaces viejos con ?tab=sources o health no marcan ningún ítem de Métricas", () => {
     renderAt("/metrics?tab=health");
-    expect(hijos()).toEqual(["Resumen", "Valores"]);
-    expect(within(document.body).queryAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").length).toBeLessThanOrEqual(1);
+    expect(activos()).toEqual([]);
+  });
+
+  it("Valores usa otro ícono que Métricas", () => {
+    renderAt("/metrics");
+    const icono = (a: HTMLElement) => a.querySelector("svg")?.innerHTML;
+    expect(icono(metricas())).toBeTruthy();
+    expect(icono(valores())).toBeTruthy();
+    expect(icono(valores())).not.toEqual(icono(metricas()));
   });
 });
 
-describe("Buscador global de la startup (FND-26)", () => {
+const renderSearch = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Routes>
+          <Route path="/dashboard" element={<GlobalSearch open onOpenChange={vi.fn()} companies={[]} role="user" companyId="c1" />} />
+          <Route path="/metrics" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+describe("Buscador global de la startup (D213)", () => {
   it("'explorador' encuentra Valores y lleva a /metrics?tab=explorer", () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={["/dashboard"]}>
-          <Routes>
-            <Route path="/dashboard" element={<GlobalSearch open onOpenChange={vi.fn()} companies={[]} role="user" companyId="c1" />} />
-            <Route path="/metrics" element={<Where />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderSearch();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "explorador" } });
     fireEvent.click(screen.getByRole("option", { name: /Valores/ }));
     expect(screen.getByTestId("where")).toHaveTextContent("/metrics?tab=explorer");
+  });
+
+  it("'resumen' encuentra Métricas y lleva a /metrics", () => {
+    renderSearch();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "resumen" } });
+    const opcion = screen.getByRole("option", { name: /Métricas/ });
+    fireEvent.click(opcion);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/metrics$/);
+  });
+
+  it("Métricas y Valores llevan íconos distintos", () => {
+    renderSearch();
+    const icono = (n: RegExp) => screen.getByRole("option", { name: n }).querySelector("svg")?.innerHTML;
+    expect(icono(/^Métricas/)).toBeTruthy();
+    expect(icono(/^Valores/)).toBeTruthy();
+    expect(icono(/^Valores/)).not.toEqual(icono(/^Métricas/));
   });
 });

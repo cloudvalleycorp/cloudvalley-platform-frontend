@@ -27,6 +27,7 @@ import { ReportViewsSection } from "@/components/dashboard/ReportViewsSection";
 import { ActionCenterSection } from "@/components/dashboard/ActionCenterSection";
 import { DataReadinessSection } from "@/components/dashboard/DataReadinessSection";
 import { FirstUseGuide } from "@/components/dashboard/FirstUseGuide";
+import { FundRequirementsCard } from "@/components/dashboard/FundRequirementsCard";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
 import { CompleteSettingsCard } from "@/components/dashboard/CompleteSettingsCard";
 import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
@@ -265,6 +266,9 @@ export default function Dashboard() {
               showWriteBlockedNote={!guideShown}
               numberFormat={companySettings.settings?.number_format ?? null}
             />
+
+            {/* Métricas que pide el fondo y todavía no ve (D214b): entre la franja y las tareas; durante la carga manda el esqueleto de la página. */}
+            <FundRequirementsCard rows={financial.fundRequired} />
 
             <div className={`grid gap-4 items-stretch ${twoColumns ? "lg:grid-cols-2" : ""}`}>
               {roadmap.error ? (
