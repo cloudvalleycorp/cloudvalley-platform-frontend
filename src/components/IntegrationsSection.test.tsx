@@ -9,9 +9,6 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", () => ({ track }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const supabase = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: supabase.invoke } } }));
-
 const fetchMock = vi.fn();
 
 const renderIt = () =>
@@ -23,18 +20,11 @@ const renderIt = () =>
 
 describe("IntegrationsSection", () => {
   beforeEach(() => {
-    supabase.invoke.mockReset();
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ accounts: [], source_enabled: true }) });
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
-
-  it("no invoca la integración de Supabase al abrir Configuración (origen del toast 'Failed to send a request to the Edge Function')", async () => {
-    renderIt();
-    await screen.findByText("Google Sheets");
-    expect(supabase.invoke).not.toHaveBeenCalled();
-  });
 
   it("no ofrece Stripe ni Mercury hasta que operen", async () => {
     renderIt();

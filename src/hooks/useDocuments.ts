@@ -65,7 +65,7 @@ async function fetchDocuments(companyId: string): Promise<DataRoomDocument[]> {
 
 /**
  * Data layer de Data Room — habla exclusivamente con el gateway de Cloud
- * Functions (nunca Supabase, ver el plan). No va a devolver datos reales
+ * Functions (ver el plan). No va a devolver datos reales
  * hasta que backend despliegue los endpoints pedidos (list-documents,
  * create-document, get/confirm-document-upload-url, delete-document,
  * update-document-privacy, link-document-task, set-document-verified).

@@ -240,7 +240,7 @@ export function currentPeriod(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-// Shape returned by GET /list-metrics — mirrors Supabase's
+// Shape returned by GET /list-metrics — mirrors the legacy
 // metric_definitions, but company-scoped and backend-managed. input_key ya
 // no está restringido a los 8 campos fijos: cualquier snake_case que la
 // company haya definido (custom o default, incluido Acquisition/Retention).

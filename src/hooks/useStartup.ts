@@ -68,7 +68,7 @@ async function fetchStartup(companyId: string): Promise<Startup | null> {
   };
 }
 
-/** Data layer del perfil de la propia startup (founder) — habla con el gateway de Cloud Functions, nunca Supabase. */
+/** Data layer del perfil de la propia startup (founder) — habla con el gateway de Cloud Functions. */
 export function useStartup() {
   const { company_id, role } = useAuth();
   const queryClient = useQueryClient();

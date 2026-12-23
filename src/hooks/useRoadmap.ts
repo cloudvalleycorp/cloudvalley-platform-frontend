@@ -22,7 +22,7 @@ async function fetchRoadmap(companyId: string): Promise<ListRoadmapResponse> {
   };
 }
 
-/** Data layer de Roadmap (founder) — habla con el gateway de Cloud Functions, nunca Supabase. */
+/** Data layer de Roadmap (founder) — habla con el gateway de Cloud Functions. */
 export function useRoadmap(companyId: string | null) {
   const queryClient = useQueryClient();
   const queryKey = ["roadmap", companyId] as const;

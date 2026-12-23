@@ -20,7 +20,7 @@ export type CanCreate = "startup" | "fund" | null;
 
 // Minimal shape kept for backwards-compat with existing pages that read user.id / user.email.
 // `id` is set to `company_id` when available (else email) so TS keeps compiling; data queries
-// that still rely on Supabase auth.uid() are marked with TODOs to migrate later.
+// that still rely on the legacy auth.uid() are marked with TODOs to migrate later.
 export type AuthUser = { id: string; email: string };
 // Contrato confirmado por backend 2026-09-19: additivo, portfolio_company_ids/
 // portfolio_company_names siguen igual — solo agrega logo_url por empresa.

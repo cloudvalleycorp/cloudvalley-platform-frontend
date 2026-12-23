@@ -142,7 +142,7 @@ const App = () => (
             <Route path="/analiticas" element={<Navigate to="/portfolio?mode=compare" replace />} />
             <Route path="/portfolio/:company_id" element={<RedirectToCompanyWorkspace />} />
             {/* /admin/organizations es la pantalla vieja de gestión de
-                organizations (Supabase directo, pre-migración) — superada por
+                organizations (acceso directo a datos, pre-migración) — superada por
                 /admin/funds (manage-funds real) + la invitación self-service
                 de MyOrganization.tsx (invite-member-by-email). Redirect, no
                 404, por si algún admin tiene el link viejo guardado. */}
