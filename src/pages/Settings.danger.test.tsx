@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Link, MemoryRouter } from "react-router-dom";
 import Settings from "@/pages/Settings";
 
+vi.mock("@/hooks/useMemoryBadge", () => ({ useMemoryBadge: () => ({ count: 0, label: "" }) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" as string | null, fund_id: null as string | null, email: "a@b.test", company_name: "Acme SA", keepSession: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ ...auth }) }));
@@ -10,6 +11,8 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi st
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros del equipo</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
+vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => null }));
+vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => null }));
 vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined }) }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
 // La sección real se prueba en AccountSection.test: aquí importa dónde se monta y qué hace Configuración con su aviso.

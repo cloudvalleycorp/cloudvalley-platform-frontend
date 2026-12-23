@@ -6,6 +6,7 @@ import Settings from "@/pages/Settings";
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "user", company_id: "c1", fund_id: null, is_owner: true }) }));
 vi.mock("@/hooks/useMemoryBadge", () => ({ useMemoryBadge: () => ({ count: 0, label: "" }) }));
+vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: { plan: { tier: "basic", state: "active" } }, loading: false }) }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
 vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi startup</div> }));
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
@@ -49,13 +50,14 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
     expect(screen.getByText("conexiones de ia")).toBeInTheDocument();
   });
 
-  it("navegar de /settings a /settings/memoria dentro de la pantalla cambia la pestaña, y atrás y adelante la siguen", () => {
+  it("navegar de /settings a /settings/memoria dentro de la pantalla cambia la pestaña; una URL sin bloque conserva la pestaña abierta", () => {
     setup("/settings");
     expect(selected("Mi cuenta")).toBe(true);
     go("/settings/memoria");
     expect(selected("Mi startup")).toBe(true);
+    // Regla vigente de Settings (main): una entrada sin bloque no cambia la pestaña, así que atrás deja "Mi startup".
     go(-1);
-    expect(selected("Mi cuenta")).toBe(true);
+    expect(selected("Mi startup")).toBe(true);
     go(1);
     expect(selected("Mi startup")).toBe(true);
   });

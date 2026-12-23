@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppLayout } from "./AppLayout";
-import { AppSidebar } from "./AppSidebar";
 import { MemoriaApiError } from "@/lib/memoria";
 
 // Insignia de pendientes del menú (flujo Memoria 3.7): avatar, ítem Configuración y pestaña de la organización.
@@ -63,7 +61,6 @@ function wrap(node: React.ReactNode, path = "/dashboard") {
 const openMenu = (trigger: HTMLElement) => fireEvent.keyDown(trigger, { key: "Enter" });
 const header = (fn: "findByRole", role: string, opts: { name: string }) => within(screen.getByRole("banner")).findByRole(role as "button", opts);
 const layout = () => wrap(<AppLayout><p>x</p></AppLayout>);
-const sidebar = () => wrap(<SidebarProvider><AppSidebar /></SidebarProvider>);
 
 beforeEach(() => {
   h.count.mockReset();
@@ -132,31 +129,10 @@ describe("Insignia en el avatar y el ítem Configuración (encabezado)", () => {
     expect(h.count).not.toHaveBeenCalled();
   });
 
-  it("el encabezado y la barra lateral comparten un solo pedido", async () => {
+  it("la identidad vive solo en el encabezado (INV-56): un solo botón con la insignia y un solo pedido", async () => {
     answer(2);
-    layout(); // AppLayout incluye la barra lateral real
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Ana Perez, (Founder, )?2 por confirmar$/ }).length).toBe(2));
+    layout(); // AppLayout incluye la barra lateral real, que ya no lleva pie de usuario
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Ana Perez, 2 por confirmar$/ }).length).toBe(1));
     expect(h.count).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("Insignia en la barra lateral", () => {
-  it("con 3 pendientes: avatar con aria-label con número e ítem que va a /settings/memoria", async () => {
-    answer(3);
-    sidebar();
-    const btn = await screen.findByRole("button", { name: "Ana Perez, Founder, 3 por confirmar" });
-    openMenu(btn);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Configuración, 3 por confirmar" }));
-    expect(screen.getByTestId("url")).toHaveTextContent("/settings/memoria");
-  });
-
-  it("con 0 pendientes el ítem va a /settings", async () => {
-    answer(0);
-    sidebar();
-    await waitFor(() => expect(h.count).toHaveBeenCalled());
-    openMenu(screen.getByRole("button", { name: /Ana Perez/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Configuración" }));
-    expect(screen.getByTestId("url")).toHaveTextContent("/settings");
-    expect(screen.getByTestId("url")).not.toHaveTextContent("memoria");
   });
 });
