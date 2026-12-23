@@ -80,6 +80,10 @@ describe("classifyMemoriaError (sección 5)", () => {
 
   it("el login conserva el destino como ruta interna codificada", () => {
     expect(loginUrlFor("/settings/memoria")).toBe("/login?next=%2Fsettings%2Fmemoria");
+    // Otros llamadores (401 sin sesión) no llevan reauth.
+    expect(loginUrlFor("/settings/memoria")).not.toContain("reauth");
+    // Reingreso con sesión vieja: reauth=1 y next sin consulta (el servidor descarta ?, = y &).
+    expect(loginUrlFor("/settings/memoria?revert=conn_1", { reauth: true })).toBe("/login?reauth=1&next=%2Fsettings%2Fmemoria");
   });
 });
 

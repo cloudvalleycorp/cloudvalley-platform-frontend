@@ -35,6 +35,10 @@ export function ProposalCard({
   const canConfirm = !expired && !blocked;
   const archive = p.accion === "archivar";
   const before = p.diff?.antes ?? null;
+  const replace = p.accion === "reemplazar";
+  const same = (a: unknown, b: unknown) => safeText(a).trim() === safeText(b).trim();
+  const titleChanged = !!before && !same(before.titulo, p.titulo);
+  const textChanged = !!before && !same(before.texto, p.texto);
   const fecha = formatMemoryDate(p.created_at) ?? memoriaText.date_unknown;
   const cliente = safeText(p.conexion?.cliente);
   const nombre = safeOrNull(p.proponente_nombre);
@@ -57,10 +61,33 @@ export function ProposalCard({
         <Badge variant="neutral">{typeLabel(p.tipo)}</Badge>
       </div>
 
-      {before && (
-        <ThirdPartyText label={archive ? memoriaText.proposal_label_archive : memoriaText.proposal_label_before} title={safeOrNull(before.titulo)} text={safeText(before.texto)} />
+      {before && replace ? (
+        <>
+          {titleChanged ? (
+            <>
+              <ThirdPartyText label={memoriaText.proposal_title_today} text={safeText(before.titulo)} />
+              <ThirdPartyText label={memoriaText.proposal_title_new} text={safeText(p.titulo)} />
+            </>
+          ) : (
+            <p className="text-sm text-text-secondary">{memoriaText.proposal_title_same}</p>
+          )}
+          {textChanged ? (
+            <>
+              <ThirdPartyText label={memoriaText.proposal_text_today} text={safeText(before.texto)} />
+              <ThirdPartyText label={memoriaText.proposal_text_new} text={safeText(p.texto)} />
+            </>
+          ) : (
+            <p className="text-sm text-text-secondary">{memoriaText.proposal_text_same}</p>
+          )}
+        </>
+      ) : (
+        <>
+          {before && (
+            <ThirdPartyText label={archive ? memoriaText.proposal_label_archive : memoriaText.proposal_label_before} title={safeOrNull(before.titulo)} text={safeText(before.texto)} />
+          )}
+          <ThirdPartyText label={memoriaText.third_party_label} title={safeOrNull(p.titulo)} text={safeText(p.texto)} />
+        </>
       )}
-      <ThirdPartyText label={memoriaText.third_party_label} title={safeOrNull(p.titulo)} text={safeText(p.texto)} />
 
       {(metric || day) && (
         <p className="text-sm text-text-secondary">
@@ -69,12 +96,7 @@ export function ProposalCard({
           {day && memoriaText.proposal_date(day)}
         </p>
       )}
-      {reason && (
-        <p dir="auto" className={`text-sm text-text-secondary ${styles.plain}`}>
-          <span className="font-medium">{memoriaText.proposal_reason_label}: </span>
-          {reason}
-        </p>
-      )}
+      {reason && <ThirdPartyText label={memoriaText.proposal_reason_label} text={reason} />}
       {fragment && (
         <p dir="auto" className={`text-sm text-text-secondary ${styles.plain}`}>
           <span className="font-medium">{memoriaText.proposal_fragment_label}: </span>
@@ -102,10 +124,10 @@ export function ProposalCard({
       {error && (
         <p role="alert" className="flex items-start gap-2 text-base text-danger">
           <AlertCircle className={`${styles.icon} mt-1`} aria-hidden="true" />
-          <span>{proposalErrorText(error, ctx)}</span>
+          {error === "topic_exists" ? <Marked text={memoriaText.proposal_topic_exists_card(safeText(p.titulo), markThirdParty)} /> : <span>{proposalErrorText(error, ctx, !p.conexion)}</span>}
         </p>
       )}
-      {reauth && <ReauthPanel />}
+      {reauth && <ReauthPanel body={memoriaText.reauth_body_confirm} newTabHint={memoriaText.reauth_newtab_confirm} />}
 
       <div className="flex flex-wrap items-center gap-2">
         {canConfirm && (

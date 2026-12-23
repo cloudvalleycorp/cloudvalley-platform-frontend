@@ -292,7 +292,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
                 <p aria-live="polite" className="text-sm text-text-secondary">
                   {switchBusy ? memoriaText.ai_who_can_connect_saving : switchNote}
                 </p>
-                {reauth === "switch" && <ReauthPanel next={ROUTE} />}
+                {reauth === "switch" && <ReauthPanel next={ROUTE} body={memoriaText.reauth_body_connect} />}
               </section>
             )}
 

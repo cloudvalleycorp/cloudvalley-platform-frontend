@@ -10,6 +10,7 @@ export const BRAIN_LIST_ENTRIES_URL = `${API_BASE_URL}/brain-list-entries`;
 export const BRAIN_CONFIRM_URL = `${API_BASE_URL}/brain-confirm`;
 export const BRAIN_DISCARD_URL = `${API_BASE_URL}/brain-discard`;
 export const BRAIN_SET_CONFIRM_OPTION_URL = `${API_BASE_URL}/brain-set-confirm-option`;
+export const BRAIN_WRITE_ENTRY_URL = `${API_BASE_URL}/brain-write-entry`;
 export const BRAIN_REVERT_CONNECTION_URL = `${API_BASE_URL}/brain-revert-connection`;
 export const MCP_CONNECTIONS_LIST_URL = `${API_BASE_URL}/mcp-connections-list`;
 export const MCP_CONNECTION_REVOKE_URL = `${API_BASE_URL}/mcp-connection-revoke`;
@@ -56,6 +57,8 @@ export type Proposal = {
   created_at: string | null;
   expires_at: string | null;
   diff: { antes: ProposalDiffSide | null; despues: ProposalDiffSide | null } | null;
+  /** `false`: la entrada sobre la que trata la propuesta ya no está en uso (caso 5). Ausente en un backend sin este dato. */
+  entrada_en_uso?: boolean;
   conexion: { cliente: string } | null;
   /** `null`: "una persona que ya no está". */
   proponente_nombre: string | null;
@@ -79,10 +82,15 @@ export type MemoryEntry = {
   estado: EntryState | string;
   autor_nombre: string | null;
   quien_confirmo_nombre: string | null;
-  conexion: { cliente: string; fecha: string | null } | null;
+  /** `persona_nombre`: quien conectó la IA (`null`: ya no está). Opcional: puede faltar en respuestas viejas. */
+  conexion: { cliente: string; fecha: string | null; persona_nombre?: string | null } | null;
   /** Solo llega si la persona puede confirmar; si no, llega `tiene_conexion`. */
   sesion_ia?: string;
   tiene_conexion?: boolean;
+  /** Solo llega a quien puede confirmar: una persona editó esta entrada después de una IA (`origen = persona` con `sesion_ia`). */
+  editada_por_persona?: boolean;
+  /** ISO UTC. Lo envía `brain-list-entries`; si por algún motivo falta, no se muestra "Última actualización" ni se inventa una fecha. */
+  actualizado_at?: string | null;
 };
 
 export type ListEntries = {
@@ -91,12 +99,72 @@ export type ListEntries = {
   /** Conteo de archivadas (máximo 1000). Ausente en un backend sin R-8: no se muestra una cifra inventada. */
   archivadas?: number;
   archivadas_truncado?: boolean;
+  /** El servidor lo calcula con su propio contexto. Ausente en un backend sin él: se trata como `false`. */
+  puede_confirmar?: boolean;
 } & BrainStamp;
 
 export type ConfirmResult = { estado: string; accion: string; entry_id: string; ya_confirmada: boolean } & BrainStamp;
 export type DiscardResult = { proposal_id: string; estado: "descartada" } & BrainStamp;
 export type SetConfirmOptionResult = { solo_dueno_confirma: boolean; es_dueno: boolean; tiene_dueno_activo: boolean | null } & BrainStamp;
-export type RevertResult = { revertidas: number; descartadas: number; omitidas: number; omitidas_sin_permiso: number; truncado: boolean } & BrainStamp;
+export type RevertResult = {
+  revertidas: number;
+  descartadas: number;
+  omitidas: number;
+  omitidas_sin_permiso: number;
+  /** Entradas que una persona editó: no se deshacen en lote (camino B). Opcional por compatibilidad en la ventana de despliegue. */
+  omitidas_por_persona?: number;
+  /** Cabezas archivadas cuya versión anterior era de una persona y no pudo volver a quedar en uso. */
+  no_reinstaladas?: number;
+  truncado: boolean;
+} & BrainStamp;
+
+// Escritura a mano (`brain-write-entry`). El cuerpo lleva SIEMPRE las 8 llaves; las que no aplican van en `null`.
+export type WriteAction = "crear" | "reemplazar" | "archivar" | "restaurar";
+export type WriteBody = {
+  accion: WriteAction;
+  entrada_id: string | null;
+  tipo: string | null;
+  titulo: string | null;
+  texto: string | null;
+  motivo: string | null;
+  /** AAAA-MM-DD de la fecha local del navegador. Solo se usa al crear una decisión: en el resto va `null`. */
+  fecha_local: string | null;
+  restaurar_version: number | null;
+};
+/** 200: el cambio ya quedó en la memoria. `restaurar_version` solo llega al archivar. */
+export type WriteApplied = { estado: "aplicada"; accion: WriteAction; entry_id: string | null; proposal_id: null; restaurar_version?: number } & BrainStamp;
+/** 202: queda una propuesta por confirmar. `pendiente_por`: `interruptor` (Solo el dueño confirma) o `nivel` (tipo o entrada de otra persona). */
+export type WritePending = {
+  estado: "pendiente";
+  accion: WriteAction;
+  entry_id: string | null;
+  proposal_id: string;
+  expires_at: string | null;
+  pendiente_por: "interruptor" | "nivel";
+} & BrainStamp;
+export type WriteResult = WriteApplied | WritePending;
+
+/** Fecha local del navegador como AAAA-MM-DD (no la UTC: el servidor acepta hasta un día de diferencia con la suya). */
+export function localDateIso(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/** Arma el cuerpo con las 8 llaves exactas. `fecha_local` solo va al crear una decisión. */
+export function buildWriteBody(input: Partial<WriteBody> & { accion: WriteAction }, now: Date = new Date()): WriteBody {
+  const body: WriteBody = {
+    accion: input.accion,
+    entrada_id: input.entrada_id ?? null,
+    tipo: input.tipo ?? null,
+    titulo: input.titulo ?? null,
+    texto: input.texto ?? null,
+    motivo: input.motivo ?? null,
+    fecha_local: null,
+    restaurar_version: input.restaurar_version ?? null,
+  };
+  if (body.accion === "crear" && body.tipo === "decision") body.fecha_local = localDateIso(now);
+  return body;
+}
 
 export type McpConnection = {
   id: string;
@@ -156,6 +224,13 @@ export type MemoriaErrorKind =
   | "proposal_tampered"
   | "entries_limit"
   | "chars_limit"
+  | "invalid_content" // 400 de la escritura a mano: lleva `reason` y `campo` (lista blanca)
+  | "topic_exists" // 409: ya hay otra entrada con ese título
+  | "not_in_use" // 409: la entrada ya no está en uso
+  | "sin_cambios" // 409
+  | "restore_window_closed" // 409: pasó la ventana de Deshacer
+  | "write_limit" // 429: cuota de escritura por persona y hora (también puede llegar en Deshacer por conexión)
+  | "pending_limit" // 429: tope de propuestas pendientes
   | "proposal_expired"
   | "read_limit"
   | "revert_rate_limit" // 429 de deshacer: el servidor usa el mismo code `read_limit`, se distingue por endpoint
@@ -163,22 +238,46 @@ export type MemoriaErrorKind =
   | "brain_disabled" // 503 brain_disabled o config_invalid: ocultar el bloque
   | "temporarily_unavailable"; // 503 check_failed y temporarily_unavailable, red caída y cualquier code desconocido
 
-const CONFLICT_CODES = ["hash_mismatch", "not_pending", "stale", "topic_conflict", "proposer_left", "proposal_tampered", "entries_limit", "chars_limit"] as const;
+const CONFLICT_CODES = [
+  "hash_mismatch",
+  "not_pending",
+  "stale",
+  "topic_conflict",
+  "proposer_left",
+  "proposal_tampered",
+  "entries_limit",
+  "chars_limit",
+  "topic_exists",
+  "not_in_use",
+  "sin_cambios",
+  "restore_window_closed",
+] as const;
+
+/** Lista blanca de `reason` y `campo` de un 400 `invalid_content` (espejo de `brain_web.CONTENT_REASONS` y `CONTENT_FIELDS`). Cualquier otro valor se descarta. */
+export const CONTENT_REASONS = ["email", "url", "system_marker", "instruction", "tool_reference", "imperative", "secret", "formula", "control_chars", "empty", "too_long", "invalid_field", "invalid_type"] as const;
+export const CONTENT_FIELDS = ["titulo", "texto", "motivo", "fragmento_fuente", "tipo", "metric_id", "fecha"] as const;
+export type ContentReason = (typeof CONTENT_REASONS)[number];
+export type ContentField = (typeof CONTENT_FIELDS)[number];
 const PROGRAMMING_CODES = ["request_not_allowed", "web_confirmation_required", "invalid_request", "method_not_allowed"];
 
 /** Endpoint que falló: decide la lectura de unos pocos códigos que el servidor comparte. */
-export type MemoriaEndpoint = "brain" | "revert" | "connections-list" | "revoke" | "owners-only";
+export type MemoriaEndpoint = "brain" | "revert" | "connections-list" | "revoke" | "owners-only" | "write";
 
 export class MemoriaApiError extends Error {
   status: number;
   code: string | null;
   kind: MemoriaErrorKind;
-  constructor(status: number, code: string | null, kind: MemoriaErrorKind) {
+  /** Solo en `invalid_content`: qué filtro saltó y en qué campo. Siempre de la lista blanca; nunca texto del servidor. */
+  reason: ContentReason | null;
+  campo: ContentField | null;
+  constructor(status: number, code: string | null, kind: MemoriaErrorKind, detail?: { reason?: string | null; campo?: string | null }) {
     super(`HTTP ${status}${code ? ` ${code}` : ""}`);
     this.name = "MemoriaApiError";
     this.status = status;
     this.code = code;
     this.kind = kind;
+    this.reason = (CONTENT_REASONS as readonly string[]).includes(detail?.reason ?? "") ? (detail!.reason as ContentReason) : null;
+    this.campo = (CONTENT_FIELDS as readonly string[]).includes(detail?.campo ?? "") ? (detail!.campo as ContentField) : null;
   }
 }
 
@@ -197,6 +296,7 @@ export function classifyMemoriaError(status: number, code: string | null, endpoi
     if (code && PROGRAMMING_CODES.includes(code)) return "programming";
     return "temporarily_unavailable";
   }
+  if (status === 400 && code === "invalid_content") return "invalid_content";
   if (status === 400 || status === 405) return code && PROGRAMMING_CODES.includes(code) ? "programming" : "temporarily_unavailable";
   if (status === 404) {
     if (code === "not_found") return "not_found";
@@ -207,6 +307,8 @@ export function classifyMemoriaError(status: number, code: string | null, endpoi
   if (status === 409) return (CONFLICT_CODES as readonly string[]).includes(code ?? "") ? (code as MemoriaErrorKind) : "temporarily_unavailable";
   if (status === 410) return code === "proposal_expired" ? "proposal_expired" : "temporarily_unavailable";
   if (status === 429) {
+    if (code === "write_limit") return "write_limit"; // en cualquier endpoint: también puede llegar en Deshacer por conexión
+    if (code === "pending_limit") return "pending_limit";
     if (code === "read_limit") return endpoint === "revert" ? "revert_rate_limit" : "read_limit";
     if (code === "rate_limited") return "rate_limited";
     return "temporarily_unavailable";
@@ -235,9 +337,15 @@ export function retryMemoriaRead(failureCount: number, err: unknown): boolean {
   return memoriaErrorKind(err) === "temporarily_unavailable" && failureCount < 1;
 }
 
-/** Destino de login que conserva la pantalla (`?next=` validado como ruta interna). */
-export function loginUrlFor(next: string): string {
-  return `/login?next=${encodeURIComponent(next)}`;
+/**
+ * Destino de login que conserva la pantalla (`?next=` validado como ruta interna).
+ * `reauth: true` (solo la reautenticación de Memoria, con sesión vieja) agrega `reauth=1` y quita la consulta del `next`:
+ * el servidor descarta cualquier `next` con `?`, `=` o `&`.
+ */
+export function loginUrlFor(next: string, opts?: { reauth?: boolean }): string {
+  if (!opts?.reauth) return `/login?next=${encodeURIComponent(next)}`;
+  const plain = next.split(/[?#]/, 1)[0] || "/settings/memoria";
+  return `/login?reauth=1&next=${encodeURIComponent(plain)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +362,11 @@ async function request<T>(url: string, init: RequestInit, endpoint: MemoriaEndpo
   }
   if (!res.ok) {
     const code = typeof (data as { code?: unknown } | null)?.code === "string" ? ((data as { code: string }).code) : null;
-    throw new MemoriaApiError(res.status, code, classifyMemoriaError(res.status, code, endpoint));
+    const detail = data as { reason?: unknown; campo?: unknown } | null;
+    throw new MemoriaApiError(res.status, code, classifyMemoriaError(res.status, code, endpoint), {
+      reason: typeof detail?.reason === "string" ? detail.reason : null,
+      campo: typeof detail?.campo === "string" ? detail.campo : null,
+    });
   }
   // Un 200 sin cuerpo JSON no es una confirmación del servidor.
   if (data === null || typeof data !== "object") throw new MemoriaApiError(res.status, null, "temporarily_unavailable");
@@ -276,6 +388,8 @@ export const confirmProposal = (proposal_id: string, hash: string) => post<Confi
 export const discardProposal = (proposal_id: string) => post<DiscardResult>(BRAIN_DISCARD_URL, { proposal_id });
 /** `valor` es estrictamente booleano: true = solo el dueño confirma. */
 export const setConfirmOption = (valor: boolean) => post<SetConfirmOptionResult>(BRAIN_SET_CONFIRM_OPTION_URL, { valor }, "brain");
+/** 200 = aplicada, 202 = pendiente (se distingue por `estado`). El cuerpo se arma con `buildWriteBody`. */
+export const writeEntry = (body: WriteBody) => post<WriteResult>(BRAIN_WRITE_ENTRY_URL, body, "write");
 export const revertConnection = (sesion_ia: string) => post<RevertResult>(BRAIN_REVERT_CONNECTION_URL, { sesion_ia }, "revert");
 export const revokeConnection = (connection_id: string) => post<RevokeResult>(MCP_CONNECTION_REVOKE_URL, { connection_id }, "revoke");
 /** `valor` true = solo los dueños conectan una IA. */

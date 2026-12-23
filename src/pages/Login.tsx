@@ -1,8 +1,9 @@
 import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { useEffect, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
-import { Button, Card, TextField } from "@/components/ds";
+import { ActionLink, Button, Card, TextField } from "@/components/ds";
+import { memoriaText } from "@/lib/memoriaText";
 import { LoadingState } from "@/components/LoadingState";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { CaptchaChallenge } from "@/components/CaptchaChallenge";
@@ -15,7 +16,39 @@ import { BrandHeader } from "@/components/brand/BrandHeader";
 import { AuthShell } from "@/components/brand/AuthShell";
 
 const COOLDOWN_SECONDS = 60;
-// 429 `rate_limited` de request-magic-link (límite por hora y por conexión): no culpa a la persona ni dice si la cuenta existe.
+// En el reingreso el reenvío espera 5 s más que la ventana de 60 s del servidor, para no caer justo en ella.
+const REAUTH_COOLDOWN_SECONDS = 65;
+// Marca de que esta misma persona pidió un enlace de reingreso: en localStorage (el enlace del correo se abre en otra pestaña) y vigente 30 minutos.
+const REAUTH_SENT_KEY = "cv_reauth_sent_at";
+const REAUTH_MARK_TTL_MS = 30 * 60 * 1000;
+
+/** ¿Hay una marca vigente? Un valor no numérico, futuro o caducado (o un storage que falla) no cuenta. */
+function hasFreshReauthMark(): boolean {
+  try {
+    const raw = localStorage.getItem(REAUTH_SENT_KEY);
+    if (!raw || !/^\d{1,15}$/.test(raw)) return false;
+    const age = Date.now() - Number(raw);
+    return age >= 0 && age <= REAUTH_MARK_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+function setReauthMark(on: boolean) {
+  try {
+    if (on) localStorage.setItem(REAUTH_SENT_KEY, String(Date.now()));
+    else localStorage.removeItem(REAUTH_SENT_KEY);
+  } catch {
+    /* sin storage: no hay marca */
+  }
+}
+const REAUTH_FALLBACK_NEXT = "/settings/memoria";
+
+/** Destino del reingreso: una ruta interna válida sin consulta ni fragmento, o Memoria. Nunca la raíz. */
+function reauthNext(raw: string | null): string {
+  const safe = safeInternalPath(raw);
+  return safe && !/[?#]/.test(safe) ? safe : REAUTH_FALLBACK_NEXT;
+}
+
 const RATE_LIMITED_MESSAGE = "Recibimos muchas solicitudes de acceso desde esta conexión. Espera un rato, hasta una hora, y vuelve a intentarlo.";
 
 export default function Login() {
@@ -23,6 +56,15 @@ export default function Login() {
   const [params] = useSearchParams();
   const nextParam = params.get("next");
   const invalidLink = params.get("error") === "invalid_link";
+  // Reingreso por sesión vieja: con sesión y el valor exacto "1", o con sesión, `error=invalid_link` y una marca vigente de que esta
+  // misma persona pidió un enlace de reingreso. Sin marca, `invalid_link` con sesión redirige como siempre.
+  // La marca se consume al leerla (estado inicial + borrado en un efecto): solo cubre el "segundo clic" inmediato.
+  const [freshMark] = useState(hasFreshReauthMark);
+  useEffect(() => {
+    setReauthMark(false);
+  }, []);
+  const reauthByLink = !!user && invalidLink && freshMark;
+  const reauth = !!user && (params.get("reauth") === "1" || reauthByLink);
   const invalidInviteCode = params.get("error") === "invite_code_invalid";
   // Redirecciones de verify-magic-link tras canjear un enlace de registro. Textos uniformes: no dicen el motivo de un rechazo.
   const signupError = params.get("error");
@@ -52,13 +94,15 @@ export default function Login() {
   const [cooldown, setCooldown] = useState(0);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [sendError, setSendError] = useState(false);
   // Turnstile solo si el servidor lo exige (interruptor en el servidor): sin `siteKey` el login funciona igual que siempre.
   const captcha = useCaptchaChallenge("login");
 
   // El destino viaja en ?next=; se recuerda hasta que el enlace mágico vuelva a la app (Index lo consume).
+  // En el reingreso no: el destino ya viaja en el token y no debe mandar a la persona a otra página al pasar por "/".
   useEffect(() => {
-    rememberNext(nextParam);
-  }, [nextParam]);
+    if (!reauth) rememberNext(nextParam);
+  }, [nextParam, reauth]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -68,25 +112,36 @@ export default function Login() {
 
   if (loading) return <LoadingState variant="fullScreen" />;
   // Con sesión, la raíz decide por rol (y descarta un destino de otro rol).
-  if (user) {
+  if (user && !reauth) {
     const dest = safeInternalPath(nextParam) ?? consumeNext();
     return <Navigate to={dest ? `/?next=${encodeURIComponent(dest)}` : "/"} replace />;
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    void doSend();
+  };
+
+  const doSend = async () => {
     if (cooldown > 0 || submitting) return;
-    if (!isValidEmailFormat(email)) {
+    if (!reauth && !isValidEmailFormat(email)) {
       setEmailError(EMAIL_FORMAT_MESSAGE);
       return;
     }
+    // Un fallo al reenviar vuelve al formulario, que es donde se muestran los errores y el desafío.
+    const backToForm = () => {
+      setSent(false);
+      setSubmitting(false);
+    };
     setSubmitting(true);
     setRateLimited(false);
+    setSendError(false);
     try {
-      const payload: Record<string, string> = { email: email.trim() };
+      // En el reingreso el correo sale SIEMPRE de la sesión, nunca del input ni del DOM.
+      const payload: Record<string, string> = { email: reauth ? user!.email.trim() : email.trim() };
       if (captcha.token) payload.turnstile_token = captcha.token;
       // El destino viaja en el token para volver a él tras el enlace de acceso.
-      const next = safeInternalPath(nextParam);
+      const next = reauth ? reauthNext(nextParam) : safeInternalPath(nextParam);
       if (next) payload.next = next;
       const res = await fetch(REQUEST_MAGIC_LINK_URL, {
         method: "POST",
@@ -96,27 +151,40 @@ export default function Login() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        if (res.status === 429 && body?.code === "rate_limited") {
+        if (res.status === 429 && (body?.code === "rate_limited" || reauth)) {
           // No se envió ningún correo: no se muestra el aviso de envío.
           if (captcha.siteKey) captcha.renew();
           setRateLimited(true);
-          setSubmitting(false);
+          backToForm();
           return;
         }
         if (captcha.absorb(readCaptchaOutcome(res.status, body))) {
           // El servidor pidió (o rechazó) la verificación: no es un envío, no hay aviso de "enlace enviado" ni espera.
-          setSubmitting(false);
+          backToForm();
+          return;
+        }
+        if (reauth) {
+          // Reingreso: un 503 u otro fallo no es un envío. No hay aviso de "enlace enviado" ni espera.
+          if (captcha.siteKey) captcha.renew();
+          setSendError(true);
+          backToForm();
           return;
         }
       } else if (captcha.siteKey) {
         captcha.renew(); // el token ya se usó: el siguiente envío pide uno nuevo
       }
     } catch {
-      // Intencional: no diferenciar errores del backend al usuario.
+      // Intencional: no diferenciar errores del backend al usuario (salvo en el reingreso, donde no hay envío que prometer).
+      if (reauth) {
+        setSendError(true);
+        backToForm();
+        return;
+      }
     }
+    setReauthMark(reauth);
     setSubmitting(false);
     setSent(true);
-    setCooldown(COOLDOWN_SECONDS);
+    setCooldown(reauth ? REAUTH_COOLDOWN_SECONDS : COOLDOWN_SECONDS);
   };
 
   return (
@@ -129,7 +197,7 @@ export default function Login() {
           </Card>
         )}
 
-        {invalidLink && (
+        {invalidLink && !reauthByLink && (
           <Card className="mb-4">
             El enlace expiró o ya fue utilizado. Pide uno nuevo.
           </Card>
@@ -147,26 +215,56 @@ export default function Login() {
           </Card>
         )}
 
+        {reauth && (
+          <div className="mb-4 space-y-2 text-center">
+            {!reauthByLink && <p className="text-base text-text">{memoriaText.reauth_login_intro}</p>}
+            {reauthByLink && !sent && (
+              <p role="alert" className="text-base text-text">
+                {memoriaText.reauth_login_link_used}
+              </p>
+            )}
+            <ActionLink asChild>
+              <Link to={reauthNext(nextParam)}>{memoriaText.reauth_login_back}</Link>
+            </ActionLink>
+          </div>
+        )}
+
         {sent ? (
           <div className="space-y-4">
             <p className="text-base text-text text-center">
-              Si tu correo está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos.
+              {reauth
+                ? memoriaText.reauth_login_sent(user!.email)
+                : "Si tu correo está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos."}
             </p>
-            <p className="text-xs text-text-secondary text-center">
-              Si aún no tienes cuenta o no recibes el enlace,{" "}
-              <a href="mailto:team@cloudvalley.vc?subject=Acceso%20a%20CloudValley" className="text-text underline underline-offset-2 hover:no-underline">
-                escríbenos
-              </a>
-              .
-            </p>
+            {reauth ? (
+              <p className="text-xs text-text-secondary text-center">
+                Si no llega en unos minutos, revisa el correo no deseado o{" "}
+                <a href="mailto:team@cloudvalley.vc?subject=Confirmar%20que%20soy%20yo" className="hit-target text-text underline underline-offset-2 hover:no-underline focus-visible:rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                  escríbenos
+                </a>
+                .
+              </p>
+            ) : (
+              <p className="text-xs text-text-secondary text-center">
+                Si aún no tienes cuenta o no recibes el enlace,{" "}
+                <a href="mailto:team@cloudvalley.vc?subject=Acceso%20a%20CloudValley" className="hit-target text-text underline underline-offset-2 hover:no-underline focus-visible:rounded-btn focus-visible:outline-none focus-visible:shadow-focus">
+                  escríbenos
+                </a>
+                .
+              </p>
+            )}
             <Button
               type="button"
-              onClick={() => { setSent(false); }}
-              disabled={cooldown > 0}
+              onClick={() => {
+                // En el reingreso se reenvía directo (un clic); en el login normal se vuelve al formulario.
+                if (reauth) void doSend();
+                else setSent(false);
+              }}
+              disabled={cooldown > 0 || submitting}
               size="lg"
               className="w-full"
             >
-              {cooldown > 0 ? `Reenviar en ${cooldown}s` : "Enviar otro enlace"}
+              {submitting ? "Enviando…" : cooldown > 0 ? `Reenviar en ${cooldown}s` : "Enviar otro enlace"}
             </Button>
           </div>
         ) : (
@@ -175,18 +273,26 @@ export default function Login() {
               label="Correo"
               type="email"
               placeholder="tu@email.com"
-              value={email}
+              value={reauth ? user!.email : email}
+              readOnly={reauth}
+              aria-readonly={reauth || undefined}
               onChange={(e) => {
                 setEmail(e.target.value);
                 setEmailError(null);
               }}
               error={emailError ? <span role="alert">{emailError}</span> : undefined}
               required
-              autoFocus
+              autoFocus={!reauth}
+              hint={reauth ? memoriaText.reauth_login_email_hint : undefined}
             />
             {rateLimited && (
               <p role="alert" className="text-xs text-danger">
-                {RATE_LIMITED_MESSAGE}
+                {reauth ? memoriaText.reauth_login_rate_limited : RATE_LIMITED_MESSAGE}
+              </p>
+            )}
+            {sendError && (
+              <p role="alert" className="text-xs text-danger">
+                {memoriaText.reauth_login_error}
               </p>
             )}
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />
@@ -195,11 +301,15 @@ export default function Login() {
                 ? "Enviando…"
                 : cooldown > 0
                 ? `Espera ${cooldown}s`
+                : reauth
+                ? memoriaText.reauth_login_submit
                 : "Enviar enlace de acceso"}
             </Button>
-            <p className="text-xs text-text-secondary text-center pt-2">
-              Te enviamos un enlace a tu correo. Sin contraseña.
-            </p>
+            {!reauth && (
+              <p className="text-xs text-text-secondary text-center pt-2">
+                Te enviamos un enlace a tu correo. Sin contraseña.
+              </p>
+            )}
           </form>
         )}
         <PublicLegalLinks contact className="mt-8" />

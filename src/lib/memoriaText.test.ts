@@ -63,7 +63,8 @@ describe("catálogo de memoria: variables y plurales", () => {
   });
 
   it("rótulos de motivo y fragmento van aparte del valor y sin comillas", () => {
-    expect(t.proposal_reason_label).toBe("Motivo según la IA, sin verificar");
+    expect(t.proposal_reason_label).toBe("Motivo que anotó la IA, sin verificar");
+    expect("reason_by_person_label" in t).toBe(false);
     expect(t.proposal_fragment_label).toBe("Lo que leyó la IA");
     expect(t.third_party_label).toBe("Texto propuesto por la IA");
   });
@@ -73,7 +74,12 @@ describe("catálogo de memoria: variables y plurales", () => {
     expect(t.proposal_origin("1 ene", "Ana", "IA", m)).toContain("la IA de [Ana], que se identifica como «[IA]».");
     expect(t.proposal_origin_no_connection("1 ene", null, m)).toContain("por [una persona que ya no está].");
     expect(t.entry_confirmed_by("Beto", m)).toBe("Confirmada por [Beto].");
-    expect(t.revert_other_hint("Ana", m)).toContain("Solo [Ana], que la conectó");
+    expect(t.revert_other_hint).toBe("Si esta IA sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla desde Conexiones de IA.");
+    expect(t.revert_all_edited_title("Ana", m)).toBe("Lo que anotó la IA de [Ana]");
+    expect(t.revert_all_edited_title(null, m)).toBe("Lo que anotó esta IA");
+    expect(t.revert_confirm_title("Ana", m)).toBe("Deshacer lo que anotó la IA de [Ana]");
+    expect(t.revert_confirm_title(null, m)).toBe("Deshacer lo que anotó esta IA");
+    expect(t.revert_button).toBe("Deshacer todo lo que anotó esta IA");
   });
 
   it("rótulos de acción y tipo: conocidos y desconocidos", () => {
@@ -110,10 +116,11 @@ describe("catálogo de memoria: variables y plurales", () => {
   });
 
   it("deshacer: cuerpo y acción según n, truncado y casilla", () => {
-    expect(revertConfirmBody(3, false, con)).toMatch(/^Las 3 entradas que anotó esta IA/);
-    expect(revertConfirmBody(3, false, con)).toMatch(/si necesitas una de nuevo, pídele a tu IA/);
-    expect(revertConfirmBody(1, false, con)).toMatch(/^La entrada que anotó esta IA deja de usarse/);
-    expect(revertConfirmBody(400, true, sin)).toMatch(/^Al menos 400 entradas/);
+    // Sección 3 del diseño: no se promete reinstalar lo reemplazado (hoy solo vuelve lo escrito por una persona).
+    expect(revertConfirmBody(3, false, con)).toMatch(/^Se archivará lo que anotó esta IA y se descartarán sus propuestas pendientes\./);
+    expect(revertConfirmBody(3, false, con)).toContain("Lo que una persona de tu equipo editó después no se toca");
+    expect(revertConfirmBody(3, false, con)).not.toContain("había reemplazado");
+    expect(revertConfirmBody(400, true, sin)).toBe(revertConfirmBody(3, false, con));
     expect(revertConfirmAction(1, false)).toBe("Deshacer 1 entrada");
     expect(revertConfirmAction(4, false, true)).toBe("Deshacer 4 entradas y desconectar");
     expect(revertConfirmAction(1, false, true)).toBe("Deshacer 1 entrada y desconectar");
@@ -123,8 +130,16 @@ describe("catálogo de memoria: variables y plurales", () => {
   it("resultado de deshacer: con y sin descartadas, parcial con y sin permiso", () => {
     expect(revertDone(3, 0)).toBe("Se archivaron 3 entradas de esta IA.");
     expect(revertDone(3, 2)).toBe("Se archivaron 3 entradas y se descartaron 2 propuestas de esta IA.");
-    expect(revertPartial(3, 2, 0, "startup")).not.toContain("solo las puede deshacer");
-    expect(revertPartial(3, 2, 1, "startup")).toMatch(/1 solo las puede deshacer el dueño de tu startup\.$/);
+    expect(revertDone(1, 0)).toBe("Se archivó 1 entrada de esta IA.");
+    expect(revertDone(1, 1)).toBe("Se archivó 1 entrada y se descartó 1 propuesta de esta IA.");
+    expect(revertPartial(1, 1, 0, "startup")).toBe("Se archivó 1 entrada de esta IA. 1 no se tocó porque ya había cambiado.");
+    expect(revertPartial(3, 2, 0, "startup")).toBe("Se archivaron 3 entradas de esta IA. 2 no se tocaron porque ya habían cambiado.");
+    // omitidas_sin_permiso está contenida en omitidas: no se suma ni se repite.
+    expect(revertPartial(3, 2, 1, "startup")).toBe("Se archivaron 3 entradas de esta IA. 1 no se tocó porque ya había cambiado. 1 solo la puede deshacer el dueño de tu startup.");
+    expect(revertPartial(3, 3, 3, "fondo")).toBe("Se archivaron 3 entradas de esta IA. 3 solo las puede deshacer el dueño de tu fondo.");
+    expect(revertPartial(0, 2, 0, "startup")).toBe("2 no se tocaron porque ya habían cambiado.");
+    expect(revertPartial(0, 1, 1, "startup", 2)).toBe("Se descartaron 2 propuestas de esta IA. 1 solo la puede deshacer el dueño de tu startup.");
+    expect(revertPartial(0, 2, 0, "startup")).not.toContain("Se archivaron 0");
   });
 
   it("entidad según el rol", () => {

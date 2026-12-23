@@ -7,7 +7,9 @@
   unicode-bidi: isolate;
 }
 
+/* Bloque: un span inline dibuja el anillo sobre fragmentos de 0 px (texto con un hijo block) y casi no se ve. */
 .focusable {
+  display: block;
   outline: none;
   border-radius: var(--btn-radius);
 }
@@ -27,4 +29,17 @@
 /* Tarjeta de selección única: alto mínimo del área de toque. */
 .choiceCard {
   min-height: var(--hit-target);
+}
+
+/* Dos líneas del texto en la fila de la lista. */
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Aire bajo el panel de reautenticación: con scrollIntoView nearest el anillo de foco (4 px) de su botón no queda recortado por el borde del cuerpo. */
+.reauthPanel {
+  scroll-margin-block-end: var(--space-4);
 }

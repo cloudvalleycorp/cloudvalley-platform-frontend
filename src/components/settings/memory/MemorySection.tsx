@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertCircle, Info } from "lucide-react";
-import { ActionLink, Badge, Button, CardRow, CardRows, Switch } from "@/components/ds";
+import { AlertCircle, ChevronRight, Info } from "lucide-react";
+import { ActionLink, Badge, Button, CardRow, CardRows, InteractiveCard, Switch } from "@/components/ds";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { EmptyState } from "@/components/EmptyState";
 import { SectionCard } from "@/components/SectionCard";
@@ -17,12 +17,15 @@ import {
   useMemoryEntries,
   useMemoryPending,
   useSetConfirmOption,
+  useWriteEntry,
 } from "@/hooks/useMemoria";
-import { fetchCountPending, loginUrlFor, memoriaErrorKind, type MemoriaErrorKind, type MemoryEntry } from "@/lib/memoria";
+import { buildWriteBody, fetchCountPending, loginUrlFor, memoriaErrorKind, type MemoriaErrorKind, type MemoryEntry, type WriteResult } from "@/lib/memoria";
 import { formatMemoryDate, safeOrNull, safeText, typeLabel } from "@/lib/memoriaFormat";
-import { entidadDe, markThirdParty, memoriaText } from "@/lib/memoriaText";
+import { entidadDe, markThirdParty, memoriaText, pendingWriteText, toastDurationMs } from "@/lib/memoriaText";
+import { EntryDetailDialog } from "./EntryDetailDialog";
+import { EntryFormDialog, type Draft } from "./EntryFormDialog";
 import { Marked } from "./Marked";
-import { BLOCKING, pauseCause } from "./memoryLogic";
+import { BLOCKING, connectionRevertState, pauseCause, undoFailureText, writeFailure } from "./memoryLogic";
 import { ProposalCard } from "./ProposalCard";
 import { ReauthPanel } from "./ReauthPanel";
 import { RevertDialog } from "./RevertDialog";
@@ -48,6 +51,13 @@ const readError = (kind: MemoriaErrorKind) => (kind === "read_limit" ? memoriaTe
 
 type Reauth = { key: string; afterDisconnect?: boolean };
 
+/** Diálogo abierto de la escritura a mano. El detalle queda debajo de Editar y Archivar: al cerrarlos, el foco vuelve al botón que los abrió. */
+/** La edición guarda un snapshot de la entrada al abrir (B1): si la lista cambia, el formulario no desaparece. */
+type Panel = { kind: "create"; initial?: Draft } | { kind: "edit"; entry: MemoryEntry } | null;
+
+/** El archivado se puede deshacer 120 s en el servidor; el aviso con "Deshacer" dura lo que el diseño registra (10 s, con pausa por foco o puntero). */
+const UNDO_TOAST_MS = 10_000;
+
 export function MemorySection({ requested = false, onReadyChange }: { requested?: boolean; onReadyChange?: (ready: boolean) => void }) {
   const { role, company_id, fund_id, company_name, fund_name, is_owner } = useAuth();
   const navigate = useNavigate();
@@ -65,14 +75,24 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   const confirmM = useConfirmProposal();
   const discardM = useDiscardProposal();
   const optionM = useSetConfirmOption();
+  const writeM = useWriteEntry();
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cardErr, setCardErr] = useState<Record<string, MemoriaErrorKind>>({});
   const [reauth, setReauth] = useState<Reauth | null>(null);
+  const [revertArchiveReauth, setRevertArchiveReauth] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [switchBusy, setSwitchBusy] = useState(false);
   const [revertFor, setRevertFor] = useState<MemoryEntry | null>(null);
   const [revertChecking, setRevertChecking] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [archiveReauth, setArchiveReauth] = useState(false);
+  const archiving = useRef(false);
+  // Un Deshacer que ya escribió: el detalle de la entrada (que pudo cambiar) se cierra y, al cerrar el resultado, el foco va a "En uso".
+  const reverted = useRef(false);
+  const entriesTitleRef = useRef<HTMLHeadingElement>(null);
   const reloadedForbidden = useRef(false);
   const pendingTitleRef = useRef<HTMLHeadingElement>(null);
 
@@ -166,8 +186,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   const ctx = { tieneConexion: (connList?.length ?? 0) > 0, entidad };
   const nConns = connList?.length ?? 0;
   const showConnLine = conns.isSuccess && (nConns > 0 || (conns.data?.org_habilitada === true && conns.data?.interruptor !== false));
-  const archived = entries.data?.archivadas ?? 0;
-  const connCause = conns.isSuccess && conns.data ? pauseCause(conns.data, role, is_owner === true) : null;
+    const connCause = conns.isSuccess && conns.data ? pauseCause(conns.data, role, is_owner === true) : null;
 
   const goLogin = () => navigate(loginUrlFor("/settings/memoria"));
 
@@ -250,11 +269,21 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   const startRevert = async (entry: MemoryEntry) => {
     const sesion = entry.sesion_ia;
     if (!sesion || revertChecking) return;
+    // Si todo lo de esta IA lo editó una persona, no hay nada destructivo que pedir: se abre sin exigir reingreso.
+    if (connectionRevertState(inUse, sesion, entries.data?.truncado === true).allEdited) {
+      setRevertFor(entry);
+      return;
+    }
     setRevertChecking(sesion);
     try {
       const state = await fetchCountPending();
-      if (!state.sesion_reciente) setReauth({ key: `entry:${sesion}` });
-      else setRevertFor(entry);
+      if (!state.sesion_reciente) {
+        // El detalle sigue abierto: el panel aparece dentro, junto al botón que se pulsó.
+        setReauth({ key: `entry:${sesion}` });
+      } else {
+        setReauth((r) => (r?.key.startsWith("entry:") ? null : r));
+        setRevertFor(entry);
+      }
     } catch (e) {
       if (memoriaErrorKind(e) === "login") goLogin();
       else toast.error(memoriaText.generic_action_error);
@@ -263,7 +292,98 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
     }
   };
 
-  const revertCount = revertFor ? inUse.filter((e) => e.sesion_ia === revertFor.sesion_ia).length : 0;
+  // ---- Escritura a mano ----
+  const allEntries = entries.data?.entradas ?? [];
+  const detailEntry = detailId ? (allEntries.find((x) => x.entry_id === detailId && x.estado === "en_uso") ?? null) : null;
+  const canConfirmWrite = entries.data?.puede_confirmar ?? puede;
+
+  // Después de archivar, la fila ya no existe: el foco pasa al título de la lista.
+  const focusList = () => setTimeout(() => entriesTitleRef.current?.focus(), 0);
+
+  const cancelPending = async (proposalId: string) => {
+    try {
+      await discardM.mutateAsync(proposalId);
+      toast.success(memoriaText.write_pending_cancelled);
+    } catch (e) {
+      if (memoriaErrorKind(e) === "login") return goLogin();
+      toast.error(memoriaText.write_pending_cancel_error);
+    }
+  };
+
+  /** 202: nunca dice "Guardado" ni ofrece Deshacer; la única acción es Cancelar, que descarta la propuesta propia. */
+  const announcePending = (r: Extract<WriteResult, { estado: "pendiente" }>) => {
+    const text = pendingWriteText(r.accion, r.pendiente_por, entidad);
+    toast.success(text, { duration: toastDurationMs(text), action: { label: memoriaText.write_pending_cancel, onClick: () => void cancelPending(r.proposal_id) } });
+  };
+
+  const onSaved = (r: WriteResult, info: { accion: "crear" | "reemplazar"; entry?: MemoryEntry }) => {
+    setPanel(null);
+    if (r.estado === "pendiente") {
+      announcePending(r);
+      return;
+    }
+    toast.success(info.accion === "crear" ? memoriaText.write_saved_create(entidad) : memoriaText.write_saved_edit);
+    // El `entry_id` cambia en cada versión: el detalle sigue la versión nueva.
+    if (info.accion === "reemplazar" && r.entry_id) setDetailId(r.entry_id);
+  };
+
+  const undoArchive = async (entry: MemoryEntry, version: number) => {
+    const rule = entry.tipo === "regla_de_metrica";
+    try {
+      await writeM.mutateAsync(buildWriteBody({ accion: "restaurar", entrada_id: entry.entry_id, restaurar_version: version }));
+      toast.success(memoriaText.archive_undone);
+    } catch (e) {
+      const f = writeFailure(e, { accion: "restaurar", entidad });
+      if (f.type === "login") return goLogin();
+      const again: Draft = { tipo: entry.tipo, titulo: safeText(entry.titulo), texto: safeText(entry.texto) };
+      // 8g: una regla de métrica no se puede crear a mano: no hay "Crear de nuevo".
+      const text = rule ? memoriaText.archive_undo_rule_failed : undoFailureText(e);
+      toast.error(text, { duration: toastDurationMs(text), action: rule ? undefined : { label: memoriaText.write_again, onClick: () => setPanel({ kind: "create", initial: again }) } });
+    }
+  };
+
+  /** Archivar no pide confirmación: archiva y avisa con "Deshacer". `from`: desde el detalle (errores en el detalle) o desde la lista del resultado de deshacer (errores en aviso). */
+  const doArchive = async (entry: MemoryEntry, from: "detail" | "list" = "detail") => {
+    if (archiving.current || writeM.isPending) return;
+    archiving.current = true;
+    setArchiveError(null);
+    setArchiveReauth(false);
+    setRevertArchiveReauth(false);
+    try {
+      const r = await writeM.mutateAsync(buildWriteBody({ accion: "archivar", entrada_id: entry.entry_id }));
+      setDetailId(null);
+      setPanel(null);
+      if (from === "detail") focusList();
+      if (r.estado === "pendiente") return announcePending(r);
+      const version = r.restaurar_version;
+      const metric = safeOrNull(entry.metric_id);
+      toast.success(entry.tipo === "regla_de_metrica" && metric ? memoriaText.archive_done_rule(metric) : memoriaText.archive_done, {
+        duration: UNDO_TOAST_MS,
+        action: version ? { label: memoriaText.archive_undo, onClick: () => void undoArchive(entry, version) } : undefined,
+      });
+    } catch (e) {
+      const f = writeFailure(e, { accion: "archivar", entidad });
+      if (f.type === "login") return goLogin();
+      if (f.type === "reauth") {
+        if (from === "detail") setArchiveReauth(true);
+        else setRevertArchiveReauth(true);
+        return;
+      }
+      if (f.type === "reload") {
+        setDetailId(null);
+        toast.error(f.text);
+        return;
+      }
+      const text = f.type === "form" || f.type === "field" ? f.text : memoriaText.write_error_generic;
+      if (from === "detail") setArchiveError(text);
+      else toast.error(text);
+    } finally {
+      archiving.current = false;
+    }
+  };
+
+  const entryReauth = reauth?.key.startsWith("entry:") === true;
+  const revertCount = revertFor ? inUse.filter((e) => e.sesion_ia === revertFor.sesion_ia && e.editada_por_persona !== true).length : 0;
 
   return (
     <AnchorBlock id="memoria" label={memoriaText.memory_title} className={PH_NO_CAPTURE}>
@@ -339,28 +459,25 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
             )}
 
             <section className="space-y-3" aria-labelledby="memoria-en-uso">
-              {(inUse.length > 0 || archived > 0) && (
-                <h3 id="memoria-en-uso" className="text-base font-medium text-text">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="memoria-en-uso" ref={entriesTitleRef} tabIndex={-1} className={`text-base font-medium text-text ${styles.focusable}`}>
                   {memoriaText.entries_title}
                 </h3>
-              )}
+                <Button size="sm" variant="secondary" onClick={() => setPanel({ kind: "create" })}>
+                  {memoriaText.write_create}
+                </Button>
+              </div>
               {inUse.length === 0 && proposals.length === 0 && nPending === 0 && <EmptyState bordered={false} title={memoriaText.memory_empty(entidad)} />}
               {inUse.length > 0 && (
-                <CardRows>
+                <ul className="m-0 flex list-none flex-col gap-3 p-0">
                   {inUse.map((e) => (
-                    <CardRow key={e.entry_id}>
-                      <EntryRow
-                        entry={e}
-                        reauth={e.sesion_ia !== undefined && reauth?.key === `entry:${e.sesion_ia}` ? reauth : null}
-                        checking={revertChecking !== null}
-                        onRevert={() => void startRevert(e)}
-                      />
-                    </CardRow>
+                    <li key={e.entry_id}>
+                      <EntryRow entry={e} onOpen={() => setDetailId(e.entry_id)} />
+                    </li>
                   ))}
-                </CardRows>
+                </ul>
               )}
               {entries.data?.truncado && <p className="text-sm text-text-secondary">{memoriaText.entries_truncated}</p>}
-              {archived > 0 && <p className="text-sm text-text-secondary">{memoriaText.archived_count(archived, entries.data?.archivadas_truncado === true)}</p>}
             </section>
 
             {c.es_dueno && (
@@ -376,21 +493,95 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
                   disabled={switchBusy}
                   onCheckedChange={(v) => void onSwitch(v)}
                 />
-                {reauth?.key === "switch" && <ReauthPanel />}
+                {reauth?.key === "switch" && <ReauthPanel body={memoriaText.reauth_body_switch} />}
               </section>
             )}
           </div>
+
+          {panel?.kind === "create" && (
+            <EntryFormDialog
+              mode="create"
+              initial={panel.initial}
+              entries={allEntries}
+              entidad={entidad}
+              puedeConfirmar={canConfirmWrite}
+              onClose={() => setPanel(null)}
+              onSaved={onSaved}
+              onOpenExisting={(x) => setPanel({ kind: "edit", entry: x })}
+              onNeedLogin={goLogin}
+              onAlreadySaved={() => {
+                setPanel(null);
+                toast.success(memoriaText.write_already_saved);
+              }}
+            />
+          )}
+          {panel?.kind === "edit" && (
+            <EntryFormDialog
+              key={panel.entry.entry_id}
+              mode="edit"
+              entry={panel.entry}
+              entries={allEntries}
+              entidad={entidad}
+              puedeConfirmar={canConfirmWrite}
+              onClose={() => setPanel(null)}
+              onSaved={onSaved}
+              onOpenExisting={(x) => setPanel({ kind: "edit", entry: x })}
+              onNeedLogin={goLogin}
+              onAlreadySaved={(x) => {
+                setPanel(null);
+                toast.success(memoriaText.write_already_saved);
+                if (x) setDetailId(x.entry_id);
+              }}
+            />
+          )}
+          {detailEntry && !panel && (
+            <EntryDetailDialog
+              entry={detailEntry}
+              entries={allEntries}
+              canRevert={canConfirmWrite}
+              busy={writeM.isPending}
+              error={archiveError}
+              reauth={archiveReauth || entryReauth}
+              reauthBody={entryReauth && !archiveReauth && reauth?.afterDisconnect ? memoriaText.revert_after_disconnect_reauth : undefined}
+              onClose={() => {
+                setDetailId(null);
+                setArchiveError(null);
+                setArchiveReauth(false);
+                setReauth((r) => (r?.key.startsWith("entry:") ? null : r));
+              }}
+              onEdit={() => setPanel({ kind: "edit", entry: detailEntry })}
+              onArchive={() => void doArchive(detailEntry)}
+              onRevert={() => void startRevert(detailEntry)}
+            />
+          )}
 
           {revertFor?.sesion_ia && (
             <RevertDialog
               key={revertFor.sesion_ia}
               entry={revertFor}
+              entries={inUse}
+              onArchive={(x) => void doArchive(x, "list")}
+              archiveBusy={writeM.isPending}
+              archiveReauth={revertArchiveReauth}
               count={revertCount}
               truncated={entries.data?.truncado === true}
               connections={conns.isSuccess ? connList : null}
               ctx={ctx}
+              onReverted={() => {
+                reverted.current = true;
+                setDetailId(null);
+              }}
               onOpenChange={(open) => {
-                if (!open) setRevertFor(null);
+                if (!open) {
+                  setRevertFor(null);
+                  if (reverted.current) {
+                    reverted.current = false;
+                    focusList();
+                  }
+                  setRevertArchiveReauth(false);
+                  // Cierre normal o con éxito: no queda un aviso de reingreso viejo. Si el servidor pide reingreso, onNeedReauth lo vuelve a poner justo después.
+                  setReauth((r) => (r?.key.startsWith("entry:") ? null : r));
+                }
               }}
               onNeedReauth={(afterDisconnect) => setReauth({ key: `entry:${revertFor.sesion_ia}`, afterDisconnect })}
             />
@@ -401,68 +592,49 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   );
 }
 
-function EntryRow({ entry: e, reauth, checking, onRevert }: { entry: MemoryEntry; reauth: Reauth | null; checking: boolean; onRevert: () => void }) {
+/** Fila = tarjeta interactiva del catálogo: toda la fila abre el detalle. Título, dos líneas del texto y fecha o autor de la edición. */
+function EntryRow({ entry: e, onOpen }: { entry: MemoryEntry; onOpen: () => void }) {
   const title = safeOrNull(e.titulo);
   const text = safeOrNull(e.texto);
-  const day = formatMemoryDate(e.fecha);
-  const metric = safeOrNull(e.metric_id);
-  const reason = safeOrNull(e.motivo);
-  const fragment = safeOrNull(e.fragmento_fuente);
+  // Solo `actualizado_at`: `fecha` es la fecha del dato (p. ej. de una decisión), no la de la última actualización.
+  const day = formatMemoryDate(e.actualizado_at);
   const author = safeOrNull(e.autor_nombre);
-  const confirmedBy = safeOrNull(e.quien_confirmo_nombre);
-  const cliente = e.conexion ? safeText(e.conexion.cliente) : null;
+  const edited = e.editada_por_persona === true;
+  // El nombre accesible es solo el título; tipo, texto y "Editada por" van como descripción (no tapan el nombre de la fila).
+  const uid = useId();
+  const ids = { title: `${uid}-t`, type: `${uid}-k`, text: `${uid}-x`, meta: `${uid}-m` };
+  const describedBy = [ids.type, text ? ids.text : null, edited || day ? ids.meta : null].filter(Boolean).join(" ");
   return (
-    <div className="flex w-full min-w-0 flex-col gap-2" data-entry-id={e.entry_id}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="neutral">{typeLabel(e.tipo)}</Badge>
-        {e.version > 1 && <span className="text-sm text-text-secondary">{memoriaText.entry_version(e.version)}</span>}
-      </div>
-      {title && (
-        <p dir="auto" className={`text-base font-medium text-text ${styles.plain}`}>
-          {title}
-        </p>
-      )}
-      {text && (
-        <p dir="auto" className={`text-base text-text ${styles.plain}`}>
-          {text}
-        </p>
-      )}
-      {(metric || day) && (
-        <p className="text-sm text-text-secondary">
-          {metric && <span>{memoriaText.proposal_metric(metric)}</span>}
-          {metric && day && " · "}
-          {day && memoriaText.proposal_date(day)}
-        </p>
-      )}
-      {reason && (
-        <p dir="auto" className={`text-sm text-text-secondary ${styles.plain}`}>
-          <span className="font-medium">{memoriaText.proposal_reason_label}: </span>
-          {reason}
-        </p>
-      )}
-      {fragment && (
-        <p dir="auto" className={`text-sm text-text-secondary ${styles.plain}`}>
-          <span className="font-medium">{memoriaText.proposal_fragment_label}: </span>
-          {fragment}
-        </p>
-      )}
-      <p className="text-sm text-text-secondary">
-        <Marked text={cliente !== null ? memoriaText.entry_origin(author, cliente, markThirdParty) : memoriaText.entry_origin_no_connection(author, markThirdParty)} />
-        {confirmedBy && (
-          <>
-            {" "}
-            <Marked text={memoriaText.entry_confirmed_by(confirmedBy, markThirdParty)} />
-          </>
-        )}
-      </p>
-      {e.sesion_ia && (
-        <div>
-          <Button size="sm" variant="ghost" className="-ml-3" aria-disabled={checking || undefined} onClick={() => { if (!checking) onRevert(); }}>
-            {memoriaText.revert_button}
-          </Button>
-        </div>
-      )}
-      {reauth && <ReauthPanel body={reauth.afterDisconnect ? memoriaText.revert_after_disconnect_reauth : undefined} />}
-    </div>
+    <InteractiveCard
+      onClick={onOpen}
+      data-entry-id={e.entry_id}
+      data-entry-open={e.entry_id}
+      aria-labelledby={title ? ids.title : undefined}
+      aria-describedby={describedBy}
+    >
+      <span className="flex w-full min-w-0 items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-2">
+          <span id={ids.type} className="flex">
+            <Badge variant="neutral">{typeLabel(e.tipo)}</Badge>
+          </span>
+          {title && (
+            <span id={ids.title} dir="auto" className={`block text-base font-medium text-text ${styles.plain}`}>
+              {title}
+            </span>
+          )}
+          {text && (
+            <span id={ids.text} dir="auto" className={`block text-base text-text ${styles.plain} ${styles.clamp}`}>
+              {text}
+            </span>
+          )}
+          {(edited || day) && (
+            <span id={ids.meta} className="block text-sm text-text-secondary">
+              {edited ? <Marked text={memoriaText.entry_row_edited(author, day, markThirdParty)} /> : memoriaText.entry_row_updated(day as string)}
+            </span>
+          )}
+        </span>
+        <ChevronRight className={styles.icon} aria-hidden="true" />
+      </span>
+    </InteractiveCard>
   );
 }

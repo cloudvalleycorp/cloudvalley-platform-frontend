@@ -429,9 +429,9 @@ describe("Quién puede conectar", () => {
     await click(await screen.findByRole("radio", { name: "Solo los dueños" }));
     await click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Permitir solo a los dueños" }));
     const panel = await screen.findByTestId("memory-reauth");
-    expect(panel).toHaveTextContent("Vuelve a entrar para seguir");
+    expect(panel).toHaveTextContent("Confirma que eres tú");
     expect(screen.getByRole("radio", { name: "Solo los dueños" })).not.toBeChecked();
-    await click(within(panel).getByRole("button", { name: "Volver a entrar" }));
+    await click(within(panel).getByRole("button", { name: "Confirmar que soy yo" }));
     expect(await screen.findByTestId("where")).toHaveTextContent("next=%2Fsettings%2Fconexiones-ia");
   });
 

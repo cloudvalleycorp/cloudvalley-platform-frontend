@@ -11,6 +11,8 @@ import {
   revokeConnection,
   setConfirmOption,
   setOwnersOnly,
+  writeEntry,
+  type WriteBody,
 } from "@/lib/memoria";
 
 // Hooks de TanStack Query de la memoria. Sin polling: los GET consumen el tope de lecturas por persona y hora (600).
@@ -69,6 +71,12 @@ export function useDiscardProposal() {
 export function useSetConfirmOption() {
   const invalidate = useInvalidateMemoria();
   return useMutation({ mutationFn: (valor: boolean) => setConfirmOption(valor), onSettled: invalidate });
+}
+
+/** Crear, editar, archivar o restaurar a mano. Se invalidan listas y conteo tras cada escritura, también si falló. La pantalla evita el doble envío con `isPending`. */
+export function useWriteEntry() {
+  const invalidate = useInvalidateMemoria();
+  return useMutation({ mutationFn: (body: WriteBody) => writeEntry(body), onSettled: invalidate });
 }
 
 export function useRevertConnection() {
