@@ -83,7 +83,6 @@ export default defineConfig(({ mode }) => ({
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("@radix-ui")) return "radix-vendor";
-          if (id.includes("@supabase")) return "supabase-vendor";
           if (id.includes("@tanstack")) return "query-vendor";
           if (/[\\/]react(-dom)?[\\/]|[\\/]react-router/.test(id)) return "react-vendor";
           // hot-formula-parser bundles formulajs (100+ Sheets/Excel

@@ -69,7 +69,7 @@ For Phase 2/3 nothing platform-side is needed — each founder brings their own 
 
 ## Security notes
 
-- All tokens stored server-side only, encrypted via pgsodium or Supabase Vault
+- All tokens stored server-side only, encrypted at rest by the backend (Supabase was retired on 2026-12-23)
 - Tokens never sent to the client; only `status` + `last_synced_at` + masked label
 - Sync edge functions run with service role; RLS prevents cross-tenant reads
 - API key validation on save (test request) so users get instant feedback if the key is wrong

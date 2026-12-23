@@ -1,3 +1,5 @@
+Retirado el 2026-12-23: el código y el proyecto heredado de Supabase ya no se usan.
+
 # Migración Supabase → GCP
 
 Estado del inventario y plan de migración del frontend, de Supabase hacia la infraestructura GCP (auth-gateway + Cloud Functions). Este documento se actualiza a medida que existan nuevos endpoints en GCP para cada dominio.

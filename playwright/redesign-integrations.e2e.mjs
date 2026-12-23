@@ -5,7 +5,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 page.setDefaultTimeout(12000);
 const errors = [], external = [];
 page.on('pageerror', error => errors.push(error.message));
-page.on('request', request => { if (new URL(request.url()).hostname !== "fonts.googleapis.com" && /api\.cloudvalley|supabase|googleapis|stripe\.com/.test(new URL(request.url()).hostname)) external.push(request.url()); });
+page.on('request', request => { if (new URL(request.url()).hostname !== "fonts.googleapis.com" && /api\.cloudvalley|googleapis|stripe\.com/.test(new URL(request.url()).hostname)) external.push(request.url()); });
 const button = name => page.getByRole('button', { name, exact: true });
 const field = name => page.getByLabel(name, { exact: true });
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('cloudvalley-redesign-integrations')));

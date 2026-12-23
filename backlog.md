@@ -144,8 +144,7 @@ Pendiente:
 - **Reportes de prueba**: "Test" (borrador) y "Reporte de Abril". Borrar requiere OK.
 - **Mockups pendientes** de las pantallas sin mockup: Roadmap, Métricas, Sheets,
   Data Room, Settings y Conexiones, Onboarding. Decidir si se hacen antes de cerrar.
-- **IntegrationsSection**: sigue llamando a `supabase.functions.invoke("integrations")`.
-  Pedido de dejarlo así.
+- **IntegrationsSection**: dejó de llamar a Supabase; el código heredado se retiró el 2026-12-23 (CIB-01).
 - **Verificación de exportar PDF de punta a punta**: pendiente.
 
 ---
