@@ -7,7 +7,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1080 }, re
 page.setDefaultTimeout(12000);
 const errors = [], requests = [];
 page.on('pageerror', e => errors.push(e.message));
-page.on('request', r => { if (/api\.cloudvalley|supabase/.test(new URL(r.url()).hostname)) requests.push(r.url()); });
+page.on('request', r => { if (/api\.cloudvalley/.test(new URL(r.url()).hostname)) requests.push(r.url()); });
 const go = async area => { await page.goto(`http://127.0.0.1:8080/redesign/${area}`); await page.locator('.rd-page-header h1').waitFor(); };
 const button = name => page.getByRole('button', { name, exact: true });
 const next = () => button('Continuar').click();

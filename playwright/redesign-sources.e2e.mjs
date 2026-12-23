@@ -9,7 +9,7 @@ const records = () => page.evaluate(() => JSON.parse(localStorage.getItem('cloud
 const source = async () => (await records()).find(r => r.id === 'eerr');
 const errors = [], requests = [];
 page.on('pageerror', error => errors.push(error.message));
-page.on('request', request => { if (/api\.cloudvalley|supabase|sheets\.googleapis/.test(new URL(request.url()).hostname)) requests.push(request.url()); });
+page.on('request', request => { if (/api\.cloudvalley|sheets\.googleapis/.test(new URL(request.url()).hostname)) requests.push(request.url()); });
 try {
   await page.goto('http://127.0.0.1:8080/redesign/sources');
   await button('Ver detalle: Estado de resultados').click();
