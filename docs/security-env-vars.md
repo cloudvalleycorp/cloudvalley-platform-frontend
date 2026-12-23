@@ -3,8 +3,8 @@
 ## Setup local
 
 1. Copiá `.env.example` a `.env`: `cp .env.example .env`.
-2. Completá los valores reales (pedilos a otro miembro del equipo o sacalos
-   del dashboard de Supabase: Project Settings > API).
+2. Completá los valores reales (pedilos a otro miembro del equipo).
+   Las variables `VITE_SUPABASE_*` ya no se usan desde el 2026-12-23: si tu `.env` local las tiene, borralas.
 3. `.env` está en `.gitignore` y **nunca** debe commitearse. Si `git status`
    te muestra `.env` como archivo nuevo para trackear, algo está mal
    configurado: no hagas `git add` igual, avisá al equipo.
@@ -17,9 +17,6 @@ sitio, se haya commiteado `.env` o no). Por eso:
 
 | Variable | Expuesta al browser | Es sensible |
 |---|---|---|
-| `VITE_SUPABASE_PROJECT_ID` | Sí | No — es el identificador público del proyecto |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Sí | No — es la clave `anon` de Supabase, diseñada para uso público en frontend. La protección real de los datos es Row Level Security (RLS) en Postgres, no el secreto de esta clave |
-| `VITE_SUPABASE_URL` | Sí | No — URL pública del proyecto |
 | `VITE_API_BASE_URL` | Sí | No — hostname público del gateway de API |
 
 **Ninguna de las variables `VITE_*` de este proyecto debe considerarse
@@ -28,11 +25,9 @@ permanecer privada (API key de un servicio de terceros, credencial de
 service_role, etc.), **no la pongas en una variable `VITE_*`** — eso la
 manda directo al navegador de cualquier usuario. En su lugar:
 
-- Guardala como secret de Supabase Edge Functions (`supabase secrets set`) y
-  leela server-side con `Deno.env.get(...)` — así ya se hace con
-  `SUPABASE_SERVICE_ROLE_KEY` en `supabase/functions/*`. Nunca importes esa
-  clave desde código que corre en el browser.
-- O agregá un endpoint propio en el backend (Cloud Functions detrás de
+- Guardala como secreto del backend (Secret Manager) y leela server-side.
+  Nunca importes esa clave desde código que corra en el browser.
+- Agregá un endpoint propio en el backend (Cloud Functions detrás de
   `api.cloudvalley.vc`) que el frontend consuma sin ver la credencial:
   `Frontend → Backend propio → Servicio externo`, nunca
   `Frontend → Servicio externo con secreto embebido`.
