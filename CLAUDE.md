@@ -315,7 +315,7 @@ Reglas:
   `React.lazy()` en `App.tsx`, agrupadas junto a las de su mismo rol — así un
   admin nunca descarga el chunk de gráficos (`recharts`) que solo usan
   founder/inversor.
-- `vite.config.ts` ya separa vendors (`react`, `radix-ui`, `supabase`,
+- `vite.config.ts` ya separa vendors (`react`, `radix-ui`,
   `@tanstack/query`) en chunks propios — no lo desarmes.
 - Si un `.filter()/.map()/.sort()` corre en cada render y depende de un input
   de búsqueda, envolvelo en `useMemo`. Si no depende de nada que cambie
@@ -351,9 +351,8 @@ hasta que se detectó y se limpió el 2026-08-29 (historial reescrito con
 - Toda variable con prefijo `VITE_` termina en el bundle del browser, la
   hayas commiteado o no — nunca le pongas ahí una credencial que deba ser
   privada. Si necesitás agregar un secreto real (API key de un servicio de
-  terceros, credencial de service_role, etc.), va como secret de Supabase
-  Edge Functions (`Deno.env.get(...)`, server-side) o detrás de un endpoint
-  propio del backend — nunca en una env var que Vite exponga al cliente.
+  terceros, credencial de service_role, etc.), va como secreto del backend
+  (server-side) o detrás de un endpoint propio del backend — nunca en una env var que Vite exponga al cliente.
 - Si agregás una variable nueva a `.env`, sumala también a `.env.example`
   con un valor ficticio (nunca el real).
 - Detalle completo de qué variable es pública y por qué, y qué hacer si se
