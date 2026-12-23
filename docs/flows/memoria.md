@@ -379,7 +379,7 @@ Ningún texto nombra a una persona: se habla del "dueño de tu {entidad}", con `
 - **Pasar a "Solo los dueños":** pide confirmar con `ConfirmationDialog` (`ai_owners_only_confirm_title`, `ai_owners_only_confirm_body`).
 - **Volver a "Todas las personas":** no pide confirmación.
 - **Al guardar:** se relee `mcp-connections-list` y se muestra `ai_who_can_connect_saved`. Nada se da por guardado antes de la respuesta del servidor.
-- **Sin sesión reciente** (401 `reauth_required`): el mismo panel "Volver a entrar" que el interruptor de Memoria (4.4). No se escribe nada.
+- **Sin sesión reciente** (401 `reauth_required`): el mismo panel de reingreso que el interruptor de Memoria (4.4), con `reauth_body_connect`. No se escribe nada.
 - **Errores:** 403 `not_allowed`, 400, 503 o error de red, con `ai_who_can_connect_error`. El valor vuelve al último que confirmó el servidor.
 - **Opción inicial:** cuando la respuesta trae `solo_duenos === null`, no hay ninguna opción marcada y se muestra `ai_who_can_connect_unknown`.
 
@@ -465,10 +465,10 @@ Se descartó una entrada propia en el menú lateral, porque el alcance excluye l
 | Confirmar desde la app | Avatar, Configuración (va a `/settings/memoria`), Confirmar | **3** |
 | Ver "En uso" sin pendientes | Avatar, Configuración, pestaña | **3** |
 | Interruptor | Avatar, Configuración, pestaña, switch | **4** (3 con pendientes) |
-| Interruptor sin sesión reciente | Lo anterior hasta el switch, Volver a entrar, Enviarme el enlace, abrir el correo, switch | **8** (7 con pendientes) |
+| Interruptor sin sesión reciente | Lo anterior hasta el switch, Confirmar que soy yo, Enviarme el enlace, abrir el correo, switch | **8** nominal (7 con pendientes). "Abrir el correo" son varias acciones: ir al correo, encontrar el mensaje, abrirlo y pulsar el enlace |
 | Deshacer | Avatar, Configuración, pestaña, Deshacer, confirmar | **5** |
 | Deshacer y desconectar una IA propia | Lo mismo, marcando la casilla | **6** |
-| Deshacer sin sesión reciente | Avatar, Configuración, pestaña, Deshacer (aparece el panel), Volver a entrar, Enviarme el enlace, abrir el correo, Deshacer, confirmar | **9** (10 con la casilla) |
+| Deshacer sin sesión reciente | Avatar, Configuración, pestaña, abrir la entrada, Deshacer todo lo que anotó esta IA (el panel aparece dentro del detalle), Confirmar que soy yo, Enviarme el enlace, abrir el correo, de vuelta en Memoria: abrir la entrada, Deshacer todo, confirmar | **11** nominal (12 con la casilla); "abrir el correo" son varias acciones. El reingreso no reabre el diálogo: la persona repite desde la entrada |
 | Ir de Memoria a Conexiones de IA | "Ver" en la línea de IA conectadas | **1** (antes 0, pero había que desplazarse y encontrar el bloque) |
 | Conectar una IA desde CloudValley | Avatar, Configuración, pestaña, Copiar dirección (desplazándose); el resto ocurre en la IA y en Permitir | **4** (3 con pendientes, porque Configuración ya abre la pestaña) |
 | Desconectar una IA, desde dentro de Memoria | Ver, Desconectar, confirmar | **3** |
@@ -490,19 +490,60 @@ Se descartó una entrada propia en el menú lateral, porque el alcance excluye l
 ### 4.3 Descartar
 Se envía `POST /brain-discard {proposal_id}`, sin diálogo. Respuesta 200: `proposal_discarded`.
 
+**Qué pide sesión reciente (verificado en el servidor).** Solo "Deshacer todo lo de esta conexión" (`revertir_lote`) y el interruptor del dueño piden sesión **reciente** (10 minutos). Crear, editar y archivar una entrada piden sesión **válida** (30 días), no reciente: si el servidor igual responde `reauth_required`, se muestra el mismo panel dentro del diálogo donde se pulsó.
+
 ### 4.4 Interruptor
-1. Al pulsarlo se lee `brain-count-pending`. Si `sesion_reciente` es `false`, aparece el panel de reautenticación (`reauth_*`), que lleva a `/login?next=%2Fsettings%2Fmemoria`. La intención no se guarda.
+1. Al pulsarlo se lee `brain-count-pending`. Si `sesion_reciente` es `false`, aparece el panel de reautenticación (`reauth_*`), que lleva a `/login?reauth=1&next=%2Fsettings%2Fmemoria`. La intención no se guarda y la URL de vuelta no lleva consulta: el servidor descarta cualquier `next` con `?`, `=` o `&`. Login, con sesión y `reauth` exactamente "1", no redirige: muestra el correo de la sesión en solo lectura y envía siempre ese correo; el `next` es `/settings/memoria` salvo otra ruta interna válida sin consulta. Con 429 o 503 no dice "enviado". En este modo el login muestra arriba la línea `reauth_login_intro` con el enlace `reauth_login_back`, la pista `reauth_login_email_hint`, el botón `reauth_login_submit` y, al enviar, `reauth_login_sent` (sin las frases del login normal). El caso del enlace de reingreso vencido (`error=invalid_link`) se describe en 4.4b. "Enviar otro enlace" reenvía directo, con un clic, y se habilita a los 65 s (el login normal, a los 60 s) para no caer en la ventana de 60 s del servidor. El panel (`reauth_*`) aparece en el lugar donde se pulsó la acción: dentro del detalle de la entrada, en la tarjeta de la propuesta, bajo el interruptor. Al volver, la persona vuelve a pulsar la acción.
 2. Si la sesión es reciente, se envía `POST /brain-set-confirm-option {valor}`. Respuesta 200: el toast que corresponda.
 3. Si llega `reauth_required`, el switch vuelve a su lugar y aparece el panel.
 
+### 4.4b Login en reingreso (ronda 8)
+Solo con sesión. Se entra por `reauth=1` (valor exacto) o por `error=invalid_link` **con una marca vigente**: al enviar con éxito en reingreso, Login guarda `cv_reauth_sent_at` (hora en ms) en `localStorage` (no en `sessionStorage`: el enlace del correo se abre en otra pestaña), vigente 30 minutos. Sin marca vigente (ausente, no numérica, futura, caducada), `invalid_link` con sesión redirige a "/" como antes (un enlace viejo, una invitación o un enlace ya usado no abren el reingreso). El envío de un login normal la borra, y la marca se consume al leerla: Login la lee una sola vez al montar (estado inicial) y la borra de `localStorage` en un efecto, así que solo cubre el "segundo clic" inmediato y no los 30 minutos siguientes. Un reload tras consumirla redirige a "/" (aceptado). La marca es una heurística del navegador, no de la persona: otra persona en el mismo navegador, o la misma en otro, no se distingue. En reingreso no se llama a `rememberNext` (el destino ya viaja en el token).
+
+| Estado | Qué ve la persona |
+|---|---|
+| Entrada por `reauth=1` | `reauth_login_intro`, enlace `reauth_login_back` a `reauthNext(next)`, correo de la sesión en solo lectura con `reauth_login_email_hint`, botón `reauth_login_submit`. Sin el pie "Te enviamos un enlace a tu correo. Sin contraseña." |
+| Entrada por `invalid_link` con marca | Lo anterior, pero sin la tarjeta genérica "El enlace expiró…" y sin `reauth_login_intro`: un solo mensaje, `reauth_login_link_used` (con `role="alert"`), encima del enlace Volver. El mensaje desaparece en cuanto se envía un enlace nuevo (`sent`) |
+| `invalid_link` sin marca | Redirige a "/" |
+| Enviado | `reauth_login_sent` con el correo de la sesión (un solo texto, con o sin pestaña nueva), sin el correo de contacto en texto plano; debajo, el mismo bloque del login normal con el enlace "escríbenos" (`mailto:team@cloudvalley.vc?subject=Confirmar%20que%20soy%20yo`); se guarda la marca |
+| Cooldown | "Reenviar en Ns" deshabilitado 65 s; luego "Enviar otro enlace" reenvía con un clic |
+| 429 | `reauth_login_rate_limited` en el formulario; sin aviso de envío ni marca |
+| Fallo de red o 503 | `reauth_login_error`; sin aviso de envío ni marca |
+| Correo | Siempre el de la sesión, nunca el input ni el DOM |
+
+Los paneles de Guardar y Confirmar (borrador o propuesta en pantalla) son un enlace real (`<a target="_blank" rel="noopener noreferrer">`, sin `window.open`) a este Login en una pestaña nueva, y avisan "Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Guardar" (o Confirmar). Un enlace pulsado no lo bloquea un bloqueador de ventanas y se abre también con clic medio. El detalle de Deshacer todo y el interruptor del dueño navegan en la misma pestaña (no hay borrador que perder). Si Deshacer un archivado recibe `reauth_required`, el aviso es el de las demás fallas de deshacer: `archive_undo_reauth` ("No pudimos deshacer. La entrada quedó archivada.") con la acción "Crear de nuevo" (abre el formulario con el borrador); no ofrece "Confirmar que soy yo".
+
+Criterios de aceptación:
+- CA-R8-1: con sesión, `error=invalid_link` y marca vigente, se ve el reingreso; sin marca (o caducada, no numérica o futura), redirige a "/".
+- CA-R8-2: un 429 en reingreso muestra `reauth_login_rate_limited`, no dice "enviado" y no guarda la marca.
+- CA-R8-3: un fallo de red o un 503 muestra `reauth_login_error`, no dice "enviado" y no guarda la marca.
+- CA-R8-4: tras enviar, el reenvío sigue deshabilitado a los 60 s, se habilita a los 65 s y reenvía con un clic.
+- CA-R8-5: el panel con `newTabHint` es un enlace real con `target="_blank"` y `rel` con `noopener`, y no llama a `window.open`; sin `newTabHint` navega como antes.
+- CA-R8-6: la marca `cv_reauth_sent_at` se consume al leerla: tras montar Login deja de estar en `localStorage` y un segundo montaje sin marca redirige a "/".
+- CA-R8-7: deshacer un archivado con `reauth_required` muestra "No pudimos deshacer. La entrada quedó archivada." con "Crear de nuevo" que abre el formulario con el borrador, y sin "Confirmar que soy yo".
+
+### 4.4c Foco, solo lectura y cierre de diálogos (ronda 10, correcciones tras la medición en navegador)
+Decisiones de comportamiento; cada una tiene su prueba.
+- **Panel de reautenticación (`ReauthPanel`, P-01).** Al montarse se desplaza a la vista (`scrollIntoView({block:"nearest"})`, con `behavior` auto si la persona pidió menos movimiento) y lleva el foco a "Confirmar que soy yo". Vale en todos sus lugares (Editar, propuesta, detalle, interruptor): es un estado de error accionable (`role="alert"`) que suele aparecer al final de un cuerpo con scroll, fuera de la vista.
+- **Foco inicial del detalle (P-07).** Va al título del diálogo (`tabIndex=-1`), no a la primera acción del pie ni a "Deshacer todo lo que anotó esta IA", que es una acción masiva. Se aplica también al reabrirlo tras cancelar Editar.
+- **Foco al cerrar el resultado de Deshacer (P-08).** Al cerrar "Listo" (Escape o Cerrar) tras un Deshacer que escribió, el foco va al título "En uso", como tras Archivar. El detalle ya no está para recibirlo.
+- **Un solo diálogo a la vez al editar (P-05).** Abrir Editar desde el detalle cierra el detalle (conserva el id). Cancelar o cerrar sin guardar lo reabre; al guardar con cambio aplicado, el detalle vuelve ya con la versión nueva (el id cambia en cada versión); si el cambio queda pendiente de confirmar, el detalle vuelve con la entrada sin cambios.
+- **Tras un Deshacer con éxito (P-05).** El detalle se cierra en cuanto el servidor confirma, porque la entrada puede haber cambiado y Editar y Archivar actuarían sobre algo viejo. Durante la confirmación el detalle **sigue abierto debajo**: el reingreso vuelve a él. Ese doble diálogo (confirmación sobre detalle) queda como P3 documentado en el backlog (BL-26).
+- **Título de la confirmación de Deshacer (P-04).** Usa `text-balance`: si baja de línea, reparte las palabras y el nombre de la persona no queda partido ni solo en la segunda línea. El nombre va completo en una sola pieza marcada.
+- **Ancho de la confirmación (decisión, ADR-0079).** `ConfirmationDialog` es angosto (448 px) y `FormDialog` regular (576 px). La diferencia se queda: una confirmación es una pregunta corta con una sola acción, y por eso es más angosta que un formulario.
+- **Etiquetas de Editar y Crear (P-03).** Tipo, Título y Texto usan la misma etiqueta del catálogo (`TextField`, `SelectField`, `TextAreaField`). En Editar el tipo es un campo de solo lectura con la ayuda `write_type_fixed_hint`.
+- **Solo lectura (P-09).** Un campo de entrada de solo lectura (`readOnly`) se ve distinto de uno editable: superficie `--surface-sidebar` y texto `--text-secondary`, sin cambiar borde ni foco. El correo del reingreso lleva además `aria-readonly`.
+- **"Deshacer todo lo que anotó esta IA" (P-06).** Es un `ActionLink` (botón con el aspecto de enlace de acción), que se alinea con el borde del contenido sin márgenes sueltos; usa `aria-disabled` mientras hay una escritura en curso.
+- **Aviso de Editar (textos).** La persona y el cliente van en negrita (peso medio). Quien no puede ver la sesión de la IA (`sesion_ia` ausente) ve el nombre de `conexion.persona_nombre` si el servidor lo manda; solo si no hay nombre dice "una IA conectada". El aviso de "No pudimos deshacer…" dura lo que su texto necesita (`toastDurationMs`).
+
 ### 4.5 Deshacer todo lo de esta conexión de IA (N2, N3, N5, N6)
 
-**1. Abrir.** Al pulsar el botón se lee `brain-count-pending`. Si `sesion_reciente` es `false`, aparece el panel en la fila y no se abre el diálogo.
+**1. Abrir.** Al pulsar el botón se lee `brain-count-pending`. Si `sesion_reciente` es `false`, **no se cierra el detalle** ni se abre el diálogo: el panel de reingreso aparece **dentro del detalle de la entrada**, junto al botón pulsado (igual que al Archivar). No hay panel sobre la lista. Si `sesion_reciente` es `true`, cualquier panel de reingreso que hubiera quedado se limpia.
 
 **2. Diálogo.** `ConfirmationDialog` con `variant="destructive"` y **una sola acción**. `description` lleva **solo** `revert_confirm_body`. El resto va en una **propiedad nueva `children`**, que se renderiza entre el encabezado y el pie. Esa propiedad pasa por `design-system-architect` antes de construir. El foco inicial queda en **Cancelar**: es el `AlertDialogCancel` de `ConfirmationDialog.tsx:53`, y Radix lo enfoca por defecto (sin verificar en navegador). En `children` van, en este orden:
 - **Una línea sobre la conexión**, según tres casos:
   - **Propia y activa:** `entrada.sesion_ia` está en `connections[].id`. Esa lista solo trae conexiones activas y vivas de quien mira [verificado]. Se muestra la casilla `revert_disconnect_checkbox`, desmarcada por defecto, con la fecha `creada` de esa conexión, y debajo `revert_disconnect_chat_note`.
-  - **Cualquier otro caso** (conexión ajena, propia ya revocada o vencida, o `mcp-connections-list` que falló): no hay casilla. La línea es `revert_other_hint` si hay `autor_nombre`, o `revert_other_gone_hint` si no lo hay. `revert_other_gone_hint` dice "ya no puede proponer" porque las conexiones de quien sale se revocan solas (`ORPHAN_REASONS`: `inactive`, `org_changed` y otros [verificado]).
+  - **Cualquier otro caso** (conexión ajena, propia ya revocada o vencida, o `mcp-connections-list` que falló): no hay casilla. La pista es `revert_other_hint`, neutral (no afirma de quién es ni si sigue conectada) y solo si hay datos de conexión; se oculta si la conexión propia ya se desconectó.
   - **Sin `conexion`:** no hay línea.
 
   Nota: `brain_names.connection_info` no mira si la conexión está activa [verificado], así que `conexion` presente no prueba que siga conectada. Por eso, fuera del caso propio y activo, el texto no lo afirma.
@@ -513,11 +554,11 @@ Se envía `POST /brain-discard {proposal_id}`, sin diálogo. Respuesta 200: `pro
 
 **3. Etiqueta de la acción:**
 - `revert_confirm_action` sin la casilla marcada;
-- `revert_confirm_and_disconnect_action` con la casilla marcada.
+- con la casilla marcada, el mismo `revert_confirm_action` con "y desconectar" (`withDisconnect`).
 
 **4. Al pulsar la acción:**
 1. Se deshabilitan la acción, Cancelar y la casilla (`busy`).
-2. **Se vuelve a leer `brain-count-pending`** (N2) **antes de cualquier escritura**. Si `sesion_reciente` es `false`, se cierra el diálogo y aparece el panel en la fila. No se hace nada más.
+2. **Se vuelve a leer `brain-count-pending`** (N2) **antes de cualquier escritura**. Si `sesion_reciente` es `false`, se cierra el diálogo y se vuelve al detalle, que muestra el panel dentro. No se hace nada más.
 3. **Si la casilla está marcada:**
    1. La región anuncia `revert_step_disconnecting`.
    2. Se envía `POST /mcp-connection-revoke {connection_id: sesion_ia}`.
@@ -531,8 +572,8 @@ Se envía `POST /brain-discard {proposal_id}`, sin diálogo. Respuesta 200: `pro
    1. La región anuncia `revert_step_reverting`.
    2. Se envía `POST /brain-revert-connection {sesion_ia}`.
    3. Según la respuesta:
-      - **200:** se cierra el diálogo y se muestra el toast que corresponda. Si la conexión se revocó, lleva el prefijo `disconnected_prefix`.
-      - **`reauth_required` en este paso** (la sesión venció entre la lectura y el envío): se cierra el diálogo y aparece el panel. Si ya se había revocado, se agrega `revert_after_disconnect_reauth`. Nunca "Prueba de nuevo".
+      - **200:** se cierra el diálogo, se limpia cualquier panel de reingreso y se muestra el toast que corresponda. Si no hay mensaje de lo hecho, nunca se cierra en silencio: se muestra `revert_omitted_by_person` o `revert_nothing`. Si la conexión se revocó, lleva el prefijo `disconnected_prefix`.
+      - **`reauth_required` en este paso** (la sesión venció entre la lectura y el envío): se cierra el diálogo y se vuelve al detalle con el panel dentro. Si ya se había revocado, se agrega `revert_after_disconnect_reauth`. Nunca "Prueba de nuevo".
       - **Otro error después de revocar:** `revert_after_disconnect_failed`. La acción vuelve a estar habilitada, sin casilla, porque ya está desconectada.
       - **`read_limit`:** `revert_rate_limit`.
 
@@ -644,11 +685,12 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `revert_confirm_body_capped` | Diálogo, truncado | Al menos {n} entradas que anotó esta IA dejan de usarse y vuelve a quedar en uso lo que cada una había reemplazado. También se descartan sus propuestas por confirmar. No podrás verlas ni recuperarlas desde aquí: si necesitas una de nuevo, {pide_proponer_min} |
 | `revert_disconnect_checkbox` | Casilla, IA propia y activa | Desconectar también esta IA (conectada el {fecha_conexion}). Dejará de funcionar hasta que la vuelvas a conectar. |
 | `revert_disconnect_chat_note` | Bajo la casilla | Si la estás usando ahora en un chat, también se corta ahí. |
-| `revert_other_hint` | Diálogo | Si esta IA sigue conectada, puede volver a proponer. Solo {nombre}, que la conectó, puede desconectarla. |
+| `revert_other_hint` | Diálogo | Si esta IA sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla desde Conexiones de IA. |
 | `revert_go_to_connections` | Diálogo, enlace | Ir a Conexiones de IA |
-| `revert_other_gone_hint` | Diálogo | Esta IA era de una persona que ya no está en tu {entidad}: ya no puede proponer. |
+| `revert_nothing_left_title` | Diálogo, título | No queda nada por archivar |
+| `revert_nothing_left` | Diálogo | Archivaste todo lo que había editado una persona. |
 | `revert_confirm_action` | Acción | Deshacer {n} entradas (con `n = 1`: "Deshacer 1 entrada"; con tope: "Deshacer al menos {n} entradas") |
-| `revert_confirm_and_disconnect_action` | Acción, casilla marcada | Deshacer {n} entradas y desconectar (con `n = 1`: "Deshacer 1 entrada y desconectar") |
+| `revert_confirm_action` con casilla | Acción, casilla marcada | Deshacer {n} entradas y desconectar (con `n = 1`: "Deshacer 1 entrada y desconectar") |
 | `revert_cancel` | Botón | Cancelar |
 | `revert_step_disconnecting` | `aria-live` y texto | Desconectando esta IA… |
 | `revert_step_reverting` | `aria-live` y texto | Deshaciendo las entradas… |
@@ -670,9 +712,25 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `owner_switch_off` | Toast | Ahora cualquier miembro puede confirmar la memoria. |
 | `owner_switch_error` | Switch | No pudimos guardar el cambio. Prueba de nuevo. |
 | `owner_only` | Switch | Solo el dueño de tu {entidad} puede cambiar esto. |
-| `reauth_title` | Panel | Vuelve a entrar para seguir |
-| `reauth_body` | Panel | Por seguridad, este cambio pide que hayas entrado hace menos de 10 minutos. Te enviaremos un enlace a tu correo y volverás aquí. |
-| `reauth_action` | Botón | Volver a entrar |
+| `reauth_title` | Panel | Confirma que eres tú |
+| `reauth_body` | Panel de Deshacer todo (por defecto) | Para deshacer lo que anotó esta IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
+| `reauth_body_confirm` | Panel de la tarjeta de propuesta | Antes de confirmar esta propuesta, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Confirmar. |
+| `reauth_body_save` | Panel del formulario de entrada | Antes de guardar, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Guardar. |
+| `reauth_newtab_save` / `reauth_newtab_confirm` | Bajo el panel del formulario / de la tarjeta | Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Guardar. (o Confirmar.) |
+| `reauth_body_switch` | Panel del interruptor del dueño | Para cambiar quién confirma, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
+| `reauth_body_connect` | Panel de "Quién puede conectar" | Para cambiar quién puede conectar IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
+| `reauth_action` | Botón | Confirmar que soy yo |
+| `reauth_login_intro` | Login en reingreso, arriba del correo | Para seguir, confirma que eres tú con un enlace a tu correo. |
+| `reauth_login_back` | Login en reingreso, enlace secundario a `reauthNext(next)` | Volver |
+| `reauth_login_link_used` | Login por `invalid_link` con marca, encima de Volver (único mensaje; reemplaza a `reauth_login_already_in`) | Ese enlace ya no sirve: venció o ya se usó. Si ya lo abriste, vuelve y pulsa el botón de nuevo. Si te vuelve a pedir que confirmes, pide un enlace nuevo aquí. |
+| `archive_undo_reauth` | Aviso de Deshacer un archivado con `reauth_required` | No pudimos deshacer. La entrada quedó archivada. |
+| `reauth_login_email_hint` | Login en reingreso, bajo el correo | El enlace llegará al correo con el que entraste. |
+| `reauth_login_submit` | Login en reingreso, botón | Enviarme el enlace |
+| `reauth_login_sent` | Login en reingreso, tras enviar | Te enviamos un enlace a {correo}. Ábrelo en este navegador y después pulsa de nuevo el botón donde lo dejaste. Si no llega en unos minutos, revisa el correo no deseado o escríbenos a team@cloudvalley.vc. |
+| `reauth_login_error` | Login en reingreso, fallo de red o 503 | No pudimos enviar el enlace. Prueba de nuevo en un momento. |
+| `reauth_login_rate_limited` | Login en reingreso, 429 | Recibimos muchas solicitudes de acceso desde esta conexión. Espera un rato, hasta una hora, y vuelve a intentarlo. |
+| `entry_edited_from_ai` | Detalle de una entrada editada | Editada por {autor}. Antes la anotó la IA de {nombre de la conexión}. (sin nombre: "Antes la anotó una IA.") |
+| `entry_edited_keeps` | Detalle | Esta entrada sigue en uso aunque deshagas lo que anotó la IA. Para quitarla, archívala. |
 | `hash_mismatch` | Tarjeta | La propuesta cambió mientras la mirabas. Revísala de nuevo antes de confirmar. |
 | `not_pending` | Tarjeta o toast | Otra persona ya confirmó o descartó esta propuesta. |
 | `proposal_not_found` | Toast | Esta propuesta ya no existe. Actualizamos la lista. |
@@ -861,7 +919,7 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 - CA-45: mientras R-0 no esté desplegado, el enlace `/settings?bloque=memoria` que deja la IA abre igual la pestaña con el foco en Memoria (alias).
 - CA-47 (W4 y A): una startup sin `ai_load` y con conexiones vivas ve `ai_connect_no_plan` sin dirección, sus filas con "En pausa por el plan" y Desconectar. La siguiente llamada MCP responde 403 `plan_no_ai`. Se prueba con dueña y con miembro (cada una ve su línea).
 - CA-48: un miembro con `solo_duenos: true` ve el bloque, `ai_connect_owners_only`, sin dirección ni "Copiar dirección", y sus conexiones con "En pausa". Ningún texto nombra a una persona.
-- CA-49: la dueña cambia a "Solo los dueños" con sesión reciente. Confirma, `POST /mcp-set-owners-only` responde 200 `{solo_duenos: true}`, la lista se relee y el historial de `mcp_org_settings` suma una entrada con valor anterior y nuevo; `mcp_config_audit` no cambia. Sin sesión reciente, el 401 `reauth_required` muestra el panel "Volver a entrar" y no se escribe nada. Volver a "Todas las personas" no pide confirmación y guarda `false` explícito. Un miembro o el admin que llaman a la función directo reciben 403 `not_allowed`. La dueña de una startup sin plan ve el interruptor.
+- CA-49: la dueña cambia a "Solo los dueños" con sesión reciente. Confirma, `POST /mcp-set-owners-only` responde 200 `{solo_duenos: true}`, la lista se relee y el historial de `mcp_org_settings` suma una entrada con valor anterior y nuevo; `mcp_config_audit` no cambia. Sin sesión reciente, el 401 `reauth_required` muestra el panel de reingreso (`reauth_action`: "Confirmar que soy yo") y no se escribe nada. Volver a "Todas las personas" no pide confirmación y guarda `false` explícito. Un miembro o el admin que llaman a la función directo reciben 403 `not_allowed`. La dueña de una startup sin plan ve el interruptor.
 - CA-50: con `org_habilitada: false`, fuera de la ruta el bloque y la línea no aparecen si no hay conexiones; por la ruta se ve `ai_connect_org_disabled`. Con conexiones, las filas dicen "En pausa".
 - CA-51b (precedencia): con varias causas a la vez, la fila, la línea del bloque y la línea de Memoria usan la misma causa, la primera de global, org, plan y owners. Con `interruptor: false` y conexiones, la fila dice "En pausa" (no "En pausa por el plan") y conserva Desconectar; la línea de Memoria dice `memory_connections_line_paused`.
 - CA-66 (terminología): ningún texto del bloque Conexiones de IA ni de su línea en Memoria dice "organización", ni para founder ("startup") ni para investor ("fondo"), comprobado por rol. El nombre propio de la entidad llega como {nombre_org}.
@@ -1111,7 +1169,7 @@ Fuente: `brain_config.py` [verificado]. Los valores iniciales los puede subir el
 9. **La insignia queda vieja.** Aceptado por el tope de lecturas.
 10. **Publicar sin textos legales.** Es bloqueo de publicación explícito (sección 16).
 11. **Prometer en un texto legal una retención que el código no cumple** (J1, J2). R-7 y R-9 son dependencias de publicación; la sección 16 espera a que existan.
-12. **Tope de 50 nombres** (MCP-60). "Una persona que ya no está" puede ser falso y llevar a `revert_other_gone_hint`, que diría "ya no puede proponer" sin que sea cierto. Riesgo declarado. Recomiendo atender MCP-60 antes de abrir a organizaciones grandes.
+12. **Tope de 50 nombres** (MCP-60). "Una persona que ya no está" puede ser falso y llevar a `revert_other_gone_hint`, que se eliminó: la pista actual es neutral y no afirma nada sobre la persona. Riesgo declarado. Recomiendo atender MCP-60 antes de abrir a organizaciones grandes.
 13. **Casilla dentro de un `<p>`.** El HTML sería inválido si no se resuelve (DR-3).
 14. **Desfase de despliegue.** Un 404 sin `code` en `brain-*` oculta el bloque; en revocar se trata como 503 y nunca oculta nada.
 
