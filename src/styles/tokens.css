@@ -76,6 +76,9 @@
   --progress-h:7px; --progress-label-w:160px; --progress-value-w:48px;
   --opacity-disabled:.5;
   --border-control:#78716C; /* contorno de Checkbox, Switch apagado e Input: 4,8:1 en claro, 3,65:1 sobre la tarjeta en oscuro */
+  /* Fondo del campo de solo lectura (2026-12-23, pendiente de aprobación): distinto del campo editable (--surface-card) en
+     ambos temas. Claro #F5F5F4: --text-secondary 6,99:1. Oscuro #292524: --text-secondary 10,18:1 (ver bloque oscuro). */
+  --surface-readonly:#F5F5F4;
   --overlay:rgb(12 10 9 / .8); /* fondo detrás de ventanas modales (reemplaza bg-black/80) */
 
   /* Agregados el 2026-11-30 (ADR-0033): medidas y valores que las pantallas usaban sin token. Pendientes de aprobación. */
@@ -161,6 +164,9 @@
   /* Agregados el 2026-11-29: sin ellos heredaban el fondo claro y el texto quedaba cerca de 1,6:1. */
   --success-subtle:#052E16; --warning-subtle:#2B1D06;
   --border-control:#78716C;
+  /* Solo lectura un paso más claro que el campo editable (#1C1917): 1,15:1 contra la tarjeta y 1,30:1 contra --bg;
+     --text-secondary 10,18:1 y --border-control 3,16:1 sobre este fondo. */
+  --surface-readonly:#292524;
   --focus-ring:0 0 0 2px var(--bg), 0 0 0 4px var(--text); /* tinta clara: ver el bloque :root (INV-30) */
 
   /* Alias de gráficos y monograma: se repiten para resolverse con los valores oscuros (ver :root). */

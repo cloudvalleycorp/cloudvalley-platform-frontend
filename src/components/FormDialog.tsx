@@ -39,6 +39,7 @@ export function FormDialog({
   footerClassName,
   preventDismiss = false,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   size,
   error,
 }: {
@@ -62,6 +63,8 @@ export function FormDialog({
   preventDismiss?: boolean;
   /** Foco inicial propio. Sin esto Radix enfoca el primer control del DOM, que es el pie (Cancelar) si el contenido aún no tiene controles. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Destino propio al cerrar. `preventDefault()` evita que el foco vuelva a quien abrió el diálogo (p. ej. cuando otro diálogo ya tomó el foco). */
+  onCloseAutoFocus?: (event: Event) => void;
   /**
    * ADR-0079, primer corte. Sin `size` el diálogo es el de siempre (448, cuerpo de 60vh con su scroll). Con `size`: ancho por token,
    * una sola zona de scroll (el cuerpo), encabezado y pie fijos, clic fuera no cierra, y `busy` bloquea Escape, la X y Cancelar.
@@ -76,6 +79,7 @@ export function FormDialog({
         <DialogContent
           hideClose={busy}
           onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "flex max-h-dialog max-w-viewport flex-col gap-0 overflow-hidden rounded-card p-0 sm:rounded-card",
             SIZE_CLASS[size],
@@ -118,6 +122,7 @@ export function FormDialog({
       <DialogContent
         className={cn("sm:max-w-surface-md", contentClassName)}
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={preventDismiss ? (e) => e.preventDefault() : undefined}
         onInteractOutside={preventDismiss ? (e) => e.preventDefault() : undefined}
       >

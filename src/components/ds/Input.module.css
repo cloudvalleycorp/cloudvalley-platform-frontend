@@ -49,6 +49,14 @@
   border-color: var(--danger);
 }
 
+/* Solo lectura: --surface-readonly (distinto del campo editable en claro y en oscuro) y texto secundario, para que no
+   parezca editable. Conserva borde y foco. */
+.control[readonly] {
+  background: var(--surface-readonly);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
 .control:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
