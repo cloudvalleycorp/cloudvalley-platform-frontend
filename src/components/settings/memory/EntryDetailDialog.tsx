@@ -121,7 +121,7 @@ export function EntryDetailDialog({
                 : memoriaText.entry_edited_by(author, markThirdParty)
               : cliente !== null
                 ? memoriaText.entry_origin(originName, cliente, markThirdParty)
-                : memoriaText.entry_origin_no_connection(originName, markThirdParty)
+                : memoriaText.entry_origin_no_connection(originName ?? author, markThirdParty)
           }
         />
         {confirmedBy && confirmedBy !== author && (

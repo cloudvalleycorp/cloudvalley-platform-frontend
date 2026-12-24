@@ -329,6 +329,15 @@ describe("detalle, edición y archivo", () => {
     expect(detail.textContent).toContain("Editada por Ana. Antes la anotó una IA.");
   });
 
+  it("el detalle de una entrada escrita a mano (sin conexión) nombra a su autor y no dice 'una persona que ya no está'", async () => {
+    entradas = [entry("en_mano0001", { conexion: null, sesion_ia: undefined, editada_por_persona: false, autor_nombre: "Ana", autor_ya_no_pertenece: false })];
+    setup();
+    await click(await screen.findByRole("button", { name: "Entrada en_mano0001" }));
+    const detail = await screen.findByRole("dialog", { name: "Entrada en_mano0001" });
+    expect(detail.textContent).toContain("Anotada por Ana.");
+    expect(detail.textContent).not.toContain("ya no está");
+  });
+
   it("una entrada editada por una persona dice 'Editada por' en la fila; el detalle explica el deshacer y el diálogo no la cuenta", async () => {
     entradas = [
       entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true }),
