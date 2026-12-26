@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLayout } from "./AppLayout";
-import { MemoriaApiError } from "@/lib/memoria";
+import { MemoryApiError } from "@/lib/memory";
 
 // Insignia de pendientes del menú (flujo Memoria 3.7): avatar, ítem Configuración y pestaña de la organización.
 const h = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth }));
-vi.mock("@/lib/memoria", async (orig) => ({ ...(await orig<typeof import("@/lib/memoria")>()), fetchCountPending: (...a: unknown[]) => h.count(...a) }));
+vi.mock("@/lib/memory", async (orig) => ({ ...(await orig<typeof import("@/lib/memory")>()), fetchCountPending: (...a: unknown[]) => h.count(...a) }));
 vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }));
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => ({ startup: null }) }));
 vi.mock("@/hooks/useHasSheetConnections", () => ({ useHasSheetConnections: () => ({ hasSheets: false }) }));
@@ -40,8 +40,8 @@ const founder = {
   portfolio_company_names: [],
 };
 
-const answer = (por_confirmar: number | null, puede_confirmar = true) =>
-  h.count.mockResolvedValue({ puede_confirmar, es_dueno: true, solo_dueno_confirma: false, tiene_dueno_activo: true, sesion_reciente: true, por_confirmar });
+const answer = (to_confirm: number | null, can_confirm = true) =>
+  h.count.mockResolvedValue({ can_confirm, is_owner: true, owner_only_confirms: false, has_active_owner: true, recent_session: true, to_confirm });
 
 function Where() {
   return <output data-testid="url">{useLocation().pathname}</output>;
@@ -107,7 +107,7 @@ describe("Insignia en el avatar y el ítem Configuración (encabezado)", () => {
   });
 
   it.each([[401, "login"], [403, "not_allowed"], [404, "route_missing"]] as const)("un error %s del conteo no rompe el menú ni muestra insignia", async (status, kind) => {
-    h.count.mockRejectedValue(new MemoriaApiError(status, null, kind));
+    h.count.mockRejectedValue(new MemoryApiError(status, null, kind));
     layout();
     await waitFor(() => expect(h.count).toHaveBeenCalled());
     expect(screen.getByRole("banner").querySelector("[data-count]")).toBeNull();

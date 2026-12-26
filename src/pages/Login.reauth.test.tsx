@@ -313,8 +313,8 @@ describe("Login: enlace de reingreso vencido con sesión", () => {
   });
 
   it("reauth_login_already_in ya no existe en el catálogo", async () => {
-    const { memoriaText } = await import("@/lib/memoriaText");
-    expect("reauth_login_already_in" in memoriaText).toBe(false);
+    const { memoryText } = await import("@/lib/memoryText");
+    expect("reauth_login_already_in" in memoryText).toBe(false);
   });
 
   it("el enlace Volver con un next inválido cae a /settings/memoria", () => {

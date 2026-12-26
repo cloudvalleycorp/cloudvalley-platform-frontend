@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useConfirmProposal, useMcpConnections, useMemoryCount, useMemoryPending } from "@/hooks/useMemoria";
+import { useConfirmProposal, useMcpConnections, useMemoryCount, useMemoryPending } from "@/hooks/useMemory";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 function make() {
@@ -42,7 +42,7 @@ describe("hooks de la memoria", () => {
   });
 
   it("confirmar: no marca nada hasta la respuesta y tras terminar, incluso con error, vuelve a leer el estado", async () => {
-    const f = vi.fn(async (url: string) => (url.endsWith("/brain-confirm") ? json({ code: "hash_mismatch" }, 409) : json({ puede_confirmar: true })));
+    const f = vi.fn(async (url: string) => (url.endsWith("/brain-confirm") ? json({ code: "hash_mismatch" }, 409) : json({ can_confirm: true })));
     vi.stubGlobal("fetch", f);
     const { wrapper } = make();
     const count = renderHook(() => useMemoryCount(), { wrapper });

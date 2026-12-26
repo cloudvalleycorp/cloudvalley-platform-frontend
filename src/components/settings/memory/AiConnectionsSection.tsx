@@ -9,10 +9,10 @@ import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { SectionCard } from "@/components/SectionCard";
 import { SkeletonSection } from "@/components/SkeletonSection";
 import { useAuth } from "@/contexts/AuthContext";
-import { useMcpConnections, useRevokeConnection, useSetOwnersOnly } from "@/hooks/useMemoria";
-import { fetchConnections, loginUrlFor, memoriaErrorKind, type McpConnection, type McpConnectionsList, type McpPublicClient, type MemoriaErrorKind } from "@/lib/memoria";
-import { daysUntil, formatMemoryDate, formatMemoryDateTime, formatRelativeDay, safeText } from "@/lib/memoriaFormat";
-import { entidadDe, markThirdParty, memoriaText } from "@/lib/memoriaText";
+import { useMcpConnections, useRevokeConnection, useSetOwnersOnly } from "@/hooks/useMemory";
+import { fetchConnections, loginUrlFor, memoryErrorKind, type McpConnection, type McpConnectionsList, type McpPublicClient, type MemoryErrorKind } from "@/lib/memory";
+import { daysUntil, formatMemoryDate, formatMemoryDateTime, formatRelativeDay, safeText } from "@/lib/memoryFormat";
+import { entityOf, markThirdParty, memoryText } from "@/lib/memoryText";
 import { planContactMailto } from "@/lib/plans";
 import { Marked } from "./Marked";
 import { pauseCause, type PauseCause } from "./memoryLogic";
@@ -48,8 +48,8 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
   const { role, company_id, fund_id, company_name, fund_name, is_owner } = useAuth();
   const navigate = useNavigate();
   const applicable = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
-  const entidad = entidadDe(role);
-  const orgName = (role === "investor" ? fund_name : company_name)?.trim() || `tu ${entidad}`;
+  const entity = entityOf(role);
+  const orgName = (role === "investor" ? fund_name : company_name)?.trim() || `tu ${entity}`;
   const isOwner = is_owner === true;
 
   const conns = useMcpConnections(applicable);
@@ -72,10 +72,10 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
   let view: "hidden" | "login" | "loading" | "error" | "ready";
   if (!applicable) view = "hidden";
   else if (conns.isError) {
-    const kind = memoriaErrorKind(conns.error);
+    const kind = memoryErrorKind(conns.error);
     view = kind === "login" ? "login" : kind === "not_allowed" || kind === "role_not_allowed" ? "hidden" : requested ? "error" : "hidden";
   } else if (conns.isLoading || !data) view = "loading";
-  else view = requested || list.length > 0 || (data.org_habilitada === true && data.interruptor !== false) ? "ready" : "hidden";
+  else view = requested || list.length > 0 || (data.org_enabled === true && data.switch !== false) ? "ready" : "hidden";
 
   // Lo que avisa al foco por ruta: el bloque está visible y con su id en el DOM.
   const shown = view === "ready" || view === "error";
@@ -90,16 +90,16 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
 
   if (view === "error") {
     return (
-      <AnchorBlock id="conexiones-ia" label={memoriaText.ai_connections_title} className={PH_NO_CAPTURE}>
+      <AnchorBlock id="conexiones-ia" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
         {(copyLink) => (
-          <SectionCard title={memoriaText.ai_connections_title} action={copyLink}>
+          <SectionCard title={memoryText.ai_connections_title} action={copyLink}>
             <p role="alert" className="flex items-start gap-2 text-base text-danger">
               <AlertCircle className={`${styles.icon} mt-1`} aria-hidden="true" />
-              <span>{memoriaText.ai_connections_load_error}</span>
+              <span>{memoryText.ai_connections_load_error}</span>
             </p>
             <div className="mt-3">
               <Button size="sm" variant="ghost" onClick={() => void conns.refetch()}>
-                {memoriaText.retry}
+                {memoryText.retry}
               </Button>
             </div>
           </SectionCard>
@@ -110,8 +110,8 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
 
   // ---- Estado listo ----
   const d = data as McpConnectionsList;
-  const direccion = httpsOrNull(d.direccion);
-  const shownClients = (Array.isArray(d.clientes) ? d.clientes : []).map(clientView).filter((c): c is ClientView => c !== null);
+  const direction = httpsOrNull(d.direction);
+  const shownClients = (Array.isArray(d.clients) ? d.clients : []).map(clientView).filter((c): c is ClientView => c !== null);
 
   const cause = pauseCause(d, role, isOwner);
   const goLogin = () => navigate(loginUrlFor(ROUTE));
@@ -119,9 +119,9 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
   const copyAddress = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      toast.success(memoriaText.ai_connect_copied);
+      toast.success(memoryText.ai_connect_copied);
     } catch {
-      toast.error(memoriaText.ai_connect_copy_error);
+      toast.error(memoryText.ai_connect_copy_error);
     }
   };
 
@@ -137,27 +137,27 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
     setDisconnectError(null);
     try {
       await revokeM.mutateAsync(id);
-      toast.success(memoriaText.ai_disconnected);
+      toast.success(memoryText.ai_disconnected);
       closeDisconnect();
     } catch (e) {
-      const kind = memoriaErrorKind(e);
+      const kind = memoryErrorKind(e);
       if (kind === "login") return goLogin();
       if (kind === "connection_not_available") {
         // No significa "ya estaba desconectada": se decide por la lista (sección 3.8).
         const fresh = await fetchConnections().catch(() => null);
         if (fresh && !fresh.connections.some((c) => c.id === id)) {
-          toast.success(memoriaText.ai_not_in_list);
+          toast.success(memoryText.ai_not_in_list);
           closeDisconnect();
           return;
         }
       }
-      setDisconnectError(memoriaText.ai_disconnect_error);
+      setDisconnectError(memoryText.ai_disconnect_error);
     } finally {
       setDisconnecting(false);
     }
   };
 
-  const saveOwnersOnly = async (valor: boolean) => {
+  const saveOwnersOnly = async (value: boolean) => {
     if (switchBusy) return;
     setSwitchBusy(true);
     setSwitchError(null);
@@ -165,19 +165,19 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
     try {
       // Antes de enviar se vuelve a leer el valor vigente: si ya vale lo elegido, no se escribe nada.
       const fresh = await fetchConnections();
-      if (fresh.solo_duenos === valor) {
+      if (fresh.owners_only === value) {
         await conns.refetch();
-        setSwitchNote(memoriaText.ai_who_can_connect_already);
+        setSwitchNote(memoryText.ai_who_can_connect_already);
         return;
       }
       setReauth((r) => (r === "switch" ? null : r));
-      await ownersM.mutateAsync(valor);
-      toast.success(memoriaText.ai_who_can_connect_saved);
+      await ownersM.mutateAsync(value);
+      toast.success(memoryText.ai_who_can_connect_saved);
     } catch (e) {
-      const kind: MemoriaErrorKind = memoriaErrorKind(e);
+      const kind: MemoryErrorKind = memoryErrorKind(e);
       if (kind === "login") return goLogin();
       if (kind === "reauth_required") return setReauth("switch");
-      setSwitchError(kind === "rate_limited" ? memoriaText.rate_limited : memoriaText.ai_who_can_connect_error);
+      setSwitchError(kind === "rate_limited" ? memoryText.rate_limited : memoryText.ai_who_can_connect_error);
     } finally {
       setSwitchBusy(false);
       setConfirmOwners(false);
@@ -186,52 +186,52 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
 
   const onChoose = (next: string) => {
     if (switchBusy) return;
-    if (next === "owners" && d.solo_duenos !== true) setConfirmOwners(true);
-    else if (next === "all" && d.solo_duenos !== false) void saveOwnersOnly(false);
+    if (next === "owners" && d.owners_only !== true) setConfirmOwners(true);
+    else if (next === "all" && d.owners_only !== false) void saveOwnersOnly(false);
   };
 
   // ---- Qué se muestra para conectar, en el orden de la sección 3.8 ----
   const connectBlock = () => {
-    if (cause === "global") return <p className="text-base text-text-secondary">{memoriaText.ai_connect_paused}</p>;
-    if (cause === "org") return <p className="text-base text-text-secondary">{memoriaText.ai_connect_org_disabled(entidad)}</p>;
+    if (cause === "global") return <p className="text-base text-text-secondary">{memoryText.ai_connect_paused}</p>;
+    if (cause === "org") return <p className="text-base text-text-secondary">{memoryText.ai_connect_org_disabled(entity)}</p>;
     if (cause === "plan")
       return (
         <div className="space-y-2 text-base text-text-secondary">
-          <p>{memoriaText.ai_connect_no_plan}</p>
+          <p>{memoryText.ai_connect_no_plan}</p>
           {isOwner ? (
             <p>
               <ActionLink asChild>
-                <a href={planContactMailto("Conectar una IA")}>{memoriaText.ai_connect_no_plan_owner}</a>
+                <a href={planContactMailto("Conectar una IA")}>{memoryText.ai_connect_no_plan_owner}</a>
               </ActionLink>
             </p>
           ) : (
-            <p>{memoriaText.ai_connect_no_plan_member}</p>
+            <p>{memoryText.ai_connect_no_plan_member}</p>
           )}
         </div>
       );
-    if (cause === "owners") return <p className="text-base text-text-secondary">{memoriaText.ai_connect_owners_only(entidad)}</p>;
+    if (cause === "owners") return <p className="text-base text-text-secondary">{memoryText.ai_connect_owners_only(entity)}</p>;
     return (
       <div className="space-y-4">
-        {d.solo_duenos === null && !isOwner && <p className="text-base text-text-secondary">{memoriaText.ai_connect_owners_unknown(entidad)}</p>}
-        {direccion ? (
+        {d.owners_only === null && !isOwner && <p className="text-base text-text-secondary">{memoryText.ai_connect_owners_unknown(entity)}</p>}
+        {direction ? (
           <div className="space-y-2">
-            <p className="text-base text-text-secondary">{memoriaText.ai_connect_how}</p>
+            <p className="text-base text-text-secondary">{memoryText.ai_connect_how}</p>
             <p dir="ltr" className={`text-base text-text ${styles.plain}`} data-testid="ai-address">
-              {memoriaText.ai_connect_address_label(direccion)}
+              {memoryText.ai_connect_address_label(direction)}
             </p>
-            <Button size="sm" variant="secondary" onClick={() => void copyAddress(direccion)}>
-              {memoriaText.ai_connect_copy}
+            <Button size="sm" variant="secondary" onClick={() => void copyAddress(direction)}>
+              {memoryText.ai_connect_copy}
             </Button>
           </div>
         ) : (
           <p role="alert" className="flex items-start gap-2 text-base text-danger">
             <AlertCircle className={`${styles.icon} mt-1`} aria-hidden="true" />
-            <span>{memoriaText.ai_connect_address_error}</span>
+            <span>{memoryText.ai_connect_address_error}</span>
           </p>
         )}
-        {direccion &&
+        {direction &&
           (shownClients.length === 0 ? (
-            <p className="text-base text-text-secondary">{memoriaText.ai_connect_no_clients}</p>
+            <p className="text-base text-text-secondary">{memoryText.ai_connect_no_clients}</p>
           ) : (
             <div className="space-y-4">
               {shownClients.map((c, i) => (
@@ -243,32 +243,32 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
     );
   };
 
-  const showSwitch = isOwner && d.interruptor !== false;
+  const showSwitch = isOwner && d.switch !== false;
 
   return (
-    <AnchorBlock id="conexiones-ia" label={memoriaText.ai_connections_title} className={PH_NO_CAPTURE}>
+    <AnchorBlock id="conexiones-ia" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
       {(copyLink) => (
         <SectionCard
-          title={memoriaText.ai_connections_title}
-          description={role === "investor" ? memoriaText.ai_connections_intro_fund(orgName) : memoriaText.ai_connections_intro(orgName)}
+          title={memoryText.ai_connections_title}
+          description={role === "investor" ? memoryText.ai_connections_intro_fund(orgName) : memoryText.ai_connections_intro(orgName)}
           action={copyLink}
         >
           <div className="space-y-6">
             {showSwitch && (
               <section className="space-y-3" aria-labelledby="conexiones-ia-quien">
                 <h3 id="conexiones-ia-quien" className="text-base font-medium text-text">
-                  {memoriaText.ai_who_can_connect_title}
+                  {memoryText.ai_who_can_connect_title}
                 </h3>
                 <RadioGroup
-                  value={d.solo_duenos === null ? "" : d.solo_duenos ? "owners" : "all"}
+                  value={d.owners_only === null ? "" : d.owners_only ? "owners" : "all"}
                   onValueChange={onChoose}
-                  aria-label={memoriaText.ai_who_can_connect_title}
+                  aria-label={memoryText.ai_who_can_connect_title}
                   aria-describedby="conexiones-ia-quien-ayuda"
                 >
                   {(
                     [
-                      ["all", memoriaText.ai_who_can_connect_all(orgName)],
-                      ["owners", memoriaText.ai_who_can_connect_owners],
+                      ["all", memoryText.ai_who_can_connect_all(orgName)],
+                      ["owners", memoryText.ai_who_can_connect_owners],
                     ] as const
                   ).map(([value, text]) => (
                     <label
@@ -282,7 +282,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
                   ))}
                 </RadioGroup>
                 <p id="conexiones-ia-quien-ayuda" className="text-sm text-text-secondary">
-                  {d.solo_duenos === null ? memoriaText.ai_who_can_connect_unknown : d.solo_duenos ? memoriaText.ai_owners_only_effect(orgName) : memoriaText.ai_who_can_connect_help}
+                  {d.owners_only === null ? memoryText.ai_who_can_connect_unknown : d.owners_only ? memoryText.ai_owners_only_effect(orgName) : memoryText.ai_who_can_connect_help}
                 </p>
                 {switchError && (
                   <p role="alert" className="text-sm text-danger">
@@ -290,21 +290,21 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
                   </p>
                 )}
                 <p aria-live="polite" className="text-sm text-text-secondary">
-                  {switchBusy ? memoriaText.ai_who_can_connect_saving : switchNote}
+                  {switchBusy ? memoryText.ai_who_can_connect_saving : switchNote}
                 </p>
-                {reauth === "switch" && <ReauthPanel next={ROUTE} body={memoriaText.reauth_body_connect} />}
+                {reauth === "switch" && <ReauthPanel next={ROUTE} body={memoryText.reauth_body_connect} />}
               </section>
             )}
 
-            <section ref={listRef} tabIndex={-1} className={`space-y-3 ${styles.focusable}`} aria-label={memoriaText.ai_connections_list_label}>
+            <section ref={listRef} tabIndex={-1} className={`space-y-3 ${styles.focusable}`} aria-label={memoryText.ai_connections_list_label}>
               {list.length === 0 ? (
                 <div className="space-y-2">
-                  <p className="text-base text-text">{memoriaText.ai_connections_empty(orgName)}</p>
-                  <p className="text-base text-text-secondary">{memoriaText.ai_connections_empty_help(entidad)}</p>
+                  <p className="text-base text-text">{memoryText.ai_connections_empty(orgName)}</p>
+                  <p className="text-base text-text-secondary">{memoryText.ai_connections_empty_help(entity)}</p>
                 </div>
               ) : (
                 <>
-                  <p className="text-sm text-text-secondary">{memoriaText.ai_connections_scope}</p>
+                  <p className="text-sm text-text-secondary">{memoryText.ai_connections_scope}</p>
                   <CardRows>
                     {list.map((c) => (
                       <CardRow key={c.id}>
@@ -318,7 +318,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
 
             <section className="space-y-3" aria-labelledby="conexiones-ia-conectar">
               <h3 id="conexiones-ia-conectar" className="text-base font-medium text-text">
-                {memoriaText.ai_connect_title}
+                {memoryText.ai_connect_title}
               </h3>
               {connectBlock()}
             </section>
@@ -331,11 +331,11 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
                 if (!open) closeDisconnect();
               }}
               variant="destructive"
-              title={<Marked text={memoriaText.ai_disconnect_title(markedName(target.cliente))} />}
-              description={memoriaText.ai_disconnect_body(orgName)}
-              confirmLabel={memoriaText.ai_disconnect_action}
+              title={<Marked text={memoryText.ai_disconnect_title(markedName(target.client))} />}
+              description={memoryText.ai_disconnect_body(orgName)}
+              confirmLabel={memoryText.ai_disconnect_action}
               busy={disconnecting}
-              busyLabel={memoriaText.ai_disconnecting}
+              busyLabel={memoryText.ai_disconnecting}
               onConfirm={() => void disconnect()}
               onCloseAutoFocus={(event) => {
                 // Si la fila ya no existe (se desconectó), el foco pasa a la lista; si no, vuelve al botón que abrió el diálogo.
@@ -358,11 +358,11 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
               onOpenChange={(open) => {
                 if (!open) setConfirmOwners(false);
               }}
-              title={memoriaText.ai_owners_only_confirm_title}
-              description={memoriaText.ai_owners_only_confirm_body(orgName)}
-              confirmLabel={memoriaText.ai_owners_only_confirm_action}
+              title={memoryText.ai_owners_only_confirm_title}
+              description={memoryText.ai_owners_only_confirm_body(orgName)}
+              confirmLabel={memoryText.ai_owners_only_confirm_action}
               busy={switchBusy}
-              busyLabel={memoriaText.ai_who_can_connect_saving}
+              busyLabel={memoryText.ai_who_can_connect_saving}
               onConfirm={() => void saveOwnersOnly(true)}
             />
           )}
@@ -372,29 +372,29 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
   );
 }
 
-type ClientView = { name: string; pasos: string[]; url: string | null };
+type ClientView = { name: string; steps: string[]; url: string | null };
 
 /** Un cliente se dibuja solo con nombre legible y con algo que hacer: pasos o un destino https. Si no, se descarta. */
 function clientView(client: McpPublicClient): ClientView | null {
-  const name = safeText(client?.nombre);
-  const pasos = (Array.isArray(client?.pasos) ? client.pasos : []).map((p) => safeText(p)).filter((p) => p.trim());
-  const url = httpsOrNull(client?.url_abrir);
-  if (!name.trim() || (pasos.length === 0 && !url)) return null;
-  return { name, pasos, url };
+  const name = safeText(client?.name);
+  const steps = (Array.isArray(client?.steps) ? client.steps : []).map((p) => safeText(p)).filter((p) => p.trim());
+  const url = httpsOrNull(client?.open_url);
+  if (!name.trim() || (steps.length === 0 && !url)) return null;
+  return { name, steps, url };
 }
 
 function ClientSteps({ view }: { view: ClientView }) {
-  const { name, pasos, url } = view;
+  const { name, steps, url } = view;
   return (
     <div className="space-y-2">
-      {pasos.length > 0 && (
+      {steps.length > 0 && (
         <h4 className="text-base font-medium text-text">
-          <Marked text={memoriaText.ai_connect_steps_title(markedName(name))} />
+          <Marked text={memoryText.ai_connect_steps_title(markedName(name))} />
         </h4>
       )}
-      {pasos.length > 0 && (
+      {steps.length > 0 && (
         <ol className="list-decimal space-y-1 pl-6 text-base text-text">
-          {pasos.map((p, i) => (
+          {steps.map((p, i) => (
             <li key={i} dir="auto" className={styles.plain}>
               {p}
             </li>
@@ -406,7 +406,7 @@ function ClientSteps({ view }: { view: ClientView }) {
           <ActionLink asChild>
             <a href={url} target="_blank" rel="noopener noreferrer">
               <span>
-                <Marked text={memoriaText.ai_connect_open_client(markedName(name))} />
+                <Marked text={memoryText.ai_connect_open_client(markedName(name))} />
               </span>
             </a>
           </ActionLink>
@@ -417,34 +417,34 @@ function ClientSteps({ view }: { view: ClientView }) {
 }
 
 function ConnectionRow({ conn: c, cause, onDisconnect }: { conn: McpConnection; cause: PauseCause; onDisconnect: () => void }) {
-  const created = formatMemoryDateTime(c.creada);
-  const lastUse = formatRelativeDay(c.ultimo_uso);
-  const expires = formatMemoryDate(c.vence);
-  const left = daysUntil(c.vence);
+  const created = formatMemoryDateTime(c.created);
+  const lastUse = formatRelativeDay(c.last_used);
+  const expires = formatMemoryDate(c.expires);
+  const left = daysUntil(c.expires);
   const soon = left !== null && left <= 3;
-  const label = cause === "plan" ? memoriaText.ai_connection_status_paused_plan : cause !== null ? memoriaText.ai_connection_status_paused : memoriaText.ai_connection_status;
+  const label = cause === "plan" ? memoryText.ai_connection_status_paused_plan : cause !== null ? memoryText.ai_connection_status_paused : memoryText.ai_connection_status;
   return (
     <div className="flex w-full min-w-0 flex-col gap-2" data-connection-id={c.id}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="neutral">{label}</Badge>
         <p dir="auto" className={`text-base font-medium text-text ${styles.plain}`}>
-          <Marked text={memoriaText.ai_connection_client(markedName(c.cliente))} />
+          <Marked text={memoryText.ai_connection_client(markedName(c.client))} />
         </p>
       </div>
       <p className="text-sm text-text-secondary">
-        {created && <span>{memoriaText.ai_connection_created(created)}</span>}
+        {created && <span>{memoryText.ai_connection_created(created)}</span>}
         {created && " · "}
-        <span>{memoriaText.ai_connection_last_use(lastUse)}</span>
+        <span>{memoryText.ai_connection_last_use(lastUse)}</span>
         {expires && (
           <>
             {" · "}
-            <span className={soon ? "font-medium text-text" : undefined}>{memoriaText.ai_connection_expires(expires)}</span>
+            <span className={soon ? "font-medium text-text" : undefined}>{memoryText.ai_connection_expires(expires)}</span>
           </>
         )}
       </p>
       <div>
         <Button size="sm" variant="danger" data-disconnect-id={c.id} onClick={onDisconnect}>
-          {memoriaText.ai_disconnect_button}
+          {memoryText.ai_disconnect_button}
         </Button>
       </div>
     </div>

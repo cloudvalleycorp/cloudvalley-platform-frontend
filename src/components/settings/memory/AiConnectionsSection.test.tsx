@@ -15,16 +15,16 @@ type Route_ = (init?: RequestInit) => { status?: number; body: unknown };
 let routes: Record<string, Route_> = {};
 const calls: string[] = [];
 
-const conn = (id: string, over: Record<string, unknown> = {}) => ({ id, cliente: "Claude", estado: "active", creada: "2026-11-20T10:00:00Z", vence: null, ultimo_uso: null, alcance: "x", ...over });
+const conn = (id: string, over: Record<string, unknown> = {}) => ({ id, client: "Claude", state: "active", created: "2026-11-20T10:00:00Z", expires: null, last_used: null, scope: "x", ...over });
 const list = (over: Record<string, unknown> = {}) => ({
   connections: [conn("conn_1")],
-  derecho: true,
-  org_habilitada: true,
-  interruptor: true,
-  clientes: [{ nombre: "Claude", url_abrir: "https://claude.ai/settings", pasos: ["Abre Configuración.", "Pega la dirección."] }],
-  direccion: "https://mcp.example.test/mcp",
-  solo_duenos: false,
-  tiene_dueno_activo: true,
+  entitlement: true,
+  org_enabled: true,
+  switch: true,
+  clients: [{ name: "Claude", open_url: "https://claude.ai/settings", steps: ["Abre Configuración.", "Pega la dirección."] }],
+  direction: "https://mcp.example.test/mcp",
+  owners_only: false,
+  has_active_owner: true,
   ...over,
 });
 
@@ -116,14 +116,14 @@ describe("estados del bloque Conexiones de IA", () => {
   });
 
   it("fuera de la ruta, sin conexiones y organización no habilitada: no se ve", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], org_habilitada: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], org_enabled: false }) });
     const { container } = setup(false);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     await waitFor(() => expect(container.querySelector("[data-testid='bloque-conexiones-ia']")).toBeNull());
   });
 
   it("1. global con conexiones: la fila dice En pausa (aun con plan en false) y conserva Desconectar", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ interruptor: false, derecho: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ switch: false, entitlement: false }) });
     setup();
     expect(await screen.findByText(/Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa/)).toBeInTheDocument();
     expect(screen.getByText("En pausa")).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("estados del bloque Conexiones de IA", () => {
 
   it("ningún texto del bloque dice organización, ni para startup ni para fondo", async () => {
     for (const role of ["user", "investor"]) {
-      for (const over of [{ org_habilitada: false }, { solo_duenos: null }, { connections: [] }, { solo_duenos: true }]) {
+      for (const over of [{ org_enabled: false }, { owners_only: null }, { connections: [] }, { owners_only: true }]) {
         h.auth = { role, company_id: role === "user" ? "c1" : null, fund_id: role === "investor" ? "f1" : null, company_name: null, fund_name: null, is_owner: false };
         routes["mcp-connections-list"] = () => ({ body: list(over) });
         const { container, unmount } = setup();
@@ -146,7 +146,7 @@ describe("estados del bloque Conexiones de IA", () => {
   });
 
   it("1. interruptor global apagado: solo la pausa, sin dirección ni interruptor del dueño", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ interruptor: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ switch: false }) });
     setup();
     expect(await screen.findByText(/Usar una IA conectada está en pausa por ahora/)).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
@@ -154,7 +154,7 @@ describe("estados del bloque Conexiones de IA", () => {
   });
 
   it("2. organización deshabilitada: texto, sin dirección, con la lista y el badge En pausa", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ org_habilitada: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ org_enabled: false }) });
     setup();
     expect(await screen.findByText("Conectar una IA todavía no está habilitado para tu startup. Si te interesa, escríbenos a team@cloudvalley.vc.")).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
@@ -165,7 +165,7 @@ describe("estados del bloque Conexiones de IA", () => {
   });
 
   it("3. sin plan: texto, sin dirección, badge En pausa por el plan; la dueña ve el enlace de contacto", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ derecho: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ entitlement: false }) });
     setup();
     expect(await screen.findByText(/no incluye usar una IA conectada/)).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
@@ -175,7 +175,7 @@ describe("estados del bloque Conexiones de IA", () => {
 
   it("3. sin plan, miembro: le dice que se lo comente al dueño", async () => {
     member();
-    routes["mcp-connections-list"] = () => ({ body: list({ derecho: false }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ entitlement: false }) });
     setup();
     expect(await screen.findByText(/coméntaselo/)).toBeInTheDocument();
     expect(screen.queryByText("Quién puede conectar una IA")).toBeNull();
@@ -183,7 +183,7 @@ describe("estados del bloque Conexiones de IA", () => {
 
   it("4. solo dueños y la persona es miembro: texto, sin dirección ni copiar, con su conexión en pausa", async () => {
     member();
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: true }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: true }) });
     setup();
     expect(await screen.findByText(/En tu startup, solo los dueños pueden conectar una IA/)).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
@@ -192,9 +192,9 @@ describe("estados del bloque Conexiones de IA", () => {
     expect(screen.getByRole("button", { name: "Desconectar" })).toBeInTheDocument();
   });
 
-  it("4b. solo_duenos desconocido y miembro: aviso sobre la dirección, que sí se muestra", async () => {
+  it("4b. owners_only desconocido y miembro: aviso sobre la dirección, que sí se muestra", async () => {
     member();
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: null }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: null }) });
     setup();
     expect(await screen.findByText(/No pudimos confirmar si tu startup permite conectar/)).toBeInTheDocument();
     expect(screen.getByTestId("ai-address")).toBeInTheDocument();
@@ -214,34 +214,34 @@ describe("estados del bloque Conexiones de IA", () => {
   });
 
   it("dirección null: error, sin dirección ni Copiar", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ direccion: null }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ direction: null }) });
     setup();
     expect(await screen.findByText(/No pudimos mostrar la dirección/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copiar dirección" })).toBeNull();
   });
 
   it("dirección que no es https: no se muestra ni se arma", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ direccion: "http://mcp.example.test/mcp" }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ direction: "http://mcp.example.test/mcp" }) });
     setup();
     expect(await screen.findByText(/No pudimos mostrar la dirección/)).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
   });
 
   it("un cliente que solo trae enlace no muestra el título de pasos que no existen", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ clientes: [{ nombre: "SoloEnlace", url_abrir: "https://claude.ai/settings", pasos: [] }] }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ clients: [{ name: "SoloEnlace", open_url: "https://claude.ai/settings", steps: [] }] }) });
     setup();
     expect(await screen.findByRole("link", { name: "Abrir SoloEnlace" })).toBeInTheDocument();
     expect(screen.queryByText("Cómo agregarla en", { exact: false })).toBeNull();
   });
 
   it("sin clientes: texto genérico", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ clientes: [] }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ clients: [] }) });
     setup();
     expect(await screen.findByText(/Agrega esta dirección como conector en tu IA\./)).toBeInTheDocument();
   });
 
-  it("url_abrir que no es https: no hay enlace", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ clientes: [{ nombre: "X", url_abrir: "javascript:alert(1)", pasos: ["Paso"] }] }) });
+  it("open_url que no es https: no hay enlace", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ clients: [{ name: "X", open_url: "javascript:alert(1)", steps: ["Paso"] }] }) });
     setup();
     await screen.findByText("Paso");
     expect(screen.queryByRole("link", { name: /Abrir/ })).toBeNull();
@@ -362,10 +362,10 @@ describe("Quién puede conectar", () => {
   it("pasar a Solo los dueños: confirma, guarda, relee y avisa; antes no se mueve", async () => {
     let value = false;
     routes["mcp-set-owners-only"] = (init) => {
-      value = JSON.parse(String(init?.body)).valor;
-      return { body: { solo_duenos: value } };
+      value = JSON.parse(String(init?.body)).value;
+      return { body: { owners_only: value } };
     };
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: value }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: value }) });
     setup();
     const sw = await screen.findByRole("radio", { name: "Solo los dueños" });
     expect(sw).not.toBeChecked();
@@ -375,7 +375,7 @@ describe("Quién puede conectar", () => {
     expect(posts()).toEqual([]);
     await click(within(dialog).getByRole("button", { name: "Permitir solo a los dueños" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Guardamos quién puede conectar una IA."));
-    expect(posts()).toEqual(['POST mcp-set-owners-only {"valor":true}']);
+    expect(posts()).toEqual(['POST mcp-set-owners-only {"value":true}']);
     await waitFor(() => expect(screen.getByRole("radio", { name: "Solo los dueños" })).toBeChecked());
     expect(screen.getByText(/no funcionan\. Si eliges Todas las personas/)).toBeInTheDocument();
   });
@@ -383,22 +383,22 @@ describe("Quién puede conectar", () => {
   it("volver a Todas las personas: sin confirmación", async () => {
     let value = true;
     routes["mcp-set-owners-only"] = (init) => {
-      value = JSON.parse(String(init?.body)).valor;
-      return { body: { solo_duenos: value } };
+      value = JSON.parse(String(init?.body)).value;
+      return { body: { owners_only: value } };
     };
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: value }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: value }) });
     setup();
     expect(await screen.findByRole("radio", { name: "Solo los dueños" })).toBeChecked();
     const all = screen.getByRole("radio", { name: "Todas las personas de Acme SA" });
     expect(all).not.toBeChecked();
     await click(all);
-    await waitFor(() => expect(posts()).toEqual(['POST mcp-set-owners-only {"valor":false}']));
+    await waitFor(() => expect(posts()).toEqual(['POST mcp-set-owners-only {"value":false}']));
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("si otra dueña ya lo cambió: no se envía nada y se dice", async () => {
     let n = 0;
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: n++ === 0 ? false : true }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: n++ === 0 ? false : true }) });
     setup();
     await click(await screen.findByRole("radio", { name: "Solo los dueños" }));
     await click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Permitir solo a los dueños" }));
@@ -435,8 +435,8 @@ describe("Quién puede conectar", () => {
     expect(await screen.findByTestId("where")).toHaveTextContent("next=%2Fsettings%2Fconexiones-ia");
   });
 
-  it("solo_duenos null: solo el aviso, sin opción marcada", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: null }) });
+  it("owners_only null: solo el aviso, sin opción marcada", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: null }) });
     setup();
     expect(await screen.findByText("No pudimos leer quién puede conectar una IA. Prueba de nuevo en unos minutos.")).toBeInTheDocument();
     const [all, owners] = [screen.getByRole("radio", { name: "Todas las personas de Acme SA" }), screen.getByRole("radio", { name: "Solo los dueños" })];
@@ -446,13 +446,13 @@ describe("Quién puede conectar", () => {
     let sent: unknown = null;
     routes["mcp-set-owners-only"] = (init) => {
       sent = JSON.parse(String(init?.body));
-      return { body: { solo_duenos: false } };
+      return { body: { owners_only: false } };
     };
     await click(all);
-    await waitFor(() => expect(sent).toEqual({ valor: false }));
+    await waitFor(() => expect(sent).toEqual({ value: false }));
   });
 
-  it("opciones: marca Todas cuando solo_duenos es false y Solo los dueños cuando es true", async () => {
+  it("opciones: marca Todas cuando owners_only es false y Solo los dueños cuando es true", async () => {
     setup();
     expect(await screen.findByRole("radio", { name: "Todas las personas de Acme SA" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Solo los dueños" })).not.toBeChecked();
@@ -461,7 +461,7 @@ describe("Quién puede conectar", () => {
 
   it("volver a Todas las personas: la región aria-live dice Guardando… mientras espera al servidor", async () => {
     let release: () => void = () => undefined;
-    routes["mcp-connections-list"] = () => ({ body: list({ solo_duenos: true }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ owners_only: true }) });
     const base = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (String(url).endsWith("mcp-set-owners-only") ? new Promise<Response>((r) => (release = () => r(new Response("{}", { status: 200 })))) : base(url, init))));
     setup();
@@ -480,7 +480,7 @@ describe("Quién puede conectar", () => {
 
   it("el diálogo de Solo los dueños usa su propio rótulo mientras guarda", async () => {
     let release: () => void = () => undefined;
-    routes["mcp-set-owners-only"] = () => ({ body: { solo_duenos: true } });
+    routes["mcp-set-owners-only"] = () => ({ body: { owners_only: true } });
     const base = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => (String(url).endsWith("mcp-set-owners-only") ? new Promise<Response>((r) => (release = () => r(new Response("{}", { status: 200 })))) : base(url, init))));
     setup();
@@ -495,8 +495,8 @@ describe("texto de terceros", () => {
   it("cliente, nombre y pasos con HTML o caracteres de dirección se ven como texto plano", async () => {
     routes["mcp-connections-list"] = () => ({
       body: list({
-        connections: [conn("conn_1", { cliente: "<img src=x onerror=alert(1)>‮evil" })],
-        clientes: [{ nombre: "<b>Bold</b>⁦", url_abrir: "https://claude.ai/x", pasos: ["<script>alert(1)</script>\u0007 listo"] }],
+        connections: [conn("conn_1", { client: "<img src=x onerror=alert(1)>‮evil" })],
+        clients: [{ name: "<b>Bold</b>⁦", open_url: "https://claude.ai/x", steps: ["<script>alert(1)</script>\u0007 listo"] }],
       }),
     });
     const { container } = setup();
@@ -515,9 +515,9 @@ describe("texto de terceros", () => {
   it("cliente sin nombre o sin nada que hacer: no se dibuja el bloque de pasos", async () => {
     routes["mcp-connections-list"] = () =>
       ({ body: list({
-        clientes: [
-          { nombre: "", url_abrir: "https://claude.ai/x", pasos: ["Paso huérfano"] },
-          { nombre: "Sin pasos ni enlace", url_abrir: "http://inseguro.test", pasos: [] },
+        clients: [
+          { name: "", open_url: "https://claude.ai/x", steps: ["Paso huérfano"] },
+          { name: "Sin pasos ni enlace", open_url: "http://inseguro.test", steps: [] },
         ],
       }) });
     setup();
@@ -527,20 +527,20 @@ describe("texto de terceros", () => {
   });
 
   it("cliente solo con enlace válido y nombre: se dibuja con su enlace", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ clientes: [{ nombre: "Solo enlace", url_abrir: "https://claude.ai/x", pasos: [] }] }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ clients: [{ name: "Solo enlace", open_url: "https://claude.ai/x", steps: [] }] }) });
     setup();
     expect(await screen.findByRole("link", { name: "Abrir Solo enlace" })).toBeInTheDocument();
   });
 
   it("desconectar una IA sin nombre: el título del diálogo no inventa comillas", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ connections: [conn("conn_1", { cliente: "" })] }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [conn("conn_1", { client: "" })] }) });
     setup();
     await click(await screen.findByRole("button", { name: "Desconectar" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Desconectar una IA sin nombre");
   });
 
   it("nombre vacío: Una IA sin nombre", async () => {
-    routes["mcp-connections-list"] = () => ({ body: list({ connections: [conn("conn_1", { cliente: "" })] }) });
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [conn("conn_1", { client: "" })] }) });
     setup();
     expect(await screen.findByText("Una IA sin nombre")).toBeInTheDocument();
   });

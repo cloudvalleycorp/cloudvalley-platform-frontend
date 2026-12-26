@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { REQUEST_MAGIC_LINK_URL, useAuth } from "@/contexts/AuthContext";
 import { ActionLink, Button, Card, TextField } from "@/components/ds";
-import { memoriaText } from "@/lib/memoriaText";
+import { memoryText } from "@/lib/memoryText";
 import { LoadingState } from "@/components/LoadingState";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { CaptchaChallenge } from "@/components/CaptchaChallenge";
@@ -217,14 +217,14 @@ export default function Login() {
 
         {reauth && (
           <div className="mb-4 space-y-2 text-center">
-            {!reauthByLink && <p className="text-base text-text">{memoriaText.reauth_login_intro}</p>}
+            {!reauthByLink && <p className="text-base text-text">{memoryText.reauth_login_intro}</p>}
             {reauthByLink && !sent && (
               <p role="alert" className="text-base text-text">
-                {memoriaText.reauth_login_link_used}
+                {memoryText.reauth_login_link_used}
               </p>
             )}
             <ActionLink asChild>
-              <Link to={reauthNext(nextParam)}>{memoriaText.reauth_login_back}</Link>
+              <Link to={reauthNext(nextParam)}>{memoryText.reauth_login_back}</Link>
             </ActionLink>
           </div>
         )}
@@ -233,7 +233,7 @@ export default function Login() {
           <div className="space-y-4">
             <p className="text-base text-text text-center">
               {reauth
-                ? memoriaText.reauth_login_sent(user!.email)
+                ? memoryText.reauth_login_sent(user!.email)
                 : "Si tu correo está habilitado, vas a recibir un enlace de acceso en tu casilla en los próximos minutos."}
             </p>
             {reauth ? (
@@ -283,16 +283,16 @@ export default function Login() {
               error={emailError ? <span role="alert">{emailError}</span> : undefined}
               required
               autoFocus={!reauth}
-              hint={reauth ? memoriaText.reauth_login_email_hint : undefined}
+              hint={reauth ? memoryText.reauth_login_email_hint : undefined}
             />
             {rateLimited && (
               <p role="alert" className="text-xs text-danger">
-                {reauth ? memoriaText.reauth_login_rate_limited : RATE_LIMITED_MESSAGE}
+                {reauth ? memoryText.reauth_login_rate_limited : RATE_LIMITED_MESSAGE}
               </p>
             )}
             {sendError && (
               <p role="alert" className="text-xs text-danger">
-                {memoriaText.reauth_login_error}
+                {memoryText.reauth_login_error}
               </p>
             )}
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />
@@ -302,7 +302,7 @@ export default function Login() {
                 : cooldown > 0
                 ? `Espera ${cooldown}s`
                 : reauth
-                ? memoriaText.reauth_login_submit
+                ? memoryText.reauth_login_submit
                 : "Enviar enlace de acceso"}
             </Button>
             {!reauth && (

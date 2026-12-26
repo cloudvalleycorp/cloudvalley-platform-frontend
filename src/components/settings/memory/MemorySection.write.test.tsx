@@ -14,24 +14,24 @@ vi.mock("sonner", () => ({ toast: h.toast }));
 type Route = (init?: RequestInit) => { status?: number; body: unknown };
 let routes: Record<string, Route> = {};
 const calls: string[] = [];
-let entradas: Array<Record<string, unknown>> = [];
+let entries: Array<Record<string, unknown>> = [];
 
-const stamp = { brain_version: 1, pendientes: 0 };
-const count = (over: Record<string, unknown> = {}) => ({ puede_confirmar: true, es_dueno: true, solo_dueno_confirma: false, tiene_dueno_activo: true, sesion_reciente: true, por_confirmar: 0, ...over });
+const stamp = { brain_version: 1, pending: 0 };
+const count = (over: Record<string, unknown> = {}) => ({ can_confirm: true, is_owner: true, owner_only_confirms: false, has_active_owner: true, recent_session: true, to_confirm: 0, ...over });
 const entry = (id: string, over: Record<string, unknown> = {}) => ({
-  entry_id: id, tipo: "criterio", titulo: `Entrada ${id}`, texto: `Cuerpo ${id}`, metric_id: null, fecha: null, motivo: null, fragmento_fuente: null, version: 1,
-  autor_ya_no_pertenece: false, estado: "en_uso", autor_nombre: "Ana", quien_confirmo_nombre: "Beto", conexion: null, sesion_ia: undefined, editada_por_persona: false, ...over,
+  entry_id: id, type: "criterion", title: `Entrada ${id}`, text: `Cuerpo ${id}`, metric_id: null, date: null, reason: null, source_fragment: null, version: 1,
+  author_no_longer_belongs: false, state: "in_use", author_name: "Ana", confirmed_by_name: "Beto", connection: null, ai_session: undefined, edited_by_person: false, ...over,
 });
-const applied = (over: Record<string, unknown> = {}) => ({ status: 200, body: { estado: "aplicada", accion: "crear", entry_id: "en_nueva0001", proposal_id: null, ...stamp, ...over } });
-const pending = (over: Record<string, unknown> = {}) => ({ status: 202, body: { estado: "pendiente", accion: "crear", entry_id: null, proposal_id: "pr_1", expires_at: "2027-01-05T10:00:00Z", pendiente_por: "interruptor", ...stamp, ...over } });
+const applied = (over: Record<string, unknown> = {}) => ({ status: 200, body: { state: "applied", action: "create", entry_id: "en_nueva0001", proposal_id: null, ...stamp, ...over } });
+const pending = (over: Record<string, unknown> = {}) => ({ status: 202, body: { state: "pending", action: "create", entry_id: null, proposal_id: "pr_1", expires_at: "2027-01-05T10:00:00Z", pending_by: "switch", ...stamp, ...over } });
 
 function baseRoutes(): Record<string, Route> {
   return {
     "brain-count-pending": () => ({ body: count() }),
-    "brain-list-pending": () => ({ body: { propuestas: [], total_propuestas: 0, truncado: false, ...stamp } }),
-    "brain-list-entries": () => ({ body: { entradas, truncado: false, archivadas: 0, puede_confirmar: true, ...stamp } }),
-    "mcp-connections-list": () => ({ body: { connections: [], derecho: true, org_habilitada: true, interruptor: true, clientes: [], direccion: null, solo_duenos: false, tiene_dueno_activo: true } }),
-    "brain-discard": () => ({ body: { proposal_id: "pr_1", estado: "descartada", ...stamp } }),
+    "brain-list-pending": () => ({ body: { proposals: [], total_proposals: 0, truncated: false, ...stamp } }),
+    "brain-list-entries": () => ({ body: { entries, truncated: false, archived: 0, can_confirm: true, ...stamp } }),
+    "mcp-connections-list": () => ({ body: { connections: [], entitlement: true, org_enabled: true, switch: true, clients: [], direction: null, owners_only: false, has_active_owner: true } }),
+    "brain-discard": () => ({ body: { proposal_id: "pr_1", state: "discarded", ...stamp } }),
   };
 }
 
@@ -64,7 +64,7 @@ function setup() {
 
 beforeEach(() => {
   calls.length = 0;
-  entradas = [entry("en_uno00001")];
+  entries = [entry("en_uno00001")];
   h.auth = { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null };
   h.toast.success.mockClear();
   h.toast.error.mockClear();
@@ -93,7 +93,7 @@ async function openCreate() {
 
 describe("crear una entrada", () => {
   it("lista vacía: texto con la invitación a anotar y el botón Crear", async () => {
-    entradas = [];
+    entries = [];
     setup();
     expect(await screen.findByText(/Crea la primera entrada con una regla o un criterio que sigue tu equipo\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crear" })).toBeInTheDocument();
@@ -107,13 +107,13 @@ describe("crear una entrada", () => {
     expect(h.toast.success).not.toHaveBeenCalled();
     await click(within(dlg).getByRole("button", { name: "Crear entrada" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]).toEqual({ accion: "crear", entrada_id: null, tipo: "criterio", titulo: "El MRR se mide sin IVA", texto: "Todas las cifras de MRR excluyen IVA.", motivo: null, fecha_local: null, restaurar_version: null });
+    expect(writes()[0]).toEqual({ action: "create", entry_id: null, type: "criterion", title: "El MRR se mide sin IVA", text: "Todas las cifras de MRR excluyen IVA.", reason: null, local_date: null, restore_version: null });
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Quedó en uso en la memoria de tu startup."));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.filter((c) => c === "GET brain-list-entries").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("una decisión ya no pide motivo: no hay campo, manda motivo null y fecha_local, y el formulario trae la línea de datos personales", async () => {
+  it("una decisión ya no pide motivo: no hay campo, manda motivo null y local_date, y el formulario trae la línea de datos personales", async () => {
     routes["brain-write-entry"] = () => applied();
     const dlg = await openCreate();
     await type(within(dlg).getByLabelText("Tipo"), "decision");
@@ -123,14 +123,14 @@ describe("crear una entrada", () => {
     await type(within(dlg).getByLabelText("Texto"), "Desde enero solo hay plan anual.");
     await click(within(dlg).getByRole("button", { name: "Crear entrada" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0].motivo).toBeNull();
-    expect(writes()[0].fecha_local).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(writes()[0].reason).toBeNull();
+    expect(writes()[0].local_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it("A11: un 409 topic_exists cuyo contenido ya está guardado dice 'Ya estaba guardado.' y cierra", async () => {
-    entradas = [];
+    entries = [];
     routes["brain-write-entry"] = () => {
-      entradas = [entry("en_nueva0001", { titulo: "Uno", texto: "Dos" })];
+      entries = [entry("en_nueva0001", { title: "Uno", text: "Dos" })];
       return { status: 409, body: { error: "x", code: "topic_exists" } };
     };
     const dlg = await openCreate();
@@ -183,7 +183,7 @@ describe("crear una entrada", () => {
   });
 
   it("202 por nivel en un tipo: suma la segunda oración", async () => {
-    routes["brain-write-entry"] = () => pending({ pendiente_por: "nivel" });
+    routes["brain-write-entry"] = () => pending({ pending_by: "level" });
     const dlg = await openCreate();
     await type(within(dlg).getByLabelText("Título"), "Uno");
     await type(within(dlg).getByLabelText("Texto"), "Dos");
@@ -193,7 +193,7 @@ describe("crear una entrada", () => {
   });
 
   it("400 invalid_content: el texto de A2 va bajo el campo, el borrador se conserva y el campo recibe el foco", async () => {
-    routes["brain-write-entry"] = () => ({ status: 400, body: { error: "TEXTO DEL SERVIDOR", code: "invalid_content", reason: "imperative", campo: "titulo" } });
+    routes["brain-write-entry"] = () => ({ status: 400, body: { error: "TEXTO DEL SERVIDOR", code: "invalid_content", reason: "imperative", field: "title" } });
     const dlg = await openCreate();
     const title = within(dlg).getByLabelText("Título");
     await type(title, "Usa el MRR sin IVA");
@@ -265,14 +265,14 @@ describe("detalle, edición y archivo", () => {
   };
 
   it("el detalle muestra el texto en el recuadro de tercero y 'Última actualización' solo si el servidor la manda", async () => {
-    entradas = [entry("en_uno00001", { actualizado_at: "2026-12-20T10:00:00Z" })];
+    entries = [entry("en_uno00001", { updated_at: "2026-12-20T10:00:00Z" })];
     const dlg = await openDetail();
     expect(dlg.querySelector("[data-third-party]")).toHaveTextContent("Cuerpo en_uno00001");
     expect(within(dlg).getByText(/Última actualización: 20 de diciembre de 2026/)).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Archivar" })).toBeInTheDocument();
   });
 
-  it("sin actualizado_at no se inventa la línea", async () => {
+  it("sin updated_at no se inventa la línea", async () => {
     const dlg = await openDetail();
     expect(within(dlg).queryByText(/Última actualización/)).toBeNull();
   });
@@ -289,13 +289,13 @@ describe("detalle, edición y archivo", () => {
     expect(await within(dlg).findByText("Ya hay otra entrada con ese título. Cambia el título para guardar tus cambios.")).toBeInTheDocument();
     expect(within(dlg).queryByRole("button", { name: "Editarla" })).toBeNull();
     expect(title).toHaveValue("Otro título");
-    expect(writes()[0]).toMatchObject({ accion: "reemplazar", entrada_id: "en_uno00001", tipo: "criterio", titulo: "Otro título", motivo: null, fecha_local: null });
+    expect(writes()[0]).toMatchObject({ action: "replace", entry_id: "en_uno00001", type: "criterion", title: "Otro título", reason: null, local_date: null });
   });
 
   it("editar una entrada de la IA avisa antes de guardar; una ya editada por una persona no", async () => {
-    entradas = [
-      entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1" }),
-      entry("en_dos00002", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true }),
+    entries = [
+      entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1" }),
+      entry("en_dos00002", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true }),
     ];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -314,9 +314,9 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("P3-4: el detalle de una entrada editada nombra la IA que la anotó, con o sin nombre de conexión", async () => {
-    entradas = [
-      entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Carla" }, sesion_ia: "conn_1", editada_por_persona: true, autor_nombre: "Ana" }),
-      entry("en_dos00002", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_2", editada_por_persona: true, autor_nombre: "Ana" }),
+    entries = [
+      entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1", edited_by_person: true, author_name: "Ana" }),
+      entry("en_dos00002", { connection: { client: "Claude", date: null }, ai_session: "conn_2", edited_by_person: true, author_name: "Ana" }),
     ];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -330,7 +330,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("el detalle de una entrada escrita a mano (sin conexión) nombra a su autor y no dice 'una persona que ya no está'", async () => {
-    entradas = [entry("en_mano0001", { conexion: null, sesion_ia: undefined, editada_por_persona: false, autor_nombre: "Ana", autor_ya_no_pertenece: false })];
+    entries = [entry("en_mano0001", { connection: null, ai_session: undefined, edited_by_person: false, author_name: "Ana", author_no_longer_belongs: false })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_mano0001" }));
     const detail = await screen.findByRole("dialog", { name: "Entrada en_mano0001" });
@@ -339,9 +339,9 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("una entrada editada por una persona dice 'Editada por' en la fila; el detalle explica el deshacer y el diálogo no la cuenta", async () => {
-    entradas = [
-      entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true }),
-      entry("en_dos00002", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1" }),
+    entries = [
+      entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true }),
+      entry("en_dos00002", { connection: { client: "Claude", date: null }, ai_session: "conn_1" }),
     ];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -359,7 +359,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("la fila es una sola tarjeta interactiva: sin 'Ver detalle' ni 'Versión', con fecha de actualización", async () => {
-    entradas = [entry("en_uno00001", { version: 3, actualizado_at: "2026-12-20T10:00:00Z" })];
+    entries = [entry("en_uno00001", { version: 3, updated_at: "2026-12-20T10:00:00Z" })];
     setup();
     const row = await screen.findByRole("button", { name: "Entrada en_uno00001" });
     expect(row).toHaveTextContent("Actualizado 20 de diciembre de 2026");
@@ -369,7 +369,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("deshacer por conexión con todo editado por una persona: variante propia, sin 'Deshacer 0 entradas'", async () => {
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true })];
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -383,8 +383,8 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("H1/H7: todo editado con conexión propia muestra 'Ir a Conexiones de IA' sin casilla y el título no habla de deshacer", async () => {
-    routes["mcp-connections-list"] = () => ({ body: { connections: [{ id: "conn_1", cliente: "Claude", creada: "2026-12-01T10:00:00Z" }], derecho: true, org_habilitada: true, interruptor: true, clientes: [], direccion: null, solo_duenos: false, tiene_dueno_activo: true } });
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Carla" }, sesion_ia: "conn_1", editada_por_persona: true })];
+    routes["mcp-connections-list"] = () => ({ body: { connections: [{ id: "conn_1", client: "Claude", created: "2026-12-01T10:00:00Z" }], entitlement: true, org_enabled: true, switch: true, clients: [], direction: null, owners_only: false, has_active_owner: true } });
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1", edited_by_person: true })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -395,7 +395,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("H2: archivar desde el diálogo con sesión vieja muestra el panel de reingreso dentro del diálogo", async () => {
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true })];
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     routes["brain-write-entry"] = () => ({ status: 401, body: { error: "x", code: "reauth_required" } });
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -409,7 +409,7 @@ describe("detalle, edición y archivo", () => {
 
   it("H3: sin la lista de conexiones no se muestra la línea de quién puede desconectar", async () => {
     routes["mcp-connections-list"] = () => ({ status: 500, body: {} });
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Carla" }, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -418,7 +418,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("H9: el origen del detalle y el aviso de Editar usan quien conectó la IA, no quien editó", async () => {
-    entradas = [entry("en_uno00001", { autor_nombre: "Beto", conexion: { cliente: "Claude", fecha: null, persona_nombre: "Carla" }, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { author_name: "Beto", connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     const detail = await screen.findByRole("dialog", { name: "Entrada en_uno00001" });
@@ -430,8 +430,8 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("H5: el diálogo toma la conexión de otra entrada de la misma IA si la pulsada no la trae", async () => {
-    const conn = { cliente: "Claude", fecha: null, persona_nombre: "Carla" };
-    entradas = [entry("en_uno00001", { sesion_ia: "conn_1" }), entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1" })];
+    const conn = { client: "Claude", date: null, person_name: "Carla" };
+    entries = [entry("en_uno00001", { ai_session: "conn_1" }), entry("en_dos00002", { connection: conn, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -441,8 +441,8 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("todo editado por una persona se abre sin exigir reingreso, aunque la sesión no sea reciente", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true })];
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     const before = calls.filter((c) => c === "GET brain-count-pending").length;
@@ -454,10 +454,10 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("el diálogo nombra a quien conectó la IA, no a quien editó la entrada", async () => {
-    const conn = { cliente: "Claude", fecha: null, persona_nombre: "Carla" };
-    entradas = [
-      entry("en_uno00001", { autor_nombre: "Beto", quien_confirmo_nombre: "Dana", conexion: conn, sesion_ia: "conn_1", editada_por_persona: true }),
-      entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1" }),
+    const conn = { client: "Claude", date: null, person_name: "Carla" };
+    entries = [
+      entry("en_uno00001", { author_name: "Beto", confirmed_by_name: "Dana", connection: conn, ai_session: "conn_1", edited_by_person: true }),
+      entry("en_dos00002", { connection: conn, ai_session: "conn_1" }),
     ];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -471,9 +471,9 @@ describe("detalle, edición y archivo", () => {
     expect(dlg).not.toHaveTextContent("Solo Carla");
   });
 
-  it("sin persona_nombre (campo ausente o null) el diálogo no inventa nombre", async () => {
-    for (const conn of [{ cliente: "Claude", fecha: null }, { cliente: "Claude", fecha: null, persona_nombre: null }]) {
-      entradas = [entry("en_uno00001", { autor_nombre: "Beto", conexion: conn, sesion_ia: "conn_1" })];
+  it("sin person_name (campo ausente o null) el diálogo no inventa nombre", async () => {
+    for (const conn of [{ client: "Claude", date: null }, { client: "Claude", date: null, person_name: null }]) {
+      entries = [entry("en_uno00001", { author_name: "Beto", connection: conn, ai_session: "conn_1" })];
       const { unmount } = setup();
       await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
       await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -486,8 +486,8 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("la sesión sin reingreso lleva a /login con reauth=1 y un next sin consulta; al volver no se reabre ningún diálogo", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Ana" }, sesion_ia: "conn_1" })];
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
     renderAt("/settings/memoria");
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -503,26 +503,26 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("P3-B: al archivar la última fila editada, el diálogo no se vuelve una confirmación destructiva", async () => {
-    const conn = { cliente: "Claude", fecha: null };
-    entradas = [entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true })];
+    const conn = { client: "Claude", date: null };
+    entries = [entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true })];
     routes["brain-write-entry"] = () => {
-      entradas = [];
-      return applied({ accion: "archivar", entry_id: "en_dos00002", restaurar_version: 2 });
+      entries = [];
+      return applied({ action: "archive", entry_id: "en_dos00002", restore_version: 2 });
     };
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_dos00002" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_dos00002" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
     const dlg = await screen.findByRole("dialog", { name: /Lo que anotó/ });
     await click(within(dlg).getByRole("button", { name: /^Archivar/ }));
-    await waitFor(() => expect(writes()[0]).toMatchObject({ accion: "archivar" }));
+    await waitFor(() => expect(writes()[0]).toMatchObject({ action: "archive" }));
     expect(await screen.findByText("Archivaste todo lo que había editado una persona.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "No queda nada por archivar" })).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("la pista 'sigue conectada' se oculta si la conexión propia ya fue desconectada", async () => {
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Ana" }, sesion_ia: "conn_1" })];
-    routes["mcp-connections-list"] = () => ({ body: { connections: [{ id: "conn_1", creada: "2026-12-01T10:00:00Z" }], clientes: [] } });
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
+    routes["mcp-connections-list"] = () => ({ body: { connections: [{ id: "conn_1", created: "2026-12-01T10:00:00Z" }], clients: [] } });
     routes["mcp-revoke-connection"] = () => ({ body: {} });
     routes["brain-revert-connection"] = () => ({ status: 500, body: { code: "x" } });
     setup();
@@ -536,16 +536,16 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("deshacer por conexión: el resultado se muestra en el mismo diálogo con Archivar por fila (mismo camino que archivar)", async () => {
-    const conn = { cliente: "Claude", fecha: null };
-    entradas = [
-      entry("en_uno00001", { conexion: conn, sesion_ia: "conn_1" }),
-      entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true }),
+    const conn = { client: "Claude", date: null };
+    entries = [
+      entry("en_uno00001", { connection: conn, ai_session: "conn_1" }),
+      entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true }),
     ];
     routes["brain-revert-connection"] = () => {
-      entradas = [entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true })];
-      return { body: { revertidas: 1, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, omitidas_por_persona: 1, truncado: false, ...stamp } };
+      entries = [entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true })];
+      return { body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, skipped_by_person: 1, truncated: false, ...stamp } };
     };
-    routes["brain-write-entry"] = () => applied({ accion: "archivar", entry_id: "en_dos00002", restaurar_version: 2 });
+    routes["brain-write-entry"] = () => applied({ action: "archive", entry_id: "en_dos00002", restore_version: 2 });
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -554,20 +554,20 @@ describe("detalle, edición y archivo", () => {
     expect(result).toHaveTextContent("1 quedó en uso porque la editó una persona de tu equipo después de la IA. Si no confías en ella, archívala aquí.");
     expect(h.toast.success).not.toHaveBeenCalled();
     await click(within(result).getByRole("button", { name: /^Archivar/ }));
-    await waitFor(() => expect(writes()[0]).toMatchObject({ accion: "archivar", entrada_id: "en_dos00002" }));
+    await waitFor(() => expect(writes()[0]).toMatchObject({ action: "archive", entry_id: "en_dos00002" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect((h.toast.success.mock.calls[0][1] as { action: { label: string } }).action.label).toBe("Deshacer");
   });
 
   it("el foco inicial del resultado va al título y un Enter inmediato no archiva nada", async () => {
-    const conn = { cliente: "Claude", fecha: null };
-    entradas = [
-      entry("en_uno00001", { conexion: conn, sesion_ia: "conn_1" }),
-      entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true }),
+    const conn = { client: "Claude", date: null };
+    entries = [
+      entry("en_uno00001", { connection: conn, ai_session: "conn_1" }),
+      entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true }),
     ];
     routes["brain-revert-connection"] = () => {
-      entradas = [entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true })];
-      return { body: { revertidas: 1, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, omitidas_por_persona: 1, truncado: false, ...stamp } };
+      entries = [entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true })];
+      return { body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, skipped_by_person: 1, truncated: false, ...stamp } };
     };
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
@@ -586,7 +586,7 @@ describe("detalle, edición y archivo", () => {
 
   it("B1: si al editar la entrada cambia en otro lado (409 not_in_use), el formulario sigue con el borrador, el aviso y solo Copiar y Cerrar", async () => {
     routes["brain-write-entry"] = () => {
-      entradas = [];
+      entries = [];
       return { status: 409, body: { error: "x", code: "not_in_use" } };
     };
     const detail = await openDetail();
@@ -650,7 +650,7 @@ describe("detalle, edición y archivo", () => {
 
   it("R9 H7: deshacer con sesión vencida muestra la falla de deshacer con Crear de nuevo y sin Confirmar que soy yo", async () => {
     routes["brain-write-entry"] = (init) =>
-      JSON.parse(String(init?.body)).accion === "archivar" ? applied({ accion: "archivar", restaurar_version: 3 }) : { status: 401, body: { error: "x", code: "reauth_required" } };
+      JSON.parse(String(init?.body)).action === "archive" ? applied({ action: "archive", restore_version: 3 }) : { status: 401, body: { error: "x", code: "reauth_required" } };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -669,9 +669,9 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("regla de métrica: el toast de archivar nombra la métrica y un Deshacer fallido pide a la IA y no ofrece Crear de nuevo", async () => {
-    entradas = [entry("en_uno00001", { tipo: "regla_de_metrica", metric_id: "mrr" })];
+    entries = [entry("en_uno00001", { type: "metric_rule", metric_id: "mrr" })];
     routes["brain-write-entry"] = (init) =>
-      JSON.parse(String(init?.body)).accion === "archivar" ? applied({ accion: "archivar", restaurar_version: 2 }) : { status: 409, body: { error: "x", code: "restore_window_closed" } };
+      JSON.parse(String(init?.body)).action === "archive" ? applied({ action: "archive", restore_version: 2 }) : { status: 409, body: { error: "x", code: "restore_window_closed" } };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -683,7 +683,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("el motivo solo se muestra si existe, dentro del recuadro de tercero y con un solo rótulo, venga de una persona o de una IA", async () => {
-    entradas = [entry("en_uno00001", { tipo: "decision", motivo: "Menos cobranza" })];
+    entries = [entry("en_uno00001", { type: "decision", reason: "Menos cobranza" })];
     const dlg = await openDetail();
     expect(within(dlg).getByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
     expect(within(dlg).queryByText("Por qué lo decidieron")).toBeNull();
@@ -693,35 +693,35 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("un motivo que viene de una IA lleva la etiqueta 'sin verificar'", async () => {
-    entradas = [entry("en_uno00001", { tipo: "decision", motivo: "Lo dijo la IA", conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { type: "decision", reason: "Lo dijo la IA", connection: { client: "Claude", date: null }, ai_session: "conn_1" })];
     const dlg = await openDetail();
     expect(within(dlg).getByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
     expect(within(dlg).queryByText("Por qué lo decidieron")).toBeNull();
   });
 
-  it("archivar: sin diálogo de confirmación, manda archivar y ofrece Deshacer con restaurar_version del servidor", async () => {
+  it("archivar: sin diálogo de confirmación, manda archivar y ofrece Deshacer con restore_version del servidor", async () => {
     routes["brain-write-entry"] = (init) => {
       const body = JSON.parse(String(init?.body));
-      return body.accion === "archivar" ? applied({ accion: "archivar", entry_id: "en_uno00001", restaurar_version: 3 }) : applied({ accion: "restaurar" });
+      return body.action === "archive" ? applied({ action: "archive", entry_id: "en_uno00001", restore_version: 3 }) : applied({ action: "restore" });
     };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
-    expect(writes()[0]).toMatchObject({ accion: "archivar", entrada_id: "en_uno00001", restaurar_version: null });
+    expect(writes()[0]).toMatchObject({ action: "archive", entry_id: "en_uno00001", restore_version: null });
     const [text, opts] = h.toast.success.mock.calls[0] as [string, { duration: number; action: { label: string; onClick: () => void } }];
     expect(text).toBe("Archivada. La IA ya no la lee. En una conversación ya abierta puede seguir recordándola.");
     expect(opts.duration).toBe(10_000);
     expect(opts.action.label).toBe("Deshacer");
     await act(async () => opts.action.onClick());
     await waitFor(() => expect(writes()).toHaveLength(2));
-    expect(writes()[1]).toEqual({ accion: "restaurar", entrada_id: "en_uno00001", tipo: null, titulo: null, texto: null, motivo: null, fecha_local: null, restaurar_version: 3 });
+    expect(writes()[1]).toEqual({ action: "restore", entry_id: "en_uno00001", type: null, title: null, text: null, reason: null, local_date: null, restore_version: 3 });
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("La entrada volvió a quedar en uso."));
   });
 
   it("deshacer fuera de la ventana (409 restore_window_closed): toast de error con 'Crear de nuevo'", async () => {
     routes["brain-write-entry"] = (init) =>
-      JSON.parse(String(init?.body)).accion === "archivar" ? applied({ accion: "archivar", restaurar_version: 3 }) : { status: 409, body: { error: "x", code: "restore_window_closed" } };
+      JSON.parse(String(init?.body)).action === "archive" ? applied({ action: "archive", restore_version: 3 }) : { status: 409, body: { error: "x", code: "restore_window_closed" } };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -733,7 +733,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("archivar con 202 no ofrece Deshacer: ofrece Cancelar y dice que la IA la sigue leyendo", async () => {
-    routes["brain-write-entry"] = () => pending({ accion: "archivar" });
+    routes["brain-write-entry"] = () => pending({ action: "archive" });
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -801,7 +801,7 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("P-07: el foco inicial del detalle va al título, no a 'Deshacer todo lo que anotó esta IA'", async () => {
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null, persona_nombre: "Ana" }, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
     const detail = await openDetail();
     await waitFor(() => expect(within(detail).getByText("Entrada en_uno00001")).toHaveFocus());
     expect(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" })).not.toHaveFocus();
@@ -809,7 +809,7 @@ describe("detalle, edición y archivo", () => {
 });
 
 describe("ronda 10: correcciones tras la medición en navegador", () => {
-  const conn = { cliente: "Claude", fecha: null, persona_nombre: "Ana Prueba" };
+  const conn = { client: "Claude", date: null, person_name: "Ana Prueba" };
   const openDetail = async (id = "en_uno00001") => {
     setup();
     await click(await screen.findByRole("button", { name: `Entrada ${id}` }));
@@ -833,9 +833,9 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
     const e = classOf(edit);
     expect(e.every((x) => x.startsWith("LABEL."))).toBe(true);
     expect(new Set(e).size).toBe(1);
-    const tipo = within(edit).getByLabelText("Tipo");
-    expect(tipo).toHaveAttribute("readonly");
-    expect(tipo).toHaveValue("Criterio");
+    const type = within(edit).getByLabelText("Tipo");
+    expect(type).toHaveAttribute("readonly");
+    expect(type).toHaveValue("Criterio");
   });
 
   it("Editar abre con el foco en el Título (el Tipo es de solo lectura) y sin texto seleccionado", async () => {
@@ -847,8 +847,8 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
     expect(within(edit).getByLabelText("Tipo")).not.toHaveFocus();
   });
 
-  it("I1 e I2: el aviso de Editar pone en negrita a la persona y al cliente, y un miembro sin sesion_ia ve el nombre de la conexión", async () => {
-    entradas = [entry("en_uno00001", { conexion: conn })];
+  it("I1 e I2: el aviso de Editar pone en negrita a la persona y al cliente, y un miembro sin ai_session ve el nombre de la conexión", async () => {
+    entries = [entry("en_uno00001", { connection: conn })];
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Editar" }));
     const form = await screen.findByRole("dialog", { name: "Editar la entrada" });
@@ -859,7 +859,7 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
   });
 
   it("P-04: el título de la confirmación de Deshacer lleva el nombre completo en una sola pieza y con corte balanceado", async () => {
-    entradas = [entry("en_uno00001", { conexion: conn, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { connection: conn, ai_session: "conn_1" })];
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
     const dlg = await screen.findByRole("alertdialog");
@@ -869,10 +869,10 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
   });
 
   it("P-05 y P-08: tras un Deshacer con éxito el detalle ya no queda detrás y, al cerrar el resultado, el foco va a 'En uso'", async () => {
-    entradas = [entry("en_uno00001", { conexion: conn, sesion_ia: "conn_1" }), entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true })];
+    entries = [entry("en_uno00001", { connection: conn, ai_session: "conn_1" }), entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true })];
     routes["brain-revert-connection"] = () => {
-      entradas = [entry("en_dos00002", { conexion: conn, sesion_ia: "conn_1", editada_por_persona: true })];
-      return { body: { revertidas: 1, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, omitidas_por_persona: 1, truncado: false, ...stamp } };
+      entries = [entry("en_dos00002", { connection: conn, ai_session: "conn_1", edited_by_person: true })];
+      return { body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, skipped_by_person: 1, truncated: false, ...stamp } };
     };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -890,7 +890,7 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
   });
 
   it("P-06: 'Deshacer todo lo que anotó esta IA' es un ActionLink (alineado al contenido) y no se activa mientras hay una escritura en curso", async () => {
-    entradas = [entry("en_uno00001", { conexion: conn, sesion_ia: "conn_1" })];
+    entries = [entry("en_uno00001", { connection: conn, ai_session: "conn_1" })];
     const detail = await openDetail();
     const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
     expect(btn).toHaveAttribute("type", "button");
@@ -907,33 +907,33 @@ describe("ronda de correcciones de la revisión de UX", () => {
   };
 
   it("fila: el nombre accesible es el título y tipo, texto y 'Editada por' quedan como descripción (no tapan el nombre)", async () => {
-    entradas = [entry("en_uno00001", { editada_por_persona: true, sesion_ia: "conn_1", actualizado_at: "2026-12-20T10:00:00Z" })];
+    entries = [entry("en_uno00001", { edited_by_person: true, ai_session: "conn_1", updated_at: "2026-12-20T10:00:00Z" })];
     setup();
     const row = await screen.findByRole("button", { name: "Entrada en_uno00001" });
     expect(row).toHaveAccessibleDescription(/Criterio.*Cuerpo en_uno00001.*Editada por Ana/);
   });
 
-  it("fila: sin actualizado_at no se muestra fecha (la fecha del dato no es la de la actualización)", async () => {
-    entradas = [entry("en_uno00001", { tipo: "decision", fecha: "2026-12-01", actualizado_at: undefined })];
+  it("fila: sin updated_at no se muestra fecha (la fecha del dato no es la de la actualización)", async () => {
+    entries = [entry("en_uno00001", { type: "decision", date: "2026-12-01", updated_at: undefined })];
     setup();
     const row = await screen.findByRole("button", { name: "Entrada en_uno00001" });
     expect(row).not.toHaveTextContent(/Actualizado|diciembre/);
   });
 
   it("detalle: 'Confirmada por' solo si la persona es distinta de quien anotó o editó", async () => {
-    entradas = [entry("en_uno00001", { autor_nombre: "Ana", quien_confirmo_nombre: "Ana" })];
+    entries = [entry("en_uno00001", { author_name: "Ana", confirmed_by_name: "Ana" })];
     let dlg = await openDetail();
     expect(dlg).not.toHaveTextContent("Confirmada por");
     await click(within(dlg).getAllByRole("button", { name: "Cerrar" })[0]);
     cleanup();
-    entradas = [entry("en_uno00001", { autor_nombre: "Ana", quien_confirmo_nombre: "Beto" })];
+    entries = [entry("en_uno00001", { author_name: "Ana", confirmed_by_name: "Beto" })];
     dlg = await openDetail();
     expect(dlg).toHaveTextContent("Confirmada por Beto.");
   });
 
   it("deshacer con la lista truncada y sin entradas contables: 'Deshacer' sin cifra, nunca 'Descartar propuestas'", async () => {
-    routes["brain-list-entries"] = () => ({ body: { entradas, truncado: true, archivadas: 0, puede_confirmar: true, ...stamp } });
-    entradas = [entry("en_uno00001", { conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1", editada_por_persona: true })];
+    routes["brain-list-entries"] = () => ({ body: { entries, truncated: true, archived: 0, can_confirm: true, ...stamp } });
+    entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
     const dlg = await screen.findByRole("alertdialog");
@@ -942,8 +942,8 @@ describe("ronda de correcciones de la revisión de UX", () => {
   });
 
   it("editar una entrada con motivo heredado que el servidor rechaza: texto propio, sin campo y con el motivo en solo lectura", async () => {
-    routes["brain-write-entry"] = () => ({ status: 400, body: { error: "x", code: "invalid_content", reason: "tool_reference", campo: "motivo" } });
-    entradas = [entry("en_uno00001", { tipo: "decision", motivo: "Dijo que usara una herramienta", conexion: { cliente: "Claude", fecha: null }, sesion_ia: "conn_1" })];
+    routes["brain-write-entry"] = () => ({ status: 400, body: { error: "x", code: "invalid_content", reason: "tool_reference", field: "reason" } });
+    entries = [entry("en_uno00001", { type: "decision", reason: "Dijo que usara una herramienta", connection: { client: "Claude", date: null }, ai_session: "conn_1" })];
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Editar" }));
     const dlg = await screen.findByRole("dialog", { name: "Editar la entrada" });
@@ -960,7 +960,7 @@ describe("ronda de correcciones de la revisión de UX", () => {
 
   it("editar con 409 not_in_use cuando la versión vigente ya es la del borrador: 'Ya estaba guardado.' y se cierra", async () => {
     routes["brain-write-entry"] = () => {
-      entradas = [entry("en_nueva0002", { titulo: "Título nuevo", texto: "Cuerpo nuevo" })];
+      entries = [entry("en_nueva0002", { title: "Título nuevo", text: "Cuerpo nuevo" })];
       return { status: 409, body: { error: "x", code: "not_in_use" } };
     };
     const detail = await openDetail();
@@ -975,7 +975,7 @@ describe("ronda de correcciones de la revisión de UX", () => {
 
   it("editar con 409 not_in_use cuando la entrada cambió por otro lado distinto: el texto de siempre, sin 'Ya estaba guardado'", async () => {
     routes["brain-write-entry"] = () => {
-      entradas = [entry("en_nueva0002", { titulo: "Título nuevo", texto: "Otro cuerpo distinto" })];
+      entries = [entry("en_nueva0002", { title: "Título nuevo", text: "Otro cuerpo distinto" })];
       return { status: 409, body: { error: "x", code: "not_in_use" } };
     };
     const detail = await openDetail();

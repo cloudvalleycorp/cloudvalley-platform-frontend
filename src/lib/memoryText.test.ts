@@ -1,35 +1,35 @@
 import { describe, expect, it } from "vitest";
 import {
   archivedCount,
-  entidadDe,
-  memoriaText as t,
-  nombreDe,
-  pideAcortar,
-  pideArchivar,
-  pideCambiar,
-  pideProponer,
-  pideProponerMin,
+  entityOf,
+  memoryText as t,
+  nameOf,
+  askShorten,
+  askArchive,
+  askChange,
+  askPropose,
+  askProposeLower,
   revertConfirmAction,
   revertConfirmBody,
   revertDone,
   revertPartial,
-} from "@/lib/memoriaText";
+} from "@/lib/memoryText";
 
-const con = { tieneConexion: true, entidad: "startup" as const };
-const sin = { tieneConexion: false, entidad: "fondo" as const };
+const con = { hasConnection: true, entity: "startup" as const };
+const sin = { hasConnection: false, entity: "fondo" as const };
 
 /** Evalúa cada entrada del catálogo con variables de prueba y devuelve todos los textos resultantes. */
 function allTexts(): string[] {
   const out: string[] = [];
-  const nombre = "Ana";
+  const name = "Ana";
   for (const value of Object.values(t) as unknown[]) {
     if (typeof value === "string") out.push(value);
     else if (value && typeof value === "object") out.push(...(Object.values(value) as string[]));
     else if (typeof value === "function") {
       const fn = value as (...a: unknown[]) => unknown;
       const tries: unknown[][] = [
-        ["Acme"], ["Acme", "Cliente"], [3], [3, false], [3, true], [1, false], [con], [sin], ["startup"], ["fondo"], [nombre],
-        ["01/02/2026", nombre, "Cliente"], ["01/02/2026", "Cliente"], ["01/02/2026", null], [nombre, "Cliente"], [null, "Cliente"],
+        ["Acme"], ["Acme", "Cliente"], [3], [3, false], [3, true], [1, false], [con], [sin], ["startup"], ["fondo"], [name],
+        ["01/02/2026", name, "Cliente"], ["01/02/2026", "Cliente"], ["01/02/2026", null], [name, "Cliente"], [null, "Cliente"],
         [2, false, con], [2, true, sin], [1, false, con], [2, 1, 1, "startup"], [2, 0], [3, true], [null],
       ];
       for (const args of tries) {
@@ -59,7 +59,7 @@ describe("catálogo de memoria: variables y plurales", () => {
     expect(t.proposal_origin("1 ene", null, "X")).toContain("la IA de una persona que ya no está,");
     expect(t.proposal_origin_own("1 ene", "X")).toContain("desde tu IA");
     expect(t.proposal_origin_no_connection("1 ene", null)).toContain("por una persona que ya no está.");
-    expect(nombreDe("   ")).toBe("una persona que ya no está");
+    expect(nameOf("   ")).toBe("una persona que ya no está");
   });
 
   it("rótulos de motivo y fragmento van aparte del valor y sin comillas", () => {
@@ -83,8 +83,8 @@ describe("catálogo de memoria: variables y plurales", () => {
   });
 
   it("rótulos de acción y tipo: conocidos y desconocidos", () => {
-    expect(t.action_labels.crear).toBe("Nueva entrada");
-    expect(t.type_labels.regla_de_metrica).toBe("Regla de métrica");
+    expect(t.action_labels.create).toBe("Nueva entrada");
+    expect(t.type_labels.metric_rule).toBe("Regla de métrica");
     expect(t.action_unknown).toBe("Propuesta");
     expect(t.type_unknown).toBe("Otro");
     expect(t.date_unknown).toBe("fecha desconocida");
@@ -103,12 +103,12 @@ describe("catálogo de memoria: variables y plurales", () => {
   });
 
   it("los textos de volver a proponer se eligen por datos y la variante mínima empieza en minúscula", () => {
-    expect(pideProponer(con)).toBe("Pídele a tu IA que la proponga de nuevo.");
-    expect(pideProponer(sin)).toBe("Pídele a alguien de tu fondo que tenga una IA conectada que la proponga de nuevo.");
-    expect(pideCambiar(con)).toBe("Pídele a tu IA que cambie la que ya está.");
-    expect(pideArchivar(sin)).toContain("archive alguna entrada que ya no uses");
-    expect(pideAcortar(con)).toBe("Pídele a tu IA que la acorte o que archive alguna entrada");
-    expect(pideProponerMin(con)).toBe("pídele a tu IA que la proponga de nuevo.");
+    expect(askPropose(con)).toBe("Pídele a tu IA que la proponga de nuevo.");
+    expect(askPropose(sin)).toBe("Pídele a alguien de tu fondo que tenga una IA conectada que la proponga de nuevo.");
+    expect(askChange(con)).toBe("Pídele a tu IA que cambie la que ya está.");
+    expect(askArchive(sin)).toContain("archive alguna entrada que ya no uses");
+    expect(askShorten(con)).toBe("Pídele a tu IA que la acorte o que archive alguna entrada");
+    expect(askProposeLower(con)).toBe("pídele a tu IA que la proponga de nuevo.");
     expect(t.entries_limit(sin)).toBe(
       "La memoria de tu fondo llegó al máximo de entradas. Pídele a alguien de tu fondo que tenga una IA conectada que archive alguna entrada que ya no uses y vuelve a confirmar."
     );
@@ -143,8 +143,8 @@ describe("catálogo de memoria: variables y plurales", () => {
   });
 
   it("entidad según el rol", () => {
-    expect(entidadDe("investor")).toBe("fondo");
-    expect(entidadDe("user")).toBe("startup");
+    expect(entityOf("investor")).toBe("fondo");
+    expect(entityOf("user")).toBe("startup");
     expect(t.memory_empty("fondo")).toContain("la memoria de tu fondo.");
     expect(t.confirm_not_allowed_state("startup")).toBe("Solo el dueño de tu startup confirma la memoria.");
   });
@@ -203,10 +203,10 @@ describe("claves de la ronda de correcciones de Conexiones de IA", () => {
 
 describe("terminología: ningún texto del bloque Conexiones de IA ni de su línea en Memoria dice organización", () => {
   it("ai_* y memory_connections_*, con startup y con fondo", () => {
-    for (const entidad of ["startup", "fondo"] as const) {
+    for (const entity of ["startup", "fondo"] as const) {
       for (const [key, value] of Object.entries(t)) {
         if (!key.startsWith("ai_") && !key.startsWith("memory_connections")) continue;
-        const out = typeof value === "function" ? (value as (...a: unknown[]) => unknown)(key === "ai_connection_last_use" ? null : key.includes("entidad") ? entidad : entidadArg(key, entidad), entidad) : value;
+        const out = typeof value === "function" ? (value as (...a: unknown[]) => unknown)(key === "ai_connection_last_use" ? null : key.includes("entidad") ? entity : entityArg(key, entity), entity) : value;
         expect(String(out), key).not.toMatch(/organizaci/i);
       }
     }
@@ -217,6 +217,6 @@ describe("terminología: ningún texto del bloque Conexiones de IA ni de su lín
     expect(t.ai_connect_org_disabled("startup")).toContain("para tu startup");
   });
 });
-function entidadArg(key: string, entidad: string): string {
-  return ["ai_connect_org_disabled", "ai_connect_owners_only", "ai_connect_owners_unknown", "ai_connections_empty_help"].includes(key) ? entidad : "Acme";
+function entityArg(key: string, entity: string): string {
+  return ["ai_connect_org_disabled", "ai_connect_owners_only", "ai_connect_owners_unknown", "ai_connections_empty_help"].includes(key) ? entity : "Acme";
 }

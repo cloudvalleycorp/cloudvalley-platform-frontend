@@ -4,14 +4,14 @@ import { toast } from "sonner";
 import { ActionLink, Button, CardRow, CardRows, Checkbox, ThirdPartyText } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import { useRevertConnection, useRevokeConnection } from "@/hooks/useMemoria";
-import { fetchConnections, fetchCountPending, fetchListEntries, loginUrlFor, memoriaErrorKind, type MemoryEntry, type McpConnection } from "@/lib/memoria";
-import { formatMemoryDate, safeOrNull, safeText } from "@/lib/memoriaFormat";
-import { markThirdParty, memoriaText, type PideContext } from "@/lib/memoriaText";
+import { useRevertConnection, useRevokeConnection } from "@/hooks/useMemory";
+import { fetchConnections, fetchCountPending, fetchListEntries, loginUrlFor, memoryErrorKind, type MemoryEntry, type McpConnection } from "@/lib/memory";
+import { formatMemoryDate, safeOrNull, safeText } from "@/lib/memoryFormat";
+import { markThirdParty, memoryText, type AskContext } from "@/lib/memoryText";
 import { Marked } from "./Marked";
 import { focusReauthPanel, ReauthPanel } from "./ReauthPanel";
 import styles from "./memory.module.css";
-import { connectionRevertState, nombreConexion, revertToastText } from "./memoryLogic";
+import { connectionRevertState, connectionName, revertToastText } from "./memoryLogic";
 
 /**
  * Deshacer todo lo de una conexión de IA (sección 4.5): una sola acción, con una casilla para desconectar también
@@ -44,7 +44,7 @@ export function RevertDialog({
   truncated: boolean;
   /** `null` si `mcp-connections-list` falló: no hay casilla ni enlace. */
   connections: McpConnection[] | null;
-  ctx: PideContext;
+  ctx: AskContext;
   onOpenChange: (open: boolean) => void;
   /** La sesión ya no es reciente: se cierra el diálogo y el panel aparece en la fila. */
   onNeedReauth: (afterDisconnect: boolean) => void;
@@ -54,7 +54,7 @@ export function RevertDialog({
   const navigate = useNavigate();
   const revoke = useRevokeConnection();
   const revert = useRevertConnection();
-  const sesion = entry.sesion_ia ?? "";
+  const session = entry.ai_session ?? "";
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<"disconnecting" | "reverting" | null>(null);
@@ -64,16 +64,16 @@ export function RevertDialog({
   const [gone, setGone] = useState(false);
   const [result, setResult] = useState<{ text: string; ids: string[]; truncated: boolean } | null>(null);
 
-  const own = !revoked && !gone ? connections?.find((c) => c.id === sesion) ?? null : null;
+  const own = !revoked && !gone ? connections?.find((c) => c.id === session) ?? null : null;
   const withDisconnect = checked && !!own;
-  const { edited: editedRows, allEdited } = connectionRevertState(entries, sesion, truncated);
+  const { edited: editedRows, allEdited } = connectionRevertState(entries, session, truncated);
   // Si el diálogo se abrió con todo editado y se archivó la última fila, no pasa a ser una confirmación destructiva.
   const openedAllEdited = useRef(allEdited);
   // Quien conectó la IA sale SOLO de `conexion.persona_nombre`: `autor_nombre` es quien anotó o editó la versión vigente.
   // La conexión puede venir en otra entrada de la misma IA: se toma la primera que la traiga.
-  const conexion = entries.find((x) => x.sesion_ia === sesion && x.conexion)?.conexion ?? entry.conexion;
-  const persona = nombreConexion(entries, sesion) ?? safeOrNull(entry.conexion?.persona_nombre);
-  const cliente = conexion ? safeOrNull(conexion.cliente) : null;
+  const connection = entries.find((x) => x.ai_session === session && x.connection)?.connection ?? entry.connection;
+  const person = connectionName(entries, session) ?? safeOrNull(entry.connection?.person_name);
+  const client = connection ? safeOrNull(connection.client) : null;
   const goLogin = () => navigate(loginUrlFor("/settings/memoria"));
 
   // Conexión propia revocada o ya fuera de la lista: no se dice que "sigue conectada".
@@ -88,79 +88,79 @@ export function RevertDialog({
       // N2: se vuelve a leer la sesión antes de cualquier escritura.
       try {
         const state = await fetchCountPending();
-        if (!state.sesion_reciente) {
+        if (!state.recent_session) {
           onOpenChange(false);
           onNeedReauth(didRevoke);
           return;
         }
       } catch (e) {
-        if (memoriaErrorKind(e) === "login") return goLogin();
-        setError(memoriaText.generic_action_error);
+        if (memoryErrorKind(e) === "login") return goLogin();
+        setError(memoryText.generic_action_error);
         return;
       }
 
       if (withDisconnect && !didRevoke) {
         setStep("disconnecting");
         try {
-          await revoke.mutateAsync(sesion);
+          await revoke.mutateAsync(session);
           didRevoke = true;
           setRevoked(true);
         } catch (e) {
-          const kind = memoriaErrorKind(e);
+          const kind = memoryErrorKind(e);
           if (kind === "login") return goLogin();
           if (kind === "connection_not_available") {
             // No significa "ya estaba desconectada": se decide por la lista.
             const fresh = await fetchConnections().catch(() => null);
-            if (fresh && !fresh.connections.some((c) => c.id === sesion)) {
+            if (fresh && !fresh.connections.some((c) => c.id === session)) {
               setGone(true);
-              setNotice(memoriaText.revert_not_in_list);
+              setNotice(memoryText.revert_not_in_list);
               return;
             }
           }
-          setError(memoriaText.revert_disconnect_failed);
+          setError(memoryText.revert_disconnect_failed);
           return;
         }
       }
 
       setStep("reverting");
       try {
-        const r = await revert.mutateAsync(sesion);
+        const r = await revert.mutateAsync(session);
         onReverted?.();
-        const hadEdited = (r.omitidas_por_persona ?? 0) > 0 || editedRows.length > 0;
+        const hadEdited = (r.skipped_by_person ?? 0) > 0 || editedRows.length > 0;
         if (hadEdited) {
           // H2: se vuelve a listar la conexión y el resultado se muestra aquí, con "Archivar" por fila.
           try {
             const fresh = await fetchListEntries();
-            const ids = fresh.entradas.filter((x) => x.estado === "en_uso" && x.sesion_ia === sesion && x.editada_por_persona === true).map((x) => x.entry_id);
+            const ids = fresh.entries.filter((x) => x.state === "in_use" && x.ai_session === session && x.edited_by_person === true).map((x) => x.entry_id);
             if (ids.length > 0) {
-              setResult({ text: revertToastText(r, ctx.entidad, didRevoke, false), ids, truncated: fresh.truncado === true });
+              setResult({ text: revertToastText(r, ctx.entity, didRevoke, false), ids, truncated: fresh.truncated === true });
               return;
             }
             // Nunca se cierra en silencio: si no hay mensaje de lo hecho, se dice qué pasó con lo omitido o que no había nada.
-            const por = r.omitidas_por_persona ?? 0;
-            const t = revertToastText(r, ctx.entidad, didRevoke, false) || (por > 0 ? memoriaText.revert_omitted_by_person(por) : memoriaText.revert_nothing);
+            const por = r.skipped_by_person ?? 0;
+            const t = revertToastText(r, ctx.entity, didRevoke, false) || (por > 0 ? memoryText.revert_omitted_by_person(por) : memoryText.revert_nothing);
             toast.success(t);
             onOpenChange(false);
             return;
           } catch (e) {
-            if (memoriaErrorKind(e) === "login") return goLogin();
+            if (memoryErrorKind(e) === "login") return goLogin();
             // Sin la lista no se puede mostrar cuáles son: queda el aviso con el contador del servidor.
           }
         }
-        const por = r.omitidas_por_persona ?? 0;
-        toast.success(revertToastText(r, ctx.entidad, didRevoke) || (por > 0 ? memoriaText.revert_omitted_by_person(por) : memoriaText.revert_nothing));
+        const por = r.skipped_by_person ?? 0;
+        toast.success(revertToastText(r, ctx.entity, didRevoke) || (por > 0 ? memoryText.revert_omitted_by_person(por) : memoryText.revert_nothing));
         onOpenChange(false);
       } catch (e) {
-        const kind = memoriaErrorKind(e);
+        const kind = memoryErrorKind(e);
         if (kind === "login") return goLogin();
         if (kind === "reauth_required") {
           onOpenChange(false);
           onNeedReauth(didRevoke);
           return;
         }
-        if (kind === "revert_rate_limit") setError(memoriaText.revert_rate_limit);
-        else if (kind === "write_limit") setError(memoriaText.write_limit_plain);
-        else setError(didRevoke ? memoriaText.revert_after_disconnect_failed : memoriaText.generic_action_error);
+        if (kind === "revert_rate_limit") setError(memoryText.revert_rate_limit);
+        else if (kind === "write_limit") setError(memoryText.write_limit_plain);
+        else setError(didRevoke ? memoryText.revert_after_disconnect_failed : memoryText.generic_action_error);
       }
     } finally {
       setBusy(false);
@@ -168,12 +168,12 @@ export function RevertDialog({
     }
   };
 
-  const stepText = step === "disconnecting" ? memoriaText.revert_step_disconnecting : step === "reverting" ? memoriaText.revert_step_reverting : "";
-  const otherLine = connections !== null && !own && !ownRevoked && conexion ? memoriaText.revert_other_hint : null;
+  const stepText = step === "disconnecting" ? memoryText.revert_step_disconnecting : step === "reverting" ? memoryText.revert_step_reverting : "";
+  const otherLine = connections !== null && !own && !ownRevoked && connection ? memoryText.revert_other_hint : null;
   const connectionsLink = own ? (
     <ActionLink asChild>
       <Link to="/settings/conexiones-ia" onClick={() => onOpenChange(false)}>
-        {memoriaText.revert_go_to_connections}
+        {memoryText.revert_go_to_connections}
       </Link>
     </ActionLink>
   ) : null;
@@ -193,7 +193,7 @@ export function RevertDialog({
   const rowsList = (rows: MemoryEntry[]) => (
     <CardRows>
       {rows.map((x) => {
-        const t = safeOrNull(x.titulo) ?? memoriaText.type_unknown;
+        const t = safeOrNull(x.title) ?? memoryText.type_unknown;
         return (
           <CardRow key={x.entry_id} className="justify-between">
             <span className="min-w-0 space-y-1">
@@ -201,11 +201,11 @@ export function RevertDialog({
                 {t}
               </span>
               <span className="block text-sm text-text-secondary">
-                <Marked text={memoriaText.entry_edited_by(safeOrNull(x.autor_nombre), markThirdParty)} />
+                <Marked text={memoryText.entry_edited_by(safeOrNull(x.author_name), markThirdParty)} />
               </span>
             </span>
-            <Button size="sm" variant="danger" aria-label={`${memoriaText.revert_archive_row}: ${t}`} disabled={archiveBusy} onClick={() => onArchive(x)}>
-              {memoriaText.revert_archive_row}
+            <Button size="sm" variant="danger" aria-label={`${memoryText.revert_archive_row}: ${t}`} disabled={archiveBusy} onClick={() => onArchive(x)}>
+              {memoryText.revert_archive_row}
             </Button>
           </CardRow>
         );
@@ -214,23 +214,23 @@ export function RevertDialog({
   );
 
   if (result) {
-    const rows = entries.filter((x) => result.ids.includes(x.entry_id) && x.estado === "en_uso");
+    const rows = entries.filter((x) => result.ids.includes(x.entry_id) && x.state === "in_use");
     return (
       <FormDialog
         open
         onOpenChange={onOpenChange}
         size="regular"
         onOpenAutoFocus={focusTitle}
-        title={focusableTitle(rows.length > 0 ? memoriaText.revert_result_title : memoriaText.revert_nothing_left_title)}
+        title={focusableTitle(rows.length > 0 ? memoryText.revert_result_title : memoryText.revert_nothing_left_title)}
         footer={
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {memoriaText.revert_close}
+            {memoryText.revert_close}
           </Button>
         }
       >
         <div className="space-y-3 text-base text-text" role="status">
           {result.text && <p>{result.text}</p>}
-          {rows.length > 0 ? <p className="text-text-secondary">{memoriaText.revert_result_kept(rows.length, result.truncated)}</p> : <p className="text-text-secondary">{memoriaText.revert_nothing_left}</p>}
+          {rows.length > 0 ? <p className="text-text-secondary">{memoryText.revert_result_kept(rows.length, result.truncated)}</p> : <p className="text-text-secondary">{memoryText.revert_nothing_left}</p>}
         </div>
         {rows.length > 0 && rowsList(rows)}
         {reauthPanel}
@@ -238,7 +238,7 @@ export function RevertDialog({
     );
   }
 
-  const clientBox = cliente ? <ThirdPartyText label={memoriaText.revert_client_label} text={memoriaText.revert_client_line(cliente)} /> : null;
+  const clientBox = client ? <ThirdPartyText label={memoryText.revert_client_label} text={memoryText.revert_client_line(client)} /> : null;
 
   if (openedAllEdited.current && !allEdited && count === 0 && !truncated) {
     return (
@@ -246,15 +246,15 @@ export function RevertDialog({
         open
         onOpenChange={onOpenChange}
         size="regular"
-        title={memoriaText.revert_nothing_left_title}
+        title={memoryText.revert_nothing_left_title}
         footer={
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {memoriaText.revert_close}
+            {memoryText.revert_close}
           </Button>
         }
       >
         <p role="status" className="text-base text-text">
-          {memoriaText.revert_nothing_left}
+          {memoryText.revert_nothing_left}
         </p>
       </FormDialog>
     );
@@ -270,13 +270,13 @@ export function RevertDialog({
         onOpenAutoFocus={focusTitle}
         title={focusableTitle(
           <span className="block text-balance">
-            <Marked text={memoriaText.revert_all_edited_title(persona, markThirdParty)} />
+            <Marked text={memoryText.revert_all_edited_title(person, markThirdParty)} />
           </span>,
         )}
-        description={memoriaText.revert_all_edited_body}
+        description={memoryText.revert_all_edited_body}
         footer={
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {memoriaText.revert_close}
+            {memoryText.revert_close}
           </Button>
         }
       >
@@ -301,18 +301,18 @@ export function RevertDialog({
       title={
         // `text-balance`: si el título baja de línea, el corte reparte las palabras y el nombre no queda partido ni solo en la segunda línea.
         <span className="block text-balance">
-          <Marked text={memoriaText.revert_confirm_title(persona, markThirdParty)} />
+          <Marked text={memoryText.revert_confirm_title(person, markThirdParty)} />
         </span>
       }
-      description={memoriaText.revert_confirm_body(count, truncated, ctx)}
-      confirmLabel={count === 0 ? memoriaText.revert_unknown_count_action : memoriaText.revert_confirm_action(count, truncated, withDisconnect)}
-      cancelLabel={memoriaText.revert_cancel}
+      description={memoryText.revert_confirm_body(count, truncated, ctx)}
+      confirmLabel={count === 0 ? memoryText.revert_unknown_count_action : memoryText.revert_confirm_action(count, truncated, withDisconnect)}
+      cancelLabel={memoryText.revert_cancel}
       // Si el servidor pidió reingreso, el panel ya está montado detrás: se le devuelve scroll y foco en vez de al disparador "Deshacer todo…".
       onCloseAutoFocus={(ev) => {
         if (focusReauthPanel()) ev.preventDefault();
       }}
       busy={busy}
-      busyLabel={stepText || memoriaText.revert_step_reverting}
+      busyLabel={stepText || memoryText.revert_step_reverting}
       onConfirm={() => void run()}
     >
       <div className="space-y-3 text-base text-text">
@@ -320,11 +320,11 @@ export function RevertDialog({
         {own && (
           <div className="space-y-2">
             <Checkbox
-              label={memoriaText.revert_disconnect_checkbox(formatMemoryDate(own.creada) ?? memoriaText.date_unknown)}
+              label={memoryText.revert_disconnect_checkbox(formatMemoryDate(own.created) ?? memoryText.date_unknown)}
               checked={checked}
               onCheckedChange={(v) => setChecked(v === true)}
               disabled={busy}
-              hint={memoriaText.revert_disconnect_chat_note}
+              hint={memoryText.revert_disconnect_chat_note}
             />
             {connectionsLink}
           </div>

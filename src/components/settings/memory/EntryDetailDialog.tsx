@@ -1,11 +1,11 @@
 import { useRef } from "react";
 import { ActionLink, Badge, Button, ThirdPartyText } from "@/components/ds";
 import { FormDialog } from "@/components/FormDialog";
-import type { MemoryEntry } from "@/lib/memoria";
-import { formatMemoryDate, formatMemoryDateTime, safeOrNull, safeText, typeLabel } from "@/lib/memoriaFormat";
-import { markThirdParty, memoriaText } from "@/lib/memoriaText";
+import type { MemoryEntry } from "@/lib/memory";
+import { formatMemoryDate, formatMemoryDateTime, safeOrNull, safeText, typeLabel } from "@/lib/memoryFormat";
+import { markThirdParty, memoryText } from "@/lib/memoryText";
 import { Marked } from "./Marked";
-import { nombreConexion } from "./memoryLogic";
+import { connectionName } from "./memoryLogic";
 import { ReauthPanel } from "./ReauthPanel";
 import styles from "./memory.module.css";
 
@@ -42,19 +42,19 @@ export function EntryDetailDialog({
   onArchive: () => void;
   onRevert: () => void;
 }) {
-  const day = formatMemoryDate(e.fecha);
-  const updated = formatMemoryDateTime(e.actualizado_at);
+  const day = formatMemoryDate(e.date);
+  const updated = formatMemoryDateTime(e.updated_at);
   const metric = safeOrNull(e.metric_id);
-  const reason = safeOrNull(e.motivo);
-  const fragment = safeOrNull(e.fragmento_fuente);
-  const author = safeOrNull(e.autor_nombre);
+  const reason = safeOrNull(e.reason);
+  const fragment = safeOrNull(e.source_fragment);
+  const author = safeOrNull(e.author_name);
   // Quien conectó la IA: mismo helper que en el diálogo de deshacer y en el aviso de Editar (sin caer en el autor).
-  const originName = nombreConexion([e, ...entries], e.sesion_ia);
-  const confirmedBy = safeOrNull(e.quien_confirmo_nombre);
-  const cliente = e.conexion ? safeText(e.conexion.cliente) : null;
-  const edited = e.editada_por_persona === true;
-  const rule = e.tipo === "regla_de_metrica";
-  const title = safeOrNull(e.titulo) ?? typeLabel(e.tipo);
+  const originName = connectionName([e, ...entries], e.ai_session);
+  const confirmedBy = safeOrNull(e.confirmed_by_name);
+  const client = e.connection ? safeText(e.connection.client) : null;
+  const edited = e.edited_by_person === true;
+  const rule = e.type === "metric_rule";
+  const title = safeOrNull(e.title) ?? typeLabel(e.type);
   const titleRef = useRef<HTMLSpanElement>(null);
   // Al pulsar Editar el detalle se desmonta y el diálogo de edición ya tomó el foco: devolverlo a la fila de atrás lo haría pasar
   // por fuera y, al recuperarlo el diálogo de edición, dejaría el Título seleccionado entero. Otras vías de cierre conservan el comportamiento por defecto.
@@ -78,7 +78,7 @@ export function EntryDetailDialog({
       onCloseAutoFocus={(ev) => {
         if (closingToEdit.current) ev.preventDefault();
       }}
-      description={memoriaText.entry_detail_desc}
+      description={memoryText.entry_detail_desc}
       busy={busy}
       error={error}
       footer={
@@ -91,55 +91,55 @@ export function EntryDetailDialog({
             }}
             disabled={rule || busy}
           >
-            {memoriaText.entry_edit}
+            {memoryText.entry_edit}
           </Button>
           <Button variant="danger" onClick={onArchive} disabled={busy}>
-            {memoriaText.entry_archive}
+            {memoryText.entry_archive}
           </Button>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="neutral">{typeLabel(e.tipo)}</Badge>
+        <Badge variant="neutral">{typeLabel(e.type)}</Badge>
       </div>
-      <ThirdPartyText label={memoriaText.entry_third_party_label} text={safeText(e.texto)} />
+      <ThirdPartyText label={memoryText.entry_third_party_label} text={safeText(e.text)} />
       {(metric || day) && (
         <p className="text-sm text-text-secondary">
-          {metric && <span>{memoriaText.proposal_metric(metric)}</span>}
+          {metric && <span>{memoryText.proposal_metric(metric)}</span>}
           {metric && day && " · "}
-          {day && memoriaText.proposal_date(day)}
+          {day && memoryText.proposal_date(day)}
         </p>
       )}
-      {reason && <ThirdPartyText label={memoriaText.proposal_reason_label} text={reason} />}
-      {fragment && <ThirdPartyText label={memoriaText.proposal_fragment_label} text={fragment} />}
+      {reason && <ThirdPartyText label={memoryText.proposal_reason_label} text={reason} />}
+      {fragment && <ThirdPartyText label={memoryText.proposal_fragment_label} text={fragment} />}
       <p className="text-sm text-text-secondary">
         <Marked
           text={
             edited
-              ? e.sesion_ia
-                ? memoriaText.entry_edited_from_ai(author, originName, markThirdParty)
-                : memoriaText.entry_edited_by(author, markThirdParty)
-              : cliente !== null
-                ? memoriaText.entry_origin(originName, cliente, markThirdParty)
-                : memoriaText.entry_origin_no_connection(originName ?? author, markThirdParty)
+              ? e.ai_session
+                ? memoryText.entry_edited_from_ai(author, originName, markThirdParty)
+                : memoryText.entry_edited_by(author, markThirdParty)
+              : client !== null
+                ? memoryText.entry_origin(originName, client, markThirdParty)
+                : memoryText.entry_origin_no_connection(originName ?? author, markThirdParty)
           }
         />
         {confirmedBy && confirmedBy !== author && (
           <>
             {" "}
-            <Marked text={memoriaText.entry_confirmed_by(confirmedBy, markThirdParty)} />
+            <Marked text={memoryText.entry_confirmed_by(confirmedBy, markThirdParty)} />
           </>
         )}
       </p>
-      {updated && <p className={`text-sm text-text-secondary ${styles.plain}`}>{memoriaText.entry_last_update(updated)}</p>}
-      {rule && <p className="text-sm text-text-secondary">{memoriaText.write_regla_metrica_edit}</p>}
-      {canRevert && e.sesion_ia && (
+      {updated && <p className={`text-sm text-text-secondary ${styles.plain}`}>{memoryText.entry_last_update(updated)}</p>}
+      {rule && <p className="text-sm text-text-secondary">{memoryText.write_metric_rule_edit}</p>}
+      {canRevert && e.ai_session && (
         <div className="space-y-2">
-          {edited && <p className="text-sm text-text-secondary">{memoriaText.entry_edited_keeps}</p>}
+          {edited && <p className="text-sm text-text-secondary">{memoryText.entry_edited_keeps}</p>}
           {/* Alineado al borde del contenido: ActionLink compensa su relleno lateral con su margen. aria-disabled y no disabled, para no perder el foco. */}
           <ActionLink asChild disabled={busy} onClick={onRevert}>
             <button type="button">
-              {memoriaText.revert_button}
+              {memoryText.revert_button}
             </button>
           </ActionLink>
         </div>

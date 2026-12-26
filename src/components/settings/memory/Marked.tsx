@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { MARK_CLOSE, MARK_OPEN } from "@/lib/memoriaText";
+import { MARK_CLOSE, MARK_OPEN } from "@/lib/memoryText";
 
 /**
  * Pinta una frase del catálogo y envuelve cada texto de tercero (marcado con `markThirdParty`) en <bdi>:

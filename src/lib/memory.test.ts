@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  MemoriaApiError,
-  classifyMemoriaError,
+  MemoryApiError,
+  classifyMemoryError,
   confirmProposal,
   discardProposal,
   fetchConnections,
@@ -9,14 +9,14 @@ import {
   fetchListEntries,
   fetchListPending,
   loginUrlFor,
-  memoriaErrorKind,
-  retryMemoriaRead,
+  memoryErrorKind,
+  retryMemoryRead,
   revertConnection,
   revokeConnection,
   setConfirmOption,
   setOwnersOnly,
   shouldReloadState,
-} from "@/lib/memoria";
+} from "@/lib/memory";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 afterEach(() => vi.unstubAllGlobals());
@@ -62,7 +62,7 @@ describe("classifyMemoriaError (sección 5)", () => {
     [403, "algo_desconocido", "temporarily_unavailable"],
   ];
   it.each(table)("%i %s -> %s", (status, code, kind, endpoint) => {
-    expect(classifyMemoriaError(status, code, (endpoint as never) ?? "brain")).toBe(kind);
+    expect(classifyMemoryError(status, code, (endpoint as never) ?? "brain")).toBe(kind);
   });
 
   it("todo 403 de permisos recarga el estado; un 409 no", () => {
@@ -72,10 +72,10 @@ describe("classifyMemoriaError (sección 5)", () => {
   });
 
   it("solo se reintenta un fallo transitorio, una vez", () => {
-    expect(retryMemoriaRead(0, new MemoriaApiError(503, "check_failed", "temporarily_unavailable"))).toBe(true);
-    expect(retryMemoriaRead(1, new MemoriaApiError(503, "check_failed", "temporarily_unavailable"))).toBe(false);
-    expect(retryMemoriaRead(0, new MemoriaApiError(403, "not_allowed", "not_allowed"))).toBe(false);
-    expect(memoriaErrorKind(new TypeError("Failed to fetch"))).toBe("temporarily_unavailable");
+    expect(retryMemoryRead(0, new MemoryApiError(503, "check_failed", "temporarily_unavailable"))).toBe(true);
+    expect(retryMemoryRead(1, new MemoryApiError(503, "check_failed", "temporarily_unavailable"))).toBe(false);
+    expect(retryMemoryRead(0, new MemoryApiError(403, "not_allowed", "not_allowed"))).toBe(false);
+    expect(memoryErrorKind(new TypeError("Failed to fetch"))).toBe("temporarily_unavailable");
   });
 
   it("el login conserva el destino como ruta interna codificada", () => {
@@ -120,10 +120,10 @@ describe("llamadas: forma exacta de cada request", () => {
     const cases: Array<[() => Promise<unknown>, string, unknown]> = [
       [() => confirmProposal("pr_x", "h1"), "/brain-confirm", { proposal_id: "pr_x", hash: "h1" }],
       [() => discardProposal("pr_x"), "/brain-discard", { proposal_id: "pr_x" }],
-      [() => setConfirmOption(true), "/brain-set-confirm-option", { valor: true }],
-      [() => revertConnection("s1"), "/brain-revert-connection", { sesion_ia: "s1" }],
+      [() => setConfirmOption(true), "/brain-set-confirm-option", { value: true }],
+      [() => revertConnection("s1"), "/brain-revert-connection", { ai_session: "s1" }],
       [() => revokeConnection("c1"), "/mcp-connection-revoke", { connection_id: "c1" }],
-      [() => setOwnersOnly(false), "/mcp-set-owners-only", { valor: false }],
+      [() => setOwnersOnly(false), "/mcp-set-owners-only", { value: false }],
     ];
     for (const [run, path, body] of cases) {
       const f = stub();
@@ -137,22 +137,22 @@ describe("llamadas: forma exacta de cada request", () => {
     }
   });
 
-  it("conserva archivadas, archivadas_truncado, truncado y sesion_ia tal como llegan", async () => {
-    stub({ entradas: [{ entry_id: "e1", estado: "en_uso", sesion_ia: "s1" }], truncado: true, archivadas: 3, archivadas_truncado: true, brain_version: 4, pendientes: 0 });
+  it("conserva archivadas, archived_truncated, truncado y ai_session tal como llegan", async () => {
+    stub({ entries: [{ entry_id: "e1", state: "in_use", ai_session: "s1" }], truncated: true, archived: 3, archived_truncated: true, brain_version: 4, pending: 0 });
     const r = await fetchListEntries();
-    expect(r.archivadas).toBe(3);
-    expect(r.archivadas_truncado).toBe(true);
-    expect(r.truncado).toBe(true);
-    expect(r.entradas[0].sesion_ia).toBe("s1");
+    expect(r.archived).toBe(3);
+    expect(r.archived_truncated).toBe(true);
+    expect(r.truncated).toBe(true);
+    expect(r.entries[0].ai_session).toBe("s1");
   });
 
   it("no inventa campos: un backend sin R-8 deja archivadas indefinido", async () => {
-    stub({ entradas: [], truncado: false, brain_version: 1, pendientes: 0 });
-    expect((await fetchListEntries()).archivadas).toBeUndefined();
+    stub({ entries: [], truncated: false, brain_version: 1, pending: 0 });
+    expect((await fetchListEntries()).archived).toBeUndefined();
   });
 
-  it("un error del servidor lanza MemoriaApiError con su kind y nunca devuelve datos", async () => {
-    stub({ error: "texto", code: "brain_disabled" }, 503);
+  it("un error del servidor lanza MemoryApiError con su kind y nunca devuelve datos", async () => {
+    stub({ error: "text", code: "brain_disabled" }, 503);
     await expect(fetchCountPending()).rejects.toMatchObject({ status: 503, code: "brain_disabled", kind: "brain_disabled" });
   });
 

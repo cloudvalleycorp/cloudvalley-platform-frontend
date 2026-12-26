@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { useMemoryCount } from "@/hooks/useMemoria";
-import { memoriaText } from "@/lib/memoriaText";
+import { useMemoryCount } from "@/hooks/useMemory";
+import { memoryText } from "@/lib/memoryText";
 
 /**
  * Pendientes de memoria para la insignia del menú (flujo Memoria, sección 3.7). Lee la misma consulta que el bloque
@@ -12,7 +12,7 @@ export function useMemoryBadge(): { count: number; label: string } {
   const applicable = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   const query = useMemoryCount(applicable, { refreshOnFocus: true });
   const data = query.isError ? undefined : query.data;
-  const n = data?.puede_confirmar === true && typeof data.por_confirmar === "number" ? data.por_confirmar : 0;
+  const n = data?.can_confirm === true && typeof data.to_confirm === "number" ? data.to_confirm : 0;
   const count = Number.isInteger(n) && n > 0 ? n : 0;
-  return { count, label: memoriaText.pending_badge_aria(count) };
+  return { count, label: memoryText.pending_badge_aria(count) };
 }

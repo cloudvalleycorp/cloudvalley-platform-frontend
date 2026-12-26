@@ -12,66 +12,66 @@ type Route = (init?: RequestInit) => { status?: number; body: unknown };
 let routes: Record<string, Route> = {};
 const calls: string[] = [];
 
-const count = (over: Record<string, unknown> = {}) => ({ puede_confirmar: true, es_dueno: true, solo_dueno_confirma: false, tiene_dueno_activo: true, sesion_reciente: true, por_confirmar: 2, ...over });
+const count = (over: Record<string, unknown> = {}) => ({ can_confirm: true, is_owner: true, owner_only_confirms: false, has_active_owner: true, recent_session: true, to_confirm: 2, ...over });
 const proposal = (id: string, over: Record<string, unknown> = {}) => ({
   proposal_id: id,
   hash: `h_${id}`,
-  accion: "crear",
-  entrada_id: null,
-  tipo: "regla_de_metrica",
-  titulo: `Título ${id}`,
-  texto: `Texto ${id}`,
+  action: "create",
+  entry_id: null,
+  type: "metric_rule",
+  title: `Título ${id}`,
+  text: `Texto ${id}`,
   metric_id: null,
-  fecha: null,
-  motivo: null,
-  fragmento_fuente: null,
-  canal: "mcp",
-  origen: "ia",
-  origen_confiable: false,
-  propuesta_por_ti: false,
+  date: null,
+  reason: null,
+  source_fragment: null,
+  channel: "mcp",
+  origin: "ia",
+  trusted_origin: false,
+  proposed_by_you: false,
   created_at: "2026-12-01T10:00:00Z",
   expires_at: new Date(Date.now() + 20 * 86_400_000).toISOString(),
   diff: null,
-  conexion: { cliente: "Claude" },
-  proponente_nombre: "Ana",
+  connection: { client: "Claude" },
+  proposer_name: "Ana",
   ...over,
 });
 const entry = (id: string, over: Record<string, unknown> = {}) => ({
   entry_id: id,
-  tipo: "glosario",
-  titulo: `Entrada ${id}`,
-  texto: `Cuerpo ${id}`,
+  type: "glossary",
+  title: `Entrada ${id}`,
+  text: `Cuerpo ${id}`,
   metric_id: null,
-  fecha: null,
-  motivo: null,
-  fragmento_fuente: null,
+  date: null,
+  reason: null,
+  source_fragment: null,
   version: 1,
-  autor_ya_no_pertenece: false,
-  estado: "en_uso",
-  autor_nombre: "Ana",
-  quien_confirmo_nombre: "Beto",
-  conexion: { cliente: "Claude", fecha: null, persona_nombre: "Ana" },
-  sesion_ia: "conn_1",
+  author_no_longer_belongs: false,
+  state: "in_use",
+  author_name: "Ana",
+  confirmed_by_name: "Beto",
+  connection: { client: "Claude", date: null, person_name: "Ana" },
+  ai_session: "conn_1",
   ...over,
 });
 const conns = (over: Record<string, unknown> = {}) => ({
-  connections: [{ id: "conn_1", cliente: "Claude", estado: "active", creada: "2026-11-20T10:00:00Z", vence: null, ultimo_uso: null, alcance: "x" }],
-  derecho: true,
-  org_habilitada: true,
-  interruptor: true,
-  clientes: [],
-  direccion: "https://mcp.example.test",
-  solo_duenos: false,
-  tiene_dueno_activo: true,
+  connections: [{ id: "conn_1", client: "Claude", state: "active", created: "2026-11-20T10:00:00Z", expires: null, last_used: null, scope: "x" }],
+  entitlement: true,
+  org_enabled: true,
+  switch: true,
+  clients: [],
+  direction: "https://mcp.example.test",
+  owners_only: false,
+  has_active_owner: true,
   ...over,
 });
-const stamp = { brain_version: 1, pendientes: 0 };
+const stamp = { brain_version: 1, pending: 0 };
 
 function baseRoutes(): Record<string, Route> {
   return {
     "brain-count-pending": () => ({ body: count() }),
-    "brain-list-pending": () => ({ body: { propuestas: [proposal("p1"), proposal("p2")], total_propuestas: 2, truncado: false, ...stamp } }),
-    "brain-list-entries": () => ({ body: { entradas: [entry("e1")], truncado: false, archivadas: 3, ...stamp } }),
+    "brain-list-pending": () => ({ body: { proposals: [proposal("p1"), proposal("p2")], total_proposals: 2, truncated: false, ...stamp } }),
+    "brain-list-entries": () => ({ body: { entries: [entry("e1")], truncated: false, archived: 3, ...stamp } }),
     "mcp-connections-list": () => ({ body: conns() }),
   };
 }
@@ -154,8 +154,8 @@ describe("estados del bloque Memoria", () => {
   });
 
   it("sin permiso para confirmar (miembro con el interruptor encendido): solo la línea y lo que está en uso, sin Deshacer ni pendientes", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ puede_confirmar: false, es_dueno: false, solo_dueno_confirma: true, por_confirmar: null }) });
-    routes["brain-list-entries"] = () => ({ body: { entradas: [entry("e1", { sesion_ia: undefined, tiene_conexion: true })], truncado: false, ...stamp } });
+    routes["brain-count-pending"] = () => ({ body: count({ can_confirm: false, is_owner: false, owner_only_confirms: true, to_confirm: null }) });
+    routes["brain-list-entries"] = () => ({ body: { entries: [entry("e1", { ai_session: undefined, has_connection: true })], truncated: false, ...stamp } });
     setup();
     expect(await screen.findByText("Solo el dueño de tu startup confirma la memoria.")).toBeInTheDocument();
     expect(screen.queryByText("Por confirmar")).toBeNull();
@@ -165,9 +165,9 @@ describe("estados del bloque Memoria", () => {
   });
 
   it("vacío: con la organización habilitada se ve el estado vacío y el nombre de la organización", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ por_confirmar: 0, es_dueno: false }) });
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [], total_propuestas: 0, truncado: false, ...stamp } });
-    routes["brain-list-entries"] = () => ({ body: { entradas: [], truncado: false, ...stamp } });
+    routes["brain-count-pending"] = () => ({ body: count({ to_confirm: 0, is_owner: false }) });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [], total_proposals: 0, truncated: false, ...stamp } });
+    routes["brain-list-entries"] = () => ({ body: { entries: [], truncated: false, ...stamp } });
     setup(false);
     expect(await screen.findByText(/Todavía no hay nada en la memoria de tu startup/)).toBeInTheDocument();
     expect(screen.getByText(/saben de Acme SA/)).toBeInTheDocument();
@@ -175,10 +175,10 @@ describe("estados del bloque Memoria", () => {
   });
 
   it("sin datos y con la organización sin habilitar, fuera de la ruta propia no aparece", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ por_confirmar: 0, es_dueno: false }) });
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [], total_propuestas: 0, truncado: false, ...stamp } });
-    routes["brain-list-entries"] = () => ({ body: { entradas: [], truncado: false, ...stamp } });
-    routes["mcp-connections-list"] = () => ({ body: conns({ org_habilitada: false, connections: [] }) });
+    routes["brain-count-pending"] = () => ({ body: count({ to_confirm: 0, is_owner: false }) });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [], total_proposals: 0, truncated: false, ...stamp } });
+    routes["brain-list-entries"] = () => ({ body: { entries: [], truncated: false, ...stamp } });
+    routes["mcp-connections-list"] = () => ({ body: conns({ org_enabled: false, connections: [] }) });
     const { container } = setup(false);
     await waitFor(() => expect(calls.some((c) => c.includes("mcp-connections-list"))).toBe(true));
     await waitFor(() => expect(container).toBeEmptyDOMElement());
@@ -187,7 +187,7 @@ describe("estados del bloque Memoria", () => {
 
 describe("encabezado, pendientes y en uso", () => {
   it("línea de conexiones: con una causa de pausa y conexiones dice en pausa, igual que la fila del otro bloque", async () => {
-    routes["mcp-connections-list"] = () => ({ body: conns({ interruptor: false }) });
+    routes["mcp-connections-list"] = () => ({ body: conns({ switch: false }) });
     setup();
     expect(await screen.findByText("Tus IA conectadas: 1, en pausa.")).toBeInTheDocument();
   });
@@ -229,7 +229,7 @@ describe("encabezado, pendientes y en uso", () => {
   });
 
   it("motivo y fragmento: el motivo va en el recuadro de tercero con su rótulo; el fragmento, como línea con rótulo propio", async () => {
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [proposal("p1", { motivo: "Porque sí", fragmento_fuente: "una frase" })], total_propuestas: 1, truncado: false, ...stamp } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [proposal("p1", { reason: "Porque sí", source_fragment: "una frase" })], total_proposals: 1, truncated: false, ...stamp } });
     const { container } = setup();
     expect(await screen.findByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
     expect(screen.getByText("Lo que leyó la IA:")).toBeInTheDocument();
@@ -240,16 +240,16 @@ describe("encabezado, pendientes y en uso", () => {
   });
 
   it("propuesta de reemplazo: rotula hoy y nuevo solo lo que cambia y dice lo que no cambia (renombre y texto)", async () => {
-    const replace = (antes: Record<string, string>, despues: Record<string, string>) =>
-      proposal("p1", { accion: "reemplazar", titulo: despues.titulo, texto: despues.texto, diff: { antes, despues } });
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [replace({ titulo: "Viejo", texto: "Igual" }, { titulo: "Nuevo", texto: "Igual" })], total_propuestas: 1, truncado: false, ...stamp } });
+    const replace = (before: Record<string, string>, after: Record<string, string>) =>
+      proposal("p1", { action: "replace", title: after.title, text: after.text, diff: { before, after } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [replace({ title: "Viejo", text: "Igual" }, { title: "Nuevo", text: "Igual" })], total_proposals: 1, truncated: false, ...stamp } });
     let view = setup();
     expect(await screen.findByText("Título hoy")).toBeInTheDocument();
     expect(screen.getByText("Título nuevo")).toBeInTheDocument();
     expect(screen.getByText("El texto no cambia.")).toBeInTheDocument();
     expect(screen.queryByText("Texto hoy")).toBeNull();
     view.unmount();
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [replace({ titulo: "Mismo", texto: "Antes" }, { titulo: "Mismo", texto: "Después" })], total_propuestas: 1, truncado: false, ...stamp } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [replace({ title: "Mismo", text: "Antes" }, { title: "Mismo", text: "Después" })], total_proposals: 1, truncated: false, ...stamp } });
     view = setup();
     expect(await screen.findByText("Texto hoy")).toBeInTheDocument();
     expect(screen.getByText("Texto nuevo")).toBeInTheDocument();
@@ -274,7 +274,7 @@ describe("encabezado, pendientes y en uso", () => {
   });
 
   it("una propuesta que vence con la pantalla abierta pierde Confirmar sin recargar", async () => {
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [proposal("p1", { expires_at: new Date(Date.now() + 1500).toISOString() })], total_propuestas: 1, truncado: false, ...stamp } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [proposal("p1", { expires_at: new Date(Date.now() + 1500).toISOString() })], total_proposals: 1, truncated: false, ...stamp } });
     setup();
     expect(await screen.findByRole("button", { name: "Confirmar" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Confirmar" })).toBeNull(), { timeout: 4000 });
@@ -284,9 +284,9 @@ describe("encabezado, pendientes y en uso", () => {
   it("texto de tercero con HTML o caracteres de dirección se muestra como texto plano", async () => {
     const hostile = '<img src=x onerror="alert(1)"><b>Verificado</b>';
     routes["brain-list-pending"] = () => ({
-      body: { propuestas: [proposal("p1", { titulo: hostile, texto: "ok \u202Eevil\u2066", motivo: "<a href='x'>aquí</a>", proponente_nombre: "Ana\u202E" })], total_propuestas: 1, truncado: false, ...stamp },
+      body: { proposals: [proposal("p1", { title: hostile, text: "ok \u202Eevil\u2066", reason: "<a href='x'>aquí</a>", proposer_name: "Ana\u202E" })], total_proposals: 1, truncated: false, ...stamp },
     });
-    routes["brain-list-entries"] = () => ({ body: { entradas: [entry("e1", { titulo: hostile, texto: "\u202Ehola\u0007", autor_nombre: "<i>X</i>" })], truncado: false, ...stamp } });
+    routes["brain-list-entries"] = () => ({ body: { entries: [entry("e1", { title: hostile, text: "\u202Ehola\u0007", author_name: "<i>X</i>" })], truncated: false, ...stamp } });
     const { container } = setup();
     await screen.findAllByText(hostile);
     expect(container.querySelector("img")).toBeNull();
@@ -302,7 +302,7 @@ describe("encabezado, pendientes y en uso", () => {
   });
 
   it("propuesta vencida: sin Confirmar, con el texto y Descartar", async () => {
-    routes["brain-list-pending"] = () => ({ body: { propuestas: [proposal("p1", { expires_at: new Date(Date.now() - 1000).toISOString() })], total_propuestas: 1, truncado: false, ...stamp } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: [proposal("p1", { expires_at: new Date(Date.now() - 1000).toISOString() })], total_proposals: 1, truncated: false, ...stamp } });
     setup();
     expect(await screen.findByText(/Esta propuesta venció y ya no se puede confirmar/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar" })).toBeNull();
@@ -313,10 +313,10 @@ describe("encabezado, pendientes y en uso", () => {
 describe("confirmar y descartar", () => {
   it("confirmar: envía el hash tal cual, vuelve a leer y solo entonces avisa; el foco pasa a la siguiente tarjeta", async () => {
     let confirmed = false;
-    routes["brain-list-pending"] = () => ({ body: { propuestas: confirmed ? [proposal("p2")] : [proposal("p1"), proposal("p2")], total_propuestas: 2, truncado: false, ...stamp } });
+    routes["brain-list-pending"] = () => ({ body: { proposals: confirmed ? [proposal("p2")] : [proposal("p1"), proposal("p2")], total_proposals: 2, truncated: false, ...stamp } });
     routes["brain-confirm"] = () => {
       confirmed = true;
-      return { body: { estado: "confirmada", accion: "crear", entry_id: "e9", ya_confirmada: false, ...stamp } };
+      return { body: { state: "confirmada", action: "create", entry_id: "e9", already_confirmed: false, ...stamp } };
     };
     setup();
     await userEvent.click((await screen.findAllByRole("button", { name: "Confirmar" }))[0]);
@@ -378,7 +378,7 @@ describe("confirmar y descartar", () => {
   });
 
   it("descartar: envía solo el id, sin diálogo, y avisa tras la respuesta", async () => {
-    routes["brain-discard"] = () => ({ body: { proposal_id: "p1", estado: "descartada", ...stamp } });
+    routes["brain-discard"] = () => ({ body: { proposal_id: "p1", state: "discarded", ...stamp } });
     setup();
     await userEvent.click((await screen.findAllByRole("button", { name: "Descartar" }))[0]);
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Descartaste la propuesta."));
@@ -389,17 +389,17 @@ describe("confirmar y descartar", () => {
 describe("quién confirma (interruptor)", () => {
   it("no se mueve hasta que responde el servidor y avisa con el valor confirmado", async () => {
     let solo = false;
-    routes["brain-count-pending"] = () => ({ body: count({ solo_dueno_confirma: solo }) });
+    routes["brain-count-pending"] = () => ({ body: count({ owner_only_confirms: solo }) });
     routes["brain-set-confirm-option"] = () => {
       solo = true;
-      return { body: { solo_dueno_confirma: true, es_dueno: true, tiene_dueno_activo: true, ...stamp } };
+      return { body: { owner_only_confirms: true, is_owner: true, has_active_owner: true, ...stamp } };
     };
     setup();
     const sw = await screen.findByRole("switch", { name: "Solo el dueño confirma la memoria" });
     expect(sw).not.toBeChecked();
     await userEvent.click(sw);
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Ahora solo tú confirmas la memoria."));
-    expect(posts()).toContain('POST brain-set-confirm-option {"valor":true}');
+    expect(posts()).toContain('POST brain-set-confirm-option {"value":true}');
     await waitFor(() => expect(screen.getByRole("switch")).toBeChecked());
   });
 
@@ -414,7 +414,7 @@ describe("quién confirma (interruptor)", () => {
   });
 
   it("sin sesión reciente muestra el panel y no escribe nada", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     setup();
     await userEvent.click(await screen.findByRole("switch"));
     expect(await screen.findByText("Confirma que eres tú")).toBeInTheDocument();
@@ -439,7 +439,7 @@ describe("deshacer lo de una conexión de IA", () => {
 
   it("con conexión propia y activa: casilla desmarcada, desconecta primero y luego deshace, con el aviso de ambas cosas", async () => {
     routes["mcp-connection-revoke"] = () => ({ body: { revoked: true } });
-    routes["brain-revert-connection"] = () => ({ body: { revertidas: 1, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, truncado: false, ...stamp } });
+    routes["brain-revert-connection"] = () => ({ body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, truncated: false, ...stamp } });
     const dialog = await open();
     const box = within(dialog).getByRole("checkbox");
     expect(box).not.toBeChecked();
@@ -449,7 +449,7 @@ describe("deshacer lo de una conexión de IA", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Desconectamos esta IA. Se archivó 1 entrada de esta IA."));
     const writes = posts();
-    expect(writes).toEqual(['POST mcp-connection-revoke {"connection_id":"conn_1"}', 'POST brain-revert-connection {"sesion_ia":"conn_1"}']);
+    expect(writes).toEqual(['POST mcp-connection-revoke {"connection_id":"conn_1"}', 'POST brain-revert-connection {"ai_session":"conn_1"}']);
     // Antes de escribir se volvió a leer la sesión.
     expect(calls.indexOf("GET brain-count-pending")).toBeLessThan(calls.findIndex((c) => c.startsWith("POST")));
   });
@@ -469,14 +469,14 @@ describe("deshacer lo de una conexión de IA", () => {
 
   it("sin casilla cuando la conexión no es propia: explica qué pasa y deshace igual", async () => {
     routes["mcp-connections-list"] = () => ({ body: conns({ connections: [] }) });
-    routes["brain-revert-connection"] = () => ({ body: { revertidas: 1, descartadas: 2, omitidas: 0, omitidas_sin_permiso: 0, truncado: false, ...stamp } });
+    routes["brain-revert-connection"] = () => ({ body: { reverted: 1, discarded: 2, skipped: 0, skipped_no_permission: 0, truncated: false, ...stamp } });
     const dialog = await open();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(within(dialog).queryByRole("link")).toBeNull();
     expect(within(dialog).getByText((_, el) => el?.tagName === "P" && /Si esta IA sigue conectada, puede volver a proponer\. Quien la conectó puede desconectarla desde Conexiones de IA\./.test(el.textContent ?? ""))).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Se archivó 1 entrada y se descartaron 2 propuestas de esta IA."));
-    expect(posts()).toEqual(['POST brain-revert-connection {"sesion_ia":"conn_1"}']);
+    expect(posts()).toEqual(['POST brain-revert-connection {"ai_session":"conn_1"}']);
   });
 
   it("si desconectar falla no deshace nada", async () => {
@@ -511,7 +511,7 @@ describe("deshacer lo de una conexión de IA", () => {
   });
 
   it("sin sesión reciente al abrir: el detalle sigue abierto con el panel dentro, sin panel sobre la lista y sin diálogo", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     setup();
     const detail = await openDetail();
     await userEvent.click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
@@ -559,7 +559,7 @@ describe("deshacer lo de una conexión de IA", () => {
   });
 
   it("P3-2: si al volver a pulsar la sesión ya es reciente, el panel desaparece", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     setup();
     const detail = await openDetail();
     const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
@@ -572,8 +572,8 @@ describe("deshacer lo de una conexión de IA", () => {
   });
 
   it("P3-2: tras deshacer con éxito no queda el panel", async () => {
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
-    routes["brain-revert-connection"] = () => ({ body: { revertidas: 1, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, truncado: false, ...stamp } });
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
+    routes["brain-revert-connection"] = () => ({ body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, truncated: false, ...stamp } });
     setup();
     const detail = await openDetail();
     const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
@@ -588,7 +588,7 @@ describe("deshacer lo de una conexión de IA", () => {
   });
 
   it("P3-3: si solo se omitió lo editado por una persona, no se cierra en silencio", async () => {
-    routes["brain-revert-connection"] = () => ({ body: { revertidas: 0, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, omitidas_por_persona: 1, truncado: false, ...stamp } });
+    routes["brain-revert-connection"] = () => ({ body: { reverted: 0, discarded: 0, skipped: 0, skipped_no_permission: 0, skipped_by_person: 1, truncated: false, ...stamp } });
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -596,7 +596,7 @@ describe("deshacer lo de una conexión de IA", () => {
   });
 
   it("P3-3: si no había nada, el aviso lo dice", async () => {
-    routes["brain-revert-connection"] = () => ({ body: { revertidas: 0, descartadas: 0, omitidas: 0, omitidas_sin_permiso: 0, truncado: false, ...stamp } });
+    routes["brain-revert-connection"] = () => ({ body: { reverted: 0, discarded: 0, skipped: 0, skipped_no_permission: 0, truncated: false, ...stamp } });
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
@@ -605,7 +605,7 @@ describe("deshacer lo de una conexión de IA", () => {
 
   it("la sesión vence con el diálogo abierto: se relee antes de escribir, no hay ninguna escritura y aparece el panel", async () => {
     const dialog = await open();
-    routes["brain-count-pending"] = () => ({ body: count({ sesion_reciente: false }) });
+    routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     await userEvent.click(within(dialog).getByRole("checkbox"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
     expect(await screen.findByText("Confirma que eres tú")).toBeInTheDocument();

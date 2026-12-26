@@ -1,4 +1,4 @@
-import { memoriaText } from "@/lib/memoriaText";
+import { memoryText } from "@/lib/memoryText";
 
 // Presentación de la memoria (docs/flows/memoria.md v9, sección 7): texto de terceros seguro y fechas.
 
@@ -45,9 +45,9 @@ export function isExpired(iso: string | null | undefined, now: number = Date.now
 }
 
 /** Acción desconocida: "Propuesta" (textos en `memoriaText`). */
-export const actionLabel = (accion: string): string => memoriaText.action_labels[accion] ?? memoriaText.action_unknown;
+export const actionLabel = (action: string): string => memoryText.action_labels[action] ?? memoryText.action_unknown;
 /** Tipo desconocido: "Otro". */
-export const typeLabel = (tipo: string): string => memoriaText.type_labels[tipo] ?? memoriaText.type_unknown;
+export const typeLabel = (type: string): string => memoryText.type_labels[type] ?? memoryText.type_unknown;
 
 /** Fecha y hora larga en es-AR ("3 de octubre de 2026, 14:30"). `null` si no hay fecha válida. */
 export function formatMemoryDateTime(iso: string | null | undefined): string | null {

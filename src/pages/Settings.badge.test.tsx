@@ -8,7 +8,7 @@ import Settings from "@/pages/Settings";
 const h = vi.hoisted(() => ({ count: vi.fn() }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: "user", company_id: "c1", fund_id: null, is_owner: true }) }));
-vi.mock("@/lib/memoria", async (orig) => ({ ...(await orig<typeof import("@/lib/memoria")>()), fetchCountPending: (...a: unknown[]) => h.count(...a) }));
+vi.mock("@/lib/memory", async (orig) => ({ ...(await orig<typeof import("@/lib/memory")>()), fetchCountPending: (...a: unknown[]) => h.count(...a) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => null }));
 vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => null }));
@@ -18,8 +18,8 @@ vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettin
 vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => null }));
 vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => null }));
 
-const answer = (por_confirmar: number | null, puede_confirmar = true) =>
-  h.count.mockResolvedValue({ puede_confirmar, es_dueno: true, solo_dueno_confirma: false, tiene_dueno_activo: true, sesion_reciente: true, por_confirmar });
+const answer = (to_confirm: number | null, can_confirm = true) =>
+  h.count.mockResolvedValue({ can_confirm, is_owner: true, owner_only_confirms: false, has_active_owner: true, recent_session: true, to_confirm });
 
 const page = () =>
   render(

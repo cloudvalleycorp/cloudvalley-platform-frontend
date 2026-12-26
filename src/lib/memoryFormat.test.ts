@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMemoryDateTime, formatRelativeDay } from "./memoriaFormat";
+import { formatMemoryDateTime, formatRelativeDay } from "./memoryFormat";
 
 const NOW = new Date("2026-12-21T12:00:00Z").getTime();
 

@@ -1,5 +1,7 @@
 # Memoria (bloque de Configuración): contenido, flujo y textos
 
+> **Nota de nombres (2026-12-26).** Este documento nombra campos y valores del contrato en español (por ejemplo `puede_confirmar`, `es_dueno`, `sesion_ia`, `solo_duenos`, `derecho`, `direccion`). Desde el 2026-12-25 los nombres vigentes del contrato están en inglés y se traducen con `docs/mcp/rename-mapping.md` del workspace (`can_confirm`, `is_owner`, `ai_session`, `owners_only`, `entitlement`, `direction`). Los textos visibles que describe siguen en español.
+
 Paso T5-4 del proyecto MCP. Documento de `ux-flow-auditor`. **Versión 9, 2026-12-21 (edición final).**
 
 **Por qué hay una versión 9.** Aplica la octava pasada (`ux-critic` A1 y A2; `product-architect-ux` J1 a J3). Solo cambian textos y criterios. R-7 y R-9 pasan a ser dependencias de publicación. Al final se agregan las listas "Para construir el frontend" y "Bloquea publicar, no construir".

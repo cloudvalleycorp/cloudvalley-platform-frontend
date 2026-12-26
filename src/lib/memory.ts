@@ -21,126 +21,126 @@ export const MCP_SET_OWNERS_ONLY_URL = `${API_BASE_URL}/mcp-set-owners-only`;
 // ---------------------------------------------------------------------------
 
 /** Campos que llegan en toda respuesta de `brain-*` salvo count-pending y las lecturas de propuestas. */
-type BrainStamp = { brain_version: number; pendientes: number };
+type BrainStamp = { brain_version: number; pending: number };
 
 export type CountPending = {
-  puede_confirmar: boolean;
-  es_dueno: boolean;
-  solo_dueno_confirma: boolean;
+  can_confirm: boolean;
+  is_owner: boolean;
+  owner_only_confirms: boolean;
   /** `null` si no se pudo leer: se asume que la restricción sigue. */
-  tiene_dueno_activo: boolean | null;
-  sesion_reciente: boolean;
+  has_active_owner: boolean | null;
+  recent_session: boolean;
   /** `null` si la persona no puede confirmar. */
-  por_confirmar: number | null;
+  to_confirm: number | null;
 };
 
-export type ProposalAction = "crear" | "reemplazar" | "archivar" | "restaurar";
-export type ProposalDiffSide = { titulo: string | null; texto: string | null };
+export type ProposalAction = "create" | "replace" | "archive" | "restore";
+export type ProposalDiffSide = { title: string | null; text: string | null };
 
 /** Texto de tercero: titulo, texto, motivo, fragmento_fuente, conexion.cliente y proponente_nombre se muestran SIEMPRE como texto plano. */
 export type Proposal = {
   proposal_id: string;
   hash: string;
-  accion: ProposalAction | string;
-  entrada_id: string | null;
-  tipo: string;
-  titulo: string | null;
-  texto: string | null;
+  action: ProposalAction | string;
+  entry_id: string | null;
+  type: string;
+  title: string | null;
+  text: string | null;
   metric_id: string | null;
-  fecha: string | null;
-  motivo: string | null;
-  fragmento_fuente: string | null;
-  canal: string;
-  origen: string;
-  origen_confiable: false;
-  propuesta_por_ti: boolean;
+  date: string | null;
+  reason: string | null;
+  source_fragment: string | null;
+  channel: string;
+  origin: string;
+  trusted_origin: false;
+  proposed_by_you: boolean;
   created_at: string | null;
   expires_at: string | null;
-  diff: { antes: ProposalDiffSide | null; despues: ProposalDiffSide | null } | null;
+  diff: { before: ProposalDiffSide | null; after: ProposalDiffSide | null } | null;
   /** `false`: la entrada sobre la que trata la propuesta ya no está en uso (caso 5). Ausente en un backend sin este dato. */
-  entrada_en_uso?: boolean;
-  conexion: { cliente: string } | null;
+  entry_in_use?: boolean;
+  connection: { client: string } | null;
   /** `null`: "una persona que ya no está". */
-  proponente_nombre: string | null;
+  proposer_name: string | null;
 };
 
-export type ListPending = { propuestas: Proposal[]; total_propuestas: number; truncado: boolean } & BrainStamp;
+export type ListPending = { proposals: Proposal[]; total_proposals: number; truncated: boolean } & BrainStamp;
 
-export type EntryState = "en_uso" | "reemplazada_por" | "archivada";
+export type EntryState = "in_use" | "replaced_by" | "archived";
 
 export type MemoryEntry = {
   entry_id: string;
-  tipo: string;
-  titulo: string | null;
-  texto: string | null;
+  type: string;
+  title: string | null;
+  text: string | null;
   metric_id: string | null;
-  fecha: string | null;
-  motivo: string | null;
-  fragmento_fuente: string | null;
+  date: string | null;
+  reason: string | null;
+  source_fragment: string | null;
   version: number;
-  autor_ya_no_pertenece: boolean;
-  estado: EntryState | string;
-  autor_nombre: string | null;
-  quien_confirmo_nombre: string | null;
+  author_no_longer_belongs: boolean;
+  state: EntryState | string;
+  author_name: string | null;
+  confirmed_by_name: string | null;
   /** `persona_nombre`: quien conectó la IA (`null`: ya no está). Opcional: puede faltar en respuestas viejas. */
-  conexion: { cliente: string; fecha: string | null; persona_nombre?: string | null } | null;
+  connection: { client: string; date: string | null; person_name?: string | null } | null;
   /** Solo llega si la persona puede confirmar; si no, llega `tiene_conexion`. */
-  sesion_ia?: string;
-  tiene_conexion?: boolean;
+  ai_session?: string;
+  has_connection?: boolean;
   /** Solo llega a quien puede confirmar: una persona editó esta entrada después de una IA (`origen = persona` con `sesion_ia`). */
-  editada_por_persona?: boolean;
+  edited_by_person?: boolean;
   /** ISO UTC. Lo envía `brain-list-entries`; si por algún motivo falta, no se muestra "Última actualización" ni se inventa una fecha. */
-  actualizado_at?: string | null;
+  updated_at?: string | null;
 };
 
 export type ListEntries = {
-  entradas: MemoryEntry[];
-  truncado: boolean;
+  entries: MemoryEntry[];
+  truncated: boolean;
   /** Conteo de archivadas (máximo 1000). Ausente en un backend sin R-8: no se muestra una cifra inventada. */
-  archivadas?: number;
-  archivadas_truncado?: boolean;
+  archived?: number;
+  archived_truncated?: boolean;
   /** El servidor lo calcula con su propio contexto. Ausente en un backend sin él: se trata como `false`. */
-  puede_confirmar?: boolean;
+  can_confirm?: boolean;
 } & BrainStamp;
 
-export type ConfirmResult = { estado: string; accion: string; entry_id: string; ya_confirmada: boolean } & BrainStamp;
-export type DiscardResult = { proposal_id: string; estado: "descartada" } & BrainStamp;
-export type SetConfirmOptionResult = { solo_dueno_confirma: boolean; es_dueno: boolean; tiene_dueno_activo: boolean | null } & BrainStamp;
+export type ConfirmResult = { state: string; action: string; entry_id: string; already_confirmed: boolean } & BrainStamp;
+export type DiscardResult = { proposal_id: string; state: "discarded" } & BrainStamp;
+export type SetConfirmOptionResult = { owner_only_confirms: boolean; is_owner: boolean; has_active_owner: boolean | null } & BrainStamp;
 export type RevertResult = {
-  revertidas: number;
-  descartadas: number;
-  omitidas: number;
-  omitidas_sin_permiso: number;
+  reverted: number;
+  discarded: number;
+  skipped: number;
+  skipped_no_permission: number;
   /** Entradas que una persona editó: no se deshacen en lote (camino B). Opcional por compatibilidad en la ventana de despliegue. */
-  omitidas_por_persona?: number;
+  skipped_by_person?: number;
   /** Cabezas archivadas cuya versión anterior era de una persona y no pudo volver a quedar en uso. */
-  no_reinstaladas?: number;
-  truncado: boolean;
+  not_reinstated?: number;
+  truncated: boolean;
 } & BrainStamp;
 
 // Escritura a mano (`brain-write-entry`). El cuerpo lleva SIEMPRE las 8 llaves; las que no aplican van en `null`.
-export type WriteAction = "crear" | "reemplazar" | "archivar" | "restaurar";
+export type WriteAction = "create" | "replace" | "archive" | "restore";
 export type WriteBody = {
-  accion: WriteAction;
-  entrada_id: string | null;
-  tipo: string | null;
-  titulo: string | null;
-  texto: string | null;
-  motivo: string | null;
+  action: WriteAction;
+  entry_id: string | null;
+  type: string | null;
+  title: string | null;
+  text: string | null;
+  reason: string | null;
   /** AAAA-MM-DD de la fecha local del navegador. Solo se usa al crear una decisión: en el resto va `null`. */
-  fecha_local: string | null;
-  restaurar_version: number | null;
+  local_date: string | null;
+  restore_version: number | null;
 };
 /** 200: el cambio ya quedó en la memoria. `restaurar_version` solo llega al archivar. */
-export type WriteApplied = { estado: "aplicada"; accion: WriteAction; entry_id: string | null; proposal_id: null; restaurar_version?: number } & BrainStamp;
+export type WriteApplied = { state: "applied"; action: WriteAction; entry_id: string | null; proposal_id: null; restore_version?: number } & BrainStamp;
 /** 202: queda una propuesta por confirmar. `pendiente_por`: `interruptor` (Solo el dueño confirma) o `nivel` (tipo o entrada de otra persona). */
 export type WritePending = {
-  estado: "pendiente";
-  accion: WriteAction;
+  state: "pending";
+  action: WriteAction;
   entry_id: string | null;
   proposal_id: string;
   expires_at: string | null;
-  pendiente_por: "interruptor" | "nivel";
+  pending_by: "switch" | "level";
 } & BrainStamp;
 export type WriteResult = WriteApplied | WritePending;
 
@@ -151,51 +151,51 @@ export function localDateIso(now: Date = new Date()): string {
 }
 
 /** Arma el cuerpo con las 8 llaves exactas. `fecha_local` solo va al crear una decisión. */
-export function buildWriteBody(input: Partial<WriteBody> & { accion: WriteAction }, now: Date = new Date()): WriteBody {
+export function buildWriteBody(input: Partial<WriteBody> & { action: WriteAction }, now: Date = new Date()): WriteBody {
   const body: WriteBody = {
-    accion: input.accion,
-    entrada_id: input.entrada_id ?? null,
-    tipo: input.tipo ?? null,
-    titulo: input.titulo ?? null,
-    texto: input.texto ?? null,
-    motivo: input.motivo ?? null,
-    fecha_local: null,
-    restaurar_version: input.restaurar_version ?? null,
+    action: input.action,
+    entry_id: input.entry_id ?? null,
+    type: input.type ?? null,
+    title: input.title ?? null,
+    text: input.text ?? null,
+    reason: input.reason ?? null,
+    local_date: null,
+    restore_version: input.restore_version ?? null,
   };
-  if (body.accion === "crear" && body.tipo === "decision") body.fecha_local = localDateIso(now);
+  if (body.action === "create" && body.type === "decision") body.local_date = localDateIso(now);
   return body;
 }
 
 export type McpConnection = {
   id: string;
   /** Vacío si la IA no declaró nombre. */
-  cliente: string;
-  estado: "active";
-  creada: string | null;
-  vence: string | null;
-  ultimo_uso: string | null;
-  alcance: string;
+  client: string;
+  state: "active";
+  created: string | null;
+  expires: string | null;
+  last_used: string | null;
+  scope: string;
 };
 
 /** Vista pública de un cliente de IA habilitado: `pasos` son de 1 a 3 líneas de texto plano (hasta 160 caracteres); `url_abrir` es https y está en el dominio del cliente. */
-export type McpPublicClient = { nombre: string; url_abrir: string; pasos: string[] };
+export type McpPublicClient = { name: string; open_url: string; steps: string[] };
 
 export type McpConnectionsList = {
   connections: McpConnection[];
   /** startup: Premium vigente; fondo: siempre true. `null` si no se pudo leer. */
-  derecho: boolean | null;
-  org_habilitada: boolean | null;
-  interruptor: boolean | null;
+  entitlement: boolean | null;
+  org_enabled: boolean | null;
+  switch: boolean | null;
   /** Clientes de IA habilitados (backend `mcp_oauth_clients.list_enabled_clients`, verificado en código). Texto del admin de CloudValley, no de un tercero, pero se muestra como texto plano. */
-  clientes: McpPublicClient[];
+  clients: McpPublicClient[];
   /** URL a pegar en la IA. `null` si falta o no es https: nunca se inventa. */
-  direccion: string | null;
+  direction: string | null;
   /** Valor efectivo de la regla de dueños. `null` si no se pudo leer. */
-  solo_duenos: boolean | null;
-  tiene_dueno_activo: boolean | null;
+  owners_only: boolean | null;
+  has_active_owner: boolean | null;
 };
 
-export type SetOwnersOnlyResult = { solo_duenos: boolean };
+export type SetOwnersOnlyResult = { owners_only: boolean };
 export type RevokeResult = { revoked: true };
 
 // ---------------------------------------------------------------------------
@@ -203,7 +203,7 @@ export type RevokeResult = { revoked: true };
 // ---------------------------------------------------------------------------
 
 /** Qué hace la interfaz. Se actúa por `code`; un `code` desconocido es `temporarily_unavailable`. */
-export type MemoriaErrorKind =
+export type MemoryErrorKind =
   | "login" // 401 not_authenticated, session_inactive o 401 sin code (mcp-connections-list): llevar a /login?next=
   | "reauth_required" // 401: pedir volver a entrar
   | "confirm_not_allowed"
@@ -227,7 +227,7 @@ export type MemoriaErrorKind =
   | "invalid_content" // 400 de la escritura a mano: lleva `reason` y `campo` (lista blanca)
   | "topic_exists" // 409: ya hay otra entrada con ese título
   | "not_in_use" // 409: la entrada ya no está en uso
-  | "sin_cambios" // 409
+  | "no_changes" // 409
   | "restore_window_closed" // 409: pasó la ventana de Deshacer
   | "write_limit" // 429: cuota de escritura por persona y hora (también puede llegar en Deshacer por conexión)
   | "pending_limit" // 429: tope de propuestas pendientes
@@ -249,39 +249,39 @@ const CONFLICT_CODES = [
   "chars_limit",
   "topic_exists",
   "not_in_use",
-  "sin_cambios",
+  "no_changes",
   "restore_window_closed",
 ] as const;
 
 /** Lista blanca de `reason` y `campo` de un 400 `invalid_content` (espejo de `brain_web.CONTENT_REASONS` y `CONTENT_FIELDS`). Cualquier otro valor se descarta. */
 export const CONTENT_REASONS = ["email", "url", "system_marker", "instruction", "tool_reference", "imperative", "secret", "formula", "control_chars", "empty", "too_long", "invalid_field", "invalid_type"] as const;
-export const CONTENT_FIELDS = ["titulo", "texto", "motivo", "fragmento_fuente", "tipo", "metric_id", "fecha"] as const;
+export const CONTENT_FIELDS = ["title", "text", "reason", "source_fragment", "type", "metric_id", "date"] as const;
 export type ContentReason = (typeof CONTENT_REASONS)[number];
 export type ContentField = (typeof CONTENT_FIELDS)[number];
 const PROGRAMMING_CODES = ["request_not_allowed", "web_confirmation_required", "invalid_request", "method_not_allowed"];
 
 /** Endpoint que falló: decide la lectura de unos pocos códigos que el servidor comparte. */
-export type MemoriaEndpoint = "brain" | "revert" | "connections-list" | "revoke" | "owners-only" | "write";
+export type MemoryEndpoint = "brain" | "revert" | "connections-list" | "revoke" | "owners-only" | "write";
 
-export class MemoriaApiError extends Error {
+export class MemoryApiError extends Error {
   status: number;
   code: string | null;
-  kind: MemoriaErrorKind;
+  kind: MemoryErrorKind;
   /** Solo en `invalid_content`: qué filtro saltó y en qué campo. Siempre de la lista blanca; nunca texto del servidor. */
   reason: ContentReason | null;
-  campo: ContentField | null;
-  constructor(status: number, code: string | null, kind: MemoriaErrorKind, detail?: { reason?: string | null; campo?: string | null }) {
+  field: ContentField | null;
+  constructor(status: number, code: string | null, kind: MemoryErrorKind, detail?: { reason?: string | null; field?: string | null }) {
     super(`HTTP ${status}${code ? ` ${code}` : ""}`);
-    this.name = "MemoriaApiError";
+    this.name = "MemoryApiError";
     this.status = status;
     this.code = code;
     this.kind = kind;
     this.reason = (CONTENT_REASONS as readonly string[]).includes(detail?.reason ?? "") ? (detail!.reason as ContentReason) : null;
-    this.campo = (CONTENT_FIELDS as readonly string[]).includes(detail?.campo ?? "") ? (detail!.campo as ContentField) : null;
+    this.field = (CONTENT_FIELDS as readonly string[]).includes(detail?.field ?? "") ? (detail!.field as ContentField) : null;
   }
 }
 
-export function classifyMemoriaError(status: number, code: string | null, endpoint: MemoriaEndpoint = "brain"): MemoriaErrorKind {
+export function classifyMemoryError(status: number, code: string | null, endpoint: MemoryEndpoint = "brain"): MemoryErrorKind {
   if (status === 401) {
     if (code === "reauth_required") return "reauth_required";
     return "login"; // not_authenticated, session_inactive y el 401 sin code de mcp-connections-list
@@ -304,7 +304,7 @@ export function classifyMemoriaError(status: number, code: string | null, endpoi
     if (code === null) return endpoint === "revoke" ? "temporarily_unavailable" : "route_missing";
     return "temporarily_unavailable";
   }
-  if (status === 409) return (CONFLICT_CODES as readonly string[]).includes(code ?? "") ? (code as MemoriaErrorKind) : "temporarily_unavailable";
+  if (status === 409) return (CONFLICT_CODES as readonly string[]).includes(code ?? "") ? (code as MemoryErrorKind) : "temporarily_unavailable";
   if (status === 410) return code === "proposal_expired" ? "proposal_expired" : "temporarily_unavailable";
   if (status === 429) {
     if (code === "write_limit") return "write_limit"; // en cualquier endpoint: también puede llegar en Deshacer por conexión
@@ -319,22 +319,22 @@ export function classifyMemoriaError(status: number, code: string | null, endpoi
 
 /** Error de red o de parseo: no hay estado del servidor, así que nada se da por hecho. */
 export function isNetworkFailure(err: unknown): boolean {
-  return !(err instanceof MemoriaApiError);
+  return !(err instanceof MemoryApiError);
 }
 
 /** Tipo del error de un hook: el del servidor, o cualquier otro (red) que se trata como `temporarily_unavailable`. */
-export function memoriaErrorKind(err: unknown): MemoriaErrorKind {
-  return err instanceof MemoriaApiError ? err.kind : "temporarily_unavailable";
+export function memoryErrorKind(err: unknown): MemoryErrorKind {
+  return err instanceof MemoryApiError ? err.kind : "temporarily_unavailable";
 }
 
 /** El 403 recarga el estado antes de mostrar el texto (vacío 7): estos tipos piden volver a leer `brain-count-pending`. */
-export function shouldReloadState(kind: MemoriaErrorKind): boolean {
+export function shouldReloadState(kind: MemoryErrorKind): boolean {
   return kind === "confirm_not_allowed" || kind === "not_allowed" || kind === "high_level_required";
 }
 
 /** Los reintentos automáticos solo sirven para fallos transitorios. */
-export function retryMemoriaRead(failureCount: number, err: unknown): boolean {
-  return memoriaErrorKind(err) === "temporarily_unavailable" && failureCount < 1;
+export function retryMemoryRead(failureCount: number, err: unknown): boolean {
+  return memoryErrorKind(err) === "temporarily_unavailable" && failureCount < 1;
 }
 
 /**
@@ -352,7 +352,7 @@ export function loginUrlFor(next: string, opts?: { reauth?: boolean }): string {
 // Llamadas
 // ---------------------------------------------------------------------------
 
-async function request<T>(url: string, init: RequestInit, endpoint: MemoriaEndpoint): Promise<T> {
+async function request<T>(url: string, init: RequestInit, endpoint: MemoryEndpoint): Promise<T> {
   const res = await fetch(url, { credentials: "include", ...init });
   let data: unknown = null;
   try {
@@ -362,20 +362,20 @@ async function request<T>(url: string, init: RequestInit, endpoint: MemoriaEndpo
   }
   if (!res.ok) {
     const code = typeof (data as { code?: unknown } | null)?.code === "string" ? ((data as { code: string }).code) : null;
-    const detail = data as { reason?: unknown; campo?: unknown } | null;
-    throw new MemoriaApiError(res.status, code, classifyMemoriaError(res.status, code, endpoint), {
+    const detail = data as { reason?: unknown; field?: unknown } | null;
+    throw new MemoryApiError(res.status, code, classifyMemoryError(res.status, code, endpoint), {
       reason: typeof detail?.reason === "string" ? detail.reason : null,
-      campo: typeof detail?.campo === "string" ? detail.campo : null,
+      field: typeof detail?.field === "string" ? detail.field : null,
     });
   }
   // Un 200 sin cuerpo JSON no es una confirmación del servidor.
-  if (data === null || typeof data !== "object") throw new MemoriaApiError(res.status, null, "temporarily_unavailable");
+  if (data === null || typeof data !== "object") throw new MemoryApiError(res.status, null, "temporarily_unavailable");
   return data as T;
 }
 
 // Los GET no admiten ningún parámetro de query (el servidor responde 403 request_not_allowed): la URL va tal cual.
-const get = <T>(url: string, endpoint: MemoriaEndpoint = "brain", signal?: AbortSignal) => request<T>(url, { signal }, endpoint);
-const post = <T>(url: string, body: Record<string, unknown>, endpoint: MemoriaEndpoint = "brain") =>
+const get = <T>(url: string, endpoint: MemoryEndpoint = "brain", signal?: AbortSignal) => request<T>(url, { signal }, endpoint);
+const post = <T>(url: string, body: Record<string, unknown>, endpoint: MemoryEndpoint = "brain") =>
   request<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, endpoint);
 
 export const fetchCountPending = (signal?: AbortSignal) => get<CountPending>(BRAIN_COUNT_PENDING_URL, "brain", signal);
@@ -387,10 +387,10 @@ export const fetchConnections = (signal?: AbortSignal) => get<McpConnectionsList
 export const confirmProposal = (proposal_id: string, hash: string) => post<ConfirmResult>(BRAIN_CONFIRM_URL, { proposal_id, hash });
 export const discardProposal = (proposal_id: string) => post<DiscardResult>(BRAIN_DISCARD_URL, { proposal_id });
 /** `valor` es estrictamente booleano: true = solo el dueño confirma. */
-export const setConfirmOption = (valor: boolean) => post<SetConfirmOptionResult>(BRAIN_SET_CONFIRM_OPTION_URL, { valor }, "brain");
+export const setConfirmOption = (value: boolean) => post<SetConfirmOptionResult>(BRAIN_SET_CONFIRM_OPTION_URL, { value }, "brain");
 /** 200 = aplicada, 202 = pendiente (se distingue por `estado`). El cuerpo se arma con `buildWriteBody`. */
 export const writeEntry = (body: WriteBody) => post<WriteResult>(BRAIN_WRITE_ENTRY_URL, body, "write");
-export const revertConnection = (sesion_ia: string) => post<RevertResult>(BRAIN_REVERT_CONNECTION_URL, { sesion_ia }, "revert");
+export const revertConnection = (ai_session: string) => post<RevertResult>(BRAIN_REVERT_CONNECTION_URL, { ai_session }, "revert");
 export const revokeConnection = (connection_id: string) => post<RevokeResult>(MCP_CONNECTION_REVOKE_URL, { connection_id }, "revoke");
 /** `valor` true = solo los dueños conectan una IA. */
-export const setOwnersOnly = (valor: boolean) => post<SetOwnersOnlyResult>(MCP_SET_OWNERS_ONLY_URL, { valor }, "owners-only");
+export const setOwnersOnly = (value: boolean) => post<SetOwnersOnlyResult>(MCP_SET_OWNERS_ONLY_URL, { value }, "owners-only");
