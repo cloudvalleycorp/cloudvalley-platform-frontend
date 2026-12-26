@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { FormDialog } from "@/components/FormDialog";
 import { Slider } from "@/components/ui/slider";
 
 const VIEWPORT = 260; // px en pantalla
 const OUTPUT = 512; // px del archivo final — de sobra para avatar/logo, bien por debajo del tope de 4096px del backend
+
+const PREPARE_ERROR = "No pudimos preparar la imagen. Prueba de nuevo o elige otra.";
 
 type Props = {
   file: File | null;
@@ -22,6 +25,9 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  // Ref para que el efecto de carga no dependa de la identidad de onCancel.
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!file) {
@@ -34,6 +40,10 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
       setImgEl(img);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
+    };
+    img.onerror = () => {
+      toast.error("No pudimos leer esa imagen. Prueba con otra en PNG, JPG o WEBP.");
+      onCancelRef.current();
     };
     img.src = url;
     return () => URL.revokeObjectURL(url);
@@ -80,7 +90,10 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
     canvas.width = OUTPUT;
     canvas.height = OUTPUT;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      toast.error(PREPARE_ERROR);
+      return;
+    }
     const outputScale = OUTPUT / VIEWPORT;
     ctx.drawImage(
       imgEl,
@@ -96,7 +109,10 @@ export function ImageCropDialog({ file, onCancel, onConfirm, shape = "circle" }:
     const mime = file.type === "image/png" || file.type === "image/webp" ? file.type : "image/jpeg";
     canvas.toBlob(
       (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          toast.error(PREPARE_ERROR);
+          return;
+        }
         onConfirm(new File([blob], file.name, { type: mime }));
       },
       mime,
