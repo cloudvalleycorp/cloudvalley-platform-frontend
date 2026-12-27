@@ -26,6 +26,11 @@ describe("normalizeReportStatus", () => {
     ]);
     expect(out.map((x) => x.status)).toEqual(["reported", "with_errors"]);
   });
+
+  it("un estado desconocido se conserva tal cual y no se vuelve pending", () => {
+    const out = normalizeReportStatusEntries([{ period: "2026-03", status: "algo_nuevo" }]);
+    expect(out[0].status).toBe("algo_nuevo");
+  });
 });
 
 describe("normalizeReportStatus con nombres heredados del objeto", () => {

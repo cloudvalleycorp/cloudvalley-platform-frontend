@@ -21,9 +21,9 @@ export function normalizeReportStatus(value: unknown): ReportStatus | null {
   return hasOwn(LEGACY_REPORT_STATUS, value) ? LEGACY_REPORT_STATUS[value] : null;
 }
 
-/** Normaliza el estado de cada entrada; conserva las entradas con estado desconocido tal cual para no perder filas. */
+/** Normaliza el estado de cada entrada; un estado desconocido se conserva tal cual (no se vuelve "pending"): la pantalla lo muestra como "Sin dato". */
 export function normalizeReportStatusEntries<T extends { status: unknown }>(
   entries: T[],
 ): (Omit<T, "status"> & { status: ReportStatus })[] {
-  return entries.map((e) => ({ ...e, status: normalizeReportStatus(e.status) ?? ("pending" as ReportStatus) }));
+  return entries.map((e) => ({ ...e, status: (normalizeReportStatus(e.status) ?? e.status) as ReportStatus }));
 }
