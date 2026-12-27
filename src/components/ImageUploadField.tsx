@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ImageCropDialog } from "@/components/ImageCropDialog";
 import { cn } from "@/lib/utils";
+import { isAllowedImageType } from "@/lib/profile";
 
 type Props = {
   imageUrl: string | null;
@@ -36,7 +38,10 @@ export function ImageUploadField({ imageUrl, fallback, shape = "circle", size = 
             aria-label={shape === "square" ? "Subir logo" : "Subir foto de perfil"}
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) setPickedFile(file);
+              if (file) {
+                if (isAllowedImageType(file.type)) setPickedFile(file);
+                else toast.error("Solo se aceptan imágenes PNG, JPG o WEBP.");
+              }
               e.target.value = "";
             }}
           />
