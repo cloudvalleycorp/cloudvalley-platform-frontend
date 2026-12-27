@@ -13,6 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LoadingState } from "@/components/LoadingState";
 import { RequireStartup } from "@/components/RequireStartup";
+import { LegacyUrlGate } from "@/components/LegacyUrlGate";
 import { SheetsGate } from "@/components/SheetsGate";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
@@ -102,6 +103,7 @@ const App = () => (
           <AnalyticsSession />
           <LegalGate>
           <Suspense fallback={<LoadingState variant="fullScreen" />}>
+          <LegacyUrlGate>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
@@ -153,6 +155,7 @@ const App = () => (
             {DesignSystem ? <Route path="/design-system" element={<DesignSystem />} /> : null}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </LegacyUrlGate>
           </Suspense>
           </LegalGate>
         </AuthProvider>

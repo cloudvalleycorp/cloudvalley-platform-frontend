@@ -91,7 +91,7 @@ describe("AdminFinancialData: plan y datos", () => {
 
   it("ADM-24: 'Gestionar plan' es un enlace a la ficha de la startup, sin diálogo aquí", async () => {
     renderPage();
-    expect(await screen.findByRole("link", { name: "Gestionar el plan de Acme" })).toHaveAttribute("href", "/admin/startup/c1?bloque=plan");
+    expect(await screen.findByRole("link", { name: "Gestionar el plan de Acme" })).toHaveAttribute("href", "/admin/startup/c1?block=plan");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

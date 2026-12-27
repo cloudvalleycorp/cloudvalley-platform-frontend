@@ -56,7 +56,7 @@ describe("IntegrationsSection", () => {
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole("button", { name: /Conectar una planilla/ }));
-    expect(screen.getByTestId("where").textContent).toBe("/metrics?tab=sources&conectar=1");
+    expect(screen.getByTestId("where").textContent).toBe("/metrics?tab=sources&connect=1");
   });
 
   it("con una cuenta conectada apunta a Fuentes", async () => {

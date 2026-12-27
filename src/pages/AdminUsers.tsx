@@ -86,11 +86,11 @@ export default function AdminUsers() {
   });
 
   const [search, setSearch] = useUrlState<string>("q", "", { replace: true });
-  const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("rol", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
-  const [statusFilter, setStatusFilter] = useUrlState<"all" | "active" | "inactive">("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
-  // La ficha de startup y la de fondo enlazan por id (`?empresa=` y `?fondo=`), no por nombre.
-  const [companyFilter] = useUrlState<string>("empresa", "", { replace: true });
-  const [fundFilter] = useUrlState<string>("fondo", "", { replace: true });
+  const [roleFilter, setRoleFilter] = useUrlState<"all" | Role>("role", "all", { allowed: ["all", "admin", "user", "investor"], replace: true, notice: (v) => `No reconocemos el rol "${v}". Mostramos todos.` });
+  const [statusFilter, setStatusFilter] = useUrlState<"all" | "active" | "inactive">("status", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
+  // La ficha de startup y la de fondo enlazan por id (`?company=` y `?fund=`), no por nombre.
+  const [companyFilter] = useUrlState<string>("company", "", { replace: true });
+  const [fundFilter] = useUrlState<string>("fund", "", { replace: true });
   const patchUrl = useUrlPatch();
   // "Ver en Usuarios" llega con el correo en el estado del router: siembra el buscador sin escribirlo en la URL. Mientras
   // dura, lo que se edita en el buscador tampoco va a la URL; al vaciarlo vuelve el comportamiento de siempre.
@@ -131,7 +131,7 @@ export default function AdminUsers() {
   const idFilterRows = users.filter((u) => (companyFilter ? u.company_id === companyFilter : fundFilter ? u.fund_id === fundFilter : false));
   const idFilterActive = idFilterRows.filter((u) => u.is_active).length;
   const idFilterCounts = usersLoading || usersError ? "" : ` (${idFilterRows.length} ${idFilterRows.length === 1 ? "usuario" : "usuarios"}, ${idFilterActive} ${idFilterActive === 1 ? "activo" : "activos"})`;
-  const clearIdFilter = () => patchUrl({ empresa: null, fondo: null }, { replace: true });
+  const clearIdFilter = () => patchUrl({ company: null, fund: null }, { replace: true });
 
   const visibleUsers = useMemo(
     () =>
@@ -606,7 +606,7 @@ export default function AdminUsers() {
                   icon={UsersIcon}
                   title="Ningún usuario coincide con el filtro."
                   description="Prueba con otro nombre, correo, rol o estado, o quita los filtros."
-                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, rol: null, estado: null, empresa: null, fondo: null }, { replace: true }); } }}
+                  action={{ label: "Quitar filtros", onClick: () => { setSeededSearch(null); patchUrl({ q: null, role: null, status: null, company: null, fund: null }, { replace: true }); } }}
                 />
               ) : (
                 <EmptyState

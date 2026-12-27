@@ -91,14 +91,14 @@ describe("estados del bloque Conexiones de IA", () => {
     routes["mcp-connections-list"] = () => ({ status: 503, body: { code: "check_failed" } });
     const { container } = setup(false);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(container.querySelector("[data-testid='bloque-conexiones-ia']")).toBeNull());
+    await waitFor(() => expect(container.querySelector("[data-testid='block-ai-connections']")).toBeNull());
   });
 
   it("403 role_not_allowed (admin): no se ve nada", async () => {
     routes["mcp-connections-list"] = () => ({ status: 403, body: { code: "role_not_allowed" } });
     const { container } = setup();
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(container.querySelector("[data-testid='bloque-conexiones-ia']")).toBeNull());
+    await waitFor(() => expect(container.querySelector("[data-testid='block-ai-connections']")).toBeNull());
   });
 
   it("401 lleva al ingreso con next", async () => {
@@ -119,7 +119,7 @@ describe("estados del bloque Conexiones de IA", () => {
     routes["mcp-connections-list"] = () => ({ body: list({ connections: [], org_enabled: false }) });
     const { container } = setup(false);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(container.querySelector("[data-testid='bloque-conexiones-ia']")).toBeNull());
+    await waitFor(() => expect(container.querySelector("[data-testid='block-ai-connections']")).toBeNull());
   });
 
   it("1. global con conexiones: la fila dice En pausa (aun con plan en false) y conserva Desconectar", async () => {

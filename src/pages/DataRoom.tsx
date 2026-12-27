@@ -67,15 +67,15 @@ export default function DataRoom() {
     [allShares]
   );
 
-  // Pestaña y carpeta viven en la URL (?tab=explorar|accesos, ?carpeta=<id>|sin-categorizar): push, para que Atrás vuelva a la carpeta anterior.
-  const [tabParam, setTabParam, { invalid: tabInvalida }] = useUrlState<"explorar" | "accesos">("tab", "explorar", { allowed: ["explorar", "accesos"] });
+  // Pestaña y carpeta viven en la URL (?tab=explore|access, ?folder=<id>|uncategorized): push, para que Atrás vuelva a la carpeta anterior.
+  const [tabParam, setTabParam, { invalid: tabInvalida }] = useUrlState<"explore" | "access">("tab", "explore", { allowed: ["explore", "access"] });
   // Sin carpetas ni documentos no hay nada que compartir: "Accesos" no se ofrece (ni se abre desde un enlace viejo).
   const roomIsEmpty = !loading && !folders.loading && !loadFailed && folders.folders.length === 0 && documents.every((d) => !!d.folder_id);
-  const tab: "explore" | "access" = tabParam === "accesos" && !roomIsEmpty ? "access" : "explore";
-  const setTab = (t: "explore" | "access") => setTabParam(t === "access" ? "accesos" : "explorar");
-  const [carpetaParam, setCarpetaParam] = useUrlState<string>("carpeta", "");
-  const current: BrowseTarget = carpetaParam === "" ? null : carpetaParam === "sin-categorizar" ? UNCATEGORIZED : carpetaParam;
-  const setCurrent = (t: BrowseTarget) => setCarpetaParam(t === null ? "" : t === UNCATEGORIZED ? "sin-categorizar" : t);
+  const tab: "explore" | "access" = tabParam === "access" && !roomIsEmpty ? "access" : "explore";
+  const setTab = (t: "explore" | "access") => setTabParam(t);
+  const [carpetaParam, setCarpetaParam] = useUrlState<string>("folder", "");
+  const current: BrowseTarget = carpetaParam === "" ? null : carpetaParam === "uncategorized" ? UNCATEGORIZED : carpetaParam;
+  const setCurrent = (t: BrowseTarget) => setCarpetaParam(t === null ? "" : t === UNCATEGORIZED ? "uncategorized" : t);
   useEffect(() => {
     if (tabInvalida) toast.info(`No reconocemos la pestaña "${tabInvalida}". Mostramos Explorar.`);
   }, [tabInvalida]);
@@ -104,8 +104,8 @@ export default function DataRoom() {
     const next = new URLSearchParams(searchParams);
     if (doc) {
       next.delete("tab");
-      if (doc.folder_id) next.set("carpeta", doc.folder_id);
-      else next.set("carpeta", "sin-categorizar");
+      if (doc.folder_id) next.set("folder", doc.folder_id);
+      else next.set("folder", "uncategorized");
       setHighlightedDocId(deepLinkDocId);
     }
     next.delete("doc");

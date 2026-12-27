@@ -35,7 +35,7 @@ beforeEach(() => {
     if (url.includes("list-report-status")) {
       const period = new URL(url).searchParams.get("period");
       if (period === failPeriod) return json({}, 500);
-      return json({ statuses: [{ company_id: "c1", company_name: "Alfa", period, status: "con_errores", last_import_log_id: "l1" }] });
+      return json({ statuses: [{ company_id: "c1", company_name: "Alfa", period, status: "with_errors", last_import_log_id: "l1" }] });
     }
     if (url.includes("list-all-connections")) return json({ connections: [] });
     if (url.includes("list-global-activity")) return json({ events: [] });
@@ -85,9 +85,9 @@ describe("Admin: tarjetas de Ecosistema", () => {
   });
 
   it.each([
-    ["Startups activas", "/admin/companies?estado=active"],
-    ["Fondos activos", "/admin/funds?estado=active"],
-    ["Usuarios activos", "/admin/users?estado=active"],
+    ["Startups activas", "/admin/companies?status=active"],
+    ["Fondos activos", "/admin/funds?status=active"],
+    ["Usuarios activos", "/admin/users?status=active"],
   ])("la tarjeta %s lleva a %s", async (label, target) => {
     renderPage();
     const tile = (await screen.findByText(label)).closest("button, [role='button'], a") as HTMLElement;
@@ -124,7 +124,7 @@ describe("Admin: tarjetas de Ecosistema", () => {
     renderPage();
     const month = periodName(period, new Date().getFullYear());
     const row = await screen.findByRole("link", { name: new RegExp(`Alfa: revisa el import financiero de ${month}`) });
-    expect(row).toHaveAttribute("href", `/admin/financial-data?empresa=c1&periodo=${period}`);
+    expect(row).toHaveAttribute("href", `/admin/financial-data?company=c1&period=${period}`);
     expect(urls.some((u) => u.includes("list-report-status") && u.includes(`period=${period}`))).toBe(true);
   });
 });

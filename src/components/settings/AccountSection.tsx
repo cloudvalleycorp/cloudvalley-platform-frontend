@@ -166,7 +166,7 @@ export function AccountSection({
               </button>
             )}
             {failure.action === "team" && (
-              <Link to="/settings?bloque=miembros" onClick={close} className="underline underline-offset-2 hover:no-underline">
+              <Link to="/settings?block=members" onClick={close} className="underline underline-offset-2 hover:no-underline">
                 Ir al equipo
               </Link>
             )}

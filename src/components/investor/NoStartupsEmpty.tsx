@@ -30,7 +30,7 @@ export function NoStartupsEmpty({ icon }: { icon: LucideIcon }) {
         !isOwner
           ? undefined
           : canInvite
-            ? { label: "Invitar startup", onClick: () => navigate("/conexiones?invitar=1") }
+            ? { label: "Invitar startup", onClick: () => navigate("/conexiones?invite_startup=1") }
             : { label: "Solicitar conexión", onClick: () => navigate("/conexiones") }
       }
     />

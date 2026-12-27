@@ -293,7 +293,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
               <SegmentFilterSelect
                 segments={segments}
                 value={segmentDisabled ? undefined : selectedSegmentId}
-                onChange={(id) => patchUrl({ segmento: id ?? null, page: null }, { replace: true })}
+                onChange={(id) => patchUrl({ segment: id ?? null, page: null }, { replace: true })}
               />
               {companyFilter === "all" && (
                 <SearchField

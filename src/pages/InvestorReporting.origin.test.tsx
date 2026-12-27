@@ -33,7 +33,7 @@ describe("InvestorReporting: copy y origen", () => {
 
   it("abrir una startup lleva el origen y sus filtros a la ficha", () => {
     render(
-      <MemoryRouter initialEntries={["/reporting?segmento=s1"]}>
+      <MemoryRouter initialEntries={["/reporting?segment=s1"]}>
         <Routes>
           <Route path="/reporting" element={<InvestorReporting />} />
           <Route path="/companies/:id" element={<Ficha />} />
@@ -41,6 +41,6 @@ describe("InvestorReporting: copy y origen", () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Acme" }));
-    expect(screen.getByTestId("ficha").textContent).toBe('/companies/c1?tab=updates|{"from":"/reporting?segmento=s1"}');
+    expect(screen.getByTestId("ficha").textContent).toBe('/companies/c1?tab=updates|{"from":"/reporting?segment=s1"}');
   });
 });

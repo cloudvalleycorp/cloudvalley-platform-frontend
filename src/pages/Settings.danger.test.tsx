@@ -19,7 +19,7 @@ vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => 
 vi.mock("@/components/settings/AccountSection", () => ({
   AccountSection: ({ kind, onOrganizationDeleted }: { kind: string; onOrganizationDeleted?: (d: { kind: "startup"; date: string }) => void }) =>
     kind === "account" ? (
-      <Link to="/settings?bloque=miembros">Ir al equipo</Link>
+      <Link to="/settings?block=members">Ir al equipo</Link>
     ) : (
       <button type="button" onClick={() => { if (!auth.keepSession) auth.company_id = null; onOrganizationDeleted?.({ kind: "startup", date: "12 de enero de 2027" }); }}>
         Eliminar la startup
@@ -47,7 +47,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
 
   it("un miembro no ve la zona de peligro", () => {
     auth.is_owner = false;
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     expect(screen.getByText("miembros del equipo")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Eliminar la startup" })).not.toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
   });
 
   it("tras eliminar la organización el aviso queda y no sobrevive una pestaña vacía: se vuelve a Mi cuenta", () => {
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
     expect(screen.getByRole("status")).toHaveTextContent("La startup quedó desactivada. Sus datos se borran de forma definitiva el 12 de enero de 2027.");
     expect(screen.queryByRole("tab", { name: "Mi startup" })).not.toBeInTheDocument();
@@ -71,7 +71,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
 
   it("si la sesión aún trae la organización eliminada, no se ofrece su pestaña (ni código ni invitaciones)", () => {
     auth.keepSession = true;
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
     expect(screen.queryByRole("tab", { name: "Mi startup" })).not.toBeInTheDocument();
     expect(screen.queryByText("mi startup")).not.toBeInTheDocument();

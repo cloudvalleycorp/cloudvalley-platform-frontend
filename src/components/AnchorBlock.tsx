@@ -4,13 +4,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { sectionAnchorDomId } from "@/hooks/useSectionAnchor";
 
-/** Enlace al bloque: solo la ruta actual con `?bloque=<id>` (sin otros params ni hash). */
+/** Enlace al bloque: solo la ruta actual con `?block=<id>` (sin otros params ni hash). */
 export function blockUrl(id: string): string {
-  return `${window.location.origin}${window.location.pathname}?bloque=${encodeURIComponent(id)}`;
+  return `${window.location.origin}${window.location.pathname}?block=${encodeURIComponent(id)}`;
 }
 
 /**
- * Bloque de pantalla con ancla estable (`?bloque=<id>`, ver `useSectionAnchor`): enfocable por programa y con un botón
+ * Bloque de pantalla con ancla estable (`?block=<id>`, ver `useSectionAnchor`): enfocable por programa y con un botón
  * para copiar el enlace directo al bloque en el slot de acción de su encabezado.
  * Si `children` es una función, recibe el botón para ponerlo en el encabezado propio del contenido; si no, el bloque pinta el encabezado.
  */
@@ -29,7 +29,7 @@ export function AnchorBlock({ id, label, children, className }: { id: string; la
     </Button>
   );
   return (
-    <div id={sectionAnchorDomId(id)} tabIndex={-1} aria-label={label} role="group" className={`scroll-mt-header outline-none focus-visible:shadow-focus rounded-btn ${className ?? ""}`} data-testid={`bloque-${id}`}>
+    <div id={sectionAnchorDomId(id)} tabIndex={-1} aria-label={label} role="group" className={`scroll-mt-header outline-none focus-visible:shadow-focus rounded-btn ${className ?? ""}`} data-testid={`block-${id}`}>
       {typeof children === "function" ? (
         children(action)
       ) : (

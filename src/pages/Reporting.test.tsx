@@ -137,7 +137,7 @@ describe("Reporting: el mes de un reporte nuevo es el último mes cerrado (FND-1
 
   it("el selector del diálogo arranca en el mes anterior, no en el mes en curso", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
     expect(trigger).toHaveTextContent("Nov 2026");
     expect(trigger).not.toHaveTextContent("Dic 2026");
@@ -152,7 +152,7 @@ describe("Reporting: diálogo Nuevo reporte", () => {
 
   it("Nombre y Período comparten el mismo borde izquierdo: el campo Nombre no lleva relleno propio", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     const input = await screen.findByLabelText("Nombre");
     const field = input.closest("div") as HTMLElement;
     expect(field.className).not.toMatch(/(^|\s)p-\d/);
@@ -171,11 +171,11 @@ describe("Reporting: un solo destino por fila (FND-09)", () => {
 
   const cases: Array<[string, boolean, Record<string, unknown>, string, string]> = [
     ["dueño, sin período", true, { period: null }, "Fijar período", "/reporting/r1"],
-    ["dueño, borrador", true, { published_version: null }, "Editar", "/reporting/r1?modo=editar"],
-    ["dueño, publicado con cambios sin publicar", true, { published_version: 2, has_unpublished_changes: true }, "Editar", "/reporting/r1?modo=editar"],
-    ["dueño, publicado al día", true, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?modo=vista-previa"],
-    ["no dueño, borrador", false, { published_version: null }, "Ver", "/reporting/r1?modo=vista-previa"],
-    ["no dueño, publicado", false, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?modo=vista-previa"],
+    ["dueño, borrador", true, { published_version: null }, "Editar", "/reporting/r1?mode=edit"],
+    ["dueño, publicado con cambios sin publicar", true, { published_version: 2, has_unpublished_changes: true }, "Editar", "/reporting/r1?mode=edit"],
+    ["dueño, publicado al día", true, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?mode=preview"],
+    ["no dueño, borrador", false, { published_version: null }, "Ver", "/reporting/r1?mode=preview"],
+    ["no dueño, publicado", false, { published_version: 2, has_unpublished_changes: false }, "Ver", "/reporting/r1?mode=preview"],
   ];
 
   it.each(cases)("%s: rótulo y destino, y el enlace del nombre va al mismo lugar", async (_n, owner, patch, label, href) => {
@@ -219,7 +219,7 @@ describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
 
   it("el nombre sugerido sale del mes elegido y la ayuda ya no dice que no cambia solo", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     expect(await screen.findByLabelText("Nombre")).toHaveValue("Reporte de Noviembre 2026");
     expect(screen.getByText("El reporte muestra los datos de este mes.")).toBeInTheDocument();
     expect(screen.queryByText(/no cambia solo/)).not.toBeInTheDocument();
@@ -227,7 +227,7 @@ describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
 
   it("si el usuario escribe, el nombre deja de seguir al período", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     const input = await screen.findByLabelText("Nombre");
     fireEvent.change(input, { target: { value: "Mi reporte" } });
     await pickPeriod(/Oct 2026/);
@@ -236,7 +236,7 @@ describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
 
   it("sin tocar el nombre, cambiar el período cambia la sugerencia", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     await screen.findByLabelText("Nombre");
     await pickPeriod(/Oct 2026/);
     expect(screen.getByLabelText("Nombre")).toHaveValue("Reporte de Octubre 2026");
@@ -244,7 +244,7 @@ describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
 
   it("nombre vacío: error en el campo, con foco, sin toast ni llamada de alta", async () => {
     const fn = mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     const input = await screen.findByLabelText("Nombre");
     fireEvent.change(input, { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Crear reporte" }));
@@ -256,16 +256,16 @@ describe("Reporting: nuevo reporte, nombre y período (FND-20)", () => {
 
   it("nombre repetido: aviso suave con enlace al existente, sin bloquear Crear reporte", async () => {
     mockFetch({ reports: () => ok({ reports: [{ ...REPORT, name: "Reporte de Noviembre 2026" }] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     await screen.findByLabelText("Nombre");
     expect(await screen.findByText("Ya tienes un reporte con ese nombre. Puedes seguir, pero cuesta distinguirlos.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir el reporte existente" })).toHaveAttribute("href", "/reporting/r1?modo=editar");
+    expect(screen.getByRole("link", { name: "Abrir el reporte existente" })).toHaveAttribute("href", "/reporting/r1?mode=edit");
     expect(screen.getByRole("button", { name: "Crear reporte" })).toBeEnabled();
   });
 
   it("sin coincidencia no hay aviso", async () => {
     mockFetch({ reports: () => ok({ reports: [REPORT] }) });
-    renderPage("/reporting?nuevo=1");
+    renderPage("/reporting?new=1");
     await screen.findByLabelText("Nombre");
     expect(screen.queryByText(/Ya tienes un reporte con ese nombre/)).not.toBeInTheDocument();
   });

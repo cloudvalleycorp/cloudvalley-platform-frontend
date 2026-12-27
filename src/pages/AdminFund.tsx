@@ -76,7 +76,7 @@ export default function AdminFund() {
   const connections = loadedConnections ?? [];
   const activePortfolio = connections.filter((c) => c.status === "connected");
   const pendingCount = connections.filter((c) => c.status === "pending").length;
-  // `?bloque=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
+  // `?block=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
   const [planLoaded, setPlanLoaded] = useState(false);
   const onPlanLoaded = useCallback(() => setPlanLoaded(true), []);
   useSectionAnchor(["plan"], planLoaded && (loadedConnections !== null || connectionsFailed));

@@ -176,7 +176,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
           <EmptyState
             icon={Compass}
             title="Ninguna startup coincide con estos filtros."
-            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
+            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segment: null, cohort: null }, { replace: true }) }}
           />
         ) : loading ? (
           <LoadingState variant="centered" className="py-12" />

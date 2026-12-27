@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("Portfolio > Comparar con menos de 2 startups (INV-18)", () => {
   it("con búsqueda que deja 1: explica con el recuento real, no oculta el buscador y Quitar filtros limpia q", () => {
     fund.segmentId = "s1";
-    renderAt("/portfolio?mode=compare&q=acme&segmento=s1&cohorte=b2");
+    renderAt("/portfolio?mode=compare&q=acme&segment=s1&cohort=b2");
     expect(screen.getByText("Para comparar necesitas al menos 2 startups.")).toBeInTheDocument();
     expect(screen.getByText("Con estos filtros queda 1.")).toBeInTheDocument();
     const buscador = screen.getByPlaceholderText("Buscar startup…");

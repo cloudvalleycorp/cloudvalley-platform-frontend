@@ -28,7 +28,7 @@ import { track } from "@/lib/analytics";
 const SHEETS = {
   name: "Google Sheets",
   description: "Sincroniza tus métricas desde una planilla en vez de cargarlas a mano.",
-  href: "/metrics?tab=sources&section=planillas",
+  href: "/metrics?tab=sources&section=sheets",
 };
 
 export function IntegrationsSection({ headerAction, showSheets = true, claude = "open", isOwner = false }: { headerAction?: ReactNode; showSheets?: boolean; claude?: "open" | "locked" | "hidden"; isOwner?: boolean } = {}) {

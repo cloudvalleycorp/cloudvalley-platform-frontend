@@ -44,7 +44,7 @@ describe("Tu plan sin startup ni fondo (D106)", () => {
     expect(screen.queryByText(/Crear mi/)).toBeNull();
     expect(screen.getAllByRole("link").some((l) => /^mailto:team@cloudvalley\.vc/.test(l.getAttribute("href") ?? ""))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Unirme con un código" }));
-    expect(screen.getByTestId("loc")).toHaveTextContent("/dashboard?unirme=1");
+    expect(screen.getByTestId("loc")).toHaveTextContent("/dashboard?join=1");
   });
 
   it("fondo: texto del fondo, sin pedir el plan", () => {

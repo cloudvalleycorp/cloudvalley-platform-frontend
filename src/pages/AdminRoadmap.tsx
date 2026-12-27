@@ -120,7 +120,7 @@ export default function AdminRoadmap() {
     enabled: isAdmin,
   });
 
-  const [pillarFilter, setPillarFilter] = useUrlState<string>("pilar", "all", { replace: true });
+  const [pillarFilter, setPillarFilter] = useUrlState<string>("pillar", "all", { replace: true });
   const filteredTasks = pillarFilter === "all" ? tasks : tasks.filter((t) => t.pillar_id === pillarFilter);
   const taskCountByPillar = useMemo(() => {
     const map = new Map<string, number>();

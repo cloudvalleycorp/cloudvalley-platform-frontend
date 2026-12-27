@@ -147,7 +147,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
 
   if (view === "paused") {
     return (
-      <AnchorBlock id="memoria" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
+      <AnchorBlock id="memory" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
         <p className="mt-2 text-base text-text-secondary">{memoryText.memory_paused}</p>
       </AnchorBlock>
     );
@@ -156,7 +156,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   if (view === "error") {
     const kind = memoryErrorKind(count.isError ? count.error : entries.error);
     return (
-      <AnchorBlock id="memoria" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
+      <AnchorBlock id="memory" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
         {(copyLink) => (
           <SectionCard title={memoryText.memory_title} action={copyLink}>
             <p role="alert" className="flex items-start gap-2 text-base text-danger">
@@ -386,7 +386,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
   const revertCount = revertFor ? inUse.filter((e) => e.ai_session === revertFor.ai_session && e.edited_by_person !== true).length : 0;
 
   return (
-    <AnchorBlock id="memoria" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
+    <AnchorBlock id="memory" label={memoryText.memory_title} className={PH_NO_CAPTURE}>
       {(copyLink) => (
         <SectionCard
           title={memoryText.memory_title}

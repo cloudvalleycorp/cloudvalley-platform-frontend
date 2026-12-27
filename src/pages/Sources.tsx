@@ -65,12 +65,12 @@ export default function Sources() {
   const [flashId, setFlashId] = useState<string | null>(null);
 
   // El estado de la pantalla que vale en la URL: tareas (revisar, programar, deshacer) y filtros.
-  const reviewId = params.get("revisar");
-  const scheduleId = params.get("programar");
-  const undoId = params.get("deshacer");
-  const filterParam = params.get("tipo") as HistoryFilter | null;
+  const reviewId = params.get("review");
+  const scheduleId = params.get("schedule");
+  const undoId = params.get("undo");
+  const filterParam = params.get("type") as HistoryFilter | null;
   const filter: HistoryFilter = filterParam && FILTERS.includes(filterParam) ? filterParam : "all";
-  const workbook = params.get("planilla");
+  const workbook = params.get("workbook");
   const focusConnection = params.get("connection_id");
 
   const setParam = (key: string, value: string | null, replace = false) =>
@@ -176,23 +176,23 @@ export default function Sources() {
     if (reviewId) {
       const t = s.targets.find((x) => x.target_id === reviewId);
       if (!t) {
-        setParam("revisar", null, true);
+        setParam("review", null, true);
         toast.error("No encontramos esa planilla. Puede que se haya eliminado.");
       } else if (t.status !== "needs_review") {
-        setParam("revisar", null, true);
+        setParam("review", null, true);
         toast.message("Esa planilla no tiene cambios para revisar.");
       }
     }
     if (scheduleId && !s.targets.some((x) => x.target_id === scheduleId)) {
-      setParam("programar", null, true);
+      setParam("schedule", null, true);
       toast.error("No encontramos esa planilla. Puede que se haya eliminado.");
     }
     if (undoId && !is_owner) {
-      setParam("deshacer", null, true);
+      setParam("undo", null, true);
       toast.error("Solo el dueño de la startup puede deshacer cargas.");
     }
     if (filterParam && !FILTERS.includes(filterParam)) {
-      setParam("tipo", null, true);
+      setParam("type", null, true);
       toast.message("No reconocimos ese filtro. Mostramos todo el historial.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,8 +212,8 @@ export default function Sources() {
     setReviewNote(null);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
-      next.delete("programar");
-      next.set("revisar", id);
+      next.delete("schedule");
+      next.set("review", id);
       return next;
     });
   };
@@ -247,7 +247,7 @@ export default function Sources() {
 
   // Volver a analizar una planilla de Google ya cargada: con una sola cuenta se va directo, con varias se elige.
   const reanalyze = (t: SyncTarget) => {
-    setParam("revisar", null);
+    setParam("review", null);
     const usable = s.accounts.filter((a) => !a.reconnect_required);
     const own = t.account_id ? usable.find((a) => a.account_id === t.account_id) : null;
     if (own && t.spreadsheet_id) {
@@ -277,7 +277,7 @@ export default function Sources() {
       setReviewNote("Todavía hay cambios para revisar. Corrígelos en Google y prueba de nuevo, o vuelve a analizar la planilla.");
       return;
     }
-    setParam("revisar", null);
+    setParam("review", null);
     toast.success("Revisión resuelta. La planilla está al día.");
   };
 
@@ -444,13 +444,13 @@ export default function Sources() {
                     nameOf={nameOf}
                     extraActions={listingMenu(regionConnectionsFor(s.connections, { spreadsheetId: t.spreadsheet_id, fileName: t.file_name }))}
                     onResync={() => void resync(t)}
-                    onSchedule={() => setParam("programar", t.target_id)}
+                    onSchedule={() => setParam("schedule", t.target_id)}
                     onPause={() => void setEnabled(t, false)}
                     onResume={() => void setEnabled(t, true)}
                     onReview={() => goReview(t.target_id)}
                     onReconnect={() => startGoogle(false)}
                     onReanalyze={() => reanalyze(t)}
-                    onHistory={() => { setParam("planilla", t.file_name, true); document.getElementById("hist-title")?.scrollIntoView({ behavior: "smooth" }); }}
+                    onHistory={() => { setParam("workbook", t.file_name, true); document.getElementById("hist-title")?.scrollIntoView({ behavior: "smooth" }); }}
                     onDismissOutcome={() => s.clearOutcome(t.target_id)}
                   />
                 ))}
@@ -463,7 +463,7 @@ export default function Sources() {
                     onRemove={regionConnectionsFor(s.connections, { fileName: l.fileName }).length > 0 ? () => setRemovingExcel(l) : undefined}
                     extraActions={<ListingMenu connections={regionConnectionsFor(s.connections, { fileName: l.fileName })} onResolve={setResolveConn} onDuplicates={setDupConn} onOriginal={(c) => void openOriginal(c)} />}
                     onUpload={addExcel}
-                    onHistory={() => { setParam("planilla", l.fileName, true); document.getElementById("hist-title")?.scrollIntoView({ behavior: "smooth" }); }}
+                    onHistory={() => { setParam("workbook", l.fileName, true); document.getElementById("hist-title")?.scrollIntoView({ behavior: "smooth" }); }}
                   />
                 ))}
               </section>
@@ -557,9 +557,9 @@ export default function Sources() {
                 hasMoreRemote={s.hasMoreImports}
                 loadingMore={s.loadingMoreImports}
                 onLoadMore={() => void s.loadMoreImports()}
-                onFilter={(f) => setParam("tipo", f === "all" ? null : f, true)}
-                onWorkbook={(w) => setParam("planilla", w, true)}
-                onUndo={(id) => setParam("deshacer", id)}
+                onFilter={(f) => setParam("type", f === "all" ? null : f, true)}
+                onWorkbook={(w) => setParam("workbook", w, true)}
+                onUndo={(id) => setParam("undo", id)}
               />
             )}
           </>
@@ -586,7 +586,7 @@ export default function Sources() {
         target={scheduleTarget}
         open={!!scheduleTarget}
         busy={scheduleTarget ? !!s.busyTargets[scheduleTarget.target_id] : false}
-        onOpenChange={(o) => !o && setParam("programar", null)}
+        onOpenChange={(o) => !o && setParam("schedule", null)}
         onSave={async (req) => {
           const res = await s.saveSettings(req);
           if (res.ok) toast.success("Actualización guardada.");
@@ -595,7 +595,7 @@ export default function Sources() {
         onReview={() => scheduleTarget && goReview(scheduleTarget.target_id)}
         onReanalyze={() => {
           if (!scheduleTarget) return;
-          setParam("programar", null);
+          setParam("schedule", null);
           reanalyze(scheduleTarget);
         }}
       />
@@ -608,7 +608,7 @@ export default function Sources() {
         onOpenChange={(o) => {
           if (!o) {
             setReviewNote(null);
-            setParam("revisar", null);
+            setParam("review", null);
           }
         }}
         onReanalyze={() => reviewTarget && reanalyze(reviewTarget)}
@@ -621,7 +621,7 @@ export default function Sources() {
           companyId={company_id}
           importLogId={undoId}
           open
-          onOpenChange={(o) => !o && setParam("deshacer", null)}
+          onOpenChange={(o) => !o && setParam("undo", null)}
           onUndone={() => void s.refresh()}
           nameOf={nameOf}
         />

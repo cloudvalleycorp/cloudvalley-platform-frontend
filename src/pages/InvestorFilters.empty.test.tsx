@@ -26,7 +26,7 @@ function Where() {
 const renderAt = (ui: React.ReactNode) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={["/x?segmento=s1&cohorte=none&mode=list"]}>
+      <MemoryRouter initialEntries={["/x?segment=s1&cohort=none&mode=list"]}>
         {ui}
         <Where />
       </MemoryRouter>

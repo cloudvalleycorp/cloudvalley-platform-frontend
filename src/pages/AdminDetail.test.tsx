@@ -64,16 +64,16 @@ describe("ADM-24: la ficha como destino de 'Plan y cobertura' y 'Gestionar plan'
     );
   };
 
-  it("con ?bloque=plan enfoca la tarjeta del plan y 'Volver' regresa a Planes y datos con su período y filtro", async () => {
-    const state = { backTo: "/admin/financial-data?periodo=2026-11&estado=pendiente", backLabel: "Volver a Planes y datos" };
-    open("/admin/startup/c1?bloque=plan", state, "/admin/startup/:id", <AdminStartup />);
-    await waitFor(() => expect(document.getElementById("bloque-plan")).toHaveFocus());
+  it("con ?block=plan enfoca la tarjeta del plan y 'Volver' regresa a Planes y datos con su período y filtro", async () => {
+    const state = { backTo: "/admin/financial-data?period=2026-11&status=pendiente", backLabel: "Volver a Planes y datos" };
+    open("/admin/startup/c1?block=plan", state, "/admin/startup/:id", <AdminStartup />);
+    await waitFor(() => expect(document.getElementById("block-plan")).toHaveFocus());
     expect(screen.getByRole("link", { name: "Volver a Planes y datos" })).toHaveAttribute("href", state.backTo);
   });
 
   it("en el fondo también enfoca el plan", async () => {
-    open("/admin/funds/f1?bloque=plan", null, "/admin/funds/:id", <AdminFund />);
-    await waitFor(() => expect(document.getElementById("bloque-plan")).toHaveFocus());
+    open("/admin/funds/f1?block=plan", null, "/admin/funds/:id", <AdminFund />);
+    await waitFor(() => expect(document.getElementById("block-plan")).toHaveFocus());
   });
 
   it("solo acepta volver a rutas de admin", () => {

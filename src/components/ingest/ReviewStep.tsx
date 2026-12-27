@@ -9,6 +9,7 @@ import type { MetricSuggestion } from "@/lib/metricSuggestions";
 import { MetricPicker } from "@/components/ingest/MetricPicker";
 import type { ManualRegion } from "@/lib/workbookIngest";
 import type { ReadAs } from "@/lib/workbookDecisions";
+import { normalizeExcludedRowReason, normalizePartialReason } from "@/lib/workbookReasons";
 import type {
   AnalyzeWorkbookResponse,
   DatasetFinding,
@@ -320,7 +321,7 @@ function ExcludedRowsNote({ rows }: { rows?: ExcludedRows[] }) {
     <ul className="space-y-1 rounded-btn border border-border bg-surface-sidebar p-3 text-xs text-text-secondary" aria-label="Filas que dejamos afuera">
       {rows.map((e) => (
         <li key={e.reason} className="break-words">
-          {e.count.toLocaleString("es-AR")} {e.count === 1 ? "fila" : "filas"} afuera: {e.label ?? EXCLUDED_REASON[e.reason] ?? "no se pudieron leer"}
+          {e.count.toLocaleString("es-AR")} {e.count === 1 ? "fila" : "filas"} afuera: {e.label ?? EXCLUDED_REASON[normalizeExcludedRowReason(e.reason)] ?? "no se pudieron leer"}
           {e.rows && e.rows.length > 0 && ` (${e.rows.length === 1 ? "fila" : "filas"} ${e.rows.slice(0, 6).join(", ")}${e.rows.length > 6 ? "…" : ""})`}
         </li>
       ))}
@@ -596,18 +597,18 @@ function ScalarCard({ f, ctx }: { f: ScalarFinding; ctx: ReviewContext }) {
   );
 }
 
-const EXCLUDED_REASON: Record<string, string> = {
-  sin_fecha: "sin fecha",
-  fecha_ambigua: "con fecha ambigua",
-  sin_monto: "sin monto",
-  monto_invalido: "con un monto que no es un número",
-  sin_evento: "sin tipo de evento",
-  fila_de_total: "de totales",
+export const EXCLUDED_REASON: Record<string, string> = {
+  missing_date: "sin fecha",
+  ambiguous_date: "con fecha ambigua",
+  missing_amount: "sin monto",
+  invalid_amount: "con un monto que no es un número",
+  missing_event: "sin tipo de evento",
+  total_row: "de totales",
 };
 
-const PARTIAL_REASON: Record<string, string> = {
-  mes_en_curso: "Mes en curso, todavía incompleto",
-  pocas_filas: "Tiene muchas menos filas que los demás meses",
+export const PARTIAL_REASON: Record<string, string> = {
+  current_month: "Mes en curso, todavía incompleto",
+  few_rows: "Tiene muchas menos filas que los demás meses",
 };
 
 // Si el backend no trae la serie completa, se usa la vista previa.
@@ -699,7 +700,7 @@ function ProposalBlock({
                     <td className="px-2 py-2 text-right tabular-nums text-text-secondary">{m.rows > 0 ? m.rows.toLocaleString("es-AR") : ""}</td>
                     <td className="py-2 pl-2">
                       {m.partial && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-subtle px-2 py-1 text-xs font-medium text-text" title={m.partial_reason ? PARTIAL_REASON[m.partial_reason] : undefined}>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-subtle px-2 py-1 text-xs font-medium text-text" title={m.partial_reason ? PARTIAL_REASON[normalizePartialReason(m.partial_reason)] : undefined}>
                           <AlertTriangle size={12} aria-hidden="true" />
                           Parcial
                         </span>

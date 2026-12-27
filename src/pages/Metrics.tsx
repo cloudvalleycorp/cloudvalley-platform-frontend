@@ -47,13 +47,13 @@ export default function Metrics() {
   // + evaluación de conflictos. Explorador llama useFinancialMetrics por su
   // cuenta con su propio rango — evita acoplar su navegador de año/mes al de
   // estos tres tabs (ver comentario en MetricsExplorerTab.tsx).
-  // Overview: ?mes=AAAA-MM elige el mes que se mira (filtro: reemplaza la entrada del historial). Inválido o futuro: último mes cerrado, con aviso (igual que el Explorador).
-  const mesParam = requestedTab === "overview" ? searchParams.get("mes") : null;
+  // Overview: ?month=AAAA-MM elige el mes que se mira (filtro: reemplaza la entrada del historial). Inválido o futuro: último mes cerrado, con aviso (igual que el Explorador).
+  const mesParam = requestedTab === "overview" ? searchParams.get("month") : null;
   const parsedMonth = parseMonthParam(mesParam);
   const overviewPeriod = useMemo(
     () => {
       if (parsedMonth) return parsedMonth;
-      // El mes en curso está incompleto: sin ?mes= válido se mira el último mes cerrado (helper compartido con el Explorador).
+      // El mes en curso está incompleto: sin ?month= válido se mira el último mes cerrado (helper compartido con el Explorador).
       const closed = parsePeriodString(lastCompletePeriod());
       return { month: closed.m, year: closed.y };
     },
@@ -64,7 +64,7 @@ export default function Metrics() {
   const overviewRange = useMemo(() => periodRange(overviewPeriod, 12), [overviewPeriod]);
   const setOverviewPeriod = (p: { month: number; year: number }) => {
     const next = new URLSearchParams(searchParams);
-    next.set("mes", `${p.year}-${String(p.month).padStart(2, "0")}`);
+    next.set("month", `${p.year}-${String(p.month).padStart(2, "0")}`);
     setSearchParams(next, { replace: true });
   };
   const financial = useFinancialMetrics(company_id, overviewRange);
@@ -94,7 +94,7 @@ export default function Metrics() {
 
   // Fuentes y Salud de datos solo existen si hay planillas conectadas; sin ellas se muestra el Explorador (valor por defecto)
   // con un aviso explícito, sin redirección muda ni pantalla en blanco.
-  // La excepción es ?conectar=1: es la entrada para conectar la primera planilla (ver CONNECT_SHEET_URL).
+  // La excepción es ?connect=1: es la entrada para conectar la primera planilla (ver CONNECT_SHEET_URL).
   const sectionUnavailable = !loadingSources && isMetricsSectionUnavailable(requestedTab, searchParams, connections.length > 0);
   const activeTab: MetricsTab = sectionUnavailable ? "explorer" : requestedTab;
   // El aviso va donde se miran y cargan los números, no en Fuentes ni en Salud de datos.

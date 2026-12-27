@@ -15,7 +15,7 @@ export function metricsTabUrl(tab: MetricsTab): string {
 }
 
 /** Entrada única para conectar la primera planilla: abre Fuentes de datos aunque todavía no haya ninguna. */
-export const CONNECT_SHEET_URL = "/metrics?tab=sources&conectar=1";
+export const CONNECT_SHEET_URL = "/metrics?tab=sources&connect=1";
 
 /**
  * Fuentes y Salud de datos solo existen con planillas conectadas. Con `conectar=1` Fuentes se abre igual:
@@ -23,6 +23,6 @@ export const CONNECT_SHEET_URL = "/metrics?tab=sources&conectar=1";
  */
 export function isMetricsSectionUnavailable(tab: MetricsTab, searchParams: URLSearchParams, hasConnections: boolean): boolean {
   if (hasConnections) return false;
-  if (tab === "sources") return searchParams.get("conectar") !== "1";
+  if (tab === "sources") return searchParams.get("connect") !== "1";
   return tab === "health";
 }

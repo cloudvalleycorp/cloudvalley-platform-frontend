@@ -1,3 +1,4 @@
+import { hasOwn } from "@/lib/hasOwn";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { getWorkbook, postWorkbook } from "@/lib/workbookAnalysis";
 
@@ -86,7 +87,7 @@ export type ManualValuePreserved = {
   period: string;
   metric_id: string;
   scenario?: string | null;
-  reason: "carga_manual" | "editado_a_mano" | "otra_fuente" | "borrado_a_mano" | string;
+  reason: "manual_entry" | "edited_by_hand" | "other_source" | "deleted_by_hand" | "other_currency" | string;
   current_value: number | null;
   value_in_sheet: number | null;
 };
@@ -220,8 +221,31 @@ export const REVIEW_REASON_LABEL: Record<string, string> = {
 };
 
 export const PRESERVED_REASON_LABEL: Record<string, string> = {
-  carga_manual: "lo has cargado a mano",
-  editado_a_mano: "lo corregiste a mano",
-  otra_fuente: "viene de otra fuente",
-  borrado_a_mano: "lo eliminaste a mano",
+  manual_entry: "lo has cargado a mano",
+  edited_by_hand: "lo corregiste a mano",
+  other_source: "viene de otra fuente",
+  deleted_by_hand: "lo eliminaste a mano",
+  other_currency: "viene en otra moneda",
+  partial_month: "es un mes todavía incompleto",
 };
+
+// LEGACY_REMOVE_AFTER_MIGRATION: códigos viejos en español (el backend aún los manda en legacy_reason).
+const LEGACY_PRESERVED_REASON: Record<string, string> = {
+  carga_manual: "manual_entry",
+  editado_a_mano: "edited_by_hand",
+  otra_fuente: "other_source",
+  borrado_a_mano: "deleted_by_hand",
+  otra_moneda: "other_currency",
+  mes_parcial: "partial_month",
+};
+
+/** Recibe el código viejo o el nuevo y devuelve el nuevo; uno desconocido se devuelve igual. */
+export function normalizePreservedReason(code: string): string {
+  return hasOwn(LEGACY_PRESERVED_REASON, code) ? LEGACY_PRESERVED_REASON[code] : code;
+}
+
+/** Texto de un motivo (viejo o nuevo), o undefined si no se conoce. */
+export function preservedReasonLabel(code: string): string | undefined {
+  const key = normalizePreservedReason(code);
+  return hasOwn(PRESERVED_REASON_LABEL, key) ? PRESERVED_REASON_LABEL[key] : undefined;
+}

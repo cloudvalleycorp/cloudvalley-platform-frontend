@@ -69,17 +69,17 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
     expect(screen.getByTestId("url").textContent).toBe("/settings/memoria");
   });
 
-  it("el alias ?bloque= sigue funcionando y navegar con otro alias vuelve a fijar la pestaña", () => {
-    setup("/settings?bloque=integraciones");
+  it("el alias ?block= sigue funcionando y navegar con otro alias vuelve a fijar la pestaña", () => {
+    setup("/settings?block=integrations");
     expect(selected("Integraciones")).toBe(true);
-    go("/settings?bloque=organizacion");
+    go("/settings?block=organization");
     expect(selected("Mi startup")).toBe(true);
-    go("/settings?bloque=conexiones-ia");
+    go("/settings?block=ai-connections");
     expect(selected("Mi startup")).toBe(true);
   });
 
   it("un bloque desconocido no rompe y deja la pestaña de la cuenta", () => {
-    setup("/settings?bloque=no-existe");
+    setup("/settings?block=no-existe");
     expect(selected("Mi cuenta")).toBe(true);
     expect(screen.getByText("perfil")).toBeInTheDocument();
   });

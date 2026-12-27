@@ -17,7 +17,7 @@ vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettin
 describe("Settings con planillas ocultas", () => {
   it("el dueño entra a Integraciones y no se le ofrecen planillas", () => {
     render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+      <MemoryRouter initialEntries={["/settings?block=integrations"]}>
         <Settings />
       </MemoryRouter>
     );

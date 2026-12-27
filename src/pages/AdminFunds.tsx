@@ -126,7 +126,7 @@ export default function AdminFunds() {
     queryClient.invalidateQueries({ queryKey: ["admin-fund-plan"] });
   };
 
-  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("status", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todos.` });
   const visibleFunds =
     statusFilter === "all" ? funds : funds.filter((f) => f.is_active === (statusFilter === "active"));
   const {
@@ -479,7 +479,7 @@ export default function AdminFunds() {
                         icon={<Mail aria-hidden="true" />}
                       />
                       <Button asChild size="sm" variant="ghost">
-                        <Link to={`/admin/funds/${f.fund_id}?bloque=plan`} aria-label={`Plan y cobertura Premium de ${f.name}`}>
+                        <Link to={`/admin/funds/${f.fund_id}?block=plan`} aria-label={`Plan y cobertura Premium de ${f.name}`}>
                           Plan y cobertura Premium
                         </Link>
                       </Button>

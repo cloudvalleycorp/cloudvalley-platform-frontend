@@ -10,7 +10,7 @@ const metric = (id: string, name: string): MetricDef =>
 const monthly = [
   { period: "2026-01", value: 950, rows: 3 },
   { period: "2026-05", value: 300, rows: 2 },
-  { period: "2026-06", value: 350, rows: 1, partial: true, partial_reason: "pocas_filas" as const },
+  { period: "2026-06", value: 350, rows: 1, partial: true, partial_reason: "few_rows" as const },
 ];
 
 const dataset: DatasetFinding = {
@@ -24,7 +24,7 @@ const dataset: DatasetFinding = {
   needs_confirmation: true,
   row_count: 22,
   rows_used: 21,
-  excluded_rows: [{ reason: "sin_fecha", count: 1 }],
+  excluded_rows: [{ reason: "missing_date", count: 1 }],
   partial_rule: "Parcial si tiene menos de la mitad de las filas de un mes típico.",
   date_column: "Fecha",
   amount_columns: ["Monto"],

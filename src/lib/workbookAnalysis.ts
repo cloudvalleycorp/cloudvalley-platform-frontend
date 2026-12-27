@@ -66,7 +66,7 @@ export type MonthlyValue = {
   value: number;
   rows: number;
   partial?: boolean;
-  partial_reason?: "mes_en_curso" | "pocas_filas";
+  partial_reason?: "current_month" | "few_rows" | "mes_en_curso" | "pocas_filas";   // los dos últimos: LEGACY_REMOVE_AFTER_MIGRATION
 };
 export type Recommendation = { metric_id: string; absolute: boolean; reason: string; name?: string; unit?: string };
 export type KpiMissing = { metric_id: string; suggested_name: string; suggested_unit?: string; suggested_value_type?: string; suggested_category?: string };
@@ -74,7 +74,7 @@ export type KpiMissing = { metric_id: string; suggested_name: string; suggested_
 export type KpiNotAssignable = {
   metric_id: string;
   metric_name?: string;
-  reason: "calculada" | "sin_input_key";
+  reason: "calculated" | "no_input_key" | "calculada" | "sin_input_key";   // los dos últimos: LEGACY_REMOVE_AFTER_MIGRATION
   message?: string;
   suggested_name: string;
   suggested_unit?: string;

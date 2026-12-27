@@ -55,7 +55,7 @@ describe("Settings", () => {
   it("un miembro que no es dueño ve Integraciones pero sin planillas (D-08: no puede conectarlas)", () => {
     auth.is_owner = false;
     render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+      <MemoryRouter initialEntries={["/settings?block=integrations"]}>
         <Settings />
       </MemoryRouter>
     );
@@ -85,7 +85,7 @@ describe("Settings", () => {
     for (const owner of [true, false]) {
       auth.is_owner = owner;
       const view = render(
-        <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+        <MemoryRouter initialEntries={["/settings?block=integrations"]}>
           <Settings />
         </MemoryRouter>
       );
@@ -102,7 +102,7 @@ describe("Settings", () => {
     auth.is_owner = false;
     plan.loading = true;
     render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+      <MemoryRouter initialEntries={["/settings?block=integrations"]}>
         <Settings />
       </MemoryRouter>
     );

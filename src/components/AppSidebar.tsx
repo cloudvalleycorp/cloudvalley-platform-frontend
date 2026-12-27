@@ -95,7 +95,7 @@ function currentMetricsTab(pathname: string, search: string): MetricsTab | null 
 
 // D213 (FND-26): "Métricas" y "Valores" son dos ítems planos a 1 clic (antes un grupo desplegable). El activo se calcula con
 // currentMetricsTab y se usa Link, no NavLink: NavLink ignora el ?tab= y marcaría "Métricas" también dentro de Valores.
-// "Métricas" (Resumen) es la pestaña overview: incluye /metrics sin tab, un ?tab inválido y parámetros como ?mes=.
+// "Métricas" (Resumen) es la pestaña overview: incluye /metrics sin tab, un ?tab inválido y parámetros como ?month=.
 // "Valores" es ?tab=explorer y el detalle /metrics/:id. Con ?tab=sources o health (planillas ocultas, Metrics.tsx redirige)
 // no se marca ninguno.
 function MetricsNavItems() {
@@ -135,7 +135,7 @@ export const SHOW_OUT_OF_MVP_INVESTOR_NAV = false;
 
 // INV-18: dentro del Portfolio, Catálogo y Comparar conservan segmento, cohorte y búsqueda de la URL actual.
 // Desde otra ruta los enlaces van limpios (los filtros viejos no se arrastran de /overview ni de otra pantalla).
-const PORTFOLIO_FILTER_KEYS = ["segmento", "cohorte", "q"] as const;
+const PORTFOLIO_FILTER_KEYS = ["segment", "cohort", "q"] as const;
 function portfolioHref(pathname: string, search: string, mode?: "compare"): string {
   const params = new URLSearchParams();
   if (pathname === "/portfolio") {
@@ -145,7 +145,7 @@ function portfolioHref(pathname: string, search: string, mode?: "compare"): stri
       if (value) params.set(key, value);
     }
   }
-  // mode va primero: la URL queda /portfolio?mode=compare&segmento=...
+  // mode va primero: la URL queda /portfolio?mode=compare&segment=...
   const query = new URLSearchParams(mode ? { mode } : undefined);
   params.forEach((v, k) => query.set(k, v));
   const qs = query.toString();

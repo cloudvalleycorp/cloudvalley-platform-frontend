@@ -10,8 +10,8 @@ function Host({ ids, ready = true, fromPath = null }: { ids: string[]; ready?: b
   return (
     <div>
       <output data-testid="active">{active ?? "ninguno"}</output>
-      <section id="bloque-memoria" tabIndex={-1} />
-      <section id="bloque-perfil" tabIndex={-1} />
+      <section id="block-memory" tabIndex={-1} />
+      <section id="block-profile" tabIndex={-1} />
     </div>
   );
 }
@@ -28,38 +28,38 @@ function setup(initial: string, props: Parameters<typeof Host>[0]) {
 }
 
 describe("useSectionAnchor", () => {
-  it("fromPath tiene prioridad sobre ?bloque=", () => {
-    const { getByTestId } = setup("/x?bloque=perfil", { ids: ["memoria", "perfil"], fromPath: "memoria" });
-    expect(getByTestId("active").textContent).toBe("memoria");
-    expect(document.activeElement?.id).toBe("bloque-memoria");
+  it("fromPath tiene prioridad sobre ?block=", () => {
+    const { getByTestId } = setup("/x?block=profile", { ids: ["memory", "profile"], fromPath: "memory" });
+    expect(getByTestId("active").textContent).toBe("memory");
+    expect(document.activeElement?.id).toBe("block-memory");
   });
 
-  it("sin fromPath usa ?bloque= y un id desconocido se ignora", () => {
-    const a = setup("/x?bloque=perfil", { ids: ["perfil"] });
-    expect(a.getByTestId("active").textContent).toBe("perfil");
+  it("sin fromPath usa ?block= y un id desconocido se ignora", () => {
+    const a = setup("/x?block=profile", { ids: ["profile"] });
+    expect(a.getByTestId("active").textContent).toBe("profile");
     a.unmount();
-    const b = setup("/x?bloque=zzz", { ids: ["perfil"] });
+    const b = setup("/x?block=zzz", { ids: ["profile"] });
     expect(b.getByTestId("active").textContent).toBe("ninguno");
     expect(b.scroll).not.toHaveBeenCalled();
   });
 
   it("no enfoca mientras ready es false y enfoca al pasar a true", () => {
-    const { scroll, rerender } = setup("/x", { ids: ["memoria"], ready: false, fromPath: "memoria" });
+    const { scroll, rerender } = setup("/x", { ids: ["memory"], ready: false, fromPath: "memory" });
     expect(scroll).not.toHaveBeenCalled();
     rerender(
       <MemoryRouter initialEntries={["/x"]}>
-        <Host ids={["memoria"]} ready fromPath="memoria" />
+        <Host ids={["memory"]} ready fromPath="memory" />
       </MemoryRouter>
     );
     expect(scroll).toHaveBeenCalled();
   });
 
   it("volver al mismo bloque con una navegación nueva vuelve a enfocar (depende de location.key)", () => {
-    const { scroll } = setup("/x?bloque=perfil", { ids: ["perfil"] });
+    const { scroll } = setup("/x?block=profile", { ids: ["profile"] });
     expect(scroll).toHaveBeenCalledTimes(1);
     (document.activeElement as HTMLElement).blur();
-    act(() => nav("/x?bloque=perfil"));
+    act(() => nav("/x?block=profile"));
     expect(scroll).toHaveBeenCalledTimes(2);
-    expect(document.activeElement?.id).toBe("bloque-perfil");
+    expect(document.activeElement?.id).toBe("block-profile");
   });
 });

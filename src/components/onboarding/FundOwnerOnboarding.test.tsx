@@ -71,7 +71,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   it("pide solo los campos que existen y no inventa tesis ni ticket", async () => {
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(await screen.findByRole("heading", { name: "Completa el perfil de Fondo Norte" })).toBeInTheDocument();
     for (const l of ["Vertical", "Sitio web", "LinkedIn", "Descripción"]) expect(screen.getByLabelText(l)).toBeInTheDocument();
     expect(screen.getByLabelText("Subir logo")).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   });
 
   it("guarda solo lo escrito con la versión del perfil y sigue al paso 2 si no hay requisitos", async () => {
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Invertimos en pre-seed" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
@@ -90,7 +90,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 
   it("si el perfil no trae nombre usa el de la sesión", async () => {
     profile = { ...baseProfile, name: null };
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   it("sin nombre del fondo no llama al servidor y dice qué hacer", async () => {
     profile = { ...baseProfile, name: "" };
     auth.v = { ...auth.v, fund_name: null };
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos leer el nombre de tu fondo. Recarga la página e inténtalo de nuevo.");
@@ -110,7 +110,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 
   it("con requisitos ya definidos, salta del paso 1 al 3", async () => {
     requirements = [{ requirement_id: "r1" }];
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByText("Paso 3 de 3")).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 
   it("un cambio ajeno (409) se explica y no avanza", async () => {
     patch = () => json({ error: "El perfil cambió", code: "profile_changed" }, 409);
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("El perfil del fondo cambió mientras lo editabas");
@@ -127,7 +127,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 
   it("el error de validación del servidor se muestra tal cual", async () => {
     patch = () => json({ error: "website_url no es una URL válida" }, 400);
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Sitio web"), { target: { value: "no es una url" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("website_url no es una URL válida");
@@ -135,7 +135,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 
   it("sesión vencida (401) lleva a login y no declara éxito", async () => {
     patch = () => json({ error: "No autenticado" }, 401);
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     await waitFor(() => expect(nav.redirectToLogin).toHaveBeenCalledTimes(1));
@@ -143,7 +143,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   });
 
   it("'Completar después' lo recuerda por fondo y lleva al inicio del fondo", async () => {
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.click(await screen.findByRole("button", { name: "Completar después" }));
     expect(await screen.findByText("overview")).toBeInTheDocument();
     expect(localStorage.getItem("cv_onboarding_skipped_fund:f1")).toBe("1");
@@ -151,7 +151,7 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
   });
 
   it("D128: no vuelve a pedir el nombre de la persona ni escribe la cuenta", async () => {
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(await screen.findByLabelText("Vertical"), { target: { value: "Fintech" } });
     expect(screen.queryByLabelText(/Tu nombre|Nombre y apellido/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
@@ -161,35 +161,35 @@ describe("FundOwnerOnboarding: paso 1 (perfil con los campos reales)", () => {
 });
 
 describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
-  it("sin ?paso= y con el perfil completo salta al paso 2", async () => {
+  it("sin ?step= y con el perfil completo salta al paso 2", async () => {
     profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
     renderAt("/onboarding");
     expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
   });
 
-  it("sin ?paso=, con perfil y requisitos completos sale al inicio", async () => {
+  it("sin ?step=, con perfil y requisitos completos sale al inicio", async () => {
     profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
     requirements = [{ requirement_id: "r1" }];
     renderAt("/onboarding");
     expect(await screen.findByText("overview")).toBeInTheDocument();
   });
 
-  it("sin ?paso= y con el perfil incompleto empieza en el 1", async () => {
+  it("sin ?step= y con el perfil incompleto empieza en el 1", async () => {
     renderAt("/onboarding");
     expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
   });
 
-  it("con ?paso=1 retoma ahí aunque todo esté completo", async () => {
+  it("con ?step=1 retoma ahí aunque todo esté completo", async () => {
     profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
     requirements = [{ requirement_id: "r1" }];
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
     expect(screen.getByLabelText("Vertical")).toHaveValue("Fintech");
   });
 
   it("un miembro del fondo no pasa por el alta del dueño", async () => {
     auth.v = { ...auth.v, is_owner: false };
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(await screen.findByText("inicio")).toBeInTheDocument();
     expect(calls.filter((c) => c.url.includes("get-my-organization"))).toHaveLength(0);
   });
@@ -212,7 +212,7 @@ describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
 
   it("un error al leer el perfil ofrece reintentar y no muestra un formulario vacío", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ error: "x" }, 503));
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(await screen.findByRole("button", { name: "Reintentar" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByLabelText("Vertical")).toBeNull();
   });
@@ -220,7 +220,7 @@ describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
 
 describe("FundOwnerOnboarding: paso 2 (criterios)", () => {
   it("lleva a /requisitos con 'Definir requisitos' u 'Omitir'", async () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(await screen.findByRole("link", { name: "Definir requisitos" })).toHaveAttribute("href", "/requisitos");
     fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
     expect(await screen.findByText("Paso 3 de 3")).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe("FundOwnerOnboarding: paso 2 (criterios)", () => {
 
 describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
   it("con plan muestra 'N de M', los seats y las vías reales, y nombra las secciones del rol", async () => {
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     const ways = await screen.findByTestId("fund-connect-ways");
     expect(ways).toHaveTextContent("3 de 10.");
     expect(await screen.findByText("2 de 5 coberturas Premium usadas. Quedan 3.")).toBeInTheDocument();
@@ -240,14 +240,14 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
 
   it("sin invitaciones activas no ofrece invitar por correo", async () => {
     fundPlan = { ...activePlan, invitations_enabled: false };
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     const ways = await screen.findByTestId("fund-connect-ways");
     expect(ways).not.toHaveTextContent("por correo");
   });
 
   it("sin plan: 'pendiente de plan', sin acciones de conectar y con el correo del equipo con el nombre del fondo", async () => {
     fundPlan = { plan: null, plan_valid_until: null, state: "not_configured", connection_cap: null, connected_count: 0, can_manage: true };
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     const pending = await screen.findByTestId("fund-plan-pending");
     expect(pending).toHaveTextContent("Tu fondo está pendiente de plan");
     expect(screen.queryByRole("link", { name: "Ir a Conexiones" })).toBeNull();
@@ -261,21 +261,21 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
 
   it("plan vencido: explica la causa y no ofrece acciones", async () => {
     fundPlan = { ...activePlan, state: "expired", plan_valid_until: "2026-10-31" };
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     expect(await screen.findByTestId("fund-plan-expired")).toHaveTextContent("Tu plan venció el 31 de octubre de 2026");
     expect(screen.queryByRole("link", { name: "Ir a Conexiones" })).toBeNull();
   });
 
   it("si el plan no carga, lo dice y deja reintentar sin afirmar nada", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => (String(u).includes("get-my-organization") ? json(profile) : json({ error: "x" }, 503)));
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     expect(await screen.findByRole("button", { name: "Reintentar" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByTestId("fund-connect-ways")).toBeNull();
     expect(screen.queryByTestId("fund-plan-pending")).toBeNull();
   });
 
   it("'Ir al inicio' respeta ?next= interno", async () => {
-    renderAt("/onboarding?paso=3&next=%2Foverview");
+    renderAt("/onboarding?step=3&next=%2Foverview");
     expect(await screen.findByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", "/overview");
   });
 });

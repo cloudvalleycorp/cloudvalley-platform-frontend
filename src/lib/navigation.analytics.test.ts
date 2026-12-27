@@ -29,7 +29,7 @@ describe("analyticsUrl (S-D3)", () => {
   });
 
   it("quita el panel (lleva el id de la contraparte) y los tokens de invitación", () => {
-    const out = analyticsUrl(`${ORIGIN}/conexiones?panel=fondo-${ID}&tab=fondos`);
+    const out = analyticsUrl(`${ORIGIN}/conexiones?panel=fund-${ID}&tab=fondos`);
     expect(out).toBe(`${ORIGIN}/conexiones?tab=fondos`);
     expect(out).not.toContain(ID);
     expect(analyticsUrl(`${ORIGIN}/onboarding?code=ZZ`)).toBe(`${ORIGIN}/onboarding`);

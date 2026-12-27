@@ -114,7 +114,7 @@ describe("Admin: interruptor de invitaciones por fondo", () => {
     reason("Piloto acordado con el fondo");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     const link = await screen.findByRole("link", { name: "Ir a la pestaña IA" });
-    expect(link).toHaveAttribute("href", "/admin/plans?bloque=ajustes");
+    expect(link).toHaveAttribute("href", "/admin/plans?block=settings");
     expect(screen.queryByText(/Planes y cobros/)).toBeNull();
     fireEvent.click(link);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

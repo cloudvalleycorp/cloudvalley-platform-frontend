@@ -74,14 +74,14 @@ describe("destino por rol: normalización (H-09)", () => {
 
 describe("origen de la ficha de una startup (INV-31)", () => {
   it("guarda la pantalla de origen con sus filtros", () => {
-    expect(originState({ pathname: "/tasks", search: "?filtro=vencidas" })).toEqual({ from: "/tasks?filtro=vencidas" });
+    expect(originState({ pathname: "/tasks", search: "?filter=overdue" })).toEqual({ from: "/tasks?filter=overdue" });
   });
   it("vuelve a cada origen conocido con su texto y conserva el search", () => {
     expect(backTargetFromState({ from: "/overview" })).toEqual({ to: "/overview", label: "Volver al Resumen" });
-    expect(backTargetFromState({ from: "/reporting?segmento=s1" })).toEqual({ to: "/reporting?segmento=s1", label: "Volver a Reporting" });
+    expect(backTargetFromState({ from: "/reporting?segment=s1" })).toEqual({ to: "/reporting?segment=s1", label: "Volver a Reporting" });
     expect(backTargetFromState({ from: "/tasks" }).label).toBe("Volver a Tareas");
     expect(backTargetFromState({ from: "/data-room" }).label).toBe("Volver a Data Room");
-    expect(backTargetFromState({ from: "/conexiones?cohorte=x" })).toEqual({ to: "/conexiones?cohorte=x", label: "Volver a Conexiones" });
+    expect(backTargetFromState({ from: "/conexiones?cohort=x" })).toEqual({ to: "/conexiones?cohort=x", label: "Volver a Conexiones" });
     expect(backTargetFromState({ from: "/portfolio?q=a" })).toEqual({ to: "/portfolio?q=a", label: "Volver al portfolio" });
   });
   it("sin origen o con un origen no interno cae al portfolio", () => {

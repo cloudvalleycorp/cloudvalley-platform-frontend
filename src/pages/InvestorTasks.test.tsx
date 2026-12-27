@@ -71,7 +71,7 @@ describe("InvestorTasks: errores y vacío", () => {
   });
 
   it("sin errores y sin tareas explica y ofrece Pedir una tarea", () => {
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     expect(screen.getByText("Todavía no has pedido tareas.")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Pedir una tarea" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -85,28 +85,28 @@ describe("InvestorTasks: vacío del primer uso (FND-04)", () => {
     expect(screen.queryByRole("button", { name: "Quitar filtros" })).not.toBeInTheDocument();
     expect(screen.queryByText("Sin tareas aquí.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver todas" }));
-    expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filtro=all");
+    expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filter=all");
   });
-  it("con ?filtro=all y sin tareas dice Todavía no has pedido tareas", () => {
-    renderPage("/tasks?filtro=all");
+  it("con ?filter=all y sin tareas dice Todavía no has pedido tareas", () => {
+    renderPage("/tasks?filter=all");
     expect(screen.getByText("Todavía no has pedido tareas.")).toBeInTheDocument();
     expect(screen.queryByText("No hay tareas pendientes.")).not.toBeInTheDocument();
   });
   it("con prioridad elegida y sin resultados dice Sin tareas aquí con Quitar filtros", () => {
-    renderPage("/tasks?prioridad=critical");
+    renderPage("/tasks?priority=critical");
     expect(screen.getByText("Sin tareas aquí.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quitar filtros" })).toBeInTheDocument();
   });
 });
 
-describe("InvestorTasks: el filtro vive en ?filtro= (M32)", () => {
+describe("InvestorTasks: el filtro vive en ?filter= (M32)", () => {
   it("abre en el filtro del enlace", () => {
-    renderPage("/tasks?filtro=done");
-    expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filtro=done");
+    renderPage("/tasks?filter=done");
+    expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filter=done");
     expect(screen.getByRole("button", { name: "Cumplidas" })).toHaveAttribute("aria-current", "true");
   });
   it("un filtro inválido muestra las pendientes", () => {
-    renderPage("/tasks?filtro=zzz");
+    renderPage("/tasks?filter=zzz");
     expect(screen.getByRole("button", { name: "Pendientes" })).toHaveAttribute("aria-current", "true");
   });
 });
@@ -156,14 +156,14 @@ describe("InvestorTasks: agrupada por startup (D83)", () => {
   });
 
   it("'Todas' muestra las cumplidas con su fecha y Reabrir las reabre", async () => {
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     expect(screen.getByText(/Cumplida el 3 de noviembre de 2026/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reabrir Hecha" }));
     await waitFor(() => expect(reopen.fn).toHaveBeenCalledWith("c1", "c1_t3"));
   });
 
   it("en estrecho Reabrir baja a su propia línea y no queda en la primera con Editar y Cancelar (no le quita ancho al título)", () => {
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     const reabrir = screen.getByRole("button", { name: "Reabrir Hecha" });
     expect(reabrir.className).toContain("max-sm:order-4");
     expect(reabrir.className).toContain("max-sm:self-start");
@@ -176,7 +176,7 @@ describe("InvestorTasks: agrupada por startup (D83)", () => {
       ...tasks.v,
       tasks: [mk({ startup_task_id: "c1_t3", task_id: "t3", title: "Hecha", status: "done", evidence_not_shared: true, related_document_id: "d1" })],
     };
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     expect(screen.getByText(/El documento o reporte que cumplió esta tarea no está compartido con el fondo, por eso no se puede abrir/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Hecha"));
     expect(screen.getByTestId("url")).toHaveTextContent("/companies/c1?tab=tasks");
@@ -184,7 +184,7 @@ describe("InvestorTasks: agrupada por startup (D83)", () => {
 
   it("si Reabrir falla (409), igual se refresca la lista", async () => {
     reopen.fn = vi.fn().mockResolvedValue(false);
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     fireEvent.click(screen.getByRole("button", { name: "Reabrir Hecha" }));
     await waitFor(() => expect(reopen.fn).toHaveBeenCalled());
   });
@@ -219,31 +219,31 @@ describe("InvestorTasks: prioridad y startup en el servidor (INV-28)", () => {
   const last = () => hookCalls.params[hookCalls.params.length - 1];
 
   it("los filtros viajan al servidor con los nombres exactos: criticality, company_ids y status", () => {
-    renderPage("/tasks?prioridad=critical&startup=c2");
+    renderPage("/tasks?priority=critical&startup=c2");
     expect(last()).toMatchObject({ criticality: "critical", company_ids: ["c2"], status: "pending" });
   });
 
   it("Cumplidas pide status=done; Todas no manda status; Vencidas pide las pendientes", () => {
-    renderPage("/tasks?filtro=done");
+    renderPage("/tasks?filter=done");
     expect(last()).toMatchObject({ status: "done" });
     expect(last().criticality).toBeUndefined();
     expect(last().company_ids).toBeUndefined();
     hookCalls.params = [];
-    renderPage("/tasks?filtro=all");
+    renderPage("/tasks?filter=all");
     expect(last().status).toBeUndefined();
     hookCalls.params = [];
-    renderPage("/tasks?filtro=overdue");
+    renderPage("/tasks?filter=overdue");
     expect(last()).toMatchObject({ status: "pending" });
   });
 
   it("una prioridad inválida avisa y no se manda al servidor", () => {
-    renderPage("/tasks?prioridad=urgente");
+    renderPage("/tasks?priority=urgente");
     expect(last().criticality).toBeUndefined();
     expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("urgente"));
   });
 
   it("una prioridad inválida se quita de la URL sin agregar historial", async () => {
-    renderPage("/tasks?prioridad=xxx");
+    renderPage("/tasks?priority=xxx");
     await waitFor(() => expect(screen.getByTestId("url")).not.toHaveTextContent("prioridad="));
   });
 
@@ -256,11 +256,11 @@ describe("InvestorTasks: prioridad y startup en el servidor (INV-28)", () => {
   });
 
   it("sin resultados con filtro muestra Sin tareas aquí con Quitar filtros, que limpia todo", async () => {
-    renderPage("/tasks?prioridad=optional&startup=c1");
+    renderPage("/tasks?priority=optional&startup=c1");
     expect(screen.getByText("Sin tareas aquí.")).toBeInTheDocument();
     expect(screen.queryByText("Todavía no has pedido tareas.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
-    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filtro=all"));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filter=all"));
     expect(screen.getByTestId("url")).not.toHaveTextContent("prioridad");
     expect(screen.getByTestId("url")).not.toHaveTextContent("startup=");
   });
@@ -271,7 +271,7 @@ describe("InvestorTasks: prioridad y startup en el servidor (INV-28)", () => {
       total: 3,
       tasks: [mk({}), mk({ startup_task_id: "c1_t5", task_id: "t5", is_overdue: true, due_date: "2026-01-01" }), mk({ startup_task_id: "c1_t6", task_id: "t6", is_overdue: true, due_date: "2026-01-02" })],
     };
-    const { container } = renderPage("/tasks?filtro=overdue");
+    const { container } = renderPage("/tasks?filter=overdue");
     expect(container.textContent).toContain("2 vencidas.");
     expect(container.textContent).not.toContain("pendientes ·");
   });
@@ -317,7 +317,7 @@ describe("InvestorTasks: prioridad y startup en el servidor (INV-28)", () => {
       total: 2,
       tasks: [mk({ criticality: "critical", title: "Urgente" }), mk({ startup_task_id: "c1_t9", task_id: "t9", title: "Normal" })],
     };
-    const { container } = renderPage("/tasks?prioridad=critical");
+    const { container } = renderPage("/tasks?priority=critical");
     const rowOf = (title: string) => screen.getByText(title).closest("button")!.parentElement!;
     const badge = (title: string, label: string) => within(rowOf(title)).getByText(label).parentElement!;
     expect(badge("Urgente", "Crítica").querySelector("svg")).not.toBeNull();

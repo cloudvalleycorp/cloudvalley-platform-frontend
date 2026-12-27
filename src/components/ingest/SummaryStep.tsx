@@ -1,18 +1,24 @@
+import { hasOwn } from "@/lib/hasOwn";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import type { ConfirmWorkbookResponse } from "@/lib/workbookAnalysis";
+import { normalizeSkippedReason } from "@/lib/workbookReasons";
 import { formatNumber, periodLabel } from "@/lib/workbookDecisions";
 
-const SKIP_REASONS: Record<string, string> = {
-  sin_kpi_asignado: "Sin métrica asignada",
+export const SKIP_REASONS: Record<string, string> = {
+  no_assigned_kpi: "Sin métrica asignada",
   total_row: "Es un total, se excluye para no contar doble",
-  fila_total: "Es un total, se excluye para no contar doble",
-  sin_destino: "Sin métrica asignada",
-  periodo_excluido: "Lo dejaste afuera",
+  no_destination: "Sin métrica asignada",
+  excluded_period: "Lo dejaste afuera",
 };
 // Un código interno que no conocemos no se muestra tal cual: se dice qué pasa con el dato.
-const skipReason = (r: unknown) => (typeof r === "string" ? (SKIP_REASONS[r] ?? (/^[a-z0-9_]+$/.test(r) ? "No se carga" : r)) : "No se carga");
+const skipReason = (raw: unknown) => {
+  if (typeof raw !== "string") return "No se carga";
+  const r = normalizeSkippedReason(raw);
+  if (hasOwn(SKIP_REASONS, r)) return SKIP_REASONS[r];
+  return /^[a-z0-9_]+$/.test(r) ? "No se carga" : r;
+};
 
 type Skipped = { label?: string; reason?: unknown; finding_id?: string; period?: string };
 

@@ -166,7 +166,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
           <EmptyState
             icon={Building2}
             title="Ninguna startup coincide con estos filtros."
-            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segmento: null, cohorte: null }, { replace: true }) }}
+            action={{ label: "Quitar filtros", onClick: () => patchUrl({ segment: null, cohort: null }, { replace: true }) }}
           />
         ) : reqFailed ? (
           <LoadError what="los requisitos de tu fondo" status={reqStatus} onRetry={retryReq} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
@@ -179,7 +179,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
             filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
-            onClearFilters={() => patchUrl({ segmento: null, cohorte: null, q: null }, { replace: true })}
+            onClearFilters={() => patchUrl({ segment: null, cohort: null, q: null }, { replace: true })}
           />
         ) : mode === "list" ? (
           <PortfolioCatalogView
@@ -199,7 +199,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
             filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
-            onClearFilters={() => patchUrl({ segmento: null, cohorte: null, q: null }, { replace: true })}
+            onClearFilters={() => patchUrl({ segment: null, cohort: null, q: null }, { replace: true })}
           />
         )}
       </div>

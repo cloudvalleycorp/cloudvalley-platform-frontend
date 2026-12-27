@@ -34,9 +34,9 @@ import { FileText, Trash2, Search } from "lucide-react";
 import InvestorReporting from "@/pages/InvestorReporting";
 
 const ESTADO_FILTROS = [
-  { value: "todos", label: "Todos" },
-  { value: "compartidos", label: "Compartidos" },
-  { value: "borradores", label: "Borradores" },
+  { value: "all", label: "Todos" },
+  { value: "shared", label: "Compartidos" },
+  { value: "drafts", label: "Borradores" },
 ] as const;
 type EstadoFiltro = (typeof ESTADO_FILTROS)[number]["value"];
 
@@ -70,10 +70,10 @@ function formatReportPeriodLong(period: string): string {
 // Dueño con versión publicada al día, o quien no es dueño: vista previa.
 function reportDestination(r: ReportSummary, isOwner: boolean): { to: string; label: "Fijar período" | "Editar" | "Ver" } {
   const base = `/reporting/${r.report_id}`;
-  if (!isOwner) return { to: `${base}?modo=vista-previa`, label: "Ver" };
+  if (!isOwner) return { to: `${base}?mode=preview`, label: "Ver" };
   if (!r.period) return { to: base, label: "Fijar período" };
-  if (r.published_version == null || r.has_unpublished_changes === true) return { to: `${base}?modo=editar`, label: "Editar" };
-  return { to: `${base}?modo=vista-previa`, label: "Ver" };
+  if (r.published_version == null || r.has_unpublished_changes === true) return { to: `${base}?mode=edit`, label: "Editar" };
+  return { to: `${base}?mode=preview`, label: "Ver" };
 }
 
 function longDate(iso: string): string {
@@ -142,18 +142,18 @@ export default function Reporting() {
     return acc;
   }, {});
 
-  // Búsqueda y filtro viven en la URL (?q= y ?estado=) para que el enlace
+  // Búsqueda y filtro viven en la URL (?q= y ?status=) para que el enlace
   // reproduzca la vista. Reemplazan la entrada del historial al tipear.
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
-  const rawEstado = searchParams.get("estado");
+  const rawEstado = searchParams.get("status");
   const estado: EstadoFiltro = ESTADO_FILTROS.some((o) => o.value === rawEstado)
     ? (rawEstado as EstadoFiltro)
-    : "todos";
+    : "all";
   useEffect(() => {
     if (rawEstado && !ESTADO_FILTROS.some((o) => o.value === rawEstado)) toast.info(`No reconocemos el filtro "${rawEstado}". Mostramos todos los reportes.`);
   }, [rawEstado]);
-  const filtering = query.trim() !== "" || estado !== "todos";
+  const filtering = query.trim() !== "" || estado !== "all";
 
   const updateParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams);
@@ -163,17 +163,17 @@ export default function Reporting() {
     }
     setSearchParams(next, { replace: true });
   };
-  const clearFilters = () => updateParams({ q: null, estado: null });
+  const clearFilters = () => updateParams({ q: null, status: null });
 
   const visibleReports = useMemo(() => {
     const q = query.trim().toLowerCase();
     return reports.filter((r) => {
       if (q && !r.name.toLowerCase().includes(q)) return false;
-      if (is_owner && estado !== "todos") {
+      if (is_owner && estado !== "all") {
         const shared = (shareCountByReport[r.report_id] ?? 0) > 0;
-        if (estado === "compartidos" && !shared) return false;
+        if (estado === "shared" && !shared) return false;
         // "Borradores" = nunca publicados (el filtro ya no depende de compartir).
-        if (estado === "borradores" && r.published_version != null) return false;
+        if (estado === "drafts" && r.published_version != null) return false;
       }
       return true;
     });
@@ -181,13 +181,13 @@ export default function Reporting() {
 
   const [createOpen, setCreateOpen] = useState(false);
 
-  // Deep link ?nuevo=1: abre el diálogo de creación. Se limpia el parámetro
+  // Deep link ?new=1: abre el diálogo de creación. Se limpia el parámetro
   // para que una recarga no lo vuelva a abrir.
   // Espera a que is_owner esté resuelto: antes de eso no se sabe si puede crear.
   useEffect(() => {
-    if (searchParams.get("nuevo") !== "1" || !is_owner) return;
+    if (searchParams.get("new") !== "1" || !is_owner) return;
     setCreateOpen(true);
-    updateParams({ nuevo: null });
+    updateParams({ new: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, is_owner]);
   const [newName, setNewName] = useState("");
@@ -342,7 +342,7 @@ export default function Reporting() {
                       key={opt.value}
                       variant={estado === opt.value ? "secondary" : "ghost"}
                       aria-pressed={estado === opt.value}
-                      onClick={() => updateParams({ estado: opt.value === "todos" ? null : opt.value })}
+                      onClick={() => updateParams({ status: opt.value === "all" ? null : opt.value })}
                     >
                       {opt.label}
                     </Button>

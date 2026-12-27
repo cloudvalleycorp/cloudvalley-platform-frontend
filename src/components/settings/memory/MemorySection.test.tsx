@@ -206,7 +206,7 @@ describe("encabezado, pendientes y en uso", () => {
   it("el bloque queda fuera de la captura de PostHog", async () => {
     const { container } = setup();
     await screen.findByText("Por confirmar");
-    expect(container.querySelector('[data-testid="bloque-memoria"]')).toHaveClass("ph-no-capture");
+    expect(container.querySelector('[data-testid="block-memory"]')).toHaveClass("ph-no-capture");
   });
 
   it("todos los Confirmar son secondary (ninguno empuja a confirmar) y no hay ningún botón primary en el bloque", async () => {

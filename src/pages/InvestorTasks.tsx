@@ -48,7 +48,7 @@ function taskHref(task: PortfolioTask): string {
   return `/companies/${task.company_id}?tab=tasks`;
 }
 
-// Tareas de todo el portfolio (/tasks), agrupadas por startup y con un solo filtro de estado en ?filtro=
+// Tareas de todo el portfolio (/tasks), agrupadas por startup y con un solo filtro de estado en ?filter=
 // (D83, D84). La pestaña Tasks de la empresa muestra la lista de una sola startup.
 export default function InvestorTasks() {
   const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
@@ -97,12 +97,12 @@ function serverStatus(f: TaskFilter): "pending" | "done" | undefined {
 function InvestorTasksContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [filter, setFilter] = useUrlState<TaskFilter>("filtro", "pending", {
+  const [filter, setFilter] = useUrlState<TaskFilter>("filter", "pending", {
     allowed: FILTER_KEYS,
     replace: true,
     notice: (v) => `No reconocemos el filtro "${v}". Mostramos las pendientes.`,
   });
-  const [priority, setPriority, { invalid: invalidPriority }] = useUrlState<CriticalityFilter>("prioridad", "", {
+  const [priority, setPriority, { invalid: invalidPriority }] = useUrlState<CriticalityFilter>("priority", "", {
     allowed: CRITICALITY_KEYS,
     replace: true,
     notice: (v) => `No reconocemos la prioridad "${v}". Mostramos todas.`,
@@ -150,7 +150,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
   // Prioridad, startup o segmento elegidos de verdad. La pestaña por defecto (Pendientes) no cuenta como filtro elegido.
   const refined = !!priority || !!startupId || !!selectedSegmentId;
   const narrowed = refined || (filter !== "pending" && filter !== "all");
-  const clearFilters = () => patchUrl({ filtro: "all", prioridad: null, startup: null, segmento: null }, { replace: true });
+  const clearFilters = () => patchUrl({ filter: "all", priority: null, startup: null, segment: null }, { replace: true });
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const counts =
     filter === "done"

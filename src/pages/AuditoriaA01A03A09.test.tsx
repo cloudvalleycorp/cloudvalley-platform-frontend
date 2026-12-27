@@ -50,9 +50,9 @@ describe("A-01: sin sesión, /overview y /tasks llevan a login conservando el de
     expect(screen.getByTestId("loc")).toHaveTextContent("/login?next=%2Foverview");
   });
   it("/tasks con filtro", async () => {
-    wrap("/tasks?filtro=vencidas", <InvestorTasks />, "/tasks");
+    wrap("/tasks?filter=overdue", <InvestorTasks />, "/tasks");
     await screen.findByText("pantalla de login");
-    expect(screen.getByTestId("loc")).toHaveTextContent("/login?next=%2Ftasks%3Ffiltro%3Dvencidas");
+    expect(screen.getByTestId("loc")).toHaveTextContent("/login?next=%2Ftasks%3Ffilter%3Doverdue");
   });
 });
 

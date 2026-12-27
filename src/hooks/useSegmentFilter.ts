@@ -10,8 +10,8 @@ import { useSegments } from "@/hooks/useSegments";
 // segmentos", nunca un string vacío.
 export function useSegmentFilter(companies: { id: string; name: string }[]) {
   const { segments, loading } = useSegments();
-  // El segmento elegido vive en la URL (?segmento=<id>, replace por ser un filtro): se comparte y sobrevive a recargar.
-  const [segmentParam, setSegmentParam] = useUrlState<string>("segmento", "", { replace: true });
+  // El segmento elegido vive en la URL (?segment=<id>, replace por ser un filtro): se comparte y sobrevive a recargar.
+  const [segmentParam, setSegmentParam] = useUrlState<string>("segment", "", { replace: true });
   const selectedSegmentId = segmentParam === "" ? undefined : segmentParam;
   const setSelectedSegmentId = (id: string | undefined) => setSegmentParam(id ?? "");
   // Regla 9: un segmento que ya no existe vuelve a "Todos" con un aviso.

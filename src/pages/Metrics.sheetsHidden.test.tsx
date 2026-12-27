@@ -52,9 +52,9 @@ describe("Metrics con planillas ocultas", () => {
     expect(screen.getByText("overview")).toBeInTheDocument();
   });
 
-  it("la puerta de la primera planilla (?conectar=1) tampoco abre Fuentes", () => {
+  it("la puerta de la primera planilla (?connect=1) tampoco abre Fuentes", () => {
     sheets.connections = [];
-    open("/metrics?tab=sources&conectar=1");
+    open("/metrics?tab=sources&connect=1");
     expect(screen.getByTestId("where").textContent).toBe("/metrics");
     expect(screen.queryByText("pantalla de fuentes")).not.toBeInTheDocument();
   });

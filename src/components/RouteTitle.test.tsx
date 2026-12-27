@@ -7,7 +7,7 @@ import { titleForPath } from "@/lib/routeTitle";
 
 describe("RouteTitle", () => {
   it("el título cambia por pantalla", () => {
-    render(<MemoryRouter initialEntries={["/data-room?tab=accesos"]}><RouteTitle /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/data-room?tab=access"]}><RouteTitle /></MemoryRouter>);
     expect(document.title).toBe("Data Room | CloudValley");
   });
   it("distingue el editor de reportes de la lista y una ruta desconocida", () => {

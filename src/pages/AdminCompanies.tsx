@@ -97,7 +97,7 @@ export default function AdminCompanies() {
 
   const invalidateCompanies = () => queryClient.invalidateQueries({ queryKey: ["admin-companies"] });
 
-  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("status", "all", { allowed: ["all", "active", "inactive"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
   const visibleCompanies =
     statusFilter === "all" ? companies : companies.filter((c) => c.is_active === (statusFilter === "active"));
   const {

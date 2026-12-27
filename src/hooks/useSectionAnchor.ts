@@ -6,11 +6,11 @@ const USER_EVENTS = ["wheel", "touchstart", "keydown", "mousedown"] as const;
 export const REALIGN_MAX_MS = 4000;
 
 /** Id del elemento ancla de un bloque (`bloque-<id>`). */
-export const sectionAnchorDomId = (id: string) => `bloque-${id}`;
+export const sectionAnchorDomId = (id: string) => `block-${id}`;
 
 /**
  * Ancla de bloque en la URL: al cargar hace scroll al bloque y le da foco accesible.
- * El bloque sale de `fromPath` (derivado de la ruta, p. ej. `/settings/memoria`) y, si no hay, de `?bloque=<id>`.
+ * El bloque sale de `fromPath` (derivado de la ruta, p. ej. `/settings/memoria`) y, si no hay, de `?block=<id>`.
  * Un valor que no está en `ids` se ignora sin error. `ready` permite esperar a que el bloque exista en el DOM.
  * `internalChange` (opcional): si `.current` es true, el cambio de URL lo hizo la propia página (p. ej. una pestaña): no hace scroll ni foco y baja la marca.
  * El efecto depende también de `location.key`: volver al mismo bloque con una navegación nueva vuelve a enfocarlo.
@@ -23,7 +23,7 @@ export function useSectionAnchor(
 ): string | null {
   const location = useLocation();
   const [params] = useSearchParams();
-  const raw = fromPath ?? params.get("bloque");
+  const raw = fromPath ?? params.get("block");
   const active = raw !== null && ids.includes(raw) ? raw : null;
   useEffect(() => {
     if (!active || !ready) return;

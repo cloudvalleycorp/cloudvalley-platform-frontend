@@ -127,8 +127,8 @@ export function InputsPanel({
   const runRef = useRef(0);
   const [removing, setRemoving] = useState<{ key: string; name: string; recordId?: string; currency?: string | null; curLabel?: string } | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
-  // El historial de un valor es una tarea con URL (?historial=<recordId>): se abre por enlace, Atrás lo cierra y recargar lo conserva.
-  const [historialParam, setHistorialParam] = useUrlState<string>("historial", "");
+  // El historial de un valor es una tarea con URL (?history=<recordId>): se abre por enlace, Atrás lo cierra y recargar lo conserva.
+  const [historialParam, setHistorialParam] = useUrlState<string>("history", "");
   const resolveName = memberName ?? (() => null);
 
   // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.

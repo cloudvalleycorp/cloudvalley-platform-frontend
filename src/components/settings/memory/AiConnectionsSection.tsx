@@ -90,7 +90,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
 
   if (view === "error") {
     return (
-      <AnchorBlock id="conexiones-ia" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
+      <AnchorBlock id="ai-connections" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
         {(copyLink) => (
           <SectionCard title={memoryText.ai_connections_title} action={copyLink}>
             <p role="alert" className="flex items-start gap-2 text-base text-danger">
@@ -246,7 +246,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
   const showSwitch = isOwner && d.switch !== false;
 
   return (
-    <AnchorBlock id="conexiones-ia" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
+    <AnchorBlock id="ai-connections" label={memoryText.ai_connections_title} className={PH_NO_CAPTURE}>
       {(copyLink) => (
         <SectionCard
           title={memoryText.ai_connections_title}

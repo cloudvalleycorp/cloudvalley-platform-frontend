@@ -2,6 +2,7 @@
 // backend (list-metrics/upsert-metric-definition). lib/metrics.ts mapea esto
 // al modelo de dominio del frontend (toMetricDef); esta capa no lo hace, solo
 // tipa lo que viaja por la red.
+import { normalizeReportStatus, type ReportStatus } from "@/lib/reportStatus";
 import { track } from "@/lib/analytics";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import type { QuerySpec } from "@/lib/querySpec";
@@ -47,7 +48,7 @@ export type LineageNode = {
 };
 
 export type MetricScenario = "actual" | "forecast" | "budget";
-export type ReportStatus = "reportado" | "pendiente" | "con_errores";
+export type { ReportStatus };
 
 export type ValueType = "money" | "count" | "percentage";
 
@@ -195,7 +196,7 @@ export type ReportStatusEntry = {
   period: string;
   status: ReportStatus;
   // Confirmado y desplegado 2026-09-21 (Bloque 2) — linkea directo al
-  // ImportLogEntry con row_errors que explica un "con_errores". Backend
+  // ImportLogEntry con row_errors que explica un "with_errors". Backend
   // confirmó que SIEMPRE hay uno detrás de ese estado (nunca hace falta un
   // error_summary de texto aparte).
   last_import_log_id: string | null;
@@ -221,16 +222,17 @@ export type ImportLogEntry = {
 };
 
 /**
- * Último período con datos cargados ("reportado" o "con_errores") entre los estados de una startup.
- * "pendiente" y los estados desconocidos no cuentan. Sin ninguno devuelve null (nunca un cero ni el mes en curso).
+ * Último período con datos cargados ("reported" o "with_errors") entre los estados de una startup.
+ * "pending" y los estados desconocidos (el valor viejo en español se normaliza antes) no cuentan. Sin ninguno devuelve null (nunca un cero ni el mes en curso).
  */
 export function latestLoadedPeriod(
-  statuses: Pick<ReportStatusEntry, "period" | "status">[],
-): { period: string; status: "reportado" | "con_errores" } | null {
-  let best: { period: string; status: "reportado" | "con_errores" } | null = null;
+  statuses: { period: string; status: unknown }[],
+): { period: string; status: "reported" | "with_errors" } | null {
+  let best: { period: string; status: "reported" | "with_errors" } | null = null;
   for (const s of statuses) {
-    if ((s.status !== "reportado" && s.status !== "con_errores") || typeof s.period !== "string") continue;
-    if (!best || s.period > best.period) best = { period: s.period, status: s.status };
+    const status = normalizeReportStatus(s.status);
+    if ((status !== "reported" && status !== "with_errors") || typeof s.period !== "string") continue;
+    if (!best || s.period > best.period) best = { period: s.period, status };
   }
   return best;
 }

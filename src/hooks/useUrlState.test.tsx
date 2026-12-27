@@ -7,7 +7,7 @@ import { useUrlPanel, useUrlPatch, useUrlState } from "./useUrlState";
 const wrap = (initial: string) => ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>;
 
 function useProbe(initialOptions: { replace?: boolean } = {}) {
-  const state = useUrlState<"a" | "b">("vista", "a", { allowed: ["a", "b"], ...initialOptions });
+  const state = useUrlState<"a" | "b">("view", "a", { allowed: ["a", "b"], ...initialOptions });
   const loc = useLocation();
   const nav = useNavigate();
   const patch = useUrlPatch();
@@ -16,18 +16,18 @@ function useProbe(initialOptions: { replace?: boolean } = {}) {
 
 describe("useUrlState", () => {
   it("lee el valor de la URL", () => {
-    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?vista=b") });
+    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?view=b") });
     expect(result.current.state[0]).toBe("b");
   });
   it("un valor inválido devuelve el por defecto y lo informa", () => {
-    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?vista=zzz") });
+    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?view=zzz") });
     expect(result.current.state[0]).toBe("a");
     expect(result.current.state[2].invalid).toBe("zzz");
   });
   it("cambiar con push agrega una entrada: Atrás vuelve al valor anterior", () => {
     const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x") });
     act(() => result.current.state[1]("b"));
-    expect(result.current.loc.search).toBe("?vista=b");
+    expect(result.current.loc.search).toBe("?view=b");
     act(() => result.current.nav(-1));
     expect(result.current.loc.search).toBe("");
   });
@@ -36,35 +36,35 @@ describe("useUrlState", () => {
     act(() => result.current.state[1]("b"));
     act(() => result.current.nav(-1));
     // sin entrada previa en el historial, Atrás no cambia nada
-    expect(result.current.loc.search).toBe("?vista=b");
+    expect(result.current.loc.search).toBe("?view=b");
   });
   it("el valor por defecto se quita de la URL y conserva los demás params", () => {
-    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?vista=b&q=1") });
+    const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?view=b&q=1") });
     act(() => result.current.state[1]("a"));
     expect(result.current.loc.search).toBe("?q=1");
   });
   it("useUrlPatch cambia varios params en una sola entrada", () => {
     const { result } = renderHook(() => useProbe(), { wrapper: wrap("/x?q=1") });
-    act(() => result.current.patch({ vista: "b", q: null, mes: "2026-03" }));
-    expect(result.current.loc.search).toBe("?vista=b&mes=2026-03");
+    act(() => result.current.patch({ view: "b", q: null, month: "2026-03" }));
+    expect(result.current.loc.search).toBe("?view=b&month=2026-03");
   });
 });
 
 describe("useUrlPanel", () => {
   function usePanel() {
-    const panel = useUrlPanel("compartir-documento-d1");
+    const panel = useUrlPanel("share-document-d1");
     const loc = useLocation();
     const nav = useNavigate();
     return { panel, loc, nav };
   }
   it("abre por enlace", () => {
-    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=compartir-documento-d1") });
+    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=share-document-d1") });
     expect(result.current.panel[0]).toBe(true);
   });
   it("abrir hace push (Atrás lo cierra) y cerrar limpia el param", () => {
     const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room") });
     act(() => result.current.panel[1](true));
-    expect(result.current.loc.search).toBe("?panel=compartir-documento-d1");
+    expect(result.current.loc.search).toBe("?panel=share-document-d1");
     act(() => result.current.nav(-1));
     expect(result.current.panel[0]).toBe(false);
     act(() => result.current.panel[1](true));
@@ -72,7 +72,7 @@ describe("useUrlPanel", () => {
     expect(result.current.loc.search).toBe("");
   });
   it("otro panel abierto no lo abre", () => {
-    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=actividad-documento-d1") });
+    const { result } = renderHook(() => usePanel(), { wrapper: wrap("/data-room?panel=activity-document-d1") });
     expect(result.current.panel[0]).toBe(false);
   });
 });
