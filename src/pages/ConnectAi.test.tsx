@@ -344,6 +344,75 @@ describe("Permitir: decidir", () => {
   });
 });
 
+describe("Permitir: renovación de sesión durante Permitir", () => {
+  const tree = () => (
+    <MemoryRouter initialEntries={[`/conectar-ia/${TX}`]}>
+      <Routes>
+        <Route path="/conectar-ia/:txId" element={<ConnectAi />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  /** Frena `decide` hasta soltar la compuerta, para poder re-renderizar con el envío en vuelo. */
+  const gateDecide = () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const base = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/mcp-consent-decide")) await gate;
+      return base(url, init);
+    });
+    return release;
+  };
+
+  it("un re-render del proveedor con refreshSession nuevo en vuelo no reabre el candado: un solo check y un solo decide", async () => {
+    const fresh = () => ({ ...h.auth, refreshSession: vi.fn(async () => true) });
+    h.auth = fresh();
+    const { rerender } = render(tree());
+    await settle();
+    const release = gateDecide();
+    await click(allowButton()!);
+    h.auth = fresh();
+    rerender(tree());
+    await settle();
+    h.auth = fresh();
+    rerender(tree());
+    release();
+    await settle();
+    expect(calls.filter((c) => c.path === "/authorize/check")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/mcp-consent-info")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/mcp-consent-decide")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/authorize/complete")).toHaveLength(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["el correo", { email: "otra@example.com" }],
+    ["el rol", { role: "investor" }],
+  ])("si al renovar la sesión cambia %s, no se reintenta decide: recarga la información y pide un clic nuevo", async (_n, change) => {
+    let n = 0;
+    routes["POST /mcp-consent-decide"] = () => (++n === 1 ? { status: 401, body: {} } : { body: { ticket: TICKET } });
+    const { rerender } = render(tree());
+    h.auth = { ...h.auth, refreshSession: vi.fn(async () => { h.auth = { ...h.auth, ...change }; rerender(tree()); return true; }) };
+    rerender(tree());
+    await settle();
+    await click(allowButton()!);
+    await settle();
+    expect(calls.filter((c) => c.path === "/mcp-consent-decide")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/authorize/complete")).toHaveLength(0);
+    expect(calls.filter((c) => c.path === "/mcp-consent-info")).toHaveLength(2);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(allowButton()).toBeInTheDocument();
+  });
+
+  it("los caracteres de formato Unicode (Cf) del nombre del cliente no llegan al DOM", async () => {
+    routes["GET /mcp-consent-info"] = () => ({ body: info({ client_name: "Cla\u200bu\u2060de\ufeff\u00ad" }) });
+    mount();
+    await settle();
+    expect(screen.getByRole("heading", { name: "Conectar Claude con CloudValley" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/[\u200b\u2060\ufeff\u00ad]/);
+  });
+});
+
 describe("Permitir: tabla de estados", () => {
   const linkText =
     /Este pedido de conexión de IA venció, ya se usó o se abrió en otro navegador\. Vuelve a la app de IA, pulsa Conectar otra vez y abre el correo en este mismo navegador\./;

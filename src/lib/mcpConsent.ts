@@ -45,11 +45,11 @@ export function safeRedirect(value: unknown): string | null {
   return null;
 }
 
-/** Texto de un tercero: sin caracteres de control ni de dirección y acotado. Se pinta siempre como texto, nunca como HTML. */
+/** Texto de un tercero: sin caracteres de control, de dirección ni de formato Unicode (\\p{Cf}) y acotado. Se pinta siempre como texto, nunca como HTML. */
 function cleanText(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, max);
+  return value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\p{Cf}]/gu, "").trim().slice(0, max);
 }
 
 /** Nombre del cliente de IA; sin dato, un nombre genérico. */

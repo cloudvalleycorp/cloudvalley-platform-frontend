@@ -74,6 +74,10 @@ function ConsentFlow() {
   const [client, setClient] = useState(CLIENT_FALLBACK);
   const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
   const [denyError, setDenyError] = useState(false);
+  // `refreshSession` del proveedor cambia de identidad en cada render: se lee desde un ref para que `load` no se recree
+  // (recrearlo reabre el candado de un solo `decide` y descarta el bind_token).
+  const authRef = useRef({ role, is_owner, email, refreshSession });
+  authRef.current = { role, is_owner, email, refreshSession };
   const bind = useRef<string | null>(null);
   const run = useRef(0);
   const sending = useRef(false);
@@ -88,18 +92,32 @@ function ConsentFlow() {
     };
   }, []);
 
-  /** Llama a `api`; ante un 401 sin `reauth_required` renueva la sesión y reintenta una sola vez (un 401 no aprobó nada). */
+  /**
+   * Llama a `api`; ante un 401 sin `reauth_required` renueva la sesión y reintenta una sola vez (un 401 no aprobó nada).
+   * `guard` (solo al decidir): si la pantalla ya no está vigente o la identidad cambió al renovar, no se reintenta.
+   */
   const withSession = useCallback(
-    async <R extends { kind: string }>(call: () => Promise<R | Unauthorized>): Promise<R | Unauthorized | { kind: "ended" }> => {
+    async <R extends { kind: string }>(
+      call: () => Promise<R | Unauthorized>,
+      guard?: { valid: () => boolean },
+    ): Promise<R | Unauthorized | { kind: "ended" } | { kind: "aborted" } | { kind: "identity_changed" }> => {
       const first = await call();
       if (first.kind !== "unauthorized") return first;
       if ((first as Unauthorized).code === "reauth_required") return first;
-      if (!(await refreshSession())) return { kind: "ended" };
+      const before = authRef.current;
+      if (!(await authRef.current.refreshSession())) return { kind: "ended" };
+      if (guard) {
+        // Deja que el proveedor aplique la sesión renovada antes de comparar quién es.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (!guard.valid()) return { kind: "aborted" };
+        const after = authRef.current;
+        if (after.email !== before.email || after.role !== before.role || after.is_owner !== before.is_owner) return { kind: "identity_changed" };
+      }
       const second = await call();
       if (second.kind !== "unauthorized") return second;
       return (second as Unauthorized).code === "reauth_required" ? second : { kind: "ended" };
     },
-    [refreshSession],
+    [],
   );
 
   const rejectView = useCallback(
@@ -113,10 +131,10 @@ function ConsentFlow() {
       if (mapped === "link") return { kind: "link" };
       if (mapped === "unverified") return { kind: "unverified" };
       if (mapped === "reauth") return { kind: "reauth" };
-      if (code === "role_not_allowed") return { kind: "reject", reason: role === "admin" ? "admin" : "no_org" };
+      if (code === "role_not_allowed") return { kind: "reject", reason: authRef.current.role === "admin" ? "admin" : "no_org" };
       return { kind: "reject", reason: mapped };
     },
-    [role],
+    [],
   );
 
   const load = useCallback(async () => {
@@ -176,12 +194,19 @@ function ConsentFlow() {
     sending.current = true; // un solo envío: no se reintenta `decide` solo
     setBusy("allow");
     const token = bind.current;
-    const decided = await withSession(() => decideAllow(tx, token));
-    if (!alive.current) return;
+    const gen = run.current;
+    const current = () => alive.current && gen === run.current;
+    const decided = await withSession(() => decideAllow(tx, token), { valid: current });
+    if (!current()) return;
     switch (decided.kind) {
+      case "aborted":
+        return;
+      case "identity_changed":
+        // Otra cuenta: no se decide por ella. Se vuelve a pedir la información y hace falta un clic nuevo.
+        return void load();
       case "ok": {
         const done = await completeTx(origin, tx, (decided as { ticket: string }).ticket);
-        if (!alive.current) return;
+        if (!current()) return;
         if (done.kind === "ok") return navigateTo(done.redirectTo); // la pantalla queda bloqueada mientras el navegador sale
         return setView({ kind: "finish_failed" });
       }
@@ -207,8 +232,9 @@ function ConsentFlow() {
     sending.current = true;
     setBusy("deny");
     setDenyError(false);
+    const gen = run.current;
     const out = await denyTx(origin, tx);
-    if (!alive.current) return;
+    if (!alive.current || gen !== run.current) return;
     if (out.kind === "ok") return navigateTo(out.redirectTo);
     sending.current = false;
     setBusy(null);
