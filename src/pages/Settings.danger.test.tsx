@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Link, MemoryRouter } from "react-router-dom";
 import Settings from "@/pages/Settings";
 
+vi.mock("@/hooks/useMemoryBadge", () => ({ useMemoryBadge: () => ({ count: 0, label: "" }) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" as string | null, fund_id: null as string | null, email: "a@b.test", company_name: "Acme SA", keepSession: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ ...auth }) }));
@@ -10,13 +11,15 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi st
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros del equipo</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
+vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => null }));
+vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => null }));
 vi.mock("@/hooks/usePlanUsage", () => ({ usePlanUsage: () => ({ data: undefined }) }));
 vi.mock("@/components/IntegrationsSection", () => ({ IntegrationsSection: () => <div>integraciones</div> }));
 // La sección real se prueba en AccountSection.test: aquí importa dónde se monta y qué hace Configuración con su aviso.
 vi.mock("@/components/settings/AccountSection", () => ({
   AccountSection: ({ kind, onOrganizationDeleted }: { kind: string; onOrganizationDeleted?: (d: { kind: "startup"; date: string }) => void }) =>
     kind === "account" ? (
-      <Link to="/settings?bloque=miembros">Ir al equipo</Link>
+      <Link to="/settings?block=members">Ir al equipo</Link>
     ) : (
       <button type="button" onClick={() => { if (!auth.keepSession) auth.company_id = null; onOrganizationDeleted?.({ kind: "startup", date: "12 de enero de 2027" }); }}>
         Eliminar la startup
@@ -44,7 +47,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
 
   it("un miembro no ve la zona de peligro", () => {
     auth.is_owner = false;
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     expect(screen.getByText("miembros del equipo")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Eliminar la startup" })).not.toBeInTheDocument();
   });
@@ -57,7 +60,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
   });
 
   it("tras eliminar la organización el aviso queda y no sobrevive una pestaña vacía: se vuelve a Mi cuenta", () => {
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
     expect(screen.getByRole("status")).toHaveTextContent("La startup quedó desactivada. Sus datos se borran de forma definitiva el 12 de enero de 2027.");
     expect(screen.queryByRole("tab", { name: "Mi startup" })).not.toBeInTheDocument();
@@ -68,7 +71,7 @@ describe("Configuración: zona de peligro (FND-11)", () => {
 
   it("si la sesión aún trae la organización eliminada, no se ofrece su pestaña (ni código ni invitaciones)", () => {
     auth.keepSession = true;
-    renderAt("/settings?bloque=zona-peligro");
+    renderAt("/settings?block=danger-zone");
     fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
     expect(screen.queryByRole("tab", { name: "Mi startup" })).not.toBeInTheDocument();
     expect(screen.queryByText("mi startup")).not.toBeInTheDocument();

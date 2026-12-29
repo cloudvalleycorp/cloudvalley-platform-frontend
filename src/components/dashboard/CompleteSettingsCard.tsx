@@ -130,7 +130,7 @@ export function CompleteSettingsCard({ isOwner }: { isOwner: boolean }) {
           <div data-zone="profile" className={cn("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between", hasRegional && "border-b border-border pb-6")}>
             <p className="text-base font-medium text-text">Falta tu etapa y modelo de negocio.</p>
             <Button asChild variant="secondary" size="sm">
-              <Link to="/onboarding?paso=1&next=%2Fdashboard">Completar perfil</Link>
+              <Link to="/onboarding?step=1&next=%2Fdashboard">Completar perfil</Link>
             </Button>
           </div>
         )}

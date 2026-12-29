@@ -26,7 +26,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /**
  * Perfil mínimo de un fondo conectado, para la startup (F.2, D96). Solo con lo que `list-connections` y el Roadmap ya entregan:
  * tesis, sitio, LinkedIn, desde cuándo están conectados, reportes que le compartió y tareas que le pidió.
- * No muestra plan, tope ni pagador del fondo. Tiene enlace profundo (`?panel=fondo-<id>`).
+ * No muestra plan, tope ni pagador del fondo. Tiene enlace profundo (`?panel=fund-<id>`).
  */
 export function FundProfilePanel({
   connection,

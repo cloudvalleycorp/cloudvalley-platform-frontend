@@ -402,3 +402,35 @@ describe("Convivencia con las pantallas sin migrar", () => {
     expect(readFileSync(file, "utf8")).not.toMatch(COLLIDING);
   });
 });
+
+describe("Peso de fuente: solo con tokens", () => {
+  // `font-weight` con número suelto saltea --font-weight-regular, -medium y -semibold (tokens.css).
+  // Se exceptúa tokens.css (los define) y los descriptores de @font-face (no aceptan var()).
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".css") ? [join(dir, e.name)] : []));
+  const cssFiles = walk("src").filter((f) => !f.replace(/\\/g, "/").endsWith("styles/tokens.css"));
+  it.each(cssFiles)("%s no escribe font-weight con un número", (file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/font-weight:\s*\d/);
+  });
+  it("tokens.css define los tres pesos", () => {
+    const css = readFileSync("src/styles/tokens.css", "utf8");
+    for (const w of ["regular", "medium", "semibold"]) expect(css).toContain(`--font-weight-${w}:`);
+  });
+
+  it("<strong> y <b> usan el peso medio (Inter 700 no se carga)", () => {
+    expect(readFileSync("src/index.css", "utf8")).toMatch(/b,\s*strong\s*\{[^}]*font-weight:\s*var\(--font-weight-medium\)/);
+  });
+
+  // El 600 es solo para títulos de sección (SKILL.md, Tipografía). Estos primitivos no son títulos.
+  it.each([
+    "src/components/ui/badge.tsx",
+    "src/components/ui/dropdown-menu.tsx",
+    "src/components/ui/context-menu.tsx",
+    "src/components/ui/menubar.tsx",
+    "src/components/ui/select.tsx",
+    "src/components/AppSidebar.tsx",
+    "src/components/AppLayout.tsx",
+  ])("%s no usa font-semibold", (file) => {
+    expect(readFileSync(file, "utf8")).not.toContain("font-semibold");
+  });
+});

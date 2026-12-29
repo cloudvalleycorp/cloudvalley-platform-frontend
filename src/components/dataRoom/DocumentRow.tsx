@@ -58,9 +58,9 @@ export function DocumentRow({
   onTogglePrivacy,
   onSetVerified,
 }: Props) {
-  // Compartir y Actividad son tareas con URL: ?panel=compartir-documento-<id> / ?panel=actividad-documento-<id>.
-  const [sharing, setSharing] = useUrlPanel(`compartir-documento-${doc.id}`);
-  const [viewingActivity, setViewingActivity] = useUrlPanel(`actividad-documento-${doc.id}`);
+  // Compartir y Actividad son tareas con URL: ?panel=share-document-<id> / ?panel=activity-document-<id>.
+  const [sharing, setSharing] = useUrlPanel(`share-document-${doc.id}`);
+  const [viewingActivity, setViewingActivity] = useUrlPanel(`activity-document-${doc.id}`);
   const { trackOpen, trackDownload } = useDocumentViewTracking();
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadLabel = doc.status === "missing" ? "Subir documento" : "Reemplazar documento";

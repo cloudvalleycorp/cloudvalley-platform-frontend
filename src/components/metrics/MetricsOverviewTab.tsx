@@ -60,7 +60,7 @@ type Props = {
   valuesByCurrency?: Record<string, Record<string, Record<string, number>>>;
   // list-records no respondió bien: lo cargado es desconocido, no "sin dato".
   recordsFailed?: boolean;
-  // Mes que se mira (?mes=AAAA-MM). Los KPIs muestran el último dato hasta ese mes.
+  // Mes que se mira (?month=AAAA-MM). Los KPIs muestran el último dato hasta ese mes.
   period: { month: number; year: number };
   onPeriodChange: (period: { month: number; year: number }) => void;
 };

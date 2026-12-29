@@ -51,8 +51,8 @@ describe("AdminStartup: Salud de la cuenta", () => {
     reportStatus = () =>
       json({
         statuses: [
-          { company_id: "c1", period: "2026-08", status: "reportado", last_import_log_id: null },
-          { company_id: "c1", period: "2026-09", status: "reportado", last_import_log_id: null },
+          { company_id: "c1", period: "2026-08", status: "reported", last_import_log_id: null },
+          { company_id: "c1", period: "2026-09", status: "reported", last_import_log_id: null },
           { company_id: "c1", period: "2026-12", status: "pendiente", last_import_log_id: null },
         ],
       });
@@ -66,7 +66,7 @@ describe("AdminStartup: Salud de la cuenta", () => {
   });
 
   it("si el último mes con datos es el último mes cerrado no muestra 'Sin datos desde'", async () => {
-    reportStatus = () => json({ statuses: [{ company_id: "c1", period: "2026-11", status: "reportado", last_import_log_id: null }] });
+    reportStatus = () => json({ statuses: [{ company_id: "c1", period: "2026-11", status: "reported", last_import_log_id: null }] });
     renderPage();
     expect(await screen.findByText("Último mes con datos: noviembre 2026")).toBeInTheDocument();
     expect(screen.queryByText(/Sin datos desde/)).not.toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("AdminStartup: Salud de la cuenta", () => {
     expect(await screen.findByText(/tiene errores de importación/)).toBeInTheDocument();
     expect(screen.getByText(/octubre 2026 tiene errores de importación\./)).toBeInTheDocument();
     expect(screen.queryByText(/Último mes con datos/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver el historial" })).toHaveAttribute("href", "/admin/financial-data?empresa=c1&periodo=2026-10");
+    expect(screen.getByRole("link", { name: "Ver el historial" })).toHaveAttribute("href", "/admin/financial-data?company=c1&period=2026-10");
   });
 
   it("si el endpoint falla muestra el error con Reintentar y no inventa un estado", async () => {
@@ -95,7 +95,7 @@ describe("AdminStartup: Salud de la cuenta", () => {
     const message = (await screen.findByText("No pudimos revisar sus datos.")).closest('[role="alert"]') as HTMLElement;
     expect(message).not.toBeNull();
     expect(screen.queryByText(/Todavía no cargó datos/)).not.toBeInTheDocument();
-    reportStatus = () => json({ statuses: [{ company_id: "c1", period: "2026-11", status: "reportado", last_import_log_id: null }] });
+    reportStatus = () => json({ statuses: [{ company_id: "c1", period: "2026-11", status: "reported", last_import_log_id: null }] });
     // El panel de plan tiene su propio "Reintentar": se acota al aviso de Salud de la cuenta.
     fireEvent.click(within(message).getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Último mes con datos: noviembre 2026")).toBeInTheDocument();

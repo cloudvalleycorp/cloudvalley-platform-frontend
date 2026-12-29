@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminPlansPage from "@/pages/AdminPlansPage";
 
-// D205 (ADM-09): cuatro pestañas en /admin/plans, con el valor derivado de ?bloque=.
+// D205 (ADM-09): cuatro pestañas en /admin/plans, con el valor derivado de ?block=.
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
@@ -23,7 +23,7 @@ function Probe() {
 const renderPage = (bloque?: string) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[bloque ? `/admin/plans?bloque=${bloque}` : "/admin/plans"]}>
+      <MemoryRouter initialEntries={[bloque ? `/admin/plans?block=${bloque}` : "/admin/plans"]}>
         <Probe />
         <Routes>
           <Route path="/admin/plans" element={<AdminPlansPage />} />
@@ -62,31 +62,31 @@ describe("AdminPlansPage: pestañas (D205)", () => {
     renderPage();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(TAB_NAMES);
     expect(tab("Altas y registro")).toHaveAttribute("aria-selected", "true");
-    const startups = screen.getByTestId("bloque-startups");
+    const startups = screen.getByTestId("block-startups");
     expect(within(startups).getByRole("heading", { level: 2, name: "Pendientes de alta" })).toBeVisible();
     for (const t of ["Startups nuevas", "Personas sin organización", "Fondos nuevos sin plan"]) expect(await within(startups).findByText(new RegExp(t))).toBeVisible();
-    const order = ["startups", "registro", "enlaces", "invitaciones"].map((id) => screen.getByTestId(`bloque-${id}`));
+    const order = ["startups", "signup", "links", "invitations"].map((id) => screen.getByTestId(`block-${id}`));
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ajustes de la plataforma");
     expect(screen.getByText("Altas y registro, planes y cobertura Premium, IA, correos y textos legales. Cada cambio pide un motivo y queda registrado.")).toBeInTheDocument();
   });
 
   it.each([
-    ["registro", "Altas y registro"], ["startups", "Altas y registro"], ["enlaces", "Altas y registro"], ["invitaciones", "Altas y registro"],
-    ["fondos", "Planes y cobertura Premium"], ["seats", "Planes y cobertura Premium"],
-    ["ajustes", "IA"], ["legales", "Correos y legal"], ["no-enviar", "Correos y legal"],
-  ])("?bloque=%s abre la pestaña %s, hace scroll y enfoca el bloque", (id, tabName) => {
+    ["signup", "Altas y registro"], ["startups", "Altas y registro"], ["links", "Altas y registro"], ["invitations", "Altas y registro"],
+    ["funds", "Planes y cobertura Premium"], ["seats", "Planes y cobertura Premium"],
+    ["settings", "IA"], ["legal", "Correos y legal"], ["do-not-send", "Correos y legal"],
+  ])("?block=%s abre la pestaña %s, hace scroll y enfoca el bloque", (id, tabName) => {
     renderPage(id);
     expect(tab(tabName)).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId(`bloque-${id}`)).toBeVisible();
+    expect(screen.getByTestId(`block-${id}`)).toBeVisible();
     expect(scroll).toHaveBeenCalled();
-    expect(document.activeElement?.id).toBe(`bloque-${id}`);
+    expect(document.activeElement?.id).toBe(`block-${id}`);
   });
 
-  it("?bloque= inválido abre la primera pestaña sin error y sin reescribir la URL", () => {
+  it("?block= inválido abre la primera pestaña sin error y sin reescribir la URL", () => {
     renderPage("zzz");
     expect(tab("Altas y registro")).toHaveAttribute("aria-selected", "true");
-    expect(search()).toBe("?bloque=zzz");
+    expect(search()).toBe("?block=zzz");
     expect(screen.getByTestId("probe")).toHaveAttribute("data-type", "POP");
     expect(scroll).not.toHaveBeenCalled();
   });
@@ -96,21 +96,21 @@ describe("AdminPlansPage: pestañas (D205)", () => {
     tab("Altas y registro").focus();
     fireEvent.keyDown(tab("Altas y registro"), { key: "ArrowRight" });
     await waitFor(() => expect(tab("Planes y cobertura Premium")).toHaveAttribute("aria-selected", "true"), { timeout: 4000 });
-    expect(search()).toBe("?bloque=fondos");
+    expect(search()).toBe("?block=funds");
     expect(screen.getByTestId("probe")).toHaveAttribute("data-type", "REPLACE");
     expect(document.activeElement).toBe(tab("Planes y cobertura Premium"));
     expect(scroll).not.toHaveBeenCalledWith({ block: "start" });
-    expect(screen.getByTestId("bloque-fondos")).toBeVisible();
+    expect(screen.getByTestId("block-funds")).toBeVisible();
   });
 
   it("cambiar de pestaña con el ratón escribe el primer bloque, sin scroll ni foco en el bloque; una URL externa sí enfoca", () => {
     renderPage();
     mouseTab("Correos y legal");
-    expect(search()).toBe("?bloque=legales");
+    expect(search()).toBe("?block=legal");
     expect(scroll).not.toHaveBeenCalled();
-    expect(document.activeElement?.id).not.toBe("bloque-legales");
+    expect(document.activeElement?.id).not.toBe("block-legal");
     mouseTab("IA");
-    expect(search()).toBe("?bloque=ajustes");
+    expect(search()).toBe("?block=settings");
     expect(scroll).not.toHaveBeenCalled();
   });
 
@@ -120,25 +120,25 @@ describe("AdminPlansPage: pestañas (D205)", () => {
     fireEvent.change(screen.getByLabelText("Clave del sitio"), { target: { value: "0xESCRITO" } });
     // El diálogo es modal (el resto queda aria-hidden): se llega a las pestañas con hidden: true, como lo haría una URL externa.
     fireEvent.mouseDown(screen.getByRole("tab", { name: "IA", hidden: true }), { button: 0, ctrlKey: false });
-    expect(search()).toBe("?bloque=ajustes");
-    expect(screen.getByTestId("bloque-startups").closest("[role=tabpanel]")).toHaveAttribute("hidden");
+    expect(search()).toBe("?block=settings");
+    expect(screen.getByTestId("block-startups").closest("[role=tabpanel]")).toHaveAttribute("hidden");
     expect(screen.getByLabelText("Clave del sitio")).toHaveValue("0xESCRITO");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Altas y registro", hidden: true }), { button: 0, ctrlKey: false });
     expect(screen.getByLabelText("Clave del sitio")).toHaveValue("0xESCRITO");
   });
 
-  it("'No enviar invitaciones' vive en Correos y legal, 'Textos legales' ya no lo incluye y su enlace copia ?bloque=no-enviar", async () => {
+  it("'No enviar invitaciones' vive en Correos y legal, 'Textos legales' ya no lo incluye y su enlace copia ?block=do-not-send", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    renderPage("legales");
-    const legales = screen.getByTestId("bloque-legales");
+    renderPage("legal");
+    const legales = screen.getByTestId("block-legal");
     expect(within(legales).queryByText("No enviar invitaciones")).toBeNull();
-    const noEnviar = screen.getByTestId("bloque-no-enviar");
+    const noEnviar = screen.getByTestId("block-do-not-send");
     expect(noEnviar).toBeVisible();
     expect(noEnviar.closest("[role=tabpanel]")).toBe(legales.closest("[role=tabpanel]"));
     expect(within(noEnviar).getAllByText("No enviar invitaciones").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Copiar enlace a este bloque: No enviar invitaciones" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}?bloque=no-enviar`));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}${window.location.pathname}?block=do-not-send`));
   });
 
   it("al enfocar un rótulo lo trae a la vista en horizontal sin mover la página en vertical (360 px)", () => {
@@ -150,7 +150,7 @@ describe("AdminPlansPage: pestañas (D205)", () => {
 
   it("un rol que no es admin ve WrongRoleScreen, sin pestañas y sin pedir nada", () => {
     auth.v = { user: { id: "u" }, loading: false, isAdmin: false, role: "user" };
-    renderPage("ajustes");
+    renderPage("settings");
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByText("Ajustes de la plataforma")).toBeNull();
     expect(fetchCalls).toHaveLength(0);

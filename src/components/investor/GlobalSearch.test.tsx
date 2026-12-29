@@ -138,9 +138,9 @@ describe("GlobalSearch del admin (ADM-13)", () => {
   });
 
   it.each([
-    ["Ajustes: planes y cobertura Premium", "planes y cobros", "/admin/plans?bloque=fondos"],
-    ["Ajustes: IA", "inteligencia artificial", "/admin/plans?bloque=ajustes"],
-    ["Ajustes: correos y legal", "no volver a escribir", "/admin/plans?bloque=legales"],
+    ["Ajustes: planes y cobertura Premium", "planes y cobros", "/admin/plans?block=funds"],
+    ["Ajustes: IA", "inteligencia artificial", "/admin/plans?block=settings"],
+    ["Ajustes: correos y legal", "no volver a escribir", "/admin/plans?block=legal"],
   ])("D205: la entrada '%s' (buscando '%s') navega a %s", (label, query, url) => {
     const Where = () => {
       const l = useLocation();

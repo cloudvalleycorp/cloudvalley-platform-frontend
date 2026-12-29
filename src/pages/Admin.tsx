@@ -9,6 +9,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
+import { normalizeReportStatusEntries } from "@/lib/reportStatus";
 import { LIST_FINANCIAL_REPORT_STATUS_URL, currentPeriod, type ReportStatusEntry } from "@/lib/financialData";
 import { formatPlanDate } from "@/lib/plans";
 import { lastCompletePeriod, periodName, variationDelta } from "@/lib/variation";
@@ -57,8 +58,8 @@ async function fetchImportErrors(period: string) {
   const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?period=${period}`, { credentials: "include" });
   if (!res.ok) throw new Error("No se pudo cargar el estado de los reportes");
   const data = await res.json();
-  const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? data.statuses : [];
-  return list.filter((s) => s.status === "con_errores").map((s) => ({ ...s, period }));
+  const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? normalizeReportStatusEntries<ReportStatusEntry>(data.statuses) : [];
+  return list.filter((s) => s.status === "with_errors").map((s) => ({ ...s, period }));
 }
 
 // Las cifras de las tarjetas quedan a la misma altura aunque el texto de una ocupe más líneas que el de otra.
@@ -186,7 +187,7 @@ export default function Admin() {
               delta={{ text: deltaText(kpis.deltas.active_companies, kpis.compared_to_date) }}
               context="No incluye cuentas demo. No mide uso."
               className={KPI_ALIGN}
-              onOpen={() => navigate("/admin/companies?estado=active")}
+              onOpen={() => navigate("/admin/companies?status=active")}
             />
             <StatTile
               label="Fondos activos"
@@ -194,7 +195,7 @@ export default function Admin() {
               delta={{ text: deltaText(kpis.deltas.active_funds, kpis.compared_to_date) }}
               context="No incluye cuentas demo. No mide uso."
               className={KPI_ALIGN}
-              onOpen={() => navigate("/admin/funds?estado=active")}
+              onOpen={() => navigate("/admin/funds?status=active")}
             />
             <StatTile
               label="Usuarios activos"
@@ -202,7 +203,7 @@ export default function Admin() {
               delta={{ text: deltaText(kpis.deltas.active_users, kpis.compared_to_date) }}
               context="Incluye admins. No incluye usuarios de cuentas demo, que la lista sí muestra. No mide uso."
               className={KPI_ALIGN}
-              onOpen={() => navigate("/admin/users?estado=active")}
+              onOpen={() => navigate("/admin/users?status=active")}
             />
             <StatTile
               label="Conexiones pendientes"
@@ -248,7 +249,7 @@ export default function Admin() {
                 {erroredCompanies.slice(0, 5).map((s) => (
                   <CardRow key={`${s.company_id}_${s.period}`}>
                     <Link
-                      to={`/admin/financial-data?empresa=${encodeURIComponent(s.company_id)}&periodo=${s.period}`}
+                      to={`/admin/financial-data?company=${encodeURIComponent(s.company_id)}&period=${s.period}`}
                       className="hit-target w-full flex items-center justify-between gap-3 text-base hover:underline"
                     >
                       <span className="min-w-0 break-words">{s.company_name}: revisa el import financiero de {monthName(s.period)}</span>

@@ -319,11 +319,11 @@ function InvestorCompanyContent() {
     setCurrentFolderId(leafId);
   }, [deepLinkDocId, sharedDocs.documents]);
 
-  // Mes de la pestaña Métricas: se DERIVA de la URL (?mes=AAAA-MM válido) o, sin ella, del último mes con dato de las series
+  // Mes de la pestaña Métricas: se DERIVA de la URL (?month=AAAA-MM válido) o, sin ella, del último mes con dato de las series
   // compartidas (sin contar los updates, para que abrir un update no cambie lo que se ve aquí), con tope en el mes en curso;
-  // sin ningún dato, el último mes cerrado. Un ?mes= ilegible, futuro o de hace más de 36 meses se ignora (la URL no se toca).
+  // sin ningún dato, el último mes cerrado. Un ?month= ilegible, futuro o de hace más de 36 meses se ignora (la URL no se toca).
   const oldestMonth = useMemo(() => oldestSelectableMonth(now), [now]);
-  const mesParam = searchParams.get("mes");
+  const mesParam = searchParams.get("month");
   const mesKind = mesParam === null ? null : classifyMonthParam(mesParam, now, oldestMonth);
   const defaultMonthKey = useMemo(() => {
     const last = latestSharedPeriod(metrics.entries, []);
@@ -344,7 +344,7 @@ function InvestorCompanyContent() {
   }, [defaultMonthKey]);
   const setMetricsMonth = (p: { month: number; year: number }) => {
     const next = new URLSearchParams(searchParams);
-    next.set("mes", `${p.year}-${String(p.month).padStart(2, "0")}`);
+    next.set("month", `${p.year}-${String(p.month).padStart(2, "0")}`);
     // Elegir un mes es un filtro: reemplaza la entrada del historial (cambiar de pestaña sí agrega una).
     setSearchParams(next, { replace: true, state: location.state });
   };
@@ -517,7 +517,7 @@ function InvestorCompanyContent() {
     const next = new URLSearchParams(searchParams);
     next.set("tab", "metrics");
     // Los períodos del servidor vienen como AAAA-M; la URL usa AAAA-MM.
-    next.set("mes", `${y}-${String(m).padStart(2, "0")}`);
+    next.set("month", `${y}-${String(m).padStart(2, "0")}`);
     next.delete("report");
     next.delete("doc");
     // Push: Atrás vuelve al update.
@@ -1177,7 +1177,7 @@ function MetricsGrid({
   currentPeriod: { month: number; year: number };
   onPeriodChange: (p: { month: number; year: number }) => void;
   periodOptions: string[] | undefined;
-  /** Aviso cuando el ?mes= de la URL no se pudo usar. */
+  /** Aviso cuando el ?month= de la URL no se pudo usar. */
   notice: string | null;
   /** "loading" mientras llega el valor de una métrica calculada: nunca se muestra "Sin dato" de un valor en camino. */
   tileState: (m: MetricDef) => "ready" | "loading";

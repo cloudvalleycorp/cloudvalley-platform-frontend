@@ -150,7 +150,7 @@ const DropdownMenuLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-2 text-base font-semibold", inset && "pl-8", className)}
+    className={cn("px-2 py-2 text-base font-medium", inset && "pl-8", className)}
     {...props}
   />
 ));

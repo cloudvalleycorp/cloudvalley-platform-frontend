@@ -130,16 +130,16 @@ describe("Metrics: la puerta de la primera planilla", () => {
       </MemoryRouter>
     );
 
-  it("sin planillas, ?tab=sources&conectar=1 abre Fuentes de datos en vez de caer a Valores", () => {
+  it("sin planillas, ?tab=sources&connect=1 abre Fuentes de datos en vez de caer a Valores", () => {
     sheets.connections = [];
-    abrir("/metrics?tab=sources&conectar=1");
+    abrir("/metrics?tab=sources&connect=1");
     expect(screen.getByText("pantalla de fuentes")).toBeInTheDocument();
     expect(screen.queryByText(/Esa sección no está disponible/)).not.toBeInTheDocument();
   });
 
   it("sin planillas, Salud de datos sigue cayendo a Valores aunque venga conectar=1", () => {
     sheets.connections = [];
-    abrir("/metrics?tab=health&conectar=1");
+    abrir("/metrics?tab=health&connect=1");
     expect(screen.getByText("explorador")).toBeInTheDocument();
   });
 
@@ -147,7 +147,7 @@ describe("Metrics: la puerta de la primera planilla", () => {
     sheets.connections = [];
     abrir("/metrics?tab=explorer");
     fireEvent.click(screen.getByRole("button", { name: "Conectar una planilla" }));
-    expect(screen.getByTestId("where").textContent).toBe("/metrics?tab=sources&conectar=1");
+    expect(screen.getByTestId("where").textContent).toBe("/metrics?tab=sources&connect=1");
   });
 
   it("con planillas no ofrece el acceso", () => {
@@ -191,16 +191,16 @@ describe("Metrics > Overview: el mes por defecto es el último mes cerrado (FND-
       </MemoryRouter>
     );
 
-  it("sin ?mes= arranca en el último mes cerrado, no en el mes en curso", () => {
+  it("sin ?month= arranca en el último mes cerrado, no en el mes en curso", () => {
     cleanup();
     open("/metrics?tab=overview");
     expect(overviewProps.last?.period).toEqual(closed);
   });
 
-  it("un ?mes= inválido o futuro cae al último mes cerrado y lo avisa", () => {
+  it("un ?month= inválido o futuro cae al último mes cerrado y lo avisa", () => {
     for (const mes of ["basura", "2999-01"]) {
       cleanup();
-      open(`/metrics?tab=overview&mes=${mes}`);
+      open(`/metrics?tab=overview&month=${mes}`);
       expect(overviewProps.last?.period).toEqual(closed);
       expect(screen.getByText("Ese mes no está disponible. Te mostramos el último mes cerrado.")).toBeTruthy();
     }

@@ -12,7 +12,7 @@
 
 .label {
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .track {
@@ -31,7 +31,7 @@
 .value {
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   text-align: right;
 }
 

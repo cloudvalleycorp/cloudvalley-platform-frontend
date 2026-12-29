@@ -20,14 +20,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
 import { PLATFORM_SETTINGS_NAME } from "@/lib/plans";
 
-const PLAN_BLOCKS = ["registro", "fondos", "enlaces", "startups", "seats", "ajustes", "invitaciones", "legales", "no-enviar"] as const;
+const PLAN_BLOCKS = ["signup", "funds", "links", "startups", "seats", "settings", "invitations", "legal", "do-not-send"] as const;
 
-// D205 (ADM-09): cuatro pestañas en la misma ruta. El valor de la pestaña se deriva de `?bloque=` (sin estado propio).
+// D205 (ADM-09): cuatro pestañas en la misma ruta. El valor de la pestaña se deriva de `?block=` (sin estado propio).
 const PLAN_TABS = [
-  { value: "altas", label: "Altas y registro", first: "startups", blocks: ["startups", "registro", "enlaces", "invitaciones"] },
-  { value: "planes", label: "Planes y cobertura Premium", first: "fondos", blocks: ["fondos", "seats"] },
-  { value: "ia", label: "IA", first: "ajustes", blocks: ["ajustes"] },
-  { value: "correos", label: "Correos y legal", first: "legales", blocks: ["legales", "no-enviar"] },
+  { value: "altas", label: "Altas y registro", first: "startups", blocks: ["startups", "signup", "links", "invitations"] },
+  { value: "planes", label: "Planes y cobertura Premium", first: "funds", blocks: ["funds", "seats"] },
+  { value: "ia", label: "IA", first: "settings", blocks: ["settings"] },
+  { value: "correos", label: "Correos y legal", first: "legal", blocks: ["legal", "do-not-send"] },
 ] as const;
 const tabOfBlock = (block: string | null) => PLAN_TABS.find((t) => block !== null && (t.blocks as readonly string[]).includes(block))?.value ?? PLAN_TABS[0].value;
 
@@ -48,7 +48,7 @@ export default function AdminPlansPage() {
     if (!tab) return;
     internalChange.current = true;
     const next = new URLSearchParams(params);
-    next.set("bloque", tab.first);
+    next.set("block", tab.first);
     setParams(next, { replace: true });
   };
 
@@ -77,16 +77,16 @@ export default function AdminPlansPage() {
                 </div>
                 <NewFundsWithoutPlanCard />
               </AnchorBlock>
-              <AnchorBlock id="registro" label="Registro" className="space-y-6">
+              <AnchorBlock id="signup" label="Registro" className="space-y-6">
                 <SignupSummaryCard />
                 <SignupSettingsCard />
                 <TurnstileCard />
               </AnchorBlock>
-              <AnchorBlock id="enlaces" label="Enlaces" className="space-y-6">
+              <AnchorBlock id="links" label="Enlaces" className="space-y-6">
                 <AdminPublicLinksCard />
                 <AdminSignupLinksCard />
               </AnchorBlock>
-              <AnchorBlock id="invitaciones" label="Invitaciones">
+              <AnchorBlock id="invitations" label="Invitaciones">
                 <InvitationSettingsCard />
               </AnchorBlock>
             </div>
@@ -94,7 +94,7 @@ export default function AdminPlansPage() {
 
           <TabsContent value="planes" forceMount hidden={current !== "planes"} className="mt-0">
             <div className="space-y-6">
-              <AnchorBlock id="fondos" label="Fondos y planes" className="space-y-6">
+              <AnchorBlock id="funds" label="Fondos y planes" className="space-y-6">
                 <AdminFundsPlansBlock />
               </AnchorBlock>
               <AnchorBlock id="seats" label="Cobertura Premium y piloto">
@@ -108,7 +108,7 @@ export default function AdminPlansPage() {
 
           <TabsContent value="ia" forceMount hidden={current !== "ia"} className="mt-0">
             <div className="space-y-6">
-              <AnchorBlock id="ajustes" label="Ajustes globales de IA" className="space-y-6">
+              <AnchorBlock id="settings" label="Ajustes globales de IA" className="space-y-6">
                 <AiGlobalCard />
                 <AiCreditsPlansCard />
                 <FundAiCreditsCard />
@@ -118,10 +118,10 @@ export default function AdminPlansPage() {
 
           <TabsContent value="correos" forceMount hidden={current !== "correos"} className="mt-0">
             <div className="space-y-6">
-              <AnchorBlock id="legales" label="Textos legales" className="space-y-6">
+              <AnchorBlock id="legal" label="Textos legales" className="space-y-6">
                 <AdminLegalCard />
               </AnchorBlock>
-              <AnchorBlock id="no-enviar" label="No enviar invitaciones" className="space-y-6">
+              <AnchorBlock id="do-not-send" label="No enviar invitaciones" className="space-y-6">
                 <AdminSuppressionsCard />
               </AnchorBlock>
             </div>

@@ -2,7 +2,7 @@ import { googleSheetUrl } from "@/lib/safeUrl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ds";
 import {
-  PRESERVED_REASON_LABEL,
+  preservedReasonLabel,
   REVIEW_REASON_LABEL,
   type ResyncResponse,
   type SyncTarget,
@@ -36,7 +36,7 @@ export function ResyncResultPanel({ result, nameOf, onDismiss, onReanalyze }: { 
     blocks.push({
       key: "preserved",
       title: `Dejamos ${plural(result.manual_value_preserved_total ?? preserved.length, "valor", "valores")} como estaba${(result.manual_value_preserved_total ?? preserved.length) === 1 ? "" : "n"}`,
-      lines: preserved.map((p) => `${name(p.metric_id, p.period)}: ${PRESERVED_REASON_LABEL[p.reason] ?? "ya tenía otro valor"}${p.current_value != null ? ` (hoy ${p.current_value.toLocaleString("es-AR")}${p.value_in_sheet != null ? `, la planilla dice ${p.value_in_sheet.toLocaleString("es-AR")}` : ""})` : ""}`),
+      lines: preserved.map((p) => `${name(p.metric_id, p.period)}: ${preservedReasonLabel(p.reason) ?? "ya tenía otro valor"}${p.current_value != null ? ` (hoy ${p.current_value.toLocaleString("es-AR")}${p.value_in_sheet != null ? `, la planilla dice ${p.value_in_sheet.toLocaleString("es-AR")}` : ""})` : ""}`),
     });
   if (partial.length > 0)
     blocks.push({

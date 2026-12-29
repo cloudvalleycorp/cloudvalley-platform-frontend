@@ -13,6 +13,7 @@ import { ActionLink, Badge, Button, Card, CardMessage, TextAreaField } from "@/c
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { normalizeReportStatusEntries } from "@/lib/reportStatus";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { latestLoadedPeriod, type ReportStatusEntry } from "@/lib/financialData";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
@@ -103,8 +104,9 @@ export default function AdminStartup() {
       .then((data) => {
         if (cancelled) return;
         if (Array.isArray(data?.statuses)) {
-          setStatuses(data.statuses);
-          setLatestLoaded(latestLoadedPeriod(data.statuses));
+          const normalized = normalizeReportStatusEntries<ReportStatusEntry>(data.statuses);
+          setStatuses(normalized);
+          setLatestLoaded(latestLoadedPeriod(normalized));
         }
         else setHealthFailed(true);
       })
@@ -116,7 +118,7 @@ export default function AdminStartup() {
     };
   }, [id, isAdmin, healthRun]);
   const recentReports = statuses
-    .filter((r) => (r.status === "reportado" || r.status === "con_errores") && typeof r.period === "string")
+    .filter((r) => (r.status === "reported" || r.status === "with_errors") && typeof r.period === "string")
     .sort((a, b) => (a.period < b.period ? 1 : -1))
     .slice(0, 3);
 
@@ -147,7 +149,7 @@ export default function AdminStartup() {
   const latestLoadedLabel = latestLoaded ? monthLabel(latestLoaded.period) : null;
   // Mes siguiente al último con datos: solo se muestra si hay un dato real y es anterior al último mes cerrado.
   const gapSince = (() => {
-    if (latestLoaded?.status !== "reportado" || latestLoaded.period >= lastCompletePeriod()) return null;
+    if (latestLoaded?.status !== "reported" || latestLoaded.period >= lastCompletePeriod()) return null;
     const [y, m] = latestLoaded.period.split("-").map(Number);
     const next = new Date(y, m, 1);
     return monthLabel(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`);
@@ -191,7 +193,7 @@ export default function AdminStartup() {
     }
   };
 
-  // `?bloque=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
+  // `?block=plan` baja y enfoca la tarjeta del plan cuando la ficha ya tiene su altura final.
   useSectionAnchor(["plan"], planLoaded && (latestLoaded !== undefined || healthFailed));
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -240,14 +242,14 @@ export default function AdminStartup() {
                       <p className="text-xs text-text-secondary">Datos cargados</p>
                       <div className="text-base mt-2 space-y-1">
                         {latestLoaded === undefined && <LoadingState variant="inline" />}
-                        {latestLoaded?.status === "reportado" && <p>Último mes con datos: {latestLoadedLabel}</p>}
+                        {latestLoaded?.status === "reported" && <p>Último mes con datos: {latestLoadedLabel}</p>}
                         {gapSince && <p className="text-text-secondary">Sin datos desde {gapSince}.</p>}
-                        {latestLoaded?.status === "con_errores" && (
+                        {latestLoaded?.status === "with_errors" && (
                           <p>
                             <Badge variant="danger">Con errores</Badge> {latestLoadedLabel} tiene errores de importación.{" "}
                             <Link
                               className="underline"
-                              to={`/admin/financial-data?empresa=${encodeURIComponent(id ?? "")}&periodo=${latestLoaded.period}`}
+                              to={`/admin/financial-data?company=${encodeURIComponent(id ?? "")}&period=${latestLoaded.period}`}
                             >
                               Ver el historial
                             </Link>
@@ -277,7 +279,7 @@ export default function AdminStartup() {
                         <p>{activeMembers} {activeMembers === 1 ? "miembro activo" : "miembros activos"}</p>
                       )}
                       <ActionLink asChild className="min-h-btn-sm">
-                        <Link to={`/admin/users?empresa=${encodeURIComponent(id ?? "")}`}>Ver miembros</Link>
+                        <Link to={`/admin/users?company=${encodeURIComponent(id ?? "")}`}>Ver miembros</Link>
                       </ActionLink>
                     </div>
                   )}
@@ -298,7 +300,7 @@ export default function AdminStartup() {
                         <p>{activeConnections} {activeConnections === 1 ? "conexión activa" : "conexiones activas"}</p>
                       )}
                       <ActionLink asChild className="min-h-btn-sm">
-                        <Link to={`/admin/connections?empresa=${encodeURIComponent(id ?? "")}`}>Ver conexiones</Link>
+                        <Link to={`/admin/connections?company=${encodeURIComponent(id ?? "")}`}>Ver conexiones</Link>
                       </ActionLink>
                     </div>
                   )}
@@ -318,7 +320,7 @@ export default function AdminStartup() {
                       {recentReports.map((r) => (
                         <li key={r.period} className="flex items-center gap-3">
                           <span>{monthLabel(r.period)}</span>
-                          <Badge variant={r.status === "con_errores" ? "danger" : "success"}>{r.status === "con_errores" ? "Con errores" : "Reportado"}</Badge>
+                          <Badge variant={r.status === "with_errors" ? "danger" : "success"}>{r.status === "with_errors" ? "Con errores" : "Reportado"}</Badge>
                         </li>
                       ))}
                     </ul>

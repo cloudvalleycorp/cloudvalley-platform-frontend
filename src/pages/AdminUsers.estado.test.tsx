@@ -41,34 +41,34 @@ const open = async (search: string) => {
 const shown = () => ["ana", "beto", "cora", "dani"].filter((id) => screen.queryByText(`${id}@x.com`));
 
 describe("AdminUsers: filtro de estado (ADM-16)", () => {
-  it("sin ?estado= muestra todos", async () => {
+  it("sin ?status= muestra todos", async () => {
     await open("");
     expect(shown()).toEqual(["ana", "beto", "cora", "dani"]);
   });
 
-  it("?estado=active deja solo los activos", async () => {
-    await open("?estado=active");
+  it("?status=active deja solo los activos", async () => {
+    await open("?status=active");
     expect(shown()).toEqual(["ana", "cora"]);
   });
 
-  it("?estado=inactive deja solo los inactivos", async () => {
-    await open("?estado=inactive");
+  it("?status=inactive deja solo los inactivos", async () => {
+    await open("?status=inactive");
     expect(shown()).toEqual(["beto", "dani"]);
   });
 
   it("convive con el rol", async () => {
-    await open("?estado=active&rol=investor");
+    await open("?status=active&role=investor");
     expect(shown()).toEqual(["cora"]);
   });
 
-  it("un ?estado= inválido vuelve a todos, avisa y no se manda al servidor", async () => {
-    await open("?estado=zzz");
+  it("un ?status= inválido vuelve a todos, avisa y no se manda al servidor", async () => {
+    await open("?status=zzz");
     expect(shown()).toEqual(["ana", "beto", "cora", "dani"]);
     expect(urls.every((u) => !u.includes("zzz") && !u.includes("estado"))).toBe(true);
   });
 
   it("sin resultados ofrece Quitar filtros y vuelve a la lista completa", async () => {
-    await open("?estado=inactive&rol=admin");
+    await open("?status=inactive&role=admin");
     expect(shown()).toEqual([]);
     expect(screen.getByText("Ningún usuario coincide con el filtro.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));

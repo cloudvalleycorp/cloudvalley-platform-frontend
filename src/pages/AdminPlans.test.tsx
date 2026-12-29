@@ -194,7 +194,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
 
   it("ADM-24: 'Plan y cobertura' es un enlace a la ficha del fondo, sin diálogo en la lista", async () => {
     wrap(<AdminFunds />);
-    expect(await screen.findByRole("link", { name: "Plan y cobertura Premium de Fondo Norte" })).toHaveAttribute("href", "/admin/funds/f1?bloque=plan");
+    expect(await screen.findByRole("link", { name: "Plan y cobertura Premium de Fondo Norte" })).toHaveAttribute("href", "/admin/funds/f1?block=plan");
     expect(screen.queryByRole("button", { name: /Plan y cobertura/ })).not.toBeInTheDocument();
   });
 

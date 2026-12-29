@@ -10,7 +10,7 @@ import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompleteProfileScreen } from "@/components/CompleteProfileScreen";
 import { LogOut, Settings as SettingsIcon, Moon, Sun, Sparkles, Search, BadgeCheck, PanelLeft } from "lucide-react";
-import { Button, IconButton } from "@/components/ds";
+import { Button, CountBadge, IconButton } from "@/components/ds";
 import shell from "./AppShell.module.css";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -30,6 +30,7 @@ import { GlobalSearch, useGlobalSearchShortcut } from "@/components/investor/Glo
 import { AssistantContextProvider } from "@/contexts/AssistantContext";
 import { useStartup } from "@/hooks/useStartup";
 import { ASSISTANT_PANEL_ID } from "@/hooks/useAssistantDocked";
+import { useMemoryBadge } from "@/hooks/useMemoryBadge";
 import { PlanAccessBanner } from "@/components/plan/PlanAccessBanner";
 import { ReadOnlyNotice } from "@/components/plan/ReadOnlyNotice";
 import { BrandName } from "@/components/brand/BrandName";
@@ -145,6 +146,8 @@ export function AppLayout({
   // rediseño), useStartup ya no dispara si no aplica (enabled interno).
   const { startup } = useStartup();
   const orgLogoUrl = role === "user" ? startup?.logo_url ?? null : null;
+  // Pendientes de memoria (flujo Memoria 3.7): con pendientes, Configuración lleva directo al bloque.
+  const { count: pendingCount, label: pendingLabel } = useMemoryBadge();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -244,6 +247,7 @@ export function AppLayout({
     location.pathname.startsWith("/tasks") ||
     location.pathname === "/account" ||
     location.pathname === "/settings" ||
+    ["/settings/memoria", "/settings/conexiones-ia"].includes(location.pathname) || // rutas propias de Memoria y Conexiones de IA: el fondo también las usa
     location.pathname === "/conexiones" ||
     location.pathname === "/requisitos" ||
     location.pathname === "/plan" || // D101: el fondo también tiene "Tu plan"
@@ -348,13 +352,17 @@ export function AppLayout({
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
-                    <Avatar className="h-6 w-6">
-                      <AvatarImage src={avatar_url ?? undefined} alt="" />
-                      <AvatarFallback className="text-xs font-semibold">
-                        {displayName.trim().slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                  <Button variant="ghost" size="sm" aria-label={pendingCount > 0 ? `${displayName}, ${pendingLabel}` : undefined}>
+                    {/* La insignia va en un hermano del Avatar: el Avatar recorta lo que se sale de él. */}
+                    <span className="relative inline-flex self-start">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={avatar_url ?? undefined} alt="" />
+                        <AvatarFallback className="text-xs font-medium">
+                          {displayName.trim().slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <CountBadge count={pendingCount} label={pendingLabel} placement="corner" />
+                    </span>
                     <span className={`hidden md:inline-block truncate ${shell.userName}`}>{displayName}</span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -362,7 +370,7 @@ export function AppLayout({
                   <DropdownMenuLabel className="flex items-center gap-2">
                     <Avatar className="h-8 w-8 shrink-0">
                       <AvatarImage src={avatar_url ?? undefined} alt="" />
-                      <AvatarFallback className="text-xs font-semibold">
+                      <AvatarFallback className="text-xs font-medium">
                         {displayName.trim().slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -380,9 +388,13 @@ export function AppLayout({
                       Tu plan
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onClick={() => navigate("/settings")}>
+                  <DropdownMenuItem
+                    onClick={() => navigate(pendingCount > 0 ? "/settings/memoria" : "/settings")}
+                    aria-label={pendingCount > 0 ? `Configuración, ${pendingLabel}` : undefined}
+                  >
                     <SettingsIcon size={14} strokeWidth={1.5} className="mr-2" />
                     Configuración
+                    <CountBadge count={pendingCount} label={pendingLabel} className="ml-auto" />
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={signOut}>

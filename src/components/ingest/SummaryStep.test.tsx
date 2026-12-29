@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { SummaryStep } from "@/components/ingest/SummaryStep";
+import { SKIP_REASONS, SummaryStep } from "@/components/ingest/SummaryStep";
 import type { ConfirmWorkbookResponse } from "@/lib/workbookAnalysis";
 
 const result = (over: Partial<ConfirmWorkbookResponse> = {}): ConfirmWorkbookResponse => ({
@@ -46,5 +46,39 @@ describe("SummaryStep", () => {
     render(<SummaryStep result={result()} nameOf={(id) => id} busy={false} onSave={vi.fn()} focusOnMount onFocused={onFocused} />);
     expect(document.activeElement?.textContent).toBe("Esto se va a guardar");
     expect(onFocused).toHaveBeenCalledTimes(1);
+  });
+
+  // Cada código de skipped[].reason (nuevo y viejo) muestra su texto; los que no tienen texto propio dicen "No se carga".
+  const SKIP_CASES: [string, string][] = [
+    ["no_assigned_kpi", "Sin métrica asignada"],
+    ["no_destination", "Sin métrica asignada"],
+    ["excluded_period", "Lo dejaste afuera"],
+    ["total_row", "Es un total, se excluye para no contar doble"],
+    ["missing_period", "No se carga"],
+    ["missing_value", "No se carga"],
+    ["sin_kpi_asignado", "Sin métrica asignada"],
+    ["sin_destino", "Sin métrica asignada"],
+    ["periodo_excluido", "Lo dejaste afuera"],
+    ["fila_total", "Es un total, se excluye para no contar doble"],
+    ["fila_de_total", "Es un total, se excluye para no contar doble"],
+    ["sin_periodo", "No se carga"],
+    ["sin_valor", "No se carga"],
+    ["constructor", "No se carga"],
+    ["__proto__", "No se carga"],
+  ];
+  it.each(SKIP_CASES)("motivo omitido %s muestra %s", (reason, text) => {
+    render(
+      <SummaryStep
+        result={result({ skipped: [{ label: "Fila X", reason }] as unknown as ConfirmWorkbookResponse["skipped"] })}
+        nameOf={(id) => id}
+        busy={false}
+        onSave={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("las claves de SKIP_REASONS son exactamente los códigos nuevos con texto propio", () => {
+    expect(Object.keys(SKIP_REASONS).sort()).toEqual(["excluded_period", "no_assigned_kpi", "no_destination", "total_row"]);
   });
 });

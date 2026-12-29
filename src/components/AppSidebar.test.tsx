@@ -62,19 +62,19 @@ describe("AppSidebar del fondo", () => {
   });
 
   it("estando en /portfolio, Portfolio, Catálogo y Comparar conservan segmento, cohorte y búsqueda (INV-18)", () => {
-    renderAt("/portfolio?segmento=s1&cohorte=b2&q=acme");
-    expect(screen.getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/portfolio?segmento=s1&cohorte=b2&q=acme");
-    expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/portfolio?segmento=s1&cohorte=b2&q=acme");
-    expect(screen.getByRole("link", { name: "Comparar" })).toHaveAttribute("href", "/portfolio?mode=compare&segmento=s1&cohorte=b2&q=acme");
+    renderAt("/portfolio?segment=s1&cohort=b2&q=acme");
+    expect(screen.getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/portfolio?segment=s1&cohort=b2&q=acme");
+    expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/portfolio?segment=s1&cohort=b2&q=acme");
+    expect(screen.getByRole("link", { name: "Comparar" })).toHaveAttribute("href", "/portfolio?mode=compare&segment=s1&cohort=b2&q=acme");
   });
 
   it("desde Comparar con filtros, Catálogo vuelve sin mode y con los mismos filtros (INV-18)", () => {
-    renderAt("/portfolio?mode=compare&cohorte=b2");
-    expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/portfolio?cohorte=b2");
+    renderAt("/portfolio?mode=compare&cohort=b2");
+    expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/portfolio?cohort=b2");
   });
 
   it("desde otra ruta los enlaces del Portfolio van limpios, sin arrastrar filtros (INV-18)", () => {
-    renderAt("/overview?segmento=s1&cohorte=b2&q=acme");
+    renderAt("/overview?segment=s1&cohort=b2&q=acme");
     fireEvent.click(screen.getByRole("button", { name: "Expandir Portfolio" }));
     expect(screen.getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/portfolio");
     expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/portfolio");
@@ -85,7 +85,7 @@ describe("AppSidebar del fondo", () => {
     const Donde = () => <output data-testid="donde">{useLocation().pathname + useLocation().search}</output>;
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={["/portfolio?cohorte=b2&q=acme"]}>
+        <MemoryRouter initialEntries={["/portfolio?cohort=b2&q=acme"]}>
           <SidebarProvider>
             <AppSidebar />
             <Donde />
@@ -94,7 +94,7 @@ describe("AppSidebar del fondo", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("link", { name: "Comparar" }));
-    expect(screen.getByTestId("donde")).toHaveTextContent("/portfolio?mode=compare&cohorte=b2&q=acme");
+    expect(screen.getByTestId("donde")).toHaveTextContent("/portfolio?mode=compare&cohort=b2&q=acme");
   });
 
   it("no repite al usuario en el pie: su identidad vive solo en la barra superior (INV-56)", () => {

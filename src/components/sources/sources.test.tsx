@@ -136,7 +136,7 @@ describe("ResyncResultPanel", () => {
     render(
       <ResyncResultPanel
         result={result({
-          manual_value_preserved: [{ period: "2026-03", metric_id: "ventas", reason: "editado_a_mano", current_value: 12000, value_in_sheet: 11500 }],
+          manual_value_preserved: [{ period: "2026-03", metric_id: "ventas", reason: "edited_by_hand", current_value: 12000, value_in_sheet: 11500 }],
           skipped_partial: [{ period: "2026-04", metric_id: "ventas" }],
           cleared_in_source: [{ period: "2026-02", metric_id: "ventas" }],
         })}

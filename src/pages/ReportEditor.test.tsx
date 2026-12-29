@@ -133,8 +133,8 @@ describe("ReportEditor: errores de carga", () => {
 
   it("un 401 redirige a /login conservando el destino y no dice 'No se encontró'", async () => {
     mockFetch({ report: () => json({}, 401) });
-    renderPage("/reporting/r1?modo=editar");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/reporting/r1?modo=editar")}`));
+    renderPage("/reporting/r1?mode=edit");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/reporting/r1?mode=edit")}`));
     expect(screen.queryByText("No se encontró el reporte.")).not.toBeInTheDocument();
   });
 
@@ -301,7 +301,7 @@ describe("ReportEditor: exportar PDF sin contenido", () => {
     calc.evaluating = true;
     try {
       mockFetch({});
-      renderPage("/reporting/r1?periodo=2026-10");
+      renderPage("/reporting/r1?period=2026-10");
       const button = await screen.findByRole("button", { name: "Calculando…" });
       expect(button).toBeDisabled();
     } finally {
@@ -313,7 +313,7 @@ describe("ReportEditor: exportar PDF sin contenido", () => {
     calc.evalError = true;
     try {
       mockFetch({});
-      renderPage("/reporting/r1?periodo=2026-10");
+      renderPage("/reporting/r1?period=2026-10");
       expect(await screen.findByRole("button", { name: "Exportar PDF" })).toBeDisabled();
       expect(screen.getByText(/No pudimos calcular algunas métricas/)).toBeInTheDocument();
     } finally {
@@ -337,7 +337,7 @@ describe("ReportEditor: exportar PDF sin contenido", () => {
         return json({ records: [], connections: [], shares: [] });
       })
     );
-    renderPage("/reporting/r1?periodo=2026-10");
+    renderPage("/reporting/r1?period=2026-10");
     fireEvent.click(await screen.findByRole("button", { name: "Exportar PDF" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].html).toContain("Borrador · Página");
@@ -361,7 +361,7 @@ describe("ReportEditor: exportar PDF sin contenido", () => {
         return json({ records: [], connections: [], shares: [] });
       })
     );
-    renderPage("/reporting/r1?periodo=2026-10");
+    renderPage("/reporting/r1?period=2026-10");
     fireEvent.click(await screen.findByRole("button", { name: "Exportar PDF" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].html).toContain("Adquisición");
@@ -598,16 +598,16 @@ describe("ReportEditor: el mes por defecto es el último mes cerrado (FND-19)", 
   });
   afterEach(() => vi.useRealTimers());
 
-  it("un reporte sin período guardado ni ?periodo= se previsualiza en el mes anterior al actual", async () => {
+  it("un reporte sin período guardado ni ?period= se previsualiza en el mes anterior al actual", async () => {
     mockFetch({ report: () => json({ ...REPORT, period: null }) });
-    renderPage("/reporting/r1?modo=vista-previa");
+    renderPage("/reporting/r1?mode=preview");
     const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
     expect(trigger).toHaveTextContent("Nov 2026");
   });
 
   it("el período guardado del reporte no cambia", async () => {
     mockFetch();
-    renderPage("/reporting/r1?modo=vista-previa");
+    renderPage("/reporting/r1?mode=preview");
     const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
     await waitFor(() => expect(trigger).toHaveTextContent("Oct 2026"));
   });

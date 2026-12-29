@@ -153,11 +153,11 @@ export default function ReportEditor() {
 
   // Vista en la URL (?modo, ?periodo, ?analitica): el enlace reproduce la vista.
   const [searchParams, setSearchParams] = useSearchParams();
-  const urlPeriod = searchParams.get("periodo");
+  const urlPeriod = searchParams.get("period");
   const urlPeriodValid = urlPeriod && /^\d{4}-(0[1-9]|1[0-2])$/.test(urlPeriod) ? urlPeriod : null;
   // Modo en la URL (useUrlState): recargar o compartir el enlace conserva el modo; Atrás vuelve al modo anterior.
-  const [modoUrl, setModoUrl] = useUrlState<"editar" | "vista-previa">("modo", "editar", { allowed: ["editar", "vista-previa"] });
-  const mode: "edit" | "preview" = modoUrl === "vista-previa" ? "preview" : "edit";
+  const [modoUrl, setModoUrl] = useUrlState<"edit" | "preview">("mode", "edit", { allowed: ["edit", "preview"] });
+  const mode: "edit" | "preview" = modoUrl;
   // Quien no es owner nunca ve el toggle Editar/Vista previa (gateado abajo),
   // así que sin esto "mode" se quedaba en "edit" para siempre y esa persona
   // jamás veía los valores reales de las métricas, solo sus nombres.
@@ -178,7 +178,7 @@ export default function ReportEditor() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const exportingRef = useRef(false);
-  const [analyticsOpen, setAnalyticsOpen] = useState(searchParams.get("analitica") === "1");
+  const [analyticsOpen, setAnalyticsOpen] = useState(searchParams.get("analytics") === "1");
   const [confirmRemoveSection, setConfirmRemoveSection] = useState<number | null>(null);
   // Última versión guardada (o recién cargada) — permite avisar antes de
   // cerrar la pestaña con cambios sin guardar, sin depender de un flag
@@ -225,7 +225,7 @@ export default function ReportEditor() {
   });
   // Atrás/adelante cambia la URL sin remontar el componente: la vista tiene que
   // seguir a la URL, no al revés.
-  const analiticaParam = searchParams.get("analitica");
+  const analiticaParam = searchParams.get("analytics");
   useEffect(() => {
     setAnalyticsOpen(analiticaParam === "1");
   }, [analiticaParam]);
@@ -237,19 +237,19 @@ export default function ReportEditor() {
   // Cambiar de modo agrega entrada al historial (Atrás vuelve al modo anterior);
   // período y panel reemplazan la entrada, como pide la regla de deep links.
   const changeMode = (next: "edit" | "preview") => {
-    setModoUrl(next === "preview" ? "vista-previa" : "editar");
+    setModoUrl(next);
   };
   const changeAnalytics = (open: boolean) => {
     setAnalyticsOpen(open);
     const params = new URLSearchParams(searchParams);
-    if (open) params.set("analitica", "1");
-    else params.delete("analitica");
+    if (open) params.set("analytics", "1");
+    else params.delete("analytics");
     setSearchParams(params, { replace: true });
   };
   const changePeriod = (next: { month: number; year: number }) => {
     setPeriod(next);
     const params = new URLSearchParams(searchParams);
-    params.set("periodo", toPeriodString(next.month, next.year));
+    params.set("period", toPeriodString(next.month, next.year));
     setSearchParams(params, { replace: true });
   };
   const periodInitializedFor = useRef<string | null>(null);
@@ -307,7 +307,7 @@ export default function ReportEditor() {
         // mirando.
         if (periodInitializedFor.current !== reportId) {
           periodInitializedFor.current = reportId;
-          // Con ?periodo= en la URL, esa vista gana sobre el período guardado.
+          // Con ?period= en la URL, esa vista gana sobre el período guardado.
           if (loadedPeriod && !urlPeriodValid) {
             const { y, m } = parsePeriodString(loadedPeriod);
             setPeriod({ month: m, year: y });

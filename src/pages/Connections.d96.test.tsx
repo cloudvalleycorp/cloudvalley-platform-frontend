@@ -132,7 +132,7 @@ describe("Perfil del fondo para la startup (F.2)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it.skip("(retirado) el panel lateral ya no se abre desde Conexiones", async () => {
-    renderAt("/conexiones?panel=fondo-x1");
+    renderAt("/conexiones?panel=fund-x1");
     const panel = await screen.findByRole("dialog");
     expect(within(panel).getByText("Tesis").nextSibling).toHaveTextContent("Fintech temprana");
     expect(within(panel).getByRole("link", { name: "norte.vc" })).toHaveAttribute("href", "https://norte.vc");
@@ -140,18 +140,18 @@ describe("Perfil del fondo para la startup (F.2)", () => {
     await waitFor(() => expect(within(panel).getByText("Board octubre")).toBeInTheDocument());
     expect(panel.textContent).not.toMatch(/plan|tope|pagador|cupo/i);
   });
-  it("el enlace profundo ?panel=fondo-<id> despliega el perfil bajo la fila", async () => {
-    renderAt("/conexiones?panel=fondo-x1");
+  it("el enlace profundo ?panel=fund-<id> despliega el perfil bajo la fila", async () => {
+    renderAt("/conexiones?panel=fund-x1");
     expect(await screen.findByTestId("fund-profile-inline")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("un enlace a un fondo sin conexión viva avisa y no abre nada", async () => {
-    renderAt("/conexiones?panel=fondo-no-existe");
+    renderAt("/conexiones?panel=fund-no-existe");
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith("No encontramos una conexión activa con ese fondo."));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("si el perfil no carga, lo dice sin romper la fila y deja las tareas", async () => {
-    renderAt("/conexiones?panel=fondo-x1");
+    renderAt("/conexiones?panel=fund-x1");
     const inline = await screen.findByTestId("fund-profile-inline");
     expect(inline).toHaveTextContent("No pudimos cargar el perfil del fondo ahora.");
     await waitFor(() => expect(inline).toHaveTextContent("Tareas que te pidió"));

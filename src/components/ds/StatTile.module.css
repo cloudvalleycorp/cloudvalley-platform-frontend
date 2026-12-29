@@ -31,7 +31,7 @@
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--tracking-ui);
   line-height: var(--leading-snug);
 }
@@ -53,7 +53,7 @@
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
 }
 
@@ -71,7 +71,7 @@
   font-family: var(--font-display);
   font-size: var(--display-md);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--font-weight-regular);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-heading);
   line-height: var(--leading-tight);
@@ -101,7 +101,7 @@
   color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: var(--text-md);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 /* Cargando: Skeleton variant="value" del catálogo (Skeleton.tsx). */

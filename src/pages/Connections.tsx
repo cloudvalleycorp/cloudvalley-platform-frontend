@@ -113,7 +113,7 @@ const HISTORY_STATUS_LABEL: Partial<Record<Connection["status"], string>> = {
   expired: "Invitación vencida",
 };
 
-const CONNECTION_BLOCKS = ["solicitudes", "enviadas", "activas", "seats", "historial"] as const;
+const CONNECTION_BLOCKS = ["requests", "sent", "active", "seats", "history"] as const;
 
 export default function Connections() {
   const { user, loading, role, isAdmin, company_id, fund_id, email, is_owner } = useAuth();
@@ -190,7 +190,7 @@ export default function Connections() {
     [connections]
   );
   const activeAll = useMemo(() => connections.filter((c) => c.status === "connected"), [connections]);
-  // Batch del fondo: lista propia (dueño y miembros leen), filtro en la URL (?cohorte=) y gestión de la lista.
+  // Batch del fondo: lista propia (dueño y miembros leen), filtro en la URL (?cohort=) y gestión de la lista.
   const fundCohorts = useFundCohortsQuery(isFundSide && !!fund_id);
   const { selected: cohortSelected, setSelected: setCohortSelected } = useCohortParam(fundCohorts.data ?? [], fundCohorts.isSuccess);
   const [cohortsOpen, setCohortsOpen] = useState(false);
@@ -239,16 +239,16 @@ export default function Connections() {
     }
   };
 
-  // Perfil del fondo (F.2): enlace profundo `?panel=fondo-<id del fondo>`.
+  // Perfil del fondo (F.2): enlace profundo `?panel=fund-<id del fondo>`.
   const [searchParams, setSearchParams] = useSearchParams();
-  // /conexiones?invitar=1 (botón "Invitar startup" del Overview del fondo): abre el diálogo una vez y limpia el parámetro.
+  // /conexiones?invite_startup=1 (botón "Invitar startup" del Overview del fondo): abre el diálogo una vez y limpia el parámetro.
   useEffect(() => {
-    if (searchParams.get("invitar") !== "1" || inviteGate.loading || loadingConnections) return;
+    if (searchParams.get("invite_startup") !== "1" || inviteGate.loading || loadingConnections) return;
     if (canInvite) setInviteOpen(true);
     setSearchParams(
       (prev) => {
         const p = new URLSearchParams(prev);
-        p.delete("invitar");
+        p.delete("invite_startup");
         return p;
       },
       { replace: true },
@@ -257,13 +257,13 @@ export default function Connections() {
   }, [searchParams, inviteGate.loading, loadingConnections, canInvite]);
   useSectionAnchor(CONNECTION_BLOCKS, !loadingConnections);
   const panelParam = searchParams.get("panel");
-  const openFundId = !isFundSide && panelParam?.startsWith("fondo-") ? panelParam.slice("fondo-".length) : null;
+  const openFundId = !isFundSide && panelParam?.startsWith("fund-") ? panelParam.slice("fund-".length) : null;
   const openFundConnection = openFundId ? active.find((c) => c.counterpart_id === openFundId) ?? null : null;
   const setFundPanel = (fundId: string | null) =>
     setSearchParams(
       (prev) => {
         const p = new URLSearchParams(prev);
-        if (fundId) p.set("panel", `fondo-${fundId}`);
+        if (fundId) p.set("panel", `fund-${fundId}`);
         else p.delete("panel");
         return p;
       },
@@ -539,7 +539,7 @@ export default function Connections() {
         ) : (
           <>
             {received.length > 0 && (
-              <AnchorBlock id="solicitudes" label="Solicitudes recibidas">
+              <AnchorBlock id="requests" label="Solicitudes recibidas">
 {(copyLink) => (
               <section>
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -555,7 +555,7 @@ export default function Connections() {
             )}
 
             {sent.length > 0 && (
-              <AnchorBlock id="enviadas" label="Solicitudes enviadas">
+              <AnchorBlock id="sent" label="Solicitudes enviadas">
 {(copyLink) => (
               <section>
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -601,7 +601,7 @@ export default function Connections() {
               </AnchorBlock>
             )}
 
-            <AnchorBlock id="activas" label="Conexiones activas">
+            <AnchorBlock id="active" label="Conexiones activas">
 {(copyLink) => (
             <section>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
@@ -813,7 +813,7 @@ export default function Connections() {
             )}
 
             {history.length > 0 && (
-              <AnchorBlock id="historial" label="Historial de conexiones">
+              <AnchorBlock id="history" label="Historial de conexiones">
 {(copyLink) => (
               <Collapsible asChild>
                 <section>

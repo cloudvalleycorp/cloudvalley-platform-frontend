@@ -59,7 +59,7 @@ export function buildEntriesFromRecords(
   return entries;
 }
 
-/** ?mes=AAAA-MM válido y no futuro -> { month, year }. Cualquier otro valor -> null (se usa el mes en curso). */
+/** ?month=AAAA-MM válido y no futuro -> { month, year }. Cualquier otro valor -> null (se usa el mes en curso). */
 export function parseMonthParam(value: string | null, now: Date = new Date()): { month: number; year: number } | null {
   if (!value || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return null;
   const [year, month] = value.split("-").map(Number);
@@ -70,7 +70,7 @@ export function parseMonthParam(value: string | null, now: Date = new Date()): {
 export type MonthParamKind = "ok" | "invalid" | "future" | "too_old";
 
 /**
- * Clasifica ?mes=AAAA-MM para quien necesita decir por qué se ignora: "invalid" (formato roto), "future" (mes que todavía no
+ * Clasifica ?month=AAAA-MM para quien necesita decir por qué se ignora: "invalid" (formato roto), "future" (mes que todavía no
  * empezó), "too_old" (más viejo que `oldest`, el mes más antiguo que se puede elegir) u "ok". Aparte de parseMonthParam, que
  * solo devuelve el mes o null y usa Metrics.tsx.
  */

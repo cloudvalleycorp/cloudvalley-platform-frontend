@@ -24,12 +24,17 @@
 
   body {
     @apply bg-bg text-text;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     letter-spacing: var(--tracking-ui);
   }
 
+  /* Inter se carga en 400, 500 y 600: sin esto <strong> y <b> caen en 700 (negrita sintética). */
+  b, strong {
+    font-weight: var(--font-weight-medium);
+  }
+
   h1, h2, h3, h4, h5, h6 {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     letter-spacing: var(--tracking-heading);
   }
 }
@@ -79,7 +84,7 @@ html body[data-scroll-locked] {
   .brand-title {
     font-family: var(--font-display);
     font-style: italic;
-    font-weight: 400;
+    font-weight: var(--font-weight-regular);
     letter-spacing: 0;
   }
   .brand-name {

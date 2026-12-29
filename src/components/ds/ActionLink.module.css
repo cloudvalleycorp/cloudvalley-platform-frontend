@@ -9,7 +9,7 @@
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   letter-spacing: var(--tracking-ui);
   line-height: var(--leading-normal);
   text-decoration: underline;

@@ -47,7 +47,7 @@ function Stepper({ stage }: { stage: ConnectStage }) {
         <li key={s.label} className="flex items-center gap-2" aria-current={i === current ? "step" : undefined}>
           <span
             className={cn(
-              "flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold",
+              "flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium",
               i < current && "bg-success text-bg",
               i === current && "bg-btn-primary-bg text-btn-primary-text",
               i > current && "border border-border text-text-secondary"

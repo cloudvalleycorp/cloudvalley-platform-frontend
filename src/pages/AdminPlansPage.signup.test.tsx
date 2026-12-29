@@ -24,11 +24,11 @@ const link = (over: Record<string, unknown> = {}) => ({
   bound_to_email: false, email_hint: null, send_count: 0, created_by_role: "admin", attention: null, redeemed_by: [], ...over,
 });
 
-// D205: la página tiene 4 pestañas y getByRole no ve las inactivas: cada test abre la pestaña de su bloque (?bloque=<id>).
+// D205: la página tiene 4 pestañas y getByRole no ve las inactivas: cada test abre la pestaña de su bloque (?block=<id>).
 const renderPage = (bloque?: string) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[bloque ? `/admin/plans?bloque=${bloque}` : "/admin/plans"]}>
+      <MemoryRouter initialEntries={[bloque ? `/admin/plans?block=${bloque}` : "/admin/plans"]}>
         <Routes>
           <Route path="/admin/plans" element={<AdminPlansPage />} />
         </Routes>
@@ -363,7 +363,7 @@ describe("/admin/plans: textos legales", () => {
         ? json({ legal: { mode: "required", terms: { version: "1.0", url: "https://www.cloudvalley.vc/t" }, privacy: { version: "1.0", url: "https://www.cloudvalley.vc/p" }, dpa: { version: "1.0", url: "https://www.cloudvalley.vc/d" }, configured: true } })
         : base(u, init),
     );
-    wrap("legales");
+    wrap("legal");
     fireEvent.click(await screen.findByRole("button", { name: "Editar los textos legales" }));
     fireEvent.change(screen.getByLabelText("Versión de Términos y condiciones"), { target: { value: "1.1" } });
     typeReason();
@@ -383,7 +383,7 @@ describe("/admin/plans: textos legales", () => {
         ? json({ legal: { mode: "required", terms: { version: "1.0" }, privacy: { version: "1.0" }, dpa: null, counts: { accounts: 12, truncated: false, terms: { version: "1.0", accepted: 9, pending: 3, by_version: { "1.0": 9 } }, dpa: null } } })
         : base(u, init),
     );
-    wrap("legales");
+    wrap("legal");
     const counts = await screen.findByTestId("legal-counts");
     expect(counts).toHaveTextContent("Cuentas activas: 12");
     expect(counts).toHaveTextContent("9 aceptaron la versión 1.0, 3 pendientes");
@@ -391,7 +391,7 @@ describe("/admin/plans: textos legales", () => {
   });
 
   it("un backend sin textos legales no rompe la pantalla", async () => {
-    wrap("legales");
+    wrap("legal");
     expect(await screen.findByText("El servidor todavía no ofrece los textos legales.")).toBeInTheDocument();
   });
 });

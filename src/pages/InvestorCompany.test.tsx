@@ -300,9 +300,9 @@ describe("InvestorCompany: Volver según el origen (INV-31)", () => {
     );
 
   it("llegando desde Tareas vuelve a Tareas con sus filtros", async () => {
-    renderFrom({ from: "/tasks?filtro=vencidas" });
+    renderFrom({ from: "/tasks?filter=overdue" });
     const link = await screen.findByRole("link", { name: /Volver a Tareas/ });
-    expect(link).toHaveAttribute("href", "/tasks?filtro=vencidas");
+    expect(link).toHaveAttribute("href", "/tasks?filter=overdue");
   });
 
   it("sin origen cae al portfolio", async () => {
@@ -317,7 +317,7 @@ describe("InvestorCompany: Volver según el origen (INV-31)", () => {
   it.each([
     ["/overview", /Volver al Resumen/, "/overview"],
     ["/reporting", /Volver a Reporting/, "/reporting"],
-    ["/tasks?filtro=vencidas", /Volver a Tareas/, "/tasks?filtro=vencidas"],
+    ["/tasks?filter=overdue", /Volver a Tareas/, "/tasks?filter=overdue"],
     ["/portfolio", /Volver al portfolio/, "/portfolio"],
   ])("el origen %s se conserva al cambiar de pestaña", async (from, name, href) => {
     renderFrom({ from });

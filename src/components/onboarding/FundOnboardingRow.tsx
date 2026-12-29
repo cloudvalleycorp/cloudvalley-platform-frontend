@@ -53,7 +53,7 @@ function OwnerRow() {
             Ahora no
           </Button>
           <Button asChild size="sm" className="order-1 sm:order-2">
-            <Link to="/onboarding?paso=1&next=%2Foverview">Completar perfil</Link>
+            <Link to="/onboarding?step=1&next=%2Foverview">Completar perfil</Link>
           </Button>
         </div>
       </div>

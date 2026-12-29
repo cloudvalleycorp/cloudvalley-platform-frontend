@@ -8,13 +8,13 @@ import { errorStatus, HttpError, retryUnlessClientError } from "@/lib/loadError"
 
 // Filtro por "Cohorte del fondo". En el Portfolio y el Overview del investor la cohorte vive en `list-connections` (fund_cohort), no en el
 // portfolio: se cruza por company_id con las conexiones activas del propio fondo. Si algo falla no se inventa nada: el filtro no se ofrece y
-// no se aplica (la lista completa sigue visible) y se avisa el error con reintento. El valor vive en la URL (?cohorte=<id>|none).
+// no se aplica (la lista completa sigue visible) y se avisa el error con reintento. El valor vive en la URL (?cohort=<id>|none).
 
 export const COHORT_CONNECTIONS_KEY = ["portfolio-connection-cohorts"] as const;
 
 /** Valor del filtro en la URL. Una cohorte que ya no existe vuelve a "Todas" con un aviso (regla 9 de deep links). */
 export function useCohortParam(cohorts: FundCohort[], ready: boolean) {
-  const [param, setParam] = useUrlState<string>("cohorte", "", { replace: true });
+  const [param, setParam] = useUrlState<string>("cohort", "", { replace: true });
   const selected = param === "" ? undefined : param;
   useEffect(() => {
     if (!ready || !selected || selected === COHORT_NONE) return;

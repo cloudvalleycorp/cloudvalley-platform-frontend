@@ -9,37 +9,37 @@ const success = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: vi.fn() } }));
 
 function Page() {
-  useSectionAnchor(["registro", "enlaces"]);
+  useSectionAnchor(["signup", "links"]);
   return (
     <>
-      <AnchorBlock id="registro" label="Registro"><p>a</p></AnchorBlock>
-      <AnchorBlock id="enlaces" label="Enlaces"><p>b</p></AnchorBlock>
+      <AnchorBlock id="signup" label="Registro"><p>a</p></AnchorBlock>
+      <AnchorBlock id="links" label="Enlaces"><p>b</p></AnchorBlock>
     </>
   );
 }
 const renderAt = (url: string) => render(<MemoryRouter initialEntries={[url]}><Page /></MemoryRouter>);
 
 describe("useSectionAnchor", () => {
-  it("?bloque= conocido hace scroll y da foco al bloque", () => {
+  it("?block= conocido hace scroll y da foco al bloque", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    renderAt("/admin/plans?bloque=enlaces");
+    renderAt("/admin/plans?block=links");
     expect(scroll).toHaveBeenCalled();
-    expect(screen.getByTestId("bloque-enlaces")).toHaveFocus();
+    expect(screen.getByTestId("block-links")).toHaveFocus();
   });
 
   it("un valor desconocido se ignora sin error", () => {
-    renderAt("/admin/plans?bloque=nada");
-    expect(screen.getByTestId("bloque-registro")).not.toHaveFocus();
-    expect(screen.getByTestId("bloque-enlaces")).not.toHaveFocus();
+    renderAt("/admin/plans?block=nada");
+    expect(screen.getByTestId("block-signup")).not.toHaveFocus();
+    expect(screen.getByTestId("block-links")).not.toHaveFocus();
   });
 
-  it("copiar enlace al bloque escribe la URL con ?bloque=", async () => {
+  it("copiar enlace al bloque escribe la URL con ?block=", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: /Copiar enlace a este bloque: Registro/ }));
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?bloque=registro`));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/?block=signup`));
     expect(success).toHaveBeenCalledWith("Enlace copiado.");
   });
 });
@@ -48,13 +48,13 @@ describe("useSectionAnchor: cambio interno", () => {
   function InternalPage() {
     const internal = useRef(false);
     const [, setParams] = useSearchParams();
-    useSectionAnchor(["registro", "enlaces"], true, internal);
+    useSectionAnchor(["signup", "links"], true, internal);
     return (
       <>
-        <button onClick={() => { internal.current = true; setParams({ bloque: "enlaces" }, { replace: true }); }}>interno</button>
-        <button onClick={() => setParams({ bloque: "registro" })}>externo</button>
-        <AnchorBlock id="registro" label="Registro"><p>a</p></AnchorBlock>
-        <AnchorBlock id="enlaces" label="Enlaces"><p>b</p></AnchorBlock>
+        <button onClick={() => { internal.current = true; setParams({ block: "links" }, { replace: true }); }}>interno</button>
+        <button onClick={() => setParams({ block: "signup" })}>externo</button>
+        <AnchorBlock id="signup" label="Registro"><p>a</p></AnchorBlock>
+        <AnchorBlock id="links" label="Enlaces"><p>b</p></AnchorBlock>
       </>
     );
   }
@@ -65,10 +65,10 @@ describe("useSectionAnchor: cambio interno", () => {
     render(<MemoryRouter initialEntries={["/x"]}><InternalPage /></MemoryRouter>);
     fireEvent.click(screen.getByText("interno"));
     expect(scroll).not.toHaveBeenCalled();
-    expect(screen.getByTestId("bloque-enlaces")).not.toHaveFocus();
+    expect(screen.getByTestId("block-links")).not.toHaveFocus();
     fireEvent.click(screen.getByText("externo"));
     expect(scroll).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("bloque-registro")).toHaveFocus();
+    expect(screen.getByTestId("block-signup")).toHaveFocus();
   });
 });
 
@@ -95,7 +95,7 @@ describe("useSectionAnchor: realineado mientras la página crece", () => {
   it("vuelve a alinear el bloque cuando el contenido cambia de alto", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    renderAt("/x?bloque=enlaces");
+    renderAt("/x?block=links");
     expect(scroll).toHaveBeenCalledTimes(1);
     grow();
     expect(scroll).toHaveBeenCalledTimes(2);
@@ -105,7 +105,7 @@ describe("useSectionAnchor: realineado mientras la página crece", () => {
   it.each(["wheel", "touchstart", "keydown", "mousedown"])("deja de realinear tras la interacción del usuario (%s)", (ev) => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    renderAt("/x?bloque=enlaces");
+    renderAt("/x?block=links");
     fireEvent(window, new Event(ev));
     grow();
     expect(scroll).toHaveBeenCalledTimes(1);
@@ -116,7 +116,7 @@ describe("useSectionAnchor: realineado mientras la página crece", () => {
     vi.useFakeTimers();
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    renderAt("/x?bloque=enlaces");
+    renderAt("/x?block=links");
     act(() => void vi.advanceTimersByTime(REALIGN_MAX_MS + 1));
     grow();
     expect(scroll).toHaveBeenCalledTimes(1);
@@ -124,7 +124,7 @@ describe("useSectionAnchor: realineado mientras la página crece", () => {
 
   it("se desconecta al desmontar", () => {
     Element.prototype.scrollIntoView = vi.fn();
-    const { unmount } = renderAt("/x?bloque=enlaces");
+    const { unmount } = renderAt("/x?block=links");
     unmount();
     expect(observers[0].disconnect).toHaveBeenCalled();
   });

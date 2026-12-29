@@ -8,7 +8,7 @@ import { useCohortFilter } from "@/hooks/useCohortFilter";
 afterEach(() => vi.restoreAllMocks());
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <MemoryRouter initialEntries={["/portfolio?cohorte=a1"]}>
+  <MemoryRouter initialEntries={["/portfolio?cohort=a1"]}>
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })}>{children}</QueryClientProvider>
   </MemoryRouter>
 );

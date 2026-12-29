@@ -5,6 +5,7 @@ import Settings from "@/pages/Settings";
 
 // Estas pruebas describen la interfaz con planillas: el interruptor va encendido (apagado lo cubren los *.sheetsHidden).
 vi.mock("@/lib/features", async (orig) => ({ ...(await orig<typeof import("@/lib/features")>()), SHEETS_VISIBLE: true }));
+vi.mock("@/hooks/useMemoryBadge", () => ({ useMemoryBadge: () => ({ count: 0, label: "" }) }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 const auth = vi.hoisted(() => ({ is_owner: true, role: "user", company_id: "c1" as string | null, fund_id: null as string | null }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: auth.role, company_id: auth.company_id, fund_id: auth.fund_id, is_owner: auth.is_owner }) }));
@@ -24,6 +25,8 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi st
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
+vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => <div>memoria</div> }));
+vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => <div>conexiones de ia</div> }));
 
 const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
 const noPrivacy = () => {
@@ -52,7 +55,7 @@ describe("Settings", () => {
   it("un miembro que no es dueño ve Integraciones pero sin planillas (D-08: no puede conectarlas)", () => {
     auth.is_owner = false;
     render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+      <MemoryRouter initialEntries={["/settings?block=integrations"]}>
         <Settings />
       </MemoryRouter>
     );
@@ -82,7 +85,7 @@ describe("Settings", () => {
     for (const owner of [true, false]) {
       auth.is_owner = owner;
       const view = render(
-        <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+        <MemoryRouter initialEntries={["/settings?block=integrations"]}>
           <Settings />
         </MemoryRouter>
       );
@@ -99,7 +102,7 @@ describe("Settings", () => {
     auth.is_owner = false;
     plan.loading = true;
     render(
-      <MemoryRouter initialEntries={["/settings?bloque=integraciones"]}>
+      <MemoryRouter initialEntries={["/settings?block=integrations"]}>
         <Settings />
       </MemoryRouter>
     );

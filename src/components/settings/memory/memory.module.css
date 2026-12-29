@@ -1,0 +1,45 @@
+/* Texto de terceros fuera del recuadro (entradas en uso): siempre texto plano, con corte seguro y dirección aislada. */
+.plain {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+/* Bloque: un span inline dibuja el anillo sobre fragmentos de 0 px (texto con un hijo block) y casi no se ve. */
+.focusable {
+  display: block;
+  outline: none;
+  border-radius: var(--btn-radius);
+}
+
+.focusable:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* Íconos de línea junto al texto: tamaño y trazo del set (tokens). */
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Tarjeta de selección única: alto mínimo del área de toque. */
+.choiceCard {
+  min-height: var(--hit-target);
+}
+
+/* Dos líneas del texto en la fila de la lista. */
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Aire bajo el panel de reautenticación: con scrollIntoView nearest el anillo de foco (4 px) de su botón no queda recortado por el borde del cuerpo. */
+.reauthPanel {
+  scroll-margin-block-end: var(--space-4);
+}

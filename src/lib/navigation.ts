@@ -114,7 +114,7 @@ export function consumeNext(): string | null {
 
 /**
  * Params que nunca van a la analítica: credenciales de invitación (regla 10) y `panel`, que lleva el id de la contraparte
- * (`?panel=fondo-<id>`, S-D3).
+ * (`?panel=fund-<id>`, S-D3).
  */
 export const SENSITIVE_URL_PARAMS = ["invite", "code", "token", "invitation_id", "panel"] as const;
 

@@ -28,7 +28,7 @@ import { BrandName } from "@/components/brand/BrandName";
 //  1 Perfil del fondo: solo los campos que existen en manage-funds (vertical, sitio, LinkedIn, descripción, logo). No hay tesis ni ticket.
 //  2 Criterios: lleva a /requisitos (lo único existente parecido a criterios).
 //  3 Conectar startups: el estado del plan y las vías reales, con "N de M". Sin plan, solo el estado pendiente y cómo contactar.
-// El paso vive en la URL (?paso=) y cada paso se omite al entrar si ya está completo.
+// El paso vive en la URL (?step=) y cada paso se omite al entrar si ya está completo.
 
 const STEPS = ["1", "2", "3"] as const;
 type Step = (typeof STEPS)[number];
@@ -55,10 +55,10 @@ export function FundOwnerOnboarding() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [step, setStep] = useUrlState<Step>("paso", "1", { allowed: STEPS });
+  const [step, setStep] = useUrlState<Step>("step", "1", { allowed: STEPS });
   const next = safeInternalPath(searchParams.get("next"));
   const exitTo = next ?? "/overview";
-  const asked = useRef(searchParams.has("paso"));
+  const asked = useRef(searchParams.has("step"));
 
   const isFundOwner = role === "investor" && !!fund_id && !!is_owner;
   const profileQuery = useMyFundProfile(isFundOwner);
@@ -86,7 +86,7 @@ export function FundOwnerOnboarding() {
     setDescription(profile.description ?? "");
   }, [profile]);
 
-  // Al entrar sin ?paso=, se salta lo que ya está completo. Con ?paso= se respeta el paso pedido (retomar).
+  // Al entrar sin ?step=, se salta lo que ya está completo. Con ?step= se respeta el paso pedido (retomar).
   useEffect(() => {
     // Si los requisitos no cargaron no se sabe si ya existen: ni se salta el paso ni se sale del onboarding.
     if (landed || !profile || reqs.loading || reqs.isError) return;

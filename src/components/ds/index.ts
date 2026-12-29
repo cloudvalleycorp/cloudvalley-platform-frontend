@@ -12,3 +12,5 @@ export { TaskRow, TaskList, TaskListEmpty, type TaskRowProps } from "./TaskRow";
 export { Checkbox, CheckboxBox, Switch, type CheckboxProps, type SwitchProps } from "./Checkbox";
 export { TextField, SearchField, TextAreaField, SelectField } from "./Input";
 export { Pagination, type PaginationProps } from "./Pagination";
+export { ThirdPartyText, type ThirdPartyTextProps } from "./ThirdPartyText";
+export { CountBadge, type CountBadgeProps } from "./CountBadge";

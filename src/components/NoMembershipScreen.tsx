@@ -36,9 +36,9 @@ export function NoMembershipScreen({
   const w = entityWords(role === "investor");
   // `onboarding.can_create` de get-session: si el servidor deja crear, se ofrece "Crear mi ..."; si no, registro cerrado y contacto.
   const canCreate = useCanCreateOwn(role) !== null;
-  // D108: no hay alta por autoservicio. "Unirme con un código" de las otras pantallas llega con ?unirme=1.
+  // D108: no hay alta por autoservicio. "Unirme con un código" de las otras pantallas llega con ?join=1.
   const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<Mode>(searchParams.get("unirme") === "1" ? "join" : "menu");
+  const [mode, setMode] = useState<Mode>(searchParams.get("join") === "1" ? "join" : "menu");
   const [joinCode, setJoinCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [joinSent, setJoinSent] = useState(false);

@@ -64,7 +64,7 @@ describe("CompleteSettingsCard: etapa y modelo (spec 6.12)", () => {
     startupHook.startup = { industry: "Fintech", stage: null, business_model: null };
     renderCard();
     expect(screen.getByText("Falta tu etapa y modelo de negocio.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Completar perfil" }).getAttribute("href")).toContain("/onboarding?paso=1");
+    expect(screen.getByRole("link", { name: "Completar perfil" }).getAttribute("href")).toContain("/onboarding?step=1");
     // Etapa y modelo no entran en Confirmar: el POST sigue siendo solo regional.
     expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   });

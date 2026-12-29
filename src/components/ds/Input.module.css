@@ -10,7 +10,7 @@
 .label {
   color: var(--text);
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   line-height: var(--leading-snug);
 }
 
@@ -47,6 +47,14 @@
 
 .control[aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+/* Solo lectura: --surface-readonly (distinto del campo editable en claro y en oscuro) y texto secundario, para que no
+   parezca editable. Conserva borde y foco. */
+.control[readonly] {
+  background: var(--surface-readonly);
+  color: var(--text-secondary);
+  cursor: default;
 }
 
 .control:disabled {

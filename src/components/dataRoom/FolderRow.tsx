@@ -34,9 +34,9 @@ type Props = {
 
 /** Una subcarpeta dentro del directorio actual de Data Room — nombre, cantidad de contenido, acciones. */
 export function FolderRow({ folder, docCount, subfolderCount, documentIds, isShared = false, canEdit, isOwner, companyId, onOpen, onRename, onMove, onDelete }: Props) {
-  // Compartir y Actividad son tareas con URL: ?panel=compartir-carpeta-<id> / ?panel=actividad-carpeta-<id>.
-  const [sharing, setSharing] = useUrlPanel(`compartir-carpeta-${folder.id}`);
-  const [viewingActivity, setViewingActivity] = useUrlPanel(`actividad-carpeta-${folder.id}`);
+  // Compartir y Actividad son tareas con URL: ?panel=share-folder-<id> / ?panel=activity-folder-<id>.
+  const [sharing, setSharing] = useUrlPanel(`share-folder-${folder.id}`);
+  const [viewingActivity, setViewingActivity] = useUrlPanel(`activity-folder-${folder.id}`);
   const countLabel = [
     subfolderCount > 0 ? `${subfolderCount} carpeta${subfolderCount === 1 ? "" : "s"}` : null,
     `${docCount} documento${docCount === 1 ? "" : "s"}`,

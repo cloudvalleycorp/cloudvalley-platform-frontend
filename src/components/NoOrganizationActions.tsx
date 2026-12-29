@@ -6,7 +6,7 @@ import { planContactMailto } from "@/lib/plans";
 /**
  * Salidas para una persona sin startup ni fondo (D106: el plan y los créditos son de la organización).
  * Crear la organización propia se ofrece en NoMembershipScreen solo si `onboarding.can_create` lo permite. "Unirme con un código"
- * abre el formulario de código de NoMembershipScreen (?unirme=1) en la pantalla de inicio de cada rol.
+ * abre el formulario de código de NoMembershipScreen (?join=1) en la pantalla de inicio de cada rol.
  */
 export function NoOrganizationActions({
   role,
@@ -21,7 +21,7 @@ export function NoOrganizationActions({
   const home = role === "user" ? "/dashboard" : "/overview";
   const join = () => {
     onNavigate?.();
-    navigate(`${home}?unirme=1`);
+    navigate(`${home}?join=1`);
   };
   return (
     <div className="flex flex-col items-start gap-2">

@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { Badge, Button, IconButton, Switch, TextField, type BadgeVariant } from "@/components/ds";
 import { Label } from "@/components/ui/label";
+import { normalizeReportStatusEntries } from "@/lib/reportStatus";
 import {
   Select,
   SelectContent,
@@ -68,12 +69,12 @@ const PLAN_OPTIONS: { id: PlanFlag; label: string; help: string; on: string; off
 ];
 
 // Revisado 2026-09-21 (Fase 5): antes texto de color plano — el estado
-// "reportado" usaba text-foreground, indistinguible de una etiqueta neutra.
+// "reported" usaba text-foreground, indistinguible de una etiqueta neutra.
 // Ahora siempre Badge, mismo criterio que StatusBadge en el resto de admin.
 const STATUS_CONFIG: Record<ReportStatus, { label: string; variant: BadgeVariant }> = {
-  reportado: { label: "Con datos", variant: "success" },
-  pendiente: { label: "Sin cargar", variant: "neutral" },
-  con_errores: { label: "Con errores", variant: "danger" },
+  reported: { label: "Con datos", variant: "success" },
+  pending: { label: "Sin cargar", variant: "neutral" },
+  with_errors: { label: "Con errores", variant: "danger" },
 };
 
 /** "2026-11" -> "noviembre 2026". Un período mal formado se muestra tal cual. */
@@ -128,8 +129,8 @@ export default function AdminFinancialData() {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
 
-  const [period, setPeriod] = useUrlState<string>("periodo", lastCompletePeriod(), { replace: true });
-  const [companyFilter, setCompanyFilter] = useUrlState<string>("empresa", "all", { replace: true });
+  const [period, setPeriod] = useUrlState<string>("period", lastCompletePeriod(), { replace: true });
+  const [companyFilter, setCompanyFilter] = useUrlState<string>("company", "all", { replace: true });
   const [statuses, setStatuses] = useState<Record<string, ReportStatusEntry>>({});
   // Selector de mes del catálogo: 36 meses hasta el mes en curso, del más nuevo al más viejo. Un período de la URL
   // fuera de esa ventana lo muestra PeriodSelect igual, para no desfasar el selector.
@@ -146,7 +147,7 @@ export default function AdminFinancialData() {
     const [y, mo] = (ok ? [m[1], m[2]] : lastCompletePeriod().split("-")) as [string, string];
     return { year: Number(y), month: Number(mo) };
   }, [period]);
-  // Un ?periodo= inválido en la URL vuelve al último mes cerrado, en vez de pedir un período roto al servidor.
+  // Un ?period= inválido en la URL vuelve al último mes cerrado, en vez de pedir un período roto al servidor.
   useEffect(() => {
     if (!isValidPeriod(period)) setPeriod(lastCompletePeriod());
   }, [period, setPeriod]);
@@ -197,7 +198,7 @@ export default function AdminFinancialData() {
         return;
       }
       const data = await res.json();
-      const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? data.statuses : [];
+      const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? normalizeReportStatusEntries<ReportStatusEntry>(data.statuses) : [];
       setStatuses(Object.fromEntries(list.map((s) => [s.company_id, s])));
       setStatusesError(null);
     } catch {
@@ -566,7 +567,7 @@ export default function AdminFinancialData() {
                       type="button"
                       onClick={() => openHistory(c)}
                       className="hit-target inline-flex rounded-pill"
-                      title={entry.status === "con_errores" ? "Ver el motivo en el historial" : undefined}
+                      title={entry.status === "with_errors" ? "Ver el motivo en el historial" : undefined}
                     >
                       <Badge variant={cfg.variant}>{cfg.label}</Badge>
                     </button>
@@ -602,7 +603,7 @@ export default function AdminFinancialData() {
                       </div>
                       <Button asChild size="sm" variant="secondary" className="self-start">
                         <Link
-                          to={`/admin/startup/${c.company_id}?bloque=plan`}
+                          to={`/admin/startup/${c.company_id}?block=plan`}
                           state={{ backTo: `/admin/financial-data${location.search}`, backLabel: "Volver a Planes y datos" }}
                           aria-label={`Gestionar el plan de ${c.name}`}
                         >

@@ -43,7 +43,7 @@ const series: SeriesFinding = {
 const monthly = (partialJune = false) => [
   { period: "2026-01", value: 950, rows: 3 },
   { period: "2026-05", value: 300, rows: 2 },
-  { period: "2026-06", value: 350, rows: 1, ...(partialJune ? { partial: true, partial_reason: "pocas_filas" as const } : {}) },
+  { period: "2026-06", value: 350, rows: 1, ...(partialJune ? { partial: true, partial_reason: "few_rows" as const } : {}) },
 ];
 
 const dataset: DatasetFinding = {

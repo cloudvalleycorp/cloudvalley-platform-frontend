@@ -80,10 +80,10 @@ export default function AdminConnections() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("estado", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected", "expired"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
-  // La ficha de startup enlaza por id (`?empresa=`), y la de fondo con `?fondo=`.
-  const [companyFilter] = useUrlState<string>("empresa", "", { replace: true });
-  const [fundFilter] = useUrlState<string>("fondo", "", { replace: true });
+  const [statusFilter, setStatusFilter] = useUrlState<StatusFilter>("status", "all", { allowed: ["all", "pending", "connected", "rejected", "cancelled", "disconnected", "expired"], replace: true, notice: (v) => `No reconocemos el estado "${v}". Mostramos todas.` });
+  // La ficha de startup enlaza por id (`?company=`), y la de fondo con `?fund=`.
+  const [companyFilter] = useUrlState<string>("company", "", { replace: true });
+  const [fundFilter] = useUrlState<string>("fund", "", { replace: true });
   const patchUrl = useUrlPatch();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -98,7 +98,7 @@ export default function AdminConnections() {
     enabled: isAdmin,
   });
 
-  // Para validar el id de `?empresa=` o `?fondo=` contra las organizaciones que existen (mismas listas que Usuarios).
+  // Para validar el id de `?company=` o `?fund=` contra las organizaciones que existen (mismas listas que Usuarios).
   const { data: companies = [], isSuccess: companiesLoaded } = useQuery({
     queryKey: ["admin-companies-ids"],
     queryFn: async () => {
@@ -185,7 +185,7 @@ export default function AdminConnections() {
   );
   const visible = statusFilter === "all" ? byId : byId.filter((c) => c.status === statusFilter);
   const idFilterName = orgName ?? (companyFilter ? connections.find((c) => c.company_id === companyFilter)?.company_name : fundFilter ? connections.find((c) => c.fund_id === fundFilter)?.fund_name : undefined);
-  const clearIdFilter = () => patchUrl({ empresa: null, fondo: null }, { replace: true });
+  const clearIdFilter = () => patchUrl({ company: null, fund: null }, { replace: true });
   const {
     query: search,
     setQuery: setSearch,

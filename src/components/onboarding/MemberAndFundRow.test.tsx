@@ -105,7 +105,7 @@ describe("FundOnboardingRow", () => {
     wrap(<FundOnboardingRow />);
     expect(await screen.findByText("Completa el perfil de Fondo Norte")).toBeInTheDocument();
     expect(screen.getByText(/Faltan la vertical y la descripción/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Completar perfil" })).toHaveAttribute("href", "/onboarding?paso=1&next=%2Foverview");
+    expect(screen.getByRole("link", { name: "Completar perfil" })).toHaveAttribute("href", "/onboarding?step=1&next=%2Foverview");
   });
 
   it("móvil: la acción con borde visible va primero y el ícono usa el token del sistema (INV-38)", async () => {

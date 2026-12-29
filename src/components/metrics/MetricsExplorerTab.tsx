@@ -74,23 +74,23 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
   const { user_id: currentUserId } = useAuth();
   const { permissions: memberPerms } = useMemberPermissions(companyId, !isOwner);
   const canEditValues = isOwner || memberPerms?.edit_values === true;
-  // Vista, categoría y período viven en la URL (?vista=anual|mensual, ?categoria=, ?mes=YYYY-MM, ?anio=YYYY):
+  // Vista, categoría y período viven en la URL (?view=annual|monthly, ?category=, ?month=YYYY-MM, ?year=YYYY):
   // se puede compartir el enlace y recargar sin perder el lugar. Vista y categoría hacen push; mes y año, replace.
-  // Sin ?vista=, la última vista elegida (localStorage) es solo el valor por defecto.
+  // Sin ?view=, la última vista elegida (localStorage) es solo el valor por defecto.
   const storedView = (typeof window !== "undefined" && localStorage.getItem(VIEW_KEY)) as ViewMode | null;
-  const [vistaParam, setVistaParam, { invalid: vistaInvalida }] = useUrlState<"anual" | "mensual">(
-    "vista",
-    storedView === "monthly" ? "mensual" : "anual",
-    { allowed: ["anual", "mensual"] },
+  const [vistaParam, setVistaParam, { invalid: vistaInvalida }] = useUrlState<"annual" | "monthly">(
+    "view",
+    storedView === "monthly" ? "monthly" : "annual",
+    { allowed: ["annual", "monthly"] },
   );
-  const view: ViewMode = vistaParam === "mensual" ? "monthly" : "annual";
-  const setView = (v: ViewMode) => setVistaParam(v === "monthly" ? "mensual" : "anual");
-  const [categoriaParam, setCategoriaParam] = useUrlState<string>("categoria", "revenue");
+  const view: ViewMode = vistaParam === "monthly" ? "monthly" : "annual";
+  const setView = (v: ViewMode) => setVistaParam(v);
+  const [categoriaParam, setCategoriaParam] = useUrlState<string>("category", "revenue");
   const activeCat = categoriaParam;
   const setActiveCat = (c: string) => setCategoriaParam(c);
   const patchUrl = useUrlPatch();
-  const [mesParam] = useUrlState<string>("mes", "");
-  const [anioParam] = useUrlState<string>("anio", "");
+  const [mesParam] = useUrlState<string>("month", "");
+  const [anioParam] = useUrlState<string>("year", "");
   // useUrlState solo informa "invalid" con `allowed`; mes y año tienen formato, no lista: se calcula acá con la misma regla que los usa.
   const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
   const ANIO_RE = /^\d{4}$/;
@@ -105,7 +105,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     if (mesInvalido) toast.info(`No reconocemos el mes "${mesInvalido}". Mostramos el último mes cerrado.`);
     if (anioInvalido) toast.info(`No reconocemos el año "${anioInvalido}". Mostramos el año actual.`);
   }, [mesInvalido, anioInvalido]);
-  // Sin ?mes= válido, el último mes cerrado: el mes en curso está incompleto. La fecha se lee al renderizar.
+  // Sin ?month= válido, el último mes cerrado: el mes en curso está incompleto. La fecha se lee al renderizar.
   const closedMonth = parsePeriodString(lastCompletePeriod());
   const mesValido = MES_RE.test(mesParam);
   const period = mesValido
@@ -113,8 +113,8 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     : { month: closedMonth.m, year: closedMonth.y };
   const year = ANIO_RE.test(anioParam) ? Number(anioParam) : new Date().getFullYear();
   const setPeriod = (p: { month: number; year: number }) =>
-    patchUrl({ mes: `${p.year}-${String(p.month).padStart(2, "0")}` }, { replace: true });
-  const setYear = (y: number) => patchUrl({ anio: String(y) }, { replace: true });
+    patchUrl({ month: `${p.year}-${String(p.month).padStart(2, "0")}` }, { replace: true });
+  const setYear = (y: number) => patchUrl({ year: String(y) }, { replace: true });
   const [pageMode, setPageMode] = useState<PageMode>("data");
   const [creatingNew, setCreatingNew] = useState(false);
   const [openInfo, setOpenInfo] = useState<MetricDef | null>(null);
@@ -191,11 +191,11 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     let periodPatch: Record<string, string> = {};
     if (periodParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodParam)) {
       const [py, pm] = periodParam.split("-").map(Number);
-      periodPatch = { mes: periodParam, anio: String(py) };
+      periodPatch = { month: periodParam, year: String(py) };
       void pm;
     }
     // La vista y la categoría se escriben en la misma actualización de la URL (no se pisan con la de abajo).
-    const handoff: Record<string, string> = target ? { vista: "mensual", categoria: target.category } : {};
+    const handoff: Record<string, string> = target ? { view: "monthly", category: target.category } : {};
     if (target) setRowToFocus(target.id);
     const next = new URLSearchParams(searchParams);
     next.delete("load");

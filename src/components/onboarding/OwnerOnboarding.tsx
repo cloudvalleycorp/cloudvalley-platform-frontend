@@ -62,19 +62,19 @@ function timezoneList(extra: (string | null)[]): string[] {
  * 1) tu nombre y el perfil de la startup: industria, y etapa y modelo cuando faltan,
  * 2) huso, formato de números y moneda (se puede dejar para después),
  * 3) la acción que cuenta: cargar el primer dato. Ningún paso bloquea la carga (D63).
- * El paso vive en la URL (?paso=): recargar lo conserva y Atrás vuelve al anterior. Sin ?paso=, al entrar se salta lo que ya está completo.
+ * El paso vive en la URL (?step=): recargar lo conserva y Atrás vuelve al anterior. Sin ?step=, al entrar se salta lo que ya está completo.
  */
 export function OwnerOnboarding() {
   const { user, loading: authLoading, role, isOrgViewer, isAdmin, company_id, company_name, is_owner, full_name, user_id, email, refreshSession } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [step, setStep] = useUrlState<Step>("paso", "1", { allowed: STEPS });
+  const [step, setStep] = useUrlState<Step>("step", "1", { allowed: STEPS });
   const { startup, loading: startupLoading } = useStartup();
   const { settings, isLoading: settingsLoading, error: settingsError, refetch, save, isSaving } = useCompanySettings();
 
   const next = safeInternalPath(searchParams.get("next"));
-  const asked = useRef(searchParams.has("paso"));
+  const asked = useRef(searchParams.has("step"));
   const [landed, setLanded] = useState(false);
   const exitTo = next ?? "/dashboard";
 
@@ -101,7 +101,7 @@ export function OwnerOnboarding() {
     }
   }, [seeded, company_id, startup, startupLoading]);
 
-  // Al entrar sin ?paso=: con todo completo se sale; con el perfil completo se salta al paso 2. Con ?paso= se respeta (retomar).
+  // Al entrar sin ?step=: con todo completo se sale; con el perfil completo se salta al paso 2. Con ?step= se respeta (retomar).
   const profileDone = !!startup && !!startup.stage && !!startup.business_model;
   useEffect(() => {
     if (landed || !company_id || startupLoading || settingsLoading || !startup || !settings) return;

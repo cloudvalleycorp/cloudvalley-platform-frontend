@@ -73,9 +73,9 @@ describe.each([true, false])("Menú de la startup: Métricas y Valores como íte
     ["/metrics", "Métricas"],
     ["/metrics?tab=overview", "Métricas"],
     ["/metrics?tab=zzz", "Métricas"],
-    ["/metrics?mes=2026-11", "Métricas"],
+    ["/metrics?month=2026-11", "Métricas"],
     ["/metrics?tab=explorer", "Valores"],
-    ["/metrics?tab=explorer&mes=2026-11", "Valores"],
+    ["/metrics?tab=explorer&month=2026-11", "Valores"],
     ["/metrics/m_cac", "Valores"],
   ])("en %s el único activo es %s", (path, esperado) => {
     renderAt(path);

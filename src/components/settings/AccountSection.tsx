@@ -141,7 +141,7 @@ export function AccountSection({
             <p className="text-text-secondary">Dentro de esos 30 días solo nuestro equipo puede reactivarla: escríbenos. Después no se puede recuperar.</p>
           )}
         </div>
-        <FormField label={<>Para confirmar, escribe <strong className="font-semibold text-text select-all">{expected}</strong></>} htmlFor="account-confirm">
+        <FormField label={<>Para confirmar, escribe <strong className="font-medium text-text select-all">{expected}</strong></>} htmlFor="account-confirm">
           <Input
             id="account-confirm"
             autoComplete="off"
@@ -166,7 +166,7 @@ export function AccountSection({
               </button>
             )}
             {failure.action === "team" && (
-              <Link to="/settings?bloque=miembros" onClick={close} className="underline underline-offset-2 hover:no-underline">
+              <Link to="/settings?block=members" onClick={close} className="underline underline-offset-2 hover:no-underline">
                 Ir al equipo
               </Link>
             )}

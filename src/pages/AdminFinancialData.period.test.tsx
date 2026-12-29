@@ -87,11 +87,11 @@ describe("AdminFinancialData: período y rótulos", () => {
     expect(await screen.findByText("Datos de marzo 2025")).toBeInTheDocument();
   });
 
-  it("un ?periodo= inválido vuelve al último mes cerrado", async () => {
+  it("un ?period= inválido vuelve al último mes cerrado", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/admin/financial-data?periodo=basura"]}>
+        <MemoryRouter initialEntries={["/admin/financial-data?period=basura"]}>
           <AdminFinancialData />
         </MemoryRouter>
       </QueryClientProvider>
@@ -100,11 +100,11 @@ describe("AdminFinancialData: período y rótulos", () => {
     expect(statusUrls.every((u) => !u.includes("basura"))).toBe(true);
   });
 
-  it("un ?periodo= futuro vuelve al último mes cerrado y no se pide al servidor", async () => {
+  it("un ?period= futuro vuelve al último mes cerrado y no se pide al servidor", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/admin/financial-data?periodo=2030-01"]}>
+        <MemoryRouter initialEntries={["/admin/financial-data?period=2030-01"]}>
           <AdminFinancialData />
         </MemoryRouter>
       </QueryClientProvider>
@@ -135,7 +135,7 @@ describe("AdminFinancialData: período y rótulos", () => {
     expect(alert).toBeTruthy();
     expect(screen.queryByText("Sin cargar")).not.toBeInTheDocument();
     failStatuses = false;
-    statuses = [{ company_id: "a", company_name: "Alfa", period: "2026-11", status: "reportado", last_import_log_id: null }];
+    statuses = [{ company_id: "a", company_name: "Alfa", period: "2026-11", status: "reported", last_import_log_id: null }];
     fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Con datos")).toBeInTheDocument();
     expect(screen.queryByText(/No pudimos cargar los datos cargados/)).not.toBeInTheDocument();

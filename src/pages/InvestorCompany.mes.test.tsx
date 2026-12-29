@@ -207,11 +207,11 @@ describe("INV-21: selector de mes en Métricas", () => {
     expect(screen.getByText("Mes")).toBeVisible();
   });
 
-  it("2 elegir septiembre pone ?mes=2026-09 con replace y las tarjetas muestran septiembre", async () => {
+  it("2 elegir septiembre pone ?month=2026-09 con replace y las tarjetas muestran septiembre", async () => {
     await openMetrics();
     expect(screen.getByText(/444/)).toBeInTheDocument();
     choose("Sep 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-09"));
+    await waitFor(() => expect(url()).toContain("month=2026-09"));
     expect(url()).toContain("tab=metrics");
     expect(screen.getByTestId("nav").textContent).toBe("REPLACE");
     expect(screen.getByText(/Valores de septiembre 2026 y su cambio frente al mes anterior\./)).toBeInTheDocument();
@@ -219,8 +219,8 @@ describe("INV-21: selector de mes en Métricas", () => {
     expect(screen.queryByText(/444/)).not.toBeInTheDocument();
   });
 
-  it("3 ?tab=metrics&mes=2026-09 abre en septiembre", async () => {
-    await openMetrics("&mes=2026-09");
+  it("3 ?tab=metrics&month=2026-09 abre en septiembre", async () => {
+    await openMetrics("&month=2026-09");
     expect(screen.getByText(/Valores de septiembre 2026/)).toBeInTheDocument();
     expect(screen.getByText(/222/)).toBeInTheDocument();
     expect(screen.queryByText(/Te mostramos/)).not.toBeInTheDocument();
@@ -229,11 +229,11 @@ describe("INV-21: selector de mes en Métricas", () => {
   it("4 el rango de datos es fijo de 60 meses: se pide una sola vez aunque se cambie tres veces de mes", async () => {
     await openMetrics();
     choose("Sep 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-09"));
+    await waitFor(() => expect(url()).toContain("month=2026-09"));
     choose("Oct 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-10"));
+    await waitFor(() => expect(url()).toContain("month=2026-10"));
     choose("Ago 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-08"));
+    await waitFor(() => expect(url()).toContain("month=2026-08"));
     const calls = recordsCalls();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("from=2021-12");
@@ -241,7 +241,7 @@ describe("INV-21: selector de mes en Métricas", () => {
   });
 
   it("5 con septiembre elegido, lastDataPeriod del Resumen sigue siendo el último mes con dato", async () => {
-    await openMetrics("&mes=2026-09");
+    await openMetrics("&month=2026-09");
     clickTab("Resumen");
     expect((await screen.findByTestId("last-data")).textContent).toBe("2026-11");
   });
@@ -377,7 +377,7 @@ describe("INV-21: el mes del update no se mezcla con el de Métricas (regresión
     clickTab("Métricas");
     await screen.findByText("Ventas");
     choose("Sep 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-09"));
+    await waitFor(() => expect(url()).toContain("month=2026-09"));
     clickTab("Updates");
     await waitFor(() => expect(screen.getByTestId("section").dataset.period).toBe("2026-10"));
     expect(screen.getByText("Período: Oct 2026")).toBeInTheDocument();
@@ -400,21 +400,21 @@ describe("INV-21: el mes del update no se mezcla con el de Métricas (regresión
       const periods = args[1] as string[];
       return { valuesByPeriod: Object.fromEntries(periods.map((p) => [p, { k: Number(p.slice(5)) }])), loading: false, failure: null };
     };
-    renderAt("/companies/c1?tab=metrics&mes=2026-09");
+    renderAt("/companies/c1?tab=metrics&month=2026-09");
     await screen.findByText("Ventas");
     clickTab("Updates");
     const section = await screen.findByTestId("section");
     expect(JSON.parse(section.dataset.raw!)).toEqual({ k: 10 });
   });
 
-  it("12 ir y volver entre pestañas conserva ?mes=", async () => {
-    await openMetrics("&mes=2026-09");
+  it("12 ir y volver entre pestañas conserva ?month=", async () => {
+    await openMetrics("&month=2026-09");
     clickTab("Updates");
     await waitFor(() => expect(url()).toContain("tab=updates"));
-    expect(url()).toContain("mes=2026-09");
+    expect(url()).toContain("month=2026-09");
     clickTab("Métricas");
     await waitFor(() => expect(url()).toContain("tab=metrics"));
-    expect(url()).toContain("mes=2026-09");
+    expect(url()).toContain("month=2026-09");
     expect(screen.getByText(/Valores de septiembre 2026/)).toBeInTheDocument();
   });
 
@@ -423,7 +423,7 @@ describe("INV-21: el mes del update no se mezcla con el de Métricas (regresión
     const link = await screen.findByRole("button", { name: "Ver todas las métricas de octubre 2026" });
     fireEvent.click(link);
     await waitFor(() => expect(url()).toContain("tab=metrics"));
-    expect(url()).toContain("mes=2026-10");
+    expect(url()).toContain("month=2026-10");
     expect(url()).not.toContain("report=");
     expect(screen.getByTestId("nav").textContent).toBe("PUSH");
     expect(await screen.findByText(/Valores de octubre 2026/)).toBeInTheDocument();
@@ -432,11 +432,11 @@ describe("INV-21: el mes del update no se mezcla con el de Métricas (regresión
     expect(screen.getByText("Período: Oct 2026")).toBeInTheDocument();
   });
 
-  it("13b un update con period 2026-9 lleva a mes=2026-09 sin aviso", async () => {
+  it("13b un update con period 2026-9 lleva a month=2026-09 sin aviso", async () => {
     sharedState.v = report("2026-9");
     renderAt("/companies/c1?tab=updates");
     fireEvent.click(await screen.findByRole("button", { name: "Ver todas las métricas de septiembre 2026" }));
-    await waitFor(() => expect(url()).toContain("mes=2026-09"));
+    await waitFor(() => expect(url()).toContain("month=2026-09"));
     await screen.findByText(/Valores de septiembre 2026/);
     expect(screen.queryByText(/Te mostramos/)).not.toBeInTheDocument();
   });
@@ -502,28 +502,28 @@ describe("INV-21: opciones del selector", () => {
   });
 });
 
-describe("INV-21: ?mes= que no se puede usar", () => {
+describe("INV-21: ?month= que no se puede usar", () => {
   it("16a un mes futuro: aviso exacto, mes por defecto y la URL no se reescribe", async () => {
-    await openMetrics("&mes=2027-02");
+    await openMetrics("&month=2027-02");
     expect(screen.getByText("El mes de febrero 2027 todavía no empezó. Te mostramos noviembre 2026.")).toBeInTheDocument();
     expect(screen.getByText(/Valores de noviembre 2026/)).toBeInTheDocument();
-    expect(url()).toContain("mes=2027-02");
+    expect(url()).toContain("month=2027-02");
   });
 
   it("16b un mes de hace más de 36 meses: aviso del tope de 36 meses, no de falta de datos", async () => {
-    await openMetrics("&mes=2023-11");
+    await openMetrics("&month=2023-11");
     expect(screen.getByText("Puedes ver hasta 36 meses atrás. Te mostramos noviembre 2026.")).toBeInTheDocument();
-    expect(url()).toContain("mes=2023-11");
+    expect(url()).toContain("month=2023-11");
   });
 
   it("16c un valor ilegible: aviso exacto", async () => {
-    await openMetrics("&mes=hola");
+    await openMetrics("&month=hola");
     expect(screen.getByText("Ese mes no es válido. Te mostramos noviembre 2026.")).toBeInTheDocument();
-    expect(url()).toContain("mes=hola");
+    expect(url()).toContain("month=hola");
   });
 
   it("17 un mes dentro de 36 meses fuera de las opciones se acepta y aparece como opción", async () => {
-    await openMetrics("&mes=2025-03");
+    await openMetrics("&month=2025-03");
     expect(screen.queryByText(/Te mostramos/)).not.toBeInTheDocument();
     expect(screen.getByText(/Valores de marzo 2025/)).toBeInTheDocument();
     expect(optionNames()).toContain("Mar 2025");
@@ -532,10 +532,10 @@ describe("INV-21: ?mes= que no se puede usar", () => {
   it("18 la URL lleva AAAA-MM con cero aunque el selector use AAAA-M: septiembre y octubre", async () => {
     await openMetrics();
     choose("Sep 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-09"));
+    await waitFor(() => expect(url()).toContain("month=2026-09"));
     choose("Oct 2026");
-    await waitFor(() => expect(url()).toContain("mes=2026-10"));
-    expect(url()).not.toContain("mes=2026-9&");
+    await waitFor(() => expect(url()).toContain("month=2026-10"));
+    expect(url()).not.toContain("month=2026-9&");
   });
 });
 
@@ -586,7 +586,7 @@ describe("INV-21: sin acceso, sin compartir y textos", () => {
 
 describe("INV-21: integridad del rango de datos", () => {
   it("22 el rango pedido llega 24 meses antes del mes elegible más viejo (SUMLAST, AVGLAST y YTD no calculan con menos meses)", async () => {
-    await openMetrics("&mes=2024-01");
+    await openMetrics("&month=2024-01");
     const [call] = recordsCalls();
     const from = /from=(\d{4})-(\d{2})/.exec(call)!;
     const fromIndex = Number(from[1]) * 12 + Number(from[2]);
@@ -606,7 +606,7 @@ describe("INV-21: integridad del rango de datos", () => {
   it("los períodos de campos de la fuente son la unión de los dos meses, sin repetidos y ordenados", async () => {
     defs = [A, F];
     sharedState.v = report("2026-10", { sections: [{ title: "x", subtitle: null, blocks: [{ metric_id: "f" }] }] });
-    await openMetrics("&mes=2026-09");
+    await openMetrics("&month=2026-09");
     const periods = rawCalls.v[rawCalls.v.length - 1].periods;
     expect(new Set(periods).size).toBe(periods.length);
     expect(periods).toEqual([...periods].sort());

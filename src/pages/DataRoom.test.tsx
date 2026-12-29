@@ -204,8 +204,8 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   const tabOf = (name: string) => screen.getByRole("tab", { name });
   const openTab = (name: string) => fireEvent.mouseDown(tabOf(name), { button: 0 });
 
-  it("?tab=accesos abre Accesos y marca la pestaña activa", () => {
-    renderAt("/data-room?tab=accesos");
+  it("?tab=access abre Accesos y marca la pestaña activa", () => {
+    renderAt("/data-room?tab=access");
     expect(screen.getByRole("tablist", { name: "Vista del Data Room" })).toBeInTheDocument();
     expect(tabOf("Accesos")).toHaveAttribute("aria-selected", "true");
     expect(tabOf("Explorar")).toHaveAttribute("aria-selected", "false");
@@ -214,7 +214,7 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   it("cambiar de pestaña escribe ?tab= en la URL", () => {
     renderAt("/data-room");
     openTab("Accesos");
-    expect(screen.getByTestId("where").textContent).toBe("/data-room?tab=accesos");
+    expect(screen.getByTestId("where").textContent).toBe("/data-room?tab=access");
     openTab("Explorar");
     expect(screen.getByTestId("where").textContent).toBe("/data-room");
   });
@@ -225,13 +225,13 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
   });
 
   it("una carpeta inexistente vuelve a la raíz y limpia la URL", async () => {
-    renderAt("/data-room?carpeta=borrada");
+    renderAt("/data-room?folder=borrada");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/data-room"));
   });
 
-  it("?carpeta=sin-categorizar se conserva", () => {
-    renderAt("/data-room?carpeta=sin-categorizar");
-    expect(screen.getByTestId("where").textContent).toBe("/data-room?carpeta=sin-categorizar");
+  it("?folder=uncategorized se conserva", () => {
+    renderAt("/data-room?folder=uncategorized");
+    expect(screen.getByTestId("where").textContent).toBe("/data-room?folder=uncategorized");
   });
 });
 
@@ -344,7 +344,7 @@ describe("DataRoom: subir a una carpeta compartida (FND-24)", () => {
     // Las filas con documentos montan ShareDialog, que usa react-query.
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={["/data-room?carpeta=f1"]}>
+        <MemoryRouter initialEntries={["/data-room?folder=f1"]}>
           <DataRoom />
         </MemoryRouter>
       </QueryClientProvider>

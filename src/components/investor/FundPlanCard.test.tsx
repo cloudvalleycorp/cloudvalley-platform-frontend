@@ -39,7 +39,7 @@ describe("FundPlanCard (trato de tú)", () => {
   it("dice que la conexión con Claude está en preparación y lleva a Integraciones", async () => {
     renderIt();
     expect(await screen.findByText(/Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver en Integraciones" })).toHaveAttribute("href", "/settings?bloque=integraciones");
+    expect(screen.getByRole("link", { name: "Ver en Integraciones" })).toHaveAttribute("href", "/settings?block=integrations");
   });
 
   it("no muestra etiqueta Basic ni Premium del fondo, ni al dueño ni al miembro, aunque el servidor mande plan", async () => {

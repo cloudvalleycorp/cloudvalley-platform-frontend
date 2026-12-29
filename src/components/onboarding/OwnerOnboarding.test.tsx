@@ -69,20 +69,20 @@ beforeEach(() => {
 });
 
 describe("OwnerOnboarding", () => {
-  it("el paso vive en la URL: recargar en ?paso=2 conserva el paso 2", () => {
-    renderAt("/onboarding?paso=2");
+  it("el paso vive en la URL: recargar en ?step=2 conserva el paso 2", () => {
+    renderAt("/onboarding?step=2");
     expect(screen.getByText("Paso 2 de 3")).toBeInTheDocument();
   });
 
   it("Atrás vuelve al paso anterior", () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     fireEvent.click(screen.getByRole("button", { name: "Atrás" }));
     expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/onboarding");
   });
 
   it("sugiere huso del navegador y formato con vista previa, y no guarda hasta confirmar el formato", async () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByTestId("tz").textContent).toBe("America/Argentina/Buenos_Aires");
     expect(screen.getByText(/lo más probable es 1\.234,56/)).toBeInTheDocument();
     const guardar = screen.getByRole("button", { name: "Guardar y seguir" });
@@ -99,12 +99,12 @@ describe("OwnerOnboarding", () => {
 
   it("sin moneda inequívoca no prefija ninguna", () => {
     mockZone("America/Panama");
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName("Moneda base: sin elegir");
   });
 
   it("la moneda empieza sin elegir aunque el huso la sugiera, y no se envía base_currency", async () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName("Moneda base: sin elegir");
     expect(screen.getByText("Se propone al cargar valores de dinero. Puedes elegir otra en cada valor.")).toBeInTheDocument();
     expect(screen.queryByText(/Sugerida por tu huso horario/)).toBeNull();
@@ -117,26 +117,26 @@ describe("OwnerOnboarding", () => {
 
   it("mientras guarda, los controles quedan deshabilitados y no se ofrece 'Cámbialo si estás de viaje'", () => {
     settingsHook.v = { ...settingsHook.v, isSaving: true };
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByRole("button", { name: "Guardando…" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toBeDisabled();
     expect(screen.queryByText(/Cámbialo si estás de viaje/)).toBeNull();
   });
 
   it("el motivo del botón va debajo y ligado a él", () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByRole("button", { name: "Guardar y seguir" })).toHaveAccessibleDescription("Confirma el formato de números para guardar.");
   });
 
   it("con un huso guardado distinto del detectado no se dice 'Cámbialo si estás de viaje'", () => {
     settingsHook.v = { ...settingsHook.v, settings: { ...noSettings, timezone: "America/Mexico_City", missing: ["number_format", "base_currency"] } };
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.queryByText(/Cámbialo si estás de viaje/)).toBeNull();
   });
 
   it("un 403 plan_read_only al guardar no dice 'Solo el dueño'; sin ese code sí lo dice el servidor", async () => {
     save.mockRejectedValueOnce(Object.assign(new Error("Tu startup está en solo lectura."), { status: 403, code: "plan_read_only" }));
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Tu startup está en solo lectura.");
@@ -144,7 +144,7 @@ describe("OwnerOnboarding", () => {
   });
 
   it("el formato es un grupo de radio con flechas y la detectada lleva Sugerido sin estar marcada", async () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     const es = screen.getByRole("radio", { name: /1\.234,56/ });
     expect(es).toHaveAccessibleName(/Sugerido/);
     expect(es).toHaveAttribute("aria-checked", "false");
@@ -155,13 +155,13 @@ describe("OwnerOnboarding", () => {
 
   it("la moneda ya guardada se muestra y manda sobre la sugerencia", () => {
     settingsHook.v = { ...settingsHook.v, settings: { ...noSettings, base_currency: "EUR", missing: ["timezone", "number_format"] } };
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByRole("combobox", { name: /^Moneda base:/ })).toHaveAccessibleName(/Euro|EUR/);
   });
 
   it("un error al guardar se muestra y deja reintentar", async () => {
     save.mockRejectedValueOnce(Object.assign(new Error("El formato de números no es válido."), { status: 400 }));
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("El formato de números no es válido.");
@@ -169,14 +169,14 @@ describe("OwnerOnboarding", () => {
   });
 
   it("Completar después no deja callejón: lleva al Dashboard y no se vuelve a forzar", () => {
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     fireEvent.click(screen.getByRole("button", { name: "Completar después" }));
     expect(screen.getByText("dashboard")).toBeInTheDocument();
     expect(localStorage.getItem("cv_onboarding_skipped:c1")).toBe("1");
   });
 
   it("el paso 3 ofrece cargar el primer dato y armar un reporte", () => {
-    renderAt("/onboarding?paso=3");
+    renderAt("/onboarding?step=3");
     expect(screen.getByRole("link", { name: "Cargar mi primer dato" }).getAttribute("href")).toBe("/metrics?tab=explorer");
     expect(screen.getByRole("link", { name: "Armar mi primer reporte" }).getAttribute("href")).toBe("/reporting");
   });
@@ -188,25 +188,25 @@ describe("OwnerOnboarding", () => {
     expect(await screen.findByText("dashboard")).toBeInTheDocument();
   });
 
-  it("sin ?paso=, con el perfil completo salta el paso 1 y cae en el 2", async () => {
+  it("sin ?step=, con el perfil completo salta el paso 1 y cae en el 2", async () => {
     startupHook.v = { startup: { ...complete }, loading: false };
     renderAt("/onboarding");
     expect(await screen.findByText("Paso 2 de 3")).toBeInTheDocument();
   });
 
-  it("sin ?paso=, con el perfil incompleto empieza en el paso 1", async () => {
+  it("sin ?step=, con el perfil incompleto empieza en el paso 1", async () => {
     renderAt("/onboarding");
     expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
   });
 
-  it("con ?paso=1 se respeta aunque el perfil esté completo (retomar)", () => {
+  it("con ?step=1 se respeta aunque el perfil esté completo (retomar)", () => {
     startupHook.v = { startup: { ...complete }, loading: false };
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
   });
 
   it("paso 1: título con el nombre de la startup y pide etapa y modelo cuando faltan", () => {
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(screen.getByRole("heading", { name: "Completa el perfil de Acme" })).toBeInTheDocument();
     expect(screen.getByLabelText("Etapa")).toBeInTheDocument();
     expect(screen.getByLabelText("Modelo de negocio")).toBeInTheDocument();
@@ -214,14 +214,14 @@ describe("OwnerOnboarding", () => {
 
   it("paso 1: no pide la etapa ni el modelo que ya tiene", () => {
     startupHook.v = { startup: { ...complete, stage: "seed", business_model: null }, loading: false };
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     expect(screen.queryByLabelText("Etapa")).toBeNull();
     expect(screen.getByLabelText("Modelo de negocio")).toBeInTheDocument();
   });
 
   it("paso 1: guarda etapa y modelo con el PATCH del dueño y sigue al paso 2", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.change(screen.getByLabelText("Etapa"), { target: { value: "seed" } });
     fireEvent.change(screen.getByLabelText("Modelo de negocio"), { target: { value: "saas" } });
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
@@ -232,7 +232,7 @@ describe("OwnerOnboarding", () => {
 
   it("paso 1: sin elegir etapa ni modelo no los manda (no bloquea el uso)", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-    renderAt("/onboarding?paso=1");
+    renderAt("/onboarding?step=1");
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
     await waitFor(() => expect(screen.getByText("Paso 2 de 3")).toBeInTheDocument());
     const patch = fetchMock.mock.calls.find(([url, init]) => String(url).includes("manage-companies") && init?.method === "PATCH");
@@ -242,7 +242,7 @@ describe("OwnerOnboarding", () => {
 
   it("un miembro (no dueño) no pasa por el alta del dueño", () => {
     auth.v = { ...auth.v, is_owner: false };
-    renderAt("/onboarding?paso=2");
+    renderAt("/onboarding?step=2");
     expect(screen.getByText("dashboard")).toBeInTheDocument();
   });
 
