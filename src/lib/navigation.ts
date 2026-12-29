@@ -123,6 +123,7 @@ const ANALYTICS_ID_PARAMS = ["doc", "task", "report", "q", "next"] as const;
 
 /** S-D3: rutas con un id en el path; la analítica recibe la plantilla. El orden importa: primero las más específicas. */
 const ID_ROUTE_TEMPLATES: ReadonlyArray<[RegExp, string]> = [
+  [/^\/conectar-ia\/[^/]+/, "/conectar-ia/:tx"],
   [/^\/admin\/startup\/[^/]+/, "/admin/startup/:id"],
   [/^\/admin\/funds\/[^/]+/, "/admin/funds/:id"],
   [/^\/funds\/[^/]+/, "/funds/:id"],

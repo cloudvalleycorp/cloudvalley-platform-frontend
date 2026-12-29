@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { MemorySection } from "./MemorySection";
 
-const h = vi.hoisted(() => ({ auth: { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null } as Record<string, unknown>, toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth }));
+const h = vi.hoisted(() => ({ auth: { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null } as Record<string, unknown>, toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth, REQUEST_MAGIC_LINK_URL: "https://api.test/request-magic-link" }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
 type Route = (init?: RequestInit) => { status?: number; body: unknown };
@@ -89,7 +89,7 @@ function setup(requested = true) {
 
 beforeEach(() => {
   calls.length = 0;
-  h.auth = { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null };
+  h.auth = { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null };
   h.toast.success.mockClear();
   h.toast.error.mockClear();
   routes = baseRoutes();
@@ -363,15 +363,18 @@ describe("confirmar y descartar", () => {
     expect(panel).toHaveTextContent("Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Confirmar.");
   });
 
-  it("R9: el panel de la tarjeta es un enlace real a otra pestaña con noopener, sin window.open, y no navega la actual", async () => {
+  it("R9: el panel de la tarjeta envía el enlace desde la misma pantalla, sin window.open ni navegar, y la tarjeta sigue", async () => {
     routes["brain-confirm"] = () => ({ status: 401, body: { code: "reauth_required" } });
+    routes["request-magic-link"] = () => ({ body: {} });
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     setup();
     await userEvent.click((await screen.findAllByRole("button", { name: "Confirmar" }))[0]);
-    const link = within(await screen.findByTestId("memory-reauth")).getByRole("link", { name: "Confirmar que soy yo" });
-    expect(link).toHaveAttribute("href", "/login?reauth=1&next=%2Fsettings%2Fmemoria");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
+    const panel = await screen.findByTestId("memory-reauth");
+    expect(within(panel).queryByRole("link")).toBeNull();
+    await userEvent.click(within(panel).getByRole("button", { name: "Confirmar que soy yo" }));
+    const sent = calls.find((c) => c.startsWith("POST request-magic-link"));
+    expect(JSON.parse(sent!.replace("POST request-magic-link ", ""))).toEqual({ email: "ana@example.com", next: "/settings/memoria" });
+    expect(await within(panel).findByText(/Te enviamos un enlace a ana@example\.com/)).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
     expect(screen.getByTestId("memory-reauth")).toBeInTheDocument();
     open.mockRestore();
