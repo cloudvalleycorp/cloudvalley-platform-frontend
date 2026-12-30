@@ -78,9 +78,19 @@ describe("InputsPanel: línea de origen con IA", () => {
     expect(screen.getByText("Cargado con IA por Mario el 30 de octubre de 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Cargado a mano/);
   });
-  it("autor sin resolver: Un miembro del equipo", () => {
+  it("autor sin resolver: no nombra a nadie", () => {
     setup({ ...ai });
-    expect(screen.getByText(/Cargado con IA por Un miembro del equipo el/)).toBeInTheDocument();
+    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Un miembro del equipo/);
+  });
+  it("cuenta eliminada: lo cargado con IA se queda y la línea no dice quién lo cargó", () => {
+    setup({ ...ai, submitted_by_name: "Persona eliminada" });
+    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Persona eliminada/);
+  });
+  it("cuenta eliminada con nombre local en la lista: tampoco la nombra", () => {
+    setup({ ...ai }, () => "Persona eliminada");
+    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
   });
   it("con corrección se oculta la línea de IA y queda Corregido", () => {
     setup({ ...ai, submitted_by_name: "Mario", edited_by_user_id: "u8", edited_by_name: "Lucia", edited_at: "2026-11-02T15:00:00Z" });
