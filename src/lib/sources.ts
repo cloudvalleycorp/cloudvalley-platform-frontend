@@ -183,7 +183,7 @@ export function regionConnectionsFor(connections: SheetConnection[], opts: { spr
 // ---------------------------------------------------------------------------
 // Historial unificado
 
-export type HistoryKind = "manual" | "upload" | "resync" | "schedule";
+export type HistoryKind = "manual" | "ai" | "upload" | "resync" | "schedule";
 export type HistoryFilter = "all" | "manual" | "upload" | "resync";
 
 export type HistoryRow = {
@@ -248,7 +248,7 @@ export function importRow(i: WorkbookImport, canUndo: boolean): HistoryRow {
   };
 }
 
-export type ManualLog = { import_log_id: string; source_type: string; period: string | null; status: string; rows_processed: number; rows_rejected: number; finished_at: string | null; started_at: string };
+export type ManualLog = { import_log_id: string; source_type: string; period: string | null; status: string; rows_processed: number; rows_rejected: number; finished_at: string | null; started_at: string; triggered_by?: string | null };
 
 const MANUAL_SOURCES = new Set(["manual_form", "sheet", "stripe"]);
 const SOURCE_TITLE: Record<string, string> = { sheet: "Lectura de una hoja de Google", stripe: "Carga desde Stripe" };
@@ -260,10 +260,12 @@ export function manualRows(logs: ManualLog[]): HistoryRow[] {
     .map((l) => {
       const n = l.rows_processed;
       const manual = l.source_type === "manual_form";
+      // Lo cargado por la IA (MCP) también se guarda como manual_form: se distingue por triggered_by.
+      const byAi = manual && l.triggered_by === "mcp";
       return {
         id: l.import_log_id,
-        kind: (manual ? "manual" : l.source_type === "sheet" ? "resync" : "upload") as HistoryKind,
-        title: manual ? (l.period ? `Carga a mano: ${periodWord(l.period)}` : "Carga a mano") : (SOURCE_TITLE[l.source_type] ?? "Carga"),
+        kind: (byAi ? "ai" : manual ? "manual" : l.source_type === "sheet" ? "resync" : "upload") as HistoryKind,
+        title: byAi ? (l.period ? `Carga con IA: ${periodWord(l.period)}` : "Carga con IA") : manual ? (l.period ? `Carga a mano: ${periodWord(l.period)}` : "Carga a mano") : (SOURCE_TITLE[l.source_type] ?? "Carga"),
         when: l.finished_at ?? l.started_at,
         meta: `${dateTime(l.finished_at ?? l.started_at)} · ${n} ${n === 1 ? "valor guardado" : "valores guardados"}${l.rows_rejected ? `, ${l.rows_rejected} rechazados` : ""}`,
         status: "applied" as const,

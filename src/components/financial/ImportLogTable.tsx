@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { groupRowErrors, type ImportLogEntry } from "@/lib/financialData";
+import { loadOriginLabel } from "@/lib/loadOrigin";
 import { EmptyState } from "@/components/EmptyState";
 
 // El historial puede tener decenas de entradas (una por sync/carga) sin
@@ -32,7 +33,7 @@ export function ImportLogTable({ logs, emptyLabel }: { logs: ImportLogEntry[]; e
                   <span className="text-xs text-text-secondary uppercase tracking-normal">{log.source_type}</span>
                 </div>
                 <div className="text-xs text-text-secondary mt-1">
-                  {new Date(log.started_at).toLocaleString("es-AR")} · {log.triggered_by}
+                  {new Date(log.started_at).toLocaleString("es-AR")} · {loadOriginLabel(log.triggered_by)}
                 </div>
               </div>
               <span

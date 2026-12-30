@@ -131,12 +131,14 @@ export function InputsPanel({
   const [historialParam, setHistorialParam] = useUrlState<string>("history", "");
   const resolveName = memberName ?? (() => null);
 
-  // Una sola línea de texto con el origen del valor; si falta el origen no se escribe nada.
+  // Una sola línea de texto con el origen del valor; si falta el origen (o no se conoce) no se escribe nada.
+  // Con origen "mcp" la línea dice "Cargado con IA"; si el valor se corrigió después, queda solo "Corregido por…".
   const originLineFor = (meta: RecordMetaLike | undefined): string | null => {
-    if (!meta || meta.origin !== "manual") return null;
+    if (!meta || (meta.origin !== "manual" && meta.origin !== "mcp")) return null;
+    if (meta.origin === "mcp" && editedLineFor(meta)) return null;
     const who = meta.submitted_by_user_id ? ` por ${authorName(meta.submitted_by_name) ?? resolveName(meta.submitted_by_user_id) ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
-    return `Cargado a mano${who}${when ? ` el ${when}` : ""}`;
+    return `${meta.origin === "mcp" ? "Cargado con IA" : "Cargado a mano"}${who}${when ? ` el ${when}` : ""}`;
   };
   const originLine = (key: string): string | null => originLineFor(recordMeta?.[key]);
   // "Corregido por {nombre} el {fecha}": solo si el servidor informó la corrección.

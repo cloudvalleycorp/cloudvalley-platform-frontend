@@ -70,3 +70,29 @@ describe("InputsPanel: nombre de quien cargó, que manda el servidor", () => {
     expect(screen.getByText(/Un miembro del equipo/)).toBeInTheDocument();
   });
 });
+
+describe("InputsPanel: línea de origen con IA", () => {
+  const ai = { ...base, origin: "mcp" };
+  it("origin mcp: Cargado con IA por el nombre y la fecha", () => {
+    setup({ ...ai, submitted_by_name: "Mario" });
+    expect(screen.getByText("Cargado con IA por Mario el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Cargado a mano/);
+  });
+  it("autor sin resolver: Un miembro del equipo", () => {
+    setup({ ...ai });
+    expect(screen.getByText(/Cargado con IA por Un miembro del equipo el/)).toBeInTheDocument();
+  });
+  it("con corrección se oculta la línea de IA y queda Corregido", () => {
+    setup({ ...ai, submitted_by_name: "Mario", edited_by_user_id: "u8", edited_by_name: "Lucia", edited_at: "2026-11-02T15:00:00Z" });
+    expect(screen.queryByText(/Cargado con IA/)).toBeNull();
+    expect(screen.getByText("Corregido por Lucia el 2 de noviembre de 2026")).toBeInTheDocument();
+  });
+  it("origen nulo o desconocido: ninguna línea, nunca Cargado a mano", () => {
+    setup({ ...base, origin: null, submitted_by_name: "Mario" });
+    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado con IA/);
+  });
+  it("origen desconocido: ninguna línea", () => {
+    setup({ ...base, origin: "algo_nuevo", submitted_by_name: "Mario" });
+    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado con IA/);
+  });
+});

@@ -132,6 +132,16 @@ describe("historial", () => {
     expect(rows[0].title).toBe("Carga a mano: abril 2026");
     expect(rows[0].meta).toContain("3 valores guardados");
   });
+  it("las cargas hechas por la IA se titulan Carga con IA y no entran en el filtro A mano", () => {
+    const [ai, manual] = manualRows([
+      { import_log_id: "a", source_type: "manual_form", period: "2026-04", status: "success", rows_processed: 2, rows_rejected: 0, finished_at: "2026-10-07T10:51:00Z", started_at: "2026-10-07T10:51:00Z", triggered_by: "mcp" },
+      { import_log_id: "b", source_type: "manual_form", period: "2026-05", status: "success", rows_processed: 1, rows_rejected: 0, finished_at: "2026-10-06T10:51:00Z", started_at: "2026-10-06T10:51:00Z", triggered_by: "manual" },
+    ]);
+    expect(ai.title).toBe("Carga con IA: abril 2026");
+    expect(manual.title).toBe("Carga a mano: mayo 2026");
+    expect(mergeHistory([], [ai, manual], "manual", null).map((r) => r.id)).toEqual(["b"]);
+    expect(mergeHistory([], [ai, manual], "all", null)).toHaveLength(2);
+  });
   it("los filtros por tipo y por planilla", () => {
     const upload = importRow(imp({ confirmation_id: "u" }), true);
     const auto = importRow(imp({ confirmation_id: "r", origin: "resync", triggered_by: "schedule", file_name: "Finanzas 2026" }), true);
