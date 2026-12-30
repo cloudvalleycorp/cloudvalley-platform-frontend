@@ -355,28 +355,14 @@ describe("Data Room del fondo: paginación (contrato de integración)", () => {
     await screen.findByText("Alfa 2 · Sin categorizar");
     fetched.length = 0;
     fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
-    await waitFor(() => expect(mainFetches().some((u) => u.searchParams.get("company_ids") === "c1")).toBe(true));
+    await waitFor(() => expect(fetched.some((u) => u.searchParams.get("company_ids") === "c1")).toBe(true));
     expect(search(router)).toBe("");
-    expect(mainFetches().filter((u) => u.searchParams.get("company_ids") === "c1").every((u) => u.searchParams.get("page") === "1")).toBe(true);
+    // AUD-258: la vista de una startup arma el árbol, pide todas las páginas con page_size 200, no solo la primera.
+    expect(fetched.filter((u) => u.searchParams.get("company_ids") === "c1").every((u) => u.searchParams.get("page_size") === "200")).toBe(true);
     expect(screen.queryByRole("navigation", { name: "Paginación de documentos" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Mostrando/)).not.toBeInTheDocument();
   });
 
-  it("con una startup elegida y más documentos que los mostrados avisa cuántos se ven de cuántos", async () => {
-    handler = (url) => {
-      if (url.searchParams.get("company_ids")) {
-        const docs = Array.from({ length: 50 }, (_, i) => ({ id: `s${i}`, name: `Contrato ${i}`, company_id: "c1", company_name: "Acme", created_at: "2026-12-11T12:00:00Z", file_url: "https://x.example/a.pdf" }));
-        return new Response(JSON.stringify({ documents: docs, total: 1070, page: 1, page_size: 50 }), { status: 200 });
-      }
-      if (url.searchParams.get("page_size") === "5") return pageOf(1);
-      return pageOf(Number(url.searchParams.get("page")));
-    };
-    renderAt("/data-room");
-    await screen.findByText("Alfa 1 · Sin categorizar");
-    fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
-    expect(await screen.findByText("Se muestran 50 de 1.070 documentos. Para ver el resto, elige Todas las startups y busca Acme.")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Paginación de documentos" })).not.toBeInTheDocument();
-  });
 
   it("con una startup elegida y todos los documentos a la vista no hay aviso", async () => {
     handler = (url) => {
@@ -386,7 +372,7 @@ describe("Data Room del fondo: paginación (contrato de integración)", () => {
     renderAt("/data-room");
     await screen.findByText("Alfa 1 · Sin categorizar");
     fireEvent.change(screen.getByLabelText("Startup"), { target: { value: "c1" } });
-    await screen.findByText("Acme", { exact: false });
+    await waitFor(() => expect(screen.queryByText(/Cargando los documentos/)).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText(/Se muestran/)).not.toBeInTheDocument());
   });
 });

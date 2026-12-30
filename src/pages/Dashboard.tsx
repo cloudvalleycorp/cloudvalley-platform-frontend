@@ -78,6 +78,7 @@ export default function Dashboard() {
   const financial = useFinancialMetrics(company_id ?? null, financialRange);
   const roadmap = useRoadmap(company_id ?? null);
   useUnauthorizedRedirect(roadmap.errorStatus);
+  useUnauthorizedRedirect(financial.errorStatus);
   // Sin ningún valor cargado el inicio es solo el saludo y los primeros pasos: KPIs, tareas y alertas vuelven con datos reales.
   const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
   const hasData = firstUse.hasValue;
@@ -249,6 +250,9 @@ export default function Dashboard() {
               </Card>
             ))}
           </div>
+        ) : financial.isError ? (
+          // Sin las métricas no hay cifras confiables: se avisa en vez de armar un tablero vacío (AUD-166). Con 401 se va a /login.
+          financial.errorStatus === 401 ? null : <LoadError what="tus métricas" status={financial.errorStatus} onRetry={financial.retry} />
         ) : (
           <div className="space-y-4">
             <CompanyHealthStrip

@@ -29,7 +29,7 @@ import {
 } from "@/lib/connections";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { LoadError } from "@/components/LoadError";
-import { errorStatus } from "@/lib/loadError";
+import { assertOk, errorStatus } from "@/lib/loadError";
 import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
 import { redirectToLogin } from "@/lib/navigation";
 import {
@@ -45,6 +45,12 @@ import { LoadingState } from "@/components/LoadingState";
 
 const LIST_COMPANIES_URL = `${API_BASE_URL}/list-companies`;
 const LIST_FUNDS_URL = `${API_BASE_URL}/list-funds`;
+
+/** Consulta de organizaciones: con 401 se vuelve al login; cualquier otro fallo lanza HttpError para mostrar el aviso con Reintentar. */
+function assertOrgListOk(res: Response): void {
+  if (res.status === 401) redirectToLogin();
+  assertOk(res);
+}
 
 type StatusFilter = "all" | ConnectionStatus;
 
@@ -100,21 +106,21 @@ export default function AdminConnections() {
   });
 
   // Para validar el id de `?company=` o `?fund=` contra las organizaciones que existen (mismas listas que Usuarios).
-  const { data: companies = [], isSuccess: companiesLoaded } = useQuery({
+  const { data: companies = [], isSuccess: companiesLoaded, error: companiesError, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies-ids"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudo cargar las startups");
+      assertOrgListOk(res);
       const data = await res.json();
       return (data.companies ?? []) as { company_id: string; name: string }[];
     },
     enabled: isAdmin && !!companyFilter,
   });
-  const { data: funds = [], isSuccess: fundsLoaded } = useQuery({
+  const { data: funds = [], isSuccess: fundsLoaded, error: fundsError, refetch: refetchFunds } = useQuery({
     queryKey: ["admin-funds-ids"],
     queryFn: async () => {
       const res = await fetch(LIST_FUNDS_URL, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudo cargar los fondos");
+      assertOrgListOk(res);
       const data = await res.json();
       return (data.funds ?? []) as { fund_id: string; name: string }[];
     },
@@ -199,7 +205,10 @@ export default function AdminConnections() {
     filteredCount,
   } = useTablePage(visible, (c, q) => (c.company_name ?? "").toLowerCase().includes(q) || (c.fund_name ?? "").toLowerCase().includes(q));
 
-  const pendingCount = connections.filter((c) => c.status === "pending").length;
+  // Los contadores del filtro cuentan lo mismo que se puede recorrer: respetan el filtro por organización.
+  const pendingCount = byId.filter((c) => c.status === "pending").length;
+  // Si no se pudo validar la organización del enlace, no se afirma que "no tiene conexiones": se avisa del fallo.
+  const orgError = companyFilter ? companiesError : fundFilter ? fundsError : null;
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
@@ -217,10 +226,10 @@ export default function AdminConnections() {
           onSearchChange={setSearch}
           searchPlaceholder="Buscar startup o fondo…"
           filters={
-            <Select value={statusFilter} onValueChange={(v: StatusFilter) => setStatusFilter(v)}>
+            <Select value={statusFilter} onValueChange={(v: StatusFilter) => { setStatusFilter(v); setPage(1); }}>
               <SelectTrigger className="w-field-lg" aria-label="Filtrar por estado"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{connectionsError ? "Todas" : `Todas (${connections.length})`}</SelectItem>
+                <SelectItem value="all">{connectionsError ? "Todas" : `Todas (${byId.length})`}</SelectItem>
                 <SelectItem value="pending">{connectionsError ? "Pendientes" : `Pendientes (${pendingCount})`}</SelectItem>
                 <SelectItem value="connected">Activas</SelectItem>
                 <SelectItem value="rejected">Rechazadas</SelectItem>
@@ -249,6 +258,13 @@ export default function AdminConnections() {
           <SkeletonSection rows={6} columns={5} />
         ) : connectionsError ? (
           <LoadError what="las conexiones" status={errorStatus(connectionsError)} onRetry={() => void refetch()} forbiddenHint="Solo un admin puede verlas." />
+        ) : orgError && byId.length === 0 ? (
+          <LoadError
+            what={companyFilter ? "la startup" : "el fondo"}
+            status={errorStatus(orgError)}
+            onRetry={() => void (companyFilter ? refetchCompanies() : refetchFunds())}
+            forbiddenHint="Solo un admin puede verlo."
+          />
         ) : (
           <DataTable
             columns={[
@@ -353,7 +369,7 @@ export default function AdminConnections() {
             }
           />
         )}
-        {!isLoading && !connectionsError && (
+        {!isLoading && !connectionsError && !(orgError && byId.length === 0) && (
           <TablePagination page={page} totalPages={totalPages} totalCount={filteredCount} onPageChange={setPage} />
         )}
       </div>

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus as httpErrorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_FINANCIAL_METRICS_URL,
   LIST_FINANCIAL_RECORDS_URL,
@@ -59,6 +60,18 @@ type FinancialData = {
   recordsFailed: boolean;
 };
 
+/** Mensaje en español de un campo que el servidor rechazó. Nunca muestra claves internas ni códigos. */
+export function describeRowError(name: string, period: string, reason: string | undefined, existingValue?: number | string | null): string {
+  switch (reason) {
+    case "ambiguous":
+      return `${name} de ${period}: no sabemos cómo leer ese número. Escríbelo sin separador de miles (por ejemplo 1500) y guárdalo de nuevo.`;
+    case "value_exists":
+      return `${name} de ${period}: ya tenía un valor${existingValue !== undefined && existingValue !== null ? ` (${existingValue})` : ""}. Tu valor sigue sin guardar: toca Guardar cambios para reemplazarlo o Descartar para dejar el que está.`;
+    default:
+      return `${name} de ${period}: no se guardó porque el valor no es válido para esta métrica (por ejemplo, un número negativo donde no corresponde).`;
+  }
+}
+
 export type RecordMeta = {
   origin: string | null;
   submitted_by_user_id: string | null;
@@ -70,6 +83,10 @@ export type RecordMeta = {
   submitted_by_name?: string | null;
   edited_by_name?: string | null;
 };
+
+/** Un valor que el servidor no guardó, con su etiqueta ("MRR de mar 2026") y el motivo ya redactado. */
+// `recordId` viene en el row_error value_exists: con él la siguiente edición corrige el valor aunque list-records no responda.
+export type RejectedValue = { inputKey: string; label: string; reason: string | undefined; message: string; recordId?: string };
 
 /** Dato para abrir el historial de un valor recién corregido o eliminado (aviso "Deshacer"). */
 // `label` ("CAC de oct 2026") se fija al ofrecer el deshacer, con el período del cambio y no el vigente después.
@@ -84,13 +101,14 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
     fetch(`${LIST_FINANCIAL_METRIC_PRIVACY_URL}${qs}`, { credentials: "include" }),
   ]);
 
-  let defs: FinancialMetricDef[] = [];
-  let warnings: MetricClassWarning[] = [];
-  if (defsRes.ok) {
-    const data = await defsRes.json();
-    defs = Array.isArray(data?.metrics) ? data.metrics : [];
-    warnings = Array.isArray(data?.warnings) ? data.warnings : [];
-  }
+  // Un fallo de list-metrics o de la lectura de privacidad no es "sin métricas" ni "métrica pública" (AUD-166, AUD-170):
+  // lanza HttpError y la pantalla muestra el aviso con Reintentar (o va a /login con 401).
+  assertOk(defsRes);
+  assertOk(privacyRes);
+  if (recordsRes.status === 401) assertOk(recordsRes);
+  const defsData = await defsRes.json();
+  const defs: FinancialMetricDef[] = Array.isArray(defsData?.metrics) ? defsData.metrics : [];
+  const warnings: MetricClassWarning[] = Array.isArray(defsData?.warnings) ? defsData.warnings : [];
   // Contrato ampliado 2026-08-16: list-metrics ahora también trae filas
   // origin="fund_required" (metric_id null, no son MetricDefinition propias
   // todavía) mezcladas con el catálogo — se parten ANTES de mapear con
@@ -181,11 +199,9 @@ async function fetchFinancialData(companyId: string, range: PeriodRange): Promis
   }
 
   const privacy: Record<string, boolean> = {};
-  if (privacyRes.ok) {
-    const data = await privacyRes.json();
-    const list: { metric_id: string; is_public: boolean }[] = Array.isArray(data?.privacy) ? data.privacy : [];
-    for (const p of list) privacy[p.metric_id] = p.is_public;
-  }
+  const privacyData = await privacyRes.json();
+  const list: { metric_id: string; is_public: boolean }[] = Array.isArray(privacyData?.privacy) ? privacyData.privacy : [];
+  for (const p of list) privacy[p.metric_id] = p.is_public;
 
   return { metrics: mapped, entries, privacy, fundRequired, warnings, recordIds, recordIdsByCurrency, currencies, valuesByCurrency, recordMeta, recordMetaByCurrency, recordsFailed: !recordsRes.ok };
 }
@@ -194,7 +210,7 @@ async function fetchImportLog(companyId: string): Promise<ImportLogEntry[]> {
   const res = await fetch(`${LIST_FINANCIAL_IMPORT_LOG_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  assertOk(res);
   const data = await res.json();
   return Array.isArray(data?.logs) ? data.logs : [];
 }
@@ -215,11 +231,13 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const [notEnabled, setNotEnabled] = useState(false);
 
   const dataQueryKey = ["financial-metrics", companyId, range.from, range.to] as const;
-  const { data, isLoading: loading, isFetching: refreshing } = useQuery({
+  const { data, isLoading: loading, isFetching: refreshing, isError, error, refetch } = useQuery({
     queryKey: dataQueryKey,
     queryFn: () => fetchFinancialData(companyId!, range),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
+  const loadErrorStatus = httpErrorStatus(error);
   const metrics = data?.metrics ?? [];
   const entries = data?.entries ?? {};
   const privacy = data?.privacy ?? {};
@@ -234,10 +252,12 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   const recordsFailed = data?.recordsFailed ?? false;
 
   const logsQueryKey = ["financial-import-log", companyId] as const;
-  const { data: logs = [], isLoading: loadingLogs } = useQuery({
+  // Si el historial de cargas falla, `logs` queda vacío pero `logsFailed` avisa que es desconocido, no "sin cargas".
+  const { data: logs = [], isLoading: loadingLogs, isError: logsFailed } = useQuery({
     queryKey: logsQueryKey,
     queryFn: () => fetchImportLog(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
 
   const inputKeyByMetricId = useMemo(() => {
@@ -260,19 +280,24 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   };
   const reloadLogs = () => queryClient.invalidateQueries({ queryKey: logsQueryKey });
 
-  /** POST submit-financial-record for one período. Returns false on failure (already toasted, except the "not enabled" case — see `notEnabled`). scenario default "actual" (comportamiento idéntico a siempre). */
-  const submitValues = async (
+  /**
+   * POST submit-record de un período. `ok` es false si el envío falló (ya avisó, salvo el caso "not enabled": ver `notEnabled`).
+   * `rejected` son los input_key que el servidor NO guardó (row_errors, o todos si no procesó ninguna fila): esos no
+   * se pintan ni se dan por guardados (AUD-241). scenario por defecto "actual".
+   */
+  const submitValuesDetailed = async (
     periodStr: string,
     values: Record<string, number>,
     scenario: MetricScenario = "actual",
     currency: string | null = null
-  ): Promise<boolean> => {
-    if (!companyId) return false;
+  ): Promise<{ ok: boolean; rejected: string[]; rejectedDetails: RejectedValue[] }> => {
+    const failed = { ok: false, rejected: [] as string[], rejectedDetails: [] as RejectedValue[] };
+    if (!companyId) return failed;
     // D-01: una métrica de dinero no se guarda sin moneda (el servidor la rechaza); se pide antes de enviar.
     const hasMoney = Object.keys(values).some((k) => metrics.find((m) => m.input_key === k)?.value_type === "money");
     if (hasMoney && !currency) {
       toast.error(CURRENCY_REQUIRED_MESSAGE);
-      return false;
+      return failed;
     }
     try {
       const res = await fetch(SUBMIT_FINANCIAL_RECORD_URL, {
@@ -293,31 +318,56 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
         if (data?.code === MANUAL_FORM_DISABLED_CODE) {
           setNotEnabled(true);
           toast.error(MANUAL_FORM_PAUSED_MESSAGE);
-          return false;
+          return failed;
         }
       }
       if (res.status === 400) {
         const data = await res.json().catch(() => ({}));
         if (data?.code === CURRENCY_REQUIRED_CODE || data?.error === CURRENCY_REQUIRED_CODE) {
           toast.error(CURRENCY_REQUIRED_MESSAGE);
-          return false;
+          return failed;
         }
         toast.error(data?.error || "No pudimos guardar los datos. Revisa lo que has cargado y prueba de nuevo.");
-        return false;
+        return failed;
       }
-      if (await handleMembershipError(res)) return false;
+      if (await handleMembershipError(res)) return failed;
       setNotEnabled(false);
       const resBody = await res.json();
-      if (Array.isArray(resBody?.row_errors)) {
-        for (const e of resBody.row_errors) toast.error(`${e.field}: ${e.reason}`);
+      const rowErrors: { field?: string; reason?: string; existing_value?: number | string | null; record_id?: string | null }[] = Array.isArray(resBody?.row_errors) ? resBody.row_errors : [];
+      const sent = Object.keys(values);
+      const processed = Number(resBody?.rows_processed) || 0;
+      // Solo cuentan los errores de campos enviados en este lote.
+      const sentErrors = rowErrors.filter((e) => typeof e.field === "string" && sent.includes(e.field));
+      // Sin filas procesadas y sin errores el valor ya existía igual: es un guardado, no un rechazo.
+      // Con errores y ninguna fila procesada no se da nada por guardado.
+      const rejected =
+        processed > 0 || rowErrors.length === 0
+          ? sent.filter((k) => sentErrors.some((e) => e.field === k))
+          : sent;
+      const rejectedDetails: RejectedValue[] = [];
+      for (const e of sentErrors) {
+        const name = metrics.find((m) => m.input_key === e.field)?.name ?? "Un valor";
+        const label = `${name} de ${periodLabel(periodStr)}`;
+        rejectedDetails.push({ inputKey: e.field as string, label, reason: e.reason, message: describeRowError(name, periodLabel(periodStr), e.reason, e.existing_value), ...(typeof e.record_id === "string" && e.record_id ? { recordId: e.record_id } : {}) });
       }
+      // El valor ya existía: se relee para que recordIds quede al día y la próxima edición vaya por la corrección.
+      if (sentErrors.some((e) => e.reason === "value_exists")) await refresh();
       reloadLogs();
-      if (Number(resBody?.rows_processed) > 0) track("data_loaded", { kind: "manual" });
-      return true;
+      if (processed > 0) track("data_loaded", { kind: "manual" });
+      return { ok: true, rejected, rejectedDetails };
     } catch {
       toast.error("No pudimos guardar los datos. Revisa tu conexión y prueba de nuevo.");
-      return false;
+      return failed;
     }
+  };
+
+  /** Igual que submitValuesDetailed pero devuelve solo si todo se guardó. */
+  const submitValues = async (periodStr: string, values: Record<string, number>, scenario: MetricScenario = "actual", currency: string | null = null): Promise<boolean> => {
+    const r = await submitValuesDetailed(periodStr, values, scenario, currency);
+    // Un solo aviso con todo lo rechazado.
+    if (r.rejectedDetails.length === 1) toast.error(r.rejectedDetails[0].message);
+    else if (r.rejectedDetails.length > 1) toast.error(`No se guardaron ${r.rejectedDetails.length} valores: ${r.rejectedDetails.map((d) => d.label).join(", ")}.`);
+    return r.ok && r.rejected.length === 0;
   };
 
   /**
@@ -350,12 +400,13 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   };
 
   /** Corrige un valor ya cargado (update-record): conserva su origen y deja auditoría. Devuelve false si falló (ya avisó). `recordId` permite corregir un valor que acaba de informar submit-record (value_exists). */
-  const correctValue = async (periodStr: string, inputKey: string, value: number, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void; reason?: string } = {}): Promise<boolean> => {
+  const correctValue = async (periodStr: string, inputKey: string, value: number, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void; reason?: string; skipRefresh?: boolean } = {}): Promise<boolean> => {
     const recordId = opts.recordId ?? recordIds[periodStr]?.[inputKey];
     if (!companyId || !recordId) return false;
     try {
       const res = await updateRecord({ company_id: companyId, record_id: recordId, value, ...(opts.reason ? { reason: opts.reason } : {}) });
-      await refresh();
+      // En un lote, quien llama recarga una sola vez al final (skipRefresh).
+      if (!opts.skipRefresh) await refresh();
       reloadLogs();
       if (!opts.silent) {
         if (res.changed && opts.onUndo) {
@@ -381,12 +432,12 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
   };
 
   /** Elimina un valor cargado (delete-record). Un valor ya eliminado cuenta como éxito. */
-  const removeValue = async (periodStr: string, inputKey: string, opts: { silent?: boolean; recordId?: string; currency?: string | null; onUndo?: (offer: UndoOffer) => void } = {}): Promise<boolean> => {
+  const removeValue = async (periodStr: string, inputKey: string, opts: { silent?: boolean; recordId?: string; currency?: string | null; onError?: (message: string) => void; onUndo?: (offer: UndoOffer) => void; skipRefresh?: boolean } = {}): Promise<boolean> => {
     const recordId = opts.recordId ?? recordIds[periodStr]?.[inputKey];
     if (!companyId || !recordId) return false;
     try {
       const res = await deleteRecord({ company_id: companyId, record_id: recordId });
-      reload();
+      if (!opts.skipRefresh) reload();
       reloadLogs();
       if (!opts.silent) {
         if (opts.onUndo) {
@@ -399,7 +450,9 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
       for (const n of res.notes ?? []) toast.message(n.message);
       return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No pudimos eliminar el valor. Prueba de nuevo.");
+      const message = err instanceof Error ? err.message : "No pudimos eliminar el valor. Prueba de nuevo.";
+      if (opts.onError) opts.onError(message);
+      else toast.error(message);
       return false;
     }
   };
@@ -460,7 +513,13 @@ export function useFinancialMetrics(companyId: string | null, range: PeriodRange
     notEnabled,
     logs,
     loadingLogs,
+    logsFailed,
+    /** list-metrics, la privacidad o una sesión vencida fallaron: no hay métricas confiables que mostrar. */
+    isError: isError && !data,
+    errorStatus: loadErrorStatus,
+    retry: () => void refetch(),
     submitValues,
+    submitValuesDetailed,
     submitText,
     refresh,
     correctValue,

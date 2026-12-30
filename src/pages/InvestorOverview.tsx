@@ -214,6 +214,9 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                       ? aggregateRowsForCompanies(dashRows, r.requirement_id, latestPeriod, filteredIds)
                       : portfolioAggregates[r.requirement_id]?.[latestPeriod]
                     : undefined;
+                  // Un faltante no es cero: si el total sale de menos startups que las visibles, se dice cuántas aportan dato.
+                  const withData = latestPeriod && cohort.selected ? (agg?.count_with_data ?? 0) : agg?.count_with_data ?? (agg ? undefined : 0);
+                  const partial = typeof withData === "number" && withData < filteredCompanies.length;
                   const value = agg ? (r.value_type === "percentage" ? agg.avg : agg.sum) ?? null : null;
                   return (
                     <StatTile
@@ -221,7 +224,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                       label={r.name}
                       state={dashPending ? "loading" : "ready"}
                       value={!dashPending && value !== null && value !== undefined ? formatRequirementValue(value, r) : null}
-                      context={`Datos de ${periodName(latestPeriod, now.getFullYear())}`}
+                      context={withData === 0 && partial ? `Ninguna startup cargó este dato en ${periodName(latestPeriod, now.getFullYear())}` : `Datos de ${periodName(latestPeriod, now.getFullYear())}${partial ? ` · ${r.value_type === "percentage" ? "promedio" : "suma"} de ${withData} de ${filteredCompanies.length} startups (${filteredCompanies.length - (withData as number)} sin dato)` : ""}`}
                     />
                   );
                 })}
@@ -309,8 +312,12 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   activityStatus === 401 ? null : <LoadError what="los Updates recientes" status={activityStatus} onRetry={retryActivity} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." bordered={false} className="p-4" />
                 ) : recentUpdates.length === 0 ? (
                   <div className="text-base text-text-secondary">
-                    <p>Todavía no hay updates.</p>
-                    <p>Aquí verás los updates que tus startups te envíen, para leerlos sin entrar a cada una.</p>
+                    {cohort.selected ? (
+                      <p>Las startups de este batch no enviaron Updates entre los movimientos recientes del portfolio.</p>
+                    ) : (
+                      <p>Ninguna startup envió Updates entre los movimientos recientes del portfolio.</p>
+                    )}
+                    <p>Aquí verás los Updates que tus startups te envíen, para leerlos sin entrar a cada una.</p>
                   </div>
                 ) : (
                   <CardRows>

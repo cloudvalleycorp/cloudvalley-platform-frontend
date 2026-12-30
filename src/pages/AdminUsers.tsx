@@ -168,6 +168,10 @@ export default function AdminUsers() {
     is_owner: false,
   });
   const [editing, setEditing] = useState<User | null>(null);
+  // La cuenta propia no cambia su rol ni se desactiva desde aquí (el servidor sigue siendo la autorización).
+  const sameEmail = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const editingSelf = !!editing && sameEmail(editing.email, currentEmail);
+  const activeAdminCount = users.filter((u) => u.role === "admin" && u.is_active).length;
   const [editForm, setEditForm] = useState<{ email: string; full_name: string; role: Role; company_id: string; fund_id: string; is_owner: boolean }>({
     email: "",
     full_name: "",
@@ -622,7 +626,7 @@ export default function AdminUsers() {
         )}
 
         {selected.size > 0 && (
-          <BulkSelectionBar label={`${selected.size} usuario${selected.size === 1 ? "" : "s"} seleccionado${selected.size === 1 ? "" : "s"}`}>
+          <BulkSelectionBar label={`${selected.size} usuario${selected.size === 1 ? "" : "s"} seleccionado${selected.size === 1 ? "" : "s"}${bulkTargetIds.length < selected.size ? ". Tu cuenta queda fuera." : ""}`}>
             <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
               Desactivar
             </Button>
@@ -749,8 +753,8 @@ export default function AdminUsers() {
         <TextField label="Nombre completo" value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} />
         <div>
           <Label htmlFor="edit-user-rol">Rol</Label>
-          <Select value={editForm.role} onValueChange={(v: Role) => setEditForm({ ...editForm, role: v })}>
-            <SelectTrigger id="edit-user-rol" className="mt-2"><SelectValue /></SelectTrigger>
+          <Select value={editForm.role} onValueChange={(v: Role) => setEditForm({ ...editForm, role: v })} disabled={editingSelf}>
+            <SelectTrigger id="edit-user-rol" className="mt-2" aria-describedby={editingSelf ? "edit-user-self-note" : undefined}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="admin">Admin</SelectItem>
               <SelectItem value="user">Founder</SelectItem>
@@ -758,6 +762,13 @@ export default function AdminUsers() {
             </SelectContent>
           </Select>
         </div>
+        {editingSelf && (
+          <p id="edit-user-self-note" className="text-sm text-text-secondary">
+            {activeAdminCount <= 1
+              ? "Eres el único admin: para cambiar tu rol, primero da de alta a otra persona admin."
+              : "Tu propio rol y tu cuenta solo los puede cambiar otra persona admin."}
+          </p>
+        )}
         {editForm.role === "user" && (
           <div>
             <Label htmlFor="edit-user-startup">Startup</Label>
@@ -800,7 +811,7 @@ export default function AdminUsers() {
         {editing && !editing.is_active && (
           <Switch label="Reactivar" checked={editReactivate} onCheckedChange={setEditReactivate} aria-label="Reactivar usuario" />
         )}
-        {editing && ((editing.email !== currentEmail) || editing.is_active) && (
+        {editing && !editingSelf && (
           <section aria-labelledby="edit-user-danger" className="space-y-3 border-t border-border pt-4">
             <h3 id="edit-user-danger" className="text-base font-medium text-text">Zona de peligro</h3>
             <div className="flex flex-wrap gap-3">
@@ -809,11 +820,9 @@ export default function AdminUsers() {
                   Desactivar
                 </Button>
               )}
-              {editing.email !== currentEmail && (
-                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
-                  Eliminar
-                </Button>
-              )}
+              <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+                Eliminar
+              </Button>
             </div>
           </section>
         )}

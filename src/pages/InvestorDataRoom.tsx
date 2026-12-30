@@ -161,10 +161,12 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
     retry: retryDocs,
   } = usePortfolioDocuments({
     companyIds: allStartups ? undefined : [companyFilter],
+    // Con una startup elegida se arma el árbol de carpetas: necesita todos sus documentos, no la primera página.
+    loadAll: !allStartups,
     segmentId: segmentDisabled ? undefined : selectedSegmentId,
     q: allStartups ? appliedQuery : undefined,
     sort: allStartups ? sort : undefined,
-    // Con una startup elegida se conserva la vista de carpetas de siempre, sin paginar.
+    // Con una startup elegida se conserva la vista de carpetas de siempre: loadAll junta todas las páginas del servidor y esta página no se pagina.
     page: requestedPage,
     pageSize: PAGE_SIZE,
   });
@@ -335,7 +337,11 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
             )}
 
             {showFail ? null : loading ? (
-              <LoadingState variant="centered" className="py-12" />
+              <LoadingState
+                variant="centered"
+                className="py-12"
+                label={!allStartups ? `Cargando los documentos de ${selectedCompany?.name ?? "la startup"}…` : undefined}
+              />
             ) : docsFailed ? (
               docsStatus === 401 ? null : <LoadError what="los documentos" status={docsStatus} onRetry={retryDocs} forbiddenHint="Pídele acceso a la startup." />
             ) : companyFilter !== "all" ? (
@@ -357,9 +363,13 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                       {`Se muestran ${documents.length} de ${total.toLocaleString("es-AR")} documentos. Para ver el resto, elige Todas las startups y busca ${selectedCompany?.name ?? "la startup"}.`}
                     </p>
                   )}
-                  {dataRoomChildFolders.length === 0 && dataRoomDocs.length === 0 ? (
+                  {dataRoomChildFolders.length === 0 && dataRoomDocs.length === 0 && !(currentFolderId === null && uncategorizedCount > 0) ? (
                     <Card>
-                      <CardMessage tone="empty">Esta carpeta está vacía. La startup todavía no ha compartido documentos aquí.</CardMessage>
+                      <CardMessage tone="empty">
+                        {total > documents.length
+                          ? `No encontramos documentos en esta carpeta entre los ${documents.length.toLocaleString("es-AR")} cargados.`
+                          : "Esta carpeta está vacía. La startup todavía no ha compartido documentos aquí."}
+                      </CardMessage>
                     </Card>
                   ) : (
                     <Card className={styles.listCard}>

@@ -78,6 +78,15 @@ describe("Historial de datos financieros: corregir y eliminar un valor", () => {
     expect(posts).toHaveLength(0);
   });
 
+  it("un 0 escrito por la persona sí es un valor válido y se guarda", async () => {
+    respond = () => json({ record_id: "x", changed: true, previous_value: 1200, value: 0, audit_id: "a", updated_at: "" });
+    const dialog = await openEditor();
+    fireEvent.change(within(dialog).getByLabelText("Valor"), { target: { value: "0" } });
+    click(dialog, "Guardar");
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toEqual({ company_id: "c1", record_id: "c1_2026-11_revenue_manual_form", value: 0 });
+  });
+
   it("eliminar se confirma dentro del mismo diálogo, con foco en Volver, y manda el record_id a delete-record", async () => {
     respond = () => json({ deleted: true, previous_value: 1200, audit_id: "a1", notes: [{ code: "n", message: "El período quedó sin valores." }] });
     const dialog = await openEditor();

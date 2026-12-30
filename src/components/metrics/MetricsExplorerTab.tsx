@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams, type NavigateFunction } from "react-router-dom";
 import { useUrlPatch, useUrlState } from "@/hooks/useUrlState";
@@ -11,6 +11,8 @@ import { MetricPropertyPanel } from "@/components/metrics/MetricPropertyPanel";
 import { PeriodSelect } from "@/components/metrics/PeriodSelect";
 import { ScrollHint } from "@/components/metrics/ScrollHint";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ds";
 import { SkeletonSection } from "@/components/SkeletonSection";
@@ -69,6 +71,23 @@ type Props = {
 // react-query aparte del de más arriba) — prioridad fue no tocar el
 // comportamiento ya verificado de Explorador, marcado como el de mayor
 // riesgo de regresión en el plan.
+/** El aviso de filas rechazadas va arriba (abajo tapaba "Guardar cambios" y "Descartar" a 390 px), debajo del
+ *  encabezado fijo, y no se cierra solo en 20 s: trae una instrucción que hay que leer completa (WCAG 2.2.1).
+ *  Se cierra con un Button del sistema (no con el botón de sonner: 20 px y etiqueta en inglés). */
+function showGridRejectionToast(message: string) {
+  const id: string | number = toast.error(message, {
+    position: "top-center",
+    duration: 20000,
+    style: { marginTop: "var(--app-header-h)" },
+    action: (
+      <Button type="button" variant="secondary" size="sm" onClick={() => toast.dismiss(id)}>
+        Cerrar
+      </Button>
+    ),
+  });
+  return id;
+}
+
 export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = false, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
   // D70: el dueño decide si los miembros corrigen valores. El servidor lo evalúa igual en cada corrección.
   const { user_id: currentUserId } = useAuth();
@@ -125,6 +144,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     [view, year, period]
   );
   const financial = useFinancialMetrics(companyId, financialRange);
+  useUnauthorizedRedirect(financial.errorStatus);
   const companySettings = useCompanySettings();
   const memberName = useMemberNames(companyId);
   // Valor ofrecido para deshacer desde el aviso. Lleva su propio rótulo: cambiar de mes o de vista no lo reescribe.
@@ -253,6 +273,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
 
   const allCalcDefs = useMemo(() => financial.metrics.filter((m) => m.metric_type === "calculated"), [financial.metrics]);
 
+  // record_id que el servidor informó en un value_exists, por métrica y mes: con él el siguiente Guardar corrige el valor
+  // aunque list-records no responda (si no, la celda repetiría value_exists sin salida).
+  const knownRecordIds = useRef<Record<string, string>>({});
+
   const financialSaveAnnualBatch = async (
     changes: { metricId: string; year: number; month: number; value: number | null }[]
   ): Promise<{ metricId: string; month: number }[]> => {
@@ -268,26 +292,46 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     }
     const cleared = editable.filter((c) => c.value === null);
     const nonNull = editable.filter((c) => c.value !== null);
+    const idKey = (c: { metricId: string; year: number; month: number }) => `${c.metricId}|${c.year}-${c.month}`;
+    // El id de la lista de valores; si no está (list-records falló), el que el servidor informó en un value_exists.
     const idFor = (c: { metricId: string; year: number; month: number }) => {
       const key = financial.inputKeyByMetricId[c.metricId];
-      return key ? financial.recordIds[toPeriodString(c.month, c.year)]?.[key] : undefined;
+      return (key ? financial.recordIds[toPeriodString(c.month, c.year)]?.[key] : undefined) ?? knownRecordIds.current[idKey(c)];
     };
+    const labelOf = (c: { metricId: string; year: number; month: number }) =>
+      `${financial.metrics.find((m) => m.id === c.metricId)?.name ?? "Un valor"} de ${periodLabel(toPeriodString(c.month, c.year))}`;
     // Un valor que ya existe se corrige o se elimina por su id (queda auditado); el resto se carga como valor nuevo.
     const toSave = nonNull.filter((c) => !idFor(c));
     const failedExisting: { metricId: string; month: number }[] = [];
+    // Los errores de correcciones y eliminaciones se juntan en el aviso único, sin un toast por celda.
+    const problems: { label: string; message: string; reason?: string }[] = [];
     let existingDone = 0;
     for (const c of nonNull.filter((c) => idFor(c))) {
       const key = financial.inputKeyByMetricId[c.metricId];
-      const ok = await financial.correctValue(toPeriodString(c.month, c.year), key, c.value as number, { silent: true });
-      if (ok) existingDone++;
-      else failedExisting.push({ metricId: c.metricId, month: c.month });
+      const ok = await financial.correctValue(toPeriodString(c.month, c.year), key, c.value as number, {
+        silent: true,
+        skipRefresh: true,
+        recordId: idFor(c),
+        onError: (message) => problems.push({ label: labelOf(c), message }),
+      });
+      if (ok) {
+        existingDone++;
+        delete knownRecordIds.current[idKey(c)];
+      } else failedExisting.push({ metricId: c.metricId, month: c.month });
     }
     for (const c of cleared) {
       if (!idFor(c)) continue; // sin valor cargado no hay nada para eliminar
       const key = financial.inputKeyByMetricId[c.metricId];
-      const ok = await financial.removeValue(toPeriodString(c.month, c.year), key, { silent: true });
-      if (ok) existingDone++;
-      else failedExisting.push({ metricId: c.metricId, month: c.month });
+      const ok = await financial.removeValue(toPeriodString(c.month, c.year), key, {
+        silent: true,
+        skipRefresh: true,
+        recordId: idFor(c),
+        onError: (message) => problems.push({ label: labelOf(c), message }),
+      });
+      if (ok) {
+        existingDone++;
+        delete knownRecordIds.current[idKey(c)];
+      } else failedExisting.push({ metricId: c.metricId, month: c.month });
     }
     // Un envío por período y moneda: las métricas de dinero llevan la moneda de la métrica o, si no tiene, la base de la empresa.
     const baseCurrency = companySettings.settings?.base_currency ?? null;
@@ -310,8 +354,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     // obligaba a escribirlo de nuevo a ciegas. Encontrado en vivo 2026-09-03.
     const failed: { metricId: string; month: number }[] = [];
     let anyFailed = false;
+    const rejectedNotes: { label: string; reason: string | undefined; message: string; recordId?: string }[] = [];
+    let appliedAny = false;
     for (const { year: y, month: m, currency, values } of byPeriod.values()) {
-      const ok = await financial.submitValues(toPeriodString(m, y), values, "actual", currency);
+      const { ok, rejected, rejectedDetails } = await financial.submitValuesDetailed(toPeriodString(m, y), values, "actual", currency);
       if (!ok) {
         anyFailed = true;
         for (const inputKey of Object.keys(values)) {
@@ -320,13 +366,37 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         }
         continue;
       }
+      rejectedNotes.push(...(rejectedDetails ?? []));
+      // Solo lo que el servidor aceptó se pinta y se cuenta; lo rechazado sigue pendiente en la grilla (AUD-241).
+      for (const detail of rejectedDetails ?? []) {
+        const rejectedDef = financial.metrics.find((d) => d.input_key === detail.inputKey);
+        if (rejectedDef && detail.reason === "value_exists" && detail.recordId) knownRecordIds.current[idKey({ metricId: rejectedDef.id, year: y, month: m })] = detail.recordId;
+      }
       for (const [inputKey, value] of Object.entries(values)) {
         const def = financial.metrics.find((d) => d.input_key === inputKey);
-        if (def) financial.applyLocalEntry(def.id, m, y, value);
+        if (!def) continue;
+        if (rejected.includes(inputKey)) {
+          failed.push({ metricId: def.id, month: m });
+        } else {
+          financial.applyLocalEntry(def.id, m, y, value);
+          appliedAny = true;
+        }
       }
     }
-    const savedCount = toSave.length + existingDone;
-    if (!anyFailed && failedExisting.length === 0 && savedCount > 0) {
+    // Relee los valores guardados para que los ids queden al día: la segunda edición de la misma celda va por la corrección.
+    // Una sola recarga al final del lote, también tras correcciones y eliminaciones.
+    if (appliedAny || existingDone > 0) await financial.refresh();
+    // Un solo aviso con todo lo que no se guardó (rechazos, correcciones y eliminaciones); la celda queda marcada como pendiente.
+    const savedCount = toSave.length - failed.length + existingDone;
+    const allProblems = [...rejectedNotes, ...problems];
+    if (allProblems.length > 0) {
+      const hasExisting = allProblems.some((n) => n.reason === "value_exists");
+      const hint = hasExisting ? " Los que ya tenían un valor siguen sin guardar: toca Guardar cambios para reemplazarlos o Descartar para dejar los que están." : "";
+      const mixed = savedCount > 0 ? `${savedCount} guardado${savedCount === 1 ? "" : "s"}, ${allProblems.length} sin guardar` : null;
+      if (allProblems.length === 1) showGridRejectionToast(mixed ? `${mixed}. ${allProblems[0].message}` : allProblems[0].message);
+      else showGridRejectionToast(`${mixed ?? `No se guardaron ${allProblems.length} valores`}: ${allProblems.map((n) => n.label).join(", ")}.${hint}`);
+    }
+    if (!anyFailed && failedExisting.length === 0 && rejectedNotes.length === 0 && savedCount > 0) {
       toast.success(`${savedCount} cambio${savedCount === 1 ? "" : "s"} guardado${savedCount === 1 ? "" : "s"}`);
     }
     return [...failed, ...failedExisting];
@@ -399,6 +469,11 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
       }
     />
   );
+
+  // Sin métricas ni privacidad confiables no se ofrece cargar ni crear nada: sería armar "sin métricas" y duplicar (AUD-166, AUD-170).
+  if (financial.isError) {
+    return financial.errorStatus === 401 ? null : <LoadError what="tus métricas" status={financial.errorStatus} onRetry={financial.retry} />;
+  }
 
   return (
     <>
@@ -483,6 +558,8 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
                   numberFormat={companySettings.settings?.number_format ?? null}
                   currencies={financial.currencies}
                   valuesByCurrency={financial.valuesByCurrency}
+                  recordsFailed={financial.recordsFailed}
+                  onRetryRecords={financial.retry}
                 />
               )
             ) : (

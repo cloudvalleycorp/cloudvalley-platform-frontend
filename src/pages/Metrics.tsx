@@ -18,6 +18,8 @@ import { MetricsDataSourcesTab } from "@/components/metrics/MetricsDataSourcesTa
 import { MetricsDataHealthTab } from "@/components/metrics/MetricsDataHealthTab";
 import { MetricsExplorerTab } from "@/components/metrics/MetricsExplorerTab";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 
 // La navegación entre secciones vive en el grupo colapsable "Métricas" del
 // sidebar (AppSidebar.tsx) — este título/subtítulo por tab reemplaza al tab
@@ -68,6 +70,7 @@ export default function Metrics() {
     setSearchParams(next, { replace: true });
   };
   const financial = useFinancialMetrics(company_id, overviewRange);
+  useUnauthorizedRedirect(financial.errorStatus);
 
   // Campos crudos + conexiones + cuentas de Google — compartidos por
   // Fuentes de datos, Salud de datos, y el lineage de Overview/Explorador
@@ -129,7 +132,11 @@ export default function Metrics() {
           </p>
         )}
 
-        {activeTab === "overview" && (
+        {activeTab === "overview" && financial.isError && financial.errorStatus !== 401 && (
+          <LoadError what="tus métricas" status={financial.errorStatus} onRetry={financial.retry} />
+        )}
+
+        {activeTab === "overview" && !financial.isError && (
           <MetricsOverviewTab
             companyId={company_id}
             metrics={financial.metrics}

@@ -105,3 +105,45 @@ describe("AdminUsers: Editar usuario", () => {
     expect(screen.queryByText("Usuario")).toBeNull();
   });
 });
+
+describe("AUD-057: editarse a uno mismo", () => {
+  const selfAdmin = { ...user, user_id: "a", email: "admin@cv.com", full_name: "Admin", role: "admin", company_id: null, company_name: null };
+  const otherAdmin = { ...selfAdmin, user_id: "a2", email: "otra@cv.com", full_name: "Otra" };
+
+  it("con la cuenta propia el rol queda deshabilitado, no hay zona de peligro y la nota va enlazada al selector", async () => {
+    users = [selfAdmin, otherAdmin];
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><AdminUsers /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click((await screen.findAllByRole("button", { name: /Editar/ }))[0]);
+    await screen.findByRole("dialog");
+    const role = screen.getByRole("combobox", { name: "Rol" });
+    expect(role).toBeDisabled();
+    expect(role).toHaveAttribute("aria-describedby", "edit-user-self-note");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Tu propio rol y tu cuenta solo los puede cambiar otra persona admin.");
+    expect(screen.queryByRole("heading", { name: "Zona de peligro" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
+  });
+
+  it("si es el único admin activo, la nota dice qué hacer", async () => {
+    users = [selfAdmin];
+    await openEdit();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Eres el único admin: para cambiar tu rol, primero da de alta a otra persona admin.");
+  });
+
+  it("el correo se compara sin mayúsculas ni espacios", async () => {
+    users = [{ ...selfAdmin, email: " Admin@CV.com " }];
+    await openEdit();
+    expect(screen.getByRole("combobox", { name: "Rol" })).toBeDisabled();
+    expect(screen.queryByRole("heading", { name: "Zona de peligro" })).toBeNull();
+  });
+
+  it("con otra cuenta siguen habilitados", async () => {
+    await openEdit();
+    expect(screen.getByRole("combobox", { name: "Rol" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Desactivar" })).toBeEnabled();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("Tu propio rol");
+  });
+});

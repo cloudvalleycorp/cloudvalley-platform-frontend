@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
 import { Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "@/components/ds";
+import { LoadError } from "@/components/LoadError";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import type { MetricDef, InputsMap } from "@/lib/metrics";
 import { sourceLabel, sourceSettingsPath } from "@/lib/metrics";
@@ -15,6 +17,7 @@ import { ScrollHint } from "@/components/metrics/ScrollHint";
 import type { NumberFormat } from "@/lib/companySettings";
 import { evalFormula } from "@/lib/formulaEngine";
 import { toPeriodString } from "@/lib/metricPeriod";
+import { periodLabel } from "@/lib/workbookDecisions";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 
 const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -57,6 +60,9 @@ type Props = {
   currencies?: Record<string, Record<string, string | null>>;
   // valuesByCurrency[período][input_key][moneda] cuando el mes tiene valores en 2 o más monedas.
   valuesByCurrency?: Record<string, Record<string, Record<string, number>>>;
+  // list-records falló: los valores cargados son desconocidos, no "Sin dato". La grilla no se muestra ni se edita.
+  recordsFailed?: boolean;
+  onRetryRecords?: () => void;
 };
 
 const k = (y: number, m: number) => `${y}-${m}`;
@@ -78,6 +84,8 @@ export function AnnualGrid({
   numberFormat = null,
   currencies = {},
   valuesByCurrency = {},
+  recordsFailed = false,
+  onRetryRecords,
 }: Props) {
   // pending edits keyed `metric_id|month` -> raw string
   const [pending, setPending] = useState<Record<string, string>>({});
@@ -151,6 +159,19 @@ export function AnnualGrid({
   const commit = (next?: { metricId: string; month: number }) => {
     if (!editing) return;
     const pendKey = `${editing.metricId}|${editing.month}`;
+    // Lo que el navegador no puede leer llega como "": no es un vaciado intencional. Se conserva el valor anterior y se avisa.
+    if (inputRef.current?.validity.badInput) {
+      const label = `${inputDefById[editing.metricId]?.name ?? "Un valor"} de ${periodLabel(toPeriodString(editing.month, year))}`;
+      toast.error(`${label}: no pudimos leer ese número. Escríbelo solo con cifras.`);
+      const previous = entries[editing.metricId]?.[k(year, editing.month)];
+      setPending((p) => (pendKey in p || previous === undefined ? p : { ...p, [pendKey]: previous.toString() }));
+      setEditing(next ?? null);
+      if (next) {
+        const pk = `${next.metricId}|${next.month}`;
+        setDraft(pending[pk] ?? entries[next.metricId]?.[k(year, next.month)]?.toString() ?? "");
+      }
+      return;
+    }
     setPending((p) => ({ ...p, [pendKey]: draft.trim() }));
     setEditing(next ?? null);
     if (next) {
@@ -324,6 +345,8 @@ export function AnnualGrid({
 
   const save = async () => {
     const changes: { metricId: string; year: number; month: number; value: number | null }[] = [];
+    // Texto que no se lee como número: queda pendiente con aviso, no se descarta en silencio.
+    const unreadable: { pk: string; label: string }[] = [];
     for (const [pk, raw] of Object.entries(pending)) {
       const [metricId, monthStr] = pk.split("|");
       const month = Number(monthStr);
@@ -334,11 +357,16 @@ export function AnnualGrid({
         if (!isNaN(n)) {
           if (inputDefById[metricId]?.value_type === "count") n = Math.round(n);
           changes.push({ metricId, year, month, value: n });
+        } else {
+          unreadable.push({ pk, label: `${inputDefById[metricId]?.name ?? "Un valor"} de ${periodLabel(toPeriodString(month, year))}` });
         }
       }
     }
+    if (unreadable.length === 1) toast.error(`${unreadable[0].label}: no pudimos leer ese número. Escríbelo solo con cifras.`);
+    else if (unreadable.length > 1) toast.error(`No pudimos leer ${unreadable.length} números: ${unreadable.map((u) => u.label).join(", ")}. Escríbelos solo con cifras.`);
     const failed = await onSaveBatch(changes);
     const failedKeys = new Set(failed.map((f) => `${f.metricId}|${f.month}`));
+    for (const u of unreadable) failedKeys.add(u.pk);
     setPending((prev) => {
       const next: Record<string, string> = {};
       for (const [pk, raw] of Object.entries(prev)) {
@@ -347,6 +375,10 @@ export function AnnualGrid({
       return next;
     });
   };
+
+  if (recordsFailed) {
+    return <LoadError what="los valores de la tabla anual" onRetry={onRetryRecords ?? (() => {})} />;
+  }
 
   return (
     <div>

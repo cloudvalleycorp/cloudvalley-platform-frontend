@@ -85,12 +85,38 @@ async function fetchPortfolioDocuments(
   };
 }
 
+const ALL_PAGES_SIZE = 200; // tope del servidor (MAX_PAGE_SIZE)
+const ALL_PAGES_LIMIT = 50; // corta un bucle por un total inconsistente
+
+/** Pide todas las páginas del filtro y las junta: el árbol de carpetas de una startup no puede salir de una página parcial. */
+async function fetchAllPortfolioDocuments(
+  companyIds: string[] | undefined,
+  segmentId: string | undefined,
+  category: string | undefined,
+  q: string,
+  sort: SharedDocumentSort
+): Promise<PortfolioResult> {
+  const first = await fetchPortfolioDocuments(companyIds, segmentId, category, 1, ALL_PAGES_SIZE, q, sort);
+  // Un documento puede repetirse entre páginas si el orden del servidor cambia mientras se pide: se deduplica por id.
+  const byId = new Map<string, DataRoomDocument>();
+  for (const d of first.documents) byId.set(d.id, d);
+  for (let page = 2; byId.size < first.total && page <= ALL_PAGES_LIMIT; page++) {
+    const next = await fetchPortfolioDocuments(companyIds, segmentId, category, page, ALL_PAGES_SIZE, q, sort);
+    if (next.documents.length === 0) break;
+    for (const d of next.documents) byId.set(d.id, d);
+  }
+  const documents = Array.from(byId.values());
+  return { documents, total: first.total, page: 1, page_size: ALL_PAGES_SIZE };
+}
+
 /**
  * Data Room portfolio-wide (nuevo, /data-room) — company_ids/segment_id u omitido = todas las conectadas. Modo distinto y paginado, no confundir con useSharedDocuments (una sola empresa, sin paginar).
  * Al cambiar solo de página se conserva la lista anterior hasta que llega la nueva (isPlaceholderData); si cambia cualquier otro
  * parámetro (startup, segmento, búsqueda, orden) no se conserva: sería la lista de otra consulta.
  */
 export function usePortfolioDocuments(opts: {
+  /** true = trae todas las páginas (para la vista de carpetas de una startup, que no puede armarse con una página parcial). */
+  loadAll?: boolean;
   companyIds?: string[];
   segmentId?: string;
   category?: string;
@@ -107,12 +133,16 @@ export function usePortfolioDocuments(opts: {
   const page = opts.page ?? 1;
   const pageSize = opts.pageSize ?? 50;
   // La clave separa el filtro (todo menos la página) de la página: así se sabe si la consulta anterior es "la misma, otra página".
-  const filterKey = JSON.stringify({ companyIds: opts.companyIds, segmentId: opts.segmentId, category: opts.category, pageSize, q, sort });
+  const loadAll = opts.loadAll ?? false;
+  const filterKey = JSON.stringify({ loadAll, companyIds: opts.companyIds, segmentId: opts.segmentId, category: opts.category, pageSize, q, sort });
   const client = useQueryClient();
   const queryKey = ["portfolio-documents", filterKey, page];
   const { data = EMPTY_PORTFOLIO, isLoading: loading, isFetching, isPlaceholderData, error, refetch } = useQuery({
     queryKey,
-    queryFn: () => fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, page, pageSize, q, sort),
+    queryFn: () =>
+      loadAll
+        ? fetchAllPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, q, sort)
+        : fetchPortfolioDocuments(opts.companyIds, opts.segmentId, opts.category, page, pageSize, q, sort),
     // Si ESTA página ya falló y se vuelve a pedir, la consulta pasa a "pending": sin esta guarda se mostraría la lista de otra página
     // (la anterior, mismo filtro) como si fuera la pedida mientras dura el reintento.
     placeholderData: (previous, previousQuery) => {

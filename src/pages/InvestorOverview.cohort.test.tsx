@@ -9,6 +9,9 @@ import { lastCompletePeriod } from "@/lib/variation";
 const st = vi.hoisted(() => ({
   cohortSelected: null as string | null,
   activity: {} as Record<string, unknown>,
+  c1Missing: false,
+  serverCount: undefined as number | undefined,
+  valueType: "count",
 }));
 const PERIOD = lastCompletePeriod();
 
@@ -27,14 +30,14 @@ vi.mock("@/hooks/useCohortFilter", () => ({
   }),
 }));
 const REQ = { requirement_id: "r1", name: "Clientes", mandatory: true, metric_class: "standard", value_type: "count", unit: "" };
-vi.mock("@/hooks/useMetricRequirements", () => ({ useMetricRequirements: () => ({ requirements: [REQ], loading: false }) }));
+vi.mock("@/hooks/useMetricRequirements", () => ({ useMetricRequirements: () => ({ requirements: [{ ...REQ, value_type: st.valueType }], loading: false }) }));
 vi.mock("@/hooks/usePortfolioMetricsDashboard", () => ({
   usePortfolioMetricsDashboard: () => ({
     rows: [
-      { company_id: "c1", requirement_id: "r1", origin: "requirement", values: { [PERIOD]: 10 }, compliance_status: { [PERIOD]: "ok" } },
+      { company_id: "c1", requirement_id: "r1", origin: "requirement", values: { [PERIOD]: st.c1Missing ? null : 10 }, compliance_status: { [PERIOD]: "ok" } },
       { company_id: "c2", requirement_id: "r1", origin: "requirement", values: { [PERIOD]: 90 }, compliance_status: { [PERIOD]: "ok" } },
     ],
-    portfolioAggregates: { r1: { [PERIOD]: { sum: 100, avg: 50 } } },
+    portfolioAggregates: { r1: { [PERIOD]: { sum: 100, avg: 50, count_with_data: st.serverCount } } },
     loading: false, forbidden: false, rateLimited: false, failed: false, refreshing: false, refetch: vi.fn(),
   }),
 }));
@@ -66,6 +69,9 @@ const EVENTS = [
 beforeEach(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ cohorts: [], connections: [] })));
   st.cohortSelected = null;
+  st.c1Missing = false;
+  st.serverCount = undefined;
+  st.valueType = "count";
   st.activity = { events: EVENTS, loading: false, isError: false, errorStatus: null, retry: vi.fn() };
 });
 
@@ -83,6 +89,53 @@ describe("InvestorOverview: filtro por batch (AUD-412)", () => {
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(screen.getByText("Alfa compartió un Update")).toBeInTheDocument();
     expect(screen.queryByText("Beta compartió un Update")).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: cobertura de las cifras (AUD-239)", () => {
+  it("sin batch, si el total sale de menos startups que las visibles, lo dice", () => {
+    st.serverCount = 1;
+    renderPage();
+    expect(screen.getByText(/suma de 1 de 2 startups \(1 sin dato\)/)).toBeInTheDocument();
+  });
+
+  it("con porcentajes o promedios dice promedio, no suma", () => {
+    st.serverCount = 1;
+    st.valueType = "percentage";
+    renderPage();
+    expect(screen.getByText(/promedio de 1 de 2 startups \(1 sin dato\)/)).toBeInTheDocument();
+  });
+
+  it("con batch, una startup sin dato no se muestra como cero: sin valor y con 0 de 1 con dato", () => {
+    st.cohortSelected = "b1";
+    st.c1Missing = true;
+    renderPage();
+    expect(screen.getByText(/Ninguna startup cargó este dato en /)).toBeInTheDocument();
+    expect(screen.queryByText(/suma de 0 de/)).not.toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
+  });
+
+  it("con todo el dato no agrega la nota", () => {
+    st.serverCount = 2;
+    renderPage();
+    expect(screen.queryByText(/con dato/)).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: vacío de Updates recientes (AUD-239)", () => {
+  it("con batch no afirma que no hay Updates: solo se miraron los movimientos recientes", () => {
+    st.cohortSelected = "b1";
+    st.activity = { events: [EVENTS[1]], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    renderPage();
+    expect(screen.getByText("Las startups de este batch no enviaron Updates entre los movimientos recientes del portfolio.")).toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay Updates/)).not.toBeInTheDocument();
+  });
+
+  it("sin batch el vacío es el de siempre", () => {
+    st.activity = { events: [], loading: false, isError: false, errorStatus: null, retry: vi.fn() };
+    renderPage();
+    expect(screen.getByText("Ninguna startup envió Updates entre los movimientos recientes del portfolio.")).toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay Updates/)).not.toBeInTheDocument();
   });
 });
 
