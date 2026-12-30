@@ -1,8 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { backTargetFromState, originState, consumeNext, loginUrlWithNext, redirectToLogin, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
+import { backTargetFromState, originState, consumeNext, loginUrlWithNext, redirectToLogin, resetLoginRedirectState, SESSION_REDIRECT_KEY, SESSION_REDIRECT_BLOCKED_MESSAGE, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
 
 describe("navigation", () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    resetLoginRedirectState();
+  });
   it("solo acepta rutas internas", () => {
     expect(safeInternalPath("/reporting?x=1")).toBe("/reporting?x=1");
     expect(safeInternalPath("//evil.com")).toBeNull();
@@ -109,5 +115,99 @@ describe("origen de la ficha de una startup (INV-31)", () => {
     redirectToLogin();
     expect(assign).toHaveBeenCalledWith("/login?next=%2Fdata-room");
     Object.defineProperty(window, "location", { configurable: true, value: real });
+  });
+});
+
+describe("sesión vencida: un solo intento (AUD-581, 584, 585)", () => {
+  const real = window.location;
+  const assign = vi.fn();
+  const stub = (pathname: string, search = "") => Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    resetLoginRedirectState();
+    assign.mockClear();
+    toastError.mockClear();
+  });
+  afterEach(() => Object.defineProperty(window, "location", { configurable: true, value: real }));
+
+  it("varios 401 simultáneos hacen una sola navegación", () => {
+    stub("/roadmap");
+    redirectToLogin();
+    redirectToLogin();
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+  it("un segundo 401 en menos de 10 s desde la misma ruta no recarga y avisa", () => {
+    stub("/roadmap");
+    redirectToLogin();
+    resetLoginRedirectState(); // simula la recarga de la página
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(toastError).toHaveBeenCalledWith(SESSION_REDIRECT_BLOCKED_MESSAGE, expect.anything());
+  });
+  it("pasados 10 s o desde otra ruta sí redirige", () => {
+    stub("/roadmap");
+    sessionStorage.setItem(SESSION_REDIRECT_KEY, JSON.stringify({ at: Date.now() - 11_000, target: "/login?next=%2Froadmap" }));
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(1);
+    resetLoginRedirectState();
+    stub("/metrics");
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(2);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+  it("/loginx no cuenta como /login, ni como destino inválido", () => {
+    stub("/loginx");
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(safeInternalPath("/loginx")).toBe("/loginx");
+    expect(safeInternalPath("/login")).toBeNull();
+    expect(safeInternalPath("/login/x")).toBeNull();
+    expect(safeInternalPath("/login#a")).toBeNull();
+  });
+  it("limpia solo la invitación; conserva la intención de unirse y cv_next", () => {
+    stub("/roadmap");
+    sessionStorage.setItem("cv:invite_params", "{}");
+    sessionStorage.setItem("cv:pending_membership", "{}");
+    localStorage.setItem("cv:membership_intent", "CODE");
+    sessionStorage.setItem("cv_next", "/x");
+    redirectToLogin();
+    expect(sessionStorage.getItem("cv:invite_params")).toBeNull();
+    expect(sessionStorage.getItem("cv:pending_membership")).toBe("{}");
+    expect(localStorage.getItem("cv:membership_intent")).toBe("CODE");
+    expect(sessionStorage.getItem("cv_next")).toBe("/x");
+  });
+  it("el aviso del 401 repetido usa un Button ds, dura 20 s y Reintentar limpia el marcador y recarga", () => {
+    const reload = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/roadmap", search: "", assign, reload } });
+    redirectToLogin();
+    resetLoginRedirectState();
+    redirectToLogin();
+    const opts = toastError.mock.calls[0][1];
+    expect(opts.duration).toBe(20000);
+    expect(opts.id).toBe("session-redirect-blocked");
+    expect(opts.position).toBe("top-center");
+    expect(opts.action.props.children).toBe("Reintentar");
+    expect(opts.action.props.variant).toBe("secondary");
+    opts.action.props.onClick();
+    expect(sessionStorage.getItem(SESSION_REDIRECT_KEY)).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('"/login/..", "/login/" y "/login?x" cuentan como login; "/loginx" no', () => {
+    for (const [pathname, search] of [["/login/..", ""], ["/login/", ""], ["/login", "?x"]]) {
+      resetLoginRedirectState();
+      assign.mockClear();
+      stub(pathname, search);
+      redirectToLogin();
+      expect(assign).not.toHaveBeenCalled();
+    }
+    resetLoginRedirectState();
+    stub("/loginx");
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(safeInternalPath("/login/..")).toBeNull();
+    expect(safeInternalPath("/login/")).toBeNull();
+    expect(safeInternalPath("/login?x")).toBeNull();
   });
 });

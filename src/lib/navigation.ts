@@ -1,6 +1,13 @@
 // Navegación interna: destino posterior al login (?next=) validado como ruta interna.
+import { clearInviteParams } from "@/hooks/useInviteParams";
+import { showSessionRedirectBlockedToast } from "@/lib/sessionRedirectToast";
 
 export const NEXT_KEY = "cv_next";
+
+/** Coincidencia estricta con la pantalla de login: "/login" o "/login/...", nunca un prefijo suelto como "/loginx". */
+function isLoginPath(pathname: string): boolean {
+  return pathname === "/login" || pathname.startsWith("/login/");
+}
 
 // Caracteres de control (incluye tab y saltos de línea, que el navegador ignora dentro de una URL) y espacios.
 function hasControlOrSpace(text: string): boolean {
@@ -18,8 +25,9 @@ function hasControlOrSpace(text: string): boolean {
  */
 export function safeInternalPath(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || hasControlOrSpace(path) || path.startsWith("/login")) return null;
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || hasControlOrSpace(path)) return null;
   const pathOnly = path.split(/[?#]/, 1)[0];
+  if (isLoginPath(pathOnly)) return null;
   let decoded: string;
   try {
     decoded = decodeURIComponent(pathOnly);
@@ -39,11 +47,71 @@ export function loginUrlWithNext(path: string): string {
   return clean ? `/login?next=${encodeURIComponent(clean)}` : "/login";
 }
 
-/** Sesión vencida (401): va a login conservando la pantalla actual en ?next=. */
+/** Marca de un solo intento: ya se redirigió a /login hace poco desde esta ruta (AUD-581). */
+export const SESSION_REDIRECT_KEY = "cv_session_redirect_at";
+export const SESSION_REDIRECT_WINDOW_MS = 10_000;
+export const SESSION_REDIRECT_BLOCKED_MESSAGE = "No pudimos validar tu sesión. Prueba de nuevo en unos minutos.";
+
+// AUD-584: con varios 401 simultáneos solo la primera llamada navega. Vive hasta que la página se recarga.
+let redirecting = false;
+
+/** Solo para pruebas: reinicia la marca de módulo (en producción la reinicia la recarga de la página). */
+export function resetLoginRedirectState(): void {
+  redirecting = false;
+}
+
+/**
+ * Borra el marcador de un solo intento. Se limpia solo por tiempo (10 s) o al ser reemplazado por otro redirect; no hay
+ * una llamada en AuthContext (fuera de alcance de AUD-581): un reingreso legítimo por enlace de correo tarda más de 10 s.
+ */
+export function clearSessionRedirectMarker(): void {
+  try {
+    sessionStorage.removeItem(SESSION_REDIRECT_KEY);
+  } catch {
+    // sessionStorage no disponible
+  }
+}
+
+function recentRedirectFrom(target: string): boolean {
+  try {
+    const raw = sessionStorage.getItem(SESSION_REDIRECT_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { at?: unknown; target?: unknown };
+    return typeof parsed.at === "number" && parsed.target === target && Date.now() - parsed.at >= 0 && Date.now() - parsed.at < SESSION_REDIRECT_WINDOW_MS;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sesión vencida (401): va a login conservando la pantalla actual en ?next=.
+ * - AUD-584: una sola navegación por carga de página aunque lleguen varios 401 a la vez.
+ * - AUD-581: si hace menos de 10 s ya se redirigió desde esta misma ruta (401 espurio con sesión válida), no recarga
+ *   otra vez: muestra un aviso con salida y no hay bucle.
+ * - AUD-585: limpia las credenciales de invitación y de unión de sessionStorage (no `cv_next` ni el borrador del Asistente).
+ */
 export function redirectToLogin(): void {
   // Ya en /login: otra lectura con 401 no debe pisar el ?next= ya fijado.
-  if (window.location.pathname.startsWith("/login")) return;
-  window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
+  if (isLoginPath(window.location.pathname)) return;
+  if (redirecting) return;
+  redirecting = true;
+  // Solo credenciales de invitación. La intención de unirse (cv:membership_intent, cv:pending_membership) se limpia
+  // en el cierre de sesión explícito (signOut), no aquí: un 401 antes de NoMembershipScreen no debe perderla.
+  clearInviteParams();
+  const target = loginUrlWithNext(`${window.location.pathname}${window.location.search}`);
+  if (recentRedirectFrom(target)) {
+    showSessionRedirectBlockedToast(SESSION_REDIRECT_BLOCKED_MESSAGE, () => {
+      clearSessionRedirectMarker();
+      window.location.reload();
+    });
+    return;
+  }
+  try {
+    sessionStorage.setItem(SESSION_REDIRECT_KEY, JSON.stringify({ at: Date.now(), target }));
+  } catch {
+    // sin sessionStorage no hay marcador: se conserva el comportamiento anterior
+  }
+  window.location.assign(target);
 }
 
 /** Login guarda el destino hasta que el enlace mágico vuelva a la app. */

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetLoginRedirectState } from "@/lib/navigation";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -108,6 +109,8 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     const assign = vi.fn();
     beforeEach(() => {
       assign.mockClear();
+      resetLoginRedirectState();
+      sessionStorage.clear();
       tasksState.errorStatus = null;
       Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/data-room", search: "", assign } });
     });
