@@ -59,11 +59,18 @@ describe("AUD-433: sin la lista de startups no se guarda un alcance (vacío sign
     let ok = false;
     renderWithCompanies(() => (ok ? json({ companies: [{ company_id: "c1", name: "Alfa" }] }) : json({}, 500)));
     fireEvent.click(await screen.findByRole("button", { name: /Nuevo pilar/ }));
-    expect(await screen.findByText(/No pudimos cargar las startups/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/No pudimos cargar las startups/)).length).toBeGreaterThan(0);
     expect(saveButton()).toBeDisabled();
     ok = true;
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Alfa")).toBeInTheDocument();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("al EDITAR un pilar con la lista caída, Guardar sigue habilitado (el alcance ya viene cargado)", async () => {
+    renderWithCompanies(() => json({}, 500));
+    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
+    expect((await screen.findAllByText(/No pudimos cargar las startups/)).length).toBeGreaterThan(0);
     expect(saveButton()).toBeEnabled();
   });
 
@@ -79,6 +86,9 @@ describe("AUD-434: borrar un pilar dice cuántas tareas se van", () => {
   it("la confirmación muestra el conteo", async () => {
     renderPage(() => json({ pillars: [pillar], tasks: [task(1), task(2), task(3)] }));
     fireEvent.click(await screen.findByRole("button", { name: "Eliminar Legal" }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("junto con sus 3 tareas");
+    const dialog = await screen.findByRole("alertdialog");
+    // El servidor solo desactiva el pilar: sus tareas siguen en el Roadmap, y el texto no promete lo contrario.
+    expect(dialog).toHaveTextContent("Sus 3 tareas no se borran y siguen en el Roadmap de las startups");
+    expect(dialog).not.toHaveTextContent("junto con");
   });
 });

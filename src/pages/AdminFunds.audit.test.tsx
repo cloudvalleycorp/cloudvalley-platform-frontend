@@ -58,6 +58,56 @@ describe("AUD-437 y AUD-442: AdminFunds", () => {
     expect(await screen.findByText(/No pudimos cargar los miembros/)).toBeInTheDocument();
   });
 
+  it("si falla list-companies, Reintentar queda fuera del listbox (alcanzable con teclado) y el selector se deshabilita", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => {
+      const url = String(u);
+      if (url.includes("list-funds")) return json({ funds: [fund(1)] });
+      if (url.includes("list-users")) return json({ users: [] });
+      if (url.includes("list-companies")) return json({}, 500);
+      return json({});
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const dialog = await screen.findByRole("dialog");
+    const retry = await within(dialog).findByRole("button", { name: "Reintentar" });
+    expect(retry.closest('[role="listbox"]')).toBeNull();
+    expect(within(dialog).getByRole("combobox", { name: "Startup para conectar" })).toBeDisabled();
+  });
+
+  it("sin startups por conectar, el aviso va fuera del listbox (a 390 px no se salía de la pantalla) y el selector se deshabilita", async () => {
+    mockApi();
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const dialog = await screen.findByRole("dialog");
+    const note = await within(dialog).findByText(/No hay más startups para conectar/);
+    expect(note.closest('[role="listbox"]')).toBeNull();
+    expect(within(dialog).getByRole("combobox", { name: "Startup para conectar" })).toBeDisabled();
+  });
+
+  it("con el portfolio vacío y sin startups por conectar, el estado vacío no invita a conectar", async () => {
+    mockApi({ portfolio: 0 });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/No hay más startups para conectar/);
+    expect(within(dialog).queryByText(/Elige una abajo y conéctala/)).not.toBeInTheDocument();
+  });
+
+  it("mientras cargan las startups el selector está deshabilitado", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => {
+      const url = String(u);
+      if (url.includes("list-funds")) return json({ funds: [fund(1)] });
+      if (url.includes("list-users")) return json({ users: [] });
+      if (url.includes("list-companies")) return new Promise<Response>(() => {});
+      return json({});
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: "Startup para conectar" })).toBeDisabled();
+    expect(within(dialog).queryByText(/No hay más startups para conectar/)).not.toBeInTheDocument();
+  });
+
   it("el portfolio muestra un tope de insignias y resume el resto", async () => {
     mockApi({ portfolio: 9 });
     renderPage();

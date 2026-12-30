@@ -161,6 +161,8 @@ export function NoMembershipScreen({
       return;
     }
 
+    // Sin el correo cargado no se puede comprobar de quién es la intención: se espera (el efecto vuelve a correr con el correo).
+    if (!email) return;
     try {
       const raw = localStorage.getItem(MEMBERSHIP_INTENT_KEY);
       if (raw) {
@@ -188,7 +190,7 @@ export function NoMembershipScreen({
     } catch {
       // ignore
     }
-  }, [role]);
+  }, [role, email]);
 
   const sendJoinRequest = async (code: string) => {
     const trimmed = code.trim().toUpperCase();

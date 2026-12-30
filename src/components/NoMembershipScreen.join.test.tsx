@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { NoMembershipScreen } from "@/components/NoMembershipScreen";
-import { MEMBERSHIP_INTENT_KEY } from "@/pages/Onboarding";
+import { MEMBERSHIP_INTENT_KEY } from "@/lib/membership";
 
 const auth = vi.hoisted(() => ({ v: {} as Record<string, unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));

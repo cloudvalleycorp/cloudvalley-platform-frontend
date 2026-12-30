@@ -97,6 +97,7 @@ export function forgetPendingMembership() {
   try {
     sessionStorage.removeItem(PENDING_MEMBERSHIP_KEY);
     localStorage.removeItem(PENDING_MEMBERSHIP_KEY); // valor de versiones anteriores
+    localStorage.removeItem(MEMBERSHIP_INTENT_KEY); // al cerrar sesión no queda un código de unión en el navegador
   } catch {
     // ignore storage errors
   }

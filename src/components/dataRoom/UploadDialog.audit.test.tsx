@@ -13,12 +13,19 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Guardar d
 describe("UploadDialog: archivo primero y nombre propuesto (AUD-570)", () => {
   it("el archivo va antes del nombre y el nombre se propone desde el archivo", () => {
     const { onSubmit } = setup();
-    const labels = screen.getAllByText(/^(Archivo|Nombre)$/).map((n) => n.textContent);
-    expect(labels).toEqual(["Archivo", "Nombre"]);
+    const labels = screen.getAllByText(/^(Archivo|Tarea que cumple \(opcional\)|Nombre)$/).map((n) => n.textContent);
+    expect(labels).toEqual(["Archivo", "Tarea que cumple (opcional)", "Nombre"]);
+    expect(screen.getByText("Si no lo cambias, usamos el nombre del archivo.")).toBeInTheDocument();
     pick(new File(["x"], "estados_financieros_2026.pdf"));
     expect(screen.getByPlaceholderText("Nombre del documento")).toHaveValue("estados financieros 2026");
     save();
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: "estados financieros 2026" }));
+  });
+
+  it("un archivo rechazado no deja su nombre propuesto en el campo", () => {
+    setup();
+    pick(new File(["x"], "virus.exe"));
+    expect(screen.getByPlaceholderText("Nombre del documento")).toHaveValue("");
   });
 
   it("un nombre escrito a mano no se pisa al cambiar de archivo", () => {

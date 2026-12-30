@@ -103,8 +103,9 @@ function TargetStartupPicker({
       </p>
       <div className="border border-border rounded-btn divide-y divide-border">
         {loadFailed && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-base text-danger">
-            <span>No pudimos cargar las startups. No se puede guardar hasta tenerlas, para no dejar un alcance equivocado.</span>
+          // El pie del diálogo ya anuncia el bloqueo con role="alert": aquí no se repite para que no se lea dos veces.
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-base text-danger">
+            <span>No pudimos cargar las startups. Sin ellas no se puede elegir el alcance.</span>
             {onRetry && (
               <Button variant="secondary" size="sm" onClick={onRetry}>
                 Reintentar
@@ -130,10 +131,11 @@ function TargetStartupPicker({
   );
 }
 
-/** "su única tarea", "sus 3 tareas" o "sin tareas": cuántas tareas se van con el pilar. */
+/** Cuántas tareas tiene el pilar: el servidor solo lo desactiva, no desactiva sus tareas. */
 function pillarTaskCountText(count: number): string {
-  if (count === 0) return "sus tareas (hoy no tiene ninguna)";
-  return count === 1 ? "su única tarea" : `sus ${count} tareas`;
+  if (count === 0) return "Hoy no tiene tareas.";
+  const tasks = count === 1 ? "Su única tarea no se borra y sigue" : `Sus ${count} tareas no se borran y siguen`;
+  return `${tasks} en el Roadmap de las startups: para quitarla${count === 1 ? "" : "s"}, elimínala${count === 1 ? "" : "s"} ${count === 1 ? "desde la lista de tareas" : "una por una"}.`;
 }
 
 export default function AdminRoadmap() {
@@ -155,8 +157,14 @@ export default function AdminRoadmap() {
 
   // Sin la lista de startups, "ninguna seleccionada" se leería como "aplica a todas": no se guarda hasta tenerla.
   const scopeUnavailable = companiesLoading || companiesError;
+  // Al editar, el alcance ya viene cargado del servidor y guardar no lo cambia: solo se bloquea al crear.
+  const scopeBlocksSave = (editing: unknown) => scopeUnavailable && !editing;
   // El aviso del selector queda al final del formulario; esta línea junto a Guardar dice por qué está deshabilitado.
-  const scopeUnavailableNote = companiesError ? "Guardar se habilita cuando carguen las startups. Usa Reintentar en «Startups a las que aplica»." : undefined;
+  const scopeNote = (editing: unknown): string | undefined => {
+    if (editing || !scopeUnavailable) return undefined;
+    // Una sola frase corta junto a Guardar; la explicación y Reintentar viven en el selector de startups.
+    return "Guardar se habilita al cargar las startups.";
+  };
 
   const [pillarFilter, setPillarFilter] = useUrlState<string>("pillar", "all", { replace: true });
   const filteredTasks = pillarFilter === "all" ? tasks : tasks.filter((t) => t.pillar_id === pillarFilter);
@@ -431,8 +439,8 @@ export default function AdminRoadmap() {
         description="Define un pilar del catálogo global de tareas y a qué startups aplica."
         onSubmit={savePillar}
         submitLabel="Guardar"
-        submitDisabled={scopeUnavailable}
-        error={scopeUnavailableNote}
+        submitDisabled={scopeBlocksSave(pillarDialog?.editing)}
+        error={scopeNote(pillarDialog?.editing)}
         busy={busy}
       >
         {pillarDialog && (
@@ -480,9 +488,8 @@ export default function AdminRoadmap() {
         title="Eliminar pilar"
         description={
           <>
-            Se eliminará <strong>{deletingPillar?.name}</strong> del catálogo, junto con{" "}
-            {deletingPillar ? pillarTaskCountText(taskCountByPillar.get(deletingPillar.id) ?? 0) : "sus tareas"}. Esta acción no se
-            puede deshacer.
+            Se quitará <strong>{deletingPillar?.name}</strong> del catálogo. {deletingPillar ? pillarTaskCountText(taskCountByPillar.get(deletingPillar.id) ?? 0) : ""}{" "}
+            No hay forma de deshacerlo desde la plataforma.
           </>
         }
         confirmLabel="Eliminar pilar"
@@ -499,8 +506,8 @@ export default function AdminRoadmap() {
         description="Define una tarea del catálogo global, dentro de un pilar."
         onSubmit={saveTask}
         submitLabel="Guardar"
-        submitDisabled={scopeUnavailable}
-        error={scopeUnavailableNote}
+        submitDisabled={scopeBlocksSave(taskDialog?.editing)}
+        error={scopeNote(taskDialog?.editing)}
         busy={busy}
       >
         {taskDialog && (
@@ -604,7 +611,8 @@ export default function AdminRoadmap() {
         title="Eliminar tarea"
         description={
           <>
-            Se eliminará <strong>{deletingTask?.title}</strong> del catálogo. Esta acción no se puede deshacer.
+            Se quitará <strong>{deletingTask?.title}</strong> del Roadmap de todas las startups a las que aplica, también de las que ya la
+            completaron. No hay forma de deshacerlo desde la plataforma.
           </>
         }
         confirmLabel="Eliminar tarea"

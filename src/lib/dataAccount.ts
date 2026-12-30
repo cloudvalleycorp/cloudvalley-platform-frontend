@@ -70,7 +70,7 @@ export function formatPurgeDate(iso: string | null): string | null {
 }
 
 /** Texto visible de cada falla; `login` y `team` indican la salida que se ofrece junto al mensaje. */
-export function failureMessage(reason: DataFailure): { text: string; action?: "login" | "team" } {
+export function failureMessage(reason: DataFailure): { text: string; action?: "login" | "team" | "home" } {
   switch (reason) {
     case "recent_login_required":
       return { text: "Por seguridad, vuelve a ingresar y repite el pedido.", action: "login" };
@@ -89,7 +89,7 @@ export function failureMessage(reason: DataFailure): { text: string; action?: "l
     case "network":
       return { text: "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo." };
     case "signout_failed":
-      return { text: "Tu cuenta ya se eliminó, pero no pudimos cerrar tu sesión en este dispositivo. Vuelve a ingresar para terminar.", action: "login" };
+      return { text: "Tu cuenta ya se eliminó. No pudimos cerrar la sesión en este dispositivo: pulsa Ir al inicio o cierra esta pestaña.", action: "home" };
     default:
       return { text: "No pudimos completar el pedido. Prueba de nuevo en unos minutos." };
   }

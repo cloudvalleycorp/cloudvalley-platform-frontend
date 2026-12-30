@@ -73,7 +73,10 @@ describe("AccountSection: consecuencias y fallos (AUD-291, AUD-557)", () => {
     fireEvent.change(input, { target: { value: "Ana@Ejemplo.test" } });
     fireEvent.click(confirmBtn());
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled());
-    expect(screen.getByRole("alert")).toHaveTextContent("Tu cuenta ya se eliminó, pero no pudimos cerrar tu sesión");
-    expect(screen.getByRole("button", { name: "Ir a ingresar" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Tu cuenta ya se eliminó. No pudimos cerrar la sesión en este dispositivo");
+    expect(screen.getByRole("button", { name: "Ir al inicio" })).toBeInTheDocument();
+    // La cuenta ya no existe: no se puede repetir el borrado desde el mismo diálogo.
+    expect(confirmBtn()).toBeDisabled();
+    expect(input).toBeDisabled();
   });
 });

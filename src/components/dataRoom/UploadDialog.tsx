@@ -66,7 +66,7 @@ const PRIVATE_OPTION: Record<FolderSharingState, string> = {
   unknown: "Privado, salvo que la carpeta esté compartida",
 };
 
-/** "Agregar documento" — elegís una tarea del Roadmap (autocompleta el nombre) o cargás uno libre. */
+/** "Agregar documento" — eliges una tarea del Roadmap (autocompleta el nombre) o cargas uno libre. */
 export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = false, isOwner = true, folderSharing = "unknown", folderShareNames = [], notice, onSubmit, fixedName = null, defaultPublic = true }: Props) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -122,6 +122,26 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       busy={busy}
     >
       {notice}
+      <TextField
+        ref={fileRef}
+        label="Archivo"
+        type="file"
+        accept={ALLOWED_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
+        className={styles.fileField}
+        error={fileError ? <span role="alert">{fileError}</span> : undefined}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          setFile(f);
+          const problem = f ? validateUploadFile(f) : null;
+          setFileError(problem);
+          // El nombre se propone solo desde un archivo válido: uno rechazado no deja su nombre en el campo.
+          if (f && !problem && isOther && !nameEdited) {
+            setName(nameFromFile(f.name));
+            setNameError(null);
+          }
+        }}
+      />
+
       {!fixedName && (
       <TaskSelector
         label="Tarea que cumple (opcional)"
@@ -137,29 +157,11 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       />
       )}
 
-      <TextField
-        ref={fileRef}
-        label="Archivo"
-        type="file"
-        accept={ALLOWED_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
-        className={styles.fileField}
-        error={fileError ? <span role="alert">{fileError}</span> : undefined}
-        onChange={(e) => {
-          const f = e.target.files?.[0] ?? null;
-          setFile(f);
-          setFileError(f ? validateUploadFile(f) : null);
-          if (f && isOther && !nameEdited) {
-            setName(nameFromFile(f.name));
-            setNameError(null);
-          }
-        }}
-      />
-
       {isOther && !fixedName && (
         <TextField
           ref={nameRef}
           label="Nombre"
-          hint="Lo propusimos desde el archivo. Puedes cambiarlo."
+          hint="Si no lo cambias, usamos el nombre del archivo."
           value={name}
           maxLength={MAX_DOCUMENT_NAME_LENGTH}
           onChange={(e) => {

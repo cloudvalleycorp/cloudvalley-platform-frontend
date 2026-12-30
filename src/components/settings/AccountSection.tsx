@@ -122,7 +122,7 @@ export function AccountSection({
             <Button type="button" variant="ghost" onClick={close} disabled={busy}>
               Cancelar
             </Button>
-            <Button type="button" variant="destructive" onClick={() => void submit()} disabled={!matches || busy}>
+            <Button type="button" variant="destructive" onClick={() => void submit()} disabled={!matches || busy || error === "signout_failed"}>
               {busy ? "Eliminando…" : "Eliminar"}
             </Button>
           </>
@@ -163,7 +163,7 @@ export function AccountSection({
               setTyped(e.target.value);
               setError(null);
             }}
-            disabled={busy}
+            disabled={busy || error === "signout_failed"}
             className="h-control-touch"
           />
         </FormField>
@@ -173,6 +173,12 @@ export function AccountSection({
             {failure.action === "login" && (
               <button type="button" onClick={() => void signOut()} className="underline underline-offset-2 hover:no-underline">
                 Ir a ingresar
+              </button>
+            )}
+            {failure.action === "home" && (
+              // La cuenta ya no existe: no se repite el cierre de sesión que falló, se navega directo.
+              <button type="button" onClick={() => window.location.assign("/login")} className="underline underline-offset-2 hover:no-underline">
+                Ir al inicio
               </button>
             )}
             {failure.action === "team" && (

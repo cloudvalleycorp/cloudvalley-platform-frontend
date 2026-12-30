@@ -99,7 +99,7 @@ export default function AdminFunds() {
     enabled: isAdmin,
   });
 
-  const { data: companies = [], isError: companiesError, refetch: refetchCompanies } = useQuery({
+  const { data: companies = [], isError: companiesError, isLoading: companiesLoading, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
@@ -347,6 +347,8 @@ export default function AdminFunds() {
   const connectableCompanies = companies.filter(
     (c) => !currentFund?.portfolio.some((p) => p.company_id === c.company_id)
   );
+  // Lista cargada y sin nada que conectar (no es lo mismo que "todavía cargando" ni que "falló la carga").
+  const noConnectableCompanies = !companiesLoading && !companiesError && connectableCompanies.length === 0;
 
   const create = () => {
     setCreateError(null);
@@ -631,7 +633,7 @@ export default function AdminFunds() {
           <p className="text-base font-medium text-text">Startups en el portfolio</p>
           <div className="mt-2 border border-border rounded-btn divide-y divide-border">
             {!currentFund || currentFund.portfolio.length === 0 ? (
-              <EmptyState bordered={false} icon={Building2} title="Todavía no hay startups conectadas." description="Aquí verás las que este fondo puede consultar. Elige una abajo y conéctala." className="p-4" />
+              <EmptyState bordered={false} icon={Building2} title="Todavía no hay startups conectadas." description={noConnectableCompanies ? "Aquí verás las que este fondo puede consultar." : "Aquí verás las que este fondo puede consultar. Elige una abajo y conéctala."} className="p-4" />
             ) : (
               currentFund.portfolio.map((p) => (
                 <div key={p.company_id} className="flex items-center justify-between gap-2 px-3 py-2 text-base">
@@ -650,25 +652,16 @@ export default function AdminFunds() {
             )}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <Select value={connectCompanyId} onValueChange={setConnectCompanyId}>
+            <Select value={connectCompanyId} onValueChange={setConnectCompanyId} disabled={companiesLoading || companiesError || noConnectableCompanies}>
               <SelectTrigger className="flex-1" aria-label="Startup para conectar">
                 <SelectValue placeholder="Elegir startup para conectar…" />
               </SelectTrigger>
               <SelectContent>
-                {companiesError ? (
-                  <div className="px-3 py-2 text-xs text-text-secondary">
-                    No pudimos cargar las startups.{" "}
-                    <Button type="button" variant="secondary" size="sm" onClick={() => void refetchCompanies()}>Reintentar</Button>
-                  </div>
-                ) : connectableCompanies.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-text-secondary">No hay más startups para conectar. Las nuevas aparecerán aquí cuando se creen.</div>
-                ) : (
-                  connectableCompanies.map((c) => (
-                    <SelectItem key={c.company_id} value={c.company_id}>
-                      {c.name}
-                    </SelectItem>
-                  ))
-                )}
+                {connectableCompanies.map((c) => (
+                  <SelectItem key={c.company_id} value={c.company_id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button
@@ -680,6 +673,17 @@ export default function AdminFunds() {
               <Link2 aria-hidden="true" /> Conectar
             </Button>
           </div>
+          {companiesError && (
+            // Fuera del listbox: un botón dentro de un Select no se alcanza con teclado (Radix bloquea Tab) y no es una opción válida.
+            <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+              No pudimos cargar las startups.
+              <Button type="button" variant="secondary" size="sm" onClick={() => void refetchCompanies()}>Reintentar</Button>
+            </div>
+          )}
+          {noConnectableCompanies && (
+            // Fuera del listbox (a 390 px un mensaje largo dentro del Select se salía de la pantalla) y con el selector deshabilitado.
+            <p className="mt-2 text-xs text-text-secondary">No hay más startups para conectar. Las nuevas aparecerán aquí cuando se creen.</p>
+          )}
           <p className="text-xs text-text-secondary mt-1">
             La conexión queda activa de inmediato, sin pasar por aprobación.
           </p>
