@@ -122,6 +122,10 @@ describe("Permitir: sesión y orden de llamadas", () => {
     await settle();
     expect(screen.getByText("Entras como ana@example.com y conectas Acme SA, tu startup, como Dueño.")).toBeInTheDocument();
     expect(screen.getByText(/^Podrá: consultar las métricas y la memoria de tu startup/)).toBeInTheDocument();
+    // El MCP carga valores (D224): la pantalla de consentimiento no puede decir que no. Una startup sí carga; lo que no puede es cambiar fórmulas.
+    expect(screen.getByText(/cargar valores de tus métricas, que puedes deshacer desde la misma IA/)).toBeInTheDocument();
+    expect(screen.getByText(/No podrá: cambiar fórmulas ni ver datos de otras startups\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/No podrá: cargar valores/);
     expect(screen.getByText(/Claude puede llevar lo que lea de CloudValley a otras apps/)).toBeInTheDocument();
     expect(screen.getByText(/La conexión dura 30 días, aunque cierres sesión en CloudValley\. Puedes desconectar Claude en Configuración\./)).toBeInTheDocument();
     expect(screen.queryByText(/Ya tienes Claude conectado/)).toBeNull();
@@ -138,6 +142,7 @@ describe("Permitir: sesión y orden de llamadas", () => {
     expect(screen.getByText("Ya tienes Claude conectado. Esta conexión lo reemplazará.")).toBeInTheDocument();
     expect(screen.getByText("Lo que tu fondo anote en la memoria se conserva aunque una startup se desconecte.")).toBeInTheDocument();
     expect(screen.getByText(/^Podrá: consultar las métricas publicadas de las startups conectadas a tu fondo/)).toBeInTheDocument();
+    expect(screen.getByText(/No podrá: modificar datos de las startups ni cargar valores\./)).toBeInTheDocument();   // el fondo sí tiene prohibido cargar
   });
 
   it("sin correo en la sesión se omite 'Entras como'", async () => {

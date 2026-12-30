@@ -54,7 +54,7 @@ export const mcpConsentText = {
   warning: "Continúa solo si acabas de pedir esta conexión desde la app de IA. Si no, no conectes.",
   who: (email: string | null, org: string, kind: OrgKind, isOwner: boolean) =>
     `${email ? `Entras como ${email} y c` : "C"}onectas ${org}, tu ${kind}, como ${isOwner ? "Dueño" : "Miembro"}.`,
-  can_startup: "Podrá: consultar las métricas y la memoria de tu startup, y proponer entradas de memoria que tú confirmas. No podrá: cargar valores ni cambiar fórmulas.",
+  can_startup: "Podrá: consultar las métricas y la memoria de tu startup, proponer entradas de memoria que tú confirmas y cargar valores de tus métricas, que puedes deshacer desde la misma IA. No podrá: cambiar fórmulas ni ver datos de otras startups.",
   can_fund: "Podrá: consultar las métricas publicadas de las startups conectadas a tu fondo y la memoria del fondo, y proponer entradas de memoria. No podrá: modificar datos de las startups ni cargar valores.",
   other_apps: (client: string, kind: OrgKind) =>
     `${client} puede llevar lo que lea de CloudValley a otras apps que tengas conectadas en ${client}. Tu ${kind} es responsable de ese uso.`,
