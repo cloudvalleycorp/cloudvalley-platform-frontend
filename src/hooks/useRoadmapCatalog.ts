@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { assertOk } from "@/lib/loadError";
 import { LIST_ROADMAP_CATALOG_URL, type ListRoadmapCatalogResponse } from "@/lib/roadmap";
 
 async function fetchRoadmapCatalog(): Promise<ListRoadmapCatalogResponse> {
   const res = await fetch(LIST_ROADMAP_CATALOG_URL, { credentials: "include" });
-  if (!res.ok) return { pillars: [], tasks: [] };
+  assertOk(res);
   const data = await res.json();
   return {
     pillars: Array.isArray(data?.pillars) ? data.pillars : [],
@@ -16,7 +17,7 @@ export function useRoadmapCatalog(enabled: boolean) {
   const queryClient = useQueryClient();
   const queryKey = ["roadmap-catalog"] as const;
 
-  const { data, isLoading: loading } = useQuery({
+  const { data, isLoading: loading, error, refetch } = useQuery({
     queryKey,
     queryFn: fetchRoadmapCatalog,
     enabled,
@@ -24,5 +25,5 @@ export function useRoadmapCatalog(enabled: boolean) {
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
 
-  return { pillars: data?.pillars ?? [], tasks: data?.tasks ?? [], loading, reload };
+  return { pillars: data?.pillars ?? [], tasks: data?.tasks ?? [], loading, error, refetch, reload };
 }

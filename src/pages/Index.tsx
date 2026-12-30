@@ -9,6 +9,7 @@ export default function Index() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const nextParam = params.get("next");
+  const messageParam = params.get("message");
   const { user, loading: authLoading, isOrgViewer, isAdmin } = useAuth();
 
   useEffect(() => {
@@ -19,6 +20,8 @@ export default function Index() {
       navigate(next ? loginUrlWithNext(next) : "/login", { replace: true });
       return;
     }
+    // El servidor redirige aquí tras confirmar el cambio de correo: se avisa una vez, solo con sesión, y se sigue al destino.
+    if (messageParam === "email_updated") toast.success("Tu correo fue actualizado correctamente");
     const role: AppRole = isAdmin ? "admin" : isOrgViewer ? "investor" : "user";
     // Fuente principal: ?next= de la URL (el enlace de acceso vuelve a la raíz). Respaldo: la misma pestaña.
     const stored = consumeNext();
@@ -33,7 +36,7 @@ export default function Index() {
     // Todos los role="user" van al dashboard; si no tienen company asignada,
     // el propio Dashboard muestra el flujo "sin empresa".
     navigate(roleHome(role), { replace: true });
-  }, [authLoading, user, nextParam, isOrgViewer, isAdmin, navigate]);
+  }, [authLoading, user, nextParam, messageParam, isOrgViewer, isAdmin, navigate]);
 
   return <LoadingState variant="fullScreen" />;
 }

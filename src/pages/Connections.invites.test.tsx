@@ -288,6 +288,31 @@ describe("Invitar startups nuevas desde Conexiones", () => {
     expect(posts()[1].body).toMatchObject({ action: "revoke", invitation_id: "i1", reason_code: "no_longer_needed" });
   });
 
+  it("AUD-546: el motivo de revocar queda fuera de la descripción y un estado desconocido no sale crudo", async () => {
+    listResponse = () => json(listBody([inv(), inv({ invitation_id: "i9", email: "otra@x.com", status: "algo_nuevo" })]));
+    asOwner();
+    renderIt();
+    expect(await screen.findByText(/En revisión/)).toBeInTheDocument();
+    expect(screen.queryByText("algo_nuevo")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Revocar invitación a nueva@startup.com" }));
+    const confirm = await screen.findByRole("alertdialog");
+    const reason = within(confirm).getByLabelText("Motivo");
+    const describedBy = confirm.getAttribute("aria-describedby");
+    expect(describedBy && document.getElementById(describedBy)?.contains(reason)).toBeFalsy();
+  });
+
+  it("AUD-547: con 'Crear batch' abierto y sin confirmar no se envía la invitación", async () => {
+    asOwner();
+    renderIt();
+    fireEvent.click(await screen.findByRole("button", { name: "Invitar startups" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Correos"), { target: { value: "x@y.com" } });
+    fireEvent.change(within(dialog).getByLabelText("Batch (opcional)"), { target: { value: "__create__" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Enviar/ }));
+    expect(await within(dialog).findByText(/Pulsa "Crear batch" o elige "Sin batch"/)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+
   it("un cooldown de reenvío se explica sin éxito falso", async () => {
     listResponse = () => json(listBody([inv()]));
     postResponse = () => json({ error: "x", code: "resend_cooldown", retry_after_seconds: 30 }, 429);

@@ -113,9 +113,12 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [adminFunds, setAdminFunds] = useState<AdminFund[]>([]);
   const [adminLoaded, setAdminLoaded] = useState(false);
+  const [adminFailed, setAdminFailed] = useState(false);
+  const [adminAttempt, setAdminAttempt] = useState(0);
   useEffect(() => {
     if (role !== "admin" || !open || adminLoaded) return;
     setAdminLoaded(true);
+    setAdminFailed(false);
     (async () => {
       try {
         const [companiesRes, usersRes, fundsRes] = await Promise.all([
@@ -123,6 +126,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
           fetch(LIST_USERS_URL, { credentials: "include" }),
           fetch(LIST_FUNDS_URL, { credentials: "include" }),
         ]);
+        if (!companiesRes.ok || !usersRes.ok || !fundsRes.ok) setAdminFailed(true);
         const [companiesData, usersData, fundsData] = await Promise.all([
           companiesRes.ok ? companiesRes.json() : { companies: [] },
           usersRes.ok ? usersRes.json() : { users: [] },
@@ -132,10 +136,15 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
         setAdminUsers(Array.isArray(usersData?.users) ? usersData.users : []);
         setAdminFunds(Array.isArray(fundsData?.funds) ? fundsData.funds : []);
       } catch {
-        // silencioso — el palette sigue funcionando con "Ir a" nomás
+        // Sin red o con una respuesta ilegible: el panel avisa y deja reintentar; "Ir a" sigue funcionando.
+        setAdminFailed(true);
       }
     })();
-  }, [role, open, adminLoaded]);
+  }, [role, open, adminLoaded, adminAttempt]);
+  const retryAdmin = () => {
+    setAdminLoaded(false);
+    setAdminAttempt((n) => n + 1);
+  };
 
   const navShortcuts = role === "user" ? NAV_SHORTCUTS_FOUNDER : role === "admin" ? NAV_SHORTCUTS_ADMIN : NAV_SHORTCUTS_INVESTOR;
   const founderTasks = roadmapTasks.filter((t) => t.status !== "done").slice(0, 20);
@@ -180,6 +189,14 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
             )}
           </div>
         )}
+        {role === "admin" && adminFailed && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-text-secondary">
+            <span>No pudimos cargar las startups, los fondos y los usuarios.</span>
+            <Button variant="ghost" size="sm" onClick={retryAdmin}>
+              Reintentar
+            </Button>
+          </div>
+        )}
         <CommandGroup heading="Ir a">
           {navShortcuts.map((s) => (
             <CommandItem key={s.to} value={s.label} keywords={"keywords" in s ? s.keywords : undefined} onSelect={() => go(s.to)}>
@@ -191,7 +208,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
         {role === "investor" && companies.length > 0 && (
           <CommandGroup heading="Startups">
             {companies.map((c) => (
-              <CommandItem key={c.id} value={c.name} onSelect={() => go(`/companies/${c.id}`)}>
+              <CommandItem key={c.id} value={`company-${c.id}`} keywords={[c.name]} onSelect={() => go(`/companies/${c.id}`)}>
                 <Building2 size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {c.name}
               </CommandItem>
@@ -203,7 +220,8 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
             {portfolioTasks.map((t) => (
               <CommandItem
                 key={t.startup_task_id}
-                value={`${t.title} ${t.company_name}`}
+                value={`task-${t.startup_task_id}`}
+                keywords={[t.title, t.company_name]}
                 onSelect={() => go(`/companies/${t.company_id}?tab=tasks`)}
               >
                 <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
@@ -218,7 +236,8 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
             {founderTasks.map((t) => (
               <CommandItem
                 key={t.startup_task_id}
-                value={t.title}
+                value={`task-${t.startup_task_id}`}
+                keywords={[t.title]}
                 onSelect={() => go(`/roadmap?task=${encodeURIComponent(t.startup_task_id)}`)}
               >
                 <ListTodo size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
@@ -230,7 +249,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
         {role === "admin" && adminCompanies.length > 0 && (
           <CommandGroup heading="Startups">
             {adminCompanies.map((c) => (
-              <CommandItem key={c.company_id} value={c.name} onSelect={() => go(`/admin/startup/${c.company_id}`)}>
+              <CommandItem key={c.company_id} value={`company-${c.company_id}`} keywords={[c.name]} onSelect={() => go(`/admin/startup/${c.company_id}`)}>
                 <Building2 size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {c.name}
               </CommandItem>
@@ -240,7 +259,7 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
         {role === "admin" && adminFunds.length > 0 && (
           <CommandGroup heading="Fondos">
             {adminFunds.map((f) => (
-              <CommandItem key={f.fund_id} value={f.name} onSelect={() => go("/admin/funds")}>
+              <CommandItem key={f.fund_id} value={`fund-${f.fund_id}`} keywords={[f.name]} onSelect={() => go(`/admin/funds/${encodeURIComponent(f.fund_id)}`)}>
                 <Landmark size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />
                 {f.name}
               </CommandItem>
@@ -252,7 +271,8 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
             {adminUsers.map((u) => (
               <CommandItem
                 key={u.user_id}
-                value={`${u.full_name ?? ""} ${u.email}`}
+                value={`user-${u.user_id}`}
+                keywords={[u.full_name ?? "", u.email]}
                 onSelect={() => go("/admin/users")}
               >
                 <Users size={14} strokeWidth={1.5} className="mr-2 text-text-secondary" aria-hidden="true" />

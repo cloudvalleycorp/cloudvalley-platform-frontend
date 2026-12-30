@@ -81,6 +81,8 @@ export function SharedSnapshotSections({
     <div className="space-y-8">
       {sections.map((section, i) => {
         const defs = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
+        // Una métrica que la startup ya no tiene no se oculta en silencio: se dice cuántas no se pueden mostrar.
+        const missingCount = section.blocks.length - defs.length;
         return (
           <div key={i} className="space-y-4">
             <div>
@@ -88,7 +90,9 @@ export function SharedSnapshotSections({
               {section.subtitle && <p className="text-base text-text-secondary mt-1">{section.subtitle}</p>}
             </div>
             {defs.length === 0 ? (
-              <p className="text-base text-text-secondary">Sin métricas en esta sección.</p>
+              <p className="text-base text-text-secondary">
+                {missingCount > 0 ? "Las métricas de esta sección ya no están disponibles en la startup." : "Sin métricas en esta sección."}
+              </p>
             ) : (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {defs.map((def) => {
@@ -117,6 +121,11 @@ export function SharedSnapshotSections({
                   );
                 })}
               </div>
+            )}
+            {defs.length > 0 && missingCount > 0 && (
+              <p className="text-base text-text-secondary">
+                {missingCount === 1 ? "1 métrica de esta sección ya no está disponible en la startup." : `${missingCount} métricas de esta sección ya no están disponibles en la startup.`}
+              </p>
             )}
             {/* La misma nota que sale en el PDF (ADR-0056), de la versión publicada. */}
             {section.notes?.trim() && <p className="text-base text-text whitespace-pre-line">{section.notes.trim()}</p>}

@@ -55,3 +55,25 @@ describe("Eliminar con texto exacto", () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith({ kind: "startup", date: "12 de enero de 2027" }));
   });
 });
+
+describe("AccountSection: consecuencias y fallos (AUD-291, AUD-557)", () => {
+  it("AUD-291: sin nombre legible de la organización explica por qué no se puede confirmar", () => {
+    const prev = auth.company_name;
+    auth.company_name = "  ";
+    render(<AccountSection kind="organization" />);
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar la startup" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos leer el nombre de la startup");
+    auth.company_name = prev;
+  });
+
+  it("AUD-557: si cerrar la sesión falla tras eliminar la cuenta, el diálogo no queda bloqueado", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    auth.signOut.mockRejectedValueOnce(new Error("sin red"));
+    const input = openAccount();
+    fireEvent.change(input, { target: { value: "Ana@Ejemplo.test" } });
+    fireEvent.click(confirmBtn());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled());
+    expect(screen.getByRole("alert")).toHaveTextContent("Tu cuenta ya se eliminó, pero no pudimos cerrar tu sesión");
+    expect(screen.getByRole("button", { name: "Ir a ingresar" })).toBeInTheDocument();
+  });
+});

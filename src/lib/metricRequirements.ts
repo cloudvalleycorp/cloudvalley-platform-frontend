@@ -92,8 +92,8 @@ export type ListMetricRequirementsResponse = { requirements: MetricRequirement[]
 export type UpsertMetricRequirementRequest = {
   requirement_id?: string; // ausente = crear
   name: string;
-  description?: string;
-  why_it_matters?: string;
+  description?: string | null; // null explícito = vaciar
+  why_it_matters?: string | null;
   unit?: string | null; // INV-40: Texto no lleva unidad (null); Porcentaje guarda "%"
   value_type: MetricValueType;
   periodicity: MetricPeriodicity;

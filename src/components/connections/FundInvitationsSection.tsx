@@ -39,6 +39,10 @@ const ITEM_TEXT: Record<CreateItemStatus, string> = {
   failed_to_send: "No pudimos enviarla ahora. Prueba de nuevo más tarde",
 };
 
+// Un estado que esta versión no conoce no se muestra como código crudo.
+const UNKNOWN_STATUS = "En revisión";
+const UNKNOWN_ITEM = "No pudimos confirmar el resultado. Revisa la lista";
+
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pendiente",
   expired: "Vencida",
@@ -101,6 +105,7 @@ export function FundInvitationsSection({
     onOpenChange?.(o);
   };
   const [raw, setRaw] = useState("");
+  const [creatingCohort, setCreatingCohort] = useState(false); // el panel "Crear batch" está abierto sin confirmar
   const [cohortId, setCohortId] = useState(""); // cohorte por defecto de las startups invitadas ("" = sin cohorte)
   const cohorts = useFundCohortsQuery(isOwner && open);
   const [formError, setFormError] = useState<string | null>(null);
@@ -135,6 +140,7 @@ export function FundInvitationsSection({
     const emails = parseEmails(raw);
     if (emails.length === 0) return setFormError("Escribe al menos un correo.");
     if (emails.length > MAX_EMAILS) return setFormError(`Puedes invitar hasta ${MAX_EMAILS} correos por vez.`);
+    if (creatingCohort) return setFormError('Pulsa "Crear batch" o elige "Sin batch" antes de enviar.');
     setFormError(null);
     sendingRef.current = true;
     setSending(true);
@@ -245,7 +251,7 @@ export function FundInvitationsSection({
                 <div className="min-w-0">
                   <div className="font-medium truncate">{personLabel(inv.email)}</div>
                   <div className="text-xs text-text-secondary mt-1">
-                    {STATUS_LABEL[inv.status] ?? inv.status}
+                    {STATUS_LABEL[inv.status] ?? UNKNOWN_STATUS}
                     {fmt(inv.created_at) && ` · Enviada el ${fmt(inv.created_at)}`}
                     {inv.status === "pending" && fmt(inv.expires_at) && ` · Vence el ${fmt(inv.expires_at)}`}
                     {inv.company_name && ` · ${inv.company_name}`}
@@ -318,7 +324,7 @@ export function FundInvitationsSection({
             <ul className="text-base space-y-1">
               {results.map((r) => (
                 <li key={r.email}>
-                  <span className="font-medium">{r.email}</span>: {ITEM_TEXT[r.status] ?? r.status}
+                  <span className="font-medium">{r.email}</span>: {ITEM_TEXT[r.status] ?? UNKNOWN_ITEM}
                 </li>
               ))}
             </ul>
@@ -343,6 +349,7 @@ export function FundInvitationsSection({
               value={cohortId}
               onChange={setCohortId}
               allowCreate
+              onCreatingChange={setCreatingCohort}
               helpText="Las startups que acepten quedan en este batch."
             />
           </div>
@@ -356,26 +363,27 @@ export function FundInvitationsSection({
         description={
           <>
             El enlace enviado a <span className="text-text font-medium">{personLabel(revokeTarget?.email)}</span> dejará de servir.
-            <SelectField
-              className="mt-3 text-left"
-              label="Motivo"
-              id="revoke-reason"
-              value={revokeReason}
-              onChange={(e) => setRevokeReason(e.target.value as RevokeReasonCode)}
-            >
-              {REVOKE_REASONS.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </SelectField>
           </>
         }
         confirmLabel="Revocar"
         variant="destructive"
         busy={!!busyId}
         onConfirm={() => void revoke()}
-      />
+      >
+        <SelectField
+          className="text-left"
+          label="Motivo"
+          id="revoke-reason"
+          value={revokeReason}
+          onChange={(e) => setRevokeReason(e.target.value as RevokeReasonCode)}
+        >
+          {REVOKE_REASONS.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
+          ))}
+        </SelectField>
+      </ConfirmationDialog>
     </>
   );
 }

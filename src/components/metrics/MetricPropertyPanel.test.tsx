@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { MetricPropertyPanel } from "@/components/metrics/MetricPropertyPanel";
 import type { MetricDef } from "@/lib/metrics";
 
@@ -20,13 +21,14 @@ const metric = {
   description: "Ingresos",
 } as unknown as MetricDef;
 
-const renderPanel = () =>
+const renderPanel = (isOwner = true) =>
   render(
+    <MemoryRouter>
     <MetricPropertyPanel
       metric={metric}
       creating={false}
       open
-      isOwner
+      isOwner={isOwner}
       companyId="c1"
       allMetrics={[metric]}
       categories={[{ id: "Finanzas", label: "Finanzas" }]}
@@ -38,6 +40,7 @@ const renderPanel = () =>
       onSaved={vi.fn()}
       onDeleted={vi.fn()}
     />
+    </MemoryRouter>
   );
 
 describe("MetricPropertyPanel: opciones avanzadas", () => {
@@ -65,5 +68,22 @@ describe("MetricPropertyPanel: opciones avanzadas", () => {
     expect(guardar.parentElement?.contains(eliminar)).toBe(false);
     fireEvent.click(eliminar);
     expect(screen.getByText("Eliminar Revenue")).toBeInTheDocument();
+  });
+});
+
+describe("MetricPropertyPanel: textos y visibilidad (AUD-360, AUD-551)", () => {
+  it("avisa que la visibilidad se aplica al instante", () => {
+    renderPanel();
+    fireEvent.click(screen.getByText("Opciones avanzadas"));
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(screen.getByText(/se aplica al instante/)).toBeInTheDocument();
+  });
+
+  it("el miembro lee 'dueño', no 'owner'", () => {
+    renderPanel(false);
+    fireEvent.click(screen.getByText("Opciones avanzadas"));
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(screen.getByText(/Solo el dueño de la startup/)).toBeInTheDocument();
+    expect(screen.queryByText(/owner/)).not.toBeInTheDocument();
   });
 });

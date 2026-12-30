@@ -1,9 +1,15 @@
 // Borrado en bloque del admin (una petición por elemento): cuenta aciertos y fallos reales. Un 4xx o 5xx no es éxito.
+const BULK_BATCH_SIZE = 4;
+
 export async function runBulkRequests(
   ids: string[],
   request: (id: string) => Promise<Response>,
 ): Promise<{ ok: string[]; failed: string[]; sessionExpired: boolean }> {
-  const results = await Promise.allSettled(ids.map(request));
+  // En lotes en serie: una petición por elemento sin tope saturaba el servidor (límite de 20 vCPU por región).
+  const results: PromiseSettledResult<Response>[] = [];
+  for (let i = 0; i < ids.length; i += BULK_BATCH_SIZE) {
+    results.push(...(await Promise.allSettled(ids.slice(i, i + BULK_BATCH_SIZE).map(request))));
+  }
   const ok: string[] = [];
   const failed: string[] = [];
   let sessionExpired = false;

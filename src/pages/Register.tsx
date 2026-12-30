@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
 import { BrandHeader } from "@/components/brand/BrandHeader";
+import { useAuth } from "@/contexts/AuthContext";
 import { LoadingState } from "@/components/LoadingState";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { ActionLink, Button, TextField } from "@/components/ds";
@@ -41,6 +42,7 @@ function takeTokenFromFragment(): string | null {
 }
 
 export default function Register() {
+  const { user, loading: authLoading, email: sessionEmail, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   // Refs: el efecto de lectura del token corre solo al montar, sin depender de la identidad de location o navigate.
@@ -173,7 +175,24 @@ export default function Register() {
   const retryPreview = () => void loadPreview(() => false);
 
   let body: JSX.Element;
-  if (phase === "loading") {
+  if (!authLoading && user) {
+    // Ya hay una sesión abierta: el enlace de registro no se usa (el token no se consume) y se avisa en vez de mostrar un formulario que no corresponde.
+    body = (
+      <div role="status" className="space-y-4">
+        <AuthTitle long title={`Ya ingresaste como ${sessionEmail ?? user.email}`} subtitle="Este enlace es para crear una cuenta nueva. Si lo necesitas, cierra tu sesión y ábrelo de nuevo." />
+        <Button asChild variant="primary" size="lg" className="w-full">
+          <Link to="/">Ir a la plataforma</Link>
+        </Button>
+        <AuthLinks>
+          <ActionLink asChild>
+            <button type="button" onClick={() => void signOut()}>
+              Cerrar sesión
+            </button>
+          </ActionLink>
+        </AuthLinks>
+      </div>
+    );
+  } else if (phase === "loading") {
     body = <LoadingState variant="inline" label="Cargando…" className="text-center" />;
   } else if (phase === "unavailable") {
     body = (

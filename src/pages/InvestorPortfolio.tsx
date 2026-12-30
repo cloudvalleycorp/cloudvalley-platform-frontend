@@ -39,6 +39,8 @@ import {
 } from "@/lib/metricRequirements";
 import type { RelativeRange, Segment } from "@/lib/portfolioIntelligence";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
+import { buildPortfolioCsv } from "@/lib/portfolioCsv";
+import { aggregateRowsForCompanies } from "@/lib/portfolioAggregates";
 import { Building2, Check, Download, Plus, SlidersHorizontal } from "lucide-react";
 
 type ViewMode = "list" | "compare";
@@ -199,6 +201,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
             filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
+            cohortActive={Boolean(cohort.selected)}
             onClearFilters={() => patchUrl({ segment: null, cohort: null, q: null }, { replace: true })}
           />
         )}
@@ -265,6 +268,7 @@ function PortfolioWithoutRequirementsView({
 // y qué hacer. Los valores aparecen cuando define un requisito (A-03).
 export function PortfolioWithoutRequirements({ companies }: { companies: PortfolioCompany[] }) {
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <div className="space-y-4">
       <EmptyState
@@ -341,23 +345,8 @@ function PortfolioCatalogView({
   // es un dump para un deck/reporte a LPs, no la vista compacta de pantalla.
   // 100% client-side, los datos ya están en memoria, sin pedido a backend.
   const exportCsv = () => {
-    const header = ["Startup", ...mandatory.map((r) => r.name)];
-    const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [header.map(csvCell).join(",")];
-    for (const c of companies) {
-      const cells = [
-        c.name,
-        ...mandatory.map((r) => {
-          const row = rowByKey.get(`${c.id}|${r.requirement_id}`);
-          // S-D4: oculta por la startup: no se lee el valor.
-          if (row?.compliance_status[periodString] === "hidden") return "No visible";
-          const value = row?.values[periodString];
-          return value !== null && value !== undefined ? String(value) : "";
-        }),
-      ];
-      lines.push(cells.map(csvCell).join(","));
-    }
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const csv = buildPortfolioCsv(companies, mandatory, rowByKey, periodString);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -480,6 +469,7 @@ function PortfolioCompareView({
   selectedSegmentId,
   onSegmentChange,
   filtersActive,
+  cohortActive,
   onClearFilters,
 }: {
   companies: PortfolioCompany[];
@@ -492,6 +482,8 @@ function PortfolioCompareView({
   onSegmentChange: (v: string | undefined) => void;
   /** Hay segmento o cohorte elegidos en la URL. */
   filtersActive: boolean;
+  /** Hay un batch elegido: el servidor no lo conoce, así que promedios y cobertura se resuelven aquí (ADR-0059). */
+  cohortActive: boolean;
   /** Limpia segmento, cohorte y búsqueda. */
   onClearFilters: () => void;
 }) {
@@ -530,6 +522,7 @@ function PortfolioCompareView({
     [companies, search]
   );
   const pagedCompanies = useMemo(() => searchedCompanies.slice(0, visibleCount), [searchedCompanies, visibleCount]);
+  const companyIds = useMemo(() => new Set(companies.map((c) => c.id)), [companies]);
 
   const navigate = useNavigate();
   const { rows, periods, portfolioAggregates, forbidden, rateLimited, loading, failed, refreshing, refetch } = usePortfolioMetricsDashboard(
@@ -659,23 +652,33 @@ function PortfolioCompareView({
       ) : (
         <div className="space-y-6">
           {selectedMetrics.map((metric) => {
-            const cov = coverageById.get(metric.requirement_id);
+            // Con batch la cobertura "N/M al día" del servidor cuenta todo el portfolio: se oculta (ADR-0059).
+            const cov = cohortActive ? undefined : coverageById.get(metric.requirement_id);
             const period = latestPeriod;
-            const average = period ? portfolioAggregates[metric.requirement_id]?.[period]?.avg : undefined;
+            const average = !period
+              ? undefined
+              : cohortActive
+                ? aggregateRowsForCompanies(rows, metric.requirement_id, period, companyIds)?.avg
+                : portfolioAggregates[metric.requirement_id]?.[period]?.avg;
+            // AUD-426: una startup a la que no se le exige la métrica no entra en su gráfico (no es "sin dato").
+            const targeted = pagedCompanies.filter((c) => !metric.target_startup_ids || metric.target_startup_ids.length === 0 || metric.target_startup_ids.includes(c.id));
             return (
               <Card key={metric.requirement_id}>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <h2 className="text-md font-medium text-text-secondary">{metric.name}</h2>
                   <p className="text-xs text-text-secondary tabular-nums">
-                    {cov ? coverageSummary(cov.ok_count, cov.target_count, portfolioTotal) : "Sin dato"}
-                    {" · "}
+                    {cohortActive ? null : cov ? coverageSummary(cov.ok_count, cov.target_count, portfolioTotal) : "Sin dato"}
+                    {cohortActive ? null : " · "}
                     {PERIODICITY_LABELS[metric.periodicity]}
                     {compareMode === "average" && average !== undefined && ` · promedio del portfolio en ${periodName(period ?? "", new Date().getFullYear())}: ${formatRequirementValue(average, metric)}`}
                   </p>
                 </div>
+                {targeted.length === 0 ? (
+                  <p className="text-base text-text-secondary">Esta métrica no se le exige a ninguna de las startups que ves ahora.</p>
+                ) : (
                 <PortfolioMetricBarChart
                   requirement={metric}
-                  rows={pagedCompanies.map((c) => {
+                  rows={targeted.map((c) => {
                     const row = rowByKey.get(`${c.id}|${metric.requirement_id}`);
                     // Sin fila no se conoce el estado: el gráfico solo distingue "hidden", el resto se rotula por el valor.
                     const status = (period ? row?.compliance_status[period] : undefined) ?? "unknown";
@@ -687,6 +690,7 @@ function PortfolioCompareView({
                     };
                   })}
                 />
+                )}
               </Card>
             );
           })}

@@ -4,11 +4,11 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import InvestorOverview from "@/pages/InvestorOverview";
 
-const auth = vi.hoisted(() => ({ role: "investor" as string }));
+const auth = vi.hoisted(() => ({ role: "investor" as string, isOwner: true }));
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => null }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "u1" }, loading: false, role: auth.role, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c", is_owner: true }),
+  useAuth: () => ({ user: { id: "u1" }, loading: false, role: auth.role, fund_id: "f1", portfolio_company_ids: ["c1"], portfolio_company_names: ["Acme"], email: "a@b.c", is_owner: auth.isOwner }),
 }));
 vi.mock("@/hooks/useSegmentFilter", () => ({
   useSegmentFilter: () => ({ segments: [], selectedSegmentId: undefined, setSelectedSegmentId: vi.fn(), filteredCompanies: [{ id: "c1", name: "Acme" }] }),
@@ -97,6 +97,16 @@ describe("InvestorOverview: limpieza (A5)", () => {
     renderPage();
     expect(screen.queryByText(/Portfolio →/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ir a Requisitos" })).toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: miembro sin métricas obligatorias (AUD-425)", () => {
+  it("no le dice que solo el dueño las marca y le ofrece ir a Requisitos, como a quien es dueño", () => {
+    auth.isOwner = false;
+    renderPage();
+    expect(screen.queryByText(/El dueño de tu fondo las marca/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ir a Requisitos" })).toBeInTheDocument();
+    auth.isOwner = true;
   });
 });
 

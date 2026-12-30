@@ -45,9 +45,10 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
     return queryClient.invalidateQueries({ queryKey: ["data-room-all-shares", companyId] });
   };
 
-  const load = async (resourceId: string) => {
+  // `silent`: recarga tras compartir o cambiar el vencimiento sin reemplazar la lista por el spinner (se perdía el foco).
+  const load = async (resourceId: string, options?: { silent?: boolean }) => {
     if (!companyId) return;
-    setLoading(true);
+    if (!options?.silent) setLoading(true);
     setFailure(null);
     try {
       const res = await fetch(
@@ -89,7 +90,7 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
         return;
       }
       toast.success(`Compartido con ${connection.counterpart_name}`);
-      await load(resourceId);
+      await load(resourceId, { silent: true });
       invalidateAllShares();
     } catch {
       toast.error("No se pudo compartir");
@@ -114,7 +115,7 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
         return;
       }
       toast.success(`Ya no se comparte con ${connection.counterpart_name}`);
-      await load(resourceId);
+      await load(resourceId, { silent: true });
       invalidateAllShares();
     } catch {
       toast.error("No se pudo dejar de compartir");

@@ -195,7 +195,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
                   key={t.key}
                   type="button"
                   onClick={() => setFilter(t.key)}
-                  aria-current={filter === t.key ? "true" : undefined}
+                  aria-pressed={filter === t.key}
                   className={cn(
                     "hit-target px-3 h-btn-lg text-base border-b-2 -mb-px transition-colors focus-visible:outline-none focus-visible:shadow-focus",
                     filter === t.key

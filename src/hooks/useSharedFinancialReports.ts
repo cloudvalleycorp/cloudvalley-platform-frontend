@@ -122,7 +122,11 @@ export function useSharedFinancialReports(companyId: string | null) {
   }, [companyId]);
 
   useEffect(() => {
-    if (reportsData && selectedId === null) {
+    if (!reportsData) return;
+    if (selectedId === null) {
+      setSelectedId(reportsData.reports[0]?.report_id ?? null);
+    } else if (!reportsData.reports.some((r) => r.report_id === selectedId)) {
+      // El Update elegido ya no se comparte (revocado con la pantalla abierta): se pasa a otro que siga disponible.
       setSelectedId(reportsData.reports[0]?.report_id ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,6 +138,13 @@ export function useSharedFinancialReports(companyId: string | null) {
     enabled: !!selectedId,
     retry: retryUnlessClientError,
   });
+
+  // El detalle dice que el Update ya no está: se vuelve a pedir la lista para reseleccionar sin dejar el selector en el revocado.
+  const detailUnavailable = !!detailData?.unavailable;
+  useEffect(() => {
+    if (detailUnavailable && selectedId) void refetchReports();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailUnavailable, selectedId]);
 
   return {
     reports,

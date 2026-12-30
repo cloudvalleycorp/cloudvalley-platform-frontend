@@ -84,7 +84,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
       busy={busy}
     >
       <FormField label="Función" htmlFor="inv-enabled-on" error={submitted ? errors.enabled : undefined}>
-        <RadioGroup value={form.enabled} onValueChange={(v) => set({ enabled: v as "on" | "off" })} className="flex gap-4">
+        <RadioGroup aria-label="Función de invitaciones" value={form.enabled} onValueChange={(v) => set({ enabled: v as "on" | "off" })} className="flex gap-4">
           <label className="flex items-center gap-2 text-base">
             <RadioGroupItem id="inv-enabled-on" value="on" aria-label="Activadas" /> Activadas
           </label>

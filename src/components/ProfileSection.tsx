@@ -77,14 +77,8 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         return;
       }
       if (!res.ok) {
-        let msg = "No se pudo actualizar el perfil";
-        try {
-          const data = await res.json();
-          if (data?.error) msg = data.error;
-        } catch {
-          // ignore
-        }
-        toast.error(msg);
+        // Mensaje fijo: el texto crudo del servidor no es copy de producto.
+        toast.error(res.status === 403 ? "No tienes permiso para editar este perfil." : "No se pudo actualizar el perfil. Intenta de nuevo.");
         return;
       }
       toast.success("Perfil actualizado");
@@ -122,20 +116,23 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         return;
       }
       if (res.status === 403) {
-        setEmailError("No autorizado");
+        setEmailError("No tienes permiso para cambiar el correo de esta cuenta.");
+        return;
+      }
+      if (res.status === 429) {
+        setEmailError("Hiciste muchos intentos. Espera unos minutos y vuelve a intentar.");
+        return;
+      }
+      if (res.status === 409) {
+        setEmailError("Ese correo ya está en uso. Prueba con otro.");
         return;
       }
       if (res.status === 400) {
-        try {
-          const data = await res.json();
-          setEmailError(data?.error ?? "Error");
-        } catch {
-          setEmailError("Error");
-        }
+        setEmailError("Revisa el correo: no pudimos usarlo.");
         return;
       }
       if (!res.ok) {
-        setEmailError("Error inesperado");
+        setEmailError("No pudimos enviar el enlace. Intenta de nuevo.");
         return;
       }
       setEmailModalOpen(false);
@@ -144,6 +141,8 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         "Te enviamos un enlace de confirmación a tu nuevo correo. Haz clic ahí para completar el cambio.",
         { duration: 8000 }
       );
+    } catch {
+      setEmailError("No hay conexión. Revisa tu red y vuelve a intentar.");
     } finally {
       setSendingEmail(false);
     }
@@ -172,35 +171,35 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Nombre completo</Label>
+            <FormField label="Nombre completo" htmlFor="profile-full-name">
               <Input
+                id="profile-full-name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="h-btn-md"
                 placeholder="Tu nombre"
               />
-            </div>
-            <div className="space-y-2">
-              <Label>Rol</Label>
+            </FormField>
+            <FormField label="Rol" htmlFor="profile-role-title">
               <Input
+                id="profile-role-title"
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
                 className="h-btn-md"
                 placeholder={role === "investor" ? "Ej: Partner, Analista" : role === "admin" ? "Ej: Operaciones" : "Ej: CEO, CFO, Head of Growth"}
               />
-            </div>
+            </FormField>
           </div>
 
-          <div className="space-y-2">
-            <Label>LinkedIn</Label>
+          <FormField label="LinkedIn" htmlFor="profile-linkedin">
             <Input
+              id="profile-linkedin"
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
               className="h-btn-md"
               placeholder="linkedin.com/in/tu-usuario"
             />
-          </div>
+          </FormField>
 
           <Button size="sm" onClick={saveProfile} disabled={savingProfile || !fullName.trim() || !user_id}>
             {savingProfile ? "Guardando…" : "Guardar cambios"}

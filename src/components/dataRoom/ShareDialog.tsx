@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { FormDialog } from "@/components/FormDialog";
 import { Link } from "react-router-dom";
-import { ActionLink, Button, CardMessage, Switch, TextField } from "@/components/ds";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import { ActionLink, Button, Switch, TextField } from "@/components/ds";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { LoadingState } from "@/components/LoadingState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LIST_CONNECTIONS_URL, type Connection } from "@/lib/connections";
+import { toDateInputValue } from "@/lib/dateInput";
 import { useResourceShares, type ResourceType } from "@/hooks/useResourceShares";
 
 type Props = {
@@ -28,23 +30,22 @@ function toIsoEndOfDay(dateStr: string): string | null {
   return new Date(`${dateStr}T23:59:59`).toISOString();
 }
 
-function toDateInputValue(iso: string | null): string {
-  if (!iso) return "";
-  return iso.slice(0, 10);
-}
+const todayInputValue = () => toDateInputValue(new Date().toISOString());
+
+type PendingConfirm = { kind: "public" } | { kind: "connection"; connection: Connection };
 
 /** Compartir un documento o carpeta con un fondo puntual, con vencimiento opcional — además del atajo "compartido con todos los conectados" (solo documentos, is_public). */
 export function ShareDialog({ open, onOpenChange, companyId, resourceType, resourceId, resourceName, isPublic, onTogglePublic, sharedViaFolder }: Props) {
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [loadingConnections, setLoadingConnections] = useState(false);
+  // Arranca en true cuando hay organización: así no aparece "Todavía no tienes ninguno activo" antes de que empiece la carga.
+  const [loadingConnections, setLoadingConnections] = useState(!!companyId);
   const [connectionsFailed, setConnectionsFailed] = useState(false);
   const { shares, loading, isError, errorStatus, sharingId, load, isShared, shareWith, unshareWith } = useResourceShares(companyId, resourceType);
   useUnauthorizedRedirect(errorStatus);
   const [draftExpiry, setDraftExpiry] = useState<Record<string, string>>({});
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
-  useEffect(() => {
-    if (!open || !companyId) return;
-    load(resourceId);
+  const loadConnections = () => {
     setLoadingConnections(true);
     setConnectionsFailed(false);
     fetch(LIST_CONNECTIONS_URL, { credentials: "include" })
@@ -61,6 +62,12 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
         setConnectionsFailed(true);
       })
       .finally(() => setLoadingConnections(false));
+  };
+
+  useEffect(() => {
+    if (!open || !companyId) return;
+    load(resourceId);
+    loadConnections();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, companyId, resourceId]);
 
@@ -93,7 +100,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           label="Todos los fondos conectados"
           hint="Incluye automáticamente a los que se conecten después."
           checked={!!isPublic}
-          onCheckedChange={onTogglePublic}
+          onCheckedChange={(next) => (next ? onTogglePublic(next) : setPendingConfirm({ kind: "public" }))}
           aria-label="Compartir con todos los fondos conectados"
         />
       )}
@@ -111,7 +118,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
         ) : isError ? (
           errorStatus === 401 ? null : <LoadError what="con quién está compartido" status={errorStatus} onRetry={() => load(resourceId)} bordered={false} />
         ) : connectionsFailed ? (
-          <CardMessage tone="error">No pudimos cargar tus conexiones. Cierra esta ventana y ábrela de nuevo en unos segundos.</CardMessage>
+          <LoadError what="tus conexiones" onRetry={loadConnections} bordered={false} />
         ) : connections.length === 0 ? (
           <p className={styles.help}>
             Aquí vas a ver los fondos conectados con tu startup, para elegir con cuál compartir. Todavía no tienes ninguno activo.{" "}
@@ -124,6 +131,9 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
             {connections.map((c) => {
               const active = isShared(c.connection_id);
               const share = shareFor(c.connection_id);
+              const savedExpiry = toDateInputValue(share?.expires_at ?? null);
+              const draftValue = draftExpiry[c.connection_id] ?? savedExpiry;
+              const expiryChanged = draftValue !== savedExpiry;
               return (
                 <div key={c.connection_id} className={styles.shareRow}>
                   <Switch
@@ -135,23 +145,44 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
                       if (checked) {
                         const expiry = toIsoEndOfDay(draftExpiry[c.connection_id] ?? "");
                         shareWith(resourceId, c, expiry);
+                      } else if (resourceType === "folder") {
+                        setPendingConfirm({ kind: "connection", connection: c });
                       } else {
                         unshareWith(resourceId, c);
                       }
                     }}
                   />
                   {active && (
-                    <TextField
-                      label="Vence"
-                      hint="Si lo dejas vacío, no vence."
-                      type="date"
-                      value={draftExpiry[c.connection_id] ?? toDateInputValue(share?.expires_at ?? null)}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        setDraftExpiry((prev) => ({ ...prev, [c.connection_id]: next }));
-                        shareWith(resourceId, c, toIsoEndOfDay(next));
-                      }}
-                    />
+                    <>
+                      <TextField
+                        label="Vence"
+                        hint="Si lo dejas vacío, no vence."
+                        type="date"
+                        min={todayInputValue()}
+                        disabled={sharingId === c.connection_id}
+                        value={draftExpiry[c.connection_id] ?? savedExpiry}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setDraftExpiry((prev) => ({ ...prev, [c.connection_id]: next }));
+                        }}
+                      />
+                      {expiryChanged && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={sharingId === c.connection_id}
+                          onClick={async () => {
+                            await shareWith(resourceId, c, toIsoEndOfDay(draftValue));
+                            setDraftExpiry((prev) => {
+                              const { [c.connection_id]: _saved, ...rest } = prev;
+                              return rest;
+                            });
+                          }}
+                        >
+                          Guardar vencimiento
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
               );
@@ -159,6 +190,24 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           </div>
         )}
       </div>
+      <ConfirmationDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(next) => !next && setPendingConfirm(null)}
+        variant="destructive"
+        title={pendingConfirm?.kind === "public" ? "¿Dejar de compartir con todos los fondos conectados?" : `¿Dejar de compartir con ${pendingConfirm?.connection.counterpart_name ?? "este fondo"}?`}
+        description={
+          pendingConfirm?.kind === "public"
+            ? "Todos los fondos conectados, incluidos los que se conecten después, dejarán de ver este documento, salvo los que lo vean por una carpeta o porque lo compartiste con ellos."
+            : "Dejará de ver esta carpeta, sus subcarpetas y todos los documentos que contienen, salvo los que vea por otra vía."
+        }
+        confirmLabel="Dejar de compartir"
+        onConfirm={() => {
+          const target = pendingConfirm;
+          setPendingConfirm(null);
+          if (target?.kind === "public") onTogglePublic?.(false);
+          else if (target?.kind === "connection") unshareWith(resourceId, target.connection);
+        }}
+      />
     </FormDialog>
   );
 }

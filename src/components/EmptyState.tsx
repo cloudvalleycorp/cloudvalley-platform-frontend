@@ -8,6 +8,8 @@ type EmptyStateAction = {
   onClick: () => void;
   className?: string;
   disabled?: boolean;
+  /** Un aviso de error no compite con la acción principal de la pantalla: pide "outline". */
+  variant?: "default" | "outline";
 };
 
 export function EmptyState({
@@ -54,7 +56,7 @@ export function EmptyState({
         <div className="mt-5 flex flex-col items-center justify-center gap-1">
           {action && (
             // Dentro de una tarjeta (sin borde) nunca es lleno: la tarjeta ya tiene su propio acento.
-            <Button size="sm" variant={bordered ? "default" : "outline"} className={action.className} disabled={action.disabled} aria-disabled={action.disabled || undefined} onClick={action.onClick}>
+            <Button size="sm" variant={action.variant ?? (bordered ? "default" : "outline")} className={action.className} disabled={action.disabled} aria-disabled={action.disabled || undefined} onClick={action.onClick}>
               {action.label}
             </Button>
           )}

@@ -111,3 +111,18 @@ describe("SharedSnapshotSections", () => {
     expect(screen.getByText("4.2%")).toBeInTheDocument();
   });
 });
+
+describe("SharedSnapshotSections: métricas que ya no existen (AUD-290)", () => {
+  const snapshot = { "2026-10": { rev: { USD: 1 } } };
+  it("no las oculta en silencio: avisa cuántas no se pueden mostrar", () => {
+    render(<SharedSnapshotSections sections={SECTIONS} metricById={{ rev: DEFS.rev }} valuesSnapshot={snapshot} periodStr="2026-10" numberFormat="es" />);
+    expect(screen.getByText("Revenue")).toBeInTheDocument();
+    expect(screen.getByText("2 métricas de esta sección ya no están disponibles en la startup.")).toBeInTheDocument();
+  });
+
+  it("si ninguna existe, no dice que la sección no tiene métricas", () => {
+    render(<SharedSnapshotSections sections={SECTIONS} metricById={{}} valuesSnapshot={snapshot} periodStr="2026-10" numberFormat="es" />);
+    expect(screen.getByText("Las métricas de esta sección ya no están disponibles en la startup.")).toBeInTheDocument();
+    expect(screen.queryByText("Sin métricas en esta sección.")).not.toBeInTheDocument();
+  });
+});

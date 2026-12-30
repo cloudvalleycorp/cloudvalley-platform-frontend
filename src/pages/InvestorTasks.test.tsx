@@ -103,11 +103,11 @@ describe("InvestorTasks: el filtro vive en ?filter= (M32)", () => {
   it("abre en el filtro del enlace", () => {
     renderPage("/tasks?filter=done");
     expect(screen.getByTestId("url")).toHaveTextContent("/tasks?filter=done");
-    expect(screen.getByRole("button", { name: "Cumplidas" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Cumplidas" })).toHaveAttribute("aria-pressed", "true");
   });
   it("un filtro inválido muestra las pendientes", () => {
     renderPage("/tasks?filter=zzz");
-    expect(screen.getByRole("button", { name: "Pendientes" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Pendientes" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 

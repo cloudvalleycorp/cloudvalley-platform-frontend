@@ -96,6 +96,10 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
   it("con sesión envía la solicitud de unión con el código", async () => {
     fetchMock.mockImplementation(async (url: string) => new Response("{}", { status: String(url).includes("request-membership") ? 201 : 200 }));
     renderAt("/onboarding?code=abc123");
+    // AUD-286: con sesión no se envía nada solo; primero hay que confirmar.
+    const confirm = await screen.findByRole("button", { name: "Enviar solicitud" });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("request-membership"))).toBe(false);
+    fireEvent.click(confirm);
     expect(await screen.findByText("Solicitud enviada")).toBeInTheDocument();
     const post = fetchMock.mock.calls.find(([url]) => String(url).includes("request-membership"));
     expect(JSON.parse(post![1].body)).toEqual({ join_code: "abc123" });
@@ -104,6 +108,7 @@ describe("Onboarding: unirse con código (?code=) se mantiene", () => {
   it("un error temporal se explica en tú y deja reintentar", async () => {
     fetchMock.mockImplementation(async (url: string) => new Response("{}", { status: String(url).includes("request-membership") ? 500 : 200 }));
     renderAt("/onboarding?code=abc123");
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar solicitud" }));
     expect(await screen.findByText("No pudimos enviar tu solicitud")).toBeInTheDocument();
     expect(screen.getByText("Prueba de nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();

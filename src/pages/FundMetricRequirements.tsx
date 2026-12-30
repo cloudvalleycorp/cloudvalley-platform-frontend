@@ -21,6 +21,7 @@ import {
 } from "@/components/ds";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { DataTableToolbar } from "@/components/DataTableToolbar";
 import { FormDialog } from "@/components/FormDialog";
 import { cn } from "@/lib/utils";
@@ -155,7 +156,8 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
   const { requirements, loading, isError: reqFailed, errorStatus: reqStatus, retry: retryReq } = useMetricRequirements();
   const { coverage } = useMetricRequirementCoverage();
   const { upsertRequirement, setMandatory, deleteRequirement, saving } = useMetricRequirementMutations();
-  const { segments, loading: segmentsLoading } = useSegments();
+  const { segments, loading: segmentsLoading, isError: segmentsFailed, errorStatus: segmentsStatus, retry: retrySegments } = useSegments();
+  useUnauthorizedRedirect(segmentsStatus ?? null);
   const { upsertSegment, deleteSegment, saving: savingSegment } = useSegmentMutations();
 
   const coverageById = useMemo(() => {
@@ -270,12 +272,13 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
     } else {
       unit = typed || null;
     }
-    const target_value = valueType === "text" ? null : editing.target_value.trim() ? Number(editing.target_value) : undefined;
+    const target_value = valueType === "text" ? null : editing.target_value.trim() ? Number(editing.target_value) : null;
     const id = await upsertRequirement({
       requirement_id: editing.requirement_id,
       name: editing.name.trim(),
-      description: editing.description.trim() || undefined,
-      why_it_matters: editing.why_it_matters.trim() || undefined,
+      // null explícito al vaciar: así la intención de borrar viaja en el JSON y no depende de una clave ausente.
+      description: editing.description.trim() || null,
+      why_it_matters: editing.why_it_matters.trim() || null,
       unit,
       value_type: valueType,
       periodicity: editing.periodicity,
@@ -378,7 +381,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                         {joinRequirementParts([
                           requirementUnitLabel(r.unit, r.value_type),
                           PERIODICITY_LABELS[r.periodicity],
-                          r.mandatory && coverageSummary(cov?.ok_count ?? 0, target, companies.length),
+                          r.mandatory && (cov ? coverageSummary(cov.ok_count, target, companies.length) : "Cobertura sin dato"),
                           r.target_value !== null && r.target_value !== undefined && r.target_operator &&
                             `Meta: ${TARGET_OPERATOR_LABELS[r.target_operator]} ${formatRequirementTarget(r.target_value, r)}`,
                           r.description,
@@ -409,6 +412,11 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
                         <DropdownMenuItem onClick={() => openEdit(r)}>
                           <Pencil className={cn(styles.menuIcon, "mr-2")} aria-hidden /> Editar
                         </DropdownMenuItem>
+                        {r.mandatory && (
+                          <DropdownMenuItem onClick={() => openMandatoryDialog(r)}>
+                            <SlidersHorizontal className={cn(styles.menuIcon, "mr-2")} aria-hidden /> Cambiar alcance
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => setDeleting(r)} className="text-danger focus:text-danger">
                           <Trash2 className={cn(styles.menuIcon, "mr-2")} aria-hidden /> Eliminar
                         </DropdownMenuItem>
@@ -440,7 +448,9 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
           <DataTableToolbar search={segmentSearch} onSearchChange={setSegmentSearch} searchPlaceholder="Buscar segmento…" />
         )}
 
-        {segmentsLoading ? null : segments.length === 0 ? (
+        {segmentsLoading ? null : segmentsFailed ? (
+          <LoadError what="los segmentos" status={segmentsStatus} onRetry={retrySegments} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." bordered={false} />
+        ) : segments.length === 0 ? (
           <EmptyState
             icon={Building2}
             title="Todavía no has armado ningún segmento."

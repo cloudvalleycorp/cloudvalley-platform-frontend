@@ -6,7 +6,8 @@ import Index from "@/pages/Index";
 const auth = { user: { id: "u" } as unknown, loading: false, isOrgViewer: false, isAdmin: false };
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth }));
 const info = vi.fn();
-vi.mock("sonner", () => ({ toast: { info: (m: string) => info(m) } }));
+const success = vi.fn();
+vi.mock("sonner", () => ({ toast: { info: (m: string) => info(m), success: (m: string) => success(m) } }));
 
 function Where() {
   const l = useLocation();
@@ -27,6 +28,7 @@ const where = () => screen.findByTestId("where");
 beforeEach(() => {
   Object.assign(auth, { user: { id: "u" }, loading: false, isOrgViewer: false, isAdmin: false });
   info.mockClear();
+  success.mockClear();
   sessionStorage.clear();
 });
 
@@ -59,6 +61,20 @@ describe("Index: destino tras el enlace de acceso", () => {
     Object.assign(auth, { isOrgViewer: false, isAdmin: true });
     renderAt("/");
     expect((await where()).textContent).toBe("/admin");
+  });
+
+  it("confirma el cambio de correo una vez cuando el servidor redirige con ?message=email_updated", async () => {
+    renderAt("/?message=email_updated");
+    expect((await where()).textContent).toBe("/dashboard");
+    expect(success).toHaveBeenCalledTimes(1);
+    expect(success).toHaveBeenCalledWith("Tu correo fue actualizado correctamente");
+  });
+
+  it("sin sesión no muestra la confirmación del correo", async () => {
+    auth.user = null;
+    renderAt("/?message=email_updated");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/login"));
+    expect(success).not.toHaveBeenCalled();
   });
 
   it("sin next usa el respaldo de sessionStorage de la misma pestaña", async () => {

@@ -3,6 +3,9 @@ import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { assertOk, errorStatus } from "@/lib/loadError";
 import { toast } from "sonner";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -75,10 +78,18 @@ function emptyTaskDraft(pillarId: string, nextOrder: number): TaskDraft {
 
 function TargetStartupPicker({
   companies,
+  loadFailed = false,
+  loading = false,
+  onRetry,
   value,
   onChange,
 }: {
   companies: Company[];
+  /** La lista de startups no cargó: no se puede elegir alcance, y "aplica a todas" no es una elección real. */
+  loadFailed?: boolean;
+  /** Todavía cargando: tampoco se puede guardar, por la misma razón que si falló. */
+  loading?: boolean;
+  onRetry?: () => void;
   value: string[];
   onChange: (ids: string[]) => void;
 }) {
@@ -91,7 +102,22 @@ function TargetStartupPicker({
         Sin seleccionar ninguna = aplica a todas. Seleccionando algunas, solo aplica a esas.
       </p>
       <div className="border border-border rounded-btn divide-y divide-border">
-        {companies.length === 0 && (
+        {loadFailed && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-base text-danger">
+            <span>No pudimos cargar las startups. No se puede guardar hasta tenerlas, para no dejar un alcance equivocado.</span>
+            {onRetry && (
+              <Button variant="secondary" size="sm" onClick={onRetry}>
+                Reintentar
+              </Button>
+            )}
+          </div>
+        )}
+        {loading && !loadFailed && (
+          <p role="status" className="px-3 py-2 text-base text-text-secondary">
+            Cargando las startups…
+          </p>
+        )}
+        {!loadFailed && !loading && companies.length === 0 && (
           <p className="px-3 py-2 text-base text-text-secondary">
             Todavía no hay startups para elegir. Aparecerán aquí cuando se creen; sin selección, aplica a todas.
           </p>
@@ -104,21 +130,33 @@ function TargetStartupPicker({
   );
 }
 
+/** "su única tarea", "sus 3 tareas" o "sin tareas": cuántas tareas se van con el pilar. */
+function pillarTaskCountText(count: number): string {
+  if (count === 0) return "sus tareas (hoy no tiene ninguna)";
+  return count === 1 ? "su única tarea" : `sus ${count} tareas`;
+}
+
 export default function AdminRoadmap() {
   const { isAdmin, loading } = useAuth();
-  const { pillars, tasks, loading: loadingCatalog, reload } = useRoadmapCatalog(isAdmin);
+  const { pillars, tasks, loading: loadingCatalog, error: catalogError, refetch: refetchCatalog, reload } = useRoadmapCatalog(isAdmin);
+  useUnauthorizedRedirect(errorStatus(catalogError));
   const { upsertPillar, deletePillar, upsertTask, deleteTask } = useRoadmapCatalogMutations();
 
-  const { data: companies = [] } = useQuery({
+  const { data: companies = [], isError: companiesError, isLoading: companiesLoading, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies-for-roadmap"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
-      if (!res.ok) return [] as Company[];
+      assertOk(res);
       const data = await res.json();
       return (data.companies ?? []) as Company[];
     },
     enabled: isAdmin,
   });
+
+  // Sin la lista de startups, "ninguna seleccionada" se leería como "aplica a todas": no se guarda hasta tenerla.
+  const scopeUnavailable = companiesLoading || companiesError;
+  // El aviso del selector queda al final del formulario; esta línea junto a Guardar dice por qué está deshabilitado.
+  const scopeUnavailableNote = companiesError ? "Guardar se habilita cuando carguen las startups. Usa Reintentar en «Startups a las que aplica»." : undefined;
 
   const [pillarFilter, setPillarFilter] = useUrlState<string>("pillar", "all", { replace: true });
   const filteredTasks = pillarFilter === "all" ? tasks : tasks.filter((t) => t.pillar_id === pillarFilter);
@@ -249,6 +287,8 @@ export default function AdminRoadmap() {
 
         {loadingCatalog ? (
           <SkeletonSection rows={4} columns={4} />
+        ) : catalogError ? (
+          <LoadError what="el catálogo de tareas" status={errorStatus(catalogError)} onRetry={() => void refetchCatalog()} forbiddenHint="Solo un admin puede verlo." />
         ) : (
           <>
             <div>
@@ -391,6 +431,8 @@ export default function AdminRoadmap() {
         description="Define un pilar del catálogo global de tareas y a qué startups aplica."
         onSubmit={savePillar}
         submitLabel="Guardar"
+        submitDisabled={scopeUnavailable}
+        error={scopeUnavailableNote}
         busy={busy}
       >
         {pillarDialog && (
@@ -421,6 +463,9 @@ export default function AdminRoadmap() {
             <FormField label="Startups a las que aplica">
               <TargetStartupPicker
                 companies={companies}
+                loadFailed={companiesError}
+                loading={companiesLoading}
+                onRetry={() => void refetchCompanies()}
                 value={pillarDialog.draft.targetIds}
                 onChange={(ids) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, targetIds: ids } })}
               />
@@ -435,7 +480,8 @@ export default function AdminRoadmap() {
         title="Eliminar pilar"
         description={
           <>
-            Se eliminará <strong>{deletingPillar?.name}</strong> del catálogo, junto con sus tareas. Esta acción no se
+            Se eliminará <strong>{deletingPillar?.name}</strong> del catálogo, junto con{" "}
+            {deletingPillar ? pillarTaskCountText(taskCountByPillar.get(deletingPillar.id) ?? 0) : "sus tareas"}. Esta acción no se
             puede deshacer.
           </>
         }
@@ -453,6 +499,8 @@ export default function AdminRoadmap() {
         description="Define una tarea del catálogo global, dentro de un pilar."
         onSubmit={saveTask}
         submitLabel="Guardar"
+        submitDisabled={scopeUnavailable}
+        error={scopeUnavailableNote}
         busy={busy}
       >
         {taskDialog && (
@@ -539,6 +587,9 @@ export default function AdminRoadmap() {
             <FormField label="Startups a las que aplica">
               <TargetStartupPicker
                 companies={companies}
+                loadFailed={companiesError}
+                loading={companiesLoading}
+                onRetry={() => void refetchCompanies()}
                 value={taskDialog.draft.targetIds}
                 onChange={(ids) => setTaskDialog({ ...taskDialog, draft: { ...taskDialog.draft, targetIds: ids } })}
               />

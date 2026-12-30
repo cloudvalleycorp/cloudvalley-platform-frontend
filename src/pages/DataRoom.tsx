@@ -42,6 +42,10 @@ import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 const UNCATEGORIZED = "__uncategorized__" as const;
 type BrowseTarget = string | typeof UNCATEGORIZED | null; // null = raíz
 
+function joinFundNames(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}` : names[0];
+}
+
 export default function DataRoom() {
   const { company_id, role, is_owner, loading: authLoading, user } = useAuth();
   const readOnly = useReadOnly();
@@ -139,6 +143,9 @@ export default function DataRoom() {
     sharedFolderIds,
     folderDocuments: documents.filter((d) => d.folder_id === currentFolderId),
   });
+  // Con quién se comparte una carpeta (ella o una ancestra): solo el dueño con la consulta de shares cargada lo sabe.
+  const sharedWithNames = (folderId: string): string[] =>
+    is_owner && !sharesLoading && !sharesFailed ? folderShareNames(allShares, folders.pathTo(folderId).map((f) => f.id)) : [];
   const folderShareNamesNow = is_owner && !sharesLoading && !sharesFailed ? folderShareNames(allShares, folderChainIds) : [];
   // La guía sube a la carpeta de su categoría: el aviso de visibilidad se calcula sobre esa carpeta, no sobre la que está abierta.
   // Si todavía no existe, se crea al guardar y nace sin compartir.
@@ -450,7 +457,11 @@ export default function DataRoom() {
           open={!!movingFolder}
           onOpenChange={(o) => !o && setMovingFolder(null)}
           title={`Mover "${movingFolder.name}"`}
-          description="Elige la carpeta destino, o la raíz."
+          description={`Elige la carpeta destino, o la raíz. Quien tenga acceso a la carpeta destino verá lo que contiene la carpeta que muevas.${
+            sharedWithNames(movingFolder.id).length > 0
+              ? ` Hoy ${joinFundNames(sharedWithNames(movingFolder.id))} la ve por su ubicación actual: si el destino no está compartido, dejará de verla.`
+              : ""
+          }`}
           tree={folders.tree}
           excludeIds={folders.descendantIds(movingFolder.id)}
           allowRoot
@@ -529,6 +540,9 @@ export default function DataRoom() {
           <>
             Se eliminará la carpeta <strong>{confirmDeleteFolder?.name}</strong>. Solo se puede eliminar si está
             vacía, mueves o borras su contenido primero.
+            {confirmDeleteFolder && sharedWithNames(confirmDeleteFolder.id).length > 0 && (
+              <> Está compartida con {joinFundNames(sharedWithNames(confirmDeleteFolder.id))}: dejará de aparecerle.</>
+            )}
           </>
         }
         confirmLabel="Eliminar carpeta"

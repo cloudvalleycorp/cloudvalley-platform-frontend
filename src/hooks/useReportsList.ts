@@ -51,5 +51,5 @@ export function useReportShares(companyId: string | null, enabled: boolean) {
     enabled: !!companyId && enabled,
     retry: retryUnlessClientError,
   });
-  return { shares: q.data ?? [], isError: q.isError, reload: () => void q.refetch() };
+  return { shares: q.data ?? [], loading: q.isLoading, isError: q.isError, reload: () => void q.refetch() };
 }

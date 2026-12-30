@@ -1,5 +1,5 @@
 import { redirectToLogin } from "@/lib/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useSessionPoll } from "@/hooks/useSessionPoll";
 import { ActionLink, Button, Card, TextField } from "@/components/ds";
@@ -14,6 +14,7 @@ import {
   entityWords,
   extractJoinCode,
   MEMBERSHIP_INTENT_KEY,
+  MEMBERSHIP_INTENT_TTL_MS,
   type PendingInvitation,
 } from "@/lib/membership";
 import { useAuth } from "@/contexts/AuthContext";
@@ -52,6 +53,8 @@ export function NoMembershipScreen({
   // just in-memory) since the cooldown is measured in hours — a page reload can't
   // reset it.
   const [retryAt, setRetryAtState] = useState(0);
+  // Guarda contra doble envío (por ejemplo, el efecto doble de StrictMode) mientras una solicitud sigue en vuelo.
+  const inFlight = useRef(false);
   const [, forceTick] = useState(0);
 
   // Invitaciones por mail pendientes — coexisten con el flujo de join-by-code,
@@ -165,7 +168,10 @@ export function NoMembershipScreen({
         // role === null comes from CodeInvite, which doesn't know ahead of time
         // which role the join code resolves to server-side — accept it regardless
         // of which role's screen mounted.
-        if (parsed?.role === role || parsed?.role === null) {
+        // La intención vence a la hora y solo vale para el correo con el que se pidió: otra persona en el mismo navegador no la hereda.
+        const fresh = typeof parsed?.savedAt === "number" && Date.now() - parsed.savedAt <= MEMBERSHIP_INTENT_TTL_MS;
+        const sameEmail = typeof parsed?.email === "string" && !!email && parsed.email === email.trim().toLowerCase();
+        if (fresh && sameEmail && (parsed?.role === role || parsed?.role === null)) {
           const intent = parsed.intent;
           localStorage.removeItem(MEMBERSHIP_INTENT_KEY);
           if (intent?.kind === "join" && intent.code) {
@@ -195,11 +201,11 @@ export function NoMembershipScreen({
       setRetryAtState(readRetryAt(trimmed));
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setJoinNote(null);
-    // Mark the cooldown before the request resolves, not after — otherwise a user
-    // could fire several requests back-to-back while the first one is still in flight.
-    markRetryAt(trimmed);
+    // El enfriamiento se marca solo cuando el servidor confirma el envío: un fallo no bloquea el reintento una hora.
     try {
       const res = await fetch(REQUEST_MEMBERSHIP_URL, {
         method: "POST",
@@ -229,12 +235,14 @@ export function NoMembershipScreen({
         setJoinNote(message);
         return;
       }
+      markRetryAt(trimmed);
       setJoinSent(true);
       rememberPendingMembership(trimmed);
       toast.success("Solicitud enviada");
     } catch {
       setJoinNote("No se pudo enviar la solicitud. Revisa tu conexión.");
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };

@@ -141,6 +141,7 @@ export default function AdminCompanies() {
   // va una petición por elemento (el batch no cubre delete) y se cuenta cada respuesta.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmBulkDeactivate, setConfirmBulkDeactivate] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkDeactivate = async () => {
     setBulkBusy(true);
@@ -151,15 +152,21 @@ export default function AdminCompanies() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_ids: Array.from(selected), is_active: false }),
       });
-      if (await handleGatewayError(res)) return;
+      if (await handleGatewayError(res)) {
+        setConfirmBulkDeactivate(false);
+        return;
+      }
       const data = (await res.json()) as { results: { id: string; success: boolean; error?: string }[] };
       const failed = data.results.filter((r) => !r.success);
       const okCount = data.results.length - failed.length;
       if (okCount > 0) toast.success(`${okCount} startup${okCount === 1 ? "" : "s"} desactivada${okCount === 1 ? "" : "s"}`);
       if (failed.length > 0) toast.error(`${failed.length} no se pudo${failed.length === 1 ? "" : "n"} desactivar`);
-      setSelected(new Set());
+      // Quedan seleccionadas solo las que fallaron, para poder reintentar.
+      setSelected(new Set(failed.map((r) => r.id)));
+      setConfirmBulkDeactivate(false);
       invalidateCompanies();
     } catch {
+      setConfirmBulkDeactivate(false);
       toast.error("No se pudo desactivar el bloque completo");
     } finally {
       setBulkBusy(false);
@@ -430,7 +437,7 @@ export default function AdminCompanies() {
 
         {selected.size > 0 && (
           <BulkSelectionBar label={`${selected.size} startup${selected.size === 1 ? "" : "s"} seleccionada${selected.size === 1 ? "" : "s"}`}>
-            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy}>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmBulkDeactivate(true)} disabled={bulkBusy}>
               Desactivar
             </Button>
             <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
@@ -534,6 +541,17 @@ export default function AdminCompanies() {
         variant="destructive"
         onConfirm={remove}
         busy={busy}
+      />
+
+      <ConfirmationDialog
+        open={confirmBulkDeactivate}
+        onOpenChange={setConfirmBulkDeactivate}
+        title={`¿Desactivar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
+        description={`Se van a desactivar: ${companies.filter((c) => selected.has(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${selected.size > 10 ? ` y ${selected.size - 10} más` : ""}. Se desactivan ahora y las puedes reactivar desde Editar.`}
+        confirmLabel="Desactivar"
+        variant="destructive"
+        onConfirm={bulkDeactivate}
+        busy={bulkBusy}
       />
 
       <ConfirmationDialog

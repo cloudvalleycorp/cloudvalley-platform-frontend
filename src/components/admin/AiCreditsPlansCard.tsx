@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
@@ -11,6 +11,7 @@ import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { SectionCard } from "@/components/SectionCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { redirectToLogin } from "@/lib/navigation";
 import { PLAN_LABELS, REASON_MAX, fetchPlanDefinitions, postManagePlans, type PlanTier } from "@/lib/plans";
 import { REASON_HELP, buildCoveredCreditsPayload, buildPlanDefinitionPayload, parseCredits, validateCreditsAndReason } from "@/lib/planForms";
 
@@ -27,6 +28,11 @@ export function creditsText(value: number | null | undefined): string {
 export function AiCreditsPlansCard() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ["admin-plan-definitions"], queryFn: fetchPlanDefinitions, retry: retryUnlessClientError });
+  // Sesión vencida: lleva a /login conservando el destino en ?next= (no es un problema de conexión).
+  const loadStatus = errorStatus(query.error);
+  useEffect(() => {
+    if (loadStatus === 401) redirectToLogin();
+  }, [loadStatus]);
   const [editing, setEditing] = useState<PlanTier | null>(null);
   const [editingCovered, setEditingCovered] = useState(false);
 

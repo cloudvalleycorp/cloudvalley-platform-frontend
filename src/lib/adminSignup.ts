@@ -1,6 +1,6 @@
 import { HttpError } from "@/lib/loadError";
 import { redirectToLogin } from "@/lib/navigation";
-import { REASON_MAX, REASON_MIN, getManagePlans, postManagePlans, todayIso, type PlanWriteResult } from "@/lib/plans";
+import { REASON_MAX, REASON_MIN, formatPlanDate, getManagePlans, postManagePlans, todayIso, type PlanWriteResult } from "@/lib/plans";
 
 // Registro, Turnstile y enlaces del admin en `manage-plans` (solo admin). Contrato real del backend (org/manage-plans/main.py):
 // GET entity=signup (ajustes por tipo, registros del día, Turnstile, fondos y startups nuevas, personas sin organización, resumen de enlaces),
@@ -121,7 +121,7 @@ export const SIGNUP_ERRORS: Record<string, string> = {
   turnstile_not_verified: "Para abrir el registro hay que verificar Turnstile con la clave vigente.",
   daily_cap_required: "Para abrir el registro, el tope diario tiene que ser mayor que 0.",
   basic_credits_missing: "El servidor todavía pide cargar las consultas de IA de Basic para abrir el registro de startups. Cárgalas en la tarjeta del tope de IA.",
-  read_only_not_enforced: "El servidor todavía exige una condición de solo lectura para abrir el registro. Avisa al equipo de backend.",
+  read_only_not_enforced: "El servidor todavía exige una condición de solo lectura para abrir el registro. Todavía no se puede abrir el registro desde aquí: contacta al equipo técnico de CloudValley.",
   turnstile_test_key: "Esa es una clave de prueba de Cloudflare. Usa la clave real del sitio.",
   turnstile_site_key_missing: "Primero carga la clave del sitio de Turnstile.",
   turnstile_key_changed: "La clave del sitio cambió durante la verificación. Vuelve a verificar.",
@@ -259,10 +259,23 @@ export const LINK_STATUS_ADMIN: Record<string, string> = {
 
 export function grantSummary(g: PlanGrantView | null, kind: SignupKind): string | null {
   if (!g) return null;
-  const until = g.valid_until ? `hasta el ${g.valid_until}` : g.duration_months ? `${g.duration_months} ${g.duration_months === 1 ? "mes" : "meses"}` : "";
-  if (kind === "fund") return `${g.connection_cap ?? "?"} startups conectadas, ${g.seat_quota ?? 0} con cobertura Premium, ${until}`;
-  const plan = g.plan === "premium" ? "Premium" : "Basic";
-  return `${plan}, ${until}${g.ai_credits != null ? `, ${g.ai_credits} consultas de IA` : ""}`;
+  const validUntil = formatPlanDate(g.valid_until);
+  const validity = validUntil
+    ? `hasta el ${validUntil}`
+    : g.duration_months
+      ? `${g.duration_months} ${g.duration_months === 1 ? "mes" : "meses"}`
+      : null;
+  // Un dato que el servidor no trae se dice "sin dato"; no se imprime un signo de pregunta ni se deja una coma colgante.
+  const parts: string[] = [];
+  if (kind === "fund") {
+    parts.push(g.connection_cap != null ? `${g.connection_cap} startups conectadas` : "tope de startups sin dato");
+    parts.push(g.seat_quota != null ? `${g.seat_quota} con cobertura Premium` : "cobertura Premium sin dato");
+  } else {
+    parts.push(g.plan === "premium" ? "Premium" : "Basic");
+  }
+  if (validity) parts.push(validity);
+  if (kind !== "fund" && g.ai_credits != null) parts.push(`${g.ai_credits} consultas de IA`);
+  return parts.join(", ");
 }
 
 export const ORIGIN_LABEL: Record<string, string> = {

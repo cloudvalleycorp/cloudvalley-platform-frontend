@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil, ScrollText } from "lucide-react";
@@ -57,6 +57,10 @@ export function AdminLegalCard() {
     queryFn: async () => ((await getManagePlans({ entity: "legal" })) as { legal?: AdminLegal }).legal ?? null,
     retry: retryUnlessClientError,
   });
+  const loadStatus = errorStatus(q.error);
+  useEffect(() => {
+    if (loadStatus === 401) redirectToLogin();
+  }, [loadStatus]);
   const [editing, setEditing] = useState(false);
   const data = q.data;
 
@@ -136,6 +140,8 @@ function LegalDialog({ current, onClose }: { current: AdminLegal; onClose: () =>
     dpa: { version: current.dpa?.version ?? "", url: current.dpa?.url ?? "" },
   }));
   const [confirmed, setConfirmed] = useState(false);
+  const termsVersionChanged = docs.terms.version.trim() !== "" && docs.terms.version.trim() !== (current.terms?.version ?? "");
+  const affectedAccounts = current.counts?.accounts;
 
   return (
     <ReasonDialog
@@ -181,6 +187,11 @@ function LegalDialog({ current, onClose }: { current: AdminLegal; onClose: () =>
           </FormField>
         </fieldset>
       ))}
+      {mode === "required" && termsVersionChanged && affectedAccounts != null && (
+        <p role="status" className="text-base text-text-secondary">
+          Con esta versión de los Términos, {affectedAccounts === 1 ? "la cuenta activa tendrá" : `las ${affectedAccounts}${current.counts?.truncated ? " o más" : ""} cuentas activas tendrán`} que aceptar de nuevo antes de continuar.
+        </p>
+      )}
       {mode === "required" && (
         <Checkbox id="legal-confirm" label={withBrand(LEGAL_CONFIRM_LABEL)} checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
       )}

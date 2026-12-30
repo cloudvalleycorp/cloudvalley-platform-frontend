@@ -208,7 +208,21 @@ function LegalScreen({ legal }: { legal: SessionLegal | null | undefined }) {
             checked={!!checked[p.key]}
             onCheckedChange={(v) => setChecked((c) => ({ ...c, [p.key]: v === true }))}
             disabled={busy}
-            label={<AcceptTermsLabel termsUrl={termsUrl} privacyUrl={privacy.url} />}
+            label={
+              p.key === "terms" ? (
+                <AcceptTermsLabel termsUrl={termsUrl} privacyUrl={privacy.url} />
+              ) : (
+                // Documento distinto de los términos (p. ej. el DPA): se muestra su propio texto y su enlace, no el de términos y privacidad.
+                <>
+                  {p.label}{" "}
+                  {p.url?.startsWith("https://") && (
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                      Ver documento
+                    </a>
+                  )}
+                </>
+              )
+            }
           />
         ))}
         {showMarketing && (

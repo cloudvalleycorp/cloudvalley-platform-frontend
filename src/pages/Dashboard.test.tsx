@@ -10,7 +10,8 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/hooks/useFinancialMetrics", () => ({
   useFinancialMetrics: () => ({ metrics: [], logs: [], warnings: [], loading: false, loadingLogs: false, reload: vi.fn() }),
 }));
-vi.mock("@/hooks/useFirstUseProgress", () => ({ useFirstUseProgress: () => ({ hasValue: true }) }));
+const firstUse = vi.hoisted(() => ({ v: { hasValue: true } as Record<string, unknown> }));
+vi.mock("@/hooks/useFirstUseProgress", () => ({ useFirstUseProgress: () => firstUse.v }));
 vi.mock("@/hooks/useSheetsSources", () => ({ useSheetsSources: () => ({ accounts: [], connections: [], rawFields: [], loading: false }) }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({ useEvaluatedMetrics: () => ({ values: {}, loading: false }) }));
 vi.mock("@/hooks/useDashboardKpis", () => ({ useDashboardKpis: () => ({ kpiIds: [], loading: false, saving: false, saveKpis: vi.fn() }) }));
@@ -39,6 +40,7 @@ const renderPage = (path = "/dashboard") =>
   );
 
 beforeEach(() => {
+  firstUse.v = { hasValue: true };
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })));
   roadmap.v = { tasks: [], loading: false, error: false, errorStatus: null, retry: vi.fn(), toggleStatus: vi.fn() };
   docs.v = { documents: [], isError: false, errorStatus: null, retry: vi.fn() };
@@ -52,6 +54,16 @@ describe("Dashboard: errores de carga", () => {
     expect(screen.queryByText("centro de acción")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(roadmap.v.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("si falla la lectura de valores avisa de los datos (no de la guía) y reintenta", () => {
+    const retryValues = vi.fn();
+    firstUse.v = { hasValue: false, valuesFailed: true, valuesErrorStatus: 500, retryValues };
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar tus datos");
+    expect(screen.queryByText("guía de primeros pasos")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(retryValues).toHaveBeenCalledTimes(1);
   });
 
   it("un 401 del roadmap lleva a login", () => {

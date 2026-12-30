@@ -1,5 +1,6 @@
 import type { FormLegalPayload } from "@/lib/legal";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { redirectToLogin } from "@/lib/navigation";
 
 // Invitación de startups por el fondo. Contrato: docs/despliegue/mvp-invitacion-fondo.md, secciones 3.1 a 3.5.
 // El token nunca viaja en la URL ni se registra en logs: preview y redeem son POST con JSON.
@@ -103,11 +104,16 @@ function messageFor(status: number, code: string | null): string {
   return "No pudimos completar la acción. Prueba de nuevo.";
 }
 
-export async function send<T>(url: string, init: RequestInit): Promise<InvitationResult<T>> {
+/** `redirectOn401: false` para los pasos públicos (con token): ahí un 401 no significa "sesión vencida". */
+type SendOptions = { redirectOn401?: boolean };
+
+export async function send<T>(url: string, init: RequestInit, { redirectOn401 = true }: SendOptions = {}): Promise<InvitationResult<T>> {
   try {
     const res = await fetch(url, { ...init, credentials: "include" });
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (res.ok) return { ok: true, status: res.status, data: body as T, code: null, message: "", retryAfterSeconds: null };
+    // Sesión vencida: a /login conservando el destino, como en las demás pantallas; el mensaje cubre el instante previo.
+    if (res.status === 401 && redirectOn401) redirectToLogin();
     const code = typeof body?.code === "string" ? body.code : null;
     const retry = typeof body?.retry_after_seconds === "number" ? body.retry_after_seconds : null;
     return { ok: false, status: res.status, data: null, code, message: messageFor(res.status, code), retryAfterSeconds: retry };
@@ -117,8 +123,8 @@ export async function send<T>(url: string, init: RequestInit): Promise<Invitatio
   }
 }
 
-export function postJson<T>(url: string, payload: Record<string, unknown>) {
-  return send<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+export function postJson<T>(url: string, payload: Record<string, unknown>, options?: SendOptions) {
+  return send<T>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, options);
 }
 
 export function createFundInvitations(emails: string[], cohortId?: string | null) {
@@ -152,7 +158,7 @@ export function revokeFundInvitationAsAdmin(id: string, reason: string) {
 
 /** Vista previa: no consume la invitación. El token va en el cuerpo, nunca en la URL. */
 export function previewFundInvitation(token: string) {
-  return postJson<PreviewData>(FUND_INVITATION_URL, { action: "preview", token });
+  return postJson<PreviewData>(FUND_INVITATION_URL, { action: "preview", token }, { redirectOn401: false });
 }
 
 export function redeemFundInvitation(input: RedeemInput) {
@@ -162,5 +168,5 @@ export function redeemFundInvitation(input: RedeemInput) {
     startup_name: input.startupName,
     full_name: input.fullName,
     ...(input.legal ? { legal: input.legal } : {}),
-  });
+  }, { redirectOn401: false });
 }

@@ -4,6 +4,9 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import Register from "@/pages/Register";
 import { REGISTER_PERSON_URL } from "@/lib/registerLink";
 
+const auth = vi.hoisted(() => ({ v: { user: null, loading: false, email: null, signOut: () => Promise.resolve() } as Record<string, unknown> }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => auth.v }));
+
 const TOKEN = "Ab_9-".repeat(8) + "xyz";
 const SITE_KEY = "0x4AAAAAAA-site";
 
@@ -46,6 +49,7 @@ const renderAt = (entry: string) =>
   );
 
 beforeEach(() => {
+  auth.v = { user: null, loading: false, email: null, signOut: () => Promise.resolve() };
   turnstile.opts = [];
   turnstile.removed = 0;
   turnstile.fail = false;
@@ -275,5 +279,15 @@ describe("Register /r: sin casillas antes de comprobar el correo (D128)", () => 
     fireEvent.click(sendBtn());
     await waitFor(() => expect(bodies("register")).toHaveLength(1));
     expect(bodies("register")[0]).not.toHaveProperty("legal");
+  });
+});
+
+describe("Register /r con sesión abierta (AUD-347)", () => {
+  it("avisa con qué correo ya ingresó y no muestra el formulario ni consume el token", async () => {
+    auth.v = { user: { id: "u", email: "ana@startup.com" }, loading: false, email: "ana@startup.com", signOut: () => Promise.resolve() };
+    renderAt(`/r#k=${TOKEN}`);
+    expect(await screen.findByText("Ya ingresaste como ana@startup.com")).toBeTruthy();
+    expect(screen.queryByLabelText("Tu correo")).toBeNull();
+    expect(bodies("register")).toEqual([]);
   });
 });

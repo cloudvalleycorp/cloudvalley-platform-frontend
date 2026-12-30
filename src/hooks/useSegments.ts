@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import {
   LIST_SEGMENTS_URL,
   UPSERT_SEGMENT_URL,
@@ -12,17 +13,18 @@ import {
 
 async function fetchSegments(): Promise<Segment[]> {
   const res = await fetch(LIST_SEGMENTS_URL, { credentials: "include" });
-  if (!res.ok) return [];
+  assertOk(res); // un fallo no es "todavía no armaste ningún segmento"
   const data = await res.json();
   return Array.isArray(data?.segments) ? (data.segments as Segment[]) : [];
 }
 
 export function useSegments() {
-  const { data: segments = [], isLoading: loading } = useQuery({
+  const { data: segments = [], isLoading: loading, isError, error, refetch } = useQuery({
     queryKey: ["segments"],
     queryFn: fetchSegments,
+    retry: retryUnlessClientError,
   });
-  return { segments, loading };
+  return { segments, loading, isError, errorStatus: isError ? errorStatus(error) : null, retry: () => void refetch() };
 }
 
 export function useSegmentMutations() {

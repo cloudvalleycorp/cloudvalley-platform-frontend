@@ -70,7 +70,14 @@ export function AccountSection({
         } catch {
           // sin sessionStorage el aviso no se muestra; la cuenta ya se eliminó igual
         }
-        await signOut();
+        try {
+          await signOut();
+        } catch {
+          // la cuenta ya se eliminó: se avisa en pantalla y se ofrece volver a ingresar, sin dejar el error sin capturar
+          setError("signout_failed");
+        } finally {
+          setBusy(false);
+        }
         return;
       }
       setBusy(false);
@@ -136,6 +143,9 @@ export function AccountSection({
               <li>Tu conexión de Google no se restablece.</li>
               <li>Los datos de tu organización se conservan, sin tu nombre.</li>
             </ul>
+          )}
+          {open === "organization" && !orgName && (
+            <p role="alert" className="text-danger">No pudimos leer el nombre de {orgKind === "startup" ? "la startup" : "el fondo"}, así que no se puede confirmar aquí. Escríbenos y lo resolvemos.</p>
           )}
           {open === "organization" && (
             <p className="text-text-secondary">Dentro de esos 30 días solo nuestro equipo puede reactivarla: escríbenos. Después no se puede recuperar.</p>

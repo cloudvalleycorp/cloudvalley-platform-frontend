@@ -1,9 +1,15 @@
 import { toast } from "sonner";
+import { redirectToLogin } from "@/lib/navigation";
 
 /** Reports gateway error responses via toast. Returns true if the response was an error. */
 export async function handleGatewayError(res: Response): Promise<boolean> {
+  if (res.status === 401) {
+    toast.error("Tu sesión venció. Inicia sesión de nuevo para continuar.");
+    redirectToLogin();
+    return true;
+  }
   if (res.status === 403) {
-    toast.error("No autorizado");
+    toast.error("Tu usuario no tiene permiso para hacer esto. Pídele a otra persona administradora que lo haga.");
     return true;
   }
   if (res.status === 400) {
@@ -16,7 +22,7 @@ export async function handleGatewayError(res: Response): Promise<boolean> {
     return true;
   }
   if (!res.ok) {
-    toast.error(`Error ${res.status}`);
+    toast.error(`El servidor falló (error ${res.status}). No se aplicó ningún cambio: reintenta en unos minutos.`);
     return true;
   }
   return false;
@@ -28,6 +34,10 @@ export async function handleGatewayError(res: Response): Promise<boolean> {
  */
 export async function gatewayFailureMessage(res: Response, action: string): Promise<string | null> {
   if (res.ok) return null;
+  if (res.status === 401) {
+    redirectToLogin();
+    return "Tu sesión venció. Inicia sesión de nuevo para continuar.";
+  }
   if (res.status === 403) return `No tienes permiso para ${action}. Pídele a otra persona administradora que lo haga.`;
   if (res.status === 400) {
     const body = await res.json().catch(() => null);

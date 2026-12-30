@@ -113,4 +113,24 @@ describe("useSharedFinancialReports (D55)", () => {
     await waitFor(() => expect(result.current.sections).not.toBeNull());
     expect(result.current.dataUpdatedAt).toBeNull();
   });
+
+  it("si el Update abierto resulta revocado, vuelve a pedir la lista y reselecciona otro que siga compartido (AUD-288)", async () => {
+    let listCalls = 0;
+    const r1 = { report_id: "r1", name: "Octubre", period: "2026-10" };
+    const r2 = { report_id: "r2", name: "Noviembre", period: "2026-11" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("list-shared-financial-reports")) {
+          listCalls += 1;
+          return json({ reports: listCalls === 1 ? [r1, r2] : [r2] });
+        }
+        return String(url).includes("report_id=r1") ? json({}, 403) : json({ sections: [], period: "2026-11", mode: "live" });
+      })
+    );
+    const { result } = renderHook(() => useSharedFinancialReports("c1"), { wrapper });
+    await waitFor(() => expect(result.current.selectedId).toBe("r2"));
+    await waitFor(() => expect(result.current.sections).not.toBeNull());
+    expect(result.current.unavailable).toBe(false);
+  });
 });

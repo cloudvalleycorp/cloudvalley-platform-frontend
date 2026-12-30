@@ -53,6 +53,10 @@ export function useFirstUseProgress(companyId: string | null, isOwner: boolean, 
     retry: () => {
       for (const q of queries) if (q.isError) void q.refetch();
     },
+    // El fallo de la lectura de valores es distinto al de la guía: sin ella el inicio no sabe si hay datos.
+    valuesFailed: values.isError,
+    valuesErrorStatus: values.isError ? errorStatus(values.error) : null,
+    retryValues: () => void values.refetch(),
     hasValue: values.data === true,
     hasReport: reports.data === true,
     hasShare: shares.data === true,

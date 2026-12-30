@@ -31,6 +31,7 @@ export default function Invitations() {
   const [info, setInfo] = useState<InvitationInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decideError, setDecideError] = useState<string | null>(null);
+  const [decideSettingsLink, setDecideSettingsLink] = useState(false);
 
   useEffect(() => {
     if (!invitationId) {
@@ -86,6 +87,7 @@ export default function Invitations() {
     if (!invitationId) return;
     setPhase("deciding");
     setDecideError(null);
+    setDecideSettingsLink(false);
     try {
       const res = await fetch(DECIDE_INVITATION_URL, {
         method: "POST",
@@ -106,6 +108,8 @@ export default function Invitations() {
           // keep default
         }
         setDecideError(msg);
+        // Solo un rechazo del servidor (4xx) se resuelve en Configuración; un 5xx se reintenta con los mismos botones.
+        setDecideSettingsLink(res.status < 500);
         setPhase("ready");
         return;
       }
@@ -119,7 +123,8 @@ export default function Invitations() {
       }
       setPhase("declined");
     } catch {
-      setDecideError("No se pudo procesar tu decisión. Revisa tu conexión.");
+      setDecideError("No se pudo procesar tu decisión. Revisa tu conexión y vuelve a intentar.");
+      setDecideSettingsLink(false);
       setPhase("ready");
     }
   };
@@ -186,9 +191,11 @@ export default function Invitations() {
                     <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
                     <span>{decideError}</span>
                   </p>
-                  <ActionLink asChild>
-                    <Link to="/settings">Ir a Configuración</Link>
-                  </ActionLink>
+                  {decideSettingsLink && (
+                    <ActionLink asChild>
+                      <Link to="/settings">Ir a Configuración</Link>
+                    </ActionLink>
+                  )}
                 </Card>
               )}
 

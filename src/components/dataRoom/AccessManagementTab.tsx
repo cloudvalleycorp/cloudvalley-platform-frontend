@@ -22,7 +22,18 @@ type Props = {
   onExplore?: () => void;
 };
 
-async function unshare(companyId: string, share: AnyResourceShare): Promise<boolean> {
+/** "ok": se quitó el acceso. "handled": falló y handleMembershipError ya avisó con su toast. "failed": falló sin aviso propio. */
+type UnshareResult = "ok" | "handled" | "failed";
+
+/** Qué pierde el fondo al revocar, según el recurso. El aviso no promete más de lo que garantiza el servidor. */
+export function revokeConsequence(share: AnyResourceShare): string {
+  if (share.resource_type === "folder") {
+    return "Con la carpeta pierde todo lo que contiene. Si algún documento le llega también por otra vía, lo seguirá viendo.";
+  }
+  return "Si también le llega por una carpeta o por «todos los fondos», lo seguirá viendo por esa vía.";
+}
+
+async function unshare(companyId: string, share: AnyResourceShare): Promise<UnshareResult> {
   const url = share.resource_type === "document" ? UNSHARE_DOCUMENT_URL : UNSHARE_FOLDER_URL;
   const idKey = share.resource_type === "document" ? "document_id" : "folder_id";
   const resourceId = share.resource_type === "document" ? share.document_id : share.folder_id;
@@ -32,8 +43,8 @@ async function unshare(companyId: string, share: AnyResourceShare): Promise<bool
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ company_id: companyId, [idKey]: resourceId, connection_id: share.connection_id }),
   });
-  if (await handleMembershipError(res)) return false;
-  return res.ok;
+  if (await handleMembershipError(res)) return "handled";
+  return res.ok ? "ok" : "failed";
 }
 
 function formatDate(iso: string): string {
@@ -53,14 +64,19 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder, onExplo
   const confirmRevoke = async () => {
     if (!revoking || !companyId) return;
     setBusy(true);
-    const ok = await unshare(companyId, revoking.share);
-    setBusy(false);
-    if (ok) {
-      toast.success(`Ya no se comparte con ${revoking.counterpartName}`);
-      setRevoking(null);
-      reload();
-    } else {
-      toast.error("No se pudo revocar el acceso");
+    try {
+      const result = await unshare(companyId, revoking.share);
+      if (result === "ok") {
+        toast.success(`Se quitó este acceso de ${revoking.counterpartName}`);
+        setRevoking(null);
+        reload();
+      } else if (result === "failed") {
+        toast.error("No se pudo revocar el acceso. No se aplicó ningún cambio: reintenta en unos minutos.");
+      }
+    } catch {
+      toast.error("No pudimos conectar con el servidor. Revisa tu conexión y reintenta.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -166,7 +182,8 @@ export function AccessManagementTab({ companyId, documentIdsUnderFolder, onExplo
           revoking ? (
             <>
               <strong>{revoking.counterpartName}</strong> ya no podrá ver{" "}
-              {revoking.share.resource_type === "document" ? revoking.share.document_name : revoking.share.folder_name}.
+              {revoking.share.resource_type === "document" ? revoking.share.document_name : revoking.share.folder_name}{" "}
+              por este acceso. {revokeConsequence(revoking.share)}
             </>
           ) : (
             ""

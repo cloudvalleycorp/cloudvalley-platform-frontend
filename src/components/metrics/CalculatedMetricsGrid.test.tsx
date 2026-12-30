@@ -6,9 +6,11 @@ import type { MetricDef } from "@/lib/metrics";
 const evalState = vi.hoisted(() => ({
   values: {} as Record<string, Record<string, number | null>>,
   hasSourceData: undefined as Record<string, Record<string, boolean | null>> | undefined,
+  error: false,
+  retry: vi.fn(),
 }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
-  useEvaluatedMetrics: () => ({ values: evalState.values, skipped: [], hasSourceData: evalState.hasSourceData ?? {}, loading: false }),
+  useEvaluatedMetrics: () => ({ values: evalState.values, skipped: [], hasSourceData: evalState.hasSourceData ?? {}, loading: false, error: evalState.error, retry: evalState.retry }),
 }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -139,5 +141,23 @@ describe("CalculatedMetricsGrid: valor repetido por falta de dato del mes (has_s
     evalState.hasSourceData = { mrr: { "2026-10": false } };
     renderMrr();
     expect(screen.queryByText(LEGEND)).toBeNull();
+  });
+});
+
+describe("CalculatedMetricsGrid: fallo del cálculo en el servidor (AUD-354)", () => {
+  it("no dice 'Sin dato en este período': avisa y permite reintentar", () => {
+    evalState.error = true;
+    const q = def({ id: "m_q", name: "Margen", metric_type: "calculated", query: { type: "metric_ref", metric_id: "m_cac" }, unit: "%" });
+    render(
+      <CalculatedMetricsGrid
+        metrics={[q]} currentInputs={{}} prevInputs={{}} historyInputs={[]} inputDefs={[]} calcDefs={[q]}
+        companyId="c1" period={{ month: 10, year: 2026 }} onInfo={() => {}}
+      />
+    );
+    expect(screen.getByText("No pudimos calcular algunas métricas.")).toBeInTheDocument();
+    expect(screen.queryByText("Sin dato en este período.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(evalState.retry).toHaveBeenCalledTimes(1);
+    evalState.error = false;
   });
 });

@@ -16,7 +16,7 @@ export function StartupDescriptionSection({ companyId }: { companyId: string }) 
       ) : query.isError ? (
         <ProfileErrorState kind={profileErrorKind(query.error)} onRetry={() => void query.refetch()} backLabel="Volver a Portfolio" onBack={() => navigate("/portfolio")} />
       ) : (
-        <DescriptionBlock text={query.data?.profile.description} emptyText="La startup todavía no cargó su descripción." />
+        <DescriptionBlock text={query.data?.profile?.description} emptyText="La startup todavía no cargó su descripción." />
       )}
     </section>
   );

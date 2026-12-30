@@ -85,8 +85,8 @@ export function FundCohortsDialog({ open, onOpenChange, isOwner }: { open: boole
   const remove = async () => {
     if (!deleteTarget) return;
     const target = deleteTarget;
-    await run(target.id, () => deleteFundCohort(target.id), "Batch eliminado.");
-    setDeleteTarget(null);
+    // Si falla, el diálogo sigue abierto: el error se ve donde se pidió y se puede reintentar.
+    if (await run(target.id, () => deleteFundCohort(target.id), "Batch eliminado.")) setDeleteTarget(null);
   };
 
   const atLimit = cohorts.length >= MAX_COHORTS;

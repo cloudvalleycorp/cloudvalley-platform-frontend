@@ -9,7 +9,7 @@ export const ACCOUNT_DELETED_FLAG = "cv:account_deleted";
 /** Fecha de borrado definitivo que se muestra en /login tras eliminar la cuenta. */
 export const ACCOUNT_PURGE_KEY = "cv:account_purge_at";
 
-export type DataFailure = "expired" | "recent_login_required" | "transfer_owner_first" | "rate_limited" | "invalid" | "session" | "forbidden" | "network" | "error";
+export type DataFailure = "expired" | "recent_login_required" | "transfer_owner_first" | "rate_limited" | "invalid" | "session" | "forbidden" | "network" | "signout_failed" | "error";
 export type DataResult<T = object> = ({ ok: true } & T) | { ok: false; reason: DataFailure };
 
 type ErrorBody = { code?: unknown; error?: unknown } | null;
@@ -88,6 +88,8 @@ export function failureMessage(reason: DataFailure): { text: string; action?: "l
       return { text: "Lo que has escrito no coincide. Revísalo y prueba de nuevo." };
     case "network":
       return { text: "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo." };
+    case "signout_failed":
+      return { text: "Tu cuenta ya se eliminó, pero no pudimos cerrar tu sesión en este dispositivo. Vuelve a ingresar para terminar.", action: "login" };
     default:
       return { text: "No pudimos completar el pedido. Prueba de nuevo en unos minutos." };
   }

@@ -58,6 +58,12 @@ export function useDocumentFolders(companyId: string | null) {
   });
 
   const reload = () => queryClient.invalidateQueries({ queryKey });
+  // Renombrar, mover o borrar una carpeta cambia los rótulos de compartido y los accesos (ADR-0092): se refrescan documentos y shares.
+  const reloadWithShares = () => {
+    void queryClient.invalidateQueries({ queryKey: ["data-room-documents", companyId] });
+    void queryClient.invalidateQueries({ queryKey: ["data-room-all-shares", companyId] });
+    return reload();
+  };
   const tree = buildTree(folders);
   const byId = new Map(folders.map((f) => [f.id, f]));
   // Nodos del árbol (con .children ya resueltos) indexados por id — para no
@@ -140,7 +146,7 @@ export function useDocumentFolders(companyId: string | null) {
         return false;
       }
       toast.success("Carpeta renombrada");
-      reload();
+      reloadWithShares();
       return true;
     } catch {
       toast.error("No se pudo renombrar la carpeta");
@@ -164,7 +170,7 @@ export function useDocumentFolders(companyId: string | null) {
         return false;
       }
       toast.success("Carpeta movida");
-      reload();
+      reloadWithShares();
       return true;
     } catch {
       toast.error("No se pudo mover la carpeta");
@@ -188,7 +194,7 @@ export function useDocumentFolders(companyId: string | null) {
         return false;
       }
       toast.success("Carpeta eliminada");
-      reload();
+      reloadWithShares();
       return true;
     } catch {
       toast.error("No se pudo eliminar la carpeta");

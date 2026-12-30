@@ -260,6 +260,8 @@ export function useDocuments(companyId: string | null) {
 
   const togglePrivacy = async (documentId: string, next: boolean) => {
     if (!companyId) return;
+    // Se revierte al valor que había antes del clic, no al contrario de `next`.
+    const previous = documents.find((d) => d.id === documentId)?.is_public ?? !next;
     setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: next } : d)));
     try {
       const res = await fetch(UPDATE_DOCUMENT_PRIVACY_URL, {
@@ -269,11 +271,11 @@ export function useDocuments(companyId: string | null) {
         body: JSON.stringify({ company_id: companyId, document_id: documentId, is_public: next }),
       });
       if (await handleDocumentError(res)) {
-        setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: !next } : d)));
+        setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: previous } : d)));
       }
     } catch {
       toast.error("No se pudo actualizar la privacidad");
-      setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: !next } : d)));
+      setLocalDocs((prev) => prev.map((d) => (d.id === documentId ? { ...d, is_public: previous } : d)));
     }
   };
 

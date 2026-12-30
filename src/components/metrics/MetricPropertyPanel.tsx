@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -162,7 +163,7 @@ export function MetricPropertyPanel({
       type: "select",
       options: [
         { value: "calculated", label: "Calculada (fórmula)" },
-        { value: "input", label: "Dato crudo existente" },
+        { value: "input", label: "Dato que cargas cada mes" },
       ],
     },
     ...(draft.metric_type === "input"
@@ -171,7 +172,7 @@ export function MetricPropertyPanel({
             key: "input_key",
             label: "Campo",
             type: "text",
-            placeholder: "Ej: new_customers",
+            placeholder: "Ej: clientes_nuevos",
             helpText: "El dato crudo que se carga cada mes. Puedes reusar uno existente o escribir uno nuevo.",
             datalistOptions: inputKeySuggestions,
           },
@@ -395,7 +396,7 @@ export function MetricPropertyPanel({
                           <code className="block tabular-nums text-xs break-all">{draft.legacyFormulaExpression}</code>
                         </div>
                         <Button type="button" variant="secondary" size="sm" onClick={() => setQuery(SHEETS_VISIBLE ? blankAggregationNode() : blankMetricRefNode())}>
-                          Editar con el nuevo builder
+                          Reconstruir con el editor de consultas
                         </Button>
                         <p className="text-xs text-text-secondary">
                           No se convierte automáticamente: hay que reconstruirla desde cero.
@@ -431,6 +432,7 @@ export function MetricPropertyPanel({
                   <AccordionTrigger>Configuración</AccordionTrigger>
                   <AccordionContent>
                     {isOwner ? (
+                      <div>
                       <label className="flex items-start gap-2 text-base cursor-pointer">
                         <Checkbox
                           checked={isPublic}
@@ -439,10 +441,12 @@ export function MetricPropertyPanel({
                         />
                         <span>Visible para los fondos conectados</span>
                       </label>
+                      <p className="text-xs text-text-secondary mt-1">Este cambio se aplica al instante: no depende de Guardar ni se deshace con Cancelar.</p>
+                      </div>
                     ) : (
                       <FormField label="Visible para los fondos conectados">
                         <p className="text-base">{isPublic ? "Sí" : "No"}</p>
-                        <p className="text-xs text-text-secondary mt-1">Solo un owner puede cambiar esto.</p>
+                        <p className="text-xs text-text-secondary mt-1">Solo el dueño de la startup puede cambiar esto.</p>
                       </FormField>
                     )}
                   </AccordionContent>
@@ -519,12 +523,12 @@ export function MetricPropertyPanel({
           pendingDuplicate && (
             <div className="space-y-2">
               <p>{pendingDuplicate.message}</p>
-              <a
-                href={`/metrics/${pendingDuplicate.existingMetricId}`}
+              <Link
+                to={`/metrics/${pendingDuplicate.existingMetricId}`}
                 className="text-base text-text hover:underline inline-block"
               >
                 Ver la métrica existente
-              </a>
+              </Link>
             </div>
           )
         }

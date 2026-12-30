@@ -132,6 +132,8 @@ export default function Reporting() {
   // Un fallo del servidor no es una lista vacía: se muestra con "Reintentar" (status null = red).
   const reportsError = reportsQuery.isError ? { status: reportsQuery.errorStatus } : null;
   const sharesError = sharesQuery.isError;
+  // Mientras cargan (o si fallan) los shares no se sabe con quién se compartió: no se dice "Sin compartir".
+  const sharesUnknown = sharesError || sharesQuery.loading;
   const loadReports = reportsQuery.reload;
   const loadShares = sharesQuery.reload;
   useUnauthorizedRedirect(reportsError?.status);
@@ -215,13 +217,15 @@ export default function Reporting() {
     }
   };
 
+  const creatingRef = useRef(false); // guarda síncrona contra doble envío: `creating` llega tarde
   const createReport = async () => {
-    if (!company_id) return;
+    if (!company_id || creatingRef.current) return;
     if (!nameValue.trim()) {
       setNameError("Ponle un nombre al reporte.");
       nameRef.current?.focus();
       return;
     }
+    creatingRef.current = true;
     setCreating(true);
     try {
       const res = await fetch(CREATE_FINANCIAL_REPORT_URL, {
@@ -243,6 +247,7 @@ export default function Reporting() {
     } catch {
       toast.error("No se pudo crear el reporte");
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };
@@ -250,8 +255,10 @@ export default function Reporting() {
   const [deleteTarget, setDeleteTarget] = useState<ReportSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const deletingRef = useRef(false);
   const deleteReport = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(true);
     try {
       const res = await fetch(DELETE_FINANCIAL_REPORT_URL, {
@@ -268,6 +275,7 @@ export default function Reporting() {
     } catch {
       toast.error("No se pudo eliminar el reporte");
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   };
@@ -422,7 +430,7 @@ export default function Reporting() {
                         {is_owner && <ReportStatusPill report={r} />}
                       </div>
                       <div className="mt-1 text-xs text-text-secondary">
-                        {reportMeta(r, is_owner && !sharesError ? (shareCountByReport[r.report_id] ?? 0) : null)}
+                        {reportMeta(r, is_owner && !sharesUnknown ? (shareCountByReport[r.report_id] ?? 0) : null)}
                       </div>
                     </Link>
                     <div className="flex flex-wrap items-center gap-3 sm:shrink-0">

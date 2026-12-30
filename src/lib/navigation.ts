@@ -63,7 +63,8 @@ export function roleHome(role: AppRole): string {
 
 const ADMIN_PREFIXES = ["/admin"];
 const INVESTOR_PREFIXES = ["/overview", "/portfolio", "/companies", "/tasks", "/requisitos", "/analiticas"];
-const FOUNDER_PREFIXES = ["/dashboard", "/roadmap", "/metrics", "/growth-tracker", "/reporting", "/data-room", "/plan"];
+const FOUNDER_PREFIXES = ["/dashboard", "/roadmap", "/metrics", "/growth-tracker"];
+// /reporting, /data-room y /plan sirven a founder y fondo (cada página elige su vista): no son exclusivas de founder.
 
 /**
  * Forma comparable de una ruta: React Router coincide sin distinguir mayúsculas, decodifica el path y el navegador resuelve

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { CardMessage } from "@/components/ds";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { evalFormula, evalFormulaDetailed, type CalcDefLike } from "@/lib/formulaEngine";
@@ -100,7 +101,7 @@ export function CalculatedMetricsGrid({
     () => metrics.filter((m) => m.query && !m.formula_expression).map((m) => m.id),
     [metrics]
   );
-  const { values: evaluatedValues, skipped: evaluatedSkipped, hasSourceData, loading: evaluating } = useEvaluatedMetrics(
+  const { values: evaluatedValues, skipped: evaluatedSkipped, hasSourceData, loading: evaluating, error: evaluateFailed, retry: retryEvaluate } = useEvaluatedMetrics(
     companyId,
     queryMetricIds,
     queryMetricIds.length > 0 ? { period_from: evalRange.from, period_to: evalRange.to } : null
@@ -120,7 +121,8 @@ export function CalculatedMetricsGrid({
               metric: m,
               detailed: {
                 value: null,
-                error: null,
+                // Un fallo del servidor no es "sin dato": la tarjeta lo dice.
+                error: evaluateFailed ? "No pudimos calcular esta métrica. Prueba de nuevo en unos segundos." : null,
                 missing: [evaluating ? QUERY_EVALUATING : QUERY_NO_DATA],
                 reason: skipReasonByMetricId[m.id],
               },
@@ -169,6 +171,7 @@ export function CalculatedMetricsGrid({
       prevRawFieldValues,
       evaluatedValues,
       evaluating,
+      evaluateFailed,
       skipReasonByMetricId,
       historyPeriodStrs,
       currentPeriodStr,
@@ -195,6 +198,13 @@ export function CalculatedMetricsGrid({
   return (
     <div>
       <h2 className="text-base font-medium mb-3">Métricas calculadas</h2>
+      {evaluateFailed && queryMetricIds.length > 0 && (
+        <div className="mb-3">
+          <CardMessage tone="error" onRetry={retryEvaluate}>
+            No pudimos calcular algunas métricas.
+          </CardMessage>
+        </div>
+      )}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         {resolved.map(({ metric: m, detailed, change, sparkData }) => {
           const isNotApplicable = notApplicable(m, detailed.value);

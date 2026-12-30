@@ -27,6 +27,7 @@ import { CohortFilterSelect } from "@/components/investor/CohortFilterSelect";
 import { useCohortFilter } from "@/hooks/useCohortFilter";
 import { SegmentFilterSelect } from "@/components/investor/SegmentFilterSelect";
 import { formatRequirementValue } from "@/lib/metricRequirements";
+import { aggregateRowsForCompanies } from "@/lib/portfolioAggregates";
 const NO_NAME = "Startup sin nombre";
 import { buildAttentionRows, type AttentionRow } from "@/lib/portfolioIntelligence";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
@@ -39,7 +40,7 @@ import { Compass } from "lucide-react";
 // datos = atención) y tareas vencidas, ambos ya confirmados por backend —
 // nunca se inventa un número que no salga de un endpoint real.
 export default function InvestorOverview() {
-  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email, is_owner } = useAuth();
+  const { user, loading, role, fund_id, portfolio_company_ids, portfolio_company_names, email } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [reopen, setReopen] = useState(false);
 
@@ -67,10 +68,10 @@ export default function InvestorOverview() {
   }
 
   const companies = portfolio_company_ids.map((id, i) => ({ id, name: portfolio_company_names[i] ?? NO_NAME }));
-  return <InvestorOverviewContent companies={companies} isOwner={!!is_owner} />;
+  return <InvestorOverviewContent companies={companies} />;
 }
 
-function InvestorOverviewContent({ companies, isOwner }: { companies: { id: string; name: string }[]; isOwner: boolean }) {
+function InvestorOverviewContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
   const location = useLocation();
   const noStartups = companies.length === 0;
@@ -90,7 +91,7 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
   // Sin requisitos conocidos no se pide el dashboard: sin requirement_ids el servidor calcularía todo el portfolio. Si fallaron o no hay obligatorias estándar, no hay cifras que pedir.
   const dashEnabled = !reqLoading && !reqFailed && standardMandatory.length > 0;
   // El Resumen solo usa ese mes: se pide solo ese período (no seis meses) para que el servidor calcule menos.
-  const { portfolioAggregates, loading: dashLoading, refreshing: dashRefreshing, failed: dashFailedRaw, rateLimited, forbidden, refetch: refetchDash } = usePortfolioMetricsDashboard(
+  const { rows: dashRows, portfolioAggregates, loading: dashLoading, refreshing: dashRefreshing, failed: dashFailedRaw, rateLimited, forbidden, refetch: refetchDash } = usePortfolioMetricsDashboard(
     { period: latestPeriod },
     { requirementIds: standardMandatory.map((r) => r.requirement_id), segmentId: selectedSegmentId, enabled: dashEnabled }
   );
@@ -107,6 +108,9 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
   // INV-01: el servidor mezcla report_shared y document_uploaded y no filtra por tipo. Con 8 eventos, unos pocos documentos subidos
   // dejaban afuera Updates compartidos recientes; se pide una página amplia (tope del servidor: 200) y recentUpdates filtra y recorta.
   const { events, loading: activityLoading, isError: activityFailed, errorStatus: activityStatus, retry: retryActivity } = useActivity({ page_size: 50, segment_id: selectedSegmentId });
+  // Un 401 en cualquier fuente lleva al login conservando el destino; no deja una tarjeta vacía.
+  useUnauthorizedRedirect(activityStatus);
+  useUnauthorizedRedirect(reqStatus);
   // Solo cuentan las startups visibles con el filtro activo: una fila de otra startup no se cuenta ni se muestra.
   const tasks = useMemo(() => allTasks.filter((t) => filteredIds.has(t.company_id)), [allTasks, filteredIds]);
 
@@ -139,9 +143,10 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
       .sort((a, b) => rank(a) - rank(b) || (a.due_date && b.due_date ? a.due_date.localeCompare(b.due_date) : 0));
   }, [tasks]);
   const pendingTasks = useMemo(() => openTasks.slice(0, 6), [openTasks]);
+  // Con un batch elegido, la actividad de otras startups no se muestra (ADR-0059).
   const recentUpdates = useMemo(
-    () => events.filter((e) => e.type === "report_shared").slice(0, 5),
-    [events]
+    () => events.filter((e) => e.type === "report_shared" && (!cohort.selected || filteredIds.has(e.company_id))).slice(0, 5),
+    [events, cohort.selected, filteredIds]
   );
 
   // El dashboard es lo más lento: no bloquea el resto. Solo las cifras que salen de él muestran su skeleton.
@@ -194,20 +199,21 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
               <EmptyState
                 icon={Compass}
                 title="Todavía no tienes métricas estándar marcadas como obligatorias."
-                description={
-                  isOwner
-                    ? "Aquí verás el total de cada métrica de tu portfolio, para saber cómo va en conjunto. Márcalas como obligatorias en Requisitos."
-                    : "Aquí verás el total de cada métrica de tu portfolio. El dueño de tu fondo las marca como obligatorias en Requisitos."
-                }
+                description="Aquí verás el total de cada métrica de tu portfolio, para saber cómo va en conjunto. Márcalas como obligatorias en Requisitos."
                 compact
-                secondaryAction={isOwner ? { label: "Ir a Requisitos", onClick: () => navigate("/requisitos") } : undefined}
+                secondaryAction={{ label: "Ir a Requisitos", onClick: () => navigate("/requisitos") }}
               />
             ) : dashFailed ? (
               <LoadError what="los indicadores del portfolio" status={dashStatus} onRetry={() => void refetchDash()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
             ) : (
               <MetricsGrid pending={dashPending}>
                 {standardMandatory.map((r) => {
-                  const agg = latestPeriod ? portfolioAggregates[r.requirement_id]?.[latestPeriod] : undefined;
+                  // Con un batch elegido el servidor no conoce el filtro: se recalcula con las filas de las startups visibles.
+                  const agg = latestPeriod
+                    ? cohort.selected
+                      ? aggregateRowsForCompanies(dashRows, r.requirement_id, latestPeriod, filteredIds)
+                      : portfolioAggregates[r.requirement_id]?.[latestPeriod]
+                    : undefined;
                   const value = agg ? (r.value_type === "percentage" ? agg.avg : agg.sum) ?? null : null;
                   return (
                     <StatTile

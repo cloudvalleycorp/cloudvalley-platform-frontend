@@ -450,6 +450,14 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
     (period.month === now.getMonth() + 1 && period.year === now.getFullYear()) ||
     (period.month === closedMonth.m && period.year === closedMonth.y);
   // Mirando un mes pasado sin datos no se pide "primero carga": las tarjetas dicen "sin dato" con el selector a mano.
+  // Si falló la lectura de lo cargado, "sin datos" sería falso: se avisa del fallo y se deja reintentar.
+  if (!hasAnyValue && recordsFailed) {
+    return (
+      <CardMessage tone="error" onRetry={onChanged}>
+        No pudimos leer lo que cargaste. Prueba de nuevo en unos segundos.
+      </CardMessage>
+    );
+  }
   if (!hasAnyValue && !hasUnlinkedRequirement && isCurrentMonth) {
     return (
       <EmptyState

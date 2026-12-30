@@ -112,3 +112,20 @@ describe("Settings", () => {
     expect(screen.queryByText("plan del fondo")).not.toBeInTheDocument();
   });
 });
+
+describe("Settings: subtítulo del admin (AUD-343)", () => {
+  it("el admin no lee 'tu startup' ni recibe un enlace a Conexiones que lo lleva a otra parte", () => {
+    auth.role = "admin";
+    auth.company_id = null;
+    render(
+      <MemoryRouter>
+        <Settings />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Tu cuenta personal.")).toBeInTheDocument();
+    expect(screen.queryByText(/tu startup/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Conexiones" })).not.toBeInTheDocument();
+    auth.role = "user";
+    auth.company_id = "c1";
+  });
+});

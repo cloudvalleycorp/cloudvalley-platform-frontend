@@ -51,7 +51,11 @@ describe("destino por rol", () => {
   });
   it("descarta rutas exclusivas de otro rol y deja pasar las compartidas", () => {
     expect(pathAllowedForRole("/overview", "user")).toBe(false);
-    expect(pathAllowedForRole("/data-room?doc=1", "investor")).toBe(false);
+    expect(pathAllowedForRole("/roadmap", "investor")).toBe(false);
+    for (const shared of ["/reporting", "/data-room?doc=1", "/plan"]) {
+      expect(pathAllowedForRole(shared, "investor")).toBe(true);
+      expect(pathAllowedForRole(shared, "user")).toBe(true);
+    }
     expect(pathAllowedForRole("/admin/plans", "user")).toBe(false);
     expect(pathAllowedForRole("/data-room", "user")).toBe(true);
     expect(pathAllowedForRole("/companies/c1", "investor")).toBe(true);
@@ -67,7 +71,8 @@ describe("destino por rol: normalización (H-09)", () => {
     }
     expect(pathAllowedForRole("/ADMIN/users", "admin")).toBe(true);
     expect(pathAllowedForRole("/OVERVIEW", "user")).toBe(false);
-    expect(pathAllowedForRole("/Data-Room?doc=1", "investor")).toBe(false);
+    expect(pathAllowedForRole("/Data-Room?doc=1", "investor")).toBe(true);
+    expect(pathAllowedForRole("/ROADMAP", "investor")).toBe(false);
     expect(pathAllowedForRole("/Data-Room", "user")).toBe(true);
   });
 });

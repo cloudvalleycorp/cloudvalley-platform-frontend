@@ -35,7 +35,7 @@ export function LoadError({
               ? "Hay demasiadas consultas seguidas. Espera un momento y reintenta."
               : "Puede ser un problema de conexión o del servidor. Prueba de nuevo en unos segundos."
         }
-        action={{ label: "Reintentar", onClick: onRetry, className: "min-h-control-touch" }}
+        action={{ label: "Reintentar", onClick: onRetry, variant: "outline" }}
         bordered={bordered}
         className={className}
       />

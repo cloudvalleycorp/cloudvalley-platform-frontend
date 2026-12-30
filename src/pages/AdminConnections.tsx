@@ -14,6 +14,7 @@ import { Badge, Button, IconButton, type BadgeVariant } from "@/components/ds";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTablePage } from "@/hooks/useTablePage";
+import { TablePagination } from "@/components/admin/TablePagination";
 import { handleGatewayError } from "@/lib/adminGateway";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import {
@@ -131,7 +132,7 @@ export default function AdminConnections() {
     decision: "approve" | "reject" | "disconnect",
     successMsg: string,
     opts?: { reason?: string; connection?: AdminConnection },
-  ) => {
+  ): Promise<boolean> => {
     setBusyId(connection_id);
     try {
       const res = await fetch(DECIDE_CONNECTION_URL, {
@@ -142,28 +143,30 @@ export default function AdminConnections() {
       });
       if (res.status === 401) {
         redirectToLogin();
-        return;
+        return false;
       }
       if (!res.ok) {
         const failure = await readConnectionFailure(res);
         if (isCapReached(failure) && decision === "approve" && opts?.connection && !opts.reason) {
           setOverrideError(null);
           setOverride({ connection: opts.connection, failure });
-          return;
+          return false;
         }
         const message = connectionFailureMessage(failure, "admin");
         if (opts?.reason) setOverrideError(message);
         else toast.error(message);
-        return;
+        return false;
       }
       if (decision === "approve") track("connection_established");
       toast.success(successMsg);
       setOverride(null);
       invalidate();
+      return true;
     } catch {
       const message = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
       if (opts?.reason) setOverrideError(message);
       else toast.error(message);
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -190,6 +193,10 @@ export default function AdminConnections() {
     query: search,
     setQuery: setSearch,
     pageItems: pagedConnections,
+    page,
+    setPage,
+    totalPages,
+    filteredCount,
   } = useTablePage(visible, (c, q) => (c.company_name ?? "").toLowerCase().includes(q) || (c.fund_name ?? "").toLowerCase().includes(q));
 
   const pendingCount = connections.filter((c) => c.status === "pending").length;
@@ -346,20 +353,23 @@ export default function AdminConnections() {
             }
           />
         )}
+        {!isLoading && !connectionsError && (
+          <TablePagination page={page} totalPages={totalPages} totalCount={filteredCount} onPageChange={setPage} />
+        )}
       </div>
 
       <ConfirmationDialog
         open={!!disconnectTarget}
         onOpenChange={(o) => !o && setDisconnectTarget(null)}
         title="¿Desconectar la startup del fondo?"
-        description={`${disconnectTarget?.company_name || "La startup"} deja de estar conectada con ${disconnectTarget?.fund_name || "el fondo"}. Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.`}
+        description={`${disconnectTarget?.company_name || "La startup"} deja de estar conectada con ${disconnectTarget?.fund_name || "el fondo"} y se desactiva todo lo que la startup compartió con ese fondo. Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.`}
         confirmLabel="Desconectar"
         variant="destructive"
         busy={!!disconnectTarget && busyId === disconnectTarget.connection_id}
         onConfirm={async () => {
           if (!disconnectTarget) return;
-          await decide(disconnectTarget.connection_id, "disconnect", "Conexión eliminada");
-          setDisconnectTarget(null);
+          const ok = await decide(disconnectTarget.connection_id, "disconnect", "Startup desconectada del fondo");
+          if (ok) setDisconnectTarget(null);
         }}
       />
 

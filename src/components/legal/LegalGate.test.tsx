@@ -307,3 +307,14 @@ describe("Formularios y enlaces legales", () => {
     expect(await screen.findByRole("link", { name: "Términos y condiciones" })).toHaveAttribute("href", "https://www.cloudvalley.vc/legal-detail/terms-conditions");
   });
 });
+
+describe("LegalGate: documento pendiente que no son los términos (AUD-341)", () => {
+  it("el DPA se muestra con su propio texto y enlace, no con el de términos y privacidad", async () => {
+    sessionLegal = legalOf({ pending: [D] });
+    renderGate();
+    await screen.findByRole("heading", { name: "Antes de continuar" });
+    expect(screen.getByText(/Declaro que puedo actuar en nombre de Acme/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver documento" })).toHaveAttribute("href", D.url);
+    expect(screen.queryByRole("link", { name: "términos y condiciones" })).toBeNull();
+  });
+});

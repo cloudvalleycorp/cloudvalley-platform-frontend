@@ -121,3 +121,35 @@ describe("MyOrganization", () => {
     expect(await screen.findByText(/queda en tus manos/)).toBeInTheDocument();
   });
 });
+
+describe("MyOrganization: fallos (AUD-537, AUD-538)", () => {
+  beforeEach(() => {
+    auth.value = { role: "user", company_id: "c1", refreshSession: vi.fn() };
+    startup.value = { logo_url: null, vertical: null, linkedin_url: null, website_url: null };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("AUD-537: si la carga inicial falla muestra el error con reintento, no un esqueleto eterno", async () => {
+    const f = vi.fn().mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) }).mockResolvedValue({ ok: true, status: 200, json: async () => org });
+    vi.stubGlobal("fetch", f);
+    render(<MyOrganization />);
+    fireEvent.click(await screen.findByRole("button", { name: /Reintentar/ }));
+    expect(await screen.findByText("Maritos")).toBeInTheDocument();
+  });
+
+  it("AUD-538: regenerar el código con la red caída no dice que se regeneró", async () => {
+    const f = vi.fn(async (_u: string, init?: RequestInit) => {
+      if (init?.method === "POST") throw new Error("red");
+      return { ok: true, status: 200, json: async () => org };
+    });
+    vi.stubGlobal("fetch", f);
+    const { toast } = await import("sonner");
+    render(<MyOrganization />);
+    await screen.findByText("Maritos");
+    fireEvent.click(screen.getByRole("button", { name: /Regenerar/ }));
+    const confirm = screen.getAllByRole("button", { name: /Regenerar/ }).pop()!;
+    fireEvent.click(confirm);
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("No se pudo regenerar el código")));
+    expect(toast.success).not.toHaveBeenCalledWith("Código regenerado");
+  });
+});

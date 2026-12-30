@@ -90,6 +90,8 @@ export function rememberPendingMembership(code: string) {
 
 /** Intención de unión guardada antes del login (localStorage). Credencial de la persona: se borra al cambiar de identidad y al cerrar sesión. */
 export const MEMBERSHIP_INTENT_KEY = "cv:membership_intent";
+/** La intención de unirse guardada antes del enlace de acceso vence a la hora (igual que la solicitud pendiente). */
+export const MEMBERSHIP_INTENT_TTL_MS = 60 * 60 * 1000;
 
 export function forgetPendingMembership() {
   try {
@@ -123,7 +125,7 @@ export function getPendingMembership(): { code: string; requestedAt: number } | 
 /**
  * Central error handling for membership endpoints:
  * - 401 → redirect to /login
- * - 403 → toast "No autorizado"
+ * - 403 → toast de falta de permiso
  * - 400 → toast with `error` field
  * Returns true when handled (caller should abort). False when response is OK.
  */
@@ -139,20 +141,24 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
     toast.error(
       data?.code === "self_signup_disabled"
         ? "El registro está cerrado por ahora o tu cuenta no puede crear una organización. Escríbenos a team@cloudvalley.vc."
-        : "No autorizado",
+        : "No tienes permiso para hacer esto. Pide acceso al dueño de tu organización.",
     );
     return true;
   }
   if (res.status === 400 || res.status === 409) {
     try {
       const data = await res.json();
-      toast.error(data?.error ?? "Error");
+      toast.error(typeof data?.error === "string" && data.error ? data.error : "No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.");
     } catch {
-      toast.error("Error");
+      toast.error("No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.");
     }
     return true;
   }
-  toast.error("Error inesperado");
+  toast.error(
+    res.status === 429
+      ? "Hay demasiadas acciones seguidas. Espera un momento y prueba de nuevo."
+      : "No pudimos completar la acción. Prueba de nuevo en unos segundos.",
+  );
   return true;
 }
 

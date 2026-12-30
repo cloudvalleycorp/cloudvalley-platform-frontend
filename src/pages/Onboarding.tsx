@@ -71,7 +71,7 @@ export { MEMBERSHIP_INTENT_KEY };
 
 function CodeInvite({ code }: { code: string }) {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<"checking" | "authed" | "form" | "done">("checking");
+  const [phase, setPhase] = useState<"checking" | "authed" | "confirm" | "form" | "done">("checking");
   const [message, setMessage] = useState<string>("");
   const [resultKind, setResultKind] = useState<"success" | "info" | "error">("success");
   const [doneTitle, setDoneTitle] = useState("Listo");
@@ -135,6 +135,11 @@ function CodeInvite({ code }: { code: string }) {
     setRetrying(false);
   };
 
+  const confirmJoin = async () => {
+    setPhase("authed");
+    await requestMembership();
+  };
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -142,8 +147,8 @@ function CodeInvite({ code }: { code: string }) {
         const res = await fetch(GET_SESSION_URL, { credentials: "include" });
         if (cancelled) return;
         if (res.ok) {
-          setPhase("authed");
-          await requestMembership();
+          // Con sesión abierta no se envía nada solo: la persona confirma que quiere pedir el acceso.
+          setPhase("confirm");
           return;
         }
         // 401 or otherwise not authenticated
@@ -175,7 +180,7 @@ function CodeInvite({ code }: { code: string }) {
     try {
       localStorage.setItem(
         MEMBERSHIP_INTENT_KEY,
-        JSON.stringify({ role: null, intent: { kind: "join", code: code.trim().toUpperCase() } })
+        JSON.stringify({ role: null, email: email.trim().toLowerCase(), savedAt: Date.now(), intent: { kind: "join", code: code.trim().toUpperCase() } })
       );
     } catch {
       // ignore storage errors
@@ -229,6 +234,16 @@ function CodeInvite({ code }: { code: string }) {
       <BrandHeader />
       {phase === "checking" || phase === "authed" ? (
         <LoadingState variant="inline" label="Procesando invitación…" className="text-center" />
+      ) : phase === "confirm" ? (
+        <div className="space-y-4">
+          <AuthTitle long title="Pedir acceso a tu equipo" subtitle="Tienes un código de invitación. Al confirmar, enviamos tu solicitud y un miembro de la organización la revisa." />
+          <Button variant="primary" size="lg" className="w-full" onClick={() => void confirmJoin()}>
+            Enviar solicitud
+          </Button>
+          <Button variant="ghost" size="lg" className="w-full" onClick={() => navigate("/")}>
+            Ahora no
+          </Button>
+        </div>
       ) : phase === "done" ? (
         <div className="space-y-4">
           <AuthTitle long title={doneTitle} subtitle={message} />

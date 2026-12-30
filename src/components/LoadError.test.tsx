@@ -3,11 +3,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LoadError } from "@/components/LoadError";
 
 describe("LoadError", () => {
-  it("el botón Reintentar mide al menos 44 px (min-h-control-touch) y llama a onRetry", () => {
+  it("Reintentar es outline (nunca primary, no compite con la acción de la pantalla), con área táctil y llama a onRetry", () => {
     const onRetry = vi.fn();
     render(<LoadError what="los reportes" onRetry={onRetry} />);
     const btn = screen.getByRole("button", { name: "Reintentar" });
-    expect(btn.className).toContain("min-h-control-touch");
+    expect(btn.className).toContain("hit-target");
+    expect(btn.className).toContain("border-border-control");
+    expect(btn.className).not.toContain("bg-btn-primary-bg");
     fireEvent.click(btn);
     expect(onRetry).toHaveBeenCalled();
   });

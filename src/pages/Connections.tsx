@@ -1,7 +1,7 @@
 import { track } from "@/lib/analytics";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { LoginRedirect } from "@/components/LoginRedirect";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
@@ -299,7 +299,10 @@ export default function Connections() {
   }, [roadmap.tasks]);
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const decidingRef = useRef(false); // guarda síncrona: busyId llega tarde y un doble clic mandaría dos decisiones
   const decide = async (connection_id: string, decision: "approve" | "reject" | "cancel" | "disconnect", successMsg: string) => {
+    if (decidingRef.current) return;
+    decidingRef.current = true;
     setBusyId(connection_id);
     try {
       const res = await fetch(DECIDE_CONNECTION_URL, {
@@ -320,6 +323,7 @@ export default function Connections() {
     } catch {
       toast.error("No se pudo procesar la conexión");
     } finally {
+      decidingRef.current = false;
       setBusyId(null);
     }
   };
@@ -333,7 +337,11 @@ export default function Connections() {
   const [targets, setTargets] = useState<ConnectionTarget[]>([]);
   const [loadingTargets, setLoadingTargets] = useState(false);
   const [targetsError, setTargetsError] = useState(false);
+  const [targetsStatus, setTargetsStatus] = useState<number | null>(null);
   const [applyingTo, setApplyingTo] = useState<ConnectionTarget | null>(null);
+  // El título conserva el nombre mientras el diálogo se cierra (applyingTo ya es null en la animación de salida).
+  const applyingName = useRef("");
+  if (applyingTo) applyingName.current = applyingTo.name;
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -341,11 +349,17 @@ export default function Connections() {
     if (!browseOpen) return;
     setLoadingTargets(true);
     setTargetsError(false);
+    setTargetsStatus(null);
     (async () => {
       try {
         const res = await fetch(LIST_CONNECTION_TARGETS_URL, { credentials: "include" });
         if (!res.ok) {
+          if (res.status === 401) {
+            redirectToLogin();
+            return;
+          }
           setTargets([]);
+          setTargetsStatus(res.status);
           setTargetsError(true);
           return;
         }
@@ -376,8 +390,10 @@ export default function Connections() {
       .map(({ t }) => t);
   }, [targets, orgSearch, relatedStatus]);
 
+  const submittingRef = useRef(false);
   const submitRequest = async () => {
-    if (!applyingTo) return;
+    if (!applyingTo || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const res = await fetch(REQUEST_CONNECTION_URL, {
@@ -390,7 +406,7 @@ export default function Connections() {
         await failWith(res, () => void submitRequest());
         return;
       }
-      toast.success(isFundSide ? `Invitación enviada a ${applyingTo.name}` : `Solicitud enviada a ${applyingTo.name}`);
+      toast.success(`Solicitud enviada a ${applyingTo.name}`);
       setApplyingTo(null);
       setMessage("");
       setBrowseOpen(false);
@@ -398,6 +414,7 @@ export default function Connections() {
     } catch {
       toast.error("No se pudo enviar la solicitud");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -882,8 +899,17 @@ export default function Connections() {
             <div className="p-4 flex items-start gap-2 text-base text-danger" role="alert">
               <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
               <span>
-                No pudimos cargar la lista de {counterpartWords.noun}s. Es un problema temporal de la plataforma, no
-                tuyo. Contacta a <BrandName /> si se repite.
+                {targetsStatus === 403 ? (
+                  <>
+                    Tu usuario no tiene permiso para ver la lista de {counterpartWords.noun}s. Si crees que es un error, pide acceso al
+                    dueño de tu organización.
+                  </>
+                ) : (
+                  <>
+                    No pudimos cargar la lista de {counterpartWords.noun}s. Es un problema temporal de la plataforma, no
+                    tuyo. Contacta a <BrandName /> si se repite.
+                  </>
+                )}
               </span>
             </div>
           ) : filteredTargets.length === 0 ? (
@@ -960,7 +986,7 @@ export default function Connections() {
         busy={submitting}
         open={!!applyingTo}
         onOpenChange={(o) => !o && setApplyingTo(null)}
-        title={`Solicitar conexión con ${applyingTo?.name}`}
+        title={`Solicitar conexión con ${applyingName.current}`}
         description="Avisaremos por correo a los dueños de la organización. Si aprueban, la conexión queda activa."
         footer={
           <>

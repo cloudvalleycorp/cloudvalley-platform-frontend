@@ -47,14 +47,21 @@ describe("SharedReportView", () => {
     expect(screen.getByText("Sin dato")).toBeInTheDocument();
   });
 
-  it("reporte revocado: Ya no está disponible", () => {
-    render(<SharedReportView {...base} unavailable sections={null} />);
-    expect(screen.getByText("Ya no está disponible")).toBeInTheDocument();
+  it("Update revocado o sin acceso: dice 'no disponible por ahora' con la terminología del fondo y sin afirmar la causa (AUD-563)", () => {
+    const { container } = render(<SharedReportView {...base} unavailable sections={null} />);
+    expect(screen.getByText("Este Update no está disponible por ahora.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/dejó de compartir este reporte/);
   });
 
-  it("409 snapshot_missing: mensaje de la versión nueva", () => {
-    render(<SharedReportView {...base} snapshotMissing sections={null} />);
-    expect(screen.getByText("Este reporte todavía no está disponible. La startup está enviando una versión nueva.")).toBeInTheDocument();
+  it("409 snapshot_missing: no promete una versión nueva que quizá nunca llegue (AUD-563)", () => {
+    const { container } = render(<SharedReportView {...base} snapshotMissing sections={null} />);
+    expect(screen.getByText("Este Update no está disponible por ahora.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/enviando una versión nueva/);
+  });
+
+  it("sin secciones dice Update, no reporte (AUD-563)", () => {
+    render(<SharedReportView {...base} sections={[]} />);
+    expect(screen.getByText("Este Update todavía no tiene secciones.")).toBeInTheDocument();
   });
 
   it("el texto visible no usa los nombres internos", () => {

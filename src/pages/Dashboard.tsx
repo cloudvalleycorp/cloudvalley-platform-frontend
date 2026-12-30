@@ -81,6 +81,9 @@ export default function Dashboard() {
   // Sin ningún valor cargado el inicio es solo el saludo y los primeros pasos: KPIs, tareas y alertas vuelven con datos reales.
   const firstUse = useFirstUseProgress(company_id ?? null, !!is_owner, true);
   const hasData = firstUse.hasValue;
+  // Si falla la lectura de valores, el inicio no puede decir "sin datos": avisa del fallo y deja reintentar.
+  const valuesFailed = !!firstUse.valuesFailed;
+  useUnauthorizedRedirect(firstUse.valuesErrorStatus ?? null);
   // La guía muestra la explicación de solo lectura cuando se ve; la franja de KPIs solo si la guía no se ve (una sola vez).
   // Sigue el "Ocultar guía" hecho en esta sesión (estado compartido con la guía): al ocultarla, la explicación sigue visible una vez.
   const [guideHidden] = useFirstUseGuideHidden(company_id ?? null);
@@ -223,7 +226,12 @@ export default function Dashboard() {
         {company_id && <OnboardingRedirect companyId={company_id} isOwner={!!is_owner} />}
 
         {/* Los primeros pasos van arriba: en una cuenta nueva son lo primero que hay que hacer (ADR-0030). */}
-        {company_id && (
+        {company_id && valuesFailed && firstUse.valuesErrorStatus !== 401 && (
+          <Card>
+            <LoadError what="tus datos" status={firstUse.valuesErrorStatus} onRetry={firstUse.retryValues} bordered={false} className="p-0" />
+          </Card>
+        )}
+        {company_id && !valuesFailed && (
           <FirstUseGuide
             companyId={company_id}
             isOwner={!!is_owner}

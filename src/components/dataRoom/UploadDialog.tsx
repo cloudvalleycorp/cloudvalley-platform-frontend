@@ -1,11 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormDialog } from "@/components/FormDialog";
 import { SelectField, TextField } from "@/components/ds";
 import styles from "@/components/dataRoom/dataRoom.module.css";
 import { TaskSelector } from "@/components/dataRoom/TaskSelector";
 import type { DataRoomTask, FolderSharingState } from "@/lib/dataRoom";
-import { validateUploadFile } from "@/lib/uploadValidation";
+import { ALLOWED_UPLOAD_EXTENSIONS, validateUploadFile } from "@/lib/uploadValidation";
 
 type Props = {
   open: boolean;
@@ -49,6 +48,18 @@ function visibilityLine(isOwner: boolean, isPublic: boolean, sharing: FolderShar
   return "El fondo lo verá solo si quien administra tu startup comparte este documento o esta carpeta.";
 }
 
+// El servidor rechaza nombres de más de 150 caracteres (clean_display_name): se avisa antes de enviar.
+export const MAX_DOCUMENT_NAME_LENGTH = 150;
+const MISSING_NAME_MESSAGE = "Ponle un nombre al documento.";
+const MISSING_FILE_MESSAGE = "Elige un archivo para subir.";
+
+/** Nombre propuesto a partir del archivo: sin extensión, con guiones bajos como espacios y dentro del largo permitido. */
+function nameFromFile(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  const stem = dot > 0 ? fileName.slice(0, dot) : fileName;
+  return stem.replace(/_/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, MAX_DOCUMENT_NAME_LENGTH);
+}
+
 const PRIVATE_OPTION: Record<FolderSharingState, string> = {
   shared: "Solo los fondos con acceso a la carpeta",
   private: "Privado, solo tu startup",
@@ -62,9 +73,15 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
   const [file, setFile] = useState<File | null>(null);
   const [isPublic, setIsPublic] = useState(isOwner && defaultPublic);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameEdited, setNameEdited] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) {
+      setNameError(null);
+      setNameEdited(false);
       setTaskId(null);
       setName("");
       setFile(null);
@@ -78,19 +95,18 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
   const effectiveName = fixedName ?? (isOther ? name : (tasks.find((t) => t.id === taskId)?.title ?? ""));
 
   const handleSubmit = () => {
-    if (!effectiveName.trim()) {
-      toast.error("Ponle un nombre al documento");
-      return;
-    }
-    if (!file) {
-      toast.error("Elige un archivo para subir");
-      return;
-    }
-    const invalid = validateUploadFile(file);
-    if (invalid) {
-      setFileError(invalid);
-      return;
-    }
+    const nameProblem = !effectiveName.trim()
+      ? MISSING_NAME_MESSAGE
+      : effectiveName.trim().length > MAX_DOCUMENT_NAME_LENGTH
+        ? `El nombre puede tener hasta ${MAX_DOCUMENT_NAME_LENGTH} caracteres.`
+        : null;
+    const fileProblem = !file ? MISSING_FILE_MESSAGE : validateUploadFile(file);
+    setNameError(nameProblem);
+    setFileError(fileProblem);
+    // Foco en el primer campo con error (el archivo va primero en el formulario).
+    if (fileProblem) return fileRef.current?.focus();
+    if (nameProblem) return nameRef.current?.focus();
+    if (!file) return;
     onSubmit({ name: effectiveName.trim(), file, taskId, isPublic: isOwner ? isPublic : false });
   };
 
@@ -121,21 +137,40 @@ export function UploadDialog({ open, onOpenChange, folderLabel, tasks, busy = fa
       />
       )}
 
-      {isOther && !fixedName && (
-        <TextField label="Nombre" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del documento" />
-      )}
-
       <TextField
+        ref={fileRef}
         label="Archivo"
         type="file"
+        accept={ALLOWED_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
         className={styles.fileField}
         error={fileError ? <span role="alert">{fileError}</span> : undefined}
         onChange={(e) => {
           const f = e.target.files?.[0] ?? null;
           setFile(f);
           setFileError(f ? validateUploadFile(f) : null);
+          if (f && isOther && !nameEdited) {
+            setName(nameFromFile(f.name));
+            setNameError(null);
+          }
         }}
       />
+
+      {isOther && !fixedName && (
+        <TextField
+          ref={nameRef}
+          label="Nombre"
+          hint="Lo propusimos desde el archivo. Puedes cambiarlo."
+          value={name}
+          maxLength={MAX_DOCUMENT_NAME_LENGTH}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameEdited(true);
+            setNameError(null);
+          }}
+          placeholder="Nombre del documento"
+          error={nameError ? <span role="alert">{nameError}</span> : undefined}
+        />
+      )}
 
       {isOwner ? (
         <SelectField label="Privacidad" value={isPublic ? "public" : "private"} onChange={(e) => setIsPublic(e.target.value === "public")}>

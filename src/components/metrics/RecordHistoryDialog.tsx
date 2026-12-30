@@ -216,7 +216,7 @@ export function RecordHistoryDialog({
                     ) : null}
                   </p>
                   <p className="mt-1 text-base">{`Antes: ${e.previous_value === null ? "Sin dato" : fmt(e.previous_value)}`}</p>
-                  <p className="text-base">{`Después: ${e.new_value === null ? "Sin valor" : fmt(e.new_value)}`}</p>
+                  <p className="text-base">{`Después: ${e.new_value === null ? "Sin dato" : fmt(e.new_value)}`}</p>
                   {e.reason && <p className="text-xs text-text-secondary">{`Motivo: ${e.reason}`}</p>}
                 </li>
               );

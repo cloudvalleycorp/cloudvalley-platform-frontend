@@ -22,8 +22,8 @@ type Props = {
   renderLive: () => ReactNode;
 };
 
-// D55: lo que ve el fondo de un reporte compartido, según el modo del share. Estados de "ya no está" y
-// "se está enviando una versión nueva" sin errores técnicos.
+// D55: lo que ve el fondo de un reporte compartido, según el modo del share. Estados de "no disponible" sin errores técnicos
+// y sin prometer lo que quizá no pase (por ejemplo, "se está enviando una versión nueva").
 export function SharedReportView({
   unavailable,
   snapshotMissing,
@@ -39,19 +39,20 @@ export function SharedReportView({
   renderLive,
 }: Props) {
   if (unavailable) {
-    return <EmptyState icon={FileText} title="Ya no está disponible" description="La startup dejó de compartir este reporte." className="p-8" />;
+    return <EmptyState icon={FileText} title="Este Update no está disponible por ahora." description="Puede que la startup haya dejado de compartirlo. Elige otro Update o revisa el estado en Conexiones." className="p-8" />;
   }
   if (snapshotMissing) {
     return (
       <EmptyState
         icon={FileText}
-        title="Este reporte todavía no está disponible. La startup está enviando una versión nueva."
+        title="Este Update no está disponible por ahora."
+        description="Vuelve a intentarlo más tarde."
         className="p-8"
       />
     );
   }
   if (!sections || sections.length === 0) {
-    return <EmptyState icon={FileText} title="Este update todavía no tiene secciones." className="p-8" />;
+    return <EmptyState icon={FileText} title="Este Update todavía no tiene secciones." className="p-8" />;
   }
   return (
     <div className="space-y-6">

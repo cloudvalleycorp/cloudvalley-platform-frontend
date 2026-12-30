@@ -41,7 +41,8 @@ import {
 import { ConnectAnywayDialog } from "@/components/admin/ConnectAnywayDialog";
 import { capText, reservedText } from "@/components/admin/FundPlanPanel";
 import { LoadError } from "@/components/LoadError";
-import { errorStatus } from "@/lib/loadError";
+import { assertOk, errorStatus } from "@/lib/loadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { PLAN_LABELS, REASON_MAX, fetchAllFundPlans, formatPlanDate, isValidReason, todayIso, type PlanTier } from "@/lib/plans";
 import { REASON_HELP, parseCap } from "@/lib/planForms";
 import { FormField } from "@/components/FormField";
@@ -80,6 +81,9 @@ type FundUser = {
 };
 type StatusFilter = "all" | "active" | "inactive";
 
+/** Tope de insignias de startups por fila; el resto se resume con "+N más". */
+const PORTFOLIO_BADGE_LIMIT = 5;
+
 export default function AdminFunds() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
@@ -95,7 +99,7 @@ export default function AdminFunds() {
     enabled: isAdmin,
   });
 
-  const { data: companies = [] } = useQuery({
+  const { data: companies = [], isError: companiesError, refetch: refetchCompanies } = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const res = await fetch(LIST_COMPANIES_URL, { credentials: "include" });
@@ -106,16 +110,18 @@ export default function AdminFunds() {
     enabled: isAdmin,
   });
 
-  const { data: users = [] } = useQuery({
+  const { data: users = [], error: usersError, refetch: refetchUsers } = useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
       const res = await fetch(LIST_USERS_URL, { credentials: "include" });
-      if (!res.ok) return [] as FundUser[];
+      assertOk(res);
       const data = await res.json();
       return (data.users ?? []) as FundUser[];
     },
     enabled: isAdmin,
   });
+
+  useUnauthorizedRedirect(errorStatus(usersError) ?? errorStatus(fundsError));
 
   const fundPlansQuery = useQuery({ queryKey: ["admin-fund-plans-all"], queryFn: fetchAllFundPlans, enabled: isAdmin, staleTime: 60_000, refetchOnWindowFocus: false });
   const planByFund = useMemo(() => new Map((fundPlansQuery.data?.items ?? []).map((p) => [p.fund_id, p])), [fundPlansQuery.data]);
@@ -150,6 +156,7 @@ export default function AdminFunds() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Fund | null>(null);
   const [editName, setEditName] = useState("");
+  const [editSubmitted, setEditSubmitted] = useState(false);
   const [editActive, setEditActive] = useState(true);
   const [editDemo, setEditDemo] = useState(false);
   const [connectCompanyId, setConnectCompanyId] = useState("");
@@ -221,6 +228,7 @@ export default function AdminFunds() {
   const openEdit = (f: Fund) => {
     setEditing(f);
     setEditName(f.name);
+    setEditSubmitted(false);
     setEditActive(f.is_active);
     setEditDemo(f.is_demo);
     setConnectCompanyId("");
@@ -343,7 +351,7 @@ export default function AdminFunds() {
   const create = () => {
     setCreateError(null);
     setCreateSubmitted(true);
-    if (!newName.trim()) return toast.error("Nombre requerido");
+    if (!newName.trim()) return;
     if (capInvalid) return;
     if (reasonInvalid) {
       newReasonRef.current?.focus();
@@ -351,7 +359,12 @@ export default function AdminFunds() {
     }
     createMutation.mutate();
   };
-  const update = () => updateMutation.mutate();
+  const editNameInvalid = !editName.trim();
+  const update = () => {
+    setEditSubmitted(true);
+    if (editNameInvalid) return;
+    updateMutation.mutate();
+  };
   const remove = () => removeMutation.mutate();
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -399,6 +412,12 @@ export default function AdminFunds() {
           <LoadError what="los fondos" status={errorStatus(fundsError)} onRetry={() => void refetchFunds()} forbiddenHint="Solo un admin puede verlos." />
         ) : (
           <>
+            {usersError && (
+              <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 text-base text-text-secondary">
+                No pudimos cargar los miembros: la columna Miembros puede estar incompleta.
+                <Button size="sm" variant="secondary" onClick={() => void refetchUsers()}>Reintentar</Button>
+              </div>
+            )}
             <DataTable
               columns={[
                 {
@@ -450,9 +469,12 @@ export default function AdminFunds() {
                       <span className="text-xs text-text-secondary">Sin startups asignadas</span>
                     ) : (
                       <div className="flex flex-wrap gap-2">
-                        {f.portfolio.map((p) => (
+                        {f.portfolio.slice(0, PORTFOLIO_BADGE_LIMIT).map((p) => (
                           <Badge key={p.company_id}>{p.company_name}</Badge>
                         ))}
+                        {f.portfolio.length > PORTFOLIO_BADGE_LIMIT && (
+                          <span className="text-xs text-text-secondary">+{f.portfolio.length - PORTFOLIO_BADGE_LIMIT} más</span>
+                        )}
                       </div>
                     ),
                 },
@@ -533,8 +555,8 @@ export default function AdminFunds() {
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
       >
-        <FormField label="Nombre" htmlFor="new-fund-name">
-          <Input id="new-fund-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+        <FormField label="Nombre" htmlFor="new-fund-name" error={createSubmitted && !newName.trim() ? "Escribe el nombre del fondo." : undefined}>
+          <Input id="new-fund-name" aria-invalid={createSubmitted && !newName.trim() ? true : undefined} aria-describedby={createSubmitted && !newName.trim() ? "new-fund-name-error" : undefined} value={newName} onChange={(e) => setNewName(e.target.value)} />
         </FormField>
         <FormField
           label="Tope de startups conectadas (opcional)"
@@ -592,13 +614,18 @@ export default function AdminFunds() {
           </>
         }
       >
-        <TextField label="Nombre" value={editName} onChange={(e) => setEditName(e.target.value)} />
+        <TextField label="Nombre" value={editName} error={editSubmitted && editNameInvalid ? "Escribe el nombre del fondo." : undefined} onChange={(e) => setEditName(e.target.value)} />
         <Switch
           label={editing?.is_active ? "Activo" : "Reactivar"}
           checked={editActive}
           onCheckedChange={setEditActive}
           aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"}
         />
+        {editing?.is_active && !editActive && (
+          <p role="status" className="text-xs text-text-secondary">
+            El fondo se desactiva al pulsar Guardar. Si no quieres desactivarlo, vuelve a activar el interruptor.
+          </p>
+        )}
         <Switch label="Cuenta demo" hint="Para pruebas y demos. Cuenta en los KPIs y la actividad. No sale en la exportación de contactos." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         <div>
           <p className="text-base font-medium text-text">Startups en el portfolio</p>
@@ -628,7 +655,12 @@ export default function AdminFunds() {
                 <SelectValue placeholder="Elegir startup para conectar…" />
               </SelectTrigger>
               <SelectContent>
-                {connectableCompanies.length === 0 ? (
+                {companiesError ? (
+                  <div className="px-3 py-2 text-xs text-text-secondary">
+                    No pudimos cargar las startups.{" "}
+                    <Button type="button" variant="secondary" size="sm" onClick={() => void refetchCompanies()}>Reintentar</Button>
+                  </div>
+                ) : connectableCompanies.length === 0 ? (
                   <div className="px-3 py-2 text-xs text-text-secondary">No hay más startups para conectar. Las nuevas aparecerán aquí cuando se creen.</div>
                 ) : (
                   connectableCompanies.map((c) => (
@@ -674,7 +706,7 @@ export default function AdminFunds() {
           <>
             ¿Desconectar a{" "}
             <span className="text-text font-medium">{disconnectTarget?.company_name}</span> del portfolio de{" "}
-            {editing?.name}? Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
+            {editing?.name}? Se desactiva todo lo que la startup compartió con el fondo. Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
           </>
         }
         confirmLabel="Desconectar"

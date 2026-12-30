@@ -58,3 +58,15 @@ describe("batches del fondo (INV-42)", () => {
     expect(screen.queryByText(/0 startups conectadas/)).not.toBeInTheDocument();
   });
 });
+
+describe("eliminar un batch (AUD-548)", () => {
+  it("si el servidor rechaza la eliminación, el diálogo de confirmación sigue abierto", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ code: "cohort_in_use" }), { status: 409 }));
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar el batch 2026-Q1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar batch" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("alertdialog")).toBeInTheDocument());
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Eliminar batch");
+  });
+});

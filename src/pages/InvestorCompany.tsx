@@ -167,6 +167,7 @@ function InvestorCompanyContent() {
   }, [rawTab]);
   const deepLinkReportId = searchParams.get("report");
   const deepLinkDocId = searchParams.get("doc");
+  const warnedDocId = useRef<string | null>(null);
 
   const [profile, setProfile] = useState<CompanyProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "ok" | "forbidden" | "not_found" | "error">("loading");
@@ -313,11 +314,19 @@ function InvestorCompanyContent() {
   // aplanado (ya no existe esa noción con el árbol real).
   useEffect(() => {
     if (!deepLinkDocId) return;
+    // Mientras carga, o si la lista falló o no hay acceso, no se sabe si el documento existe: no se avisa.
+    if (sharedDocs.loading || sharedDocs.isError || sharedDocs.forbidden) return;
     const doc = sharedDocs.documents.find((d) => d.id === deepLinkDocId);
-    if (!doc) return;
+    if (!doc) {
+      if (warnedDocId.current !== deepLinkDocId) {
+        warnedDocId.current = deepLinkDocId;
+        toast.info("Ese documento ya no está compartido contigo o no existe.");
+      }
+      return;
+    }
     const leafId = doc.folder_path && doc.folder_path.length > 0 ? doc.folder_path[doc.folder_path.length - 1].id : ROOT_LEGACY_ID;
     setCurrentFolderId(leafId);
-  }, [deepLinkDocId, sharedDocs.documents]);
+  }, [deepLinkDocId, sharedDocs.documents, sharedDocs.loading, sharedDocs.isError, sharedDocs.forbidden]);
 
   // Mes de la pestaña Métricas: se DERIVA de la URL (?month=AAAA-MM válido) o, sin ella, del último mes con dato de las series
   // compartidas (sin contar los updates, para que abrir un update no cambie lo que se ve aquí), con tope en el mes en curso;
@@ -774,7 +783,9 @@ function InvestorCompanyContent() {
                       {shared.reports.length > 0 && updatePeriod ? (
                         <Badge variant="neutral">Período: {periodLabel(updatePeriod)}</Badge>
                       ) : (
-                        shared.reports.length > 0 && !!shared.selectedId && !shared.loadingDetail && <PeriodSelect period={updateMonth} onChange={setUpdateMonth} />
+                        shared.reports.length > 0 && !!shared.selectedId && !shared.loadingDetail && (
+                          shared.mode === "fixed" ? <Badge variant="neutral">Período no indicado</Badge> : <PeriodSelect period={updateMonth} onChange={setUpdateMonth} />
+                        )
                       )}
                       {shared.reports.length > 0 && updateLinkMonth && !noAccess && (
                         <Button variant="ghost" size="sm" onClick={goToMetricsOfUpdate}>

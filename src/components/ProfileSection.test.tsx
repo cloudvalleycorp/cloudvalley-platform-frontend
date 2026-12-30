@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ProfileSection } from "@/components/ProfileSection";
 
 const auth = vi.hoisted(() => ({ role: "user" as string }));
@@ -33,5 +33,36 @@ describe("ProfileSection: copy por perfil", () => {
     auth.role = "user";
     render(<ProfileSection />);
     expect(document.body.textContent).toMatch(/miembros de tu startup/);
+  });
+});
+
+describe("ProfileSection: accesibilidad y errores (AUD-535, AUD-536)", () => {
+  it("AUD-536: nombre, rol y LinkedIn tienen nombre accesible", () => {
+    auth.role = "user";
+    render(<ProfileSection />);
+    expect(screen.getByLabelText("Nombre completo")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rol")).toBeInTheDocument();
+    expect(screen.getByLabelText("LinkedIn")).toBeInTheDocument();
+  });
+
+  const submitEmail = async (response: Promise<Response>) => {
+    vi.stubGlobal("fetch", vi.fn(() => response));
+    auth.role = "user";
+    render(<ProfileSection />);
+    fireEvent.click(screen.getByRole("button", { name: /Cambiar correo/ }));
+    fireEvent.change(screen.getByLabelText("Nuevo correo"), { target: { value: "nuevo@x.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
+  };
+  it("AUD-535: un 429 explica que hay que esperar", async () => {
+    await submitEmail(Promise.resolve(new Response("{}", { status: 429 })));
+    expect(await screen.findByText(/muchos intentos/)).toBeInTheDocument();
+  });
+  it("AUD-535: un 409 dice que el correo ya está en uso", async () => {
+    await submitEmail(Promise.resolve(new Response("{}", { status: 409 })));
+    expect(await screen.findByText(/ya está en uso/)).toBeInTheDocument();
+  });
+  it("AUD-535: con la red caída avisa en vez de quedarse en silencio", async () => {
+    await submitEmail(Promise.reject(new Error("red")));
+    expect(await screen.findByText(/No hay conexión/)).toBeInTheDocument();
   });
 });

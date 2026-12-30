@@ -166,3 +166,42 @@ describe("GlobalSearch del admin (ADM-13)", () => {
     expect(names).toEqual(expect.arrayContaining([expect.stringMatching(/Planes y datos/), expect.stringMatching(/Catálogo de tareas/)]));
   });
 });
+
+describe("GlobalSearch: errores y nombres repetidos (AUD-344, AUD-345)", () => {
+  const renderAdminAt = () =>
+    render(
+      <MemoryRouter initialEntries={["/admin"]}>
+        <Routes>
+          <Route path="/admin" element={<GlobalSearch open onOpenChange={vi.fn()} companies={[]} role="admin" companyId={null} />} />
+          <Route path="/admin/funds/:id" element={<div>ficha del fondo</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it("admin: si fallan las listas avisa y Reintentar las vuelve a pedir", async () => {
+    let ok = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (!ok) return new Response("{}", { status: 500 });
+      const body = String(url).includes("list-funds") ? { funds: [{ fund_id: "f1", name: "Fondo Uno" }] } : String(url).includes("list-users") ? { users: [] } : { companies: [] };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderAdminAt();
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar");
+    ok = true;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    const fund = await screen.findByRole("option", { name: /Fondo Uno/ });
+    fireEvent.click(fund);
+    expect(await screen.findByText("ficha del fondo")).toBeInTheDocument();
+  });
+
+  it("dos startups con el mismo nombre aparecen las dos como opciones distintas", () => {
+    render(
+      <MemoryRouter initialEntries={["/overview"]}>
+        <GlobalSearch open onOpenChange={vi.fn()} companies={[{ id: "a", name: "Acme" }, { id: "b", name: "Acme" }]} role="investor" companyId={null} />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Acme" } });
+    expect(screen.getAllByRole("option", { name: /Acme/ })).toHaveLength(2);
+  });
+});

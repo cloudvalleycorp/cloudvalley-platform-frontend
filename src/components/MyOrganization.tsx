@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormDialog } from "@/components/FormDialog";
 import { OrganizationProfileView } from "@/components/profile/OrganizationProfileView";
 import { LoadingCard } from "@/components/LoadingCard";
+import { LoadError } from "@/components/LoadError";
 import { ImageUploadField } from "@/components/ImageUploadField";
 import {
   MANAGE_COMPANIES_URL,
@@ -186,6 +187,8 @@ export function MyOrganization() {
   const { upload: uploadLogo, uploading: uploadingLogo } = useImageUpload(
     org?.type === "fund" ? { kind: "logo", fundId: org.id } : { kind: "logo", companyId: company_id ?? "" }
   );
+  // Falla de la carga inicial: se muestra con reintento en vez de un esqueleto eterno.
+  const [loadFailure, setLoadFailure] = useState<{ status: number | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -257,9 +260,10 @@ export function MyOrganization() {
         return;
       }
       if (!res.ok) {
-        toast.error(`No se pudo cargar tu ${role === "user" ? "startup" : "organización"} (${res.status})`);
+        setLoadFailure({ status: res.status });
         return;
       }
+      setLoadFailure(null);
       const raw = (await res.json()) as OrganizationResponse;
       // Tolerar distintas variantes de nombres de campos entre company/fund.
       const normalized: OrgInfo = {
@@ -289,7 +293,7 @@ export function MyOrganization() {
       setTargetDraft(normalized.target_raise_usd?.toString() ?? "");
       setDescriptionDraft(normalized.description ?? "");
     } catch {
-      toast.error(role === "user" ? "No se pudo cargar tu startup" : "No se pudo cargar tu organización");
+      setLoadFailure({ status: null });
     }
   };
 
@@ -303,6 +307,18 @@ export function MyOrganization() {
     return () => clearInterval(id);
   }, [inviteRetryAt]);
 
+  if (!org && loadFailure) {
+    return (
+      <LoadError
+        what={role === "user" ? "tu startup" : "tu organización"}
+        status={loadFailure.status}
+        onRetry={() => {
+          setLoadFailure(null);
+          void load();
+        }}
+      />
+    );
+  }
   if (!org) return <LoadingCard lines={3} />;
 
   const inviteRetrySecondsLeft = Math.max(0, Math.ceil((inviteRetryAt - Date.now()) / 1000));
@@ -402,6 +418,8 @@ export function MyOrganization() {
       setEditingName(false);
       await load();
       await refreshSession();
+    } catch {
+      toast.error("No se pudo guardar el nombre. Revisa tu conexión y vuelve a intentar.");
     } finally {
       setSavingName(false);
     }
@@ -420,10 +438,16 @@ export function MyOrganization() {
       if (await handleMembershipError(res)) return;
       const data = await res.json().catch(() => null);
       const nextCode = getJoinCode(data);
-      if (nextCode) setOrg((prev) => (prev ? { ...prev, join_code: nextCode } : prev));
+      if (!nextCode) {
+        toast.error("No recibimos el código nuevo. Vuelve a intentar.");
+        return;
+      }
+      setOrg((prev) => (prev ? { ...prev, join_code: nextCode } : prev));
       // Regenerar el código cambia el updated_at del perfil: se refresca la versión sin tocar el borrador.
       await load({ keepDrafts: true });
       toast.success(org.join_code ? "Código regenerado" : "Código generado");
+    } catch {
+      toast.error("No se pudo regenerar el código. Revisa tu conexión y vuelve a intentar.");
     } finally {
       setRegenerating(false);
     }
@@ -477,6 +501,8 @@ export function MyOrganization() {
       if (org.type === "fund") void queryClient.invalidateQueries({ queryKey: myFundProfileKey });
       await load();
       if (org.type === "company") refetchStartup();
+    } catch {
+      toast.error("No se pudieron guardar los detalles. Revisa tu conexión y vuelve a intentar.");
     } finally {
       setSavingDetails(false);
     }

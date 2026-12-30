@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button, SelectField, TextField } from "@/components/ds";
@@ -18,6 +18,7 @@ export function CohortPicker({
   allowCreate = false,
   disabled = false,
   helpText,
+  onCreatingChange,
 }: {
   id: string;
   label: string;
@@ -28,6 +29,8 @@ export function CohortPicker({
   allowCreate?: boolean;
   disabled?: boolean;
   helpText?: string;
+  /** Avisa si el panel "Crear batch" está abierto: lo escrito ahí aún no cambió `value`. */
+  onCreatingChange?: (creating: boolean) => void;
 }) {
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
@@ -36,6 +39,12 @@ export function CohortPicker({
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
   const options = activeCohorts(cohorts);
+  const creatingChange = useRef(onCreatingChange);
+  creatingChange.current = onCreatingChange;
+  useEffect(() => {
+    creatingChange.current?.(creating);
+  }, [creating]);
+  useEffect(() => () => creatingChange.current?.(false), []);
 
   const create = async () => {
     if (inflight.current) return;
