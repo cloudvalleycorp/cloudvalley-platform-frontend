@@ -26,6 +26,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/admin\/roadmap/, "Admin: catálogo de tareas"],
   [/^\/admin\/connections/, "Admin: conexiones"],
   [/^\/admin/, "Admin"],
+  [/^\/conectar-ia/, "Conexión de IA"],
   [/^\/overview/, "Resumen"],
   [/^\/portfolio/, "Portfolio"],
   [/^\/companies\//, "Startup"],

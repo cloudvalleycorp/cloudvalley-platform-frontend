@@ -5,10 +5,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { MemorySection } from "./MemorySection";
 
 const h = vi.hoisted(() => ({
-  auth: { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null } as Record<string, unknown>,
+  auth: { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null } as Record<string, unknown>,
   toast: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth, REQUEST_MAGIC_LINK_URL: "https://api.test/request-magic-link" }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
 type Route = (init?: RequestInit) => { status?: number; body: unknown };
@@ -65,7 +65,7 @@ function setup() {
 beforeEach(() => {
   calls.length = 0;
   entries = [entry("en_uno00001")];
-  h.auth = { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null };
+  h.auth = { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null };
   h.toast.success.mockClear();
   h.toast.error.mockClear();
   routes = baseRoutes();
@@ -485,14 +485,17 @@ describe("detalle, edición y archivo", () => {
     }
   });
 
-  it("la sesión sin reingreso lleva a /login con reauth=1 y un next sin consulta; al volver no se reabre ningún diálogo", async () => {
+  it("la sesión sin reingreso envía el enlace con un next sin consulta y sin navegar a Login; al volver no se reabre ningún diálogo", async () => {
+    routes["request-magic-link"] = () => ({ body: {} });
     routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
     renderAt("/settings/memoria");
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
     await click(within(await screen.findByTestId("memory-reauth")).getByRole("button"));
-    expect(decodeURIComponent(screen.getByTestId("where").textContent ?? "")).toBe("/login?reauth=1&next=/settings/memoria");
+    const sent = calls.find((c) => c.startsWith("POST request-magic-link"));
+    expect(JSON.parse(sent!.replace("POST request-magic-link ", ""))).toEqual({ email: "ana@example.com", next: "/settings/memoria" });
+    expect(screen.getByTestId("where").textContent ?? "").not.toContain("/login");
     cleanup();
 
     routes["brain-count-pending"] = () => ({ body: count() });
@@ -626,7 +629,7 @@ describe("detalle, edición y archivo", () => {
     expect(within(dlg).getByLabelText("Texto")).toHaveValue("Y otro más");
   });
 
-  it("R9: reauth_required al guardar ofrece un enlace real a otra pestaña con noopener, no navega y el borrador sigue", async () => {
+  it("R9: reauth_required al guardar envía el enlace desde la misma pantalla, no navega y el borrador sigue", async () => {
     routes["brain-write-entry"] = () => ({ status: 401, body: { error: "x", code: "reauth_required" } });
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const detail = await openDetail();
@@ -638,10 +641,11 @@ describe("detalle, edición y archivo", () => {
     expect(panel).toHaveTextContent("Antes de guardar, confirma que eres tú.");
     expect(panel).toHaveTextContent("vuelve a pulsar Guardar.");
     expect(panel).toHaveTextContent("Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Guardar.");
-    const link = within(panel).getByRole("link", { name: "Confirmar que soy yo" });
-    expect(link).toHaveAttribute("href", "/login?reauth=1&next=%2Fsettings%2Fmemoria");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(within(panel).queryByRole("link")).toBeNull();
+    routes["request-magic-link"] = () => ({ body: {} });
+    await click(within(panel).getByRole("button", { name: "Confirmar que soy yo" }));
+    const sent = calls.find((c) => c.startsWith("POST request-magic-link"));
+    expect(JSON.parse(sent!.replace("POST request-magic-link ", ""))).toEqual({ email: "ana@example.com", next: "/settings/memoria" });
     expect(open).not.toHaveBeenCalled();
     expect(screen.queryByTestId("where")?.textContent ?? "").not.toContain("/login");
     expect(within(dlg).getByLabelText("Texto")).toHaveValue("Mi borrador");

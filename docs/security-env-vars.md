@@ -18,6 +18,7 @@ sitio, se haya commiteado `.env` o no). Por eso:
 | Variable | Expuesta al browser | Es sensible |
 |---|---|---|
 | `VITE_API_BASE_URL` | Sí | No — hostname público del gateway de API |
+| `VITE_MCP_ACCESS_ORIGIN` | Sí | No — origen público del servicio de acceso MCP (`https://mcp.cloudvalley.vc`), usado por la pantalla Permitir. Sin valor, la pantalla muestra un error genérico. Debe coincidir con el origen de `connect-src` en `vercel.json` |
 
 **Ninguna de las variables `VITE_*` de este proyecto debe considerarse
 secreta.** Si en algún momento se necesita agregar una credencial que sí deba

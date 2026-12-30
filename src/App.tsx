@@ -26,6 +26,7 @@ import Settings from "./pages/Settings";
 import Account from "./pages/Account";
 import Connections from "./pages/Connections";
 import Plan from "./pages/Plan";
+import ConnectAi from "./pages/ConnectAi";
 import NotFound from "./pages/NotFound";
 
 // Role-gated route groups — lazy-loaded so an admin never downloads the
@@ -125,6 +126,7 @@ const App = () => (
             <Route path="/settings/conexiones-ia" element={<Settings />} />
             <Route path="/account" element={<Account />} />
             <Route path="/plan" element={<Plan />} />
+            <Route path="/conectar-ia/:txId" element={<ConnectAi />} />
             <Route path="/funds/:fund_id" element={<FundProfile />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/admin/startup/:id" element={<AdminStartup />} />

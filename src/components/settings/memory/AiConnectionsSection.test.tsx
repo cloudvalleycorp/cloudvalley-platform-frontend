@@ -5,10 +5,10 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { AiConnectionsSection } from "./AiConnectionsSection";
 
 const h = vi.hoisted(() => ({
-  auth: { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, is_owner: true } as Record<string, unknown>,
+  auth: { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, is_owner: true } as Record<string, unknown>,
   toast: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => h.auth, REQUEST_MAGIC_LINK_URL: "https://api.test/request-magic-link" }));
 vi.mock("sonner", () => ({ toast: h.toast }));
 
 type Route_ = (init?: RequestInit) => { status?: number; body: unknown };
@@ -49,7 +49,7 @@ function setup(requested = true) {
 
 beforeEach(() => {
   calls.length = 0;
-  h.auth = { role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, is_owner: true };
+  h.auth = { email: "ana@example.com", signOut: vi.fn(), role: "user", company_id: "c1", fund_id: null, company_name: "Acme SA", fund_name: null, is_owner: true };
   h.toast.success.mockClear();
   h.toast.error.mockClear();
   routes = { "mcp-connections-list": () => ({ body: list() }) };
@@ -431,8 +431,13 @@ describe("Quién puede conectar", () => {
     const panel = await screen.findByTestId("memory-reauth");
     expect(panel).toHaveTextContent("Confirma que eres tú");
     expect(screen.getByRole("radio", { name: "Solo los dueños" })).not.toBeChecked();
+    routes["request-magic-link"] = () => ({ body: {} });
     await click(within(panel).getByRole("button", { name: "Confirmar que soy yo" }));
-    expect(await screen.findByTestId("where")).toHaveTextContent("next=%2Fsettings%2Fconexiones-ia");
+    // Envía el enlace desde la misma pantalla: no navega a Login (con sesión abierta, Login rebota y el pedido vuelve a empezar).
+    const sent = calls.find((c) => c.startsWith("POST request-magic-link"));
+    expect(JSON.parse(sent!.replace("POST request-magic-link ", ""))).toEqual({ email: "ana@example.com", next: "/settings/conexiones-ia" });
+    expect(await within(panel).findByText(/Te enviamos un enlace a ana@example\.com/)).toBeInTheDocument();
+    expect(screen.queryByTestId("where")).toBeNull();
   });
 
   it("owners_only null: solo el aviso, sin opción marcada", async () => {

@@ -394,6 +394,8 @@ export const memoryText = {
   reauth_body_switch: "Para cambiar quién confirma, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
   reauth_body_connect: "Para cambiar quién puede conectar IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
   reauth_action: "Confirmar que soy yo",
+  reauth_no_email: "No pudimos enviar el enlace porque tu sesión no trae un correo. Vuelve a entrar para continuar.",
+  reauth_sign_in_again: "Entrar de nuevo",
   reauth_login_intro: "Para seguir, confirma que eres tú con un enlace a tu correo.",
   reauth_login_back: "Volver",
   reauth_login_link_used: "Ese enlace ya no sirve: venció o ya se usó. Si ya lo abriste, vuelve a la pestaña donde lo dejaste y pulsa el botón de nuevo. Si te vuelve a pedir que confirmes, pide un enlace nuevo aquí.",

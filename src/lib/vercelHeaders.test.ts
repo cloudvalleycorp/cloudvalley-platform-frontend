@@ -24,7 +24,7 @@ describe("vercel.json: headers de seguridad (F-10)", () => {
   it("la CSP es Report-Only (no enforcing) y no rompe Google OAuth ni signed URLs", () => {
     expect(get("Content-Security-Policy")).toBeUndefined();
     const csp = get("Content-Security-Policy-Report-Only") ?? "";
-    expect(csp).toContain("connect-src 'self' https://api.cloudvalley.vc https://storage.googleapis.com");
+    expect(csp).toContain("connect-src 'self' https://api.cloudvalley.vc https://mcp.cloudvalley.vc https://storage.googleapis.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("'unsafe-eval'");
   });
@@ -40,6 +40,18 @@ describe("vercel.json: headers de seguridad (F-10)", () => {
     const csp = get("Content-Security-Policy-Report-Only") ?? "";
     expect(csp).not.toContain("fonts.googleapis.com");
     expect(csp).not.toContain("fonts.gstatic.com");
+  });
+  it("Permitir (B6): el servicio de acceso solo entra en connect-src, y X-Frame-Options: DENY sigue global y sin duplicados por ruta", () => {
+    const csp = get("Content-Security-Policy-Report-Only") ?? "";
+    const dirs = csp.split(";").map((d) => d.trim());
+    expect(dirs.find((d) => d.startsWith("connect-src "))).toContain("https://mcp.cloudvalley.vc");
+    expect(dirs.filter((d) => !d.startsWith("connect-src ")).join(";")).not.toContain("mcp.cloudvalley.vc");
+    // El clickjacking de la pantalla Permitir lo frena este header global: si se pierde o se afloja, falla.
+    expect(cfg.headers.find((h) => h.source === "/(.*)")).toBeDefined();
+    expect(get("X-Frame-Options")).toBe("DENY");
+    const withFrameOptions = cfg.headers.filter((h) => h.headers.some((x) => x.key.toLowerCase() === "x-frame-options"));
+    expect(withFrameOptions).toHaveLength(1);
+    expect(csp).toContain("frame-ancestors 'none'");
   });
   it("conserva el rewrite de la SPA", () => {
     expect(cfg.rewrites).toHaveLength(1);
