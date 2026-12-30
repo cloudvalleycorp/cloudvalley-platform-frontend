@@ -25,4 +25,13 @@ describe("LoadError", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Pídele acceso a la startup.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("dueño");
   });
+  it("AUD-586: en 403 no ofrece Reintentar (no resuelve el permiso) y deja la pista; con otros status sí", () => {
+    const { rerender } = render(<LoadError what="x" status={403} onRetry={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("pide acceso al dueño de la startup");
+    for (const status of [500, 429, null, undefined]) {
+      rerender(<LoadError what="x" status={status} onRetry={() => {}} />);
+      expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    }
+  });
 });

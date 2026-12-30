@@ -81,13 +81,13 @@ describe("CompanyPlanPanel", () => {
     expect(screen.getByText(/Quién paga: sin pagador/)).toBeInTheDocument();
   });
 
-  it("un error de carga muestra el aviso con Reintentar", async () => {
+  it("sin permiso (403) muestra el aviso sin Reintentar (AUD-586)", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({}, 403));
     renderPanel();
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("No pudimos cargar el plan de la startup.");
     expect(alert).toHaveTextContent("Solo un admin puede verlo.");
-    expect(within(alert).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(within(alert).queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
   it("conceder sin motivo no envía nada y marca el campo", async () => {

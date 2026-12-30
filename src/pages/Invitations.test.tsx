@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Invitations from "@/pages/Invitations";
 
@@ -86,5 +86,36 @@ describe("Invitations: error al decidir (AUD-297)", () => {
     await decideWith({ ok: false, status: 500, json: async () => ({}) });
     expect(await screen.findByText(/problema temporal/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aceptar invitación" })).toBeEnabled();
+  });
+});
+
+describe("Invitations: foco y área táctil (AUD-587, AUD-589)", () => {
+  it("AUD-589: tras un error al decidir el foco va al mensaje, no a body", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, status: 200, json: async () => info("company") },
+      ),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Aceptar invitación" }));
+    const link = await screen.findByRole("link", { name: "Volver al inicio" });
+    const message = link.closest("section") as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(message));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+  it("AUD-587: botones y enlaces de salida llevan el área táctil de 44 px (hit-target)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === "POST" ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, status: 200, json: async () => info("company") },
+      ),
+    );
+    renderPage();
+    const accept = await screen.findByRole("button", { name: "Aceptar invitación" });
+    expect(screen.getByRole("button", { name: "Rechazar invitación" }).className).toContain("hit-target");
+    expect(accept.className).toContain("hit-target");
+    fireEvent.click(accept);
+    expect((await screen.findByRole("link", { name: "Volver al inicio" })).className).toContain("hit-target");
   });
 });

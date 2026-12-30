@@ -75,7 +75,7 @@ describe("/admin/plans: no enviar invitaciones", () => {
     const a = renderIt();
     expect(await screen.findByText("El servidor todavía no ofrece esta lista.")).toBeInTheDocument();
     a.unmount();
-    vi.mocked(fetch).mockImplementation(async () => json({}, 403)); // 4xx: sin reintentos automáticos
+    vi.mocked(fetch).mockImplementation(async () => json({}, 400)); // 4xx: sin reintentos automáticos
     renderIt();
     expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });

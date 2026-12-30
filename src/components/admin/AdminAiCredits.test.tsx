@@ -86,12 +86,12 @@ describe("Tope mensual de IA por plan", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("sin permiso (403) o con error de carga muestra el aviso con reintento", async () => {
+  it("sin permiso (403) muestra el aviso sin reintento (AUD-586)", async () => {
     definitions = () => json({}, 403);
     wrap(<AiCreditsPlansCard />);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Solo un admin puede verlo.");
-    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 });
 

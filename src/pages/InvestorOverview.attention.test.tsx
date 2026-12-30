@@ -273,12 +273,19 @@ describe("Necesitan atención: errores", () => {
     expect(screen.getByText("Hay demasiadas consultas seguidas. Espera un momento y reintenta.")).toBeInTheDocument();
   });
 
-  it.each([["failed", 500], ["forbidden", 403], ["rateLimited", 429]])("KPIs: %s del dashboard muestra LoadError con Reintentar", (flag) => {
+  it.each([["failed", 500], ["rateLimited", 429]])("KPIs: %s del dashboard muestra LoadError con Reintentar", (flag) => {
     st.dash = { ...st.dash as object, [flag]: true };
     renderPage();
     const alert = screen.getByText(/No pudimos cargar los indicadores del portfolio/).closest("[role=alert]") as HTMLElement;
     fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
     expect((st.dash as { refetch: ReturnType<typeof vi.fn> }).refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("KPIs: forbidden del dashboard muestra LoadError sin Reintentar (AUD-586)", () => {
+    st.dash = { ...st.dash as object, forbidden: true };
+    renderPage();
+    const alert = screen.getByText(/No pudimos cargar los indicadores del portfolio/).closest("[role=alert]") as HTMLElement;
+    expect(within(alert).queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
   it("Updates recientes: un fallo muestra LoadError y Reintentar", () => {

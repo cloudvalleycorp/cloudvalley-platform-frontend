@@ -49,4 +49,17 @@ describe("AUD-168: una lista de conexiones que falla no se pinta como 'sin conex
     );
     expect(await screen.findByText(/Pide acceso al dueño de tu organización\./)).toBeInTheDocument();
   });
+
+  it("AUD-589: con la lista en error el botón Solicitar conexión de la cabecera queda deshabilitado", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u) =>
+      String(u).includes("list-connections") ? json({ error: "boom" }, 500) : json({}),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><Connections /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText(/No pudimos cargar las conexiones/);
+    expect(screen.getByRole("button", { name: /Solicitar conexión/ })).toBeDisabled();
+  });
 });

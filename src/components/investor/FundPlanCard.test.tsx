@@ -163,12 +163,20 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(screen.queryByText(/alcanzó el máximo|vencido/i)).not.toBeInTheDocument();
   });
 
-  it("un error de carga muestra el aviso con Reintentar", async () => {
+  it("sin permiso (403) muestra el aviso sin Reintentar (AUD-586)", async () => {
     response = () => json({}, 403);
     renderIt();
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("No pudimos cargar el plan de tu fondo.");
     expect(alert).toHaveTextContent("pídele acceso al dueño de tu fondo");
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
+  it("un error de carga muestra el aviso con Reintentar", async () => {
+    response = () => json({}, 400);
+    renderIt();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No pudimos cargar el plan de tu fondo.");
     response = () => json({ fund_plan: fp() });
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Vigencia")).toBeInTheDocument();

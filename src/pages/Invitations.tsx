@@ -1,6 +1,6 @@
 import { PublicLegalLinks } from "@/components/legal/LegalParts";
 import { redirectToLogin } from "@/lib/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import { ActionLink, Button, Card } from "@/components/ds";
@@ -57,6 +57,12 @@ export default function Invitations() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decideError, setDecideError] = useState<string | null>(null);
   const [decideLink, setDecideLink] = useState<DecideLink>(null);
+  const decideErrorRef = useRef<HTMLElement>(null);
+
+  // Al decidir, el botón pulsado se deshabilita y el foco caería en body: pasa al mensaje de error.
+  useEffect(() => {
+    if (decideError && phase === "ready") decideErrorRef.current?.focus();
+  }, [decideError, phase]);
 
   useEffect(() => {
     if (!invitationId) {
@@ -211,7 +217,7 @@ export default function Invitations() {
               </div>
 
               {decideError && (
-                <Card className="items-center text-center" aria-live="polite">
+                <Card ref={decideErrorRef} tabIndex={-1} className="items-center text-center outline-none focus-visible:shadow-focus" aria-live="polite">
                   <p className="flex items-start gap-2 text-base text-danger">
                     <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
                     <span>{decideError}</span>

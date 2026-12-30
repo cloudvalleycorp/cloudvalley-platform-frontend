@@ -528,7 +528,8 @@ export default function Connections() {
                   variant={canInvite || (isFundSide && noSlotsCause) ? "secondary" : "primary"}
                   icon={isFundSide ? <Search aria-hidden="true" /> : <Plus aria-hidden="true" />}
                   onClick={() => setBrowseOpen(true)}
-                  disabled={!!noSlotsCause}
+                  // Con la lista en error no se sabe si hay tope o una conexión duplicada: no se ofrece solicitar hasta poder leerla.
+                  disabled={!!noSlotsCause || connectionsFailed}
                   aria-describedby={noSlotsCause ? "no-slots-cause" : undefined}
                 >
                   {isFundSide ? "Buscar en CloudValley" : "Solicitar conexión"}
