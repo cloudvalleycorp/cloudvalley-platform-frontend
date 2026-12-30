@@ -15,6 +15,7 @@ import { formatAmount, formatNumber, formatNumberExample, toPlainNumber } from "
 import type { NumberFormat } from "@/lib/companySettings";
 import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
 import { authorName, formatWhen } from "@/lib/recordHistory";
+import { DELETED_PERSON } from "@/lib/personLabel";
 import { NOT_YOURS_MESSAGE } from "@/lib/memberPermissions";
 
 // Origen y última corrección de un valor (los campos de corrección son opcionales: el investor no los recibe).
@@ -82,8 +83,6 @@ const NONE = "none";
 type Edit = { key: string; mode: "new" | "correct"; recordId?: string; currency: string | null; period: string; byCurrency?: boolean };
 
 const NO_OWNER = NOT_YOURS_MESSAGE;
-// Texto que manda el servidor para una cuenta eliminada (shared/user_names.py, D124 y D131).
-const DELETED_PERSON_LABEL = "Persona eliminada";
 
 export function InputsPanel({
   inputs,
@@ -141,7 +140,7 @@ export function InputsPanel({
     // Lo cargado con IA se queda aunque la cuenta de quien lo cargó ya no exista: en ese caso (o si el nombre no se resuelve)
     // la línea no nombra a nadie. La carga a mano conserva el texto vigente ("Persona eliminada", "Un miembro del equipo").
     const realName = authorName(meta.submitted_by_name) ?? resolveName(meta.submitted_by_user_id ?? null);
-    const aiAuthor = realName && realName !== DELETED_PERSON_LABEL ? ` por ${realName}` : "";
+    const aiAuthor = realName && realName !== DELETED_PERSON ? ` por ${realName}` : "";
     const who = meta.origin === "mcp" ? aiAuthor : meta.submitted_by_user_id ? ` por ${realName ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
     return `${meta.origin === "mcp" ? "Cargado con IA" : "Cargado a mano"}${who}${when ? ` el ${when}` : ""}`;

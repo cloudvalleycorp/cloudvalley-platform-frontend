@@ -4,8 +4,11 @@ import { loadOriginLabel } from "@/lib/loadOrigin";
 describe("loadOriginLabel", () => {
   it("traduce cada origen conocido", () => {
     expect(loadOriginLabel("manual")).toBe("Carga manual");
-    expect(loadOriginLabel("mcp")).toBe("Cargado con IA");
-    expect(loadOriginLabel("schedule")).toBe("Sincronización");
+    expect(loadOriginLabel("mcp")).toBe("Carga con IA");
+    expect(loadOriginLabel("schedule")).toBe("Actualización automática");
+    expect(loadOriginLabel("cron")).toBe("Actualización automática");
+    expect(loadOriginLabel("workbook_import")).toBe("Planilla cargada");
+    expect(loadOriginLabel("workbook_undo")).toBe("Deshacer de una planilla");
     expect(loadOriginLabel("admin_correction")).toBe("Corrección del equipo de CloudValley");
     expect(loadOriginLabel("admin_deletion")).toBe("Eliminado por el equipo de CloudValley");
   });
