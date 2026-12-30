@@ -141,7 +141,7 @@ describe("InputsPanel: autor y fecha por moneda (M18)", () => {
 
 describe("InputsPanel: marca de carga con IA por moneda", () => {
   const names = (id: string | null) => (id === "u1" ? "Mario" : null);
-  it("origin mcp: Cargado con IA por nombre y fecha en cada moneda; con edición queda solo Corregido", () => {
+  it("origin mcp: Cargado desde una IA por nombre y fecha en cada moneda; con edición queda solo Corregido", () => {
     setup({
       recordMetaByCurrency: { cac: {
         ARS: { origin: "mcp", submitted_by_user_id: "u1", submitted_at: "2026-10-30T15:00:00Z" },
@@ -150,7 +150,7 @@ describe("InputsPanel: marca de carga con IA por moneda", () => {
       memberName: names,
       timezone: "America/Argentina/Buenos_Aires",
     });
-    expect(screen.getAllByText("Cargado con IA por Mario el 30 de octubre de 2026")).toHaveLength(1);
+    expect(screen.getAllByText("Cargado desde una IA por Mario el 30 de octubre de 2026")).toHaveLength(1);
     expect(screen.getByText("Corregido por Mario el 2 de noviembre de 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Cargado a mano/);
   });

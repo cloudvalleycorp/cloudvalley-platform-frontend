@@ -133,7 +133,7 @@ export function InputsPanel({
   const resolveName = memberName ?? (() => null);
 
   // Una sola línea de texto con el origen del valor; si falta el origen (o no se conoce) no se escribe nada.
-  // Con origen "mcp" la línea dice "Cargado con IA"; si el valor se corrigió después, queda solo "Corregido por…".
+  // Con origen "mcp" la línea dice "Cargado desde una IA"; si el valor se corrigió después, queda solo "Corregido por…".
   const originLineFor = (meta: RecordMetaLike | undefined): string | null => {
     if (!meta || (meta.origin !== "manual" && meta.origin !== "mcp")) return null;
     if (meta.origin === "mcp" && editedLineFor(meta)) return null;
@@ -143,7 +143,7 @@ export function InputsPanel({
     const aiAuthor = realName && realName !== DELETED_PERSON ? ` por ${realName}` : "";
     const who = meta.origin === "mcp" ? aiAuthor : meta.submitted_by_user_id ? ` por ${realName ?? "Un miembro del equipo"}` : "";
     const when = meta.submitted_at ? formatWhen(meta.submitted_at, timezone) : "";
-    return `${meta.origin === "mcp" ? "Cargado con IA" : "Cargado a mano"}${who}${when ? ` el ${when}` : ""}`;
+    return `${meta.origin === "mcp" ? "Cargado desde una IA" : "Cargado a mano"}${who}${when ? ` el ${when}` : ""}`;
   };
   const originLine = (key: string): string | null => originLineFor(recordMeta?.[key]);
   // "Corregido por {nombre} el {fecha}": solo si el servidor informó la corrección.

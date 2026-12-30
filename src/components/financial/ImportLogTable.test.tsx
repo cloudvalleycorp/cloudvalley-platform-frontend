@@ -11,7 +11,7 @@ const log = (triggered_by: string): ImportLogEntry => ({
 describe("ImportLogTable: origen de cada carga", () => {
   it("muestra la etiqueta y no el valor crudo", () => {
     render(<ImportLogTable logs={[log("mcp"), log("admin_correction"), log("nuevo_origen")]} emptyLabel="vacío" />);
-    expect(screen.getByText(/Carga con IA/)).toBeInTheDocument();
+    expect(screen.getByText(/Carga desde una IA/)).toBeInTheDocument();
     expect(screen.getByText(/Corrección del equipo de CloudValley/)).toBeInTheDocument();
     expect(screen.getByText(/Otro origen/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/admin_correction|nuevo_origen|· mcp/);

@@ -2,7 +2,7 @@
 // no se muestra crudo, cae en "Otro origen" hasta que se agregue aquí.
 const ORIGIN_LABELS: Record<string, string> = {
   manual: "Carga manual",
-  mcp: "Carga con IA",
+  mcp: "Carga desde una IA",
   schedule: "Actualización automática",
   cron: "Actualización automática",
   workbook_import: "Planilla cargada",

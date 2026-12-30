@@ -4,7 +4,7 @@ import { loadOriginLabel } from "@/lib/loadOrigin";
 describe("loadOriginLabel", () => {
   it("traduce cada origen conocido", () => {
     expect(loadOriginLabel("manual")).toBe("Carga manual");
-    expect(loadOriginLabel("mcp")).toBe("Carga con IA");
+    expect(loadOriginLabel("mcp")).toBe("Carga desde una IA");
     expect(loadOriginLabel("schedule")).toBe("Actualización automática");
     expect(loadOriginLabel("cron")).toBe("Actualización automática");
     expect(loadOriginLabel("workbook_import")).toBe("Planilla cargada");

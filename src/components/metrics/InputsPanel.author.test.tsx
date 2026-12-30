@@ -73,36 +73,36 @@ describe("InputsPanel: nombre de quien cargó, que manda el servidor", () => {
 
 describe("InputsPanel: línea de origen con IA", () => {
   const ai = { ...base, origin: "mcp" };
-  it("origin mcp: Cargado con IA por el nombre y la fecha", () => {
+  it("origin mcp: Cargado desde una IA por el nombre y la fecha", () => {
     setup({ ...ai, submitted_by_name: "Mario" });
-    expect(screen.getByText("Cargado con IA por Mario el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cargado desde una IA por Mario el 30 de octubre de 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Cargado a mano/);
   });
   it("autor sin resolver: no nombra a nadie", () => {
     setup({ ...ai });
-    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cargado desde una IA el 30 de octubre de 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Un miembro del equipo/);
   });
   it("cuenta eliminada: lo cargado con IA se queda y la línea no dice quién lo cargó", () => {
     setup({ ...ai, submitted_by_name: "Persona eliminada" });
-    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cargado desde una IA el 30 de octubre de 2026")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Persona eliminada/);
   });
   it("cuenta eliminada con nombre local en la lista: tampoco la nombra", () => {
     setup({ ...ai }, () => "Persona eliminada");
-    expect(screen.getByText("Cargado con IA el 30 de octubre de 2026")).toBeInTheDocument();
+    expect(screen.getByText("Cargado desde una IA el 30 de octubre de 2026")).toBeInTheDocument();
   });
   it("con corrección se oculta la línea de IA y queda Corregido", () => {
     setup({ ...ai, submitted_by_name: "Mario", edited_by_user_id: "u8", edited_by_name: "Lucia", edited_at: "2026-11-02T15:00:00Z" });
-    expect(screen.queryByText(/Cargado con IA/)).toBeNull();
+    expect(screen.queryByText(/Cargado desde una IA/)).toBeNull();
     expect(screen.getByText("Corregido por Lucia el 2 de noviembre de 2026")).toBeInTheDocument();
   });
   it("origen nulo o desconocido: ninguna línea, nunca Cargado a mano", () => {
     setup({ ...base, origin: null, submitted_by_name: "Mario" });
-    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado con IA/);
+    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado desde una IA/);
   });
   it("origen desconocido: ninguna línea", () => {
     setup({ ...base, origin: "algo_nuevo", submitted_by_name: "Mario" });
-    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado con IA/);
+    expect(document.body.textContent).not.toMatch(/Cargado a mano|Cargado desde una IA/);
   });
 });

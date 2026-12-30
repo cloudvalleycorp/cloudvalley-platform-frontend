@@ -265,7 +265,7 @@ export function manualRows(logs: ManualLog[]): HistoryRow[] {
       return {
         id: l.import_log_id,
         kind: (byAi ? "ai" : manual ? "manual" : l.source_type === "sheet" ? "resync" : "upload") as HistoryKind,
-        title: byAi ? (l.period ? `Carga con IA: ${periodWord(l.period)}` : "Carga con IA") : manual ? (l.period ? `Carga a mano: ${periodWord(l.period)}` : "Carga a mano") : (SOURCE_TITLE[l.source_type] ?? "Carga"),
+        title: byAi ? (l.period ? `Carga desde una IA: ${periodWord(l.period)}` : "Carga desde una IA") : manual ? (l.period ? `Carga a mano: ${periodWord(l.period)}` : "Carga a mano") : (SOURCE_TITLE[l.source_type] ?? "Carga"),
         when: l.finished_at ?? l.started_at,
         meta: `${dateTime(l.finished_at ?? l.started_at)} · ${n} ${n === 1 ? "valor guardado" : "valores guardados"}${l.rows_rejected ? `, ${l.rows_rejected} rechazados` : ""}`,
         status: "applied" as const,
