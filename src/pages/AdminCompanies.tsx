@@ -34,7 +34,8 @@ import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadError } from "@/components/LoadError";
-import { errorStatus } from "@/lib/loadError";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { useSessionExpiredRedirect } from "@/hooks/useSessionExpiredRedirect";
 import { LoadingState } from "@/components/LoadingState";
 import { FormField } from "@/components/FormField";
 import { PlanSourceFields } from "@/components/admin/PlanSourceFields";
@@ -84,16 +85,19 @@ export default function AdminCompanies() {
     enabled: isAdmin,
   });
 
-  const { data: users = [] } = useQuery({
+  const { data: users = [], error: usersError, refetch: refetchUsers } = useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
       const res = await fetch(LIST_USERS_URL, { credentials: "include" });
-      if (!res.ok) return [] as CompanyUser[];
+      assertOk(res); // un fallo no es "sin usuarios": la columna Usuarios y "Sin dueño" no se pintan de una lista vacía
       const data = await res.json();
       return (data.users ?? []) as CompanyUser[];
     },
     enabled: isAdmin,
+    retry: retryUnlessClientError,
   });
+
+  useSessionExpiredRedirect(errorStatus(usersError));
 
   const invalidateCompanies = () => queryClient.invalidateQueries({ queryKey: ["admin-companies"] });
 
@@ -342,6 +346,12 @@ export default function AdminCompanies() {
           <LoadError what="las startups" status={errorStatus(companiesError)} onRetry={() => void refetchCompanies()} forbiddenHint="Solo un admin puede verlas." />
         ) : (
           <>
+            {usersError && (
+              <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 text-base text-text-secondary">
+                No pudimos cargar los usuarios: la columna Usuarios puede estar incompleta.
+                <Button size="sm" variant="secondary" onClick={() => void refetchUsers()}>Reintentar</Button>
+              </div>
+            )}
             <DataTable
               selectable
             centerCells

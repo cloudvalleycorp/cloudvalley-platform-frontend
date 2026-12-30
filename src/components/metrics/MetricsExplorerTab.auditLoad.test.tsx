@@ -112,6 +112,14 @@ beforeEach(() => {
   financial.value = { ...base };
 });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("AUD-166 y AUD-170: el Explorador no arma un estado falso si fallan las métricas o la privacidad", () => {
   it("con error de carga muestra el aviso con Reintentar y no las métricas ni la carga", () => {
     financial.value = { ...base, metrics: [], isError: true, errorStatus: 500 };
@@ -123,9 +131,13 @@ describe("AUD-166 y AUD-170: el Explorador no arma un estado falso si fallan las
   });
 
   it("con 401 va a /login conservando el destino en ?next=", async () => {
-    financial.value = { ...base, metrics: [], isError: true, errorStatus: 401 };
-    renderExplorer();
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^\/login\?next=/));
+    const loc = stubLocation("/metrics", "?tab=explorer&view=annual");
+    try {
+      financial.value = { ...base, metrics: [], isError: true, errorStatus: 401 };
+      renderExplorer();
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/metrics?tab=explorer&view=annual")}`));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+    } finally { loc.restore(); }
   });
 });
 

@@ -61,7 +61,8 @@ vi.mock("@/hooks/useDocumentFolders", () => ({
   }),
 }));
 vi.mock("@/components/dataRoom/AccessManagementTab", () => ({ AccessManagementTab: () => <p>gestión de accesos</p> }));
-vi.mock("@/hooks/useDataRoomTasks", () => ({ useDataRoomTasks: () => ({ tasks: [] }) }));
+const tasksState = vi.hoisted(() => ({ errorStatus: null as number | null }));
+vi.mock("@/hooks/useDataRoomTasks", () => ({ useDataRoomTasks: () => ({ tasks: [], isError: tasksState.errorStatus !== null, errorStatus: tasksState.errorStatus, retry: vi.fn() }) }));
 vi.mock("@/hooks/useAllDocumentShares", () => ({ useAllDocumentShares: () => ({ shares: state.shares, loading: state.sharesLoading, isError: state.sharesFailed }) }));
 
 function Where() {
@@ -102,11 +103,37 @@ describe("DataRoom: un error de carga no parece un Data Room vacío", () => {
     expect(state.folders.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("con 401 redirige a /login conservando el destino", async () => {
-    state.docs.isError = true;
-    state.docs.errorStatus = 401;
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/data-room")}`));
+  describe("401 (sesión vencida)", () => {
+    const realLocation = window.location;
+    const assign = vi.fn();
+    beforeEach(() => {
+      assign.mockClear();
+      tasksState.errorStatus = null;
+      Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/data-room", search: "", assign } });
+    });
+    afterEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+      tasksState.errorStatus = null;
+    });
+
+    it("con 401 va a /login conservando el destino, con recarga completa", async () => {
+      state.docs.isError = true;
+      state.docs.errorStatus = 401;
+      renderPage();
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/data-room")}`));
+      expect(screen.getByTestId("where").textContent).toBe("/data-room");
+    });
+
+    it("401 simultáneo de documentos y tareas: una sola redirección, con next", async () => {
+      state.docs.isError = true;
+      state.docs.errorStatus = 401;
+      tasksState.errorStatus = 401;
+      renderPage();
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+      expect(assign).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith("/login?next=%2Fdata-room");
+      expect(screen.getByTestId("where").textContent).toBe("/data-room");
+    });
   });
 
   it("sin error y sin carpetas el punto de partida es la guía, con crear carpeta como alternativa", () => {

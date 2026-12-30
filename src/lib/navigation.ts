@@ -41,6 +41,8 @@ export function loginUrlWithNext(path: string): string {
 
 /** Sesión vencida (401): va a login conservando la pantalla actual en ?next=. */
 export function redirectToLogin(): void {
+  // Ya en /login: otra lectura con 401 no debe pisar el ?next= ya fijado.
+  if (window.location.pathname.startsWith("/login")) return;
   window.location.assign(loginUrlWithNext(`${window.location.pathname}${window.location.search}`));
 }
 

@@ -56,6 +56,14 @@ const expiredPlan = () => json({ fund_plan: { plan: "basic", plan_valid_until: "
 const posts = () => calls.filter((c) => c.method === "POST");
 const typeReason = (text: string) => fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: text } });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("FundSeatsSection: lectura", () => {
   it("muestra el cupo, el período mínimo y la lista de startups conectadas", async () => {
     renderIt(true);
@@ -286,6 +294,7 @@ describe("FundSeatsSection: plan del fondo vencido y sesión vencida", () => {
   });
 
   it("un 401 al cargar los seats lleva a /login conservando el destino", async () => {
+    const loc = stubLocation("/conexiones");
     list = () => json({ error: "No autenticado" }, 401);
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -295,7 +304,9 @@ describe("FundSeatsSection: plan del fondo vencido y sesión vencida", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toMatch(/^\/login\?next=/));
-    expect(screen.getByTestId("where").textContent).toContain(encodeURIComponent("/conexiones"));
+    try {
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/conexiones")}`));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+    } finally { loc.restore(); }
   });
 });

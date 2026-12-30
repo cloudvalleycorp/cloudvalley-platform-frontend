@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { backTargetFromState, originState, consumeNext, loginUrlWithNext, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { backTargetFromState, originState, consumeNext, loginUrlWithNext, redirectToLogin, rememberNext, safeInternalPath, stripSensitiveParams } from "./navigation";
 
 describe("navigation", () => {
   beforeEach(() => sessionStorage.clear());
@@ -98,5 +98,16 @@ describe("origen de la ficha de una startup (INV-31)", () => {
     expect(backTargetFromState({ from: "/%2F/overview" })).toEqual(fallback);
     expect(backTargetFromState({ from: 5 })).toEqual(fallback);
     expect(backTargetFromState({ from: "/settings" })).toEqual(fallback);
+  });
+  it("redirectToLogin no hace nada si ya estás en /login (no pisa el next)", () => {
+    const real = window.location;
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/login", search: "?next=%2Fdata-room", assign } });
+    redirectToLogin();
+    expect(assign).not.toHaveBeenCalled();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/data-room", search: "", assign } });
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledWith("/login?next=%2Fdata-room");
+    Object.defineProperty(window, "location", { configurable: true, value: real });
   });
 });

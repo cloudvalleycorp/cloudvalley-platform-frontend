@@ -133,15 +133,22 @@ export default function Connections() {
   const firstLoad = loadingConnections && !connectionsLoaded;
   // Una carga fallida no se confunde con "sin conexiones": se avisa con reintento.
   const [connectionsFailed, setConnectionsFailed] = useState(false);
+  const [connectionsStatus, setConnectionsStatus] = useState<number | null>(null);
 
   const loadConnections = async () => {
     setLoadingConnections(true);
     setConnectionsFailed(false);
+    setConnectionsStatus(null);
     try {
       const res = await fetch(LIST_CONNECTIONS_URL, { credentials: "include" });
-      if (await handleMembershipError(res)) {
-        setConnections([]);
-        setConnectionsLoaded(true);
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) {
+        // Un fallo (500, 403) no es "sin conexiones": se avisa con reintento y sin botones de acción.
+        setConnectionsFailed(true);
+        setConnectionsStatus(res.status);
         return;
       }
       const data = await res.json();
@@ -552,7 +559,7 @@ export default function Connections() {
         {firstLoad ? (
           <LoadingState />
         ) : connectionsFailed ? (
-          <LoadError what="las conexiones" onRetry={() => void loadConnections()} forbiddenHint="Pide acceso al dueño de tu organización." />
+          <LoadError what="las conexiones" status={connectionsStatus} onRetry={() => void loadConnections()} forbiddenHint="Pide acceso al dueño de tu organización." />
         ) : (
           <>
             {received.length > 0 && (

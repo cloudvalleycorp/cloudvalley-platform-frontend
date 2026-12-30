@@ -19,6 +19,31 @@ type InvitationInfo = {
   expires_at: string;
 };
 
+// Texto propio para cada rechazo al decidir: nunca se muestra el error crudo del servidor (AUD-026).
+const DECIDE_ERROR_FALLBACK = "No pudimos procesar tu decisión. Vuelve al inicio y revisa tu invitación.";
+const DECIDE_ERROR_TEMPORARY = "No pudimos procesar tu decisión por un problema temporal. Prueba de nuevo en unos minutos.";
+
+type DecideLink = "settings" | "home" | null;
+
+function decideErrorText(status: number, serverMessage: unknown, noun: string): { text: string; link: DecideLink } {
+  if (status >= 500) return { text: DECIDE_ERROR_TEMPORARY, link: null };
+  if (status === 429) return { text: "Hiciste varios intentos seguidos. Espera un momento y prueba de nuevo.", link: null };
+  if (status === 404) return { text: "Esta invitación ya no está disponible. Pídele una nueva a quien te invitó.", link: "home" };
+  const m = typeof serverMessage === "string" ? serverMessage.toLowerCase() : "";
+  if (m.includes("ya perteneces")) {
+    const other = noun === "fondo" ? "otro fondo" : "otra startup";
+    return { text: `Tu cuenta ya pertenece a ${other}. Para aceptar esta invitación, primero deja tu ${noun} actual desde Configuración.`, link: "settings" };
+  }
+  if (m.includes("venció") || m.includes("vencio")) {
+    return { text: "Esta invitación venció. Pídele una nueva a quien te invitó.", link: "home" };
+  }
+  if (m.includes("ya fue resuelta") || m.includes("ya no está vigente")) {
+    return { text: "Esta invitación ya fue resuelta o ya no está vigente. Si la necesitas, pídele una nueva a quien te invitó.", link: "home" };
+  }
+  // 409 = la invitación ya no está disponible (ya resuelta); otros 4xx desconocidos dejan reintentar.
+  return { text: DECIDE_ERROR_FALLBACK, link: "home" };
+}
+
 type Phase = "loading" | "ready" | "deciding" | "declined" | "error";
 
 export default function Invitations() {
@@ -31,7 +56,7 @@ export default function Invitations() {
   const [info, setInfo] = useState<InvitationInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decideError, setDecideError] = useState<string | null>(null);
-  const [decideSettingsLink, setDecideSettingsLink] = useState(false);
+  const [decideLink, setDecideLink] = useState<DecideLink>(null);
 
   useEffect(() => {
     if (!invitationId) {
@@ -87,7 +112,7 @@ export default function Invitations() {
     if (!invitationId) return;
     setPhase("deciding");
     setDecideError(null);
-    setDecideSettingsLink(false);
+    setDecideLink(null);
     try {
       const res = await fetch(DECIDE_INVITATION_URL, {
         method: "POST",
@@ -100,16 +125,16 @@ export default function Invitations() {
         return;
       }
       if (!res.ok) {
-        let msg = "No se pudo procesar tu decisión.";
+        let serverMessage: unknown = null;
         try {
-          const data = await res.json();
-          msg = data?.error ?? msg;
+          serverMessage = (await res.json())?.error;
         } catch {
-          // keep default
+          // sin cuerpo legible: se usa el texto fijo por estado
         }
-        setDecideError(msg);
-        // Solo un rechazo del servidor (4xx) se resuelve en Configuración; un 5xx se reintenta con los mismos botones.
-        setDecideSettingsLink(res.status < 500);
+        const { text, link } = decideErrorText(res.status, serverMessage, w.noun);
+        setDecideError(text);
+        // Configuración solo ayuda cuando la persona ya pertenece a otra organización; el resto vuelve al inicio o reintenta.
+        setDecideLink(link);
         setPhase("ready");
         return;
       }
@@ -123,8 +148,8 @@ export default function Invitations() {
       }
       setPhase("declined");
     } catch {
-      setDecideError("No se pudo procesar tu decisión. Revisa tu conexión y vuelve a intentar.");
-      setDecideSettingsLink(false);
+      setDecideError("No pudimos procesar tu decisión. Revisa tu conexión y vuelve a intentar.");
+      setDecideLink(null);
       setPhase("ready");
     }
   };
@@ -191,9 +216,14 @@ export default function Invitations() {
                     <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
                     <span>{decideError}</span>
                   </p>
-                  {decideSettingsLink && (
+                  {decideLink === "settings" && (
                     <ActionLink asChild>
                       <Link to="/settings">Ir a Configuración</Link>
+                    </ActionLink>
+                  )}
+                  {decideLink === "home" && (
+                    <ActionLink asChild>
+                      <Link to="/">Volver al inicio</Link>
                     </ActionLink>
                   )}
                 </Card>

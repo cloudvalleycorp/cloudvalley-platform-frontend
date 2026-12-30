@@ -153,3 +153,27 @@ describe("MyOrganization: fallos (AUD-537, AUD-538)", () => {
     expect(toast.success).not.toHaveBeenCalledWith("Código regenerado");
   });
 });
+
+describe("AUD-091: invitar por correo no muestra el error crudo del servidor", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    auth.value = { role: "user", company_id: "c1", refreshSession: vi.fn() };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("un 500 con texto interno muestra un texto propio", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("invite")
+        ? { ok: false, status: 500, json: async () => ({ error: "INTERNAL_TRACE_xyz" }), clone() { return this; } }
+        : { ok: true, status: 200, json: async () => org },
+    );
+    render(<MyOrganization />);
+    await screen.findByText("Maritos");
+    const input = screen.getByLabelText(/correo/i);
+    fireEvent.change(input, { target: { value: "persona@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: /Invitar por correo/ }));
+    expect(await screen.findByText(/No pudimos enviar la invitación/)).toBeInTheDocument();
+    expect(screen.queryByText(/INTERNAL_TRACE_xyz/)).toBeNull();
+  });
+});

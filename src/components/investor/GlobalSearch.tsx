@@ -59,6 +59,9 @@ const NAV_SHORTCUTS_FOUNDER = [
   { label: "Configuración", to: "/settings", icon: Settings },
 ];
 
+// Tope de tareas del fundador en la búsqueda; si hay más se avisa (AUD-032).
+const FOUNDER_TASKS_LIMIT = 20;
+
 // Admin (sumado 2026-09-21, Fase 7 del plan de Admin) — antes `role==="admin"`
 // quedaba afuera de este palette a propósito (ver AppLayout.tsx, el botón
 // "Buscar" ni se mostraba). Nombres/rutas en paridad con el sidebar
@@ -147,7 +150,8 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
   };
 
   const navShortcuts = role === "user" ? NAV_SHORTCUTS_FOUNDER : role === "admin" ? NAV_SHORTCUTS_ADMIN : NAV_SHORTCUTS_INVESTOR;
-  const founderTasks = roadmapTasks.filter((t) => t.status !== "done").slice(0, 20);
+  const openFounderTasks = roadmapTasks.filter((t) => t.status !== "done");
+  const founderTasks = openFounderTasks.slice(0, FOUNDER_TASKS_LIMIT);
 
   const go = (to: string) => {
     onOpenChange(false);
@@ -244,6 +248,11 @@ export function GlobalSearch({ open, onOpenChange, companies, role, companyId }:
                 <span className="truncate">{t.title}</span>
               </CommandItem>
             ))}
+            {openFounderTasks.length > founderTasks.length && (
+              <p className="px-3 py-2 text-xs text-text-secondary">
+                Se muestran las primeras {founderTasks.length} de {openFounderTasks.length} tareas. Las demás están en Roadmap.
+              </p>
+            )}
           </CommandGroup>
         )}
         {role === "admin" && adminCompanies.length > 0 && (

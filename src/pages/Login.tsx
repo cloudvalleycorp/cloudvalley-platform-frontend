@@ -49,6 +49,7 @@ function reauthNext(raw: string | null): string {
   return safe && !/[?#]/.test(safe) ? safe : REAUTH_FALLBACK_NEXT;
 }
 
+const SEND_ERROR_MESSAGE = "No pudimos enviar el enlace. Revisa tu conexión y prueba de nuevo.";
 const RATE_LIMITED_MESSAGE = "Recibimos muchas solicitudes de acceso desde esta conexión. Espera un rato, hasta una hora, y vuelve a intentarlo.";
 
 export default function Login() {
@@ -163,8 +164,9 @@ export default function Login() {
           backToForm();
           return;
         }
-        if (reauth) {
-          // Reingreso: un 503 u otro fallo no es un envío. No hay aviso de "enlace enviado" ni espera.
+        if (reauth || res.status >= 500) {
+          // Reingreso, o fallo del servidor (5xx): no es un envío. No hay aviso de "enlace enviado" ni espera.
+          // El mensaje uniforme solo vale para 2xx y 4xx de negocio.
           if (captcha.siteKey) captcha.renew();
           setSendError(true);
           backToForm();
@@ -174,12 +176,11 @@ export default function Login() {
         captcha.renew(); // el token ya se usó: el siguiente envío pide uno nuevo
       }
     } catch {
-      // Intencional: no diferenciar errores del backend al usuario (salvo en el reingreso, donde no hay envío que prometer).
-      if (reauth) {
-        setSendError(true);
-        backToForm();
-        return;
-      }
+      // Un fallo de red no es un envío: nunca se promete un enlace que no se pidió (AUD-025).
+      if (captcha.siteKey) captcha.renew();
+      setSendError(true);
+      backToForm();
+      return;
     }
     setReauthMark(reauth);
     setSubmitting(false);
@@ -292,7 +293,7 @@ export default function Login() {
             )}
             {sendError && (
               <p role="alert" className="text-xs text-danger">
-                {memoryText.reauth_login_error}
+                {reauth ? memoryText.reauth_login_error : SEND_ERROR_MESSAGE}
               </p>
             )}
             <CaptchaChallenge challenge={captcha} action={TURNSTILE_ACTION_LOGIN} disabled={submitting} />

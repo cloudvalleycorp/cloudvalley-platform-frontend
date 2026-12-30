@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LIST_ROADMAP_URL, type ListRoadmapResponse } from "@/lib/roadmap";
 import type { DataRoomTask } from "@/lib/dataRoom";
 
@@ -11,7 +12,7 @@ async function fetchDataRoomTasks(companyId: string): Promise<DataRoomTask[]> {
   const res = await fetch(`${LIST_ROADMAP_URL}?company_id=${encodeURIComponent(companyId)}`, {
     credentials: "include",
   });
-  if (!res.ok) return [];
+  assertOk(res); // un fallo no es "no hay tareas que requieran documento"
   const data = (await res.json()) as Partial<ListRoadmapResponse>;
   const pillarNameById = new Map((data.pillars ?? []).map((p) => [p.id, p.name]));
   return (data.tasks ?? [])
@@ -26,10 +27,11 @@ async function fetchDataRoomTasks(companyId: string): Promise<DataRoomTask[]> {
 
 /** Tareas de Roadmap que requieren documento (requires_doc=true) — para el TaskSelector. */
 export function useDataRoomTasks(companyId: string | null) {
-  const { data: tasks = [], isLoading: loading } = useQuery({
+  const { data: tasks = [], isLoading: loading, isError, error, refetch } = useQuery({
     queryKey: ["data-room-tasks", companyId],
     queryFn: () => fetchDataRoomTasks(companyId!),
     enabled: !!companyId,
+    retry: retryUnlessClientError,
   });
-  return { tasks, loading };
+  return { tasks, loading, isError, errorStatus: isError ? errorStatus(error) : null, retry: () => void refetch() };
 }

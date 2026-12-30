@@ -26,6 +26,7 @@ const CAPTCHA_FAILED = "No pudimos verificar que eres una persona. Vuelve a inte
 const VERIFICATION_UNAVAILABLE = "No pudimos completar la verificación ahora. Vuelve a intentarlo en unos minutos.";
 const WIDGET_FAILED = "No pudimos cargar la verificación. Revisa tu conexión o desactiva los bloqueadores y vuelve a intentarlo.";
 const TEMPORARY = "No pudimos completar la operación ahora. Vuelve a intentarlo.";
+const RATE_LIMITED = "Demasiados intentos. Espera un momento y prueba de nuevo.";
 const NETWORK = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
 const NAME_NEEDED = "Escribe un nombre válido para tu startup.";
 export const RESEND_COOLDOWN_SECONDS = 60;
@@ -161,7 +162,10 @@ export default function Register() {
     resetWidget();
     if (res.code === "captcha_failed") setFormError(CAPTCHA_FAILED);
     else if (res.code === "verification_unavailable") setFormError(VERIFICATION_UNAVAILABLE);
-    else if (res.status === 0) setFormError(NETWORK);
+    else if (res.status === 429) {
+      // Límite de intentos: no es un enlace vencido, se queda en el formulario (AUD-064).
+      setFormError(RATE_LIMITED);
+    } else if (res.status === 0) setFormError(NETWORK);
     else if (res.code === "temporarily_unavailable" || res.status >= 500) setFormError(TEMPORARY);
     else setPhase("unavailable");
   };

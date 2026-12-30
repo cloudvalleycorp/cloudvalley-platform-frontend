@@ -13,6 +13,14 @@ const stub = (impl: () => Response) => {
   return fn;
 };
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 function Where() {
   const l = useLocation();
   return <div data-testid="where">{l.pathname + l.search}</div>;
@@ -55,10 +63,15 @@ describe("Accesos: un fallo de carga no es 'nada compartido'", () => {
   });
 
   it("con 401 lleva a /login conservando el destino", async () => {
-    stub(() => respond(401));
-    tab();
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/data-room")}`), WAIT);
-    expect(screen.queryByText(EMPTY_SHARES)).not.toBeInTheDocument();
+    const loc = stubLocation("/data-room");
+    try {
+      stub(() => respond(401));
+      tab();
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/data-room")}`), WAIT);
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("where").textContent).toBe("/data-room");
+      expect(screen.queryByText(EMPTY_SHARES)).not.toBeInTheDocument();
+    } finally { loc.restore(); }
   });
 });
 
@@ -85,10 +98,14 @@ describe("Actividad de carpeta: un fallo de carga no es 'nadie abrió nada'", ()
   });
 
   it("con 401 lleva a /login", async () => {
-    stub(() => respond(401));
-    sheet();
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("/login?next="), WAIT);
-    expect(screen.queryByText(EMPTY_ACTIVITY)).not.toBeInTheDocument();
+    const loc = stubLocation("/data-room");
+    try {
+      stub(() => respond(401));
+      sheet();
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/data-room")}`), WAIT);
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(EMPTY_ACTIVITY)).not.toBeInTheDocument();
+    } finally { loc.restore(); }
   });
 
   it("una carpeta sin documentos sigue mostrando el vacío sin pedir nada", () => {
@@ -127,9 +144,13 @@ describe("Compartir: un fallo de carga no es 'no compartido con nadie'", () => {
   });
 
   it("con 401 lleva a /login", async () => {
-    route(() => respond(401));
-    dialog("document");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("/login?next="), WAIT);
-    expect(fundSwitch()).not.toBeInTheDocument();
+    const loc = stubLocation("/data-room");
+    try {
+      route(() => respond(401));
+      dialog("document");
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/data-room")}`), WAIT);
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(fundSwitch()).not.toBeInTheDocument();
+    } finally { loc.restore(); }
   });
 });

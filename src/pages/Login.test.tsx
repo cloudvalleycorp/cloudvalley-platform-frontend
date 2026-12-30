@@ -20,6 +20,27 @@ afterEach(() => vi.restoreAllMocks());
 const type = (v: string) => fireEvent.change(screen.getByLabelText("Correo"), { target: { value: v } });
 const submit = () => fireEvent.click(screen.getByRole("button", { name: "Enviar enlace de acceso" }));
 
+describe("Login: un fallo de envío no promete un enlace (AUD-025)", () => {
+  it("fetch rechazado: muestra el error y no el aviso de enviado ni la espera", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@example.test");
+    submit();
+    expect(await screen.findByText("No pudimos enviar el enlace. Revisa tu conexión y prueba de nuevo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Si tu correo está habilitado/)).toBeNull();
+    expect(screen.queryByText(/Espera \d+s/)).toBeNull();
+  });
+
+  it("502 del servidor: mismo error, sin aviso de enviado", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response("{}", { status: 502 }));
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    type("ana@example.test");
+    submit();
+    expect(await screen.findByText("No pudimos enviar el enlace. Revisa tu conexión y prueba de nuevo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Si tu correo está habilitado/)).toBeNull();
+  });
+});
+
 describe("Login: formato de email (A-12)", () => {
   it.each(["hola", "hola@", "hola@dominio", "a b@c.com"])("%j: avisa el formato y no envía nada", (v) => {
     render(<MemoryRouter><Login /></MemoryRouter>);

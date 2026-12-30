@@ -39,6 +39,14 @@ beforeEach(() => {
   roadmap.v = { tasks: [], loading: false, error: false, errorStatus: null, retry: vi.fn(), toggleStatus: vi.fn(), reload: vi.fn() };
 });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("Roadmap: errores de carga", () => {
   it("con un 500 muestra el aviso con Reintentar y no 'Todavía no hay tareas'", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
@@ -62,9 +70,13 @@ describe("Roadmap: errores de carga", () => {
   });
 
   it("con un 401 va a login conservando el destino", () => {
-    roadmap.v = { ...roadmap.v, error: true, errorStatus: 401 };
-    renderPage();
-    expect(screen.getByText(/login:\/login\?next=%2Froadmap/)).toBeInTheDocument();
+    const loc = stubLocation("/roadmap");
+    try {
+      roadmap.v = { ...roadmap.v, error: true, errorStatus: 401 };
+      renderPage();
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Froadmap");
+    } finally { loc.restore(); }
   });
 
   it("sin errores y sin tareas sigue el estado vacío", () => {

@@ -34,7 +34,7 @@ import { LEGACY_CATEGORY_LABELS, folderShareNames, folderSharingState, isDocumen
 import InvestorDataRoom from "@/pages/InvestorDataRoom";
 import { LoadingState } from "@/components/LoadingState";
 import { LoadError } from "@/components/LoadError";
-import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
+import { useSessionExpiredRedirect } from "@/hooks/useSessionExpiredRedirect";
 
 // Sentinel de UI para el bucket de documentos legacy (folder_id: null,
 // subidos antes de que existieran las carpetas reales) — nunca se manda al
@@ -55,12 +55,13 @@ export default function DataRoom() {
   const { isError: docsFailed, errorStatus: docsStatus, retry: retryDocs } = docsQuery;
   const loadFailed = docsFailed || folders.isError;
   const loadStatus = docsStatus ?? folders.errorStatus;
-  useUnauthorizedRedirect(loadStatus);
   const retryAll = () => {
     if (docsFailed) retryDocs();
     if (folders.isError) folders.retry();
   };
-  const { tasks } = useDataRoomTasks(company_id);
+  const { tasks, isError: tasksFailed, errorStatus: tasksStatus, retry: retryTasks } = useDataRoomTasks(company_id);
+  // Un solo disparo por pantalla: cualquier lectura con 401 lleva a /login?next= con recarga completa.
+  useSessionExpiredRedirect(loadStatus === 401 || tasksStatus === 401 ? 401 : (loadStatus ?? tasksStatus));
   // Mismo query que AccessManagementTab (misma queryKey vía react-query,
   // sin request duplicado) — se reusa acá solo para saber qué carpetas ya
   // tienen algún share activo, sin agregar ningún fetch nuevo del lado
@@ -281,6 +282,12 @@ export default function DataRoom() {
         ) : (
           <>
             <StorageNotice className="mb-4" />
+            {tasksFailed && tasksStatus !== 401 && (
+              <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 text-base text-text-secondary">
+                No pudimos cargar las tareas del Roadmap: no podrás vincular documentos a una tarea hasta que carguen.
+                <Button size="sm" variant="secondary" onClick={retryTasks}>Reintentar</Button>
+              </div>
+            )}
             {/* Con el Data Room vacío el vacío de abajo ya ofrece "Crear carpeta": la barra no lo repite. */}
             {!roomIsEmpty && (
             <div className={cn(styles.toolbar, styles.toolbarSpaced)}>

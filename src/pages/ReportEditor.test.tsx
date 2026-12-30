@@ -109,6 +109,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("ReportEditor: errores de carga", () => {
   it("solo un 404 dice que no se encontró el reporte", async () => {
     mockFetch({ report: () => json({}, 404) });
@@ -132,10 +140,14 @@ describe("ReportEditor: errores de carga", () => {
   });
 
   it("un 401 redirige a /login conservando el destino y no dice 'No se encontró'", async () => {
-    mockFetch({ report: () => json({}, 401) });
-    renderPage("/reporting/r1?mode=edit");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/reporting/r1?mode=edit")}`));
-    expect(screen.queryByText("No se encontró el reporte.")).not.toBeInTheDocument();
+    const loc = stubLocation("/reporting/r1", "?mode=edit");
+    try {
+      mockFetch({ report: () => json({}, 401) });
+      renderPage("/reporting/r1?mode=edit");
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/reporting/r1?mode=edit")}`));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("No se encontró el reporte.")).not.toBeInTheDocument();
+    } finally { loc.restore(); }
   });
 
   it("una pantalla en error no lanza el aviso del navegador al salir (nada sin guardar)", async () => {

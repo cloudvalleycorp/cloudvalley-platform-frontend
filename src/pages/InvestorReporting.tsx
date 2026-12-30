@@ -66,7 +66,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
     return { month, year };
   });
   const periodString = toPeriodString(period.month, period.year);
-  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
+  const { segments, segmentsFailed, retrySegments, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
 
   const { rows, loading, isError, errorStatus, reload } = useReportingStatus(periodString, filteredCompanies.map((c) => c.id), selectedSegmentId);
   const rowByCompany = new Map(rows.map((r) => [r.company_id, r]));
@@ -79,7 +79,7 @@ function InvestorReportingContent({ companies }: { companies: { id: string; name
           subtitle="Quién reportó y quién no"
           action={
             <>
-              <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
+              <SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
               <PeriodSelect period={period} onChange={setPeriod} />
             </>
           }

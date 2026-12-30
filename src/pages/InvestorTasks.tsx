@@ -112,7 +112,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<PortfolioTask | null>(null);
   const [canceling, setCanceling] = useState<PortfolioTask | null>(null);
-  const { segments, segmentsLoading, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
+  const { segments, segmentsFailed, retrySegments, segmentsLoading, selectedSegmentId, setSelectedSegmentId, filteredCompanies } = useSegmentFilter(companies);
   // Una startup que ya no está conectada, o que queda fuera del segmento elegido, no se pide al servidor: se avisa y se quita.
   const startupId = startupParam && filteredCompanies.some((c) => c.id === startupParam) ? startupParam : undefined;
   useEffect(() => {
@@ -174,7 +174,7 @@ function InvestorTasksContent({ companies }: { companies: { id: string; name: st
           }
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
+              <SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
               {/* Sin tareas pedidas el vacío de abajo ya ofrece "Pedir una tarea": no se repite en la cabecera. */}
               {companies.length > 0 && tasks.length > 0 && (
                 <Button variant="primary" onClick={() => setCreating(true)} icon={<Plus aria-hidden="true" />}>

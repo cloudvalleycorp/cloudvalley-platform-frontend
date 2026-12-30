@@ -27,6 +27,14 @@ const renderSearch = (role: "investor" | "user") =>
     </MemoryRouter>
   );
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("GlobalSearch: error al cargar tareas", () => {
   it("fondo: con un 500 avisa dentro del panel y permite reintentar", () => {
     portfolio.v = { ...portfolio.v, isError: true, errorStatus: 500 };
@@ -52,14 +60,33 @@ describe("GlobalSearch: error al cargar tareas", () => {
   });
 
   it("un 401 lleva a login", () => {
-    portfolio.v = { ...portfolio.v, isError: true, errorStatus: 401 };
-    renderSearch("investor");
-    expect(screen.getByText("pantalla de login")).toBeInTheDocument();
+    const loc = stubLocation("/overview");
+    try {
+      portfolio.v = { ...portfolio.v, isError: true, errorStatus: 401 };
+      renderSearch("investor");
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Foverview");
+    } finally { loc.restore(); }
   });
 
   it("sin error no hay aviso", () => {
     renderSearch("investor");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("GlobalSearch: tareas recortadas (AUD-032)", () => {
+  const mk = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ startup_task_id: `t${i}`, title: `Tarea ${i}`, status: "open" }));
+  it("startup con 25 tareas abiertas: avisa que se muestran 20 de 25", () => {
+    roadmap.v = { ...roadmap.v, tasks: mk(25) };
+    renderSearch("user");
+    expect(screen.getByText("Se muestran las primeras 20 de 25 tareas. Las demás están en Roadmap.")).toBeInTheDocument();
+  });
+  it("con 20 o menos no hay aviso", () => {
+    roadmap.v = { ...roadmap.v, tasks: mk(20) };
+    renderSearch("user");
+    expect(screen.queryByText(/Se muestran las primeras/)).not.toBeInTheDocument();
   });
 });
 

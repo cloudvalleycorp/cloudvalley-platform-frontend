@@ -46,6 +46,14 @@ beforeEach(() => {
   docs.v = { documents: [], isError: false, errorStatus: null, retry: vi.fn() };
 });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("Dashboard: errores de carga", () => {
   it("si falla el roadmap avisa con Reintentar en vez de mostrar el centro de acción vacío", () => {
     roadmap.v = { ...roadmap.v, error: true, errorStatus: 500 };
@@ -67,9 +75,13 @@ describe("Dashboard: errores de carga", () => {
   });
 
   it("un 401 del roadmap lleva a login", () => {
-    roadmap.v = { ...roadmap.v, error: true, errorStatus: 401 };
-    renderPage();
-    expect(screen.getByText("pantalla de login")).toBeInTheDocument();
+    const loc = stubLocation("/dashboard");
+    try {
+      roadmap.v = { ...roadmap.v, error: true, errorStatus: 401 };
+      renderPage();
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Fdashboard");
+    } finally { loc.restore(); }
   });
 
   it("no muestra las tarjetas 'Explorar' ni numera las secciones", () => {

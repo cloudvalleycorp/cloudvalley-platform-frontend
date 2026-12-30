@@ -123,7 +123,7 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
     for (const c of coverage) map.set(c.requirement_id, c);
     return map;
   }, [coverage]);
-  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
+  const { segments, segmentsFailed, retrySegments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
   const patchUrl = useUrlPatch();
@@ -178,6 +178,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             mode={mode}
             portfolioTotal={companies.length}
             segments={segments}
+            segmentsFailed={segmentsFailed}
+            retrySegments={retrySegments}
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
             filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
@@ -188,6 +190,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             companies={filteredCompanies}
             mandatory={mandatory}
             segments={segments}
+            segmentsFailed={segmentsFailed}
+            retrySegments={retrySegments}
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
           />
@@ -198,6 +202,8 @@ function InvestorPortfolioContent({ companies }: { companies: PortfolioCompany[]
             coverageById={coverageById}
             portfolioTotal={companies.length}
             segments={segments}
+            segmentsFailed={segmentsFailed}
+            retrySegments={retrySegments}
             selectedSegmentId={selectedSegmentId}
             onSegmentChange={setSelectedSegmentId}
             filtersActive={Boolean(selectedSegmentId) || Boolean(cohort.selected)}
@@ -228,6 +234,8 @@ function PortfolioWithoutRequirementsView({
   mode,
   portfolioTotal,
   segments,
+  segmentsFailed,
+  retrySegments,
   selectedSegmentId,
   onSegmentChange,
   filtersActive,
@@ -237,6 +245,8 @@ function PortfolioWithoutRequirementsView({
   mode: ViewMode;
   portfolioTotal: number;
   segments: Segment[];
+  segmentsFailed: boolean;
+  retrySegments: () => void;
   selectedSegmentId: string | undefined;
   onSegmentChange: (id: string | undefined) => void;
   filtersActive: boolean;
@@ -251,7 +261,7 @@ function PortfolioWithoutRequirementsView({
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Buscar startup…"
-        filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
+        filters={<SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
       />
       {mode === "compare" && searched.length < 2 ? (
         <CompareNeedsTwo count={searched.length} portfolioTotal={portfolioTotal} filtered={filtersActive || needle !== ""} searching={needle !== ""} onClear={onClearFilters} />
@@ -312,12 +322,16 @@ function PortfolioCatalogView({
   companies,
   mandatory,
   segments,
+  segmentsFailed,
+  retrySegments,
   selectedSegmentId,
   onSegmentChange,
 }: {
   companies: PortfolioCompany[];
   mandatory: MetricRequirement[];
   segments: Segment[];
+  segmentsFailed: boolean;
+  retrySegments: () => void;
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
 }) {
@@ -382,7 +396,7 @@ function PortfolioCatalogView({
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Buscar startup…"
-        filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
+        filters={<SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
         actions={
           <Button size="sm" onClick={exportCsv} icon={<Download aria-hidden="true" />}>
             Exportar CSV
@@ -466,6 +480,8 @@ function PortfolioCompareView({
   coverageById,
   portfolioTotal,
   segments,
+  segmentsFailed,
+  retrySegments,
   selectedSegmentId,
   onSegmentChange,
   filtersActive,
@@ -478,6 +494,8 @@ function PortfolioCompareView({
   /** Startups del portfolio sin filtros: la cobertura del servidor se calcula sobre todas, no sobre el segmento. */
   portfolioTotal: number;
   segments: Segment[];
+  segmentsFailed: boolean;
+  retrySegments: () => void;
   selectedSegmentId: string | undefined;
   onSegmentChange: (v: string | undefined) => void;
   /** Hay segmento o cohorte elegidos en la URL. */
@@ -579,7 +597,7 @@ function PortfolioCompareView({
           setVisibleCount(PAGE_SIZE);
         }}
         searchPlaceholder="Buscar startup…"
-        filters={<SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
+        filters={<SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={onSegmentChange} />}
       />
 
       {searchedCompanies.length < 2 ? (

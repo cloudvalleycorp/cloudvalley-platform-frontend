@@ -369,13 +369,15 @@ export function MyOrganization() {
         return;
       }
       if (!res.ok) {
-        let message = "No se pudo enviar la invitación.";
-        try {
-          const data = await res.json();
-          message = data?.error ?? message;
-        } catch {
-          // keep default message
-        }
+        // Texto propio según el estado: nunca el `error` crudo del servidor.
+        const message =
+          res.status === 429
+            ? "Hiciste varias invitaciones seguidas. Espera un momento y prueba de nuevo."
+            : res.status === 403
+              ? "No tienes permiso para invitar. Pide acceso al dueño de tu organización."
+              : res.status >= 500
+                ? "No pudimos enviar la invitación. Prueba de nuevo en unos segundos."
+                : "No pudimos enviar la invitación. Revisa el correo y prueba de nuevo.";
         setInviteEmailNote(message);
         // 429 means "wait before trying again" — start the same cooldown as a
         // successful send so the button doesn't just invite another 429.

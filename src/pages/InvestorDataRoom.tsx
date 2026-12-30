@@ -109,7 +109,7 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
     trackOpen(doc.id);
   };
 
-  const { segments, selectedSegmentId } = useSegmentFilter(companies);
+  const { segments, segmentsFailed, retrySegments, selectedSegmentId } = useSegmentFilter(companies);
   // Regla de UX confirmada en el mockup: angostar a una empresa puntual ya
   // determina el conjunto de documentos — combinarlo con un segmento no
   // hace nada o da cero resultados en silencio si esa empresa no está en
@@ -293,6 +293,8 @@ function InvestorDataRoomContent({ companies }: { companies: { id: string; name:
                 ))}
               </SelectField>
               <SegmentFilterSelect
+                failed={segmentsFailed}
+                onRetry={retrySegments}
                 segments={segments}
                 value={segmentDisabled ? undefined : selectedSegmentId}
                 onChange={(id) => patchUrl({ segment: id ?? null, page: null }, { replace: true })}

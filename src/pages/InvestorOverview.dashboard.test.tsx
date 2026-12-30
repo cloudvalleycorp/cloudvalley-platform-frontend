@@ -6,7 +6,7 @@ import InvestorOverview from "@/pages/InvestorOverview";
 import { lastCompletePeriod } from "@/lib/variation";
 
 // Perf del Resumen: el dashboard (lo más lento) no bloquea el resto. Datos sintéticos y genéricos.
-const st = vi.hoisted(() => ({ dash: {} as Record<string, unknown>, dashArgs: [] as unknown[][], tasks: {} as Record<string, unknown> }));
+const st = vi.hoisted(() => ({ dash: {} as Record<string, unknown>, dashArgs: [] as unknown[][], tasks: {} as Record<string, unknown>, events: null as unknown[] | null }));
 
 vi.mock("@/components/investor/FundPlanCard", () => ({ FundPlanCard: () => null }));
 vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
@@ -26,7 +26,7 @@ vi.mock("@/hooks/usePortfolioMetricsDashboard", () => ({
 }));
 vi.mock("@/hooks/useReportingStatus", () => ({ useReportingStatus: () => ({ rows: [{ company_id: "c1", company_name: "Acme", status: "missing_data" }], loading: false }) }));
 vi.mock("@/hooks/useActivity", () => ({
-  useActivity: () => ({ events: [{ type: "report_shared", company_id: "c1", summary: "Acme compartió un reporte", related_id: "r1", occurred_at: "2026-12-09T00:00:00Z" }], loading: false }),
+  useActivity: () => ({ events: st.events ?? [{ type: "report_shared", company_id: "c1", summary: "Acme compartió un reporte", related_id: "r1", occurred_at: "2026-12-09T00:00:00Z" }], loading: false }),
 }));
 vi.mock("@/hooks/usePortfolioTasks", () => ({ usePortfolioTasks: () => st.tasks }));
 
@@ -44,6 +44,7 @@ const base = { rows: [], portfolioAggregates: {}, forbidden: false, rateLimited:
 beforeEach(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => new Response(JSON.stringify(String(u).includes("entity=cohorts") ? { cohorts: [] } : { connections: [] })));
   st.dashArgs = [];
+  st.events = null;
   st.dash = { ...base, loading: false };
   st.tasks = {
     tasks: [{ startup_task_id: "t1", company_id: "c1", company_name: "Acme", title: "Subir el balance", status: "open", criticality: "medium", due_date: null, is_overdue: true }],
@@ -92,5 +93,18 @@ describe("InvestorOverview: el dashboard no bloquea el resto", () => {
     renderPage();
     expect(screen.getByText("Cargando los indicadores del portfolio").closest("[role=status]")).not.toBeNull();
     expect(screen.queryByText("99")).not.toBeInTheDocument();
+  });
+});
+
+describe("InvestorOverview: listas recortadas avisan (AUD-032)", () => {
+  it("con 40 tareas abiertas y 8 Updates dice cuántos se muestran de cuántos", () => {
+    st.tasks = {
+      tasks: Array.from({ length: 40 }, (_, i) => ({ startup_task_id: `t${i}`, company_id: "c1", company_name: "Acme", title: `Tarea ${i}`, status: "open", criticality: "medium", due_date: null, is_overdue: false })),
+      loading: false, isError: false, errorStatus: null, retry: vi.fn(),
+    };
+    st.events = Array.from({ length: 8 }, (_, i) => ({ type: "report_shared", company_id: "c1", summary: `Update ${i}`, related_id: `r${i}`, occurred_at: "2026-12-09T00:00:00Z" }));
+    renderPage();
+    expect(screen.getByText("Se muestran las primeras 6 de 40 tareas pendientes.")).toBeInTheDocument();
+    expect(screen.getByText("Se muestran los 5 Updates más recientes.")).toBeInTheDocument();
   });
 });

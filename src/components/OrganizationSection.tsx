@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { LoadingState } from "@/components/LoadingState";
+import { LoadError } from "@/components/LoadError";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { toast } from "sonner";
 import {
@@ -58,37 +59,54 @@ export function OrganizationSection() {
   // Hacer o quitar dueño cambia permisos al instante: se confirma antes de enviar.
   const [ownerTarget, setOwnerTarget] = useState<{ member: OrgMember; next: boolean } | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(LIST_MEMBERSHIP_REQUESTS_URL, { credentials: "include" });
-        if (await handleMembershipError(res)) return;
-        const data = await res.json();
-        setRequests(Array.isArray(data?.requests) ? data.requests : []);
-      } catch {
-        toast.error("No se pudieron cargar las solicitudes");
+  // Un fallo de lectura no es "no hay solicitudes" ni "no hay miembros": se avisa con "Reintentar".
+  const [requestsFailure, setRequestsFailure] = useState<{ status: number | null } | null>(null);
+  const [membersFailure, setMembersFailure] = useState<{ status: number | null } | null>(null);
+
+  const loadRequests = async () => {
+    setRequestsFailure(null);
+    try {
+      const res = await fetch(LIST_MEMBERSHIP_REQUESTS_URL, { credentials: "include" });
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
       }
-    })();
-  }, []);
+      if (!res.ok) {
+        setRequestsFailure({ status: res.status });
+        return;
+      }
+      const data = await res.json();
+      setRequests(Array.isArray(data?.requests) ? data.requests : []);
+    } catch {
+      setRequestsFailure({ status: null });
+    }
+  };
+
+  const loadMembers = async () => {
+    setLoadingMembers(true);
+    setMembersFailure(null);
+    try {
+      const res = await fetch(LIST_USERS_URL, { credentials: "include" });
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (!res.ok) {
+        setMembersFailure({ status: res.status });
+        return;
+      }
+      const data = await res.json();
+      setMembers(Array.isArray(data?.users) ? data.users : []);
+    } catch {
+      setMembersFailure({ status: null });
+    } finally {
+      setLoadingMembers(false);
+    }
+  };
 
   useEffect(() => {
-    (async () => {
-      setLoadingMembers(true);
-      try {
-        const res = await fetch(LIST_USERS_URL, { credentials: "include" });
-        if (await handleMembershipError(res)) {
-          setMembers([]);
-          return;
-        }
-        const data = await res.json();
-        setMembers(Array.isArray(data?.users) ? data.users : []);
-      } catch {
-        setMembers([]);
-        toast.error("No se pudieron cargar los miembros");
-      } finally {
-        setLoadingMembers(false);
-      }
-    })();
+    void loadRequests();
+    void loadMembers();
   }, []);
 
   const decide = async (request_id: string, decision: "approve" | "reject") => {
@@ -203,6 +221,12 @@ export function OrganizationSection() {
         </p>
       </div>
 
+      {requestsFailure && (
+        <div className="px-6 py-5 border-b border-border">
+          <LoadError what="las solicitudes pendientes" status={requestsFailure.status} onRetry={() => void loadRequests()} />
+        </div>
+      )}
+
       {requests.length > 0 && (
         <div className="px-6 py-5 border-b border-border">
           <div className="flex items-center gap-2 mb-3">
@@ -258,6 +282,8 @@ export function OrganizationSection() {
         )}
         {loadingMembers ? (
           <LoadingState />
+        ) : membersFailure ? (
+          <LoadError what="los miembros" status={membersFailure.status} onRetry={() => void loadMembers()} />
         ) : members.length === 0 ? (
           <p className="text-base text-text-secondary">No hay miembros para mostrar.</p>
         ) : (

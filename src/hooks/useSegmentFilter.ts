@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { useUrlState } from "@/hooks/useUrlState";
 import { useSegments } from "@/hooks/useSegments";
+import { useSessionExpiredRedirect } from "@/hooks/useSessionExpiredRedirect";
 
 // Filtro de segmento compartido por Overview/Portfolio/Reporting/Data
 // Room/Tasks (investor) — las 5 pantallas repetían la misma lógica de
@@ -9,7 +10,8 @@ import { useSegments } from "@/hooks/useSegments";
 // array de companies. selectedSegmentId es undefined = "Todos los
 // segmentos", nunca un string vacío.
 export function useSegmentFilter(companies: { id: string; name: string }[]) {
-  const { segments, loading } = useSegments();
+  const { segments, loading, isError: segmentsFailed, errorStatus: segmentsStatus, retry: retrySegments } = useSegments();
+  useSessionExpiredRedirect(segmentsStatus);
   // El segmento elegido vive en la URL (?segment=<id>, replace por ser un filtro): se comparte y sobrevive a recargar.
   const [segmentParam, setSegmentParam] = useUrlState<string>("segment", "", { replace: true });
   const selectedSegmentId = segmentParam === "" ? undefined : segmentParam;
@@ -34,5 +36,5 @@ export function useSegmentFilter(companies: { id: string; name: string }[]) {
     [companies, selectedSegment]
   );
 
-  return { segments, segmentsLoading: loading, selectedSegmentId, setSelectedSegmentId, filteredCompanies };
+  return { segments, segmentsLoading: loading, segmentsFailed, retrySegments, selectedSegmentId, setSelectedSegmentId, filteredCompanies };
 }

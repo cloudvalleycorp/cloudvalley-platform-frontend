@@ -55,6 +55,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 const step = (name: RegExp) => screen.getByRole("listitem", { name });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("FirstUseGuide", () => {
   it("startup nueva: los tres pasos pendientes y sin fondo conectado el tercero lleva a Conexiones", async () => {
     renderGuide();
@@ -153,9 +161,13 @@ describe("FirstUseGuide", () => {
   });
 
   it("un 401 va a login", async () => {
-    responses["list-records"] = { status: 401 };
-    renderGuide();
-    expect(await screen.findByText("pantalla de login")).toBeInTheDocument();
+    const loc = stubLocation("/dashboard");
+    try {
+      responses["list-records"] = { status: 401 };
+      renderGuide();
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Fdashboard"));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+    } finally { loc.restore(); }
   });
 
   it("se puede ocultar y la preferencia queda guardada", async () => {

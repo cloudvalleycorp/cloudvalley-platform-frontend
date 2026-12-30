@@ -53,8 +53,38 @@ describe("Invitations: error al decidir (AUD-297)", () => {
     expect(await screen.findByText(/Revisa tu conexión/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ir a Configuración" })).toBeNull();
   });
-  it("un rechazo del servidor (4xx) sí ofrece ir a Configuración", async () => {
-    await decideWith({ ok: false, status: 409, json: async () => ({ error: "Ya perteneces a una organización." }) });
+  it("si ya perteneces a otra organización ofrece ir a Configuración, con texto propio", async () => {
+    await decideWith({ ok: false, status: 400, json: async () => ({ error: "Ya perteneces a una startup/fondo. Sal de la actual" }) });
     expect(await screen.findByRole("link", { name: "Ir a Configuración" })).toBeInTheDocument();
+    expect(screen.queryByText(/startup\/fondo/)).toBeNull();
+    expect(screen.getByText("Tu cuenta ya pertenece a otra startup. Para aceptar esta invitación, primero deja tu startup actual desde Configuración.")).toBeInTheDocument();
+  });
+  it.each([
+    [404, { error: "Invitación no encontrada" }, /ya no está disponible/],
+    [409, { error: "invitation_unavailable raw", code: "invitation_unavailable" }, /No pudimos procesar tu decisión/],
+    [500, { error: "Internal Server Error: Traceback" }, /problema temporal/],
+  ])("AUD-026: con %i no se muestra el error crudo del servidor", async (status, body, expected) => {
+    await decideWith({ ok: false, status, json: async () => body });
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(/Traceback|invitation_unavailable|no encontrada/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Ir a Configuración" })).toBeNull();
+  });
+  it.each([
+    [404, { error: "Invitación no encontrada" }],
+    [409, { error: "invitation_unavailable raw", code: "invitation_unavailable" }],
+    [400, { error: "La invitación venció" }],
+    [400, { error: "La invitación ya fue resuelta" }],
+    [400, { error: "Ya perteneces a una startup/fondo" }],
+  ])("con %i terminal los botones siguen visibles, con texto propio y enlace de salida", async (status, body) => {
+    await decideWith({ ok: false, status, json: async () => body });
+    expect(await screen.findByRole("link", { name: /Volver al inicio|Ir a Configuración/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aceptar invitación" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rechazar invitación" })).toBeInTheDocument();
+    expect(screen.queryByText(/startup\/fondo|invitation_unavailable|no encontrada/)).toBeNull();
+  });
+  it("P2-4: un 5xx temporal conserva los botones para reintentar", async () => {
+    await decideWith({ ok: false, status: 500, json: async () => ({}) });
+    expect(await screen.findByText(/problema temporal/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aceptar invitación" })).toBeEnabled();
   });
 });

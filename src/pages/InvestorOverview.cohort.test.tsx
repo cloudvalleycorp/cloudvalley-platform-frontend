@@ -75,6 +75,14 @@ beforeEach(() => {
   st.activity = { events: EVENTS, loading: false, isError: false, errorStatus: null, retry: vi.fn() };
 });
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("InvestorOverview: filtro por batch (AUD-412)", () => {
   it("sin batch usa el total del servidor", () => {
     renderPage();
@@ -141,8 +149,12 @@ describe("InvestorOverview: vacío de Updates recientes (AUD-239)", () => {
 
 describe("InvestorOverview: sesión vencida en la actividad (AUD-439)", () => {
   it("un 401 lleva al login conservando el destino, no deja la tarjeta vacía", () => {
-    st.activity = { events: [], loading: false, isError: true, errorStatus: 401, retry: vi.fn() };
-    renderPage();
-    expect(screen.getByTestId("where").textContent).toBe("/login?next=%2Foverview");
+    const loc = stubLocation("/overview");
+    try {
+      st.activity = { events: [], loading: false, isError: true, errorStatus: 401, retry: vi.fn() };
+      renderPage();
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+      expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Foverview");
+    } finally { loc.restore(); }
   });
 });

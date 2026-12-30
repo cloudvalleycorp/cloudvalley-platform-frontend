@@ -203,6 +203,19 @@ describe("Register /r: envío", () => {
     expect(await screen.findByText(/No pudimos completar la verificación ahora/)).toBeInTheDocument();
   });
 
+  it("AUD-064: un 429 es un error de formulario, no 'enlace no disponible'", async () => {
+    handlers.register = () => json(429, { code: "rate_limited" });
+    renderAt(`/r#k=${TOKEN}`);
+    await screen.findByLabelText("Tu correo");
+    await waitFor(() => expect(turnstile.opts).toHaveLength(1));
+    typeEmail();
+    solve();
+    fireEvent.click(sendBtn());
+    expect(await screen.findByText("Demasiados intentos. Espera un momento y prueba de nuevo.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tu correo")).toBeInTheDocument();
+    expect(screen.queryByText(/no está disponible/)).toBeNull();
+  });
+
   it("invalid_name: aparece el nombre de la startup y se reenvía con el mismo token de Turnstile", async () => {
     let n = 0;
     handlers.register = () => (++n === 1 ? json(400, { code: "invalid_name" }) : json(200, { message: "ok" }));

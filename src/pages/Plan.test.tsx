@@ -101,6 +101,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("Tu plan: acceso por rol", () => {
   it("tiene un solo h1 con el título 'Tu plan'", async () => {
     mockPlan({});
@@ -281,10 +289,13 @@ describe("Tu plan: contacto y estados de carga", () => {
   });
 
   it("un 401 lleva a login conservando /plan", async () => {
-    mockPlan({ status: 401 });
-    renderPlan();
-    await screen.findByText("login");
-    expect(screen.getByTestId("loc")).toHaveTextContent("/login?next=%2Fplan");
+    const loc = stubLocation("/plan");
+    try {
+      mockPlan({ status: 401 });
+      renderPlan();
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith("/login?next=%2Fplan"));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+    } finally { loc.restore(); }
   });
 
 });

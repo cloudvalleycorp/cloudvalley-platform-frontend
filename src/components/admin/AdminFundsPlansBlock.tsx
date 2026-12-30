@@ -193,6 +193,14 @@ function RevokeSeatDialog({ fund, onClose, onDone }: { fund: AdminFundPlan; onCl
         <p role="alert" className="text-base text-danger">
           No pudimos cargar la cobertura Premium del fondo. Cierra y vuelve a abrir para reintentar.
         </p>
+      ) : companies.isLoading ? (
+        <p className="text-base text-text-secondary" role="status">Cargando los nombres de las startups…</p>
+      ) : companies.isError ? (
+        // Sin los nombres, todas las opciones serían indistinguibles en una acción destructiva: no se ofrece elegir.
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-base text-danger">
+          No pudimos cargar los nombres de las startups, así que no se puede elegir cuál quitar.
+          <Button size="sm" variant="secondary" onClick={() => void companies.refetch()}>Reintentar</Button>
+        </div>
       ) : (seatsQ.data ?? []).length === 0 ? (
         <p className="text-base text-text-secondary">Este fondo no tiene startups con cobertura Premium. Aparecerán aquí cuando asigne cobertura Premium a una startup.</p>
       ) : (

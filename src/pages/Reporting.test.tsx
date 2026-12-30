@@ -44,6 +44,14 @@ function renderPage(path = "/reporting") {
   );
 }
 
+/** useUnauthorizedRedirect hace recarga completa (window.location.assign): se observa el assign, no el router. */
+function stubLocation(pathname: string, search = "") {
+  const real = window.location;
+  const assign = vi.fn();
+  Object.defineProperty(window, "location", { configurable: true, value: { pathname, search, assign } });
+  return { assign, restore: () => Object.defineProperty(window, "location", { configurable: true, value: real }) };
+}
+
 describe("Reporting: un error del servidor no parece una lista vacía", () => {
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -77,9 +85,13 @@ describe("Reporting: un error del servidor no parece una lista vacía", () => {
   });
 
   it("con 401 redirige a /login conservando el destino", async () => {
-    mockFetch({ reports: () => new Response("{}", { status: 401 }) });
-    renderPage("/reporting?q=algo");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/login?next=${encodeURIComponent("/reporting?q=algo")}`));
+    const loc = stubLocation("/reporting", "?q=algo");
+    try {
+      mockFetch({ reports: () => new Response("{}", { status: 401 }) });
+      renderPage("/reporting?q=algo");
+      await waitFor(() => expect(loc.assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/reporting?q=algo")}`));
+      expect(loc.assign).toHaveBeenCalledTimes(1);
+    } finally { loc.restore(); }
   });
 
   it("Reintentar vuelve a pedir la lista y muestra los reportes", async () => {

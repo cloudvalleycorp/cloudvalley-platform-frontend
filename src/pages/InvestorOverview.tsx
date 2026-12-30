@@ -71,13 +71,16 @@ export default function InvestorOverview() {
   return <InvestorOverviewContent companies={companies} />;
 }
 
+const PENDING_TASKS_LIMIT = 6;
+const RECENT_UPDATES_LIMIT = 5;
+
 function InvestorOverviewContent({ companies }: { companies: { id: string; name: string }[] }) {
   const navigate = useNavigate();
   const location = useLocation();
   const noStartups = companies.length === 0;
   const now = new Date();
 
-  const { segments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
+  const { segments, segmentsFailed, retrySegments, selectedSegmentId, setSelectedSegmentId, filteredCompanies: segmentCompanies } = useSegmentFilter(companies);
   const cohort = useCohortFilter(segmentCompanies, true);
   const filteredCompanies = cohort.filtered;
   const patchUrl = useUrlPatch();
@@ -142,12 +145,13 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
       .filter((t) => t.status !== "done")
       .sort((a, b) => rank(a) - rank(b) || (a.due_date && b.due_date ? a.due_date.localeCompare(b.due_date) : 0));
   }, [tasks]);
-  const pendingTasks = useMemo(() => openTasks.slice(0, 6), [openTasks]);
+  const pendingTasks = useMemo(() => openTasks.slice(0, PENDING_TASKS_LIMIT), [openTasks]);
   // Con un batch elegido, la actividad de otras startups no se muestra (ADR-0059).
-  const recentUpdates = useMemo(
-    () => events.filter((e) => e.type === "report_shared" && (!cohort.selected || filteredIds.has(e.company_id))).slice(0, 5),
+  const sharedUpdates = useMemo(
+    () => events.filter((e) => e.type === "report_shared" && (!cohort.selected || filteredIds.has(e.company_id))),
     [events, cohort.selected, filteredIds]
   );
+  const recentUpdates = useMemo(() => sharedUpdates.slice(0, RECENT_UPDATES_LIMIT), [sharedUpdates]);
 
   // El dashboard es lo más lento: no bloquea el resto. Solo las cifras que salen de él muestran su skeleton.
   // refreshing = se ve lo de otra consulta (por ejemplo antes de conocer los requisitos): no se presenta como el dato pedido.
@@ -164,7 +168,7 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
             noStartups ? undefined : (
             <div className="flex flex-wrap items-center gap-2">
               {cohort.available && <CohortFilterSelect cohorts={cohort.cohorts} value={cohort.selected} onChange={cohort.setSelected} />}
-              <SegmentFilterSelect segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
+              <SegmentFilterSelect failed={segmentsFailed} onRetry={retrySegments} segments={segments} value={selectedSegmentId} onChange={setSelectedSegmentId} />
             </div>
             )
           }
@@ -299,7 +303,10 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                   </CardRows>
                 )}
                 {!tasksFailed && openTasks.length > pendingTasks.length && (
-                  <div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-text-secondary">
+                      Se muestran las primeras {pendingTasks.length} de {openTasks.length} tareas pendientes.
+                    </p>
                     <ActionLink asChild><Link to="/tasks">Ver todas en Tareas</Link></ActionLink>
                   </div>
                 )}
@@ -336,6 +343,11 @@ function InvestorOverviewContent({ companies }: { companies: { id: string; name:
                       </CardRow>
                     ))}
                   </CardRows>
+                )}
+                {!activityLoading && !activityFailed && sharedUpdates.length > recentUpdates.length && (
+                  <p className="text-xs text-text-secondary">
+                    Se muestran los {RECENT_UPDATES_LIMIT} Updates más recientes.
+                  </p>
                 )}
               </Card>
             </div>
