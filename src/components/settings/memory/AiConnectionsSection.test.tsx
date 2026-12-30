@@ -164,13 +164,13 @@ describe("estados del bloque Conexiones de IA", () => {
     expect(screen.getByText("Quién puede conectar una IA")).toBeInTheDocument();
   });
 
-  it("3. sin plan: texto, sin dirección, badge En pausa por el plan; la dueña ve el enlace de contacto", async () => {
+  it("3. sin plan: texto, sin dirección, badge En pausa por el plan; la dueña ve el enlace a Tu plan", async () => {
     routes["mcp-connections-list"] = () => ({ body: list({ entitlement: false }) });
     setup();
-    expect(await screen.findByText(/no incluye usar una IA conectada/)).toBeInTheDocument();
+    expect(await screen.findByText(/Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar/)).toBeInTheDocument();
     expect(screen.queryByTestId("ai-address")).toBeNull();
     expect(screen.getByText("En pausa por el plan")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Si te interesa, escríbenos." })).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    expect(screen.getByRole("link", { name: "Puedes ver qué incluye cada plan en Tu plan." })).toHaveAttribute("href", "/plan");
   });
 
   it("3. sin plan, miembro: le dice que se lo comente al dueño", async () => {

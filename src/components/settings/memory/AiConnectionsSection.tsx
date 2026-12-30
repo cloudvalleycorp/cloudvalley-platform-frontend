@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertCircle } from "lucide-react";
 import { ActionLink, Badge, Button, CardRow, CardRows } from "@/components/ds";
@@ -13,7 +13,6 @@ import { useMcpConnections, useRevokeConnection, useSetOwnersOnly } from "@/hook
 import { fetchConnections, loginUrlFor, memoryErrorKind, type McpConnection, type McpConnectionsList, type McpPublicClient, type MemoryErrorKind } from "@/lib/memory";
 import { daysUntil, formatMemoryDate, formatMemoryDateTime, formatRelativeDay, safeText } from "@/lib/memoryFormat";
 import { entityOf, markThirdParty, memoryText } from "@/lib/memoryText";
-import { planContactMailto } from "@/lib/plans";
 import { Marked } from "./Marked";
 import { pauseCause, type PauseCause } from "./memoryLogic";
 import { ReauthPanel } from "./ReauthPanel";
@@ -201,7 +200,7 @@ export function AiConnectionsSection({ requested = false, onReadyChange }: { req
           {isOwner ? (
             <p>
               <ActionLink asChild>
-                <a href={planContactMailto("Conectar una IA")}>{memoryText.ai_connect_no_plan_owner}</a>
+                <Link to="/plan">{memoryText.ai_connect_no_plan_see_plan}</Link>
               </ActionLink>
             </p>
           ) : (

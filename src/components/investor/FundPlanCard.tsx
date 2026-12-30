@@ -75,9 +75,9 @@ export function FundPlanCard() {
       {assistantState(query.data?.ai_credits, "fund") === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
       {!view.cause && fp.state !== "check_failed" && (
         <p className="text-base text-text-secondary">
-          Conexión con Claude en preparación: podrás consultar lo que las startups comparten con tu fondo.{" "}
-          <Link to="/settings?block=integrations" className="hit-target text-text underline underline-offset-2 hover:no-underline">
-            Ver en Integraciones
+          Conecta tu IA para consultar lo que las startups conectadas comparten con tu fondo.{" "}
+          <Link to="/settings/conexiones-ia" className="hit-target text-text underline underline-offset-2 hover:no-underline">
+            Conectar una IA
           </Link>
         </p>
       )}

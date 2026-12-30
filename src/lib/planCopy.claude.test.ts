@@ -4,15 +4,17 @@ import type { MyPlan } from "@/lib/plans";
 
 const offer = [PREMIUM_OFFER.lead, PREMIUM_OFFER.listTitle, ...PREMIUM_OFFER.items, PREMIUM_OFFER.moreAi].join(" ");
 
-describe("Tu plan sin planillas y con Claude en preparación (ADR-0090)", () => {
-  it("el bloque Premium habla de Claude como algo en preparación y no de planillas", () => {
-    expect(offer).toContain("Estamos preparando la conexión de Claude con los datos de tu startup.");
-    expect(offer).toContain("Consultas tus métricas desde Claude.");
+describe("Tu plan sin planillas y con la conexión de una IA (ADR-0090, D224)", () => {
+  it("el bloque Premium dice qué incluye la conexión con tu IA, sin decir que está en preparación y sin planillas", () => {
+    expect(offer).toContain("Con Premium conectas tu IA, por ejemplo Claude, con los datos de tu startup.");
+    expect(offer).toContain("Consultas tus métricas desde tu IA.");
+    expect(offer).toContain("puedes deshacer la carga desde la misma IA");
+    expect(offer).not.toMatch(/preparando|preparación|puedes eliminarlos/i);
     expect(offer).not.toMatch(/planilla|xlsx|Sheets/i);
   });
 
-  it("lo incluido en Premium dice que la conexión está en preparación", () => {
-    expect(PREMIUM_FEATURES).toEqual(["Conexión con Claude (en preparación)"]);
+  it("lo incluido en Premium dice qué permite la conexión con tu IA", () => {
+    expect(PREMIUM_FEATURES).toEqual(["Conexión con tu IA (por ejemplo, Claude) para consultar y cargar tus métricas"]);
   });
 
   it("el aviso de vencimiento no menciona planillas ni promete cortar una conexión que no existe", () => {

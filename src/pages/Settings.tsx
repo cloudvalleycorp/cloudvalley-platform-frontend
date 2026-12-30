@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { IntegrationsSection } from "@/components/IntegrationsSection";
-import { usePlanUsage } from "@/hooks/usePlanUsage";
 import { SHEETS_VISIBLE } from "@/lib/features";
 import { MyOrganization } from "@/components/MyOrganization";
 import { OrganizationSection } from "@/components/OrganizationSection";
@@ -36,22 +35,14 @@ export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   const { count: pendingCount, label: pendingLabel } = useMemoryBadge();
-  // Integraciones la ven founder e investor (tarjeta de Claude). Las planillas son solo del dueño de una startup.
+  // Integraciones solo existe para las planillas, que son del dueño de una startup. La conexión con una IA vive en "Conexiones de IA".
   const showSheets = SHEETS_VISIBLE && role === "user" && !!company_id && !!is_owner;
-  // Claude: el fondo siempre; la startup lo usa con Premium vigente (el plan lo decide el servidor, get-plan).
-  const { data: planData, loading: planLoading } = usePlanUsage();
-  const premium = planData?.plan?.tier === "premium" && (planData.plan.state === "active" || planData.plan.state === "expiring");
-  // Sin Premium la startup la ve bloqueada, para saber que existe. Sin un plan verificado no se afirma nada y no se muestra.
-  const knownPlan = !!planData?.plan && planData.plan.state !== "check_failed";
-  const claude = !hasOrganization ? "hidden" : role === "investor" || premium ? "open" : knownPlan ? "locked" : "hidden";
   const [params] = useSearchParams();
   // Bloque pedido: la ruta propia (/settings/memoria) manda; ?block= sigue valiendo como alias.
   const { key, pathname } = useLocation();
   const fromPath = blockFromPath(pathname);
   const bloque = fromPath ?? params.get("block");
-  // Con el plan aún en camino no se manda a "Mi cuenta" a quien entró por el enlace de Integraciones.
-  const waitingPlan = role === "user" && !!planLoading && bloque === "integrations";
-  const showIntegrations = showSheets || claude !== "hidden" || waitingPlan;
+  const showIntegrations = showSheets;
   // La pestaña sale del bloque pedido en la URL (?block=), al entrar y en cada navegación a la propia pantalla.
   // Tras eliminar la organización el aviso queda aquí arriba. La pestaña de la organización solo existe mientras la sesión la trae:
   // si ya no la trae no se muestra una pestaña vacía y se vuelve a "Mi cuenta".
@@ -161,7 +152,7 @@ export default function Settings() {
           {showIntegrations && (
             <TabsContent value="integrations" className="mt-6">
               <AnchorBlock id="integrations" label="Integraciones">
-                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} claude={claude} isOwner={!!is_owner} />}
+                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} />}
               </AnchorBlock>
             </TabsContent>
           )}

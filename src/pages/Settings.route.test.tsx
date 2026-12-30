@@ -70,8 +70,8 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
   });
 
   it("el alias ?block= sigue funcionando y navegar con otro alias vuelve a fijar la pestaña", () => {
-    setup("/settings?block=integrations");
-    expect(selected("Integraciones")).toBe(true);
+    setup("/settings?block=organization");
+    expect(selected("Mi startup")).toBe(true);
     go("/settings?block=organization");
     expect(selected("Mi startup")).toBe(true);
     go("/settings?block=ai-connections");

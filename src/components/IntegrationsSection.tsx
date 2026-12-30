@@ -19,11 +19,6 @@ import {
 import { PremiumLockedNotice } from "@/components/PremiumLockedNotice";
 import { CONNECT_SHEET_URL } from "@/lib/metricsNavigation";
 import { handleMembershipError } from "@/lib/membership";
-import { ClaudeMark } from "@/components/ClaudeMark";
-import { Badge } from "@/components/ds";
-import { PREMIUM_OFFER } from "@/lib/planCopy";
-import { claudeConnectSubject, planContactMailto } from "@/lib/plans";
-import { track } from "@/lib/analytics";
 
 const SHEETS = {
   name: "Google Sheets",
@@ -31,9 +26,9 @@ const SHEETS = {
   href: "/metrics?tab=sources&section=sheets",
 };
 
-export function IntegrationsSection({ headerAction, showSheets = true, claude = "open", isOwner = false }: { headerAction?: ReactNode; showSheets?: boolean; claude?: "open" | "locked" | "hidden"; isOwner?: boolean } = {}) {
+export function IntegrationsSection({ headerAction, showSheets = true }: { headerAction?: ReactNode; showSheets?: boolean } = {}) {
   const navigate = useNavigate();
-  const { company_id, role, company_name, fund_name } = useAuth();
+  const { company_id } = useAuth();
   const [sheetsAccounts, setSheetsAccounts] = useState<GoogleAccount[]>([]);
   const [sheetsSourcePaused, setSheetsSourcePaused] = useState(false);
   const [loadingSheets, setLoadingSheets] = useState(showSheets);
@@ -214,46 +209,6 @@ export function IntegrationsSection({ headerAction, showSheets = true, claude = 
               </button>
             )}
           </div>
-        </div>
-      )}
-
-      {claude !== "hidden" && (
-        <div className="rounded-card border border-border bg-surface-card p-5">
-          <div className="flex items-center gap-2">
-            <ClaudeMark />
-            <span className="text-base font-medium">Claude</span>
-            {claude === "locked" && (
-              <Badge icon={<Lock aria-hidden />}>Premium</Badge>
-            )}
-          </div>
-          <p className="text-xs text-text-secondary mt-1">
-            {role === "investor"
-              ? "Estamos preparando la conexión para consultar desde Claude lo que las startups comparten con tu fondo."
-              : "Estamos preparando la conexión para consultar y cargar tus métricas desde Claude."}
-          </p>
-          {claude === "locked" ? (
-            <div className="mt-3">
-              {isOwner ? (
-                <Button asChild size="sm" variant="outline">
-                  <Link to="/plan">Ver Premium</Link>
-                </Button>
-              ) : (
-                <p className="text-xs text-text-secondary">{PREMIUM_OFFER.member}</p>
-              )}
-            </div>
-          ) : (
-            <>
-          {/* Puerta de prueba: el equipo activa la conexión a mano; no se simula ningún estado conectado. */}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button asChild size="sm" variant="outline">
-              <a href={planContactMailto(claudeConnectSubject(role === "investor" ? fund_name : company_name))} aria-describedby="claude-activacion" onClick={() => track("claude_connect_clicked")}>
-                Conectar con Claude
-              </a>
-            </Button>
-            <span id="claude-activacion" className="text-xs text-text-secondary">La activamos contigo cuando esté lista. Se abre un correo a team@cloudvalley.vc.</span>
-          </div>
-            </>
-          )}
         </div>
       )}
 

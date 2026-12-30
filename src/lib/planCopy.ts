@@ -28,7 +28,7 @@ export const ASSISTANT_FEATURE = "Asistente para consultar tus datos y generar f
 export const ASSISTANT_FEATURE_OWNER = "Asistente para consultar tus datos, generar fórmulas y crear métricas y reportes que tú confirmas";
 export const PREMIUM_FEATURES: readonly string[] = SHEETS_VISIBLE
   ? ["Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets", "Propuesta de a qué métrica va cada dato"]
-  : ["Conexión con Claude (en preparación)"];
+  : ["Conexión con tu IA (por ejemplo, Claude) para consultar y cargar tus métricas"];
 export const ASSISTANT_UNAVAILABLE = "El Asistente no está disponible en tu cuenta por ahora.";
 export const ASSISTANT_UNAVAILABLE_FUND = "El Asistente no está disponible para tu fondo por ahora.";
 export const ASSISTANT_UNVERIFIED = "No pudimos verificar tus consultas de IA en este momento.";
@@ -48,14 +48,14 @@ const PREMIUM_OFFER_SHEETS = {
   member: "El plan lo gestiona el dueño de tu startup. Si te interesa Premium, coméntaselo.",
 } as const;
 
-// Claude todavía no existe: se dice "en preparación" y no se promete nada en presente.
+// Texto de capacidad: dice qué incluye Premium, sin afirmar que la conexión esté operando hoy.
 export const PREMIUM_OFFER: { title: string; lead: string; listTitle: string; items: readonly string[]; moreAi: string; keeps: string; member: string } = SHEETS_VISIBLE
   ? PREMIUM_OFFER_SHEETS
   : {
       ...PREMIUM_OFFER_SHEETS,
-      lead: "Estamos preparando la conexión de Claude con los datos de tu startup.",
-      listTitle: "Con Premium, cuando esté lista:",
-      items: ["Consultas tus métricas desde Claude.", "Cargas datos desde Claude, con el origen a la vista, y puedes eliminarlos."],
+      lead: "Con Premium conectas tu IA, por ejemplo Claude, con los datos de tu startup.",
+      listTitle: "Además de lo que ya tienes:",
+      items: ["Consultas tus métricas desde tu IA.", "Cargas valores desde tu IA. Cada uno queda marcado como cargado desde una IA y puedes deshacer la carga desde la misma IA."],
       moreAi: "Tienes más consultas del Asistente al mes.",
     };
 
