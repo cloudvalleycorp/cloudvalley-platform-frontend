@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { NoStartupsEmpty } from "@/components/investor/NoStartupsEmpty";
 import { useAuth } from "@/contexts/AuthContext";
 import { FundOnboardingRow } from "@/components/onboarding/FundOnboardingRow";
+import { FundOnboardingGate, FundOnboardingRedirect } from "@/components/onboarding/FundOnboardingRedirect";
 import { MemberWelcomeCard } from "@/components/onboarding/MemberWelcomeCard";
 import { AppLayout } from "@/components/AppLayout";
 import { NoMembershipScreen, NoMembershipBanner } from "@/components/NoMembershipScreen";
@@ -163,7 +164,9 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
             )
           }
         />
-        {/* Sin startups conectadas la primera pantalla es solo el vacío: el aviso de perfil vuelve cuando hay contenido. */}
+        {/* Fondo nuevo (sin startups y perfil vacío): primer ingreso por el onboarding, una sola vez. */}
+        {noStartups && <FundOnboardingRedirect />}
+        {/* Con o sin startups, la fila deja retomar el perfil; sin startups va debajo del vacío, que sigue siendo la acción principal. */}
         {!noStartups && <FundOnboardingRow />}
         <MemberWelcomeCard kind="fund" />
 
@@ -171,7 +174,10 @@ function InvestorOverviewContent({ companies, isOwner }: { companies: { id: stri
           <LoadError what="el filtro por batch" status={cohort.loadError.status} onRetry={cohort.loadError.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="p-4" />
         )}
         {companies.length === 0 ? (
-          <NoStartupsEmpty icon={Compass} />
+          <FundOnboardingGate>
+            <NoStartupsEmpty icon={Compass} />
+            <FundOnboardingRow />
+          </FundOnboardingGate>
         ) : filteredCompanies.length === 0 ? (
           <EmptyState
             icon={Compass}

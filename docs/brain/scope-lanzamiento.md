@@ -7,6 +7,7 @@ Agregar algo a esta lista requiere la aprobación explícita del dueño, en el c
 - Cambios de texto y de orden de bloques dentro de una pantalla existente, solo si corrigen un problema concreto: contradicciones, repeticiones, estados sin acción o textos confusos.
 - Estados vacíos y de error de las pantallas existentes.
 - Accesibilidad: contraste AA, foco visible y área táctil.
+- Primer ingreso del dueño de un fondo nuevo por el onboarding del fondo, una sola vez (ADR-0093, aprobado por el dueño el 2026-12-31): corrige un flujo existente que no se alcanzaba.
 
 ## No entra (va a `docs/brain/backlog-post-lanzamiento.md`)
 - Funcionalidades, pantallas, secciones o flujos nuevos.

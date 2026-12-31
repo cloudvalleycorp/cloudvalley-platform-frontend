@@ -210,6 +210,40 @@ describe("FundOwnerOnboarding: retomar y omitir por paso", () => {
     expect(await screen.findByText("overview")).toBeInTheDocument();
   });
 
+  it("con el requisito en error, el perfil completo ofrece Ir al inicio y sale en un clic", async () => {
+    profile = { ...baseProfile, vertical: "Fintech", description: "Hola" };
+    const base = (vi.mocked(globalThis.fetch).getMockImplementation() as (u: unknown, i?: RequestInit) => Promise<Response>);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) =>
+      String(u).includes("list-metric-requirements") ? json({ error: "x" }, 503) : base(u, init));
+    renderAt("/onboarding");
+    await screen.findByText(/No pudimos cargar los requisitos de tu fondo/, undefined, { timeout: 4000 });
+    const box = screen.getByTestId("onboarding-load-error");
+    expect(box).toHaveClass("space-y-6");
+    expect(within(box).getByRole("button", { name: "Ir al inicio" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ir al inicio" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+  });
+
+  it("con el perfil vacío y los requisitos en 503 muestra el paso 1 y deja salir al Resumen en un clic", async () => {
+    const base = (vi.mocked(globalThis.fetch).getMockImplementation() as (u: unknown, i?: RequestInit) => Promise<Response>);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) =>
+      String(u).includes("list-metric-requirements") ? json({ error: "x" }, 503) : base(u, init));
+    renderAt("/onboarding");
+    expect(await screen.findByText("Paso 1 de 3", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText(/No pudimos cargar los requisitos/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Completar después" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+  });
+
+  it("si el perfil no se puede leer, el aviso también deja salir con Ir al inicio", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ error: "x" }, 503));
+    renderAt("/onboarding");
+    const leave = await screen.findByRole("button", { name: "Ir al inicio" }, { timeout: 4000 });
+    expect(screen.getByTestId("onboarding-load-error")).toHaveClass("space-y-6");
+    fireEvent.click(leave);
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+  });
+
   it("un error al leer el perfil ofrece reintentar y no muestra un formulario vacío", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ error: "x" }, 503));
     renderAt("/onboarding?step=1");
@@ -274,8 +308,23 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
     expect(screen.queryByTestId("fund-plan-pending")).toBeNull();
   });
 
-  it("'Ir al inicio' respeta ?next= interno", async () => {
+  it("A5: 'Ir al inicio' sin ?next lleva a /overview", async () => {
+    renderAt("/onboarding?step=3");
+    fireEvent.click(await screen.findByRole("button", { name: "Ir al inicio" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/overview");
+  });
+
+  it("al mostrarse al dueño marca el onboarding como visto, sin pulsar ningún botón", async () => {
+    renderAt("/onboarding?step=2");
+    await screen.findByText("Paso 2 de 3");
+    expect(localStorage.getItem("cv_onboarding_skipped_fund:f1")).toBe("1");
+  });
+
+  it("'Ir al inicio' respeta ?next= interno y recuerda la salida para no rebotar al onboarding", async () => {
     renderAt("/onboarding?step=3&next=%2Foverview");
-    expect(await screen.findByRole("link", { name: "Ir al inicio" })).toHaveAttribute("href", "/overview");
+    fireEvent.click(await screen.findByRole("button", { name: "Ir al inicio" }));
+    expect(await screen.findByText("overview")).toBeInTheDocument();
+    expect(localStorage.getItem("cv_onboarding_skipped_fund:f1")).toBe("1");
   });
 });

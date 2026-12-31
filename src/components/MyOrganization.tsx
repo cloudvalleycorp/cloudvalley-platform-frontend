@@ -2,6 +2,8 @@ import { parseMemberPermissions } from "@/lib/memberPermissions";
 import { memberPermissionsNotice } from "@/lib/membership";
 import { redirectToLogin } from "@/lib/navigation";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { myFundProfileKey } from "@/lib/fundProfile";
 import { Copy, Check, Building2, Pencil, RefreshCw, Link2, Rocket, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -170,6 +172,7 @@ function DetailsView({
 }
 
 export function MyOrganization() {
+  const queryClient = useQueryClient();
   const { refreshSession, role, company_id } = useAuth();
   // Para company: logo_url/vertical/linkedin_url/website_url siguen
   // viniendo de get-company-profile (useStartup), no de get-my-organization
@@ -470,6 +473,8 @@ export function MyOrganization() {
       if (await handleMembershipError(res)) return;
       toast.success("Detalles actualizados");
       setEditingDetails(false);
+      // El perfil del fondo también vive en la caché de TanStack Query (Resumen, onboarding): sin invalidar, se vería el anterior.
+      if (org.type === "fund") void queryClient.invalidateQueries({ queryKey: myFundProfileKey });
       await load();
       if (org.type === "company") refetchStartup();
     } finally {

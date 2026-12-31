@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
@@ -35,7 +36,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const editAndSave = async () => {
-  render(<MyOrganization />);
+  render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
   await screen.findByText("Maritos");
   fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
   fireEvent.change(screen.getByLabelText("Descripción"), { target: { value: "Mi borrador sin guardar" } });

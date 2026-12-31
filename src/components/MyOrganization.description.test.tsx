@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MyOrganization } from "./MyOrganization";
@@ -21,7 +22,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const edit = async () => {
-  render(<MyOrganization />);
+  render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
   await screen.findByText("Maritos");
   fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
   return screen.getByLabelText("Descripción") as HTMLTextAreaElement;
@@ -73,10 +74,32 @@ describe("Mi startup: descripción (D98 fase 1)", () => {
   it("el fondo ve el aviso para startups", async () => {
     auth.v = { role: "investor", fund_id: "f1", refreshSession: vi.fn() };
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, type: "fund", id: "f1", name: "Fondo Norte" }) });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Fondo Norte");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     expect(screen.getByText("La ven todas las startups con las que esté conectado el fondo.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ver cómo lo ve una startup" })).toBeInTheDocument();
+  });
+
+  it("H4: al guardar el perfil del fondo invalida la caché del perfil; el de una startup no", async () => {
+    const run = async (type: "fund" | "company") => {
+      auth.v = type === "fund" ? { role: "investor", fund_id: "f1", refreshSession: vi.fn() } : { role: "user", company_id: "c1", refreshSession: vi.fn() };
+      fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, type, id: type === "fund" ? "f1" : "c1", name: "Org X" }) });
+      const qc = new QueryClient();
+      const spy = vi.spyOn(qc, "invalidateQueries");
+      const view = render(<QueryClientProvider client={qc}><MyOrganization /></QueryClientProvider>);
+      await screen.findByText("Org X");
+      fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
+      fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+      await waitFor(() => expect(patches().length).toBeGreaterThan(0));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull());
+      view.unmount();
+      return spy;
+    };
+    const fundSpy = await run("fund");
+    expect(fundSpy).toHaveBeenCalledWith({ queryKey: ["my-fund-profile"] });
+    fetchMock.mockClear();
+    const companySpy = await run("company");
+    expect(companySpy).not.toHaveBeenCalled();
   });
 });

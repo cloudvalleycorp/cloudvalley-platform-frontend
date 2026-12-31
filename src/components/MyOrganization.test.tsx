@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MyOrganization } from "./MyOrganization";
@@ -40,7 +41,7 @@ describe("MyOrganization", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("una sola tarjeta con nombre, código y detalles, sin dos títulos 'Mi startup' y 'Startup'", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     expect(screen.getAllByRole("heading", { level: 2, name: /^Mi startup$/ })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 3, name: /Detalles de la startup/ })).toBeInTheDocument();
@@ -48,7 +49,7 @@ describe("MyOrganization", () => {
   });
 
   it("la edición conserva las etiquetas normalizadas: Sitio web, Sitio web público, LinkedIn", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     expect(screen.getByLabelText("Sitio web")).toBeInTheDocument();
@@ -59,7 +60,7 @@ describe("MyOrganization", () => {
   });
 
   it("sin datos no hay ocho filas 'Completar': un único botón abre la edición", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     expect(screen.queryByRole("button", { name: /^Completar (Industria|Vertical|Sitio|LinkedIn|Objetivo|Cohort)/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Sin completar")).not.toBeInTheDocument();
@@ -73,7 +74,7 @@ describe("MyOrganization", () => {
   it("solo muestra los campos con dato y 'Sitio web' una sola vez (el público)", async () => {
     startup.value = { logo_url: null, vertical: null, linkedin_url: null, website_url: "https://maritos.com" };
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, industry: "Fintech", website: "https://viejo.com" }) });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Fintech");
     expect(screen.getAllByText("Sitio web")).toHaveLength(1);
     expect(screen.queryByText("Sitio web público")).not.toBeInTheDocument();
@@ -84,7 +85,7 @@ describe("MyOrganization", () => {
 
   it("quien no es dueño no ve botón de completar ni filas vacías", async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, is_owner: false }) });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     expect(screen.queryByRole("button", { name: /Completar/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Sin completar")).not.toBeInTheDocument();
@@ -96,27 +97,27 @@ describe("MyOrganization", () => {
       status: 200,
       json: async () => ({ ...org, industry: "Fintech", cohort_number: 3, cohort_year: 2026, target_raise_usd: 500000 }),
     });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Fintech");
     expect(screen.queryByText("#3 · 2026")).not.toBeInTheDocument();
   });
 
   it("el texto no usa guiones largos", async () => {
-    const { container } = render(<MyOrganization />);
+    const { container } = render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     expect(container.textContent).not.toContain("—");
   });
 
   it("al invitar avisa solo lo que está encendido en los permisos del equipo (D73)", async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, member_permissions: { edit_values: true, publish: false } }) });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     expect(await screen.findByText(/También va a poder corregir valores cargados\./)).toBeInTheDocument();
     expect(screen.queryByText(/publicar y enviar reportes al fondo\./)).not.toBeInTheDocument();
   });
 
   it("con los permisos apagados dice que corregir y publicar quedan en manos del dueño", async () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, member_permissions: { edit_values: false, publish: false } }) });
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     expect(await screen.findByText(/queda en tus manos/)).toBeInTheDocument();
   });
 });

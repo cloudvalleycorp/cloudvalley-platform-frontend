@@ -88,8 +88,14 @@ export function FundOwnerOnboarding() {
 
   // Al entrar sin ?step=, se salta lo que ya está completo. Con ?step= se respeta el paso pedido (retomar).
   useEffect(() => {
+    if (landed || !profile) return;
+    // Sin ?step= y con el perfil incompleto el paso 1 se muestra ya: no depende de los requisitos (si fallan, no deja sin salida).
+    if (!asked.current && !isFundProfileComplete(profile)) {
+      setLanded(true);
+      return;
+    }
     // Si los requisitos no cargaron no se sabe si ya existen: ni se salta el paso ni se sale del onboarding.
-    if (landed || !profile || reqs.loading || reqs.isError) return;
+    if (reqs.loading || reqs.isError) return;
     if (!asked.current) {
       const p1 = isFundProfileComplete(profile);
       if (p1 && requirementsDone) {
@@ -101,15 +107,28 @@ export function FundOwnerOnboarding() {
     setLanded(true);
   }, [landed, profile, reqs.loading, reqs.isError, requirementsDone, navigate, exitTo, setStep]);
 
+  // Se marca "visto" al mostrarse al dueño: toda salida (botón, enlace, otra pestaña) evita que el Resumen vuelva a forzarlo.
+  useEffect(() => {
+    // Con el perfil leído ya hay pantalla (el paso, o el aviso de requisitos si el perfil está completo); `landed` suma el caso del paso elegido.
+    if ((landed || !!profile) && isFundOwner && fund_id) markFundOnboardingSkipped(fund_id);
+  }, [landed, profile, isFundOwner, fund_id]);
+
   if (authLoading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   // Miembros y otros roles no pasan por el onboarding del dueño: el miembro tiene su tarjeta en el inicio.
   if (!isFundOwner) return <Navigate to="/" replace />;
-  if (profile && reqs.isError && !landed) {
+  const skip = () => {
+    if (fund_id) markFundOnboardingSkipped(fund_id);
+    navigate(exitTo, { replace: true });
+  };
+  if (profile && isFundProfileComplete(profile) && reqs.isError && !landed) {
     return (
       <AuthShell>
         <BrandHeader />
-        <LoadError what="los requisitos de tu fondo" status={reqs.errorStatus} onRetry={reqs.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
+        <div className="space-y-6" data-testid="onboarding-load-error">
+          <LoadError what="los requisitos de tu fondo" status={reqs.errorStatus} onRetry={reqs.retry} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." />
+          <StepActions onSkip={skip} skipLabel="Ir al inicio" />
+        </div>
       </AuthShell>
     );
   }
@@ -118,16 +137,15 @@ export function FundOwnerOnboarding() {
     return (
       <AuthShell>
         <BrandHeader />
-        <LoadError what="el perfil de tu fondo" status={errorStatus(profileQuery.error)} onRetry={() => void profileQuery.refetch()} />
+        <div className="space-y-6" data-testid="onboarding-load-error">
+          <LoadError what="el perfil de tu fondo" status={errorStatus(profileQuery.error)} onRetry={() => void profileQuery.refetch()} />
+          <StepActions onSkip={skip} skipLabel="Ir al inicio" />
+        </div>
       </AuthShell>
     );
   }
 
   const fundLabel = profile.name || fund_name || "tu fondo";
-  const skip = () => {
-    if (fund_id) markFundOnboardingSkipped(fund_id);
-    navigate(exitTo, { replace: true });
-  };
 
   const submitStep1 = async () => {
     if (busy || !fund_id) return;
@@ -216,12 +234,12 @@ export function FundOwnerOnboarding() {
         </div>
       )}
 
-      {step === "3" && <ConnectStep fundName={fundLabel} exitTo={exitTo} onBack={() => setStep("2")} />}
+      {step === "3" && <ConnectStep fundName={fundLabel} onExit={skip} onBack={() => setStep("2")} />}
     </AuthShell>
   );
 }
 
-function ConnectStep({ fundName, exitTo, onBack }: { fundName: string; exitTo: string; onBack: () => void }) {
+function ConnectStep({ fundName, onExit, onBack }: { fundName: string; onExit: () => void; onBack: () => void }) {
   const planQuery = useMyPlanQuery(true);
   const seats = useFundSeatsQuery(true);
   const fp = planQuery.data?.fund_plan;
@@ -310,7 +328,7 @@ function ConnectStep({ fundName, exitTo, onBack }: { fundName: string; exitTo: s
           ))}
         </ul>
       </div>
-      <StepActions onBack={onBack} skipTo={exitTo} skipLabel="Ir al inicio" />
+      <StepActions onBack={onBack} onSkip={onExit} skipLabel="Ir al inicio" />
     </div>
   );
 }

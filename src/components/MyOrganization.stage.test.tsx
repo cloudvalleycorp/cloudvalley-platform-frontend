@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MyOrganization } from "./MyOrganization";
@@ -21,13 +22,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Mi startup: etapa y modelo de negocio (D76, D96)", () => {
   it("el dueño ve la etapa y el modelo que cargó", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     expect(await screen.findByText("Seed")).toBeInTheDocument();
     expect(screen.getByText("SaaS B2B")).toBeInTheDocument();
   });
 
   it("al editar manda stage y business_model con el valor actual y los cambios", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Modelo de negocio" }), { key: "Enter" });
@@ -42,7 +43,7 @@ describe("Mi startup: etapa y modelo de negocio (D76, D96)", () => {
   });
 
   it("el modelo es una lista cerrada y conserva un valor anterior escrito a mano hasta que se elija otro", async () => {
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getAllByRole("button", { name: /Editar detalles/ })[0]);
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Modelo de negocio" }), { key: "Enter" });
@@ -54,7 +55,7 @@ describe("Mi startup: etapa y modelo de negocio (D76, D96)", () => {
 describe("Mi startup: 403 rename_by_admin_only", () => {
   it("bloquea el nombre con su explicación y no muestra un error de guardado", async () => {
     const { toast } = await import("sonner");
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getByRole("button", { name: "Editar nombre" }));
     fireEvent.change(screen.getByLabelText("Nombre de la startup"), { target: { value: "Otro nombre" } });

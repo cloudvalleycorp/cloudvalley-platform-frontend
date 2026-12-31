@@ -6,7 +6,12 @@ const fundKey = (fundId: string) => `cv_onboarding_skipped_fund:${fundId}`;
 const fundRowKey = (fundId: string) => `cv_fund_profile_row_dismissed:${fundId}`;
 const memberKey = (userId: string) => `cv_member_welcome_dismissed:${userId}`;
 
+// Respaldo en memoria: si localStorage no deja escribir (modo privado, cuota), se recuerda durante la sesión
+// para que una redirección no vuelva a forzar la pantalla en bucle.
+const memoryFallback = new Set<string>();
+
 function read(k: string): boolean {
+  if (memoryFallback.has(k)) return true;
   try {
     return localStorage.getItem(k) === "1";
   } catch {
@@ -18,7 +23,7 @@ function write(k: string) {
   try {
     localStorage.setItem(k, "1");
   } catch {
-    // sin localStorage la pantalla puede volver a ofrecerse; la fila de la primera pantalla cubre el resto
+    memoryFallback.add(k);
   }
 }
 
