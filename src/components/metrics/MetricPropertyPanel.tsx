@@ -49,8 +49,6 @@ type Props = {
   prefill?: Partial<Draft>;
   // Pedidos de fondos de la startup: con ellos se dice dónde se usa la métrica. Sin ellos esa parte se omite.
   fundRequired?: FundRequiredMetricRow[];
-  // El miembro en solo lectura puede ir a Valores a cargar sus números: quien monta el panel deja la pantalla en esa vista.
-  onGoToValues?: () => void;
 };
 
 // El panel lateral estilo AppSheet: secciones agrupadas en un Accordion.
@@ -82,7 +80,6 @@ export function MetricPropertyPanel({
   fulfillsRequirementId = null,
   prefill,
   fundRequired,
-  onGoToValues,
 }: Props) {
   // El Asistente vive solo en el header desde 2026-09-06 — esto abre ESE
   // panel con el draft actual (sin guardar) como contexto extra, en vez de
@@ -91,8 +88,10 @@ export function MetricPropertyPanel({
   // El panel es modal: al abrir el Asistente se cierra y el foco debe quedar en el Asistente, no volver al botón que abrió el panel.
   const askedAssistant = useRef(false);
 
+  const [confirmAsk, setConfirmAsk] = useState(false);
   const {
     draft,
+    isDirty,
     setField,
     setQuery,
     saving,
@@ -234,6 +233,26 @@ export function MetricPropertyPanel({
     toast.success("Enlace copiado");
   };
 
+  // El panel es modal: preguntar lo cierra. El borrador viaja al Asistente como contexto; los cambios no se guardan.
+  const askAssistant = () => {
+    askedAssistant.current = true;
+    openAssistant({
+      metricFields: {
+        metric_id: metric?.id,
+        name: draft.name,
+        category: draft.category,
+        metric_type: draft.metric_type,
+        input_key: draft.input_key,
+        value_type: draft.value_type,
+        ...(draft.query ? { query: draft.query } : {}),
+        unit: draft.unit,
+        description: draft.description,
+        why_it_matters: draft.why_it_matters,
+      },
+    });
+    onClose();
+  };
+
   return (
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
@@ -254,24 +273,7 @@ export function MetricPropertyPanel({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    askedAssistant.current = true;
-                    openAssistant({
-                      metricFields: {
-                        metric_id: metric?.id,
-                        name: draft.name,
-                        category: draft.category,
-                        metric_type: draft.metric_type,
-                        input_key: draft.input_key,
-                        value_type: draft.value_type,
-                        ...(draft.query ? { query: draft.query } : {}),
-                        unit: draft.unit,
-                        description: draft.description,
-                        why_it_matters: draft.why_it_matters,
-                      },
-                    });
-                    onClose();
-                  }}
+                  onClick={() => (isDirty ? setConfirmAsk(true) : askAssistant())}
                 >
                   <Sparkles size={13} aria-hidden="true" /> Asistente
                 </Button>
@@ -290,7 +292,7 @@ export function MetricPropertyPanel({
                       {draft.metric_type === "input" && !syncedFrom && (
                         <>
                           {" "}Tú puedes cargar sus valores desde{" "}
-                          <Link to="/metrics?tab=explorer" onClick={onGoToValues} className="text-text underline">
+                          <Link to={`/metrics?tab=explorer&load=${encodeURIComponent(metric?.id ?? "")}`} className="text-text underline">
                             Valores
                           </Link>
                           .
@@ -606,6 +608,19 @@ export function MetricPropertyPanel({
         variant="destructive"
         busy={deleting}
         onConfirm={confirmDeleteMetric}
+      />
+
+      <ConfirmationDialog
+        open={confirmAsk}
+        onOpenChange={setConfirmAsk}
+        title="Tienes cambios sin guardar"
+        description="Para preguntar al Asistente se cierra esta métrica y se pierden los cambios."
+        cancelLabel="Seguir editando"
+        confirmLabel="Descartar y preguntar"
+        onConfirm={() => {
+          setConfirmAsk(false);
+          askAssistant();
+        }}
       />
 
       <ConfirmationDialog

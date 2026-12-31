@@ -39,7 +39,7 @@ type Props = {
   entries?: Record<string, Record<string, number>>;
   // Pedidos de fondos: con ellos "Dónde se usa" dice qué pedido cumple la métrica. Sin ellos esa parte se omite.
   fundRequired?: FundRequiredMetricRow[];
-  // Quien mira puede cargar valores (dueño, o miembro con permiso): decide el texto del historial. Editar la definición es otra cosa (onEdit).
+  // Quien mira puede cargar valores (dueño o miembro; no en solo lectura ni con la carga manual pausada): decide el texto del historial. Corregir valores (interruptor edit_values) es otra cosa. Editar la definición es otra cosa (onEdit).
   canLoadValues?: boolean;
   // Conectar una fuente es del dueño y de planes con planillas: sin esto no se ofrece el bloque.
   canConnectSource?: boolean;
@@ -125,7 +125,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 ) : (
                   <>
                     Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                    {notApplicable(metric, sorted[0].value) ? NOT_APPLICABLE_LABEL : formatCardValue(sorted[0].value, metric.unit, numberFormat)}). {canLoadValues ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                    {notApplicable(metric, sorted[0].value) ? NOT_APPLICABLE_LABEL : formatCardValue(sorted[0].value, metric.unit, numberFormat)}). {canLoadValues ? (metric.metric_type === "calculated" ? "Carga más meses de los datos que usa para ver la evolución." : "Carga más meses para ver la evolución.") : "La evolución aparece cuando haya más meses."}
                     {notApplicable(metric, sorted[0].value) && <span className="block mt-1">{NOT_APPLICABLE_HELP}</span>}
                   </>
                 )}

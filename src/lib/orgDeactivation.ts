@@ -48,6 +48,13 @@ export function orgAlreadyInactiveText(kind: OrgKind): string {
 /** Frase para el diálogo de eliminar en bloque cuando la selección incluye startups ya inactivas. */
 export const BULK_INACTIVE_KEEP_DATE = "Las que ya están inactivas conservan su fecha de borrado.";
 
+/** Diálogo de eliminar en bloque cuando todas las seleccionadas ya están inactivas (no hay lista de consecuencias). */
+export function bulkAllInactiveText(count: number): string {
+  return count === 1
+    ? "Ya está inactiva. Eliminarla no cambia su fecha de borrado. Hasta entonces la puedes reactivar desde Editar."
+    : "Ya están inactivas. Eliminarlas no cambia su fecha de borrado. Hasta entonces las puedes reactivar desde Editar.";
+}
+
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }

@@ -33,6 +33,7 @@ import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } fr
 import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
 import {
   BULK_INACTIVE_KEEP_DATE,
+  bulkAllInactiveText,
   OTHER_CHANGES_NOT_SAVED,
   bulkDeactivateFailedNotice,
   bulkDeactivatedNotice,
@@ -164,6 +165,7 @@ export default function AdminCompanies() {
   const [bulkBusy, setBulkBusy] = useState(false);
   // Las ya inactivas no cambian: no cuentan ni se envían al desactivar en bloque.
   const bulkDeactivateIds = Array.from(selected).filter((id) => companies.find((c) => c.company_id === id)?.is_active);
+  const selectedActiveCount = bulkDeactivateIds.length;
   const selectedInactiveCount = Array.from(selected).filter((id) => companies.find((c) => c.company_id === id)?.is_active === false).length;
   const bulkDeactivate = async () => {
     if (bulkDeactivateIds.length === 0) {
@@ -198,7 +200,7 @@ export default function AdminCompanies() {
       invalidateCompanies();
     } catch {
       setConfirmBulkDeactivate(false);
-      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar las startups"));
+      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar las startups", { mayBePartial: true }));
       invalidateCompanies();
     } finally {
       setBulkBusy(false);
@@ -207,7 +209,7 @@ export default function AdminCompanies() {
   const bulkDelete = async () => {
     setBulkBusy(true);
     try {
-      const { ok, failed, sessionExpired } = await runBulkRequests(Array.from(selected), (company_id) =>
+      const { ok, failed, unconfirmed, sessionExpired } = await runBulkRequests(Array.from(selected), (company_id) =>
         fetch(MANAGE_COMPANIES_URL, {
           method: "POST",
           credentials: "include",
@@ -221,8 +223,14 @@ export default function AdminCompanies() {
         toast.success(bulkRemovedNotice(okActive, ok.length - okActive));
       }
       if (failed.length > 0) {
-        const names = failed.map((id) => companies.find((c) => c.company_id === id)?.name ?? id).join(", ");
-        toast.error(`No pudimos eliminar ${failed.length} startup${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
+        const nameOf = (id: string) => companies.find((c) => c.company_id === id)?.name ?? id;
+        const sure = failed.filter((id) => !unconfirmed.includes(id));
+        const plural = (n: number) => `startup${n === 1 ? "" : "s"}`;
+        if (sure.length > 0) toast.error(`No pudimos eliminar ${sure.length} ${plural(sure.length)}: ${sure.map(nameOf).join(", ")}. Vuelve a intentarlo.`);
+        // Un 5xx o la falta de respuesta no prueba que no se eliminó: se pide revisar la lista.
+        if (unconfirmed.length > 0) {
+          toast.error(`No pudimos confirmar la eliminación de ${unconfirmed.length} ${plural(unconfirmed.length)}: ${unconfirmed.map(nameOf).join(", ")}. Revisa su estado en la lista y vuelve a intentarlo.`);
+        }
       }
       // Quedan seleccionadas solo las que fallaron, para poder reintentar.
       setSelected(new Set(failed));
@@ -307,7 +315,7 @@ export default function AdminCompanies() {
           ),
         });
       } catch {
-        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action, { mayBePartial: changesActive }));
       }
       const failure = await gatewayFailureMessage(res, action, { mayBePartial: changesActive });
       if (failure) throw new Error(failure);
@@ -337,7 +345,7 @@ export default function AdminCompanies() {
           body: JSON.stringify({ action: "delete_company", company_id: editing.company_id }),
         });
       } catch {
-        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action, { mayBePartial: true }));
       }
       const failure = await gatewayFailureMessage(res, action, { mayBePartial: true });
       if (failure) throw new Error(failure);
@@ -666,13 +674,17 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))}${selectedInactiveCount > 0 ? ` ${BULK_INACTIVE_KEEP_DATE}` : ""} Para cada una:`}
+        description={
+          selectedActiveCount === 0
+            ? `${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))} ${bulkAllInactiveText(selectedInactiveCount)}`
+            : `${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))}${selectedInactiveCount > 0 ? ` ${BULK_INACTIVE_KEEP_DATE} Para las que están activas:` : " Para cada una:"}`
+        }
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}
         busy={bulkBusy}
       >
-        <OrgConsequencesList kind="company" />
+        {selectedActiveCount > 0 && <OrgConsequencesList kind="company" />}
       </ConfirmationDialog>
     </AppLayout>
   );

@@ -215,3 +215,59 @@ describe("AppLayout: la métrica elegida en una ficha llega al Asistente por uiC
     expect(lastContext().uiContext.selectedMetricId).toBeNull();
   });
 });
+
+describe("AppLayout: el borrador de métrica (metricFields) no se pega entre aperturas ni entre métricas", () => {
+  function OpenWithDraft() {
+    const open = useOpenAssistant();
+    const navigate = useNavigate();
+    return (
+      <>
+        <button onClick={() => open({ metricFields: { metric_id: "mA", name: "Borrador" } })}>abrir con borrador</button>
+        <button onClick={() => navigate("/metrics")}>ir al listado</button>
+        <button onClick={() => navigate("/metrics/mA")}>ir a la misma</button>
+        <button onClick={() => navigate("/metrics/mB")}>ir a otra métrica</button>
+      </>
+    );
+  }
+  const lastProps = () => panel.mock.calls.at(-1)?.[0] as { open: boolean; metricFields?: { metric_id?: string } };
+  const mountAt = (path: string) => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppLayout>
+            <OpenWithDraft />
+          </AppLayout>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("cerrar con el botón del encabezado y reabrir no arrastra el borrador", () => {
+    mountAt("/metrics/mA");
+    fireEvent.click(screen.getByRole("button", { name: "abrir con borrador" }));
+    expect(lastProps().metricFields?.metric_id).toBe("mA");
+    fireEvent.click(headerAssistant()[0]);
+    fireEvent.click(headerAssistant()[0]);
+    expect(lastProps().open).toBe(true);
+    expect(lastProps().metricFields).toBeUndefined();
+  });
+
+  it("pasar de la métrica A a la B con el panel abierto olvida el borrador de A", () => {
+    mountAt("/metrics/mA");
+    fireEvent.click(screen.getByRole("button", { name: "abrir con borrador" }));
+    fireEvent.click(screen.getByRole("button", { name: "ir a otra métrica" }));
+    expect(lastProps().open).toBe(true);
+    expect(lastProps().metricFields).toBeUndefined();
+  });
+
+  it("navegar al listado o a la misma métrica conserva lo recién enviado", () => {
+    mountAt("/metrics/mA");
+    fireEvent.click(screen.getByRole("button", { name: "abrir con borrador" }));
+    fireEvent.click(screen.getByRole("button", { name: "ir al listado" }));
+    expect(lastProps().metricFields?.metric_id).toBe("mA");
+    fireEvent.click(screen.getByRole("button", { name: "ir a la misma" }));
+    expect(lastProps().metricFields?.metric_id).toBe("mA");
+  });
+});

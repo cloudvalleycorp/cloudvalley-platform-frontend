@@ -162,7 +162,7 @@ describe("Eliminar un fondo: error visible y fecha de borrado (B2, B3)", () => {
     postMode = "network";
     const { form, confirm } = await openRemove();
     fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar el fondo porque no hubo conexión con el servidor");
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No pudimos confirmar si se logró eliminar el fondo: no hubo conexión con el servidor. Revisa el estado en la lista");
     expect(toast.success).not.toHaveBeenCalled();
   });
 

@@ -780,7 +780,11 @@ export function PlatformAgentPanel({
   }, [open]);
   useEffect(() => {
     if (!open && openerRef.current) {
-      openerRef.current.focus();
+      const opener = openerRef.current;
+      // Si quien lo abrió ya no está (la ficha de métrica se cierra al preguntar), el foco vuelve al botón "Asistente" del
+      // encabezado, que controla este panel (mismo criterio que restore-focus.ts); si no, caería en <body>.
+      const target = opener.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>(`[aria-controls="${ASSISTANT_PANEL_ID}"]`);
+      target?.focus();
       openerRef.current = null;
     }
   }, [open]);

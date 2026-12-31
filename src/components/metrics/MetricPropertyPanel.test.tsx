@@ -135,7 +135,8 @@ describe("MetricPropertyPanel: miembro (no dueño) en solo lectura", () => {
     );
     // El destino es un enlace real y se llama igual que la pantalla a la que lleva.
     const link = screen.getByRole("link", { name: "Valores" });
-    expect(link).toHaveAttribute("href", "/metrics?tab=explorer");
+    // Lleva directo a la fila de esa métrica (mismo salto que "Cargar" en Resumen).
+    expect(link).toHaveAttribute("href", "/metrics?tab=explorer&load=m1");
     expect(screen.queryByText(/Cargar mis números/)).not.toBeInTheDocument();
     expect(screen.getByText("Dato que cargas cada mes")).toBeInTheDocument();
     expect(screen.queryByText("Descripción")).not.toBeInTheDocument();
@@ -200,6 +201,71 @@ describe("MetricPropertyPanel: al preguntar al Asistente el panel modal se cierr
     fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
     expect(assistant.open).toHaveBeenCalledTimes(1);
     expect(assistant.open.mock.calls[0][0].metricFields.metric_id).toBe("m1");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MetricPropertyPanel: preguntar al Asistente con cambios sin guardar", () => {
+  const mount = (onClose = vi.fn()) => {
+    assistant.open.mockClear();
+    render(
+      <MemoryRouter>
+        <MetricPropertyPanel
+          metric={metric}
+          creating={false}
+          open
+          isOwner
+          companyId="c1"
+          allMetrics={[metric]}
+          categories={[{ id: "Finanzas", label: "Finanzas" }]}
+          inputKeySuggestions={[]}
+          defaultCategory="Finanzas"
+          privacy={{}}
+          onTogglePrivacy={vi.fn()}
+          onClose={onClose}
+          onSaved={vi.fn()}
+          onDeleted={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    return onClose;
+  };
+  const dirty = () => fireEvent.change(screen.getByDisplayValue("Revenue"), { target: { value: "Revenue neto" } });
+
+  it("sin cambios pregunta directo, sin diálogo", () => {
+    const onClose = mount();
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    expect(screen.queryByText("Tienes cambios sin guardar")).not.toBeInTheDocument();
+    expect(assistant.open).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("con cambios avisa que se pierden y no cierra ni pregunta todavía", () => {
+    const onClose = mount();
+    dirty();
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    expect(screen.getByText("Tienes cambios sin guardar")).toBeInTheDocument();
+    expect(screen.getByText("Para preguntar al Asistente se cierra esta métrica y se pierden los cambios.")).toBeInTheDocument();
+    expect(assistant.open).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Seguir editando conserva el borrador", () => {
+    const onClose = mount();
+    dirty();
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(assistant.open).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("Revenue neto")).toBeInTheDocument();
+  });
+
+  it("Descartar y preguntar abre el Asistente y cierra la métrica", () => {
+    const onClose = mount();
+    dirty();
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Descartar y preguntar" }));
+    expect(assistant.open).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -238,7 +238,7 @@ describe("Eliminar una startup: error visible, lista refrescada y fecha de borra
     postMode = "network";
     const { form, confirm } = await openRemove();
     fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar la startup porque no hubo conexión con el servidor");
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No pudimos confirmar si se logró eliminar la startup: no hubo conexión con el servidor. Revisa el estado en la lista");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -348,5 +348,53 @@ describe("Acciones en bloque: avisos, inactivas y selección sin activas (B2, B6
     fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
     fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
     expect(await screen.findByRole("alertdialog")).not.toHaveTextContent("conservan su fecha");
+  });
+  it("eliminar solo inactivas: sin lista de consecuencias y dice que conservan su fecha", async () => {
+    companies = [
+      { company_id: "c2", name: "Vieja Test", is_active: false, is_demo: false },
+      { company_id: "c3", name: "Otra Test", is_active: false, is_demo: false },
+    ];
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Ya están inactivas. Eliminarlas no cambia su fecha de borrado. Hasta entonces las puedes reactivar desde Editar.");
+    expect(confirm).not.toHaveTextContent("Para cada una:");
+    expect(confirm).not.toHaveTextContent("Sus miembros se desvinculan");
+  });
+
+  it("eliminar una sola inactiva usa el singular", async () => {
+    companies = [{ company_id: "c2", name: "Vieja Test", is_active: false, is_demo: false }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Ya está inactiva. Eliminarla no cambia su fecha de borrado. Hasta entonces la puedes reactivar desde Editar.");
+  });
+
+  it("eliminar con mezcla: la lista de consecuencias es solo de las activas", async () => {
+    companies = [
+      { company_id: "c1", name: "Acme Test", is_active: true, is_demo: false },
+      { company_id: "c2", name: "Vieja Test", is_active: false, is_demo: false },
+    ];
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Para las que están activas:");
+    expect(confirm).not.toHaveTextContent("Para cada una:");
+  });
+
+  it("un 5xx al eliminar en bloque no afirma que no se eliminó: pide revisar la lista", async () => {
+    companies = twoActive;
+    postMode = "server-error";
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "No pudimos confirmar la eliminación de 2 startups: Acme Test, Beta Test. Revisa su estado en la lista y vuelve a intentarlo.",
+      ),
+    );
   });
 });

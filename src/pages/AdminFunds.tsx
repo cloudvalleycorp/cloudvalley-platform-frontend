@@ -260,7 +260,7 @@ export default function AdminFunds() {
           ),
         });
       } catch {
-        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action, { mayBePartial: changesActive }));
       }
       const failure = await gatewayFailureMessage(res, action, { mayBePartial: changesActive });
       if (failure) throw new Error(failure);
@@ -356,7 +356,7 @@ export default function AdminFunds() {
           body: JSON.stringify({ action: "delete_fund", fund_id: editing.fund_id }),
         });
       } catch {
-        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action, { mayBePartial: true }));
       }
       const failure = await gatewayFailureMessage(res, action, { mayBePartial: true });
       if (failure) throw new Error(failure);

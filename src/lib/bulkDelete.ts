@@ -4,7 +4,7 @@ const BULK_BATCH_SIZE = 4;
 export async function runBulkRequests(
   ids: string[],
   request: (id: string) => Promise<Response>,
-): Promise<{ ok: string[]; failed: string[]; sessionExpired: boolean }> {
+): Promise<{ ok: string[]; failed: string[]; unconfirmed: string[]; sessionExpired: boolean }> {
   // En lotes en serie: una petición por elemento sin tope saturaba el servidor (límite de 20 vCPU por región).
   const results: PromiseSettledResult<Response>[] = [];
   for (let i = 0; i < ids.length; i += BULK_BATCH_SIZE) {
@@ -12,13 +12,18 @@ export async function runBulkRequests(
   }
   const ok: string[] = [];
   const failed: string[] = [];
+  // Subconjunto de `failed`: un 5xx o la falta de respuesta no prueba que no se aplicó (un 4xx sí).
+  const unconfirmed: string[] = [];
   let sessionExpired = false;
   results.forEach((r, i) => {
     if (r.status === "fulfilled" && r.value.ok) ok.push(ids[i]);
-    else failed.push(ids[i]);
+    else {
+      failed.push(ids[i]);
+      if (r.status === "rejected" || r.value.status >= 500) unconfirmed.push(ids[i]);
+    }
     if (r.status === "fulfilled" && r.value.status === 401) sessionExpired = true;
   });
-  return { ok, failed, sessionExpired };
+  return { ok, failed, unconfirmed, sessionExpired };
 }
 
 const MAX_LISTED = 10;

@@ -91,7 +91,8 @@ describe("MetricInfoSheet: texto del historial según quién puede cargar valore
 
   it("un miembro que puede cargar (sin Editar) lee 'Carga más meses'", () => {
     render1({ canLoadValues: true });
-    expect(screen.getByText(/Carga más meses para ver la evolución\./)).toBeInTheDocument();
+    // La métrica de este bloque es calculada: no se carga, se cargan los datos que usa.
+    expect(screen.getByText(/Carga más meses de los datos que usa para ver la evolución\./)).toBeInTheDocument();
   });
 
   it("quien no carga valores lee que la evolución aparece con más meses, aunque pueda editar", () => {

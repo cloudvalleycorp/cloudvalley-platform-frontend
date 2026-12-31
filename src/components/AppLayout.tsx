@@ -193,6 +193,13 @@ export function AppLayout({
   useEffect(() => {
     setAssistantSelectedMetricId(undefined);
   }, [location.pathname]);
+  // El borrador de una métrica (metricFields) se olvida al pasar a OTRA métrica (/metrics/:id con un id distinto).
+  // No se limpia en todo cambio de ruta: el panel navega a /metrics al preguntar y borraría lo recién enviado.
+  const routeMetricId = matchPath("/metrics/:metricId", location.pathname)?.params.metricId;
+  useEffect(() => {
+    if (!routeMetricId) return;
+    setAssistantMetricFields((current) => (current && current.metric_id !== routeMetricId ? undefined : current));
+  }, [routeMetricId]);
   const companyDetailMatch = matchPath("/companies/:companyId", location.pathname);
   // Founder en /metrics/:metricId (Metrics.tsx, surface "metrics" desde
   // 2026-09-06) — mismo criterio que companyDetailMatch: resuelto por URL,
@@ -332,6 +339,7 @@ export function AppLayout({
                       else onAssistantOpen();
                     } else {
                       setAssistantSelectedMetricId(undefined);
+                      setAssistantMetricFields(undefined);
                       setAssistantOpen((o) => !o);
                     }
                   }}

@@ -71,5 +71,11 @@ export async function gatewayFailureMessage(res: Response, action: string, opts?
   return `No se pudo ${action} porque el servidor falló (error ${res.status}). No se aplicó ningún cambio: reintenta en unos minutos.`;
 }
 
-export const GATEWAY_NETWORK_MESSAGE = (action: string) =>
-  `No se pudo ${action} porque no hubo conexión con el servidor. Revisa tu conexión y reintenta.`;
+/**
+ * Sin respuesta del servidor. Con `mayBePartial` (baja, eliminación o reactivación de organizaciones) el pedido pudo haber llegado:
+ * no se afirma que no se hizo, se pide revisar el estado en la lista.
+ */
+export const GATEWAY_NETWORK_MESSAGE = (action: string, opts?: { mayBePartial?: boolean }) =>
+  opts?.mayBePartial
+    ? `No pudimos confirmar si se logró ${action}: no hubo conexión con el servidor. Revisa el estado en la lista y vuelve a intentarlo.`
+    : `No se pudo ${action} porque no hubo conexión con el servidor. Revisa tu conexión y reintenta.`;

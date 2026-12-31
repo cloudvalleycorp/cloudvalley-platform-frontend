@@ -33,6 +33,7 @@ import { RecordHistoryDialog } from "@/components/metrics/RecordHistoryDialog";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { useMemberNames } from "@/hooks/useMemberNames";
 import { useMemberPermissions } from "@/hooks/useMemberPermissions";
+import { useReadOnly } from "@/hooks/useReadOnly";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { cn } from "@/lib/utils";
@@ -99,6 +100,7 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
   const { user_id: currentUserId } = useAuth();
   const { permissions: memberPerms } = useMemberPermissions(companyId, !isOwner);
   const canEditValues = isOwner || memberPerms?.edit_values === true;
+  const readOnly = useReadOnly();
   // Vista, categoría y período viven en la URL (?view=annual|monthly, ?category=, ?month=YYYY-MM, ?year=YYYY):
   // se puede compartir el enlace y recargar sin perder el lugar. Vista y categoría hacen push; mes y año, replace.
   // Sin ?view=, la última vista elegida (localStorage) es solo el valor por defecto.
@@ -732,7 +734,8 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         entries={financial.entries}
         fundRequired={financial.fundRequired}
         canConnectSource={canConnectSource}
-        canLoadValues={canEditValues}
+        // Cargar solo exige pertenecer a la startup (dueño o miembro); edit_values es para corregir y deshacer.
+        canLoadValues={!readOnly.readOnly && !financial.notEnabled}
       />
 
       {pageMode === "manage" && (
@@ -748,10 +751,6 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
           defaultCategory={activeCat}
           rawFields={rawFields}
           fundRequired={financial.fundRequired}
-          onGoToValues={() => {
-            setCreatingNew(false);
-            setPageMode("data");
-          }}
           privacy={financial.privacy}
           onTogglePrivacy={financial.togglePrivacy}
           onClose={() => {

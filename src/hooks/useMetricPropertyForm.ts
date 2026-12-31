@@ -1,5 +1,5 @@
 import { backendMessage } from "@/lib/apiErrors";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
 import {
@@ -144,6 +144,13 @@ export function useMetricPropertyForm({
     // en cada render, así que esto no pisa cambios sin guardar del usuario.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey, metric]);
+
+  // Hay cambios sin guardar si el borrador difiere de lo guardado (o de un borrador vacío al crear).
+  const isDirty = useMemo(() => {
+    const baseline = metric ? draftFromMetric(metric) : creating ? emptyDraft(defaultCategory, prefill) : null;
+    return baseline ? JSON.stringify(baseline) !== JSON.stringify(draft) : false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, metric, creating]);
 
   const setField = (key: string, value: string | boolean) => setDraft((prev) => ({ ...prev, [key]: value }));
   const setQuery = (query: QuerySpec | null) => setDraft((prev) => ({ ...prev, query }));
@@ -306,6 +313,7 @@ export function useMetricPropertyForm({
 
   return {
     draft,
+    isDirty,
     setField,
     setQuery,
     saving,
