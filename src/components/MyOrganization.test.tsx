@@ -177,3 +177,33 @@ describe("AUD-091: invitar por correo no muestra el error crudo del servidor", (
     expect(screen.queryByText(/INTERNAL_TRACE_xyz/)).toBeNull();
   });
 });
+
+describe("MyOrganization: áreas táctiles y nombre largo", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...org, name: "Un nombre de startup muy largo ".repeat(4) }) });
+    vi.stubGlobal("fetch", fetchMock);
+    auth.value = { role: "user", company_id: "c1", refreshSession: vi.fn() };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("los controles chicos llevan hit-target y el campo de correo usa control-h sin un alto fijo", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
+    await screen.findByText(/Un nombre de startup muy largo/);
+    for (const name of ["Editar nombre", "Copiar código ABC123", "Regenerar", "Compartir enlace de invitación"]) {
+      const el = screen.getByRole("button", { name }) ;
+      expect(el.className, name).toContain("hit-target");
+    }
+    const email = screen.getByLabelText("Correo de la persona a invitar");
+    expect(email.className).toContain("control-h");
+    expect(email.className).not.toContain("h-btn-md");
+  });
+
+  it("el nombre largo parte en líneas en vez de cortarse con puntos suspensivos", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
+    const name = await screen.findByText(/Un nombre de startup muy largo/);
+    expect(name.className).toContain("min-w-0");
+    expect(name.className).toContain("break-words");
+    expect(name.className).not.toContain("truncate");
+  });
+});

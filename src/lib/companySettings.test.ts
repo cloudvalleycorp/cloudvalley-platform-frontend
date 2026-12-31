@@ -125,4 +125,11 @@ describe("saveFailure: un solo mensaje para las tres pantallas", () => {
     expect(saveFailure({ status: 400, field: "timezone" }).msg).toBe("El huso horario no es válido. Elígelo de la lista.");
     expect(saveFailure({ status: null, message: "crudo" }).msg).toBe("No pudimos guardar la configuración. Prueba de nuevo.");
   });
+
+  it("AUD-503: un 400 usa el mensaje propio del campo y un 401 dice que la sesión terminó", async () => {
+    const { saveFailure } = await import("@/lib/companySettings");
+    expect(saveFailure({ status: 400, field: "base_currency", message: "TEXTO_CRUDO" }).msg).toBe("La moneda base no es válida.");
+    expect(saveFailure({ status: 400, message: "TEXTO_CRUDO" }).msg).not.toContain("TEXTO_CRUDO");
+    expect(saveFailure({ status: 401 }).msg).toBe("Tu sesión terminó. Inicia sesión de nuevo.");
+  });
 });

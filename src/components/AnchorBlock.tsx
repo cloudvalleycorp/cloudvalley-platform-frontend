@@ -29,7 +29,7 @@ export function AnchorBlock({ id, label, children, className }: { id: string; la
     </Button>
   );
   return (
-    <div id={sectionAnchorDomId(id)} tabIndex={-1} aria-label={label} role="group" className={`scroll-mt-header outline-none focus-visible:shadow-focus rounded-btn ${className ?? ""}`} data-testid={`block-${id}`}>
+    <div id={sectionAnchorDomId(id)} tabIndex={-1} aria-label={label} role="group" className={`scroll-mt-header -m-1 p-1 outline-none focus-visible:shadow-focus rounded-btn ${className ?? ""}`} data-testid={`block-${id}`}>
       {typeof children === "function" ? (
         children(action)
       ) : (

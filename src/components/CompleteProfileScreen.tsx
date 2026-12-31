@@ -44,19 +44,28 @@ export function CompleteProfileScreen({ onSkip }: { onSkip: () => void }) {
         return;
       }
       if (!res.ok) {
-        let msg = "No se pudo guardar tu nombre";
-        try {
-          const data = await res.json();
-          if (data?.error) msg = data.error;
-        } catch {
-          // ignore
-        }
-        toast.error(msg);
+        // Mensaje fijo por causa: el texto crudo del servidor no es copy de producto.
+        toast.error(
+          res.status === 403
+            ? "No tienes permiso para guardar este nombre."
+            : res.status === 429
+              ? "Hiciste muchos intentos. Espera unos minutos y vuelve a intentar."
+              : res.status === 400
+                ? "Revisa tu nombre: no pudimos guardarlo."
+                : "No pudimos guardar tu nombre. Prueba de nuevo en unos segundos.",
+        );
         return;
       }
-      await refreshSession();
+      // El nombre ya quedó guardado: si la sesión no se pudo refrescar, se dice y se ofrece recargar en vez de dejar la pantalla igual.
+      const refreshed = await refreshSession();
+      if (!refreshed) {
+        toast.success("Guardamos tu nombre. Recarga la página para continuar.", {
+          duration: Infinity,
+          action: { label: "Recargar", onClick: () => window.location.reload() },
+        });
+      }
     } catch {
-      toast.error("No se pudo guardar tu nombre. Revisa tu conexión.");
+      toast.error("No hay conexión. Revisa tu red y vuelve a intentar.");
     } finally {
       setSaving(false);
     }

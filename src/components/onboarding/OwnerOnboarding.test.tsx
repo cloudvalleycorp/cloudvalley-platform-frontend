@@ -160,11 +160,12 @@ describe("OwnerOnboarding", () => {
   });
 
   it("un error al guardar se muestra y deja reintentar", async () => {
-    save.mockRejectedValueOnce(Object.assign(new Error("El formato de números no es válido."), { status: 400 }));
+    save.mockRejectedValueOnce(Object.assign(new Error("TEXTO_CRUDO_DEL_SERVIDOR"), { status: 400, field: "number_format" }));
     renderAt("/onboarding?step=2");
     fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y seguir" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("El formato de números no es válido.");
+    expect(screen.queryByText(/TEXTO_CRUDO_DEL_SERVIDOR/)).toBeNull();
     expect(screen.getByRole("button", { name: "Guardar y seguir" })).toBeEnabled();
   });
 

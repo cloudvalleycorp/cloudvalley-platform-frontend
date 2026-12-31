@@ -527,7 +527,6 @@ export function MyOrganization() {
             <Input
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
-              className="h-btn-md"
               aria-label={org.type === "company" ? "Nombre de la startup" : "Nombre de la organización"}
               autoFocus
             />
@@ -542,7 +541,7 @@ export function MyOrganization() {
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="text-lg font-medium tracking-heading flex-1 min-w-0 truncate">
+            <div className="text-lg font-medium tracking-heading flex-1 min-w-0 break-words">
               {org.name}
             </div>
             {org.is_owner && nameLockedByAdmin && (
@@ -554,7 +553,7 @@ export function MyOrganization() {
               <button
                 type="button"
                 onClick={() => setEditingName(true)}
-                className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
+                className="hit-target inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
                 title="Editar nombre"
                 aria-label="Editar nombre"
               >
@@ -571,7 +570,7 @@ export function MyOrganization() {
             <button
               type="button"
               onClick={copy}
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-btn border border-border bg-surface-sidebar font-mono text-base tracking-code hover:border-border-strong transition-all focus-visible:outline-none focus-visible:shadow-focus "
+              className="hit-target inline-flex items-center gap-2 px-3 py-2 rounded-btn border border-border bg-surface-sidebar font-mono text-base tracking-code hover:border-border-strong transition-all focus-visible:outline-none focus-visible:shadow-focus "
               title="Copiar código"
               aria-label={`Copiar código ${org.join_code}`}
             >
@@ -592,7 +591,7 @@ export function MyOrganization() {
               type="button"
               onClick={() => setConfirmRegenerate(true)}
               disabled={regenerating}
-              className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text disabled:opacity-50"
+              className="hit-target inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text disabled:opacity-50"
               title={org.join_code ? "Regenerar código" : "Generar código"}
             >
               <RefreshCw size={12} strokeWidth={1.5} />
@@ -605,7 +604,7 @@ export function MyOrganization() {
             <button
               type="button"
               onClick={copyInviteLink}
-              className="inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
+              className="hit-target inline-flex min-h-6 items-center gap-2 text-xs text-text-secondary hover:text-text"
             >
               {copiedLink ? (
                 <Check size={12} strokeWidth={1.5} />
@@ -636,7 +635,7 @@ export function MyOrganization() {
                   setInviteEmail(e.target.value);
                   setInviteEmailNote(null);
                 }}
-                className="h-btn-md flex-1 min-w-field-lg"
+                className="flex-1 min-w-field-lg"
               />
               <Button
                 size="sm"
@@ -727,7 +726,7 @@ export function MyOrganization() {
                 {org.type === "company" ? (
                   <ListSelect id="org-industry" value={industryDraft} onChange={setIndustryDraft} options={asOptions(INDUSTRIES)} placeholder="Elegir industria" />
                 ) : (
-                  <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} className="h-btn-md" />
+                  <Input id="org-industry" value={industryDraft} onChange={(e) => setIndustryDraft(e.target.value)} />
                 )}
               </FormField>
               <FormField label={org.type === "fund" ? "Tesis de inversión" : "Vertical"} htmlFor="org-vertical">
@@ -739,7 +738,6 @@ export function MyOrganization() {
                     placeholder="Ej: Seed · B2B SaaS Latam"
                     value={verticalDraft}
                     onChange={(e) => setVerticalDraft(e.target.value)}
-                    className="h-btn-md"
                   />
                 )}
               </FormField>
@@ -750,7 +748,6 @@ export function MyOrganization() {
                   placeholder="https://"
                   value={websiteDraft}
                   onChange={(e) => setWebsiteDraft(e.target.value)}
-                  className="h-btn-md"
                 />
               </FormField>
               <FormField label="Sitio web público" htmlFor="org-website-url">
@@ -760,7 +757,6 @@ export function MyOrganization() {
                   placeholder="https://tuempresa.com"
                   value={websiteUrlDraft}
                   onChange={(e) => setWebsiteUrlDraft(e.target.value)}
-                  className="h-btn-md"
                 />
               </FormField>
               <FormField label="LinkedIn" htmlFor="org-linkedin">
@@ -769,7 +765,6 @@ export function MyOrganization() {
                   placeholder="linkedin.com/company/tu-startup"
                   value={linkedinDraft}
                   onChange={(e) => setLinkedinDraft(e.target.value)}
-                  className="h-btn-md"
                 />
               </FormField>
               {org.type === "company" && (
@@ -800,7 +795,6 @@ export function MyOrganization() {
                   type="number"
                   value={targetDraft}
                   onChange={(e) => setTargetDraft(e.target.value)}
-                  className="h-btn-md"
                 />
               </FormField>
               )}

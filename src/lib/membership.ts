@@ -1,6 +1,7 @@
 import { redirectToLogin } from "@/lib/navigation";
 import { toast } from "sonner";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { backendMessage } from "@/lib/apiErrors";
 
 export const ACCEPT_INVITE_URL = `${API_BASE_URL}/accept-invite`;
 export const REQUEST_MEMBERSHIP_URL = `${API_BASE_URL}/request-membership`;
@@ -127,7 +128,7 @@ export function getPendingMembership(): { code: string; requestedAt: number } | 
  * Central error handling for membership endpoints:
  * - 401 → redirect to /login
  * - 403 → toast de falta de permiso
- * - 400 → toast with `error` field
+ * - 400/409 → toast con la frase del servidor (`backendMessage`), nunca un código crudo
  * Returns true when handled (caller should abort). False when response is OK.
  */
 export async function handleMembershipError(res: Response): Promise<boolean> {
@@ -147,12 +148,10 @@ export async function handleMembershipError(res: Response): Promise<boolean> {
     return true;
   }
   if (res.status === 400 || res.status === 409) {
-    try {
-      const data = await res.json();
-      toast.error(typeof data?.error === "string" && data.error ? data.error : "No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.");
-    } catch {
-      toast.error("No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.");
-    }
+    // El servidor manda `message` o un `error` en español llano; un `error` que es solo un código (duplicate_metric) nunca se muestra.
+    const fallback = "No pudimos guardar el cambio. Revisa los datos y prueba de nuevo.";
+    const data = await res.json().catch(() => null);
+    toast.error(backendMessage(data, fallback));
     return true;
   }
   toast.error(

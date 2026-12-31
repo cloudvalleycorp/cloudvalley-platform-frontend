@@ -78,13 +78,21 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
       }
       if (!res.ok) {
         // Mensaje fijo: el texto crudo del servidor no es copy de producto.
-        toast.error(res.status === 403 ? "No tienes permiso para editar este perfil." : "No se pudo actualizar el perfil. Intenta de nuevo.");
+        toast.error(
+          res.status === 403
+            ? "No tienes permiso para editar este perfil."
+            : res.status === 429
+              ? "Hiciste muchos intentos. Espera unos minutos y vuelve a intentar."
+              : res.status === 400
+                ? "Revisa los datos del perfil: no pudimos guardarlos."
+                : "No pudimos actualizar el perfil. Prueba de nuevo en unos segundos.",
+        );
         return;
       }
       toast.success("Perfil actualizado");
       await refreshSession();
     } catch {
-      toast.error("No se pudo actualizar el perfil");
+      toast.error("No hay conexión. Revisa tu red y vuelve a intentar.");
     } finally {
       setSavingProfile(false);
     }
@@ -116,7 +124,13 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         return;
       }
       if (res.status === 403) {
-        setEmailError("No tienes permiso para cambiar el correo de esta cuenta.");
+        // 403 con code `recent_login_required`: la cuenta tiene permiso, pero hace falta un ingreso reciente (verificado en request-email-change).
+        const data = await res.json().catch(() => null);
+        setEmailError(
+          data?.code === "recent_login_required"
+            ? "Por seguridad, vuelve a ingresar con el enlace de tu correo y repite el cambio."
+            : "No tienes permiso para cambiar el correo de esta cuenta.",
+        );
         return;
       }
       if (res.status === 429) {
@@ -132,7 +146,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
         return;
       }
       if (!res.ok) {
-        setEmailError("No pudimos enviar el enlace. Intenta de nuevo.");
+        setEmailError("No pudimos enviar el enlace. Prueba de nuevo en unos segundos.");
         return;
       }
       setEmailModalOpen(false);
@@ -176,7 +190,6 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
                 id="profile-full-name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="h-btn-md"
                 placeholder="Tu nombre"
               />
             </FormField>
@@ -185,7 +198,6 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
                 id="profile-role-title"
                 value={roleTitle}
                 onChange={(e) => setRoleTitle(e.target.value)}
-                className="h-btn-md"
                 placeholder={role === "investor" ? "Ej: Partner, Analista" : role === "admin" ? "Ej: Operaciones" : "Ej: CEO, CFO, Head of Growth"}
               />
             </FormField>
@@ -196,7 +208,6 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
               id="profile-linkedin"
               value={linkedinUrl}
               onChange={(e) => setLinkedinUrl(e.target.value)}
-              className="h-btn-md"
               placeholder="linkedin.com/in/tu-usuario"
             />
           </FormField>
@@ -208,7 +219,7 @@ export function ProfileSection({ headerAction }: { headerAction?: ReactNode } = 
           <div className="space-y-2 pt-1 border-t border-border">
             <Label className="pt-4 block">Correo</Label>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex-1 min-w-field-lg h-btn-md px-3 flex items-center rounded-btn border border-border bg-surface-sidebar text-base text-text">
+              <div className="flex-1 min-w-field-lg control-h px-3 flex items-center rounded-btn border border-border bg-surface-sidebar text-base text-text">
                 {email ?? "Sin dato"}
               </div>
               <Button

@@ -57,14 +57,16 @@ export function saveFailure(err: unknown): SaveFailure {
   }
   if (e?.status === 400) {
     if (e.field === "timezone") return { msg: "El huso horario no es válido. Elígelo de la lista." };
-    if (e.message) return { msg: e.message };
+    // Mensaje propio por campo: nunca el texto del error tal cual llegó.
+    return { msg: invalidMessage(e.field) };
   }
+  if (e?.status === 401) return { msg: "Tu sesión terminó. Inicia sesión de nuevo." };
   return { msg: SAVE_FAILED_MESSAGE };
 }
 
 const NETWORK_MESSAGE = "No pudimos conectar con CloudValley. Revisa tu conexión y prueba de nuevo.";
 
-function invalidMessage(field?: string): string {
+export function invalidMessage(field?: string): string {
   if (field === "number_format") return "El formato de números no es válido.";
   if (field === "timezone") return "El huso horario no es válido.";
   if (field === "base_currency") return "La moneda base no es válida.";

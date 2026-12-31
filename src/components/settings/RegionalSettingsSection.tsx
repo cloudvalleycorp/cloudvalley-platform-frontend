@@ -8,7 +8,7 @@ import { FormField } from "@/components/FormField";
 import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { TimezoneCombobox, timezoneLabel } from "@/components/settings/TimezoneCombobox";
 import styles from "./regional.module.css";
-import { saveFailure, type NumberFormat, type SaveFailure } from "@/lib/companySettings";
+import { invalidMessage, saveFailure, type NumberFormat, type SaveFailure } from "@/lib/companySettings";
 import { NumberFormatChoice } from "@/components/settings/NumberFormatChoice";
 import { CurrencyCombobox } from "@/components/settings/CurrencyCombobox";
 import { suggestCurrency } from "@/lib/currencies";
@@ -21,7 +21,7 @@ function messageFor(err: unknown, action: "cargar" | "guardar"): string {
   if (status === 403) return OWNER_ONLY;
   if (status === 404) return "Esta opción todavía no está disponible.";
   if (status === 401) return "Tu sesión terminó. Inicia sesión de nuevo.";
-  if (status === 400 && err instanceof Error && err.message) return err.message;
+  if (status === 400) return invalidMessage((err as { field?: string } | null)?.field);
   return `No pudimos ${action} tu configuración. Prueba de nuevo en un momento.`;
 }
 
@@ -142,7 +142,7 @@ export function RegionalSettingsSection() {
 
         <fieldset className="space-y-2" disabled={disabled}>
           <legend className="text-base font-medium mb-2">Formato de números</legend>
-          <NumberFormatChoice idPrefix="number-format" value={format} suggested={null} onChange={setFormat} disabled={disabled} describedBy="number-format-note" />
+          <NumberFormatChoice idPrefix="number-format" value={format} suggested={null} onChange={(v) => { setSaveFail(null); setFormat(v); }} disabled={disabled} describedBy="number-format-note" />
           <p id="number-format-note" className="text-xs text-text-secondary text-pretty">
             Los valores ya cargados no cambian. Los números que cargues a partir de ahora se leen con este formato.
           </p>
@@ -158,7 +158,7 @@ export function RegionalSettingsSection() {
             value={timezone}
             zones={zones}
             suggested={suggested}
-            onChange={setTimezone}
+            onChange={(v) => { setSaveFail(null); setTimezone(v); }}
             disabled={disabled}
           />
           {showSuggestion && (
@@ -184,7 +184,7 @@ export function RegionalSettingsSection() {
             placeholder="Elige tu moneda"
             value={baseCurrency}
             suggested={currencySuggestion}
-            onChange={setBaseCurrency}
+            onChange={(v) => { setSaveFail(null); setBaseCurrency(v); }}
             disabled={disabled}
           />
         </FormField>

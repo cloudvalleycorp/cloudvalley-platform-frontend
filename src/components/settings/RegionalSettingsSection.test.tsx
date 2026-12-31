@@ -286,4 +286,28 @@ describe("RegionalSettingsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("El huso horario no es válido.");
   });
+
+  it("AUD-503: un 400 no muestra el texto del error, solo el mensaje propio del campo", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockRejectedValue(new CompanySettingsError("TEXTO_CRUDO_DEL_SERVIDOR", 400));
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Algún valor de la configuración no es válido");
+    expect(alert).not.toHaveTextContent("TEXTO_CRUDO_DEL_SERVIDOR");
+  });
+
+  it("AUD-503: el 401 al guardar dice que la sesión terminó, y el error se borra al editar", async () => {
+    api.get.mockResolvedValue(unconfigured);
+    api.save.mockRejectedValue(new CompanySettingsError("x", 401));
+    renderIt();
+    await screen.findByText(/Todavía no configuraste/);
+    fireEvent.click(screen.getByRole("radio", { name: /1\.234,56/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tu sesión terminó. Inicia sesión de nuevo.");
+    fireEvent.click(screen.getByRole("radio", { name: /1,234\.56/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

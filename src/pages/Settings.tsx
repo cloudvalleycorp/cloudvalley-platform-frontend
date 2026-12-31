@@ -125,13 +125,13 @@ export default function Settings() {
           )}
 
           <TabsContent value="account" className="mt-6">
-            <div className="grid items-start gap-8 lg:grid-cols-2">
-              <div className="space-y-8">
+            <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+              <div className="min-w-0 space-y-8">
                 <AnchorBlock id="profile" label="Perfil">
                   {(copyLink) => <ProfileSection headerAction={copyLink} />}
                 </AnchorBlock>
               </div>
-              <div className="space-y-8">
+              <div className="min-w-0 space-y-8">
                 {legal?.marketing_label && (
                   <AnchorBlock id="news" label="Novedades por correo">
                     {(copyLink) => <MarketingConsentSection headerAction={copyLink} />}
@@ -147,15 +147,16 @@ export default function Settings() {
 
           {showOrgTab && hasOrganization && (
             <TabsContent value="organization" className="mt-6 space-y-8">
-              <div className="grid items-start gap-8 lg:grid-cols-2">
-                <AnchorBlock id="organization" label={role === "investor" ? "Datos de la organización" : "Datos de la startup"} className="space-y-8">
+              <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+                <AnchorBlock id="organization" label={role === "investor" ? "Datos de la organización" : "Datos de la startup"} className="min-w-0 space-y-8">
                   <MyOrganization />
-                  {role === "user" && <RegionalSettingsSection />}
                 </AnchorBlock>
-                <AnchorBlock id="members" label="Miembros y permisos">
+                <AnchorBlock id="members" label="Miembros y permisos" className="min-w-0">
                   <OrganizationSection />
                 </AnchorBlock>
               </div>
+              {/* Números, huso horario y moneda: a todo el ancho para no dejar un hueco en la columna corta. */}
+              {role === "user" && <RegionalSettingsSection />}
               {is_owner && !deleted && (
                 <AnchorBlock id="danger-zone" label="Zona de peligro" className="empty:hidden">
                   {(copyLink) => <AccountSection kind="organization" headerAction={copyLink} onOrganizationDeleted={setDeleted} />}
