@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import ReportEditor from "@/pages/ReportEditor";
 
 // El header real vive en AppLayout: el mock reproduce solo su botón Asistente, que llama a onAssistantOpen como el real.
@@ -622,5 +622,127 @@ describe("ReportEditor: el mes por defecto es el último mes cerrado (FND-19)", 
     renderPage("/reporting/r1?mode=preview");
     const trigger = await screen.findByRole("combobox", { name: "Seleccionar período" });
     await waitFor(() => expect(trigger).toHaveTextContent("Oct 2026"));
+  });
+});
+
+describe("ReportEditor: edición sin guardar y versión (AUD-532, 533, 534, 554)", () => {
+  const updates: Record<string, unknown>[] = [];
+  let reportCalls = 0;
+  let recordsCalls = 0;
+
+  function mockEditFetch(report: Record<string, unknown>, afterUpdate?: Record<string, unknown>) {
+    updates.length = 0;
+    reportCalls = 0;
+    recordsCalls = 0;
+    let current = report;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = String(url).split("?")[0];
+        if (path.endsWith("/get-financial-report")) {
+          reportCalls += 1;
+          return json(current);
+        }
+        if (path.endsWith("/update-financial-report")) {
+          const body = JSON.parse(String(init?.body));
+          updates.push(body);
+          // Como el servidor real: un guardado con una versión vieja es un 409.
+          if (body.expected_updated_at !== undefined && body.expected_updated_at !== current.updated_at) return json({ error: "x" }, 409);
+          if (afterUpdate) current = { ...current, ...afterUpdate };
+          return json({ report_id: "r1" });
+        }
+        if (path.endsWith("/list-metrics")) return json({ metrics: [CAC, MRR] });
+        if (path.endsWith("/list-records")) {
+          recordsCalls += 1;
+          return json({ records: [] });
+        }
+        if (path.endsWith("/list-connections")) return json({ connections: [] });
+        if (path.endsWith("/list-financial-report-shares")) return json({ shares: [] });
+        return json({});
+      })
+    );
+  }
+
+  function GoTo({ to }: { to: string }) {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(to, { replace: true })}>Ir a {to}</button>;
+  }
+  function renderWithGo(to: string) {
+    return render(
+      <MemoryRouter initialEntries={["/reporting/r1"]}>
+        <Routes>
+          <Route path="/reporting/:reportId" element={<ReportEditor />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <GoTo to={to} />
+        <Where />
+      </MemoryRouter>
+    );
+  }
+
+  it("AUD-532: fijar el período y luego guardar el contenido no da un falso 409", async () => {
+    mockEditFetch({ ...REPORT, period: null }, { period: "2026-09", updated_at: "2026-10-30T10:05:00Z" });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^Fijar / }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    await waitFor(() => expect(reportCalls).toBeGreaterThan(1));
+    fireEvent.change(await screen.findByLabelText("Nombre del reporte"), { target: { value: "Otro nombre" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(updates).toHaveLength(2));
+    expect(updates[1].expected_updated_at).toBe("2026-10-30T10:05:00Z");
+    await waitFor(() => expect(screen.queryByText(/Otra persona cambió este reporte/)).toBeNull());
+  });
+
+  it("AUD-532: fijar el período no descarta lo que se escribió sin guardar", async () => {
+    mockEditFetch({ ...REPORT, period: null }, { period: "2026-09", updated_at: "2026-10-30T10:05:00Z" });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Nombre del reporte"), { target: { value: "Borrador mío" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Fijar / }));
+    await waitFor(() => expect(reportCalls).toBeGreaterThan(1));
+    expect(screen.getByLabelText("Nombre del reporte")).toHaveValue("Borrador mío");
+  });
+
+  it("AUD-533: cambiar el mes conserva lo escrito sin guardar y vuelve a pedir solo los valores", async () => {
+    mockEditFetch(REPORT);
+    renderWithGo("/reporting/r1?period=2026-08");
+    fireEvent.change(await screen.findByLabelText("Nombre del reporte"), { target: { value: "Sin guardar" } });
+    const before = recordsCalls;
+    fireEvent.click(screen.getByRole("button", { name: /^Ir a / }));
+    await waitFor(() => expect(recordsCalls).toBeGreaterThan(before));
+    expect(screen.getByLabelText("Nombre del reporte")).toHaveValue("Sin guardar");
+  });
+
+  it("AUD-534: salir por un enlace de la app con cambios pide confirmación y no navega hasta confirmar", async () => {
+    mockEditFetch(REPORT);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Nombre del reporte"), { target: { value: "Cambio" } });
+    fireEvent.click(screen.getByRole("link", { name: "Reporting" }));
+    expect(await screen.findByText("¿Salir sin guardar?")).toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).toBe("/reporting/r1");
+    fireEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(screen.getByTestId("where").textContent).toBe("/reporting/r1");
+    fireEvent.click(screen.getByRole("link", { name: "Reporting" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/reporting"));
+  });
+
+  it("AUD-534: sin cambios el enlace navega directo, sin diálogo", async () => {
+    mockEditFetch(REPORT);
+    renderPage();
+    await screen.findByLabelText("Nombre del reporte");
+    fireEvent.click(screen.getByRole("link", { name: "Reporting" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/reporting"));
+    expect(screen.queryByText("¿Salir sin guardar?")).toBeNull();
+  });
+
+  it("AUD-554: el diálogo de eliminar sección nombra el botón real, Guardar borrador", async () => {
+    mockEditFetch(REPORT);
+    renderPage();
+    await screen.findByLabelText("Nombre del reporte");
+    fireEvent.keyDown(screen.getByRole("button", { name: /Opciones de la sección 1/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Eliminar sección/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Guardar borrador");
+    expect(screen.getByRole("button", { name: "Guardar borrador", hidden: true })).toBeInTheDocument();
   });
 });

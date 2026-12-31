@@ -257,7 +257,11 @@ export default function ReportEditor() {
   // SUMLAST/AVGLAST/YTD sigan calculando — cambiar de período refetchea.
   const recordsRange = useMemo(() => periodRange(period, 24), [period]);
 
-  const loadReport = async (opts: { showLoading: boolean }) => {
+  // report: "replace" pisa nombre y secciones con lo del servidor (carga inicial, Guardar, Reintentar);
+  // "keepDraft" refresca el estado del servidor (updated_at, versión, período) sin tocar lo que se está escribiendo;
+  // "skip" solo vuelve a pedir métricas, valores y fondos (cambio del mes en Vista previa).
+  const loadReport = async (opts: { showLoading: boolean; report?: "replace" | "keepDraft" | "skip" }) => {
+    const reportMode = opts.report ?? "replace";
     if (!reportId || !company_id) return;
     if (opts.showLoading) {
       setLoadingReport(true);
@@ -290,13 +294,15 @@ export default function ReportEditor() {
         return;
       }
       const failed: string[] = [];
-      {
+      if (reportMode !== "skip") {
         const data = await reportRes.json();
         const loadedName = data.name ?? "";
         const loadedSections = Array.isArray(data.sections) ? data.sections : [];
-        setName(loadedName);
-        setSections(loadedSections);
-        savedSnapshotRef.current = JSON.stringify({ name: loadedName, sections: loadedSections });
+        if (reportMode === "replace") {
+          setName(loadedName);
+          setSections(loadedSections);
+          savedSnapshotRef.current = JSON.stringify({ name: loadedName, sections: loadedSections });
+        }
         const loadedPeriod: string | null = data.period ?? null;
         setSavedPeriod(loadedPeriod);
         reportUpdatedAtRef.current = data.updated_at ?? null;
@@ -382,7 +388,41 @@ export default function ReportEditor() {
   useEffect(() => {
     loadReport({ showLoading: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reportId, company_id, recordsRange.from, recordsRange.to]);
+  }, [reportId, company_id]);
+
+  // Cambiar el mes de la Vista previa solo vuelve a pedir los valores: no recarga el reporte
+  // ni descarta lo que se escribió sin guardar (AUD-533). La primera carga ya trae su rango.
+  const lastRangeKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${recordsRange.from}|${recordsRange.to}`;
+    const previous = lastRangeKey.current;
+    lastRangeKey.current = key;
+    if (previous === null || previous === key || periodInitializedFor.current !== reportId) return;
+    loadReport({ showLoading: false, report: "skip" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordsRange.from, recordsRange.to]);
+
+  // Salir de la pantalla por un enlace de la app con cambios sin guardar pide confirmación (AUD-534).
+  // La app usa BrowserRouter (sin data router), así que useBlocker no está disponible: se intercepta el clic
+  // en enlaces internos. Atrás/Adelante del navegador y cerrar la pestaña los cubre solo beforeunload.
+  const [pendingLeave, setPendingLeave] = useState<string | null>(null);
+  useEffect(() => {
+    if (!is_owner) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || (anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      if (!hasUnsavedChanges(name, sections)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingLeave(url.pathname + url.search + url.hash);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [is_owner, name, sections]);
 
   // Solo el owner puede editar (todo lo demás queda gateado a is_owner más
   // abajo) — nunca había ningún aviso de cambios sin guardar, se podía
@@ -598,6 +638,9 @@ export default function ReportEditor() {
         return;
       }
       setSavedPeriod(previewedPeriod);
+      // El guardado cambió el updated_at del servidor: sin traerlo, el próximo Guardar daría un 409 falso (AUD-532).
+      // keepDraft no toca lo que se está escribiendo.
+      await loadReport({ showLoading: false, report: "keepDraft" });
       toast.success(`El reporte ahora muestra ${MONTH_LABELS[period.month - 1]} ${period.year}`);
     } catch {
       toast.error("No se pudo fijar el período");
@@ -1515,15 +1558,34 @@ export default function ReportEditor() {
       />
 
       <ConfirmationDialog
+        open={pendingLeave !== null}
+        onOpenChange={(o) => !o && setPendingLeave(null)}
+        title="¿Salir sin guardar?"
+        description="Tienes cambios sin guardar en este reporte. Si sales ahora, se pierden."
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Seguir editando"
+        variant="destructive"
+        onConfirm={() => {
+          const target = pendingLeave;
+          setPendingLeave(null);
+          if (target) {
+            // El snapshot actual deja de contar como pendiente para que el aviso del navegador no se repita.
+            savedSnapshotRef.current = JSON.stringify({ name, sections });
+            navigate(target);
+          }
+        }}
+      />
+
+      <ConfirmationDialog
         open={confirmRemoveSection !== null}
         onOpenChange={(o) => !o && setConfirmRemoveSection(null)}
         title="¿Eliminar esta sección?"
         description={(() => {
-          if (confirmRemoveSection === null) return "El cambio se guarda recién cuando presionas Guardar.";
+          if (confirmRemoveSection === null) return "El cambio se guarda recién cuando presionas Guardar borrador.";
           const target = sections[confirmRemoveSection];
-          if (!target || target.blocks.length === 0) return "El cambio se guarda recién cuando presionas Guardar.";
+          if (!target || target.blocks.length === 0) return "El cambio se guarda recién cuando presionas Guardar borrador.";
           const label = target.title?.trim() ? `"${target.title}"` : "esta sección";
-          return `Se borra ${label} con sus ${target.blocks.length} métrica${target.blocks.length === 1 ? "" : "s"}. El cambio se guarda recién cuando presionas Guardar.`;
+          return `Se borra ${label} con sus ${target.blocks.length} métrica${target.blocks.length === 1 ? "" : "s"}. El cambio se guarda recién cuando presionas Guardar borrador.`;
         })()}
         confirmLabel="Eliminar"
         variant="destructive"
