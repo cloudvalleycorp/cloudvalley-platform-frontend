@@ -218,5 +218,5 @@ describe("terminología: ningún texto del bloque Conexiones de IA ni de su lín
   });
 });
 function entityArg(key: string, entity: string): string {
-  return ["ai_connect_org_disabled", "ai_connect_owners_only", "ai_connect_owners_unknown", "ai_connections_empty_help"].includes(key) ? entity : "Acme";
+  return ["ai_connect_org_disabled", "ai_connect_owners_only", "ai_connect_owners_unknown", "ai_connect_first_step"].includes(key) ? entity : "Acme";
 }

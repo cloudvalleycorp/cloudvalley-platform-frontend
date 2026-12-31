@@ -425,13 +425,30 @@ export const memoryText = {
   retry: "Reintentar",
   generic_action_error: "No pudimos completar la acción. Recarga la página y prueba de nuevo.",
   ai_connections_title: "Conexiones de IA",
-  ai_connections_intro: (organization: string) =>
-    `Las IA que conectaste a ${organization}. Pueden leer sus métricas y su memoria, y proponer entradas que tu equipo confirma.`,
-  ai_connections_intro_fund: (organization: string) =>
-    `Las IA que conectaste a ${organization}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma.`,
+  ai_connections_intro: (organization: string) => `Conecta tu IA, por ejemplo Claude, para usar los datos de ${organization} desde un chat. Actúa con tus permisos.`,
+  ai_can_do_title: "Qué puede hacer una IA conectada",
+  // Fuente: shared/mcp_views.py TOOLS (startup: 4 grupos de capacidades; fondo: 3).
+  ai_can_do_startup: (isOwner: boolean): string[] => [
+    "Consultar tus métricas por mes. Por ejemplo: «¿Cómo evolucionaron mis ventas en los últimos 6 meses?»",
+    "Cargar valores mensuales que faltan. Por ejemplo: «Carga las ventas de marzo de este archivo y muéstrame antes qué vas a guardar.»",
+    isOwner
+      ? "Deshacer una carga que hiciste desde tu IA, o la de un miembro de tu equipo si pasaron menos de 72 horas."
+      : "Deshacer una carga que hiciste desde tu IA, si pasaron menos de 72 horas.",
+    "Leer la memoria de tu startup, que son las reglas y los términos que confirmó tu equipo, y proponer cambios. Se usan cuando se confirman en CloudValley.",
+  ],
+  ai_can_do_startup_note: "No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, así que revísalos.",
+  ai_can_do_startup_not_yet: "No puede ver archivos del Data Room, reportes ni tareas, crear métricas, ver las fórmulas o los resultados de tus métricas calculadas, ni corregir valores ya cargados.",
+  ai_can_do_fund: [
+    "Ver qué startups tienes conectadas.",
+    "Consultar y comparar las métricas que comparten con tu fondo. Por ejemplo: «Compara el crecimiento de ingresos de mis startups en el último trimestre.»",
+    "Leer la memoria de tu fondo, que son los criterios que confirmó tu equipo, y proponer cambios. Se usan cuando se confirman en CloudValley.",
+  ],
+  ai_can_do_fund_not_yet: "No puede ver archivos del Data Room, reportes ni tareas, ni los resultados de las métricas calculadas. Tampoco carga datos.",
   ai_connections_scope: "Solo ves las IA que conectaste tú. Cada persona desconecta las suyas.",
   ai_connections_empty: (organization: string) => `No tienes ninguna IA conectada a ${organization}.`,
-  ai_connections_empty_help: (entity: Entity) => `Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en tu ${entity}.`,
+  ai_connect_first_step: (entity: Entity) =>
+    `Para empezar: usa Abrir o copia la dirección, pégala en tu IA, permite el acceso y pídele algo, por ejemplo ${entity === "fondo" ? "«¿Qué startups tengo conectadas?»" : "«¿Qué métricas tengo cargadas?»"}`,
+  ai_connections_empty_help: "Las conexiones vencen. Si tu IA dejó de funcionar, vuelve a conectarla aquí.",
   ai_connect_address_label: (direction: string) => `Dirección para tu IA: ${direction}`,
   ai_connect_copy: "Copiar dirección",
   ai_connect_copied: "Dirección copiada.",
@@ -441,11 +458,17 @@ export const memoryText = {
   ai_connections_list_label: "Tus conexiones",
   ai_connect_steps_title: (registeredClient: string) => `Cómo agregarla en ${registeredClient}`,
   ai_connect_address_error: "No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc.",
-  ai_connect_how: "Copia esta dirección y agrégala como conector en tu IA.",
-  ai_connect_no_clients: "Agrega esta dirección como conector en tu IA. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc.",
-  ai_connect_paused: "Usar una IA conectada está en pausa por ahora. Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa.",
-  ai_connect_no_plan: "Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar.",
-  ai_connect_no_plan_member: "El plan lo gestiona el dueño de tu startup. Si te interesa, coméntaselo.",
+  ai_connect_how: "Usa el botón Abrir para añadir CloudValley a tu IA y sigue los pasos. Si prefieres, copia esta dirección y pégala en tu IA.",
+  ai_connect_no_clients: "Copia esta dirección y pégala en tu IA para añadir CloudValley. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc.",
+  ai_connect_paused: "Usar una IA conectada está en pausa por ahora.",
+  ai_connect_paused_saved: " Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa.",
+  ai_connect_no_plan: "Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella.",
+  ai_connect_no_plan_saved_member:
+    "Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella en las últimas 72 horas.",
+  ai_connect_no_plan_saved_member_owners_only: "Tus conexiones siguen guardadas, pero no funcionan mientras tu plan no lo incluya.",
+  ai_connect_no_plan_empty: "Conectar una IA no está incluido en tu plan por ahora.",
+  ai_connect_no_plan_member: (entity: Entity) => `El plan lo gestiona el dueño de tu ${entity}. Si te interesa, coméntaselo.`,
+  ai_connections_unavailable: "Tu cuenta no puede conectar una IA por ahora. Si crees que es un error, escríbenos a ",
   ai_connect_no_plan_see_plan: "Puedes ver qué incluye cada plan en Tu plan.",
   ai_connect_org_disabled: (entity: Entity) => `Conectar una IA todavía no está habilitado para tu ${entity}. Si te interesa, escríbenos a team@cloudvalley.vc.`,
   ai_connect_owners_only: (entity: Entity) =>
@@ -454,6 +477,7 @@ export const memoryText = {
   ai_who_can_connect_all: (organization: string) => `Todas las personas de ${organization}`,
   ai_who_can_connect_owners: "Solo los dueños",
   ai_who_can_connect_help: "Cada persona conecta su propia IA con su cuenta.",
+  ai_who_can_connect_help_startup: "Cada persona conecta su propia IA con su cuenta. Quien la conecta también tiene permiso para cargar valores desde su IA.",
   ai_owners_only_confirm_title: "Permitir conectar una IA solo a los dueños",
   ai_owners_only_confirm_body: (organization: string) =>
     `Las IA que ya conectaron los miembros de ${organization} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar la suya.`,
@@ -479,8 +503,8 @@ export const memoryText = {
   ai_disconnect_button: "Desconectar",
   ai_disconnect_title: (declaredClient: string) =>
     declaredClient.trim() ? `Desconectar la IA que se identifica como ${client(declaredClient)}` : "Desconectar una IA sin nombre",
-  ai_disconnect_body: (organization: string) =>
-    `Esta IA dejará de poder leer las métricas y la memoria de ${organization} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva.`,
+  ai_disconnect_body: (organization: string, entity: Entity = "startup") =>
+    `Esta IA dejará de poder leer las métricas y la memoria de ${organization} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva.${entity === "startup" ? " Lo que cargó se conserva. Si quieres deshacer una carga reciente, pídeselo a tu IA antes de desconectarla." : ""}`,
   ai_disconnect_action: "Desconectar",
   ai_disconnected: "Desconectamos esta IA.",
   ai_not_in_list: "Esta IA ya no figura entre tus conexiones. Actualizamos la lista.",

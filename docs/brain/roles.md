@@ -5,10 +5,10 @@ Deducido del código el 2026-11-29 (`shared/auth_helpers.py` con `VALID_ROLES = 
 ## Roles que existen
 | Rol | En código | Qué ve y hace | Qué le importa |
 |---|---|---|---|
-| Founder dueño | `user` con `is_owner` | Toda la startup. Gestiona miembros e interruptores del equipo, Integraciones, plan, y lo destructivo. Publica y comparte reportes. Administra recursos del Data Room | Cumplir con su fondo con poco esfuerzo y controlar qué se comparte |
-| Founder miembro | `user` sin `is_owner` | Ve la startup. Carga valores y arma borradores. Corrige valores solo con el interruptor `edit_values`; publica y comparte solo con `publish` (ambos apagados por defecto). No administra recursos del Data Room | Cargar datos sin romper nada y saber qué puede hacer |
-| Fondo (investor) | `investor` con `fund_id` | Resumen, portfolio, ficha de cada startup conectada, Updates y Data Room compartidos, tareas, requisitos, Conexiones, Configuración y Tu plan. Solo lee lo publicado y compartido con conexión viva | Datos comparables y al día de sus startups |
-| Admin de CloudValley | `admin` | Pantallas `/admin/*`: startups, usuarios, fondos, planes, datos, roadmap y conexiones | Dar de alta, asignar planes y destrabar casos |
+| Founder dueño | `user` con `is_owner` | Toda la startup. Gestiona miembros e interruptores del equipo, plan, y lo destructivo. Ve Integraciones (Conexiones de IA) y decide quién del equipo puede conectar una IA. Publica y comparte reportes. Administra recursos del Data Room | Cumplir con su fondo con poco esfuerzo y controlar qué se comparte |
+| Founder miembro | `user` sin `is_owner` | Ve la startup. Ve Integraciones (Conexiones de IA) y conecta su IA si el equipo lo permite. Carga valores y arma borradores. Corrige valores solo con el interruptor `edit_values`; publica y comparte solo con `publish` (ambos apagados por defecto). No administra recursos del Data Room | Cargar datos sin romper nada y saber qué puede hacer |
+| Fondo (investor) | `investor` con `fund_id` | Resumen, portfolio, ficha de cada startup conectada, Updates y Data Room compartidos, tareas, requisitos, Conexiones, Configuración (Integraciones con Conexiones de IA, para dueño y miembro) y Tu plan. Solo lee lo publicado y compartido con conexión viva | Datos comparables y al día de sus startups |
+| Admin de CloudValley | `admin` | Pantallas `/admin/*`: startups, usuarios, fondos, planes, datos, roadmap y conexiones. No ve Integraciones | Dar de alta, asignar planes y destrabar casos |
 | Invitado sin cuenta | sin sesión | Enlaces de invitación y registro (`/invitacion-fondo`, `/r`, `/invitations`) | Entender quién lo invita y qué acepta |
 
 Aceleradora no es un rol del código (ver PA-01). La diferencia entre dueño y miembro de un fondo no quedó deducida en esta lectura (ver PA-07); D126 dice que los miembros gestionan requisitos, segmentos y tareas.

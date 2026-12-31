@@ -1,7 +1,7 @@
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
-import { Button, Card } from "@/components/ds";
-import { ASSISTANT_UNVERIFIED } from "@/lib/planCopy";
+import { ActionLink, Button, Card } from "@/components/ds";
+import { AI_CAN_DO_LINK, ASSISTANT_UNVERIFIED } from "@/lib/planCopy";
 import { fundAssistantBlockedText } from "@/lib/aiCredits";
 import { assistantState } from "@/lib/assistantAvailability";
 import { useAuth } from "@/contexts/AuthContext";
@@ -73,18 +73,17 @@ export function FundPlanCard() {
       )}
       {assistantState(query.data?.ai_credits, "fund") === "unavailable" && <p className="text-base text-text-secondary">{fundAssistantBlockedText(query.data?.ai_credits?.state)}</p>}
       {assistantState(query.data?.ai_credits, "fund") === "unverified" && <p className="text-base text-text-secondary">{ASSISTANT_UNVERIFIED}</p>}
-      {!view.cause && fp.state !== "check_failed" && (
-        <p className="text-base text-text-secondary">
-          Conecta tu IA para consultar lo que las startups conectadas comparten con tu fondo.{" "}
-          <Link to="/settings/conexiones-ia" className="hit-target text-text underline underline-offset-2 hover:no-underline">
-            Conectar una IA
-          </Link>
-        </p>
-      )}
       {view.cause && (
         <p role="status" data-testid="fund-plan-cause" className="rounded-btn border border-border bg-surface-sidebar px-4 py-3 text-base">
           {/* Una sola causa, con el contacto como enlace para el dueño y la pista de pedírselo al dueño para el miembro. */}
           {withContactLink(fundCauseNotice(view.cause, { isOwner: fp.can_manage, hasConnections: (fp.connected_count ?? 0) > 0, until: formatPlanDate(fp.plan_valid_until) || null }))}
+        </p>
+      )}
+      {fp.state !== "check_failed" && (
+        <p className="text-base text-text-secondary">
+          <ActionLink asChild>
+            <Link to="/settings/conexiones-ia">{AI_CAN_DO_LINK}</Link>
+          </ActionLink>
         </p>
       )}
       {!fp.can_manage && <p className="text-base text-text-secondary">El plan y los lugares los gestiona el dueño de tu fondo.</p>}

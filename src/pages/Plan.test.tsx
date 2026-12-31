@@ -191,6 +191,22 @@ describe("Tu plan de la startup: miembro", () => {
   });
 });
 
+describe("Tu plan: enlace a lo que puede hacer una IA conectada", () => {
+  it("con Premium se ofrece el enlace hacia /settings/conexiones-ia", async () => {
+    mockPlan({ tier: "premium", payer: "startup" });
+    renderPlan();
+    const link = await screen.findByRole("link", { name: "Ver qué puede hacer una IA conectada" });
+    expect(link).toHaveAttribute("href", "/settings/conexiones-ia");
+  });
+
+  it("con Basic aparece en la oferta de Premium", async () => {
+    mockPlan({});
+    renderPlan();
+    await screen.findByText("Incluye");
+    expect(screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
+  });
+});
+
 describe("Tu plan: guardia de textos prohibidos (D90, D97, D101)", () => {
   const cases: [string, Partial<MyPlan>][] = [
     ["Basic dueño", {}],

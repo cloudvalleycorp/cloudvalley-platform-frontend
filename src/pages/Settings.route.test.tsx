@@ -44,9 +44,9 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
     expect(selected("Mi startup")).toBe(true);
   });
 
-  it("entrar por /settings/conexiones-ia abre la pestaña de la organización y el bloque está presente", () => {
+  it("entrar por /settings/conexiones-ia abre la pestaña Integraciones y el bloque está presente", () => {
     setup("/settings/conexiones-ia");
-    expect(selected("Mi startup")).toBe(true);
+    expect(selected("Integraciones")).toBe(true);
     expect(screen.getByText("conexiones de ia")).toBeInTheDocument();
   });
 
@@ -75,7 +75,13 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
     go("/settings?block=organization");
     expect(selected("Mi startup")).toBe(true);
     go("/settings?block=ai-connections");
-    expect(selected("Mi startup")).toBe(true);
+    expect(selected("Integraciones")).toBe(true);
+  });
+
+  it("?block=integrations abre Integraciones aunque no haya planillas", () => {
+    setup("/settings?block=integrations");
+    expect(selected("Integraciones")).toBe(true);
+    expect(screen.getByText("conexiones de ia")).toBeInTheDocument();
   });
 
   it("un bloque desconocido no rompe y deja la pestaña de la cuenta", () => {

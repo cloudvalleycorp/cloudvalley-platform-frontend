@@ -8,7 +8,8 @@ describe("Tu plan sin planillas y con la conexión de una IA (ADR-0090, D224)", 
   it("el bloque Premium dice qué incluye la conexión con tu IA, sin decir que está en preparación y sin planillas", () => {
     expect(offer).toContain("Con Premium conectas tu IA, por ejemplo Claude, con los datos de tu startup.");
     expect(offer).toContain("Consultas tus métricas desde tu IA.");
-    expect(offer).toContain("puedes deshacer la carga desde la misma IA");
+    expect(offer).toContain("puedes deshacer una carga reciente desde tu IA");
+    expect(offer).not.toMatch(/deshacer la carga/);
     expect(offer).not.toMatch(/preparando|preparación|puedes eliminarlos/i);
     expect(offer).not.toMatch(/planilla|xlsx|Sheets/i);
   });

@@ -46,11 +46,11 @@ Esta versión aplica esas decisiones, más las correcciones de la cuarta pasada 
 - Los 7 endpoints `brain-*` no están desplegados.
 - `mcp-connections-list` y `mcp-connection-revoke` no tienen ruta en `gateway/openapi.yaml` [verificado].
 
-**Nombre de la pestaña.** Es "Mi cuenta" (`Settings.tsx:54` [verificado en tres ramas]). "Tu cuenta" es un bloque que está dentro de esa pestaña. Desde esta versión, ningún texto manda a "Mi cuenta" para desconectar una IA: la desconexión vive en el bloque propio **Conexiones de IA** (sección 3.8), junto a Memoria.
+**Nombre de la pestaña.** Es "Mi cuenta" (`Settings.tsx:54` [verificado en tres ramas]). "Tu cuenta" es un bloque que está dentro de esa pestaña. Desde esta versión, ningún texto manda a "Mi cuenta" para desconectar una IA: la desconexión vive en el bloque propio **Conexiones de IA** (sección 3.8), en la pestaña **Integraciones** (id `ai-connections`).
 
 **Adiciones aprobadas por el dueño en esta versión:**
 1. **R-8 es contrato decidido.** `brain-list-entries` devuelve solo las entradas vigentes, más dos campos aditivos: `archivadas` (entero) y `archivadas_truncado` (booleano).
-2. **Bloque propio "Conexiones de IA"** en la pestaña de la organización, junto a Memoria. La idea sale del documento de Kool (sección 12).
+2. **Bloque propio "Conexiones de IA"** en la pestaña Integraciones (id `ai-connections`). La idea sale del documento de Kool (sección 12).
 
 ---
 
@@ -284,7 +284,7 @@ El cliente ordena por tipo y título. Si alguna vez llega una entrada con otro e
 La insignia aparece en tres lugares, solo si `puede_confirmar` y `n > 0`:
 - en el botón del avatar, con `aria-label`;
 - en el ítem Configuración, que con pendientes navega a `/settings/memoria`;
-- en la pestaña de la organización.
+- en la pestaña de la organización (Memoria).
 
 ### Modales y paneles
 - `ConfirmationDialog` de Deshacer (sección 4.5).
@@ -293,11 +293,11 @@ La insignia aparece en tres lugares, solo si `puede_confirmar` y `n > 0`:
 
 ### 3.8 Conexiones de IA (un solo bloque para conectar y desconectar, T5-4b)
 
-**Dónde va.** `AnchorBlock id="conexiones-ia" label="Conexiones de IA"`, en la pestaña de la organización (Mi startup o Mi organización), justo debajo de Memoria.
+**Dónde va.** `AnchorBlock id="ai-connections" label="Conexiones de IA"`, en la pestaña **Integraciones** de Configuración (ADR-0021). Orden dentro del bloque: introducción, causa de bloqueo si la hay, qué puede hacer una IA conectada, lista de conexiones, Conectar una IA y, al final y solo para dueños, Quién puede conectar.
 
 **Ruta.** `/settings/conexiones-ia`, con el patrón de N1: el bloque se deriva de `pathname` y `"conexiones-ia"` entra en `SETTINGS_BLOCKS`.
 
-**Por qué va en la pestaña de la organización.** Cada conexión da acceso a los datos de una organización (`mcp-connections-list` filtra por la organización de la sesión [verificado]). Además, quien deshace en Memoria necesita desconectar sin buscar. Ver la sección 12.
+**Por qué va en la pestaña Integraciones.** Cada conexión da acceso a los datos de una organización (`mcp-connections-list` filtra por la organización de la sesión [verificado]). Además, quien deshace en Memoria necesita desconectar sin buscar. Ver la sección 12.
 
 **Dependencias de publicación.**
 - **R-11 (`direccion`):** sin este campo T5-4b no se publica. Así ninguna pantalla pide copiar una dirección que no muestra (W1).
@@ -386,9 +386,9 @@ Ningún texto nombra a una persona: se habla del "dueño de tu {entidad}", con `
 - **Opción inicial:** cuando la respuesta trae `solo_duenos === null`, no hay ninguna opción marcada y se muestra `ai_who_can_connect_unknown`.
 
 **Qué se muestra para conectar**, evaluado en este orden:
-1. `interruptor === false`: `ai_connect_paused`. Sin dirección ni instrucciones ni interruptor del dueño.
+1. `interruptor === false`: `ai_connect_paused`, más `ai_connect_paused_saved` cuando hay conexiones. Sin dirección ni instrucciones ni interruptor del dueño.
 2. `org_habilitada === false`: `ai_connect_org_disabled`. Sin dirección. Si hay conexiones, la lista y Desconectar.
-3. `derecho === false` (startup sin el plan que incluye `ai_load`): `ai_connect_no_plan`. Sin dirección. Si hay conexiones, la lista con el badge "En pausa por el plan" y Desconectar.
+3. `derecho === false` (startup sin el plan que incluye `ai_load`): `ai_connect_no_plan` con conexiones (dueña); `ai_connect_no_plan_empty` con lista vacía; para el miembro, `ai_connect_no_plan_saved_member` con conexiones, o `ai_connect_no_plan_saved_member_owners_only` si `owners_only` es true, más `ai_connect_no_plan_member(entity)`. Sin dirección. Si hay conexiones, la lista con el badge "En pausa por el plan" y Desconectar.
 4. `solo_duenos === true` y la persona no es dueña: `ai_connect_owners_only`. Como `solo_duenos` ya llega efectivo, no hace falta mirar `tiene_dueno_activo` (Y2).
 4b. `solo_duenos === null` y la persona no es dueña: se sigue al paso 5, con `ai_connect_owners_unknown` sobre la dirección (CA-62). Si también `tiene_dueno_activo === null`, se muestra igual la línea, que no afirma nada: solo avisa que no se pudo confirmar.
 5. En otro caso: `ai_connect_address_label` con `direccion`, "Copiar dirección" e instrucciones.
@@ -397,11 +397,9 @@ Ningún texto nombra a una persona: se habla del "dueño de tu {entidad}", con `
 
 Si un campo viene `null`, no se afirma nada sobre él: se sigue al paso siguiente. Excepción: con `direccion` en `null` no hay dirección ni "Copiar dirección", y se muestra `ai_connect_address_error`. Como `clientes` nunca llega `null` (falla como `[]`), `ai_connect_no_clients` cubre los dos casos.
 
-**Tu plan no responde hoy la pregunta del paso 3 (B)** [verificado `src/lib/planCopy.ts:26-43`]. `PREMIUM_FEATURES` y `PREMIUM_OFFER` hablan de planillas, Google Sheets y consultas de IA, pero no de conectar una IA. Por eso `ai_connect_no_plan` no manda a Tu plan como si allí estuviera la respuesta. Dice qué pasa y cómo pedirlo:
+**Tu plan y la conexión de una IA.** La dueña ve `ai_connect_no_plan_see_plan`, con el enlace a `/plan`, y Tu plan enlaza a Conexiones de IA con "Ver qué puede hacer una IA conectada" (`AI_CAN_DO_LINK`). Con eso R-15 queda cerrado para el enlace. Sigue abierto el contraste de planes en Tu plan. Además:
 - dueña: `planContactMailto`, que ya existe;
 - miembro: "coméntaselo al dueño", como `PREMIUM_OFFER.member`.
-
-Sumar "Conectar tu IA" a Tu plan es R-15.
 
 **Roles.**
 - Cada persona ve y desconecta solo sus propias IA [verificado en los dos endpoints]. El dueño no ve ni desconecta las de otras personas (corte 2). Lo dice `ai_connections_scope`.
@@ -437,7 +435,7 @@ Por qué "En pausa": el servidor MCP niega cada llamada sin `ai_load` (403 `plan
 
 **Estados del bloque.**
 - **Carga:** `SkeletonSection`.
-- **Vacío:** `ai_connections_empty`, más `ai_connections_empty_help` y, debajo, lo que toque según el orden de arriba.
+- **Vacío:** `ai_connections_empty` y, solo si no hay causa de bloqueo, `ai_connections_empty_help` (siempre, sin depender de si hubo conexiones antes). Debajo, lo que toque según el orden de arriba, con `ai_connect_first_step` por entidad.
 - **Error de carga:** `ai_connections_load_error`, con Reintentar (solo por la ruta; si no, el bloque se oculta).
 
 **Dependencia de gateway:** `mcp-connections-list`, `mcp-connection-revoke` y la función de R-14 necesitan ruta (R-6).
@@ -753,7 +751,14 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `ai_connections_intro_fund` | Descripción, fondo | Las IA que conectaste a {nombre_org}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma. |
 | `ai_connections_scope` | Línea | Solo ves las IA que conectaste tú. Cada persona desconecta las suyas. |
 | `ai_connections_empty` | Vacío | No tienes ninguna IA conectada a {nombre_org}. |
-| `ai_connections_empty_help` | Vacío, segunda línea | Si tu IA dejó de funcionar, puede que su conexión haya vencido o que hayan cambiado tus permisos en tu {entidad}. |
+| `ai_connections_empty_help` | Vacío sin causa, segunda línea (siempre) | Las conexiones vencen. Si tu IA dejó de funcionar, vuelve a conectarla aquí. |
+| `ai_connect_first_step` | Conectar, sin conexiones | Para empezar: usa Abrir o copia la dirección, pégala en tu IA, permite el acceso y pídele algo, por ejemplo «¿Qué métricas tengo cargadas?» (fondo: «¿Qué startups tengo conectadas?») |
+| `ai_can_do_startup` (deshacer) | Qué puede hacer, startup | Dueño: Deshacer una carga que hiciste desde tu IA, o la de un miembro de tu equipo si pasaron menos de 72 horas. Miembro: Deshacer una carga que hiciste desde tu IA, si pasaron menos de 72 horas. |
+| `ai_can_do_startup_note` | Qué puede hacer, startup | No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, así que revísalos. |
+| `ai_can_do_startup_not_yet` | Qué puede hacer, startup | No puede ver archivos del Data Room, reportes ni tareas, crear métricas, ver las fórmulas o los resultados de tus métricas calculadas, ni corregir valores ya cargados. |
+| `ai_can_do_fund_not_yet` | Qué puede hacer, fondo | No puede ver archivos del Data Room, reportes ni tareas, ni los resultados de las métricas calculadas. Tampoco carga datos. |
+| `ai_connect_no_plan_saved_member` | Plan vencido con conexiones, miembro | Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella en las últimas 72 horas. |
+| `ai_connect_no_plan_saved_member_owners_only` | Ídem, con `owners_only` en true | Tus conexiones siguen guardadas, pero no funcionan mientras tu plan no lo incluya. |
 | `ai_connect_address_label` | Conectar | Dirección para tu IA: {dirección} |
 | `ai_connect_copy` | Botón | Copiar dirección |
 | `ai_connect_copied` | Toast | Dirección copiada. |
@@ -766,10 +771,16 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `ai_connect_copy_error` | Toast de error, si el portapapeles falla | No pudimos copiar la dirección. Selecciónala y cópiala a mano. |
 | `ai_connect_steps_title` | Conectar | Cómo agregarla en {cliente_registrado} |
 | `ai_connect_address_error` | Conectar, `direccion` en `null` | No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc. |
-| `ai_connect_how` | Conectar | Copia esta dirección y agrégala como conector en tu IA. |
+| `ai_connect_how` | Conectar | Usa el botón Abrir para añadir CloudValley a tu IA y sigue los pasos. Si prefieres, copia esta dirección y pégala en tu IA. |
 | `ai_connect_no_clients` | Conectar, sin `clientes` | Agrega esta dirección como conector en tu IA. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc. |
-| `ai_connect_paused` | Conectar, causa global | Usar una IA conectada está en pausa por ahora. Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa. |
-| `ai_connect_no_plan` | Conectar, startup | Tu plan actual no incluye usar una IA conectada. Tus conexiones siguen guardadas, pero no funcionan hasta que tu plan lo incluya. Más una línea por rol. Dueña: "Si te interesa, escríbenos." (enlace `planContactMailto`). Miembro: "El plan lo gestiona el dueño de tu startup. Si te interesa, coméntaselo." Cuando Tu plan lo liste (R-15), se agrega: "Puedes ver qué incluye cada plan en Tu plan." |
+| `ai_connect_paused` | Conectar, causa global | Usar una IA conectada está en pausa por ahora. |
+| `ai_connect_paused_saved` | Ídem, con conexiones (se agrega a la anterior) | Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa. |
+| `ai_connect_no_plan` | Conectar, startup, plan sin el derecho, con conexiones, dueña | Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella. |
+| `ai_connect_no_plan_empty` | Conectar, plan sin el derecho, lista vacía | Conectar una IA no está incluido en tu plan por ahora. |
+| `ai_connect_no_plan_member(entity)` | Conectar, plan sin el derecho, miembro | El plan lo gestiona el dueño de tu {entidad}. Si te interesa, coméntaselo. |
+| `ai_connect_no_plan_see_plan` | Enlace a /plan, dueña | Puedes ver qué incluye cada plan en Tu plan. |
+| `ai_connections_unavailable` | Bloque, 403 `role_not_allowed` | Tu cuenta no puede conectar una IA por ahora. Si crees que es un error, escríbenos a team@cloudvalley.vc |
+| `ai_who_can_connect_help_startup` | Ayuda bajo "Todas las personas", startup | Cada persona conecta su propia IA con su cuenta. Quien la conecta también tiene permiso para cargar valores desde su IA. |
 | `ai_connect_org_disabled` | Conectar, causa org | Conectar una IA todavía no está habilitado para tu {entidad}. Si te interesa, escríbenos a team@cloudvalley.vc. |
 | `ai_connect_owners_only` | Conectar, miembro con `solo_duenos` | En tu {entidad}, solo los dueños pueden conectar una IA. Si quieres conectar la tuya, pídele a un dueño que lo permita para todas las personas. |
 | `ai_who_can_connect_title` | Dueña | Quién puede conectar una IA |
@@ -911,7 +922,7 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 - CA-34 (N7 y R-8): con `truncado` se ve `entries_truncated`. "Archivadas: {n}" sale del campo `archivadas` y no de contar en el cliente. Con `archivadas_truncado` dice "al menos". Sin el campo, la línea no aparece.
 
 **Conexiones de IA (T5-4b)**
-- CA-38: `/settings/conexiones-ia` abre la pestaña de la organización con el foco en el bloque, justo debajo de Memoria. "Ir a Conexiones de IA" aparece solo con una conexión propia y lleva ahí. Se prueba con founder e investor.
+- CA-38: `/settings/conexiones-ia` abre la pestaña Integraciones con el foco en el bloque (id `ai-connections`). "Ir a Conexiones de IA" aparece solo con una conexión propia y lleva ahí. Se prueba con founder e investor.
 - CA-39: cada persona (founder o investor, dueña o miembro) ve solo sus IA, con "que se identifica como", "Conectada", fecha y hora, último uso y vencimiento. Dos "Claude" de la misma persona se distinguen por esos datos. El dueño no ve las del miembro y lo dice `ai_connections_scope`. El miembro ve las suyas y puede desconectarlas.
 - CA-40 (**NOT TESTED** hasta confirmar con una llamada real el estado HTTP que devuelve el servidor MCP ante una credencial revocada; el código indica 401 `connection_revoked`, `shared/mcp_facade.py:100`): Desconectar responde 200, aparece `ai_disconnected` y la fila sale. La siguiente llamada al servidor MCP con esa credencial responde 401 `connection_revoked`. Si la conexión ya estaba revocada en otra pestaña, también responde 200, con el mismo toast. Con un doble que responde 404 `connection_not_available`, se recarga la lista y se decide por ella. Ante un 503, el diálogo sigue abierto con el error. Se prueba con founder e investor.
 - CA-41: el contenido hostil en `cliente` se ve literal. Con la lista vacía y `org_habilitada: true` aparecen `ai_connections_empty`, `ai_connections_empty_help`, la dirección e instrucciones desde `clientes`. Con `interruptor: false` aparece `ai_connect_paused`; con `derecho: false`, `ai_connect_no_plan`; con `org_habilitada: false` y conexiones vivas, `ai_connect_org_disabled` y la lista. Con `org_habilitada: false`, sin conexiones y sin llegar por la ruta, el bloque no aparece. Se prueba en el fondo con `ai_connections_intro_fund`.
@@ -1038,7 +1049,7 @@ Estado de todos: **NOT TESTED**.
 | v2 y v3: 404 de revocar = "ya estaba desconectada" | **Corregido en v4.** Revocar una conexión propia ya revocada responde **200** (`revoke_family` es idempotente). El 404 sale solo si el documento no existe o es ajeno [verificado `mcp-connection-revoke/main.py:83-91`] | El 404 se trata como "no pudimos desconectarla" y se recarga la lista para decidir. Texto nuevo: "Esta IA ya no figura entre tus conexiones. Actualizamos la lista." Un 404 sin `code` se trata como 503 | **N5 corregido (v4)** |
 | v2: segundo botón y variante nueva; v3: todo en `description` | `description` es un `<p>` | Una acción; `description` solo con el cuerpo; la casilla, la nota, el enlace y la región van en `children` (R-13, pasa por `design-system-architect`); foco en Cancelar; `busy` muestra el paso | **N6 (v4)** |
 | v2: "En uso" completo | `listar_entradas` trae todos los estados, con tope de 400 y orden por id | R-8 **decidido**: solo vigentes, más `archivadas` y `archivadas_truncado`; "Archivadas: {n}" sale del campo; `entries_truncated` acortado | **N7** y decisión del dueño |
-| v2 y v3 previa: desconectar en "Configuración, Mi cuenta" | La lista de conexiones no existe; las conexiones son por organización (`mcp-connections-list` filtra por organización) | Bloque propio **Conexiones de IA** en la pestaña de la organización, debajo de Memoria, con ruta `/settings/conexiones-ia` | Decisión del dueño (idea de Kool). Va junto a Memoria para que quien deshace desconecte sin buscar. No va en Mi cuenta porque cada conexión da acceso a una organización y no a la persona en general |
+| v2 y v3 previa: desconectar en "Configuración, Mi cuenta" | La lista de conexiones no existe; las conexiones son por organización (`mcp-connections-list` filtra por organización) | Bloque propio **Conexiones de IA** en la pestaña Integraciones (id `ai-connections`), con ruta `/settings/conexiones-ia` | Decisión del dueño (idea de Kool). Va junto a Memoria para que quien deshace desconecte sin buscar. No va en Mi cuenta porque cada conexión da acceso a una organización y no a la persona en general |
 | v2: textos de `n`, de ajena y sin conexión | Sin dato | Textos de N8 | **N8** |
 | `revert_other_gone_hint` v2: "escríbenos" | `ORPHAN_REASONS` revoca las conexiones de quien sale | "ya no puede proponer" | **N8** |
 | Legal sin mencionar | `docs/legal` no menciona memoria ni MCP | Sección 16; bloqueo de publicación | **Vacío 1** |
@@ -1222,7 +1233,7 @@ Fuente: `brain_config.py` [verificado]. Los valores iniciales los puede subir el
 | Casos extremos | Dispersos | Sección 14 |
 | Criterios | CA-1 a CA-22 | Más CA-23 a CA-41 |
 | R-8 | Recomendado | Contrato decidido: `archivadas` y `archivadas_truncado`; la línea sale del campo |
-| Conexiones de IA | En "Mi cuenta" (T5-4b) | Bloque propio debajo de Memoria, `/settings/conexiones-ia`, sección 3.8; todas las menciones a "Mi cuenta" para desconectar se reemplazaron |
+| Conexiones de IA | En "Mi cuenta" (T5-4b) | Bloque propio en la pestaña Integraciones, `/settings/conexiones-ia`, sección 3.8; todas las menciones a "Mi cuenta" para desconectar se reemplazaron |
 | Kool | No estaba | Contraste en tres líneas en la sección 12 |
 
 

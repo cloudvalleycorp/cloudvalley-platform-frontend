@@ -36,10 +36,17 @@ describe("FundPlanCard (trato de tú)", () => {
     expect(document.body.textContent).not.toMatch(/\$|USD|precio/i);
   });
 
-  it("invita a conectar una IA y lleva a Conexiones de IA", async () => {
+  it("ofrece ver qué puede hacer una IA conectada y lleva a Conexiones de IA", async () => {
     renderIt();
-    expect(await screen.findByText(/Conecta tu IA para consultar lo que las startups conectadas comparten con tu fondo\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Conectar una IA" })).toHaveAttribute("href", "/settings/conexiones-ia");
+    expect(await screen.findByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
+  });
+
+  it("con causa: el enlace de la IA conectada va después de la causa", async () => {
+    response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
+    renderIt();
+    const cause = await screen.findByTestId("fund-plan-cause");
+    const link = screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" });
+    expect(cause.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("no muestra etiqueta Basic ni Premium del fondo, ni al dueño ni al miembro, aunque el servidor mande plan", async () => {
@@ -165,5 +172,14 @@ describe("FundPlanCard (trato de tú)", () => {
     response = () => json({ fund_plan: fp() });
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Vigencia")).toBeInTheDocument();
+  });
+});
+
+describe("FundPlanCard: enlace a lo que puede hacer una IA con cupo lleno", () => {
+  it("con cupo lleno el enlace sigue visible junto a la causa", async () => {
+    response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
+    renderIt();
+    expect(await screen.findByTestId("fund-plan-cause")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
   });
 });

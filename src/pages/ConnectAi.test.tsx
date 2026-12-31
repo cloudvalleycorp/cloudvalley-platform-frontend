@@ -123,7 +123,7 @@ describe("Permitir: sesión y orden de llamadas", () => {
     expect(screen.getByText("Entras como ana@example.com y conectas Acme SA, tu startup, como Dueño.")).toBeInTheDocument();
     expect(screen.getByText(/^Podrá: consultar las métricas y la memoria de tu startup/)).toBeInTheDocument();
     // El MCP carga valores (D224): la pantalla de consentimiento no puede decir que no. Una startup sí carga; lo que no puede es cambiar fórmulas.
-    expect(screen.getByText(/cargar valores de tus métricas, que puedes deshacer desde la misma IA/)).toBeInTheDocument();
+    expect(screen.getByText(/cargar valores de tus métricas; una carga reciente la puedes deshacer desde tu IA/)).toBeInTheDocument();
     expect(screen.getByText(/No podrá: cambiar fórmulas ni ver datos de otras startups\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/No podrá: cargar valores/);
     expect(screen.getByText(/Claude puede llevar lo que lea de CloudValley a otras apps/)).toBeInTheDocument();

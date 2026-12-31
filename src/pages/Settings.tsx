@@ -22,7 +22,8 @@ import { AiConnectionsSection } from "@/components/settings/memory/AiConnections
 
 const SETTINGS_BLOCKS = ["profile", "organization", "members", "danger-zone", "integrations", "news", "your-account", "memory", "ai-connections"] as const;
 const PATH_BLOCKS: Record<string, string> = { memoria: "memory", "conexiones-ia": "ai-connections" };
-const ORGANIZATION_BLOCKS = ["organization", "members", "danger-zone", "memory", "ai-connections"];
+const ORGANIZATION_BLOCKS = ["organization", "members", "danger-zone", "memory"];
+const INTEGRATION_BLOCKS = ["integrations", "ai-connections"];
 
 /** Bloque pedido: la ruta propia (`/settings/memoria`) manda; `?block=` sigue valiendo como alias. */
 function blockFromPath(pathname: string): string | null {
@@ -35,14 +36,14 @@ export default function Settings() {
   const { role, company_id, fund_id, is_owner, legal } = useAuth();
   const hasOrganization = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
   const { count: pendingCount, label: pendingLabel } = useMemoryBadge();
-  // Integraciones solo existe para las planillas, que son del dueño de una startup. La conexión con una IA vive en "Conexiones de IA".
+  // Integraciones es la casa de todas las integraciones (hoy, la conexión con una IA) y la ve cualquier persona con organización.
+  // Las planillas son solo del dueño de una startup y siguen ocultas por el interruptor.
   const showSheets = SHEETS_VISIBLE && role === "user" && !!company_id && !!is_owner;
   const [params] = useSearchParams();
   // Bloque pedido: la ruta propia (/settings/memoria) manda; ?block= sigue valiendo como alias.
   const { key, pathname } = useLocation();
   const fromPath = blockFromPath(pathname);
   const bloque = fromPath ?? params.get("block");
-  const showIntegrations = showSheets;
   // La pestaña sale del bloque pedido en la URL (?block=), al entrar y en cada navegación a la propia pantalla.
   // Tras eliminar la organización el aviso queda aquí arriba. La pestaña de la organización solo existe mientras la sesión la trae:
   // si ya no la trae no se muestra una pestaña vacía y se vuelve a "Mi cuenta".
@@ -51,14 +52,14 @@ export default function Settings() {
   const showOrgTab = hasOrganization && !deleted;
   const tabFor = (b: string | null) => {
     if (showOrgTab && b && ORGANIZATION_BLOCKS.includes(b)) return "organization";
-    if (b === "integrations") return "integrations";
+    if (showOrgTab && b && INTEGRATION_BLOCKS.includes(b)) return "integrations";
     return b ? "account" : null;
   };
   const [view, setView] = useState(() => ({ key, tab: tabFor(bloque) ?? "account" }));
   // Ajuste durante el render: el bloque de destino ya está montado cuando useSectionAnchor lo busca.
   if (view.key !== key) setView({ key, tab: tabFor(bloque) ?? view.tab });
   // Si la pestaña pedida no existe para esta cuenta (o el plan aún no llegó) se muestra "Mi cuenta".
-  const tab = (view.tab === "organization" && !showOrgTab) || (view.tab === "integrations" && !showIntegrations) ? "account" : view.tab;
+  const tab = (view.tab === "organization" && !showOrgTab) || (view.tab === "integrations" && !showOrgTab) ? "account" : view.tab;
   const setTab = (next: string) => setView({ key, tab: next });
   // El foco espera a que Memoria avise que terminó de cargar y está visible.
   const [memoryReady, setMemoryReady] = useState(false);
@@ -100,7 +101,7 @@ export default function Settings() {
                 {role === "investor" ? "Mi organización" : "Mi startup"}
                 <CountBadge count={pendingCount} label={pendingLabel} />
               </TabsTrigger>
-              {showIntegrations && <TabsTrigger value="integrations">Integraciones</TabsTrigger>}
+              <TabsTrigger value="integrations">Integraciones</TabsTrigger>
             </TabsList>
           )}
 
@@ -138,8 +139,6 @@ export default function Settings() {
               </div>
               {/* Memoria solo aparece donde sirve: el propio bloque decide si se ve (ver flujo Memoria, sección 3.1). */}
               <MemorySection requested={bloque === "memory"} onReadyChange={setMemoryReady} />
-              {/* Conexiones de IA, debajo de Memoria: se ve si hay conexiones o si se puede conectar (flujo Memoria, sección 3.8). */}
-              <AiConnectionsSection requested={bloque === "ai-connections"} onReadyChange={setAiReady} />
               {is_owner && !deleted && (
                 <AnchorBlock id="danger-zone" label="Zona de peligro" className="empty:hidden">
                   {(copyLink) => <AccountSection kind="organization" headerAction={copyLink} onOrganizationDeleted={setDeleted} />}
@@ -148,11 +147,17 @@ export default function Settings() {
             </TabsContent>
           )}
 
-          {/* Pestaña propia: hoy solo está Google Sheets y se sumarán más. Los fondos conectados se gestionan en /conexiones. */}
-          {showIntegrations && (
+          {/* Pestaña propia: la casa de todas las integraciones. Hoy la conexión con una IA; las planillas siguen ocultas. */}
+          {showOrgTab && (
             <TabsContent value="integrations" className="mt-6">
               <AnchorBlock id="integrations" label="Integraciones">
-                {(copyLink) => <IntegrationsSection headerAction={copyLink} showSheets={showSheets} />}
+                {(copyLink) => (
+                  <div className="space-y-8">
+                    {showSheets && <IntegrationsSection headerAction={copyLink} showSheets={showSheets} />}
+                    {/* `requested` va fijo: la pestaña Integraciones existe siempre para quien tiene organización, así que la sección siempre se pidió. */}
+                    <AiConnectionsSection requested onReadyChange={setAiReady} />
+                  </div>
+                )}
               </AnchorBlock>
             </TabsContent>
           )}

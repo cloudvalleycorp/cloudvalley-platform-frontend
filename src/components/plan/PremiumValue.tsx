@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ActionLink } from "@/components/ds";
 import { SectionCard } from "@/components/SectionCard";
-import { ASSISTANT_FEATURE, ASSISTANT_FEATURE_OWNER, BASIC_FEATURES, PREMIUM_FEATURES, PREMIUM_OFFER } from "@/lib/planCopy";
+import { AI_CAN_DO_LINK, ASSISTANT_FEATURE, ASSISTANT_FEATURE_OWNER, BASIC_FEATURES, PREMIUM_FEATURES, PREMIUM_OFFER } from "@/lib/planCopy";
 
 // Piezas de "Tu plan" de la startup. Una pregunta: qué tengo hoy. Lo incluido se cuenta una sola vez y Premium es un único bloque corto.
 
@@ -27,6 +29,13 @@ export function IncludedFeatures({ premium = false, owner = false, assistant = t
         Incluye
       </h3>
       <FeatureList items={features} />
+      {premium && (
+        <p className="mt-3 text-base text-text-secondary">
+          <ActionLink asChild>
+            <Link to="/settings/conexiones-ia">{AI_CAN_DO_LINK}</Link>
+          </ActionLink>
+        </p>
+      )}
     </section>
   );
 }
@@ -39,6 +48,11 @@ export function PremiumOffer({ assistant = true, children }: { assistant?: boole
       <FeatureList items={PREMIUM_OFFER.items} />
       {assistant && <p className="mt-4 text-base text-text">{PREMIUM_OFFER.moreAi}</p>}
       <p className="mt-4 text-base text-text-secondary">{PREMIUM_OFFER.keeps}</p>
+      <p className="mt-4 text-base text-text-secondary">
+        <ActionLink asChild>
+          <Link to="/settings/conexiones-ia">{AI_CAN_DO_LINK}</Link>
+        </ActionLink>
+      </p>
       {children && <div className="mt-4">{children}</div>}
     </SectionCard>
   );

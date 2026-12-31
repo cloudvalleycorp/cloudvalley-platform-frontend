@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { memoryText } from "@/lib/memoryText";
 import { AiConnectionsSection } from "./AiConnectionsSection";
 
 const h = vi.hoisted(() => ({
@@ -94,11 +95,180 @@ describe("estados del bloque Conexiones de IA", () => {
     await waitFor(() => expect(container.querySelector("[data-testid='block-ai-connections']")).toBeNull());
   });
 
-  it("403 role_not_allowed (admin): no se ve nada", async () => {
+  it("403 role_not_allowed dentro de Integraciones: una frase con contacto, sin mencionar el plan ni botones", async () => {
     routes["mcp-connections-list"] = () => ({ status: 403, body: { code: "role_not_allowed" } });
     const { container } = setup();
+    expect(await screen.findByText(/Tu cuenta no puede conectar una IA por ahora\. Si crees que es un error, escríbenos a/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/plan/i);
+    expect(screen.queryByRole("link", { name: "Tu plan" })).toBeNull();
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toHaveAttribute("href", "mailto:team@cloudvalley.vc");
+    expect(screen.queryByRole("button", { name: "Copiar dirección" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Abrir/ })).toBeNull();
+  });
+
+  it("403 role_not_allowed siendo miembro: la misma frase, sin rama por dueño", async () => {
+    member();
+    routes["mcp-connections-list"] = () => ({ status: 403, body: { code: "role_not_allowed" } });
+    const { container } = setup();
+    expect(await screen.findByText(/Tu cuenta no puede conectar una IA por ahora/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/plan|dueño/i);
+    expect(screen.getByRole("link", { name: "team@cloudvalley.vc" })).toBeInTheDocument();
+  });
+
+  it("403 not_allowed fuera de la ruta: el bloque se oculta", async () => {
+    routes["mcp-connections-list"] = () => ({ status: 403, body: { code: "not_allowed" } });
+    const { container } = setup(false);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     await waitFor(() => expect(container.querySelector("[data-testid='block-ai-connections']")).toBeNull());
+  });
+
+  it("error del endpoint dentro de Integraciones: muestra el error con Reintentar y vuelve a leer", async () => {
+    routes["mcp-connections-list"] = () => ({ status: 503, body: { code: "check_failed" } });
+    setup();
+    expect(await screen.findByText("No pudimos cargar tus conexiones de IA. Prueba de nuevo.")).toBeInTheDocument();
+    const before = calls.length;
+    await click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+  });
+
+  it("sin plan y miembro de un fondo: el texto nombra la entidad correcta", async () => {
+    h.auth = { ...h.auth, role: "investor", company_id: null, fund_id: "f1", fund_name: "Fondo Norte", is_owner: false };
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], org_enabled: false }) });
+    setup();
+    expect(await screen.findByText(/Conectar una IA todavía no está habilitado para tu fondo/)).toBeInTheDocument();
+  });
+
+  it("sin plan y miembro de una startup: el texto dice dueño de tu startup, sin botón Abrir", async () => {
+    member();
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], entitlement: false }) });
+    setup();
+    expect(await screen.findByText("El plan lo gestiona el dueño de tu startup. Si te interesa, coméntaselo.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Abrir/ })).toBeNull();
+  });
+
+  it("sin plan, sin conexiones: solo la frase de causa, sin vacío ni 'siguen guardadas'", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], entitlement: false }) });
+    const { container } = setup();
+    expect(await screen.findByText("Conectar una IA no está incluido en tu plan por ahora.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/No tienes ninguna IA conectada/);
+    expect(container.textContent).not.toMatch(/Si tu IA dejó de funcionar/);
+    expect(container.textContent).not.toMatch(/siguen guardadas/);
+  });
+
+  it("plan vencido con conexiones: el dueño conserva el texto; el miembro no promete deshacer lo ajeno; con solo dueños no menciona deshacer", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ entitlement: false }) });
+    const owner = setup();
+    expect(await screen.findByText(/pero sí deshacer las cargas que hiciste con ella\.$/)).toBeInTheDocument();
+    owner.unmount();
+    member();
+    const m = setup();
+    expect(await screen.findByText(/pero sí deshacer las cargas que hiciste con ella en las últimas 72 horas\./)).toBeInTheDocument();
+    m.unmount();
+    routes["mcp-connections-list"] = () => ({ body: list({ entitlement: false, owners_only: true }) });
+    setup();
+    const cause = await screen.findByText("Tus conexiones siguen guardadas, pero no funcionan mientras tu plan no lo incluya.");
+    expect(cause.textContent).not.toMatch(/deshacer/i);
+    expect(screen.queryByText(/pero sí deshacer/)).toBeNull();
+  });
+
+  it("organización deshabilitada, sin conexiones: solo la frase de causa", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], org_enabled: false }) });
+    const { container } = setup();
+    expect(await screen.findByText(/Conectar una IA todavía no está habilitado para tu startup/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/No tienes ninguna IA conectada/);
+    expect(container.textContent).not.toMatch(/Si tu IA dejó de funcionar/);
+  });
+
+  it("sin clientes con enlace no se menciona el botón Abrir; sin clientes se da la dirección una sola vez", async () => {
+    routes["mcp-connections-list"] = () => ({ body: list({ clients: [] }) });
+    const { container } = setup();
+    expect(await screen.findByText(/Copia esta dirección y pégala en tu IA para añadir CloudValley/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Usa el botón Abrir/);
+    expect(container.textContent?.match(/copia esta dirección/gi)).toHaveLength(1);
+  });
+
+  it("con un cliente con enlace sí se explica el botón Abrir", async () => {
+    setup();
+    expect(await screen.findByText(/Usa el botón Abrir/)).toBeInTheDocument();
+  });
+
+  it("Qué puede hacer una IA conectada, startup: 4 puntos, nota de origen y No puede, antes de Conectar una IA", async () => {
+    setup();
+    const title = await screen.findByRole("heading", { level: 3, name: "Qué puede hacer una IA conectada" });
+    const block = screen.getByTestId("ai-can-do");
+    expect(within(block).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(block).getByText(/Consultar tus métricas por mes\. Por ejemplo: «¿Cómo evolucionaron mis ventas/)).toBeInTheDocument();
+    expect(within(block).getByText("Deshacer una carga que hiciste desde tu IA, o la de un miembro de tu equipo si pasaron menos de 72 horas.")).toBeInTheDocument();
+    expect(within(block).getByText("No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, así que revísalos.")).toBeInTheDocument();
+    expect(within(block).getByText("No puede ver archivos del Data Room, reportes ni tareas, crear métricas, ver las fórmulas o los resultados de tus métricas calculadas, ni corregir valores ya cargados.")).toBeInTheDocument();
+    expect(block.textContent).not.toMatch(/comprobante/i);
+    const connect = screen.getByRole("heading", { level: 3, name: "Conectar una IA" });
+    expect(title.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("Qué puede hacer una IA conectada, miembro de startup: deshacer solo lo suyo, dentro de 72 horas", async () => {
+    member();
+    setup();
+    const block = await screen.findByTestId("ai-can-do");
+    expect(within(block).getByText("Deshacer una carga que hiciste desde tu IA, si pasaron menos de 72 horas.")).toBeInTheDocument();
+    expect(block.textContent).not.toMatch(/Si eres miembro/);
+  });
+
+  it("Qué puede hacer una IA conectada, fondo: 3 puntos y su No puede, sin la nota de cargas", async () => {
+    h.auth = { ...h.auth, role: "investor", company_id: null, fund_id: "f1", fund_name: "Fondo Norte", is_owner: true };
+    setup();
+    await screen.findByRole("heading", { level: 3, name: "Qué puede hacer una IA conectada" });
+    const block = screen.getByTestId("ai-can-do");
+    expect(within(block).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(block).getByText("Ver qué startups tienes conectadas.")).toBeInTheDocument();
+    expect(within(block).getByText("No puede ver archivos del Data Room, reportes ni tareas, ni los resultados de las métricas calculadas. Tampoco carga datos.")).toBeInTheDocument();
+    expect(within(block).queryByText(/marcado como cargado/)).toBeNull();
+  });
+
+  // Fuente: shared/mcp_views.py TOOLS. Cada herramienta pertenece a un grupo de capacidades de la lista.
+  it("inventario declarado: las viñetas de cada rol agrupan las herramientas que declaramos del servidor (no lo verifica)", () => {
+    const TOOLS = {
+      startup: ["company_metrics", "metric_dictionary", "load_values", "list_loads", "undo_load", "read_memory", "read_memory_entry", "view_pending", "propose_memory"],
+      fund: ["connected_companies", "company_metrics", "metric_dictionary", "read_memory", "read_memory_entry", "view_pending", "propose_memory"],
+    };
+    const groups = {
+      startup: [["company_metrics", "metric_dictionary"], ["load_values"], ["list_loads", "undo_load"], ["read_memory", "read_memory_entry", "view_pending", "propose_memory"]],
+      fund: [["connected_companies"], ["company_metrics", "metric_dictionary"], ["read_memory", "read_memory_entry", "view_pending", "propose_memory"]],
+    };
+    for (const role of ["startup", "fund"] as const) {
+      expect(groups[role].flat().sort()).toEqual([...TOOLS[role]].sort());
+    }
+    expect(memoryText.ai_can_do_startup(true)).toHaveLength(groups.startup.length);
+    expect(memoryText.ai_can_do_fund).toHaveLength(groups.fund.length);
+  });
+
+  it("miembro con solo dueños: la causa va antes de la lista de capacidades y no hay bloque Conectar", async () => {
+    member();
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [], owners_only: true }) });
+    setup();
+    const cause = await screen.findByText(/solo los dueños pueden conectar una IA/);
+    const title = screen.getByRole("heading", { level: 3, name: "Qué puede hacer una IA conectada" });
+    expect(cause.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Conectar una IA" })).toBeNull();
+    expect(screen.queryByText(/No tienes ninguna IA conectada/)).toBeNull();
+  });
+
+  it("estado no disponible sin lista de capacidades; con error se muestra debajo de Reintentar; en carga solo el esqueleto", async () => {
+    routes["mcp-connections-list"] = () => ({ status: 403, body: { code: "role_not_allowed" } });
+    const un = setup();
+    await screen.findByText(/Tu cuenta no puede conectar una IA/);
+    un.unmount();
+    routes["mcp-connections-list"] = () => ({ status: 503, body: { code: "check_failed" } });
+    const er = setup();
+    await screen.findByRole("alert");
+    const retry = screen.getByRole("button", { name: "Reintentar" });
+    const block = screen.getByTestId("ai-can-do");
+    expect(retry.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    er.unmount();
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => undefined)));
+    setup();
+    expect(screen.getByRole("status", { name: "Cargando las conexiones de IA" })).toBeInTheDocument();
+    expect(screen.queryByTestId("ai-can-do")).toBeNull();
   });
 
   it("401 lleva al ingreso con next", async () => {
@@ -107,12 +277,21 @@ describe("estados del bloque Conexiones de IA", () => {
     expect(await screen.findByTestId("where")).toHaveTextContent("/login?next=%2Fsettings%2Fconexiones-ia");
   });
 
-  it("vacío: dice que no hay conexiones y, debajo, la dirección", async () => {
+  it("vacío sin causa: dice que no hay, da el primer paso y avisa que las conexiones vencen", async () => {
     routes["mcp-connections-list"] = () => ({ body: list({ connections: [] }) });
     setup();
     expect(await screen.findByText("No tienes ninguna IA conectada a Acme SA.")).toBeInTheDocument();
-    expect(screen.getByText(/Si tu IA dejó de funcionar/)).toBeInTheDocument();
+    expect(screen.getByText("Las conexiones vencen. Si tu IA dejó de funcionar, vuelve a conectarla aquí.")).toBeInTheDocument();
+    expect(screen.getByText("Para empezar: usa Abrir o copia la dirección, pégala en tu IA, permite el acceso y pídele algo, por ejemplo «¿Qué métricas tengo cargadas?»")).toBeInTheDocument();
     expect(screen.getByTestId("ai-address")).toHaveTextContent("https://mcp.example.test/mcp");
+  });
+
+  it("vacío de un fondo: el primer paso habla de startups conectadas", async () => {
+    h.auth = { email: "ana@example.com", signOut: vi.fn(), role: "investor", company_id: null, fund_id: "f1", company_name: null, fund_name: "Fondo Norte", is_owner: true };
+    routes["mcp-connections-list"] = () => ({ body: list({ connections: [] }) });
+    setup();
+    expect(await screen.findByText(/«¿Qué startups tengo conectadas\?»/)).toBeInTheDocument();
+    expect(screen.queryByText(/«¿Qué métricas tengo cargadas\?»/)).toBeNull();
   });
 
   it("fuera de la ruta, sin conexiones y organización no habilitada: no se ve", async () => {
@@ -237,7 +416,7 @@ describe("estados del bloque Conexiones de IA", () => {
   it("sin clientes: texto genérico", async () => {
     routes["mcp-connections-list"] = () => ({ body: list({ clients: [] }) });
     setup();
-    expect(await screen.findByText(/Agrega esta dirección como conector en tu IA\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Copia esta dirección y pégala en tu IA para añadir CloudValley\./)).toBeInTheDocument();
   });
 
   it("open_url que no es https: no hay enlace", async () => {
@@ -461,7 +640,7 @@ describe("Quién puede conectar", () => {
     setup();
     expect(await screen.findByRole("radio", { name: "Todas las personas de Acme SA" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Solo los dueños" })).not.toBeChecked();
-    expect(screen.getByText("Cada persona conecta su propia IA con su cuenta.")).toBeInTheDocument();
+    expect(screen.getByText("Cada persona conecta su propia IA con su cuenta. Quien la conecta también tiene permiso para cargar valores desde su IA.")).toBeInTheDocument();
   });
 
   it("volver a Todas las personas: la región aria-live dice Guardando… mientras espera al servidor", async () => {
@@ -526,7 +705,7 @@ describe("texto de terceros", () => {
         ],
       }) });
     setup();
-    expect(await screen.findByText(/Agrega esta dirección como conector en tu IA\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Copia esta dirección y pégala en tu IA para añadir CloudValley\./)).toBeInTheDocument();
     expect(screen.queryByText("Paso huérfano")).toBeNull();
     expect(screen.queryByText(/Sin pasos ni enlace/)).toBeNull();
   });
