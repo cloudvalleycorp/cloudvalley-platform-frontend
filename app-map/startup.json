@@ -212,7 +212,11 @@
     "Abre Ver el detalle de",
     "Toca Eliminar métrica"
    ],
-   "notes": []
+   "notes": [
+    "Solo la persona dueña edita o elimina una métrica; el miembro la ve en solo lectura, sin Crear métrica",
+    "Si tienes cambios sin guardar y tocas Preguntar al Asistente, aparece Tienes cambios sin guardar",
+    "Elige Seguir editando para quedarte o Descartar y preguntar para perder los cambios"
+   ]
   },
   {
    "id": "founder_add_calculated_metric",
@@ -274,7 +278,9 @@
    ],
    "notes": [
     "Abre primero la métrica desde Todas las métricas",
-    "El tipo de valor y la moneda están en Opciones avanzadas, Tipo"
+    "El tipo de valor y la moneda están en Opciones avanzadas, Tipo",
+    "Si tienes cambios sin guardar y tocas Preguntar al Asistente, aparece Tienes cambios sin guardar",
+    "Elige Seguir editando para quedarte o Descartar y preguntar para perder los cambios"
    ]
   },
   {
@@ -324,7 +330,11 @@
     "Abre Valores",
     "Toca Ver el detalle de"
    ],
-   "notes": []
+   "notes": [
+    "Un miembro puede leer la ficha; Editar solo lo ve la persona dueña de la startup",
+    "En la ficha, Preguntar al Asistente abre el Asistente con esa métrica",
+    "Si un miembro abre la métrica en el editor, es de solo lectura y el enlace Valores lleva a cargar sus valores"
+   ]
   },
   {
    "id": "founder_link_fund_requirement",
@@ -345,7 +355,8 @@
     "Toca Vincular métrica"
    ],
    "notes": [
-    "Aparece si un fondo te pide métricas"
+    "Aparece si un fondo te pide métricas",
+    "Crear métrica desde el pedido es solo de la persona dueña"
    ]
   },
   {
@@ -609,8 +620,8 @@
    "path": [
     "Data Room",
     "Agregar documento",
-    "Nombre",
     "Archivo",
+    "Nombre",
     "Guardar documento"
    ],
    "route": "/data-room",
@@ -623,12 +634,13 @@
    "steps": [
     "Ve a Data Room",
     "Toca Agregar documento",
-    "Escribe Nombre",
     "Elige Archivo",
+    "Escribe Nombre",
     "Toca Guardar documento"
    ],
    "notes": [
-    "El botón aparece dentro de una carpeta"
+    "El botón aparece dentro de una carpeta",
+    "El nombre se propone desde el archivo; Nombre solo aparece si no vinculas una tarea"
    ]
   },
   {
@@ -747,7 +759,9 @@
    "path": [
     "Data Room",
     "Compartir",
-    "Compartir con todos los fondos conectados"
+    "Compartir con todos los fondos conectados",
+    "Vence",
+    "Guardar vencimiento"
    ],
    "route": "/data-room",
    "roles": [
@@ -758,10 +772,15 @@
    "steps": [
     "Ve a Data Room",
     "Toca Compartir",
-    "Elige Compartir con todos los fondos conectados"
+    "Elige Compartir con todos los fondos conectados",
+    "Escribe Vence",
+    "Toca Guardar vencimiento"
    ],
    "notes": [
-    "Necesitas un fondo conectado"
+    "Necesitas un fondo conectado",
+    "Compartir y dejar de compartir se aplican al instante; la fecha de Vence se guarda con Guardar vencimiento",
+    "Vence es opcional y es por fondo; vacío significa que no vence",
+    "Dejar de compartir con todos los fondos o una carpeta pide confirmación"
    ]
   },
   {
@@ -988,22 +1007,28 @@
    "path": [
     "Conexiones",
     "Conexiones activas",
-    "Más acciones",
-    "Eliminar conexión"
+    "Desconectar"
    ],
    "route": "/conexiones?block=active",
    "roles": [
     "founder_owner"
    ],
-   "condition": null,
+   "condition": "Solo la persona dueña de la startup",
    "requires_member_permission": null,
    "steps": [
     "Ve a Conexiones",
     "Abre Conexiones activas",
-    "Abre Más acciones",
-    "Toca Eliminar conexión"
+    "Toca Desconectar"
    ],
-   "notes": []
+   "notes": [
+    "Solo la persona dueña de la startup ve Desconectar",
+    "Antes de confirmar, un diálogo lista qué cambia; confirmas con Desconectar",
+    "Tus datos no se borran. El fondo deja de ver lo compartido; lo que ya descargó no se puede borrar",
+    "El diálogo nombra los reportes que compartes hoy con ese fondo",
+    "Si esa conexión te daba el plan Premium, termina y no vuelve sola si se reconectan",
+    "Para volver a conectarse hace falta una solicitud nueva y compartir de nuevo",
+    "Si falla por red, el botón pasa a Reintentar y el diálogo sigue abierto"
+   ]
   },
   {
    "id": "founder_connection_history",
@@ -1146,7 +1171,9 @@
     "Toca Rechazar",
     "Toca Quitar"
    ],
-   "notes": []
+   "notes": [
+    "El icono de corona de cada miembro es Hacer dueño o Quitar dueño; pide confirmar y explica qué permisos cambian"
+   ]
   },
   {
    "id": "startup_member_permissions",

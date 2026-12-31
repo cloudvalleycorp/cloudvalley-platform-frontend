@@ -594,6 +594,38 @@
    ]
   },
   {
+   "id": "admin_deactivate_fund",
+   "task": "Desactivar un fondo",
+   "path": [
+    "Fondos",
+    "Editar",
+    "Activo",
+    "Guardar",
+    "Desactivar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Editar",
+    "Activa o desactiva Activo",
+    "Toca Guardar",
+    "Toca Desactivar"
+   ],
+   "notes": [
+    "Se pide confirmar con Desactivar; el diálogo lista las consecuencias",
+    "Se desactiva ahora y se borra definitivamente en 30 días; hasta entonces lo puedes reactivar desde Editar",
+    "Sus miembros se desvinculan del fondo y se les cierra la sesión; sus cuentas no se eliminan",
+    "Se desconecta de todas sus startups, que dejan de compartirle información; se cancelan las pendientes",
+    "Al reactivar vuelven los miembros que sigan sin organización; las conexiones no se restablecen",
+    "Si cambiaste otros campos del formulario, esos cambios no se guardan al desactivar"
+   ]
+  },
+  {
    "id": "admin_delete_fund",
    "task": "Eliminar un fondo",
    "path": [
@@ -687,7 +719,10 @@
     "Toca Editar",
     "Toca Desconectar"
    ],
-   "notes": []
+   "notes": [
+    "Pide confirmar con Desconectar; se desactiva todo lo que la startup compartió con el fondo",
+    "Para reconectar, alguna de las partes envía una solicitud nueva"
+   ]
   },
   {
    "id": "admin_resend_fund_access",
@@ -750,7 +785,10 @@
     "Abre Más acciones",
     "Toca Desconectar"
    ],
-   "notes": []
+   "notes": [
+    "Pide confirmar con Desconectar; se desactiva todo lo que la startup compartió con el fondo",
+    "Para reconectar, alguna de las partes envía una solicitud nueva"
+   ]
   },
   {
    "id": "admin_create_startup",
@@ -779,7 +817,7 @@
   },
   {
    "id": "admin_edit_startup",
-   "task": "Editar, desactivar o reactivar una startup",
+   "task": "Editar o reactivar una startup",
    "path": [
     "Startups",
     "Editar",
@@ -799,6 +837,39 @@
     "Toca Guardar"
    ],
    "notes": []
+  },
+  {
+   "id": "admin_deactivate_startup",
+   "task": "Desactivar una startup",
+   "path": [
+    "Startups",
+    "Editar",
+    "Activa",
+    "Guardar",
+    "Desactivar"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Toca Editar",
+    "Activa o desactiva Activa",
+    "Toca Guardar",
+    "Toca Desactivar"
+   ],
+   "notes": [
+    "Se pide confirmar con Desactivar; el diálogo lista las consecuencias",
+    "Se desactiva ahora y se borra definitivamente en 30 días; hasta entonces la puedes reactivar desde Editar",
+    "Sus miembros se desvinculan de la startup y se les cierra la sesión; sus cuentas no se eliminan",
+    "Sus conexiones con fondos se cierran y se libera el cupo de cada fondo; se cancelan las pendientes",
+    "Al reactivar vuelven los miembros que sigan sin organización; las conexiones no se restablecen",
+    "Si cambiaste otros campos del formulario, esos cambios no se guardan al desactivar",
+    "En la lista también puedes marcar varias startups y tocar Desactivar"
+   ]
   },
   {
    "id": "admin_delete_startup",
@@ -999,12 +1070,12 @@
   },
   {
    "id": "admin_edit_user",
-   "task": "Editar, desactivar o reactivar un usuario",
+   "task": "Editar o reactivar un usuario",
    "path": [
     "Usuarios",
     "Editar",
     "Nombre completo",
-    "Desactivar"
+    "Guardar"
    ],
    "route": "/admin/users",
    "roles": [
@@ -1016,9 +1087,39 @@
     "Ve a Usuarios",
     "Toca Editar",
     "Escribe Nombre completo",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "Desactivar pide confirmar; tu propio rol y tu cuenta solo los cambia otra persona admin"
+   ]
+  },
+  {
+   "id": "admin_deactivate_user",
+   "task": "Desactivar un usuario",
+   "path": [
+    "Usuarios",
+    "Editar",
+    "Zona de peligro",
+    "Desactivar"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": "No puedes desactivar tu propia cuenta",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Editar",
     "Toca Desactivar"
    ],
-   "notes": []
+   "notes": [
+    "Se pide confirmar con Desactivar; el diálogo lista las consecuencias",
+    "Se cierra su sesión y no puede entrar mientras la cuenta esté desactivada",
+    "No se elimina nada: la cuenta, su organización y sus datos se conservan; se reactiva desde Editar",
+    "Si era la única persona dueña activa y quedan otros miembros activos, el rol pasa al miembro activo más antiguo",
+    "En la lista también puedes marcar varios usuarios y tocar Desactivar"
+   ]
   },
   {
    "id": "admin_delete_user",

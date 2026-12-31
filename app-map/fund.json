@@ -7,7 +7,8 @@
    "path": [
     "Completar perfil",
     "Guardar y seguir",
-    "Definir requisitos"
+    "Definir requisitos",
+    "Ir a Conexiones"
    ],
    "route": "/onboarding",
    "roles": [
@@ -16,12 +17,17 @@
    "condition": "Aparece en tu primer ingreso",
    "requires_member_permission": null,
    "steps": [
-    "Toca Completar perfil",
     "Toca Guardar y seguir",
-    "Toca Definir requisitos"
+    "Toca Definir requisitos",
+    "Toca Ir a Conexiones"
    ],
    "notes": [
-    "Aparece en tu primer ingreso"
+    "Un fondo nuevo, sin startups y sin perfil, entra solo a este recorrido al abrir el Resumen, una sola vez",
+    "Paso 1 de 3, perfil del fondo: logo, vertical, descripción y más datos; todo es opcional",
+    "Paso 2 de 3, qué quieres que reporten tus startups: Definir requisitos te lleva a Requisitos; también puedes Omitir",
+    "Paso 3 de 3, Conecta tus startups: muestra el plan y Startups conectadas como N de M",
+    "Si el plan no está activo, el paso 3 ofrece Escribir al equipo en vez de Ir a Conexiones",
+    "Si lo dejas a medias, retómalo con Completar perfil en el Resumen"
    ]
   },
   {
@@ -527,21 +533,29 @@
     "Conexiones",
     "Conexiones activas",
     "Más acciones",
-    "Eliminar conexión"
+    "Desconectar"
    ],
    "route": "/conexiones?block=active",
    "roles": [
     "fund_owner"
    ],
-   "condition": null,
+   "condition": "Solo la persona dueña del fondo",
    "requires_member_permission": null,
    "steps": [
     "Ve a Conexiones",
     "Abre Conexiones activas",
     "Abre Más acciones",
-    "Toca Eliminar conexión"
+    "Toca Desconectar"
    ],
-   "notes": []
+   "notes": [
+    "Solo la persona dueña del fondo ve Más acciones",
+    "Antes de confirmar, un diálogo lista qué cambia; confirmas con Desconectar",
+    "Dejas de ver lo que la startup te compartió; lo que ya descargaste no se borra",
+    "Si le asignaste cobertura Premium, termina y hay que asignarla de nuevo al reconectar",
+    "Se libera ese lugar en tu cupo de conexiones",
+    "Para volver a conectarse hace falta una solicitud nueva y que la startup comparta de nuevo",
+    "Si falla por red, el botón pasa a Reintentar y el diálogo sigue abierto"
+   ]
   },
   {
    "id": "fund_create_batch",
@@ -763,7 +777,9 @@
     "Toca Rechazar",
     "Toca Quitar"
    ],
-   "notes": []
+   "notes": [
+    "El icono de corona de cada miembro es Hacer dueño o Quitar dueño; pide confirmar y explica qué permisos cambian"
+   ]
   },
   {
    "id": "fund_leave",
