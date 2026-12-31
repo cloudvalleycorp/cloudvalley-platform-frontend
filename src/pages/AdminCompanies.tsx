@@ -42,7 +42,7 @@ import {
   orgDeactivatedNotice,
   orgRemovedNotice,
 } from "@/lib/orgDeactivation";
-import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
+import { affectedSummary, BULK_ERROR_TOAST, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
 import { LoadError } from "@/components/LoadError";
@@ -192,7 +192,7 @@ export default function AdminCompanies() {
       const okCount = data.results.length - failed.length;
       if (okCount > 0) toast.success(bulkDeactivatedNotice(okCount));
       if (failed.length > 0) {
-        toast.error(bulkDeactivateFailedNotice(failed.map((r) => companies.find((c) => c.company_id === r.id)?.name ?? r.id)));
+        toast.error(bulkDeactivateFailedNotice(failed.map((r) => companies.find((c) => c.company_id === r.id)?.name ?? r.id)), BULK_ERROR_TOAST);
       }
       // Quedan seleccionadas solo las que fallaron, para poder reintentar.
       setSelected(new Set(failed.map((r) => r.id)));
@@ -200,7 +200,7 @@ export default function AdminCompanies() {
       invalidateCompanies();
     } catch {
       setConfirmBulkDeactivate(false);
-      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar las startups", { mayBePartial: true }));
+      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar las startups", { mayBePartial: true }), BULK_ERROR_TOAST);
       invalidateCompanies();
     } finally {
       setBulkBusy(false);
@@ -226,10 +226,10 @@ export default function AdminCompanies() {
         const nameOf = (id: string) => companies.find((c) => c.company_id === id)?.name ?? id;
         const sure = failed.filter((id) => !unconfirmed.includes(id));
         const plural = (n: number) => `startup${n === 1 ? "" : "s"}`;
-        if (sure.length > 0) toast.error(`No pudimos eliminar ${sure.length} ${plural(sure.length)}: ${sure.map(nameOf).join(", ")}. Vuelve a intentarlo.`);
+        if (sure.length > 0) toast.error(`No pudimos eliminar ${sure.length} ${plural(sure.length)}: ${sure.map(nameOf).join(", ")}. Vuelve a intentarlo.`, BULK_ERROR_TOAST);
         // Un 5xx o la falta de respuesta no prueba que no se eliminó: se pide revisar la lista.
         if (unconfirmed.length > 0) {
-          toast.error(`No pudimos confirmar la eliminación de ${unconfirmed.length} ${plural(unconfirmed.length)}: ${unconfirmed.map(nameOf).join(", ")}. Revisa su estado en la lista y vuelve a intentarlo.`);
+          toast.error(`No pudimos confirmar la eliminación de ${unconfirmed.length} ${plural(unconfirmed.length)}: ${unconfirmed.map(nameOf).join(", ")}. Revisa su estado en la lista y vuelve a intentarlo.`, BULK_ERROR_TOAST);
         }
       }
       // Quedan seleccionadas solo las que fallaron, para poder reintentar.
@@ -660,7 +660,7 @@ export default function AdminCompanies() {
         open={confirmBulkDeactivate}
         onOpenChange={setConfirmBulkDeactivate}
         title={`¿Desactivar ${bulkDeactivateIds.length} startup${bulkDeactivateIds.length === 1 ? "" : "s"}?`}
-        description={`Se van a desactivar: ${companies.filter((c) => bulkDeactivateIds.includes(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${bulkDeactivateIds.length > 10 ? ` y ${bulkDeactivateIds.length - 10} más` : ""}.${bulkDeactivateIds.length < selected.size ? " Las que ya están inactivas no cambian." : ""} Para cada una:`}
+        description={`${affectedSummary(companies.filter((c) => bulkDeactivateIds.includes(c.company_id)).map((c) => c.name), "desactivar")}${bulkDeactivateIds.length < selected.size ? " Las que ya están inactivas no cambian." : ""} Para cada una:`}
         confirmLabel="Desactivar"
         busyLabel="Desactivando…"
         variant="destructive"

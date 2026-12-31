@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ds";
+import { ActionLink, Button } from "@/components/ds";
+import iconStyles from "@/styles/icon.module.css";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { FormField } from "@/components/FormField";
 import { FormActions } from "@/components/FormActions";
@@ -275,11 +276,11 @@ export function MetricPropertyPanel({
                   size="sm"
                   onClick={() => (isDirty ? setConfirmAsk(true) : askAssistant())}
                 >
-                  <Sparkles size={13} aria-hidden="true" /> Asistente
+                  <Sparkles className={iconStyles.icon} aria-hidden="true" /> Preguntar al Asistente
                 </Button>
                 {metric && (
                   <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copiar enlace a esta métrica">
-                    <Link2 size={13} aria-hidden="true" /> Copiar enlace
+                    <Link2 className={iconStyles.icon} aria-hidden="true" /> Copiar enlace
                   </Button>
                 )}
               </div>
@@ -292,9 +293,9 @@ export function MetricPropertyPanel({
                       {draft.metric_type === "input" && !syncedFrom && (
                         <>
                           {" "}Tú puedes cargar sus valores desde{" "}
-                          <Link to={`/metrics?tab=explorer&load=${encodeURIComponent(metric?.id ?? "")}`} className="text-text underline">
-                            Valores
-                          </Link>
+                          <ActionLink asChild>
+                            <Link to={`/metrics?tab=explorer&load=${encodeURIComponent(metric?.id ?? "")}`}>Valores</Link>
+                          </ActionLink>
                           .
                         </>
                       )}
@@ -617,6 +618,10 @@ export function MetricPropertyPanel({
         description="Para preguntar al Asistente se cierra esta métrica y se pierden los cambios."
         cancelLabel="Seguir editando"
         confirmLabel="Descartar y preguntar"
+        // El foco ya fue al Asistente: no lo devuelve al botón del editor (en animación de salida), la hoja reinicia la marca.
+        onCloseAutoFocus={(e) => {
+          if (askedAssistant.current) e.preventDefault();
+        }}
         onConfirm={() => {
           setConfirmAsk(false);
           askAssistant();

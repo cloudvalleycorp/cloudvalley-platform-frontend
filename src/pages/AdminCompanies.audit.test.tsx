@@ -33,7 +33,7 @@ describe("AUD-350: desactivar startups en bloque", () => {
     const bar = screen.getByRole("region", { name: "Acciones sobre la selección" });
     fireEvent.click(within(bar).getByRole("button", { name: "Desactivar" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Acme, Beta");
+    expect(dialog).toHaveTextContent("Se van a desactivar: Acme y Beta.");
     expect(patches).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(patches).toEqual([{ company_ids: ["c1", "c2"], is_active: false }]));

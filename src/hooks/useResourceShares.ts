@@ -98,8 +98,9 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
           expires_at: expiresAt,
         }),
       });
-      // 400 y 409 se explican en línea con texto propio (handleMembershipError los mostraría crudos en un toast); 401, 403 y 5xx ya los avisa él.
-      if (res.status !== 400 && res.status !== 409 && (await handleMembershipError(res))) return { ok: false, error: "" };
+      // 400, 409 y 5xx se explican en línea con texto propio, sin el mensaje crudo del servidor; 401, 403 y 429 los maneja handleMembershipError.
+      const explainInline = res.status === 400 || res.status === 409 || res.status >= 500;
+      if (!explainInline && (await handleMembershipError(res))) return { ok: false, error: "" };
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         return { ok: false, error: shareErrorMessage(res.status, data?.error) };

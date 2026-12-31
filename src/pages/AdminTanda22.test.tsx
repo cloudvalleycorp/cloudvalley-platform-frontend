@@ -65,6 +65,7 @@ describe("ADM-17: selección masiva", () => {
     const names = Array.from({ length: 14 }, (_, i) => `S${i + 1}`);
     expect(affectedSummary(names)).toBe("Se van a eliminar: S1, S2, S3, S4, S5, S6, S7, S8, S9, S10 y 4 más.");
     expect(affectedSummary(["A"])).toBe("Se van a eliminar: A.");
+    expect(affectedSummary(["A", "B", "C"], "desactivar")).toBe("Se van a desactivar: A, B y C.");
   });
 });
 

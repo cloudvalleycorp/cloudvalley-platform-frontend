@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./BulkSelectionBar.module.css";
 
@@ -10,13 +10,30 @@ import styles from "./BulkSelectionBar.module.css";
  * Marcar una fila no mueve la tabla. El espacio final deja bajar hasta la última fila y la paginación sin que queden tapadas.
  */
 export function BulkSelectionBar({ label, children }: { label: string; children: ReactNode }) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  // Publica cuánto ocupa la barra (su alto más el margen inferior) para que los avisos (toast) se ubiquen sobre ella y no la tapen:
+  // ver `--bulk-bar-clearance` en index.css. Con la barra desmontada la variable desaparece.
+  useEffect(() => {
+    const el = anchorRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--bulk-bar-clearance", `${el.offsetHeight + parseFloat(getComputedStyle(el).bottom || "0")}px`);
+    publish();
+    if (typeof ResizeObserver === "undefined") return () => root.style.removeProperty("--bulk-bar-clearance");
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--bulk-bar-clearance");
+    };
+  }, []);
   return (
     <>
       <div aria-hidden="true" data-testid="bulk-bar-spacer">
         <div className="h-12" />
         <div className="h-12" />
       </div>
-      <div data-testid="bulk-bar-anchor" className={cn("pointer-events-none fixed bottom-4 z-40 flex justify-center px-4", styles.anchor)}>
+      <div ref={anchorRef} data-testid="bulk-bar-anchor" className={cn("pointer-events-none fixed bottom-4 z-40 flex justify-center px-4", styles.anchor)}>
         <div
           role="region"
           aria-label="Acciones sobre la selección"

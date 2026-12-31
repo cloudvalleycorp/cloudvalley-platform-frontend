@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { ActionLink, Button, Switch, TextField } from "@/components/ds";
 import styles from "@/components/dataRoom/dataRoom.module.css";
+import iconStyles from "@/styles/icon.module.css";
 import { LoadingState } from "@/components/LoadingState";
 import { LoadError } from "@/components/LoadError";
 import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
@@ -98,8 +99,8 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
       title={<span className={styles.modalTitle}>{`Compartir "${resourceName}"`}</span>}
       description={
         resourceType === "folder"
-          ? "Compartir una carpeta comparte automáticamente todo lo que tiene adentro, incluidas las subcarpetas. Los cambios se aplican al instante."
-          : "Elige con qué fondos conectados compartir este documento. Los cambios se aplican al instante."
+          ? "Compartir una carpeta comparte automáticamente todo lo que tiene adentro, incluidas las subcarpetas. Compartir se aplica al instante. El vencimiento se guarda con su botón."
+          : "Elige con qué fondos conectados compartir este documento. Compartir se aplica al instante. El vencimiento se guarda con su botón."
       }
       footer={
         <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
@@ -204,8 +205,8 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
                     </>
                   )}
                   {rowError?.connectionId === c.connection_id && (
-                    <p ref={rowErrorRef} role="alert" className="flex items-start gap-2 text-danger">
-                      <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+                    <p ref={rowErrorRef} role="alert" className="flex items-start gap-2 text-base text-danger">
+                      <AlertCircle className={`${iconStyles.icon} mt-1`} aria-hidden="true" />
                       <span>{rowError.message}</span>
                     </p>
                   )}

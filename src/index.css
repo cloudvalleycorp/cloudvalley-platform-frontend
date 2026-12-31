@@ -96,3 +96,18 @@ html body[data-scroll-locked] {
     line-height: 1.2;
   }
 }
+
+/* Avisos (sonner) sobre la barra de acciones en bloque: BulkSelectionBar publica su alto en --bulk-bar-clearance (0 sin barra).
+   Van sin capa y con !important porque sonner inyecta su propio estilo sin capa y fija `bottom` con sus variables en línea. */
+[data-sonner-toaster][data-y-position="bottom"] {
+  bottom: calc(var(--offset-bottom) + var(--bulk-bar-clearance, 0px)) !important;
+}
+@media (max-width: 600px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(var(--mobile-offset-bottom) + var(--bulk-bar-clearance, 0px)) !important;
+  }
+}
+/* Ícono de error con el token de peligro (ícono más texto: el color no es la única señal). */
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--danger);
+}

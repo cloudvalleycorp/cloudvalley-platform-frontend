@@ -1118,7 +1118,7 @@ export default function Connections() {
         busyLabel="Desconectando…"
         onConfirm={() => disconnectTarget && void disconnect(disconnectTarget)}
       >
-        <ul className="list-disc space-y-2 pl-5">
+        <ul className="list-disc space-y-2 pl-5 text-base">
           {isFundSide ? (
             <>
               <li>Dejas de ver lo que {disconnectName.current} te compartió: reportes, documentos y métricas. Lo que ya descargaste no se borra.</li>

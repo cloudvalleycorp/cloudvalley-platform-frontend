@@ -13,4 +13,11 @@ describe("BulkSelectionBar", () => {
     expect(screen.getByTestId("bulk-bar-spacer")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("region", { name: "Acciones sobre la selección" })).toHaveTextContent("2 seleccionadas");
   });
+
+  it("publica su alto en --bulk-bar-clearance para que los avisos se ubiquen sobre ella, y lo quita al desmontarse", () => {
+    const { unmount } = render(<BulkSelectionBar label="1 seleccionada"><button type="button">Eliminar</button></BulkSelectionBar>);
+    expect(document.documentElement.style.getPropertyValue("--bulk-bar-clearance")).toMatch(/^\d+(\.\d+)?px$/);
+    unmount();
+    expect(document.documentElement.style.getPropertyValue("--bulk-bar-clearance")).toBe("");
+  });
 });

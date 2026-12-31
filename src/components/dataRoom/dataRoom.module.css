@@ -367,8 +367,10 @@
   padding-block: var(--space-1);
 }
 
+/* Solo vertical: el padding lateral corría 4 px los interruptores de cada fondo respecto de "Todos los fondos". */
 .shareRows {
-  padding: var(--space-1);
+  padding-block: var(--space-1);
+  padding-inline: 0;
 }
 
 .shareRow {

@@ -28,10 +28,17 @@ export async function runBulkRequests(
 
 const MAX_LISTED = 10;
 
-/** "Se van a eliminar: A, B, C y 4 más." para la confirmación de un borrado en bloque: nombra lo afectado. */
-export function affectedSummary(names: string[]): string {
+/** Opciones de los avisos de error de acciones en bloque: nombran qué falló, así que se quedan lo suficiente para leerlos. */
+export const BULK_ERROR_TOAST = { duration: 12000 } as const;
+
+/** "A, B y C" o, pasados 10, "A, B, ... y 4 más": la misma regla para desactivar y eliminar en bloque. */
+export function namesList(names: string[]): string {
   const shown = names.slice(0, MAX_LISTED);
   const rest = names.length - shown.length;
-  const list = rest > 0 ? `${shown.join(", ")} y ${rest} más` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} y ${shown[shown.length - 1]}` : shown.join("");
-  return `Se van a eliminar: ${list}.`;
+  return rest > 0 ? `${shown.join(", ")} y ${rest} más` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} y ${shown[shown.length - 1]}` : shown.join("");
+}
+
+/** "Se van a eliminar: A, B, C y 4 más." (o el verbo que se pase) para la confirmación de una acción en bloque: nombra lo afectado. */
+export function affectedSummary(names: string[], verb = "eliminar"): string {
+  return `Se van a ${verb}: ${namesList(names)}.`;
 }

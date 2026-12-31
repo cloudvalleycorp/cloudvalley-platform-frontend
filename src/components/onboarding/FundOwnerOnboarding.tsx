@@ -287,6 +287,12 @@ function ConnectStep({ fundName, onExit, onBack }: { fundName: string; onExit: (
     plan = (
       <div className="space-y-4" data-testid="fund-connect-ways">
         {view.stateText && <p className="text-base text-text">{view.stateText}</p>}
+        {view.cause && (
+          <p className="text-base text-text">
+            {view.cause}
+            {fp.invitations_enabled !== false && " Puedes invitar ahora, pero no podrán aceptar hasta que haya un lugar disponible."}
+          </p>
+        )}
         <dl className="text-base space-y-1">
           <div>
             <dt className="text-xs text-text-secondary">Startups conectadas</dt>
@@ -320,9 +326,9 @@ function ConnectStep({ fundName, onExit, onBack }: { fundName: string; onExit: (
         <ul className="space-y-1 text-base">
           {SECTIONS.map((s) => (
             <li key={s.to}>
-              <Link to={s.to} className="font-medium text-text underline underline-offset-2 hover:no-underline">
-                {s.label}
-              </Link>
+              <ActionLink asChild>
+                <Link to={s.to}>{s.label}</Link>
+              </ActionLink>
               <span className="text-text-secondary">: {s.text}.</span>
             </li>
           ))}

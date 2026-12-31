@@ -39,3 +39,14 @@ describe("ShareDialog: documento que ya se ve por su carpeta (FND-24)", () => {
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 });
+
+describe("ShareDialog: la descripción no promete lo que el vencimiento no hace", () => {
+  it("documento y carpeta dicen que compartir es al instante y que el vencimiento se guarda con su botón", () => {
+    const { unmount } = renderDialog({});
+    expect(screen.getByText(/Compartir se aplica al instante\. El vencimiento se guarda con su botón\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Los cambios se aplican al instante/)).not.toBeInTheDocument();
+    unmount();
+    renderDialog({ resourceType: "folder" });
+    expect(screen.getByText(/Compartir se aplica al instante\. El vencimiento se guarda con su botón\./)).toBeInTheDocument();
+  });
+});

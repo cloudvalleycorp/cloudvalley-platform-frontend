@@ -38,7 +38,7 @@ afterEach(() => vi.restoreAllMocks());
 describe.each([
   ["usuarios", () => <AdminUsers />, "1 usuario eliminado", "No pudimos eliminar 1 usuario: p2@x.com. Vuelve a intentarlo."],
   ["startups", () => <AdminCompanies />, "1 startup eliminada", "No pudimos eliminar 1 startup: Beta. Vuelve a intentarlo."],
-])("borrado en bloque de %s", (_name, page, success, failure) => {
+])("borrado en bloque de %s", (name, page, success, failure) => {
   it("cuenta aciertos y fallos reales, dice cuáles fallaron y refresca la lista", async () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -49,7 +49,7 @@ describe.each([
     fireEvent.click(screen.getByRole("button", { name: "Eliminar" }));
     const before = lists;
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Eliminar" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(failure));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(failure, ...(name === "startups" ? [expect.objectContaining({ duration: expect.any(Number) })] : [])));
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining(success));
     await waitFor(() => expect(lists).toBeGreaterThan(before));
   });

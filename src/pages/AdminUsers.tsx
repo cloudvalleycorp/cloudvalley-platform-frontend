@@ -74,7 +74,7 @@ const COMPACT = { cellClassName: "px-2", headerClassName: "px-2" };
 /** Qué pasa al desactivar una cuenta (verificado en manage-users `_update_user`, shared/auth_helpers.py y shared/owner_succession.py). */
 function UserDeactivationConsequences({ ownerNote, bulkOwner }: { ownerNote?: string | null; bulkOwner?: boolean }) {
   return (
-    <ul className="list-disc space-y-2 pl-5">
+    <ul className="list-disc space-y-2 pl-5 text-base">
       <li>Se cierra su sesión y no puede entrar a la plataforma mientras la cuenta esté desactivada.</li>
       <li>No se elimina nada: la cuenta, su organización y sus datos se conservan. La puedes reactivar desde Editar.</li>
       {ownerNote && <li>{ownerNote}</li>}

@@ -297,7 +297,7 @@ describe("Acciones en bloque: avisos, inactivas y selección sin activas (B2, B6
     fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
     fireEvent.click(within(bar()).getByRole("button", { name: "Desactivar" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos desactivar 1 startup: Acme Test. Vuelve a intentarlo."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos desactivar 1 startup: Acme Test. Vuelve a intentarlo.", expect.objectContaining({ duration: expect.any(Number) })));
   });
 
   it("un 5xx del bloque no afirma que no se aplicó nada y vuelve a leer la lista", async () => {
@@ -394,6 +394,7 @@ describe("Acciones en bloque: avisos, inactivas y selección sin activas (B2, B6
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         "No pudimos confirmar la eliminación de 2 startups: Acme Test, Beta Test. Revisa su estado en la lista y vuelve a intentarlo.",
+        expect.objectContaining({ duration: expect.any(Number) }),
       ),
     );
   });

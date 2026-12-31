@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MetricPropertyPanel } from "@/components/metrics/MetricPropertyPanel";
 import type { MetricDef } from "@/lib/metrics";
@@ -267,5 +268,87 @@ describe("MetricPropertyPanel: preguntar al Asistente con cambios sin guardar", 
     fireEvent.click(screen.getByRole("button", { name: "Descartar y preguntar" }));
     expect(assistant.open).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MetricPropertyPanel: el foco termina en el Asistente tras Descartar y preguntar", () => {
+  it("al terminar de cerrarse el diálogo y la hoja, el foco queda dentro del panel del Asistente y no en body", async () => {
+    // Simula el panel del Asistente: open() le da el foco, como hace el Asistente real al abrirse.
+    assistant.open.mockReset();
+    assistant.open.mockImplementation(() => {
+      setTimeout(() => document.getElementById("fake-assistant-input")?.focus(), 0);
+    });
+    // jsdom no anima: se simula la salida animada (Radix espera animationend antes de desmontar), como en el navegador.
+    const realGetComputedStyle = window.getComputedStyle.bind(window);
+    const styleSpy = vi.spyOn(window, "getComputedStyle").mockImplementation((el: Element, pseudo?: string | null) => {
+      const style = realGetComputedStyle(el, pseudo);
+      if (el.getAttribute?.("data-state") !== "closed") return style;
+      return new Proxy(style, {
+        get: (t, k) => {
+          if (k === "animationName") return "exit";
+          const v = Reflect.get(t, k, t);
+          return typeof v === "function" ? v.bind(t) : v;
+        },
+      });
+    });
+    // El diálogo (200 ms) termina antes que la hoja (500 ms): cuando devuelve el foco, el botón del editor sigue en el DOM.
+    const startedAt = Date.now();
+    const endAnimations = setInterval(() => {
+      const sheetMayEnd = Date.now() - startedAt > 1000;
+      document.querySelectorAll('[data-state="closed"]').forEach((el) => {
+        if (el.getAttribute("role") !== "alertdialog" && !sheetMayEnd) return;
+        el.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: "exit" }));
+      });
+    }, 100);
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <MemoryRouter>
+          <div role="complementary" aria-label="Asistente" id="fake-assistant">
+            <input id="fake-assistant-input" aria-label="Pregunta" />
+          </div>
+          <MetricPropertyPanel
+            metric={metric}
+            creating={false}
+            open={open}
+            isOwner
+            companyId="c1"
+            allMetrics={[metric]}
+            categories={[{ id: "Finanzas", label: "Finanzas" }]}
+            inputKeySuggestions={[]}
+            defaultCategory="Finanzas"
+            privacy={{}}
+            onTogglePrivacy={vi.fn()}
+            onClose={() => setOpen(false)}
+            onSaved={vi.fn()}
+            onDeleted={vi.fn()}
+          />
+        </MemoryRouter>
+      );
+    }
+    render(<Host />);
+    fireEvent.change(screen.getByDisplayValue("Revenue"), { target: { value: "Revenue neto" } });
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Descartar y preguntar" }));
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
+    await waitFor(() => expect(document.getElementById("fake-assistant")!.contains(document.activeElement)).toBe(true));
+    clearInterval(endAnimations);
+    styleSpy.mockRestore();
+    assistant.open.mockReset();
+  });
+});
+
+describe("MetricPropertyPanel: textos de las acciones del encabezado", () => {
+  it("el botón dice 'Preguntar al Asistente' y el ícono usa el token de tamaño", () => {
+    renderPanel();
+    const button = screen.getByRole("button", { name: "Preguntar al Asistente" });
+    expect(button.querySelector("svg")?.getAttribute("class")).toMatch(/icon/);
+    expect(button.querySelector("svg")?.getAttribute("width")).not.toBe("13");
   });
 });

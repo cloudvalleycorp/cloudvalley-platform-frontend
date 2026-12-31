@@ -272,6 +272,20 @@ describe("FundOwnerOnboarding: paso 3 (conectar startups)", () => {
     for (const l of ["Resumen", "Portfolio", "Tareas", "Requisitos", "Tu plan"]) expect(screen.getByRole("link", { name: l })).toBeInTheDocument();
   });
 
+  it("con el cupo lleno explica por qué no se puede conectar y qué pasa con una invitación", async () => {
+    fundPlan = { ...activePlan, connected_count: 10, reserved_invites_count: 0, occupied: 10, available: 0 };
+    renderAt("/onboarding?step=3");
+    const ways = await screen.findByTestId("fund-connect-ways");
+    expect(ways).toHaveTextContent("Llegaste al máximo de startups conectadas de tu plan.");
+    expect(ways).toHaveTextContent("Puedes invitar ahora, pero no podrán aceptar hasta que haya un lugar disponible.");
+  });
+
+  it("con cupo libre no muestra la explicación de cupo lleno", async () => {
+    renderAt("/onboarding?step=3");
+    const ways = await screen.findByTestId("fund-connect-ways");
+    expect(ways).not.toHaveTextContent("Llegaste al máximo");
+  });
+
   it("sin invitaciones activas no ofrece invitar por correo", async () => {
     fundPlan = { ...activePlan, invitations_enabled: false };
     renderAt("/onboarding?step=3");

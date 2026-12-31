@@ -33,3 +33,21 @@ describe("useResourceShares: tras compartir o dejar de compartir se refrescan lo
     expect(keys(spy)).toContain(JSON.stringify(["data-room-documents", "c1"]));
   });
 });
+
+describe("useResourceShares: un error 5xx al compartir se explica en línea", () => {
+  const withStatus = (status: number) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Traceback interno" }), { status })));
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    return renderHook(() => useResourceShares("c1", "document"), { wrapper }).result;
+  };
+
+  it("500 devuelve texto propio para mostrar bajo la fila, sin el mensaje del servidor", async () => {
+    const result = withStatus(500);
+    let out: Awaited<ReturnType<typeof result.current.shareWith>> | undefined;
+    await act(async () => {
+      out = await result.current.shareWith("d1", connection, null);
+    });
+    expect(out).toEqual({ ok: false, error: "No se pudo guardar el cambio. Inténtalo de nuevo." });
+  });
+});
