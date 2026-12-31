@@ -32,3 +32,4 @@ Dos capas, ninguna depende de la memoria de una persona.
 - **Admin:** la ficha de admin llega a producción solo al desplegar `platform-agent`; el build del frontend no lo comprueba.
 - El hook mira cambios hechos desde que empezó la sesión, también los de otra sesión en paralelo, y no sabe cuáles se van a publicar.
 - La marca de "revisado" es local: no viaja con la rama.
+- El hook ignora los worktrees sin `app-map/` (ramas anteriores a la guía) y las pantallas que ya son iguales a las de `origin/main`. En esas ramas solo actúa la prueba del build al integrarlas, con el mismo límite de arriba sobre cambios sin rótulo.
