@@ -63,7 +63,13 @@ vi.mock("@/components/metrics/InputsPanel", () => ({
   ),
 }));
 vi.mock("@/components/metrics/CalculatedMetricsGrid", () => ({ CalculatedMetricsGrid: () => <div>tarjetas calculadas</div> }));
-vi.mock("@/components/metrics/MetricInfoSheet", () => ({ MetricInfoSheet: () => null }));
+const infoSheet = vi.hoisted(() => ({ props: null as null | { onEdit?: unknown; onOpenAssistant?: unknown } }));
+vi.mock("@/components/metrics/MetricInfoSheet", () => ({
+  MetricInfoSheet: (props: { onEdit?: unknown; onOpenAssistant?: unknown }) => {
+    infoSheet.props = props;
+    return null;
+  },
+}));
 vi.mock("@/components/metrics/MetricPropertyPanel", () => ({ MetricPropertyPanel: () => null }));
 vi.mock("@/components/metrics/MetricsManager", () => ({ MetricsManager: () => <div>catálogo de métricas</div> }));
 
@@ -324,5 +330,30 @@ describe("Valores: aviso de ?month= o ?year= inválido", () => {
     renderWithUrl("/metrics?tab=explorer&view=monthly&month=2026-10");
     renderWithUrl("/metrics?tab=explorer&view=monthly");
     expect(toast.info).not.toHaveBeenCalled();
+  });
+});
+
+describe("Valores: lo que el miembro no puede hacer no se le ofrece", () => {
+  const renderMember = (url: string) =>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Where />
+        <MetricsExplorerTab companyId="c1" isOwner={false} navigate={vi.fn()} rawFields={[]} onOpenAssistant={() => {}} onDataChanged={() => {}} />
+      </MemoryRouter>
+    );
+
+  it("la ficha de la métrica no trae Editar para el miembro y sí para el dueño", () => {
+    renderMember("/metrics?tab=explorer");
+    expect(infoSheet.props?.onEdit).toBeUndefined();
+    expect(typeof infoSheet.props?.onOpenAssistant).toBe("function");
+    renderWithUrl("/metrics?tab=explorer");
+    expect(typeof infoSheet.props?.onEdit).toBe("function");
+  });
+
+  it("un enlace con ?fulfill= no abre la creación de métrica a un miembro y limpia el parámetro", () => {
+    financial.value = { ...(financial.value as object), fundRequired: [{ requirement_id: "r1", name: "MRR", unit: "USD", value_type: "money" }] };
+    renderMember("/metrics?tab=explorer&fulfill=r1");
+    expect(screen.queryByText("catálogo de métricas")).not.toBeInTheDocument();
+    expect(screen.getByTestId("url")).not.toHaveTextContent("fulfill");
   });
 });

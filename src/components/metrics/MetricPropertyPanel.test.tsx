@@ -79,26 +79,68 @@ describe("MetricPropertyPanel: textos y visibilidad (AUD-360, AUD-551)", () => {
     expect(screen.getByText(/se aplica al instante/)).toBeInTheDocument();
   });
 
-  it("el miembro lee 'dueño', no 'owner'", () => {
+  it("el miembro lee 'dueño', no 'owner', y la nota de quién cambia la métrica sale una sola vez", () => {
     renderPanel(false);
-    // El miembro ve la visibilidad a la vista (sin plegar) y como texto, con la nota de quién puede cambiarla.
-    expect(screen.getByText("Solo el dueño de la startup puede cambiar esto.")).toBeInTheDocument();
+    expect(screen.getAllByText(/Solo el dueño de la startup puede cambiar/)).toHaveLength(1);
     expect(screen.queryByText(/owner/)).not.toBeInTheDocument();
   });
 });
 
 describe("MetricPropertyPanel: miembro (no dueño) en solo lectura", () => {
-  it("el miembro ve los campos de solo lectura, la nota y solo Cerrar: sin Guardar ni Eliminar", () => {
+  it("el miembro ve texto simple, la nota con qué hacer y solo Cerrar: sin Guardar, Eliminar ni acordeones", () => {
     renderPanel(false);
-    expect(screen.getByText("Solo el dueño de la startup puede cambiar esta métrica.")).toBeInTheDocument();
+    expect(screen.getByText("Solo el dueño de la startup puede cambiar esta métrica. Si algo no está bien, pídeselo.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Eliminar métrica" })).not.toBeInTheDocument();
     expect(screen.queryByText("Opciones avanzadas")).not.toBeInTheDocument();
+    expect(screen.queryByText("General")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
-    const name = screen.getByLabelText("Nombre") as HTMLInputElement;
-    expect(name).toHaveAttribute("readonly");
-    expect(name.value).toBe("Revenue");
-    expect((screen.getByLabelText("Descripción") as HTMLTextAreaElement)).toHaveAttribute("readonly");
+    // Texto, no campos de formulario.
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Descripción")).toBeInTheDocument();
+    expect(screen.getByText("Ingresos")).toBeInTheDocument();
+    expect(screen.getByText("USD")).toBeInTheDocument();
+    expect(screen.getByText("Calculada")).toBeInTheDocument();
+    expect(screen.getByText("Los fondos pueden verla si se incluye en un reporte compartido o se vincula a un pedido.")).toBeInTheDocument();
+  });
+
+  it("sin descripción ni 'por qué importa' no hay filas vacías ni 'Sin dato'", () => {
+    renderPanel(false);
+    expect(screen.queryByText("Por qué importa")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin dato")).not.toBeInTheDocument();
+  });
+
+  it("un dato que se carga a mano dice que el miembro puede cargarlo y su tipo en una línea", () => {
+    const input = { ...metric, metric_type: "input", input_key: "revenue", description: null } as unknown as MetricDef;
+    render(
+      <MemoryRouter>
+        <MetricPropertyPanel
+          metric={input}
+          creating={false}
+          open
+          isOwner={false}
+          companyId="c1"
+          allMetrics={[input]}
+          categories={[{ id: "Finanzas", label: "Finanzas" }]}
+          inputKeySuggestions={[]}
+          defaultCategory="Finanzas"
+          privacy={{ m1: false }}
+          onTogglePrivacy={vi.fn()}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+          onDeleted={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Tú puedes cargar sus valores desde Cargar mis números\./)).toBeInTheDocument();
+    expect(screen.getByText("Dato que cargas cada mes")).toBeInTheDocument();
+    expect(screen.queryByText("Descripción")).not.toBeInTheDocument();
+    expect(screen.getByText("Esta métrica está oculta para los fondos.")).toBeInTheDocument();
+  });
+
+  it("una calculada no ofrece 'cargar sus valores'", () => {
+    renderPanel(false);
+    expect(screen.queryByText(/Tú puedes cargar sus valores/)).not.toBeInTheDocument();
   });
 
   it("el dueño sigue editando: campos libres, Guardar y Eliminar métrica", () => {

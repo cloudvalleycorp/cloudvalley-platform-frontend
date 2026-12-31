@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MetricInfoSheet } from "@/components/metrics/MetricInfoSheet";
 import type { MetricDef } from "@/lib/metrics";
 
@@ -61,5 +61,19 @@ describe("MetricInfoSheet: formato de numeración (ADR-0069)", () => {
     sheet(null, true);
     expect(screen.getByRole("status")).toHaveTextContent("Cargando el valor de LTV/CAC");
     expect(screen.queryByText(/13[.,]50x/)).toBeNull();
+  });
+});
+
+describe("MetricInfoSheet: acciones según quien mira", () => {
+  it("sin onEdit (miembro) no hay Editar y el Asistente se llama 'Preguntar al Asistente' con la métrica elegida", () => {
+    const onOpenAssistant = vi.fn();
+    render(
+      <MemoryRouter>
+        <MetricInfoSheet metric={metric} onClose={() => {}} onOpenAssistant={onOpenAssistant} numberFormat="es" numberFormatLoading={false} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Preguntar al Asistente" }));
+    expect(onOpenAssistant).toHaveBeenCalledWith("ltv-cac");
   });
 });

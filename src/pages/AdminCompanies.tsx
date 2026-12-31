@@ -29,7 +29,9 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Building2, Mail } from "lucide-react";
-import { handleGatewayError } from "@/lib/adminGateway";
+import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
+import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
+import { OTHER_CHANGES_NOT_SAVED, orgDeactivatedNotice } from "@/lib/orgDeactivation";
 import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
@@ -69,18 +71,6 @@ type CompanyUser = {
   is_active: boolean;
 };
 type StatusFilter = "all" | "active" | "inactive";
-
-/** Qué pasa al desactivar una startup (verificado en manage-companies `_deactivate_company` y shared/org_deactivation.py). */
-function DeactivationConsequences() {
-  return (
-    <ul className="list-disc space-y-2 pl-5">
-      <li>Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar.</li>
-      <li>Sus miembros se desvinculan de la startup y se les cierra la sesión. Sus cuentas no se eliminan.</li>
-      <li>Sus conexiones con fondos se cierran y se cancelan las solicitudes e invitaciones pendientes.</li>
-      <li>Al reactivarla vuelven los miembros que sigan sin organización. Las conexiones no se restablecen: hay que conectarlas de nuevo.</li>
-    </ul>
-  );
-}
 
 export default function AdminCompanies() {
   const { isAdmin, loading } = useAuth();
@@ -138,6 +128,8 @@ export default function AdminCompanies() {
   const [editActive, setEditActive] = useState(true);
   const [editDemo, setEditDemo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Error de guardado dentro del formulario de edición (no solo un aviso que se va).
+  const [editError, setEditError] = useState<string | null>(null);
   // Apagar "Activa" y guardar desactiva la startup: antes de enviarlo se confirma con sus consecuencias (AUD-059).
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
@@ -161,14 +153,20 @@ export default function AdminCompanies() {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [confirmBulkDeactivate, setConfirmBulkDeactivate] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  // Las ya inactivas no cambian: no cuentan ni se envían al desactivar en bloque.
+  const bulkDeactivateIds = Array.from(selected).filter((id) => companies.find((c) => c.company_id === id)?.is_active);
   const bulkDeactivate = async () => {
+    if (bulkDeactivateIds.length === 0) {
+      setConfirmBulkDeactivate(false);
+      return;
+    }
     setBulkBusy(true);
     try {
       const res = await fetch(MANAGE_COMPANIES_URL, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_ids: Array.from(selected), is_active: false }),
+        body: JSON.stringify({ company_ids: bulkDeactivateIds, is_active: false }),
       });
       if (await handleGatewayError(res)) {
         setConfirmBulkDeactivate(false);
@@ -266,26 +264,36 @@ export default function AdminCompanies() {
     setEditName(c.name);
     setEditActive(c.is_active);
     setEditDemo(c.is_demo);
+    setEditError(null);
   };
 
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
-      const res = await fetch(MANAGE_COMPANIES_URL, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          company_id: editing.company_id,
-          name: editName.trim(),
-          is_active: editActive,
-          is_demo: editDemo,
-        }),
-      });
-      if (await handleGatewayError(res)) throw new Error("update failed");
+      const action = "guardar los cambios de la startup";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_COMPANIES_URL, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            company_id: editing.company_id,
+            name: editName.trim(),
+            is_active: editActive,
+            is_demo: editDemo,
+          }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action);
+      if (failure) throw new Error(failure);
     },
+    onError: (e: Error) => setEditError(e.message),
     onSuccess: () => {
-      toast.success("Startup actualizada");
+      const deactivated = !!editing?.is_active && !editActive;
+      toast.success(deactivated ? orgDeactivatedNotice("company") : "Startup actualizada");
       setEditing(null);
       invalidateCompanies();
     },
@@ -303,7 +311,7 @@ export default function AdminCompanies() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Startup desactivada. Se borra definitivamente en 30 días; hasta entonces la puedes reactivar desde Editar.");
+      toast.success(orgDeactivatedNotice("company"));
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -320,6 +328,7 @@ export default function AdminCompanies() {
     createMutation.mutate();
   };
   const update = () => {
+    setEditError(null);
     if (editing?.is_active && !editActive) {
       setConfirmDeactivate(true);
       return;
@@ -327,6 +336,8 @@ export default function AdminCompanies() {
     updateMutation.mutate();
   };
   const remove = () => removeMutation.mutate();
+  // Si además de apagar "Activa" se cambió el nombre o la marca demo, esos cambios no se envían al desactivar desde el formulario.
+  const hasOtherEdits = !!editing && (editName.trim() !== editing.name || editDemo !== editing.is_demo);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
@@ -528,6 +539,7 @@ export default function AdminCompanies() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar startup"
+        error={editError}
         description="Cambia el nombre, actívala o desactívala, o márcala como cuenta demo."
         footerClassName="sm:justify-between"
         footer={
@@ -566,12 +578,14 @@ export default function AdminCompanies() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan."
+        description="Revisa qué cambia antes de confirmar."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
         busy={busy}
-      />
+      >
+        <OrgConsequencesList kind="company" />
+      </ConfirmationDialog>
 
       <ConfirmationDialog
         open={confirmDeactivate}
@@ -584,33 +598,35 @@ export default function AdminCompanies() {
         onConfirm={() => updateMutation.mutate(undefined, { onSettled: () => setConfirmDeactivate(false) })}
         busy={updateMutation.isPending}
       >
-        <DeactivationConsequences />
+        <OrgConsequencesList kind="company" extra={hasOtherEdits ? OTHER_CHANGES_NOT_SAVED : undefined} />
       </ConfirmationDialog>
 
       <ConfirmationDialog
         open={confirmBulkDeactivate}
         onOpenChange={setConfirmBulkDeactivate}
-        title={`¿Desactivar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description={`Se van a desactivar: ${companies.filter((c) => selected.has(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${selected.size > 10 ? ` y ${selected.size - 10} más` : ""}. Para cada una:`}
+        title={`¿Desactivar ${bulkDeactivateIds.length} startup${bulkDeactivateIds.length === 1 ? "" : "s"}?`}
+        description={`Se van a desactivar: ${companies.filter((c) => bulkDeactivateIds.includes(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${bulkDeactivateIds.length > 10 ? ` y ${bulkDeactivateIds.length - 10} más` : ""}.${bulkDeactivateIds.length < selected.size ? " Las que ya están inactivas no cambian." : ""} Para cada una:`}
         confirmLabel="Desactivar"
         busyLabel="Desactivando…"
         variant="destructive"
         onConfirm={bulkDeactivate}
         busy={bulkBusy}
       >
-        <DeactivationConsequences />
+        <OrgConsequencesList kind="company" />
       </ConfirmationDialog>
 
       <ConfirmationDialog
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))} Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar. Sus usuarios pierden el vínculo con la startup (no se restablece al reactivarla; sus cuentas no se eliminan) y sus conexiones y solicitudes pendientes se cancelan.`}
+        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))} Para cada una:`}
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}
         busy={bulkBusy}
-      />
+      >
+        <OrgConsequencesList kind="company" />
+      </ConfirmationDialog>
     </AppLayout>
   );
 }

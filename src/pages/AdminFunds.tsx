@@ -29,7 +29,9 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Mail, Unlink, Landmark, Building2 } from "lucide-react";
-import { handleGatewayError } from "@/lib/adminGateway";
+import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
+import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
+import { OTHER_CHANGES_NOT_SAVED, orgDeactivatedNotice } from "@/lib/orgDeactivation";
 import {
   REQUEST_CONNECTION_URL,
   DECIDE_CONNECTION_URL,
@@ -162,6 +164,9 @@ export default function AdminFunds() {
   const [connectCompanyId, setConnectCompanyId] = useState("");
   const [disconnectTarget, setDisconnectTarget] = useState<PortfolioEntry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Error de guardado dentro del formulario de edición y confirmación previa al desactivar (como en Startups).
+  const [editError, setEditError] = useState<string | null>(null);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
   // Reenviar acceso (Fase 6, backend confirmado 2026-09-21) — a TODOS los
   // miembros activos del fondo.
@@ -231,27 +236,37 @@ export default function AdminFunds() {
     setEditSubmitted(false);
     setEditActive(f.is_active);
     setEditDemo(f.is_demo);
+    setEditError(null);
     setConnectCompanyId("");
   };
 
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
-      const res = await fetch(MANAGE_FUNDS_URL, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fund_id: editing.fund_id,
-          name: editName.trim(),
-          is_active: editActive,
-          is_demo: editDemo,
-        }),
-      });
-      if (await handleGatewayError(res)) throw new Error("update failed");
+      const action = "guardar los cambios del fondo";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_FUNDS_URL, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fund_id: editing.fund_id,
+            name: editName.trim(),
+            is_active: editActive,
+            is_demo: editDemo,
+          }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action);
+      if (failure) throw new Error(failure);
     },
+    onError: (e: Error) => setEditError(e.message),
     onSuccess: () => {
-      toast.success("Fondo actualizado");
+      const deactivated = !!editing?.is_active && !editActive;
+      toast.success(deactivated ? orgDeactivatedNotice("fund") : "Fondo actualizado");
       setEditing(null);
       invalidateFunds();
     },
@@ -335,7 +350,7 @@ export default function AdminFunds() {
       if (await handleGatewayError(res)) throw new Error("delete failed");
     },
     onSuccess: () => {
-      toast.success("Fondo desactivado. Se borra definitivamente en 30 días; hasta entonces lo puedes reactivar desde Editar.");
+      toast.success(orgDeactivatedNotice("fund"));
       setConfirmDelete(false);
       setEditing(null);
       invalidateFunds();
@@ -365,9 +380,16 @@ export default function AdminFunds() {
   const update = () => {
     setEditSubmitted(true);
     if (editNameInvalid) return;
+    setEditError(null);
+    if (editing?.is_active && !editActive) {
+      setConfirmDeactivate(true);
+      return;
+    }
     updateMutation.mutate();
   };
   const remove = () => removeMutation.mutate();
+  // Si además de apagar "Activo" se cambió el nombre o la marca demo, esos cambios no se envían al desactivar desde el formulario.
+  const hasOtherEdits = !!editing && (editName.trim() !== editing.name || editDemo !== editing.is_demo);
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
@@ -602,6 +624,7 @@ export default function AdminFunds() {
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         title="Editar fondo"
+        error={editError}
         description="Cambia su nombre y estado, gestiona el portfolio conectado o márcalo como cuenta demo."
         footerClassName="sm:justify-between"
         footer={
@@ -723,12 +746,28 @@ export default function AdminFunds() {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`¿Eliminar ${editing?.name}?`}
-        description="Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces lo puedes reactivar desde Editar. Las personas del fondo pierden el vínculo con él (no se restablece al reactivarlo; sus cuentas no se eliminan) y se cancelan las conexiones y solicitudes pendientes del fondo."
+        description="Revisa qué cambia antes de confirmar."
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={remove}
         busy={busy}
-      />
+      >
+        <OrgConsequencesList kind="fund" />
+      </ConfirmationDialog>
+
+      <ConfirmationDialog
+        open={confirmDeactivate}
+        onOpenChange={setConfirmDeactivate}
+        title={`¿Desactivar ${editing?.name ?? "este fondo"}?`}
+        description="Revisa qué cambia antes de confirmar."
+        confirmLabel="Desactivar"
+        busyLabel="Desactivando…"
+        variant="destructive"
+        onConfirm={() => updateMutation.mutate(undefined, { onSettled: () => setConfirmDeactivate(false) })}
+        busy={updateMutation.isPending}
+      >
+        <OrgConsequencesList kind="fund" extra={hasOtherEdits ? OTHER_CHANGES_NOT_SAVED : undefined} />
+      </ConfirmationDialog>
 
       <ConfirmationDialog
         open={!!resendTarget}

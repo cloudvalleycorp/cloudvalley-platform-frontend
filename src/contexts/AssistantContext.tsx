@@ -14,7 +14,10 @@ import type { PlatformAgentMetricFields } from "@/lib/aiInsights";
 // para que el agente pueda ayudar con ESE draft puntual, no solo con la
 // métrica ya guardada. Se limpia solo al cerrar el panel (ver AppLayout.tsx),
 // nunca queda pegado a la próxima vez que se abre desde otro lado.
-type OpenAssistantOptions = { metricFields?: PlatformAgentMetricFields };
+//
+// selectedMetricId (opcional): la métrica que la persona está mirando cuando la pantalla no la lleva en la URL
+// (la ficha de solo lectura de Valores). Llega al agente por uiContext.selectedMetricId; se limpia al cerrar.
+type OpenAssistantOptions = { metricFields?: PlatformAgentMetricFields; selectedMetricId?: string };
 
 const AssistantContext = createContext<{ openAssistant: (opts?: OpenAssistantOptions) => void } | null>(null);
 

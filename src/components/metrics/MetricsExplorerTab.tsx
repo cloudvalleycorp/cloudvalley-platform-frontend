@@ -57,7 +57,7 @@ type Props = {
   metricId?: string;
   navigate: NavigateFunction;
   rawFields: RawField[];
-  onOpenAssistant: () => void;
+  onOpenAssistant: (metricId: string) => void;
   onDataChanged: () => void;
 };
 
@@ -164,7 +164,8 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     const fulfillId = searchParams.get("fulfill");
     if (!fulfillId || financial.loading) return;
     const row = financial.fundRequired.find((r) => r.requirement_id === fulfillId);
-    if (row) {
+    // Crear una métrica es del dueño: a un miembro un enlace con ?fulfill= no le abre el panel de creación.
+    if (row && isOwner) {
       setFulfillingRequirement(row);
       setCreatingNew(true);
       setPageMode("manage");
@@ -708,10 +709,15 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         history={infoHistory}
         numberFormat={companySettings.settings?.number_format ?? null}
         numberFormatLoading={companySettings.isLoading}
-        onEdit={(m) => {
-          setOpenInfo(null);
-          navigate(`/metrics/${m.id}`);
-        }}
+        // Editar la definición es del dueño (el servidor lo exige): al miembro no se le ofrece el botón.
+        onEdit={
+          isOwner
+            ? (m) => {
+                setOpenInfo(null);
+                navigate(`/metrics/${m.id}`);
+              }
+            : undefined
+        }
         onOpenAssistant={onOpenAssistant}
         allMetrics={financial.metrics}
         rawFields={rawFields}

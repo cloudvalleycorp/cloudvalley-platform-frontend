@@ -437,6 +437,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
       ownMetrics={metrics}
       privacy={privacy}
       onChanged={onChanged}
+      canCreate={!isMember}
       onCreateNew={(row) => onGoToExplorer(row.requirement_id)}
     />
   );

@@ -197,7 +197,7 @@ export default function Metrics() {
             metricId={metricId}
             navigate={navigate}
             rawFields={rawFields}
-            onOpenAssistant={openAssistant}
+            onOpenAssistant={(metricId) => openAssistant({ selectedMetricId: metricId })}
             onDataChanged={() => {
               financial.reload();
               reloadSources();

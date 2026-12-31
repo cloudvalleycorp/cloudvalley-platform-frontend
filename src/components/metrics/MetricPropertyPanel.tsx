@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button, TextAreaField, TextField } from "@/components/ds";
+import { Button } from "@/components/ds";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { FormField } from "@/components/FormField";
 import { FormActions } from "@/components/FormActions";
@@ -269,7 +269,9 @@ export function MetricPropertyPanel({
             </div>
             <SheetDescription>
               {readOnly
-                ? "Solo el dueño de la startup puede cambiar esta métrica."
+                ? `Solo el dueño de la startup puede cambiar esta métrica. Si algo no está bien, pídeselo.${
+                    draft.metric_type === "input" && !syncedFrom ? " Tú puedes cargar sus valores desde Cargar mis números." : ""
+                  }`
                 : fulfillsRequirementId
                 ? "Al guardar, esta métrica queda vinculada automáticamente al pedido del fondo. El fondo solo va a ver el valor, nunca esta fórmula."
                 : creating
@@ -290,6 +292,49 @@ export function MetricPropertyPanel({
                 datos" quedaría colapsada al abrir la segunda métrica
                 aunque sí correspondiera expandirla (mismo tipo de bug que
                 seedKey en useMetricPropertyForm.ts, ver ese comentario). */}
+            {readOnly ? (
+              <dl className="space-y-4 py-4 text-base">
+                {draft.description && (
+                  <div>
+                    <dt className="mb-1 text-xs text-text-secondary">Descripción</dt>
+                    <dd>{draft.description}</dd>
+                  </div>
+                )}
+                {draft.why_it_matters && (
+                  <div>
+                    <dt className="mb-1 text-xs text-text-secondary">Por qué importa</dt>
+                    <dd>{draft.why_it_matters}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="mb-1 text-xs text-text-secondary">Tipo</dt>
+                  <dd>{draft.metric_type === "input" ? "Dato que cargas cada mes" : "Calculada"}</dd>
+                </div>
+                {draft.unit && (
+                  <div>
+                    <dt className="mb-1 text-xs text-text-secondary">Unidad</dt>
+                    <dd>
+                      {draft.unit}
+                      {draft.value_type === "money" && draft.currency ? ` · Moneda: ${draft.currency}` : ""}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="mb-1 text-xs text-text-secondary">Categoría</dt>
+                  <dd>{categoryLabelOf}</dd>
+                </div>
+                {metric && (
+                  <div>
+                    <dt className="mb-1 text-xs text-text-secondary">Visibilidad</dt>
+                    <dd>
+                      {isPublic
+                        ? "Los fondos pueden verla si se incluye en un reporte compartido o se vincula a un pedido."
+                        : "Esta métrica está oculta para los fondos."}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
             <Accordion
               key={metric?.id ?? "new"}
               type="multiple"
@@ -298,15 +343,6 @@ export function MetricPropertyPanel({
               <AccordionItem value="general">
                 <AccordionTrigger>General</AccordionTrigger>
                 <AccordionContent className="space-y-4">
-                  {readOnly ? (
-                    <>
-                      <TextField label="Nombre" value={draft.name} readOnly />
-                      <TextField label="Categoría" value={categoryLabelOf} readOnly />
-                      <TextField label="Unidad" value={draft.unit || "Sin dato"} readOnly />
-                      <TextAreaField label="Descripción" value={draft.description || "Sin dato"} rows={2} readOnly />
-                      <TextAreaField label="Por qué importa" value={draft.why_it_matters || "Sin dato"} rows={2} readOnly />
-                    </>
-                  ) : (
                   <>
                   <PropertyField field={nameField} value={draft.name} onChange={setField} />
                   <ClosedListField
@@ -333,7 +369,6 @@ export function MetricPropertyPanel({
                     />
                   ))}
                   </>
-                  )}
                 </AccordionContent>
               </AccordionItem>
 
@@ -382,14 +417,6 @@ export function MetricPropertyPanel({
               )}
 
             </Accordion>
-
-            {readOnly && metric && (
-              <div className="mt-4">
-                <FormField label="Visible para los fondos conectados">
-                  <p className="text-base">{isPublic ? "Sí" : "No"}</p>
-                  <p className="text-xs text-text-secondary mt-1">Solo el dueño de la startup puede cambiar esto.</p>
-                </FormField>
-              </div>
             )}
 
             {!readOnly && (

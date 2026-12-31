@@ -29,6 +29,7 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Mail, Users as UsersIcon, Download } from "lucide-react";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
+import { ownerDeactivationNote } from "@/lib/ownerSuccession";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { redirectToLogin } from "@/lib/navigation";
@@ -71,13 +72,17 @@ type Fund = { fund_id: string; name: string; is_demo?: boolean };
 const COMPACT = { cellClassName: "px-2", headerClassName: "px-2" };
 
 /** Qué pasa al desactivar una cuenta (verificado en manage-users `_update_user`, shared/auth_helpers.py y shared/owner_succession.py). */
-function UserDeactivationConsequences({ includesOwner }: { includesOwner: boolean }) {
+function UserDeactivationConsequences({ ownerNote, bulkOwner }: { ownerNote?: string | null; bulkOwner?: boolean }) {
   return (
     <ul className="list-disc space-y-2 pl-5">
       <li>Se cierra su sesión y no puede entrar a la plataforma mientras la cuenta esté desactivada.</li>
       <li>No se elimina nada: la cuenta, su organización y sus datos se conservan. La puedes reactivar desde Editar.</li>
-      {includesOwner && (
-        <li>Si es la única persona dueña activa de su startup o fondo y quedan otros miembros activos, el rol de dueño pasa al miembro activo más antiguo.</li>
+      {ownerNote && <li>{ownerNote}</li>}
+      {bulkOwner && (
+        <li>
+          Si alguien es la única persona dueña activa de su startup o fondo y quedan otros miembros activos, el rol de dueño pasa al miembro activo más antiguo.
+          Al reactivarla, vuelve como miembro.
+        </li>
       )}
     </ul>
   );
@@ -228,8 +233,19 @@ export default function AdminUsers() {
       const failed = data.results.filter((r) => !r.success);
       const okCount = data.results.length - failed.length;
       if (okCount > 0) toast.success(`${okCount} usuario${okCount === 1 ? "" : "s"} desactivado${okCount === 1 ? "" : "s"}`);
-      if (failed.length > 0) toast.error(`${failed.length} no se pudo${failed.length === 1 ? "" : "n"} desactivar`);
-      setSelected(new Set());
+      if (failed.length > 0) {
+        const nameOf = (id: string) => {
+          const u = users.find((x) => x.user_id === id);
+          return u ? u.full_name || u.email : "un usuario";
+        };
+        toast.error(
+          failed
+            .map((r) => `No pudimos desactivar a ${nameOf(r.id)}: ${(r.error ?? "vuelve a intentarlo").trim().replace(/[.\s]+$/, "")}.`)
+            .join(" "),
+        );
+      }
+      // Quedan seleccionados solo los que fallaron, para poder reintentar.
+      setSelected(new Set(failed.map((r) => r.id)));
       invalidateUsers();
     } catch {
       toast.error("No se pudo desactivar el bloque completo");
@@ -855,7 +871,7 @@ export default function AdminUsers() {
         }}
         busy={deactivateMutation.isPending}
       >
-        <UserDeactivationConsequences includesOwner={!!editing?.is_owner} />
+        <UserDeactivationConsequences ownerNote={editing ? ownerDeactivationNote(users, editing) : null} />
       </ConfirmationDialog>
 
       <ConfirmationDialog
@@ -868,7 +884,7 @@ export default function AdminUsers() {
         onConfirm={bulkDeactivate}
         busy={bulkBusy}
       >
-        <UserDeactivationConsequences includesOwner={users.some((u) => bulkTargetIds.includes(u.user_id) && u.is_owner)} />
+        <UserDeactivationConsequences bulkOwner={users.some((u) => bulkTargetIds.includes(u.user_id) && u.is_owner)} />
       </ConfirmationDialog>
 
       <ConfirmationDialog

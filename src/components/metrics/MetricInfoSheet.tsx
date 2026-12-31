@@ -24,9 +24,9 @@ type Props = {
   // Metrics.tsx) — eliminar vive exclusivamente ahí, un solo punto de
   // entrada para una acción destructiva en vez de repetirla en dos sheets.
   onEdit?: (m: MetricDef) => void;
-  // Abre el PlatformAgentPanel (ver Metrics.tsx) con esta métrica ya
-  // seteada en uiContext.selectedMetricId — reemplaza al viejo "Explicar".
-  onOpenAssistant?: () => void;
+  // Abre el PlatformAgentPanel (ver Metrics.tsx) con esta métrica
+  // en uiContext.selectedMetricId (AssistantContext la guarda mientras el panel está abierto) — reemplaza al viejo "Explicar".
+  onOpenAssistant?: (metricId: string) => void;
   // Lineage (rediseño AI-native, 2026-08-30) — opcionales para no romper
   // otros usos de este componente que todavía no los pasen; sin ellos
   // simplemente no se muestra la sección "Origen".
@@ -71,8 +71,8 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               </div>
               <div className="flex items-center gap-1">
                 {onOpenAssistant && (
-                  <Button size="sm" variant="ghost" onClick={onOpenAssistant}>
-                    <Sparkles className={iconStyles.icon} aria-hidden="true" /> Asistente
+                  <Button size="sm" variant="ghost" onClick={() => onOpenAssistant(metric.id)}>
+                    <Sparkles className={iconStyles.icon} aria-hidden="true" /> Preguntar al Asistente
                   </Button>
                 )}
                 {onEdit && (

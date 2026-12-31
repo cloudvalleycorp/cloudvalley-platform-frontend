@@ -160,3 +160,18 @@ describe("Vincular métrica", () => {
     });
   });
 });
+
+describe("Vincular métrica: el miembro no crea métricas", () => {
+  const unlinked = { ...row, linked_own_metric_id: null, value_type: "money" } as unknown as FundRequiredMetricRow;
+  it("sin canCreate no hay 'Crear métrica' y se dice a quién pedirla", async () => {
+    render(<FundRequiredMetricsSection rows={[unlinked]} ownMetrics={[]} onChanged={vi.fn()} onCreateNew={vi.fn()} canCreate={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vincular métrica" }));
+    expect(await screen.findByText("Si falta una métrica, pídele al dueño de tu startup que la cree.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear métrica" })).not.toBeInTheDocument();
+  });
+  it("el dueño sigue viendo 'Crear métrica'", async () => {
+    render(<FundRequiredMetricsSection rows={[unlinked]} ownMetrics={[]} onChanged={vi.fn()} onCreateNew={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vincular métrica" }));
+    expect(await screen.findByRole("button", { name: "Crear métrica" })).toBeInTheDocument();
+  });
+});

@@ -25,6 +25,8 @@ type Props = {
   // ver Metrics.tsx (dueño del panel) y useMetricPropertyForm's
   // fulfillsRequirementId/prefill.
   onCreateNew: (requirement: FundRequiredMetricRow) => void;
+  // Crear una métrica es del dueño de la startup (el servidor lo exige). Sin esto el miembro no ve "Crear métrica".
+  canCreate?: boolean;
 };
 
 // Se mezclan visualmente en la misma pantalla de Métricas (arriba del
@@ -32,7 +34,7 @@ type Props = {
 // Cada fila fund_required nunca es una MetricDefinition real (metric_id
 // null): acá solo se muestra el pedido + estado + acciones de cumplimiento
 // (vincular/desvincular/no aplicable), nunca edición de la definición en sí.
-export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onChanged, onCreateNew }: Props) {
+export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onChanged, onCreateNew, canCreate = true }: Props) {
   const [linking, setLinking] = useState<FundRequiredMetricRow | null>(null);
   const [markingNa, setMarkingNa] = useState<FundRequiredMetricRow | null>(null);
   const [unlinking, setUnlinking] = useState<FundRequiredMetricRow | null>(null);
@@ -110,6 +112,7 @@ export function FundRequiredMetricsSection({ rows, ownMetrics, privacy = {}, onC
       <LinkMetricDialog
         requirement={linking}
         ownMetrics={ownMetrics}
+        canCreate={canCreate}
         onOpenChange={(o) => !o && setLinking(null)}
         onConfirm={async (metricId) => {
           if (!linking) return;
@@ -189,6 +192,7 @@ function LinkMetricDialog({
   onOpenChange,
   onConfirm,
   onCreateNew,
+  canCreate,
   busy,
 }: {
   requirement: FundRequiredMetricRow | null;
@@ -196,6 +200,7 @@ function LinkMetricDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: (metricId: string) => void;
   onCreateNew: () => void;
+  canCreate: boolean;
   busy: boolean;
 }) {
   const [candidates, setCandidates] = useState<SuggestedMetricLinkCandidate[]>([]);
@@ -351,13 +356,18 @@ function LinkMetricDialog({
         )}
         {/* Dentro del área reservada, junto a las opciones: no queda suelto al pie con un hueco encima. */}
         <div className="space-y-2">
-          <Button variant={noCandidates ? "secondary" : "ghost"} size="sm" onClick={onCreateNew}>
-            Crear métrica
-          </Button>
+          {!canCreate && !noCandidates && loadState === "ready" && (
+            <p className="text-xs text-text-secondary">Si falta una métrica, pídele al dueño de tu startup que la cree.</p>
+          )}
+          {canCreate && (
+            <Button variant={noCandidates ? "secondary" : "ghost"} size="sm" onClick={onCreateNew}>
+              Crear métrica
+            </Button>
+          )}
           {loadState === "ready" ? (
             !selected && (
               <p id={`${othersId}-vincular`} className="text-xs text-text-secondary">
-                {noCandidates ? "Crea una métrica para poder vincularla a este pedido." : "Elige una métrica para habilitar Vincular."}
+                {noCandidates ? (canCreate ? "Crea una métrica para poder vincularla a este pedido." : "Si falta una métrica, pídele al dueño de tu startup que la cree.") : "Elige una métrica para habilitar Vincular."}
               </p>
             )
           ) : (

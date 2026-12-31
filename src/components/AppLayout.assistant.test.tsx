@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLayout } from "./AppLayout";
+import { useOpenAssistant } from "@/contexts/AssistantContext";
 
 const auth = vi.hoisted(() => ({ role: "user" as "user" | "investor" | "admin", company_id: "c1" as string | null, fund_id: null as string | null }));
 const panel = vi.hoisted(() => vi.fn());
@@ -29,7 +30,7 @@ vi.mock("next-themes", () => ({ useTheme: () => ({ resolvedTheme: "light", setTh
 vi.mock("@/hooks/useStartup", () => ({ useStartup: () => ({ startup: null }) }));
 vi.mock("./AppSidebar", () => ({ AppSidebar: () => null }));
 vi.mock("@/components/ai/PlatformAgentPanel", () => ({
-  PlatformAgentPanel: (props: { open: boolean; surface: string }) => {
+  PlatformAgentPanel: (props: { open: boolean; surface: string; uiContext?: { selectedMetricId: string | null } }) => {
     panel(props);
     return props.open ? <div role="dialog" aria-label="panel genérico">{props.surface}</div> : null;
   },
@@ -148,5 +149,35 @@ describe("AppLayout: la barra superior queda fuera del contenido que se angosta 
     renderAt("/dashboard");
     expect(screen.getByRole("banner").className).toMatch(/\bh-header\b/);
     expect(screen.getByRole("banner").className).not.toMatch(/\bpy-2\b/);
+  });
+});
+
+describe("AppLayout: la métrica elegida en una ficha llega al Asistente por uiContext", () => {
+  function OpenWithMetric() {
+    const open = useOpenAssistant();
+    return <button onClick={() => open({ selectedMetricId: "m1" })}>abrir con métrica</button>;
+  }
+  const lastContext = () => (panel.mock.calls.at(-1)?.[0] as { open: boolean; uiContext: { selectedMetricId: string | null } });
+
+  it("se manda mientras el panel está abierto y no queda para la próxima apertura", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/metrics?tab=explorer"]}>
+          <AppLayout>
+            <OpenWithMetric />
+          </AppLayout>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "abrir con métrica" }));
+    expect(lastContext().open).toBe(true);
+    expect(lastContext().uiContext.selectedMetricId).toBe("m1");
+    // Cierra con el botón del header y vuelve a abrir desde ahí: sin métrica pegada.
+    fireEvent.click(headerAssistant()[0]);
+    fireEvent.click(headerAssistant()[0]);
+    expect(lastContext().open).toBe(true);
+    expect(lastContext().uiContext.selectedMetricId).toBeNull();
   });
 });

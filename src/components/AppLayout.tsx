@@ -187,6 +187,8 @@ export function AppLayout({
   // vía AssistantContext) — se pasa al panel del header mientras dura esa
   // apertura puntual, se limpia al cerrar para no filtrarse a la próxima.
   const [assistantMetricFields, setAssistantMetricFields] = useState<PlatformAgentMetricFields | undefined>(undefined);
+  // Métrica elegida en una ficha que no está en la URL: llega al agente por uiContext y se limpia al cerrar.
+  const [assistantSelectedMetricId, setAssistantSelectedMetricId] = useState<string | undefined>(undefined);
   const companyDetailMatch = matchPath("/companies/:companyId", location.pathname);
   // Founder en /metrics/:metricId (Metrics.tsx, surface "metrics" desde
   // 2026-09-06) — mismo criterio que companyDetailMatch: resuelto por URL,
@@ -282,6 +284,7 @@ export function AppLayout({
             return;
           }
           setAssistantMetricFields(opts?.metricFields);
+          setAssistantSelectedMetricId(opts?.selectedMetricId);
           setAssistantOpen(true);
         },
       }}
@@ -324,6 +327,7 @@ export function AppLayout({
                       if (pageAssistantOpen && onAssistantClose) onAssistantClose();
                       else onAssistantOpen();
                     } else {
+                      setAssistantSelectedMetricId(undefined);
                       setAssistantOpen((o) => !o);
                     }
                   }}
@@ -435,7 +439,10 @@ export function AppLayout({
             // Un metricFields de un draft puntual (MetricPropertyPanel.tsx)
             // no debe sobrevivir a este cierre — la próxima apertura, desde
             // donde sea, arranca limpia.
-            if (!o) setAssistantMetricFields(undefined);
+            if (!o) {
+              setAssistantMetricFields(undefined);
+              setAssistantSelectedMetricId(undefined);
+            }
           }}
           companyId={assistantCompanyId}
           surface={assistantSurface}
@@ -444,7 +451,7 @@ export function AppLayout({
             // Solo se resuelve para founder en /metrics/:metricId — el resto
             // de las superficies (incluida investor) no lo necesitaban antes
             // y siguen sin necesitarlo.
-            selectedMetricId: role === "user" ? (metricDetailMatch?.params.metricId ?? null) : null,
+            selectedMetricId: role === "user" ? (metricDetailMatch?.params.metricId ?? assistantSelectedMetricId ?? null) : null,
             selectedCategoryId: null,
             selectedReportId: null,
             // "Ahora mismo" siempre — mismo valor que mandaban los paneles
