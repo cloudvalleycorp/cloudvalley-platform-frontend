@@ -1,8 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PUBLIC_SOURCES, adminLeaks, buildPublicMap, readSource } from "../../scripts/app-map/public-map.mjs";
 
-// public/app-map.json lo lee el backend publicado: el Asistente responde "dónde y cómo se hace" con esto.
+// El Asistente responde "dónde y cómo se hace" con las fuentes de app-map/. public/app-map.json (lo lee el backend
+// publicado) se genera con `npm run app-map` y no lleva nada de admin; admin.json viaja solo en el backend.
 // Si cambia una ruta, una pestaña o un rótulo, esta prueba obliga a actualizar el mapa.
 
 type Entry = {
@@ -11,8 +13,9 @@ type Entry = {
 };
 
 const root = resolve(__dirname, "../..");
-const raw = readFileSync(join(root, "public/app-map.json"), "utf-8");
-const map = JSON.parse(raw) as { version: number; entries: Entry[] };
+const published = readFileSync(join(root, "public/app-map.json"), "utf-8").replace(/\r\n/g, "\n");
+const SOURCES = [...PUBLIC_SOURCES, "admin"];
+const map = { entries: SOURCES.flatMap((name) => readSource(root, name) as unknown as Entry[]) };
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
@@ -63,11 +66,39 @@ const blocksOf = (file: string, constant: string) => {
 const VERB = /^(Ve a|Toca|Abre|Escribe|Elige|Activa o desactiva|Marca) (.+)$/;
 
 describe("public/app-map.json", () => {
-  it("respeta el esquema y los topes del lector del backend", () => {
-    expect(map.version).toBe(1);
-    expect(map.entries.length).toBeLessThanOrEqual(400);
-    expect(Buffer.byteLength(raw)).toBeLessThanOrEqual(384 * 1024);
+  it("no lleva entradas, rutas ni texto de admin", () => {
+    const parsed = JSON.parse(published) as { entries: Entry[] };
+    expect(adminLeaks(parsed, readSource(root, "admin"))).toEqual([]);
+    expect(published).not.toMatch(/"admin"|"admin_|\/admin/i);
+  });
+
+  it("el build revisa el app-map.json de dist", () => {
+    const config = read("vite.config.ts");
+    expect(config).toContain("preloadFonts(), appMapGuard()]");
+    const admin = readSource(root, "admin") as unknown as Entry[];
+    expect(adminLeaks({ entries: [admin[0]] }, admin)).toEqual([admin[0].id]);
+  });
+
+  it("está sincronizado con sus fuentes (si falla: npm run app-map)", () => {
+    expect(published).toBe(buildPublicMap(root));
+  });
+
+  it("cada entrada está en la fuente que le corresponde y sin duplicados", () => {
+    const families = (e: Entry) => [...new Set(e.roles.map((r) => r.split("_")[0]))].sort().join("+");
+    const expected: Record<string, string> = { shared: "founder+fund", startup: "founder", fund: "fund", admin: "admin" };
+    for (const name of SOURCES) for (const e of readSource(root, name) as unknown as Entry[]) expect(families(e), e.id).toBe(expected[name]);
     expect(new Set(map.entries.map((e) => e.id)).size).toBe(map.entries.length);
+  });
+
+  it("respeta el esquema y los topes del lector del backend", () => {
+    for (const name of SOURCES) {
+      const raw = readFileSync(join(root, "app-map", `${name}.json`), "utf-8");
+      expect(JSON.parse(raw).version).toBe(1);
+      expect(Buffer.byteLength(raw)).toBeLessThanOrEqual(384 * 1024);
+      expect(raw).not.toMatch(/planilla|—/i);
+    }
+    expect(map.entries.length).toBeLessThanOrEqual(400);
+    expect(Buffer.byteLength(published)).toBeLessThanOrEqual(384 * 1024);
     for (const e of map.entries) {
       expect(Object.keys(e)).toEqual(["id", "task", "path", "route", "roles", "condition", "requires_member_permission", "steps", "notes"]);
       expect(e.id).toMatch(/^[a-z][a-z0-9_]*$/);
@@ -78,7 +109,6 @@ describe("public/app-map.json", () => {
       if (e.route.startsWith("/admin")) expect(e.roles).toEqual(["admin"]);
       expect([null, "edit_values", "publish"]).toContain(e.requires_member_permission);
     }
-    expect(raw).not.toMatch(/planilla|—/i);
   });
 
   it("cada rótulo de path y de steps existe en el código", () => {

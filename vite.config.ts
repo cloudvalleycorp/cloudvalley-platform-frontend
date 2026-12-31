@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { readFileSync } from "fs";
+import { adminLeaks, readSource } from "./scripts/app-map/public-map.mjs";
 
 // `import font from "...woff2?base64"` devuelve la cadena "data:font/woff2;base64,...". La usa el HTML del PDF del
 // reporte (src/lib/reportPdf.ts), que el backend convierte sin descargar nada: las fuentes viajan dentro del HTML.
@@ -58,6 +59,23 @@ function preloadFonts(): Plugin {
   };
 }
 
+// El build falla si el app-map.json que queda en dist lleva algo de admin (se sirve sin sesión).
+export function appMapGuard(): Plugin {
+  let dist = "";
+  return {
+    name: "cv-app-map-guard",
+    apply: "build",
+    configResolved(config) {
+      dist = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const published = JSON.parse(readFileSync(path.join(dist, "app-map.json"), "utf-8"));
+      const leaks = adminLeaks(published, readSource(__dirname, "admin"));
+      if (leaks.length) throw new Error(`cv-app-map-guard: entradas de admin en dist/app-map.json: ${leaks.join(", ")}`);
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
@@ -67,7 +85,7 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
-  plugins: [react(), fontDataUri(), preloadFonts()],
+  plugins: [react(), fontDataUri(), preloadFonts(), appMapGuard()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

@@ -1,0 +1,1174 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "admin_ecosystem_kpis",
+   "task": "Ver los indicadores de la plataforma (startups, fondos, usuarios y conexiones pendientes)",
+   "path": [
+    "Ecosistema",
+    "Startups activas",
+    "Fondos activos",
+    "Usuarios activos",
+    "Conexiones pendientes"
+   ],
+   "route": "/admin",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Cada indicador abre su lista",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ecosistema"
+   ],
+   "notes": [
+    "Cada indicador abre su lista",
+    "No incluyen cuentas demo y no miden uso"
+   ]
+  },
+  {
+   "id": "admin_ecosystem_attention",
+   "task": "Ver lo que necesita atención y la actividad reciente",
+   "path": [
+    "Ecosistema",
+    "Necesita atención",
+    "Actividad reciente"
+   ],
+   "route": "/admin",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ecosistema"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_ecosystem_export",
+   "task": "Exportar los indicadores de la plataforma a CSV",
+   "path": [
+    "Ecosistema",
+    "Exportar CSV"
+   ],
+   "route": "/admin",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ecosistema",
+    "Toca Exportar CSV"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_edit_total_connection_limit",
+   "task": "Cambiar el límite total de conexiones entre todos los fondos",
+   "path": [
+    "Ajustes de la plataforma",
+    "Planes y cobertura Premium",
+    "Límite total de conexiones",
+    "Editar",
+    "Máximo de conexiones entre todos los fondos",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=seats",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Pide un motivo",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Planes y cobertura Premium",
+    "Abre Límite total de conexiones",
+    "Toca Editar",
+    "Escribe Máximo de conexiones entre todos los fondos",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "Pide un motivo"
+   ]
+  },
+  {
+   "id": "admin_edit_seat_minimum",
+   "task": "Cambiar el período mínimo de la cobertura Premium",
+   "path": [
+    "Ajustes de la plataforma",
+    "Planes y cobertura Premium",
+    "Período mínimo de la cobertura Premium",
+    "Editar",
+    "Meses",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=seats",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Pide un motivo",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Planes y cobertura Premium",
+    "Abre Período mínimo de la cobertura Premium",
+    "Toca Editar",
+    "Escribe Meses",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "Pide un motivo"
+   ]
+  },
+  {
+   "id": "admin_edit_fund_plan_from_settings",
+   "task": "Editar el plan de un fondo desde Ajustes",
+   "path": [
+    "Ajustes de la plataforma",
+    "Planes y cobertura Premium",
+    "Editar",
+    "Tope de startups conectadas",
+    "Motivo",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Planes y cobertura Premium",
+    "Toca Editar",
+    "Escribe Tope de startups conectadas",
+    "Escribe Motivo",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_revoke_seat",
+   "task": "Quitar la cobertura Premium de una startup",
+   "path": [
+    "Ajustes de la plataforma",
+    "Planes y cobertura Premium",
+    "Quitar cobertura Premium",
+    "Startup con cobertura Premium",
+    "Motivo"
+   ],
+   "route": "/admin/plans?block=funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Se puede antes del período mínimo",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Planes y cobertura Premium",
+    "Toca Quitar cobertura Premium",
+    "Elige Startup con cobertura Premium",
+    "Escribe Motivo"
+   ],
+   "notes": [
+    "Se puede antes del período mínimo"
+   ]
+  },
+  {
+   "id": "admin_set_ai_plan_limits",
+   "task": "Cambiar el tope mensual de IA por plan",
+   "path": [
+    "Ajustes de la plataforma",
+    "IA",
+    "Tope mensual de IA por plan",
+    "Consultas de IA por mes",
+    "Motivo",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=settings",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre IA",
+    "Abre Tope mensual de IA por plan",
+    "Escribe Consultas de IA por mes",
+    "Escribe Motivo",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_set_ai_fund_limit",
+   "task": "Cambiar las consultas de IA de los fondos",
+   "path": [
+    "Ajustes de la plataforma",
+    "IA",
+    "Consultas de IA de los fondos",
+    "Consultas de IA por mes",
+    "Motivo",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=settings",
+   "roles": [
+    "admin"
+   ],
+   "condition": "El tope es el mismo para todos los fondos",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre IA",
+    "Abre Consultas de IA de los fondos",
+    "Escribe Consultas de IA por mes",
+    "Escribe Motivo",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "El tope es el mismo para todos los fondos"
+   ]
+  },
+  {
+   "id": "admin_set_ai_global_limit",
+   "task": "Cambiar el tope global de IA",
+   "path": [
+    "Ajustes de la plataforma",
+    "IA",
+    "Tope global de IA",
+    "Editar",
+    "Tope mensual (dólares)",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=settings",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre IA",
+    "Abre Tope global de IA",
+    "Toca Editar",
+    "Escribe Tope mensual (dólares)",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_review_new_startups",
+   "task": "Ver las startups nuevas y las personas sin organización",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Startups nuevas",
+    "Personas sin organización"
+   ],
+   "route": "/admin/plans?block=startups",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Startups nuevas",
+    "Abre Personas sin organización"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_set_plan_new_funds",
+   "task": "Cargar el plan de un fondo nuevo",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Fondos nuevos sin plan",
+    "Cargar plan"
+   ],
+   "route": "/admin/plans?block=startups",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Fondos nuevos sin plan",
+    "Toca Cargar plan"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_view_signup_summary",
+   "task": "Ver el resumen de registros",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Resumen"
+   ],
+   "route": "/admin/plans?block=signup",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Resumen"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_open_or_close_signup",
+   "task": "Abrir o cerrar el registro y cambiar el tope diario",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Registro por tipo",
+    "Editar",
+    "Estado",
+    "Tope diario",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=signup",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Requiere Turnstile verificado para abrir",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Registro por tipo",
+    "Toca Editar",
+    "Elige Estado",
+    "Escribe Tope diario",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "Requiere Turnstile verificado para abrir"
+   ]
+  },
+  {
+   "id": "admin_turnstile",
+   "task": "Cambiar la clave de Turnstile y verificarlo",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Turnstile",
+    "Clave del sitio",
+    "Guardar clave",
+    "Verificar ahora"
+   ],
+   "route": "/admin/plans?block=signup",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Turnstile",
+    "Escribe Clave del sitio",
+    "Toca Guardar clave",
+    "Toca Verificar ahora"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_create_signup_link",
+   "task": "Crear un enlace de registro",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Enlaces de registro",
+    "Crear enlace",
+    "Vigencia del enlace (días)",
+    "Usos máximos"
+   ],
+   "route": "/admin/plans?block=links",
+   "roles": [
+    "admin"
+   ],
+   "condition": "El enlace completo se muestra una sola vez",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Enlaces de registro",
+    "Toca Crear enlace",
+    "Escribe Vigencia del enlace (días)",
+    "Escribe Usos máximos"
+   ],
+   "notes": [
+    "El enlace completo se muestra una sola vez"
+   ]
+  },
+  {
+   "id": "admin_resend_or_revoke_link",
+   "task": "Reenviar o revocar un enlace de registro",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Enlaces de registro",
+    "Reenviar",
+    "Revocar"
+   ],
+   "route": "/admin/plans?block=links",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Enlaces de registro",
+    "Toca Reenviar",
+    "Toca Revocar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_public_link",
+   "task": "Crear, rotar o revocar el enlace público de registro",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Enlace público de registro",
+    "Crear enlace público",
+    "Rotar",
+    "Revocar"
+   ],
+   "route": "/admin/plans?block=links",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Enlace público de registro",
+    "Toca Crear enlace público",
+    "Toca Rotar",
+    "Toca Revocar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_fund_invitation_settings",
+   "task": "Activar las invitaciones de startups por los fondos",
+   "path": [
+    "Ajustes de la plataforma",
+    "Altas y registro",
+    "Invitación de startups por los fondos",
+    "Editar ajustes",
+    "Función",
+    "Tope diario por fondo"
+   ],
+   "route": "/admin/plans?block=invitations",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Altas y registro",
+    "Abre Invitación de startups por los fondos",
+    "Toca Editar ajustes",
+    "Elige Función",
+    "Escribe Tope diario por fondo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_edit_legal_texts",
+   "task": "Cambiar los textos legales",
+   "path": [
+    "Ajustes de la plataforma",
+    "Correos y legal",
+    "Textos legales",
+    "Editar",
+    "Modo",
+    "Guardar"
+   ],
+   "route": "/admin/plans?block=legal",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Correos y legal",
+    "Abre Textos legales",
+    "Toca Editar",
+    "Elige Modo",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_do_not_send",
+   "task": "Agregar o quitar un correo de la lista de no volver a escribir",
+   "path": [
+    "Ajustes de la plataforma",
+    "Correos y legal",
+    "Agregar",
+    "Consultar",
+    "Quitar de la lista"
+   ],
+   "route": "/admin/plans?block=do-not-send",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Ajustes de la plataforma",
+    "Abre Correos y legal",
+    "Toca Agregar",
+    "Toca Consultar",
+    "Toca Quitar de la lista"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_create_fund",
+   "task": "Crear un fondo",
+   "path": [
+    "Fondos",
+    "Nuevo fondo",
+    "Nombre",
+    "Crear"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": "El tope y el plan son opcionales al crear",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Nuevo fondo",
+    "Escribe Nombre",
+    "Toca Crear"
+   ],
+   "notes": [
+    "El tope y el plan son opcionales al crear"
+   ]
+  },
+  {
+   "id": "admin_edit_fund",
+   "task": "Editar el nombre de un fondo o reactivarlo",
+   "path": [
+    "Fondos",
+    "Editar",
+    "Nombre",
+    "Guardar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Si reactivarlo supera el límite total, no se guarda",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Editar",
+    "Escribe Nombre",
+    "Toca Guardar"
+   ],
+   "notes": [
+    "Si reactivarlo supera el límite total, no se guarda"
+   ]
+  },
+  {
+   "id": "admin_delete_fund",
+   "task": "Eliminar un fondo",
+   "path": [
+    "Fondos",
+    "Editar",
+    "Eliminar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Se borra definitivamente a los 30 días",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Editar",
+    "Toca Eliminar"
+   ],
+   "notes": [
+    "Se borra definitivamente a los 30 días"
+   ]
+  },
+  {
+   "id": "admin_set_fund_cap_and_validity",
+   "task": "Cambiar el tope de startups conectadas y la vigencia de un fondo",
+   "path": [
+    "Fondos",
+    "Plan y cobertura Premium",
+    "Tope de startups conectadas",
+    "Vigente hasta (inclusive)",
+    "Motivo",
+    "Guardar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Plan y cobertura Premium",
+    "Escribe Tope de startups conectadas",
+    "Escribe Vigente hasta (inclusive)",
+    "Escribe Motivo",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_connect_startup_to_fund",
+   "task": "Conectar una startup a un fondo",
+   "path": [
+    "Fondos",
+    "Editar",
+    "Startup para conectar",
+    "Conectar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": "La conexión queda activa sin aprobación",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Editar",
+    "Elige Startup para conectar",
+    "Toca Conectar"
+   ],
+   "notes": [
+    "La conexión queda activa sin aprobación"
+   ]
+  },
+  {
+   "id": "admin_disconnect_from_fund",
+   "task": "Desconectar una startup desde el fondo",
+   "path": [
+    "Fondos",
+    "Editar",
+    "Desconectar"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Editar",
+    "Toca Desconectar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_resend_fund_access",
+   "task": "Reenviar el acceso a un fondo",
+   "path": [
+    "Fondos",
+    "Reenviar acceso"
+   ],
+   "route": "/admin/funds",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Fondos",
+    "Toca Reenviar acceso"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_approve_connection",
+   "task": "Aprobar o rechazar una conexión pendiente",
+   "path": [
+    "Conexiones",
+    "Aprobar",
+    "Rechazar"
+   ],
+   "route": "/admin/connections",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Debe haber una solicitud pendiente",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Toca Aprobar",
+    "Toca Rechazar"
+   ],
+   "notes": [
+    "Debe haber una solicitud pendiente"
+   ]
+  },
+  {
+   "id": "admin_disconnect_connection",
+   "task": "Desconectar una startup de un fondo",
+   "path": [
+    "Conexiones",
+    "Más acciones",
+    "Desconectar"
+   ],
+   "route": "/admin/connections",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Más acciones",
+    "Toca Desconectar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_create_startup",
+   "task": "Crear una startup",
+   "path": [
+    "Startups",
+    "Nueva startup",
+    "Nombre",
+    "Plan inicial",
+    "Crear"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Toca Nueva startup",
+    "Escribe Nombre",
+    "Elige Plan inicial",
+    "Toca Crear"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_edit_startup",
+   "task": "Editar, desactivar o reactivar una startup",
+   "path": [
+    "Startups",
+    "Editar",
+    "Nombre",
+    "Guardar"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Toca Editar",
+    "Escribe Nombre",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_delete_startup",
+   "task": "Eliminar una startup",
+   "path": [
+    "Startups",
+    "Editar",
+    "Eliminar"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Toca Editar",
+    "Toca Eliminar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_resend_startup_access",
+   "task": "Reenviar el acceso a una startup",
+   "path": [
+    "Startups",
+    "Reenviar acceso"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Toca Reenviar acceso"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_startup_detail",
+   "task": "Ver la ficha de una startup, sus miembros y conexiones",
+   "path": [
+    "Startups",
+    "Salud de la cuenta",
+    "Ver miembros",
+    "Ver conexiones"
+   ],
+   "route": "/admin/companies",
+   "roles": [
+    "admin"
+   ],
+   "condition": "Toca el nombre de la startup para abrir su ficha",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Startups",
+    "Abre Salud de la cuenta",
+    "Toca Ver miembros",
+    "Toca Ver conexiones"
+   ],
+   "notes": [
+    "Toca el nombre de la startup para abrir su ficha"
+   ]
+  },
+  {
+   "id": "admin_manage_startup_plan",
+   "task": "Cambiar el plan de una startup",
+   "path": [
+    "Planes y datos",
+    "Gestionar plan",
+    "Agregar plan"
+   ],
+   "route": "/admin/financial-data",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Planes y datos",
+    "Toca Gestionar plan",
+    "Toca Agregar plan"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_suspend_startup_plan",
+   "task": "Suspender o reactivar un plan de una startup",
+   "path": [
+    "Planes y datos",
+    "Gestionar plan",
+    "Suspender",
+    "Reactivar"
+   ],
+   "route": "/admin/financial-data",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Planes y datos",
+    "Toca Gestionar plan",
+    "Toca Suspender",
+    "Toca Reactivar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_ai_exception",
+   "task": "Fijar una excepción de IA para una startup",
+   "path": [
+    "Planes y datos",
+    "Gestionar plan",
+    "Fijar excepción"
+   ],
+   "route": "/admin/financial-data",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Planes y datos",
+    "Toca Gestionar plan",
+    "Toca Fijar excepción"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_startup_values",
+   "task": "Ver, corregir o eliminar valores de una startup y su historial",
+   "path": [
+    "Planes y datos",
+    "Historial",
+    "Eliminar valor"
+   ],
+   "route": "/admin/financial-data",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Planes y datos",
+    "Abre Historial",
+    "Toca Eliminar valor"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_pause_manual_load",
+   "task": "Pausar o reactivar la carga manual de una startup",
+   "path": [
+    "Planes y datos",
+    "Pausar carga manual",
+    "Reactivar carga manual"
+   ],
+   "route": "/admin/financial-data",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Planes y datos",
+    "Toca Pausar carga manual",
+    "Toca Reactivar carga manual"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_create_user",
+   "task": "Crear un usuario",
+   "path": [
+    "Usuarios",
+    "Nuevo usuario",
+    "Correo",
+    "Nombre completo",
+    "Crear"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Nuevo usuario",
+    "Escribe Correo",
+    "Escribe Nombre completo",
+    "Toca Crear"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_edit_user",
+   "task": "Editar, desactivar o reactivar un usuario",
+   "path": [
+    "Usuarios",
+    "Editar",
+    "Nombre completo",
+    "Desactivar"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Editar",
+    "Escribe Nombre completo",
+    "Toca Desactivar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_delete_user",
+   "task": "Eliminar un usuario",
+   "path": [
+    "Usuarios",
+    "Editar",
+    "Eliminar"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Editar",
+    "Toca Eliminar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_resend_user_access",
+   "task": "Reenviar el acceso a un usuario",
+   "path": [
+    "Usuarios",
+    "Reenviar acceso"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Reenviar acceso"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_export_contacts",
+   "task": "Exportar los contactos",
+   "path": [
+    "Usuarios",
+    "Exportar contactos",
+    "Descargar archivo"
+   ],
+   "route": "/admin/users",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Usuarios",
+    "Toca Exportar contactos",
+    "Toca Descargar archivo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_add_task_catalog",
+   "task": "Agregar una tarea al catálogo",
+   "path": [
+    "Catálogo de tareas",
+    "Nueva tarea",
+    "Título",
+    "Pilar",
+    "Guardar"
+   ],
+   "route": "/admin/roadmap",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Catálogo de tareas",
+    "Toca Nueva tarea",
+    "Escribe Título",
+    "Elige Pilar",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_add_pillar",
+   "task": "Agregar un pilar de tareas",
+   "path": [
+    "Catálogo de tareas",
+    "Nuevo pilar",
+    "Nombre",
+    "Guardar"
+   ],
+   "route": "/admin/roadmap",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Catálogo de tareas",
+    "Toca Nuevo pilar",
+    "Escribe Nombre",
+    "Toca Guardar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_edit_task_catalog",
+   "task": "Editar o eliminar una tarea o un pilar del catálogo",
+   "path": [
+    "Catálogo de tareas",
+    "Editar",
+    "Eliminar"
+   ],
+   "route": "/admin/roadmap",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Catálogo de tareas",
+    "Toca Editar",
+    "Toca Eliminar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "admin_assistant_history",
+   "task": "Ver las conversaciones anteriores del Asistente como admin",
+   "path": [
+    "Asistente",
+    "Historial de conversaciones",
+    "Chats recientes"
+   ],
+   "route": "/plan",
+   "roles": [
+    "admin"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Asistente",
+    "Toca Historial de conversaciones"
+   ],
+   "notes": []
+  }
+ ]
+}
