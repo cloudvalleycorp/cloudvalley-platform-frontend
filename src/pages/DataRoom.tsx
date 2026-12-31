@@ -76,7 +76,8 @@ export default function DataRoom() {
   const [tabParam, setTabParam, { invalid: tabInvalida }] = useUrlState<"explore" | "access">("tab", "explore", { allowed: ["explore", "access"] });
   // Sin carpetas ni documentos no hay nada que compartir: "Accesos" no se ofrece (ni se abre desde un enlace viejo).
   const roomIsEmpty = !loading && !folders.loading && !loadFailed && folders.folders.length === 0 && documents.every((d) => !!d.folder_id);
-  const tab: "explore" | "access" = tabParam === "access" && !roomIsEmpty ? "access" : "explore";
+  // Accesos lo lista solo quien administra la cuenta (el servidor responde 403 a un miembro): un enlace ?tab=access cae en Explorar.
+  const tab: "explore" | "access" = tabParam === "access" && !!is_owner && !roomIsEmpty ? "access" : "explore";
   const setTab = (t: "explore" | "access") => setTabParam(t);
   const [carpetaParam, setCarpetaParam] = useUrlState<string>("folder", "");
   const current: BrowseTarget = carpetaParam === "" ? null : carpetaParam === "uncategorized" ? UNCATEGORIZED : carpetaParam;
@@ -334,9 +335,16 @@ export default function DataRoom() {
                     description={
                       readOnly.readOnly
                         ? "Aquí vas a ver los documentos y subcarpetas de esta carpeta. Tu startup está en solo lectura: por ahora no puedes agregar documentos."
-                        : "Aquí vas a ver los documentos y subcarpetas de esta carpeta. Súbelos para tenerlos listos cuando tu fondo los pida."
+                        : current === UNCATEGORIZED
+                          ? "Aquí quedan los documentos subidos antes de las carpetas. Para agregar uno, abre una carpeta."
+                          : "Aquí vas a ver los documentos y subcarpetas de esta carpeta. Súbelos para tenerlos listos cuando tu fondo los pida."
                     }
-                    action={readOnly.readOnly ? undefined : { label: "Agregar documento", onClick: () => setAddingDocument(true) }}
+                    // En "Sin categorizar" no se sube nada (no es una carpeta real): no se ofrece una acción que no puede guardar.
+                    action={
+                      readOnly.readOnly || current === UNCATEGORIZED
+                        ? undefined
+                        : { label: "Agregar documento", onClick: () => setAddingDocument(true) }
+                    }
                   />
                 ) : (
                   <>

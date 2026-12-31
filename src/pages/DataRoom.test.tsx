@@ -249,6 +249,24 @@ describe("DataRoom: pestaña y carpeta en la URL (M32)", () => {
     expect(screen.getByTestId("where").textContent).toBe("/data-room");
   });
 
+  it("AUD-190: un miembro con ?tab=access ve Explorar, sin pestañas ni gestión de accesos", () => {
+    owner.value = false;
+    try {
+      renderAt("/data-room?tab=access");
+      expect(screen.queryByRole("tablist", { name: "Vista del Data Room" })).not.toBeInTheDocument();
+      expect(screen.queryByText("gestión de accesos")).not.toBeInTheDocument();
+    } finally {
+      owner.value = true;
+    }
+  });
+
+  it("AUD-175: en Sin categorizar vacío no se ofrece Agregar documento", () => {
+    state.docs.documents = [{ id: "d1", name: "Doc", folder_id: "f1", status: "uploaded" }];
+    renderAt("/data-room?folder=uncategorized");
+    expect(screen.getByText("Esta carpeta está vacía.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agregar documento" })).not.toBeInTheDocument();
+  });
+
   it("una pestaña inválida muestra Explorar", () => {
     renderAt("/data-room?tab=zzz");
     expect(tabOf("Explorar")).toHaveAttribute("aria-selected", "true");
