@@ -3,7 +3,7 @@ import { Info, ArrowUp, ArrowDown } from "lucide-react";
 import iconStyles from "@/styles/icon.module.css";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
 import { formatMetricUnit } from "@/lib/formatAmount";
-import { formatCardValue } from "@/lib/reportCardValue";
+import { formatCardValue, type MoneyStyle } from "@/lib/reportCardValue";
 import { NOT_APPLICABLE_LABEL, NOT_APPLICABLE_SHORT } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { Skeleton } from "@/components/ds";
@@ -43,6 +43,8 @@ type Props = {
   changeLabel?: string | null;
   // Con valor y sin cambio que mostrar: por qué no hay comparación.
   noComparisonNote?: string | null;
+  // "code": el dólar con su código delante ("USD 1.234.567"). Solo lo pide la ficha del fondo; sin él, "$1.234.567".
+  moneyStyle?: MoneyStyle;
 };
 
 export const MetricValueCard = memo(function MetricValueCard({
@@ -65,6 +67,7 @@ export const MetricValueCard = memo(function MetricValueCard({
   compact = false,
   changeLabel = null,
   noComparisonNote = null,
+  moneyStyle = "symbol",
 }: Props) {
   const vsLabel = changeLabel ?? "vs. mes anterior";
   const changeAbs = change == null ? null : Math.round(Math.abs(change) * 10) / 10;
@@ -122,7 +125,7 @@ export const MetricValueCard = memo(function MetricValueCard({
               ) : compact ? (
                 formatMetricUnit(current, unit, numberFormat, true, withoutCurrency)
               ) : (
-                formatCardValue(current, unit, numberFormat, withoutCurrency)
+                formatCardValue(current, unit, numberFormat, withoutCurrency, moneyStyle)
               )}
             </div>
             {notApplicable && <p className="text-xs text-text-secondary mt-1">{NOT_APPLICABLE_SHORT}</p>}

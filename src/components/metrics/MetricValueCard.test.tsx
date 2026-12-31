@@ -135,3 +135,16 @@ describe("MetricValueCard: valor de dinero sin moneda (D-07)", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 });
+
+describe("MetricValueCard: moneyStyle code y comparación (ficha del fondo)", () => {
+  it("con moneyStyle code el dólar lleva su código y 'vs. octubre' reemplaza a 'vs. mes anterior'", () => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={1_172_567} missing={[]} change={12.5} sparkData={[]} numberFormat="es" moneyStyle="code" changeLabel="vs. octubre" />);
+    expect(screen.getByText("USD 1.172.567")).toBeInTheDocument();
+    expect(screen.getByText(/12,5% vs\. octubre/)).toBeInTheDocument();
+  });
+  it("sin Sin dato nunca pasa por el formato: un faltante no se vuelve cero", () => {
+    render(<MetricValueCard name="MRR" unit="USD" onInfo={() => {}} current={null} missing={[]} change={null} sparkData={[]} numberFormat="es" moneyStyle="code" />);
+    expect(screen.getByText("Sin dato")).toBeInTheDocument();
+    expect(screen.queryByText(/USD 0/)).toBeNull();
+  });
+});

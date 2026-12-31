@@ -208,7 +208,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
   const openEdit = (r: MetricRequirement) => setEditing(draftFromRequirement(r));
 
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<{ value_type?: string; unit?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; value_type?: string; unit?: string }>({});
   // Un ref por campo que puede fallar al guardar: el foco va al primero con error.
   const standardKeyRef = useRef<HTMLSelectElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -236,6 +236,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
       return;
     }
     if (!editing.name.trim()) {
+      setFieldErrors({ name: "Escribe el nombre del requisito." });
       setFormError("Escribe el nombre del requisito.");
       nameRef.current?.focus();
       return;
@@ -286,7 +287,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
       standard_key: editing.metric_class === "standard" ? editing.standard_key : undefined,
       target_value,
       target_operator: typeof target_value === "number" ? editing.target_operator : undefined,
-    });
+    }, { onError: setFormError });
     if (id) closeEditing();
   };
 
@@ -599,6 +600,7 @@ function FundMetricRequirementsContent({ companies }: { companies: { id: string;
               ref={nameRef}
               label="Nombre"
               value={editing.name}
+              error={fieldErrors.name}
               onChange={(e) => changeDraft({ name: e.target.value })}
               placeholder="Ej: Net Revenue Retention"
             />

@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { ActionLink, Card } from "@/components/ds";
 import { StageBadge } from "@/components/StageBadge";
+import { LoadError } from "@/components/LoadError";
 import { businessModelLabel } from "@/lib/orgTaxonomy";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { periodName } from "@/lib/variation";
@@ -47,6 +48,11 @@ export function StartupProfileOverview({
   lastDataPeriod,
   lastUpdateAt,
   sharedLoading,
+  noAccess = false,
+  metricsFailed = false,
+  updatesFailed = false,
+  errorStatus = null,
+  onRetry,
 }: {
   profile: StartupProfileFields;
   startupName: string;
@@ -55,6 +61,13 @@ export function StartupProfileOverview({
   /** Fecha del último reporte que la startup le envió al fondo. */
   lastUpdateAt: string | null;
   sharedLoading: boolean;
+  /** 403 en alguna lectura: la conexión ya no está activa. Nunca se dice "no compartió nada". */
+  noAccess?: boolean;
+  /** Falló la lectura de métricas / la de updates. Un dato que no se pudo leer no es un dato que no existe. */
+  metricsFailed?: boolean;
+  updatesFailed?: boolean;
+  errorStatus?: number | null;
+  onRetry?: () => void;
 }) {
   const site = safeHttpUrl(profile.website_url) ?? safeHttpUrl(profile.website);
   const linkedin = safeHttpUrl(profile.linkedin_url);
@@ -101,6 +114,10 @@ export function StartupProfileOverview({
       <Card title="Lo que compartió">
         {sharedLoading ? (
           <p className="text-base text-text-secondary">Buscando lo último que compartió…</p>
+        ) : noAccess ? (
+          <p role="alert" className="text-base text-text-secondary">No tienes acceso a esta información.</p>
+        ) : !lastData && !lastUpdate && (metricsFailed || updatesFailed) ? (
+          <LoadError what="lo que compartió" status={errorStatus} onRetry={() => onRetry?.()} bordered={false} />
         ) : !lastData && !lastUpdate ? (
           <div className="text-base text-text-secondary">
             <p>Todavía no compartió nada.</p>
@@ -110,11 +127,11 @@ export function StartupProfileOverview({
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4 text-base">
             <div>
               <dt className="text-xs text-text-secondary">Último dato publicado</dt>
-              <dd>{lastData ?? "Sin datos publicados"}</dd>
+              <dd>{lastData ?? (metricsFailed ? "No pudimos cargarlo" : "Sin datos publicados")}</dd>
             </div>
             <div>
               <dt className="text-xs text-text-secondary">Último update recibido</dt>
-              <dd>{lastUpdate ?? "Todavía no envió ningún update"}</dd>
+              <dd>{lastUpdate ?? (updatesFailed ? "No pudimos cargarlo" : "Todavía no envió ningún update")}</dd>
             </div>
           </dl>
         )}

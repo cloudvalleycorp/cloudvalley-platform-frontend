@@ -137,7 +137,7 @@ describe("FundMetricRequirements: formulario (INV-40)", () => {
     await user.clear(field);
     await user.type(field, "eur");
     await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: "EUR", value_type: "money" }));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: "EUR", value_type: "money" }), expect.anything());
   });
 
   it("crear con Porcentaje guarda %, con Texto guarda null y sin meta, y Cantidad sin unidad guarda null", async () => {
@@ -145,32 +145,32 @@ describe("FundMetricRequirements: formulario (INV-40)", () => {
     await user.type(within(dialog).getByLabelText("Nombre"), "X");
     await user.selectOptions(within(dialog).getByLabelText("Tipo de valor"), "percentage");
     await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
-    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: "%", value_type: "percentage" }));
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: "%", value_type: "percentage" }), expect.anything());
     await user.selectOptions(within(dialog).getByLabelText("Tipo de valor"), "text");
     await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
-    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: null, value_type: "text", target_value: null }));
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: null, value_type: "text", target_value: null }), expect.anything());
     await user.selectOptions(within(dialog).getByLabelText("Tipo de valor"), "count");
     await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
-    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: null, value_type: "count" }));
+    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ unit: null, value_type: "count" }), expect.anything());
   });
 
   it("editar conserva la unidad guardada ('pct') si no cambia el tipo de valor", async () => {
     const { user, dialog } = await openEdit(base);
     await user.click(within(dialog).getByRole("button", { name: "Guardar requisito" }));
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ requirement_id: "r1", unit: "pct", value_type: "percentage" }));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ requirement_id: "r1", unit: "pct", value_type: "percentage" }), expect.anything());
   });
 
   it("editar con otro tipo de valor aplica la regla de crear", async () => {
     const { user, dialog } = await openEdit(base);
     await user.selectOptions(within(dialog).getByLabelText("Tipo de valor"), "text");
     await user.click(within(dialog).getByRole("button", { name: "Guardar requisito" }));
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: null, value_type: "text", target_value: null }));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: null, value_type: "text", target_value: null }), expect.anything());
   });
 
   it("editar un requisito con moneda heredada que no es un código no obliga a corregirla si no se toca", async () => {
     const { user, dialog } = await openEdit({ ...base, value_type: "money", unit: "dólares" });
     await user.click(within(dialog).getByRole("button", { name: "Guardar requisito" }));
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: "dólares", value_type: "money" }));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ unit: "dólares", value_type: "money" }), expect.anything());
   });
 });
 
@@ -193,5 +193,29 @@ describe("FundMetricRequirements: línea de la fila (INV-40)", () => {
     expect(screen.getByText(/Meta: .* 1\.000 USD$/)).toBeInTheDocument();
     expect(screen.getByText(/Meta: .* 2\.500 clientes$/)).toBeInTheDocument();
     expect(screen.queryByText(/pct/)).toBeNull();
+  });
+});
+
+describe("FundMetricRequirements: error de guardado y nombre vacío (auditoría del fondo)", () => {
+  it("el error del servidor se muestra al pie del diálogo, no en un aviso flotante", async () => {
+    const { user, dialog } = await openCreate();
+    await user.type(within(dialog).getByLabelText(/^Nombre/), "Churn");
+    await user.selectOptions(within(dialog).getByLabelText(/Tipo de valor/), "percentage");
+    upsert.mockImplementation(async (_body: unknown, options?: { onError?: (m: string) => void }) => {
+      options?.onError?.("Ya existe un requisito con ese nombre.");
+      return null;
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
+    expect(await within(dialog).findByText("Ya existe un requisito con ese nombre.")).toBeInTheDocument();
+    expect(upsert.mock.calls[0][1]).toEqual({ onError: expect.any(Function) });
+  });
+
+  it("con el nombre vacío el campo se marca como inválido y apunta a su mensaje", async () => {
+    const { user, dialog } = await openCreate();
+    await user.click(within(dialog).getByRole("button", { name: "Crear requisito" }));
+    const name = within(dialog).getByLabelText(/^Nombre/);
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name.getAttribute("aria-describedby")).toBeTruthy();
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

@@ -54,7 +54,7 @@ export function ProfileErrorState({
         icon={c.icon}
         title={c.title}
         description={c.description}
-        action={retryable ? { label: "Reintentar", onClick: onRetry, className: "min-h-control-touch" } : { label: backLabel, onClick: onBack, className: "min-h-control-touch" }}
+        action={retryable ? { label: "Reintentar", onClick: onRetry, variant: "outline", className: "min-h-control-touch" } : { label: backLabel, onClick: onBack, className: "min-h-control-touch" }}
         secondaryAction={retryable ? { label: backLabel, onClick: onBack, className: "min-h-control-touch" } : undefined}
       />
     </div>

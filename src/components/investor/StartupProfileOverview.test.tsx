@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { StartupProfileOverview, type StartupProfileFields } from "@/components/investor/StartupProfileOverview";
 
 const empty: StartupProfileFields = {
@@ -65,6 +65,29 @@ describe("Ficha de startup para el fondo: Overview (F.1)", () => {
   it("mientras carga no afirma que no compartió nada", () => {
     renderIt(full, { sharedLoading: true });
     expect(screen.queryByText("Todavía no compartió nada.")).not.toBeInTheDocument();
+  });
+
+  it("con un 500 en las lecturas no afirma que no compartió nada y ofrece Reintentar", () => {
+    const onRetry = vi.fn();
+    renderIt(full, { metricsFailed: true, updatesFailed: true, errorStatus: 500, onRetry });
+    expect(screen.queryByText("Todavía no compartió nada.")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar lo que compartió.");
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("con un 403 dice que no tiene acceso, sin Reintentar ni 'no compartió nada'", () => {
+    renderIt(full, { noAccess: true, metricsFailed: true, errorStatus: 403 });
+    expect(screen.queryByText("Todavía no compartió nada.")).not.toBeInTheDocument();
+    expect(screen.getByText("No tienes acceso a esta información.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+  });
+
+  it("si falla solo una lectura no dice 'Sin datos publicados' de lo que no pudo leer", () => {
+    renderIt(full, { lastUpdateAt: "2026-10-15T12:00:00Z", metricsFailed: true });
+    expect(screen.getByText("Último dato publicado").nextSibling).toHaveTextContent("No pudimos cargarlo");
+    expect(screen.queryByText("Sin datos publicados")).not.toBeInTheDocument();
+    expect(screen.getByText("Último update recibido").nextSibling).toHaveTextContent("15 de octubre de 2026");
   });
 
   it("nunca muestra plan, pagador, notas internas ni 'demo'", () => {

@@ -32,7 +32,7 @@ export function DataTableToolbar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="pl-8 h-btn-md"
+            className="pl-8"
           />
         </div>
       )}

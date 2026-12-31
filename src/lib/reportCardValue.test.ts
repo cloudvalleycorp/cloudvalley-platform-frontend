@@ -26,3 +26,19 @@ describe("formatCardValue", () => {
     expect(formatCardValue(84000, "USD", null, true)).toBe("84.000 (sin moneda)");
   });
 });
+
+describe("formatCardValue: moneyStyle code (ficha del fondo)", () => {
+  it("escribe el dólar con su código y el número con separadores del idioma, igual que otra moneda", () => {
+    expect(formatCardValue(1_234_567, "USD", "es", false, "code")).toBe("USD 1.234.567");
+    expect(formatCardValue(1_234_567, "USD", "en", false, "code")).toBe("USD 1,234,567");
+    expect(formatCardValue(1_234_567, "EUR", "es", false, "code")).toBe("EUR 1.234.567");
+    expect(formatCardValue(-30_000, "USD", "es", false, "code")).toBe("USD -30.000");
+  });
+  it("sin la opción conserva el símbolo (la vista de la startup no cambia)", () => {
+    expect(formatCardValue(1_234_567, "USD", "es")).toBe("$1.234.567");
+  });
+  it("un monto sin moneda sigue diciendo (sin moneda) y el porcentaje no cambia", () => {
+    expect(formatCardValue(1_234_567, "USD", "es", true, "code")).toBe("1.234.567 (sin moneda)");
+    expect(formatCardValue(108, "%", "es", false, "code")).toBe("108,0%");
+  });
+});

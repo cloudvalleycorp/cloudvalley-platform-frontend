@@ -49,7 +49,7 @@ import type { DataRoomFolder } from "@/lib/dataRoom";
 import { type MetricDef } from "@/lib/metrics";
 import { evalFormula } from "@/lib/formulaEngine";
 import { percentChange } from "@/lib/metrics";
-import { formatMetricUnit } from "@/lib/formatAmount";
+import { formatCardValue } from "@/lib/reportCardValue";
 import { applicableValue, NOT_APPLICABLE_LABEL, NOT_APPLICABLE_SHORT, notApplicable } from "@/lib/metricApplicability";
 import type { NumberFormat } from "@/lib/companySettings";
 import { StartupDescriptionSection } from "@/components/profile/StartupDescriptionSection";
@@ -169,8 +169,17 @@ function InvestorCompanyContent() {
   const deepLinkDocId = searchParams.get("doc");
   const warnedDocId = useRef<string | null>(null);
 
-  const [profile, setProfile] = useState<CompanyProfile | null>(null);
+  const [rawProfile, setProfile] = useState<CompanyProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "ok" | "forbidden" | "not_found" | "error">("loading");
+  // Reintento real de la carga del perfil: sube la clave y el efecto vuelve a pedirlo.
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
+  // get-company-profile puede traer `name` en null: se usa el nombre que ya trae la sesión (la ficha solo se abre desde el
+  // portfolio). Sin ninguno de los dos, la pantalla dice que no pudo cargar el perfil en vez de romperse.
+  const sessionName = titleIdx >= 0 ? portfolio_company_names[titleIdx] : null;
+  const profile = useMemo<CompanyProfile | null>(
+    () => (rawProfile ? { ...rawProfile, name: (typeof rawProfile.name === "string" ? rawProfile.name.trim() : "") || sessionName?.trim() || "" } : null),
+    [rawProfile, sessionName]
+  );
 
   useEffect(() => {
     if (!company_id) return;
@@ -196,14 +205,18 @@ function InvestorCompanyContent() {
           setStatus("error");
           return;
         }
-        const data = (await res.json()) as CompanyProfile;
+        const data = (await res.json()) as CompanyProfile | null;
+        if (!data || typeof data !== "object") {
+          setStatus("error");
+          return;
+        }
         setProfile(data);
         setStatus("ok");
       } catch {
         setStatus("error");
       }
     })();
-  }, [company_id]);
+  }, [company_id, profileReloadKey]);
 
   // Mes del update abierto en la pestaña Updates (selector del reporte legacy, update en vivo y PDF). No depende del mes de Métricas.
   const [updateMonth, setUpdateMonth] = useState(() => ({ month: now.getMonth() + 1, year: now.getFullYear() }));
@@ -477,6 +490,8 @@ function InvestorCompanyContent() {
     return ids;
   }, [allMetrics, metricById, allCalcDefs]);
   const metricsLoadError = !!metrics.loadFailed || !!evaluated.error || (!!rawFieldsFailure && rawBasedIds.size > 0);
+  // Solo la lectura de series y definiciones (lo que alimenta "Último dato publicado" en el Resumen).
+  const metricsReadFailed = !!metrics.loadFailed;
   const retryMetrics = () => {
     setReloadKey((k) => k + 1);
     evaluated.retry?.();
@@ -643,6 +658,15 @@ function InvestorCompanyContent() {
     return last;
   }, [shared.reports]);
 
+  // A 390 px la pestaña activa puede quedar fuera de la vista (p. ej. ?tab=activity): se acerca al montar y al cambiar de pestaña.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const tabsVisible = status === "ok" && !!profile?.name;
+  useEffect(() => {
+    if (!tabsVisible) return;
+    const active = tabsRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [tab, tabsVisible]);
+
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!user) return <LoginRedirect />;
   if (!isOrgViewer) return <WrongRoleScreen area="fund" />;
@@ -650,11 +674,16 @@ function InvestorCompanyContent() {
   const back = backTargetFromState(location.state);
   const idx = portfolio_company_ids.findIndex((id) => id === company_id);
   const name = idx >= 0 ? portfolio_company_names[idx] : null;
+  const profileUnreadable = status === "ok" && !profile?.name;
+  const showProfile = status === "ok" && !!profile?.name;
+  // Cada estado sin ficha (cargando, error, sin acceso, no encontrada, ajena) lleva su h1 con el nombre que ya trae la sesión.
+  const stateTitle = name?.trim() || "Startup";
 
   return (
     <AppLayout>
       <div className="page-container">
         <BackLink to={back.to} label={back.label} className="mb-6" />
+        {!showProfile && <PageHeader title={stateTitle} className="mb-6" />}
         {name === null ? (
           <EmptyState
             icon={Building2}
@@ -678,12 +707,8 @@ function InvestorCompanyContent() {
             description="Puede que el enlace sea viejo. Busca la startup en tu portfolio."
             secondaryAction={{ label: "Ir al portfolio", onClick: () => navigate("/portfolio") }}
           />
-        ) : status === "error" ? (
-          <EmptyState
-            icon={Building2}
-            title="No se pudo cargar el perfil de la startup."
-            description="Puede ser un problema de conexión. Recarga la página en unos segundos."
-          />
+        ) : status === "error" || profileUnreadable ? (
+          <LoadError what="el perfil de la startup" onRetry={() => setProfileReloadKey((k) => k + 1)} />
         ) : (
           profile && (
             <>
@@ -692,8 +717,9 @@ function InvestorCompanyContent() {
                   <span className="inline-flex items-center gap-3">
                     <Avatar className="h-btn-md w-btn-md shrink-0">
                       <AvatarImage src={profile.logo_url ?? undefined} alt="" />
-                      <AvatarFallback className="text-xs font-medium">
-                        {profile.name.trim().slice(0, 2).toUpperCase()}
+                      {/* Inter 500: el monograma no hereda la serif cursiva del título (marca, sección Monograma). */}
+                      <AvatarFallback className="font-sans not-italic text-xs font-medium">
+                        {profile.name.slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     {profile.name}
@@ -710,7 +736,7 @@ function InvestorCompanyContent() {
                 }
               />
 
-              <div className="flex items-center gap-1 border-b border-border mt-6 mb-8 overflow-x-auto overflow-y-hidden">
+              <div ref={tabsRef} className="flex items-center gap-1 border-b border-border mt-6 mb-8 overflow-x-auto overflow-y-hidden">
                 {TABS.map((t) => (
                   <button
                     key={t.key}
@@ -718,7 +744,7 @@ function InvestorCompanyContent() {
                     onClick={() => setTab(t.key)}
                     aria-current={tab === t.key ? "page" : undefined}
                     className={cn(
-                      "hit-target px-3 h-btn-lg text-base border-b-2 -mb-px whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:shadow-focus",
+                      "hit-target rounded-none px-3 h-btn-lg text-base border-b-2 -mb-px whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:shadow-focus",
                       tab === t.key
                         ? "border-text text-text font-medium"
                         : "border-transparent text-text-secondary hover:text-text"
@@ -738,6 +764,14 @@ function InvestorCompanyContent() {
                     lastDataPeriod={lastDataPeriod}
                     lastUpdateAt={lastUpdateAt}
                     sharedLoading={metrics.loading || !!shared.loadingReports}
+                    noAccess={noAccess}
+                    metricsFailed={metricsReadFailed}
+                    updatesFailed={!!shared.isError}
+                    errorStatus={shared.errorStatus}
+                    onRetry={() => {
+                      if (metricsReadFailed) retryMetrics();
+                      if (shared.isError) shared.retry();
+                    }}
                   />
                 </div>
               )}
@@ -868,6 +902,8 @@ function InvestorCompanyContent() {
                               numberFormat={shared.numberFormat}
                               currencies={metrics.currencies}
                               showNote
+                              moneyStyle="code"
+                              changeLabel={variationLabel(toPeriodString(prev.m, prev.y), toPeriodString(updateMonth.month, updateMonth.year))}
                             />
                           ))}
                         </div>
@@ -1251,7 +1287,7 @@ function MetricsGrid({
           <StatTile
             key={m.id}
             label={m.name}
-            value={current === null ? null : formatMetricUnit(current, m.unit, numberFormat, true, withoutCurrency(m, currentPeriod.month, currentPeriod.year))}
+            value={current === null ? null : formatCardValue(current, m.unit, numberFormat, withoutCurrency(m, currentPeriod.month, currentPeriod.year), "code")}
             emptyLabel={isNotApplicable ? NOT_APPLICABLE_LABEL : undefined}
             delta={delta}
             context={isNotApplicable ? NOT_APPLICABLE_SHORT : change === null && current !== null ? variationDelta(null, null).text : undefined}

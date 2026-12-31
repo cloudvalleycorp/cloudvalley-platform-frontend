@@ -7,6 +7,7 @@ import { periodRange, prevMonth, toPeriodString } from "@/lib/metricPeriod";
 import { buildHistoryPeriodStrs, isQueryBasedMetric, resolveReportBlock } from "@/lib/reportBlockResolver";
 import { useEvaluatedMetrics } from "@/hooks/useEvaluatedMetrics";
 import { MetricValueCard } from "@/components/metrics/MetricValueCard";
+import type { MoneyStyle } from "@/lib/reportCardValue";
 import { isWithoutCurrency, type ValueCurrencies } from "@/lib/valueCurrency";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonGroup } from "@/components/ds";
@@ -46,6 +47,10 @@ type Props = {
   // Muestra la nota de la sección bajo sus tarjetas. La vista del fondo la pide: es el mismo texto que sale en el PDF
   // (ADR-0056). El editor de la startup no, porque ya la edita en su propio campo.
   showNote?: boolean;
+  // Solo la ficha del fondo: dólar con su código ("USD 1.234.567") y contra qué mes se compara ("vs. octubre").
+  // Sin ellas, el editor de la startup queda igual: "$1.234.567" y "vs. mes anterior".
+  moneyStyle?: MoneyStyle;
+  changeLabel?: string | null;
 };
 
 // A report block can be an input or a calculated metric — unlike Growth
@@ -72,6 +77,8 @@ export function ReportSectionView({
   emptyAction,
   missingMessageFor,
   showNote = false,
+  moneyStyle,
+  changeLabel,
 }: Props) {
   const resolvedBlocks = section.blocks.map((b) => metricById[b.metric_id]).filter((d): d is MetricDef => !!d);
 
@@ -129,6 +136,8 @@ export function ReportSectionView({
               numberFormatLoading={numberFormatLoading}
               withoutCurrency={isWithoutCurrency(def, currencies, currentPeriodStr)}
               missingNote={missingMessageFor?.(def)}
+              moneyStyle={moneyStyle}
+              changeLabel={changeLabel}
             />
           ))}
         </div>
@@ -158,8 +167,12 @@ function MetricBlockCard({
   numberFormatLoading,
   withoutCurrency = false,
   missingNote,
+  moneyStyle,
+  changeLabel,
 }: {
   def: MetricDef;
+  moneyStyle?: MoneyStyle;
+  changeLabel?: string | null;
   withoutCurrency?: boolean;
   missingNote?: ReactNode;
   currentInputs: InputsMap;
@@ -236,6 +249,8 @@ function MetricBlockCard({
       numberFormat={numberFormat}
       numberFormatLoading={numberFormatLoading}
       withoutCurrency={withoutCurrency}
+      moneyStyle={moneyStyle}
+      changeLabel={changeLabel}
     />
   );
 }
