@@ -106,22 +106,31 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
   const gridDash = chartTokenValue("--chart-grid-dash");
   const dotRadius = chartTokenNumber("--chart-dot-r");
 
+  // La leyenda es de cada gráfico: color y patrón salen de la posición dentro de su grupo, así que una sola leyenda
+  // para todos repetía la misma línea para series de unidades distintas.
+  const legend = (items: ChartSeries[], label: string) => (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {items.map((s) => {
+        const key = keyOf(s);
+        const pressed = !hidden.has(key);
+        const style = styleOf.get(key) ?? { color: seriesColor(0), dash: seriesDash(0) };
+        return (
+          <Button key={key} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(key)}>
+            <SeriesSwatch color={style.color} dash={style.dash} on={pressed} />
+            <span>{s.name}</span>
+            <span className="tabular-nums">{s.notApplicable ? NOT_APPLICABLE_LABEL : s.current == null ? "Sin dato" : formatCardValue(s.current, s.unit, numberFormat)}</span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+  const shownKeys = new Set(groups.flatMap((g) => g.items.map(keyOf)));
+  const withoutChart = series.filter((s) => !shownKeys.has(keyOf(s)));
+
   return (
     <div className="mt-6 space-y-4">
-      <div role="group" aria-label="KPIs del gráfico" className="flex flex-wrap gap-2">
-        {series.map((s) => {
-          const key = keyOf(s);
-          const pressed = !hidden.has(key);
-          const style = styleOf.get(key) ?? { color: seriesColor(0), dash: seriesDash(0) };
-          return (
-            <Button key={key} variant={pressed ? "secondary" : "ghost"} aria-pressed={pressed} onClick={() => toggle(key)}>
-              <SeriesSwatch color={style.color} dash={style.dash} on={pressed} />
-              <span>{s.name}</span>
-              <span className="tabular-nums">{s.notApplicable ? NOT_APPLICABLE_LABEL : s.current == null ? "Sin dato" : formatCardValue(s.current, s.unit, numberFormat)}</span>
-            </Button>
-          );
-        })}
-      </div>
+      {/* Series de grupos sin gráfico (sin ningún dato): se listan aquí para que su nombre y su "Sin dato" no se pierdan. */}
+      {withoutChart.length > 0 && legend(withoutChart, "KPIs sin datos para graficar")}
 
       {groups.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">
@@ -148,6 +157,7 @@ export function UnitGroupCharts({ series, months, emptyHint, emptyAction, number
         return (
           <section key={group.key} aria-label={`Gráfico en ${group.key}`}>
             <p className="text-xs font-medium text-text-secondary">{group.key}</p>
+            <div className="mt-2">{legend(group.items, `KPIs del gráfico en ${group.key}`)}</div>
             {visible.length === 0 ? (
               // Aquí el grupo sí tiene datos: está vacío porque se apagaron sus KPIs (filtro, no falta de datos).
               <div className="flex flex-col items-center gap-3 py-6 text-center text-base text-text-secondary">

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Button } from "@/components/ds";
+import { Button, TextAreaField, TextField } from "@/components/ds";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { FormField } from "@/components/FormField";
 import { FormActions } from "@/components/FormActions";
@@ -218,6 +218,12 @@ export function MetricPropertyPanel({
   const settingsPath = metric ? sourceSettingsPath(metric.source, metric.source_connection_id) : null;
   const isPublic = metric ? (privacy[metric.id] ?? true) : true;
 
+  // Cambiar la definición de una métrica (crear, editar, eliminar) es solo de quien administra la startup: el servidor
+  // lo exige (upsert-metric-definition y delete-metric-definition: admin o dueño). Los permisos del miembro
+  // (edit_values, publish) son de cargar valores, no de la definición. Aquí solo se evita ofrecer un botón que daría 403.
+  const readOnly = !isOwner && !creating;
+  const categoryLabelOf = categoryOptions.find((o) => o.value === draft.category)?.label ?? draft.category;
+
   const copyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.success("Enlace copiado");
@@ -227,10 +233,11 @@ export function MetricPropertyPanel({
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
         <SheetContent className="w-full sm:max-w-surface-xl p-0 flex flex-col gap-0">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border shrink-0 text-left">
-            <div className="flex items-center justify-between gap-2">
-              <SheetTitle>{creating ? "Agregar métrica" : metric?.name}</SheetTitle>
-              <div className="flex items-center gap-1">
+          {/* pr-12 reserva el lugar de la X de cierre (absoluta, arriba a la derecha); en móvil las acciones pasan a una segunda fila. */}
+          <SheetHeader className="pl-6 pr-12 pt-6 pb-4 border-b border-border shrink-0 text-left">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <SheetTitle className="min-w-0 break-words">{creating ? "Agregar métrica" : metric?.name}</SheetTitle>
+              <div className="flex flex-wrap items-center gap-1">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -261,7 +268,9 @@ export function MetricPropertyPanel({
               </div>
             </div>
             <SheetDescription>
-              {fulfillsRequirementId
+              {readOnly
+                ? "Solo el dueño de la startup puede cambiar esta métrica."
+                : fulfillsRequirementId
                 ? "Al guardar, esta métrica queda vinculada automáticamente al pedido del fondo. El fondo solo va a ver el valor, nunca esta fórmula."
                 : creating
                   ? "Se agrega solo para tu startup, no afecta a las demás."
@@ -289,6 +298,16 @@ export function MetricPropertyPanel({
               <AccordionItem value="general">
                 <AccordionTrigger>General</AccordionTrigger>
                 <AccordionContent className="space-y-4">
+                  {readOnly ? (
+                    <>
+                      <TextField label="Nombre" value={draft.name} readOnly />
+                      <TextField label="Categoría" value={categoryLabelOf} readOnly />
+                      <TextField label="Unidad" value={draft.unit || "Sin dato"} readOnly />
+                      <TextAreaField label="Descripción" value={draft.description || "Sin dato"} rows={2} readOnly />
+                      <TextAreaField label="Por qué importa" value={draft.why_it_matters || "Sin dato"} rows={2} readOnly />
+                    </>
+                  ) : (
+                  <>
                   <PropertyField field={nameField} value={draft.name} onChange={setField} />
                   <ClosedListField
                     label="Categoría"
@@ -313,6 +332,8 @@ export function MetricPropertyPanel({
                       onChange={setField}
                     />
                   ))}
+                  </>
+                  )}
                 </AccordionContent>
               </AccordionItem>
 
@@ -362,8 +383,18 @@ export function MetricPropertyPanel({
 
             </Accordion>
 
+            {readOnly && metric && (
+              <div className="mt-4">
+                <FormField label="Visible para los fondos conectados">
+                  <p className="text-base">{isPublic ? "Sí" : "No"}</p>
+                  <p className="text-xs text-text-secondary mt-1">Solo el dueño de la startup puede cambiar esto.</p>
+                </FormField>
+              </div>
+            )}
+
+            {!readOnly && (
             <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="mt-4">
-              <CollapsibleTrigger className="flex min-h-btn-lg w-full items-center justify-between text-left text-base font-medium text-text-secondary hover:text-text focus-visible:outline-none focus-visible:shadow-focus">
+              <CollapsibleTrigger className="hit-target flex min-h-btn-lg w-full items-center justify-between text-left text-base font-medium text-text-secondary hover:text-text focus-visible:outline-none focus-visible:shadow-focus">
                 Opciones avanzadas
                 <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform", advancedOpen && "rotate-180")} />
               </CollapsibleTrigger>
@@ -455,8 +486,9 @@ export function MetricPropertyPanel({
                 </Accordion>
               </CollapsibleContent>
             </Collapsible>
+            )}
 
-            {metric && (
+            {metric && !readOnly && (
               <div className="mt-6 border-t border-border pt-4 pb-6">
                 <Button
                   type="button"
@@ -473,13 +505,21 @@ export function MetricPropertyPanel({
           </div>
 
           <div className="px-4 sm:px-6 py-4 border-t border-border shrink-0">
-            <FormActions
-              className="flex-wrap justify-end"
-              onCancel={onClose}
-              onSubmit={handleSave}
-              submitLabel={creating ? "Agregar" : "Guardar"}
-              busy={saving}
-            />
+            {readOnly ? (
+              <div className="flex justify-end">
+                <Button type="button" variant="secondary" onClick={onClose}>
+                  Cerrar
+                </Button>
+              </div>
+            ) : (
+              <FormActions
+                className="flex-wrap justify-end"
+                onCancel={onClose}
+                onSubmit={handleSave}
+                submitLabel={creating ? "Agregar" : "Guardar"}
+                busy={saving}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>

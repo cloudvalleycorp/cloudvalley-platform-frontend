@@ -171,6 +171,15 @@ describe("Valores: la carga es la pantalla por defecto", () => {
     renderExplorer();
     expect(screen.getByRole("tab", { name: /Anual/ })).toHaveClass("hit-target");
   });
+
+  it("las pestañas usan el estilo base de Tabs: la activa no es un relleno de tinta como un botón primary", () => {
+    renderExplorer();
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab.className).not.toMatch(/btn-primary/);
+      // Mismo alto que el selector de mes que tienen al lado.
+      expect(tab.closest('[role="tablist"]')).toHaveClass("h-btn-md");
+    }
+  });
 });
 
 describe("Valores: handoff ?load=<id> desde 'Te falta cargar'", () => {

@@ -40,3 +40,19 @@ describe("ReportAnalyticsSheet: nombres completos (FND-38)", () => {
     expect(fund.parentElement).toHaveClass("flex-col");
   });
 });
+
+describe("ReportAnalyticsSheet: cuerpo malformado", () => {
+  it("una respuesta 200 sin by_fund ni by_person no deja la pantalla en blanco", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ total_opens: 1, total_active_seconds: 10, by_version: [{ version: 1, opens: 1, total_active_seconds: 10 }] }),
+      }),
+    );
+    render(<ReportAnalyticsSheet open onOpenChange={() => {}} companyId="c1" reportId="r1" connections={[]} />);
+    expect(await screen.findByText("Por versión publicada")).toBeInTheDocument();
+    expect(screen.queryByText("Por fondo")).not.toBeInTheDocument();
+  });
+});

@@ -103,7 +103,7 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
           <span className="flex items-start gap-2 min-w-0">
             <Icon size={14} strokeWidth={1.5} className="text-text-secondary shrink-0 mt-1" />
             <span className="min-w-0">
-              <span className="block truncate">{m.name}</span>
+              <span className="block truncate" title={m.name}>{m.name}</span>
               {manual && <span className="block text-xs text-text-secondary">Se carga a mano</span>}
             </span>
           </span>
@@ -135,7 +135,7 @@ export function MetricsManager({ metrics, categories, allMetrics, rawFields, ent
               className="flex w-full min-h-btn-md hit-target items-center justify-between gap-3 rounded-btn border border-border bg-surface-card px-4 py-3 text-left hover:bg-surface-sidebar focus-visible:outline-none focus-visible:shadow-focus"
             >
               <span className="min-w-0">
-                <span className="block text-base font-medium truncate">{m.name}</span>
+                <span className="block text-base font-medium break-words">{m.name}</span>
                 <span className="block text-xs text-text-secondary">{categoryLabel(m.category)}</span>
               </span>
               <span className={cn("shrink-0 text-xs", s === "falta_cargar" ? "text-text font-medium" : "text-text-secondary")}>

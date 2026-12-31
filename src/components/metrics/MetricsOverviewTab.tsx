@@ -480,7 +480,7 @@ export function MetricsOverviewTab({ companyId, metrics, warnings, fundRequired,
           {!noKpisShown || kpisError || kpisLoading ? (
             <div className="flex items-center gap-2 flex-wrap">
               <PeriodSelect period={period} onChange={onPeriodChange} />
-              <Button variant="secondary" size="sm" {...ro.writeProps} disabled={kpisError || kpisLoading || ro.readOnly} onClick={() => setKpiPickerOpen(true)}>
+              <Button variant="secondary" {...ro.writeProps} disabled={kpisError || kpisLoading || ro.readOnly} onClick={() => setKpiPickerOpen(true)}>
                 <SlidersHorizontal className={iconStyles.icon} aria-hidden="true" />
                 Elegir KPIs
               </Button>

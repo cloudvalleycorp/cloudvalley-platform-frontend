@@ -90,7 +90,7 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
               title="No tienes acceso a esta actividad."
               description="Muestra quién del fondo abrió el reporte y cuánto leyó. Pídesela a quien administra tu startup."
             />
-          ) : !data || (data.by_fund.length === 0 && data.by_person.length === 0 && (data.by_version ?? []).length === 0) ? (
+          ) : !data || ((data.by_fund ?? []).length === 0 && (data.by_person ?? []).length === 0 && (data.by_version ?? []).length === 0) ? (
             <EmptyState
               icon={BarChart3}
               title="Todavía no lo abrió nadie."
@@ -123,10 +123,10 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
                 </Card>
               )}
 
-              {data.by_fund.length > 0 && (
+              {(data.by_fund ?? []).length > 0 && (
                 <Card titleAs="h3" title="Por fondo">
                   <CardRows>
-                    {data.by_fund.map((f) => (
+                    {(data.by_fund ?? []).map((f) => (
                       <CardRow key={f.fund_id} className="flex-col !items-start gap-1 text-base">
                         <span className="min-w-0 break-words">{fundNameById[f.fund_id] ?? "Fondo desconectado"}</span>
                         <span className="text-xs text-text-secondary tabular-nums">
@@ -138,10 +138,10 @@ export function ReportAnalyticsSheet({ open, onOpenChange, companyId, reportId, 
                 </Card>
               )}
 
-              {data.by_person.length > 0 && (
+              {(data.by_person ?? []).length > 0 && (
                 <Card titleAs="h3" title="Por persona">
                   <CardRows>
-                    {data.by_person.map((p) => (
+                    {(data.by_person ?? []).map((p) => (
                       <CardRow key={p.viewer_user_id} className="flex-col !items-start gap-1 text-base">
                         <span className="min-w-0 break-words">{p.viewer_name}</span>
                         <span className="text-xs text-text-secondary tabular-nums">

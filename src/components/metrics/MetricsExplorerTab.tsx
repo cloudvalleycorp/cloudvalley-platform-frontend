@@ -40,6 +40,9 @@ import { labelForCategory } from "@/lib/metricCategories";
 
 type ViewMode = "annual" | "monthly";
 const VIEW_KEY = "cv:metrics:view";
+// Lista de pestañas con el alto de un control (36, y 44 en pantalla táctil), igual al selector de mes que tiene al lado.
+// Estilo base de Tabs: la pestaña activa lleva --bg y texto --text (no un relleno de tinta como un botón primary).
+const TAB_LIST_CLASS = "h-btn-md [@media(pointer:coarse)]:h-control-touch";
 
 // "data" = cargar/ver valores (tabs, anual/mensual), la pantalla por defecto:
 // quien entra al Explorador viene a cargar sus números. "manage" = "Todas las
@@ -470,6 +473,13 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
     />
   );
 
+  // En pantalla angosta la pestaña activa puede quedar fuera de vista dentro del scroll horizontal: se lleva a la vista.
+  const categoryTabsRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const active = categoryTabsRef.current?.querySelector<HTMLElement>('[data-state="active"]');
+    active?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [activeCat, financialCategoryTabs.length]);
+
   // Sin métricas ni privacidad confiables no se ofrece cargar ni crear nada: sería armar "sin métricas" y duplicar (AUD-166, AUD-170).
   if (financial.isError) {
     return financial.errorStatus === 401 ? null : <LoadError what="tus métricas" status={financial.errorStatus} onRetry={financial.retry} />;
@@ -482,11 +492,11 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
           {pageMode === "data" && view === "monthly" && <PeriodSelect period={period} onChange={setPeriod} />}
           {pageMode === "data" && (
             <Tabs value={view} onValueChange={(v) => setView(v as "annual" | "monthly")}>
-              <TabsList className="h-auto gap-1 bg-transparent p-0">
-                <TabsTrigger value="annual" title="Vista anual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
+              <TabsList className={TAB_LIST_CLASS}>
+                <TabsTrigger value="annual" title="Vista anual" className="h-full gap-2 py-0">
                   <Table2 className={iconStyles.icon} aria-hidden="true" /> Anual
                 </TabsTrigger>
-                <TabsTrigger value="monthly" title="Vista mensual" className="min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
+                <TabsTrigger value="monthly" title="Vista mensual" className="h-full gap-2 py-0">
                   <LayoutGrid className={iconStyles.icon} aria-hidden="true" /> Mensual
                 </TabsTrigger>
               </TabsList>
@@ -516,9 +526,9 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
         <>
           <ScrollHint className="border-b border-border mb-8" scrollClassName="flex gap-1">
             <Tabs value={activeCat} onValueChange={setActiveCat}>
-              <TabsList className="h-auto gap-1 bg-transparent p-0">
+              <TabsList ref={categoryTabsRef} className={TAB_LIST_CLASS}>
                 {financialCategoryTabs.map((c) => (
-                  <TabsTrigger key={c.id} value={c.id} className="shrink-0 min-h-btn-md hit-target gap-2 rounded-btn px-3 text-base font-medium text-text-secondary hover:text-text data-[state=active]:bg-btn-primary-bg data-[state=active]:text-btn-primary-text focus-visible:shadow-focus">
+                  <TabsTrigger key={c.id} value={c.id} className="h-full shrink-0 gap-2 py-0">
                     {c.label}
                   </TabsTrigger>
                 ))}

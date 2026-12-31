@@ -81,9 +81,48 @@ describe("MetricPropertyPanel: textos y visibilidad (AUD-360, AUD-551)", () => {
 
   it("el miembro lee 'dueño', no 'owner'", () => {
     renderPanel(false);
-    fireEvent.click(screen.getByText("Opciones avanzadas"));
-    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
-    expect(screen.getByText(/Solo el dueño de la startup/)).toBeInTheDocument();
+    // El miembro ve la visibilidad a la vista (sin plegar) y como texto, con la nota de quién puede cambiarla.
+    expect(screen.getByText("Solo el dueño de la startup puede cambiar esto.")).toBeInTheDocument();
     expect(screen.queryByText(/owner/)).not.toBeInTheDocument();
+  });
+});
+
+describe("MetricPropertyPanel: miembro (no dueño) en solo lectura", () => {
+  it("el miembro ve los campos de solo lectura, la nota y solo Cerrar: sin Guardar ni Eliminar", () => {
+    renderPanel(false);
+    expect(screen.getByText("Solo el dueño de la startup puede cambiar esta métrica.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar métrica" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Opciones avanzadas")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
+    const name = screen.getByLabelText("Nombre") as HTMLInputElement;
+    expect(name).toHaveAttribute("readonly");
+    expect(name.value).toBe("Revenue");
+    expect((screen.getByLabelText("Descripción") as HTMLTextAreaElement)).toHaveAttribute("readonly");
+  });
+
+  it("el dueño sigue editando: campos libres, Guardar y Eliminar métrica", () => {
+    renderPanel(true);
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar métrica" })).toBeInTheDocument();
+    expect(screen.queryByText("Solo el dueño de la startup puede cambiar esta métrica.")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("Revenue")).not.toHaveAttribute("readonly");
+  });
+});
+
+describe("MetricPropertyPanel: encabezado en pantalla angosta", () => {
+  it("reserva el lugar de la X de cierre y deja partir el título largo", () => {
+    renderPanel(true);
+    const title = screen.getByText("Revenue", { selector: "h2" });
+    expect(title).toHaveClass("break-words", "min-w-0");
+    const header = title.closest("div")?.parentElement as HTMLElement;
+    expect(header).toHaveClass("pr-12");
+    // Título y acciones en columna en móvil: las acciones pasan a una segunda fila.
+    expect(title.parentElement).toHaveClass("flex-col", "sm:flex-row");
+  });
+
+  it("Opciones avanzadas tiene área táctil", () => {
+    renderPanel(true);
+    expect(screen.getByText("Opciones avanzadas").closest("button")).toHaveClass("hit-target");
   });
 });
