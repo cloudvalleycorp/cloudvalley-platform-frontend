@@ -83,7 +83,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "menu-item-touch relative flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text",
+      "menu-item-touch relative flex cursor-default select-none items-center rounded-btn px-2 py-2 text-base outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-btn-ghost-hover-bg focus:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-text",
       inset && "pl-8",
       className,
     )}

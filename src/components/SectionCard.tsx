@@ -23,7 +23,7 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("border border-border rounded-btn bg-surface-card", PADDING[padding], className)}>
+    <section className={cn("border border-border rounded-card bg-surface-card", PADDING[padding], className)}>
       {(title || action) && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div className="min-w-0">

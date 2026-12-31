@@ -49,7 +49,7 @@ const DialogBody = React.forwardRef<
       {children}
       {!hideClose && (
         <DialogPrimitive.Close className="hit-target absolute right-4 top-4 rounded-btn opacity-70 transition-opacity data-[state=open]:bg-btn-ghost-hover-bg data-[state=open]:text-text-secondary hover:opacity-100 focus:outline-none focus:shadow-focus disabled:pointer-events-none">
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" strokeWidth="var(--icon-stroke)" />
           <span className="sr-only">Cerrar</span>
         </DialogPrimitive.Close>
       )}

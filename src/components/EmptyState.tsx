@@ -38,7 +38,7 @@ export function EmptyState({
       className={cn(
         "text-center animate-fade-in",
         compact || !bordered ? "p-6" : "p-12",
-        bordered && "border border-border rounded-btn bg-surface-card",
+        bordered && "border border-border rounded-card bg-surface-card",
         className,
       )}
     >
