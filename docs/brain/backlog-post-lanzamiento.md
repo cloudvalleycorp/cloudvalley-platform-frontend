@@ -71,3 +71,4 @@ El alcance escrito no los incluye, pero son defectos o riesgos de lo que ya exis
 | BL-39 | Memoria (Editar) | Escape en Editar descarta los cambios escritos sin avisar: evaluar contra `docs/flows/memoria.md` | Anotado el 2026-12-23: sin evaluar; P3 |
 | BL-40 | Catálogo | Dos diferencias antiguas entre `src/styles/tokens.css` y la copia del skill: el `@font-face "Inter Placeholder"` y el selector oscuro `.dark` | Anotado el 2026-12-23: no tocadas por esta tanda; P3 |
 | BL-41 | Catálogo (FormDialog) | Ninguna prueba unitaria de `FormDialog` ejercita `onCloseAutoFocus` en sus dos ramas (solo la cubre Memoria) | Anotado el 2026-12-23: prueba faltante; P3 |
+| BL-42 | Reporting (compartir) | Un miembro con permiso de publicar no ve con qué fondos ya se compartió un reporte: `reporting/list-financial-report-shares` exige `is_owner` (o admin) | Anotado el 2026-12-31: defecto; P2 |
