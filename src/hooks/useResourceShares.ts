@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { handleMembershipError } from "@/lib/membership";
@@ -16,6 +16,17 @@ import {
 
 export type ResourceType = "document" | "folder";
 
+/** Resultado de compartir: el error es texto propio y apto para mostrar en línea, nunca el crudo del servidor. */
+export type ShareActionResult = { ok: true } | { ok: false; error: string };
+
+/** El servidor responde 400 "expires_at debe ser una fecha futura" cuando el vencimiento ya pasó; el resto no es algo que la persona pueda corregir. */
+export function shareErrorMessage(status: number, serverError: unknown): string {
+  if (status === 400 && typeof serverError === "string" && serverError.includes("fecha futura")) {
+    return "Elige una fecha posterior a este momento.";
+  }
+  return "No se pudo guardar el cambio. Inténtalo de nuevo.";
+}
+
 const ENDPOINTS: Record<ResourceType, { share: string; unshare: string; list: string; idKey: "document_id" | "folder_id" }> = {
   document: { share: SHARE_DOCUMENT_URL, unshare: UNSHARE_DOCUMENT_URL, list: LIST_DOCUMENT_SHARES_URL, idKey: "document_id" },
   folder: { share: SHARE_FOLDER_URL, unshare: UNSHARE_FOLDER_URL, list: LIST_FOLDER_SHARES_URL, idKey: "folder_id" },
@@ -32,6 +43,8 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<{ status: number | null } | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  // Un solo envío por decisión: sharingId llega recién en el siguiente render, así que un doble clic rápido entraba dos veces.
+  const inFlight = useRef(false);
   const endpoints = ENDPOINTS[resourceType];
   const queryClient = useQueryClient();
   // useAllDocumentShares (Gestión de Accesos + badge de "compartida" en
@@ -68,8 +81,10 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
 
   const isShared = (connectionId: string) => shares.some((s) => s.connection_id === connectionId && !s.is_expired);
 
-  const shareWith = async (resourceId: string, connection: Connection, expiresAt: string | null) => {
-    if (!companyId) return;
+  const shareWith = async (resourceId: string, connection: Connection, expiresAt: string | null): Promise<ShareActionResult> => {
+    if (!companyId) return { ok: false, error: shareErrorMessage(0, null) };
+    if (inFlight.current) return { ok: false, error: "" }; // duplicado de un envío en curso: se ignora sin mensaje
+    inFlight.current = true;
     setSharingId(connection.connection_id);
     try {
       const res = await fetch(endpoints.share, {
@@ -83,24 +98,29 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
           expires_at: expiresAt,
         }),
       });
-      if (await handleMembershipError(res)) return;
+      // 400 y 409 se explican en línea con texto propio (handleMembershipError los mostraría crudos en un toast); 401, 403 y 5xx ya los avisa él.
+      if (res.status !== 400 && res.status !== 409 && (await handleMembershipError(res))) return { ok: false, error: "" };
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        toast.error(data?.error ?? "No se pudo compartir");
-        return;
+        return { ok: false, error: shareErrorMessage(res.status, data?.error) };
       }
       toast.success(`Compartido con ${connection.counterpart_name}`);
       await load(resourceId, { silent: true });
       invalidateAllShares();
+      return { ok: true };
     } catch {
-      toast.error("No se pudo compartir");
+      return { ok: false, error: shareErrorMessage(0, null) };
     } finally {
+      inFlight.current = false;
       setSharingId(null);
     }
   };
 
-  const unshareWith = async (resourceId: string, connection: Connection) => {
+  // `stillVisible`: el documento sigue a la vista de ese fondo por una carpeta o por "todos los fondos": el aviso no promete que dejó de verlo.
+  const unshareWith = async (resourceId: string, connection: Connection, options?: { stillVisible?: boolean }) => {
     if (!companyId) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSharingId(connection.connection_id);
     try {
       const res = await fetch(endpoints.unshare, {
@@ -114,12 +134,17 @@ export function useResourceShares(companyId: string | null, resourceType: Resour
         toast.error("No se pudo dejar de compartir");
         return;
       }
-      toast.success(`Ya no se comparte con ${connection.counterpart_name}`);
+      toast.success(
+        options?.stillVisible
+          ? `Quitaste el acceso directo de ${connection.counterpart_name}. Lo sigue viendo por otra vía.`
+          : `Ya no se comparte con ${connection.counterpart_name}`,
+      );
       await load(resourceId, { silent: true });
       invalidateAllShares();
     } catch {
       toast.error("No se pudo dejar de compartir");
     } finally {
+      inFlight.current = false;
       setSharingId(null);
     }
   };

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { FormDialog } from "@/components/FormDialog";
 import { Link } from "react-router-dom";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -44,6 +45,22 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
   useUnauthorizedRedirect(errorStatus);
   const [draftExpiry, setDraftExpiry] = useState<Record<string, string>>({});
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [rowError, setRowError] = useState<{ connectionId: string; message: string } | null>(null);
+  const rowErrorRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (rowError) rowErrorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [rowError]);
+  // Un documento puede seguir a la vista de un fondo por su carpeta o por "todos los fondos": quitar el acceso directo no lo oculta.
+  const stillVisibleAfterUnshare = resourceType === "document" && (!!sharedViaFolder || !!isPublic);
+
+  const runShare = async (connection: Connection, expiresAt: string | null) => {
+    setRowError(null);
+    const result = await shareWith(resourceId, connection, expiresAt);
+    if (result.ok === true) return true;
+    // Sin strictNullChecks `if (result.ok)` no estrecha la unión: se compara de forma explícita.
+    if (result.error) setRowError({ connectionId: connection.connection_id, message: result.error });
+    return false;
+  };
 
   const loadConnections = () => {
     setLoadingConnections(true);
@@ -144,11 +161,12 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
                     onCheckedChange={(checked) => {
                       if (checked) {
                         const expiry = toIsoEndOfDay(draftExpiry[c.connection_id] ?? "");
-                        shareWith(resourceId, c, expiry);
+                        void runShare(c, expiry);
                       } else if (resourceType === "folder") {
                         setPendingConfirm({ kind: "connection", connection: c });
                       } else {
-                        unshareWith(resourceId, c);
+                        setRowError(null);
+                        void unshareWith(resourceId, c, { stillVisible: stillVisibleAfterUnshare });
                       }
                     }}
                   />
@@ -172,7 +190,8 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
                           variant="secondary"
                           disabled={sharingId === c.connection_id}
                           onClick={async () => {
-                            await shareWith(resourceId, c, toIsoEndOfDay(draftValue));
+                            const saved = await runShare(c, toIsoEndOfDay(draftValue));
+                            if (!saved) return; // si falló, la fecha escrita queda en el campo para corregirla
                             setDraftExpiry((prev) => {
                               const { [c.connection_id]: _saved, ...rest } = prev;
                               return rest;
@@ -183,6 +202,12 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
                         </Button>
                       )}
                     </>
+                  )}
+                  {rowError?.connectionId === c.connection_id && (
+                    <p ref={rowErrorRef} role="alert" className="flex items-start gap-2 text-danger">
+                      <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 mt-1" aria-hidden="true" />
+                      <span>{rowError.message}</span>
+                    </p>
                   )}
                 </div>
               );
@@ -205,7 +230,7 @@ export function ShareDialog({ open, onOpenChange, companyId, resourceType, resou
           const target = pendingConfirm;
           setPendingConfirm(null);
           if (target?.kind === "public") onTogglePublic?.(false);
-          else if (target?.kind === "connection") unshareWith(resourceId, target.connection);
+          else if (target?.kind === "connection") void unshareWith(resourceId, target.connection);
         }}
       />
     </FormDialog>
