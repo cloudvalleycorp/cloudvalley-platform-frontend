@@ -13,9 +13,9 @@ import {
   getPendingMembership,
   entityWords,
   extractJoinCode,
+  MEMBERSHIP_INTENT_KEY,
   type PendingInvitation,
 } from "@/lib/membership";
-import { MEMBERSHIP_INTENT_KEY } from "@/pages/Onboarding";
 import { useAuth } from "@/contexts/AuthContext";
 import { AuthLinks, AuthTitle } from "@/components/brand/AuthShell";
 import { planContactMailto } from "@/lib/plans";

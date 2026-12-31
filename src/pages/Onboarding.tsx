@@ -5,7 +5,7 @@ import { BrandHeader } from "@/components/brand/BrandHeader";
 import { Link, useNavigate } from "react-router-dom";
 import { ActionLink, Button, TextField } from "@/components/ds";
 import { LoadingState } from "@/components/LoadingState";
-import { ACCEPT_INVITE_URL, REQUEST_MEMBERSHIP_URL, rememberPendingMembership } from "@/lib/membership";
+import { ACCEPT_INVITE_URL, MEMBERSHIP_INTENT_KEY, REQUEST_MEMBERSHIP_URL, rememberPendingMembership } from "@/lib/membership";
 import { GET_SESSION_URL, useAuth } from "@/contexts/AuthContext";
 import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
 import { OwnerOnboarding } from "@/components/onboarding/OwnerOnboarding";
@@ -67,7 +67,7 @@ function OwnerOnboardingByRole() {
   );
 }
 
-export const MEMBERSHIP_INTENT_KEY = "cv:membership_intent";
+export { MEMBERSHIP_INTENT_KEY };
 
 function CodeInvite({ code }: { code: string }) {
   const navigate = useNavigate();

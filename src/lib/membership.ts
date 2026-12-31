@@ -88,6 +88,9 @@ export function rememberPendingMembership(code: string) {
   }
 }
 
+/** Intención de unión guardada antes del login (localStorage). Credencial de la persona: se borra al cambiar de identidad y al cerrar sesión. */
+export const MEMBERSHIP_INTENT_KEY = "cv:membership_intent";
+
 export function forgetPendingMembership() {
   try {
     sessionStorage.removeItem(PENDING_MEMBERSHIP_KEY);

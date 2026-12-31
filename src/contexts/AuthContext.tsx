@@ -1,7 +1,15 @@
 import { resetAnalytics } from "@/lib/analytics";
 import { parseSessionLegal, type LegalPending, type SessionLegal } from "@/lib/legal";
-import { clearInviteParams } from "@/hooks/useInviteParams";
-import { forgetPendingMembership } from "@/lib/membership";
+import {
+  clearPersonStorage,
+  computeIdentity,
+  identityChanged,
+  identityWindowRemainingMs,
+  mergeIdentity,
+  personChanged,
+  shouldSkipIdentityNavigation,
+  type SessionIdentity,
+} from "@/lib/sessionIdentity";
 import { createContext, useContext, useRef, useEffect, useState, ReactNode } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/apiConfig";
@@ -13,6 +21,11 @@ export const GET_SESSION_URL = `${API_BASE_URL}/get-session`;
 export const REFRESH_SESSION_URL = `${API_BASE_URL}/refresh-session`;
 export const LOGOUT_URL = `${API_BASE_URL}/logout`;
 export const REQUEST_MAGIC_LINK_URL = `${API_BASE_URL}/request-magic-link`;
+export const AUTH_CHANNEL_NAME = "cv-auth";
+/** Tope de la guardia de identidad: no más de una comprobación cada 3 segundos. */
+const IDENTITY_CHECK_MIN_GAP_MS = 3000;
+/** Tiempo máximo de una comprobación de identidad; al vencer se aborta y se trata como fallo temporal. */
+const IDENTITY_CHECK_TIMEOUT_MS = 5000;
 const GET_MY_ORGANIZATION_URL = `${API_BASE_URL}/get-my-organization`;
 
 export type Role = "admin" | "user" | "investor";
@@ -127,8 +140,195 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const legalRef = useRef<SessionLegal | null | undefined>(undefined);
   legalRef.current = legal;
+  // Huella de la persona en memoria (null = nadie con sesión) y estado de la guardia de identidad.
+  const identityRef = useRef<SessionIdentity | null>(null);
+  const checkRunRef = useRef(0);
+  const checkInFlightRef = useRef(false);
+  const lastCheckAtRef = useRef(0);
+  // Un evento que llega con un pedido en vuelo o dentro del tope no se descarta: deja una sola re-comprobación pendiente.
+  const pendingRecheckRef = useRef(false);
+  const recheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+  const deferredHomeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const hasPerson = user !== null;
+
+  const announceAuthChange = () => {
+    try {
+      channelRef.current?.postMessage({ type: "auth-changed" });
+    } catch {
+      // el aviso es solo un adelanto: el chequeo al foco es el piso
+    }
+  };
+
+  /** Deja la memoria como sin sesión (sin llamar al servidor ni navegar): lo comparten signOut y la rama anti-bucle. */
+  const resetPersonState = () => {
+    identityRef.current = null;
+    setUser(null);
+    setRole(null);
+    setEmail(null);
+    setUserId(null);
+    setFullName(null);
+    setCompanyId(null);
+    setCompanyName(null);
+    setFundId(null);
+    setFundName(null);
+    setIsOwner(false);
+    setPortfolioIds([]);
+    setPortfolioNames([]);
+    setPortfolioCompanies([]);
+    setAvatarUrl(null);
+    setRoleTitle(null);
+    setLinkedinUrl(null);
+    setCanCreate(null);
+    setFundLinksEnabled(undefined);
+    setLegal(undefined);
+    setDeletedPending(null);
+  };
+
+  /** Dentro de la ventana anti-bucle: al vencer, la pantalla sin identidad va a "/" (una sola vez; difiere una vez más si la marca se renovó). */
+  const scheduleDeferredHome = () => {
+    if (deferredHomeTimerRef.current !== null) return;
+    let deferredOnce = false;
+    const arm = (ms: number) => {
+      deferredHomeTimerRef.current = setTimeout(() => {
+        deferredHomeTimerRef.current = null;
+        if (!mountedRef.current) return;
+        const remaining = identityWindowRemainingMs();
+        if (remaining > 0 && !deferredOnce) {
+          deferredOnce = true;
+          arm(Math.max(remaining, 500));
+          return;
+        }
+        window.location.assign("/");
+      }, ms);
+    };
+    arm(Math.max(identityWindowRemainingMs(), 500));
+  };
+
+  /** Cambio de identidad (otra persona o sesión terminada): nada de lo de la anterior sobrevive. */
+  const handleIdentityChange = (target: "login" | "home") => {
+    checkRunRef.current += 1; // descarta respuestas de comprobaciones en vuelo
+    void queryClient?.cancelQueries();
+    queryClient?.clear();
+    clearPersonStorage();
+    resetReadOnly();
+    resetAnalytics();
+    if (shouldSkipIdentityNavigation()) {
+      // anti-bucle: dentro de la ventana no se navega, pero la pantalla tampoco conserva la identidad anterior (falla cerrada).
+      resetPersonState();
+      scheduleDeferredHome();
+      return;
+    }
+    window.location.assign(target === "login" ? "/login" : "/");
+  };
+
+  const clearRecheckTimer = () => {
+    if (recheckTimerRef.current !== null) {
+      clearTimeout(recheckTimerRef.current);
+      recheckTimerRef.current = null;
+    }
+  };
+
+  const checkIdentity = async () => {
+    if (!identityRef.current) return;
+    if (checkInFlightRef.current) {
+      pendingRecheckRef.current = true; // se repite al terminar el pedido en vuelo
+      return;
+    }
+    const now = Date.now();
+    const elapsed = now - lastCheckAtRef.current;
+    if (elapsed < IDENTITY_CHECK_MIN_GAP_MS) {
+      pendingRecheckRef.current = true;
+      if (recheckTimerRef.current === null) {
+        recheckTimerRef.current = setTimeout(() => {
+          recheckTimerRef.current = null;
+          if (mountedRef.current) void checkIdentityRef.current();
+        }, IDENTITY_CHECK_MIN_GAP_MS - elapsed);
+      }
+      return;
+    }
+    clearRecheckTimer();
+    pendingRecheckRef.current = false;
+    lastCheckAtRef.current = now;
+    checkInFlightRef.current = true;
+    const run = (checkRunRef.current += 1);
+    // Sin respuesta en el tiempo máximo se aborta: un pedido colgado no deja la guardia trabada.
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), IDENTITY_CHECK_TIMEOUT_MS);
+    try {
+      // Fetch simple, sin reintentos: un 401 no debe quedar enmascarado.
+      const res = await fetch(GET_SESSION_URL, { credentials: "include", signal: controller.signal });
+      if (run !== checkRunRef.current) return;
+      const mine = identityRef.current;
+      if (!mine) return;
+      if (res.status === 401) {
+        handleIdentityChange("login");
+      } else if (res.status === 200) {
+        const data = (await res.json().catch(() => null)) as SessionData | null;
+        if (run !== checkRunRef.current || !data) return;
+        if (identityChanged(mine, data)) handleIdentityChange("home");
+      }
+      // 5xx, red, 403 y el resto: fallo temporal, no se hace nada (ADR-0043).
+    } catch {
+      // sin respuesta o abortado por tiempo: no se hace nada
+    } finally {
+      clearTimeout(abortTimer);
+      checkInFlightRef.current = false;
+      // Llegó un evento durante el pedido: una comprobación más (si falta tiempo del tope, queda diferida por el temporizador).
+      if (pendingRecheckRef.current && mountedRef.current) void checkIdentityRef.current();
+    }
+  };
+  const checkIdentityRef = useRef(checkIdentity);
+  checkIdentityRef.current = checkIdentity;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      pendingRecheckRef.current = false;
+      clearRecheckTimer();
+      if (deferredHomeTimerRef.current !== null) {
+        clearTimeout(deferredHomeTimerRef.current);
+        deferredHomeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Aviso entre pestañas (adelanto): el contenido del mensaje no se usa, se vuelve a leer get-session.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    let channel: BroadcastChannel;
+    try {
+      channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+    } catch {
+      return;
+    }
+    channelRef.current = channel;
+    channel.onmessage = () => void checkIdentityRef.current();
+    return () => {
+      channel.close();
+      if (channelRef.current === channel) channelRef.current = null;
+    };
+  }, []);
+
+  // Guardia: al recuperar el foco o volver visible, con persona en sesión, se comprueba que siga siendo la misma.
+  useEffect(() => {
+    if (!hasPerson) return;
+    const onFocus = () => void checkIdentityRef.current();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void checkIdentityRef.current();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hasPerson]);
 
   const applySessionData = (data: SessionData, partial = false) => {
+    identityRef.current = partial && identityRef.current ? mergeIdentity(identityRef.current, data) : computeIdentity(data);
     setDeletedPending(
       data.status === "deleted_pending"
         ? { deletedAt: data.deleted_at ?? null, purgeAfter: data.purge_after ?? null, connectionsStayDisconnected: data.connections_will_stay_disconnected === true, membershipRevoked: data.membership_revoked === true }
@@ -203,6 +403,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (res.status === 200) {
           const data = await res.json();
           applySessionData(data);
+          announceAuthChange();
         } else if (await isTemporaryFailure(res)) {
           // No es "sin sesión": mandar a ingresar haría un bucle (el enlace nuevo volvería a fallar igual). Se ofrece reintentar.
           if (!cancelled) setSessionUnavailable(true);
@@ -246,30 +447,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore network errors, still clear local state and redirect
     }
-    // Credenciales de invitación y de unión: no sobreviven al cierre de sesión.
-    clearInviteParams();
-    forgetPendingMembership();
+    // Credenciales de invitación y de unión, borrador del Asistente y destino pendiente: no sobreviven al cierre de sesión.
+    clearPersonStorage();
+    checkRunRef.current += 1;
+    announceAuthChange();
     // Nada de lo cacheado (perfiles de la otra organización incluidos) sobrevive al cierre de sesión.
     queryClient?.clear();
     resetReadOnly();
-    setUser(null);
-    setRole(null);
-    setEmail(null);
-    setUserId(null);
-    setFullName(null);
-    setCompanyId(null);
-    setCompanyName(null);
-    setFundId(null);
-    setFundName(null);
-    setIsOwner(false);
-    setPortfolioIds([]);
-    setPortfolioNames([]);
-    setAvatarUrl(null);
-    setRoleTitle(null);
-    setLinkedinUrl(null);
-    setCanCreate(null);
-    setFundLinksEnabled(undefined);
-    setLegal(undefined);
+    resetPersonState();
     resetAnalytics();
     window.location.assign("/login");
   };
@@ -286,6 +471,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // sale de get-session. Si esa lectura falla, se aplica la corta sin borrar lo que ya se sabía (ADR-0044).
       const full = await fetchSession(GET_SESSION_URL).catch(() => null);
       const view = full?.status === 200 ? await full.json().catch(() => null) : null;
+      // Otra persona en la cookie: no se aplica a medias, se cambia de identidad. (Un cambio de organización o de rol de la misma
+      // persona es efecto de sus propias acciones y se aplica; la guardia al foco sí lo trata como cambio.)
+      const mine = identityRef.current;
+      // Con user_id nulo en memoria no hay persona confirmada: se adopta la entrante sin navegar.
+      const confirmed = mine && mine.user_id !== null;
+      // Sin la vista completa y sin user_id en la corta no se puede confirmar la persona: no se aplica nada (falla cerrada).
+      if (mine && !view && (typeof refreshed?.user_id !== "string" || !refreshed.user_id)) return false;
+      if (confirmed && (view ? personChanged(mine, view) : personChanged(mine, refreshed, true))) {
+        handleIdentityChange("home");
+        return false;
+      }
       if (view) applySessionData(view);
       else applySessionData(refreshed, true);
       return true;

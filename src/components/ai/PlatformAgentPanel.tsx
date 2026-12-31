@@ -1,3 +1,4 @@
+import { ASSISTANT_DRAFT_KEY } from "@/lib/sessionIdentity";
 import { AI_NOTICE } from "@/lib/legal";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -140,7 +141,7 @@ function proposalAt(trace: ObservabilityTraceEntry[], index: number): ProposalRe
   return proposalRef(trace[index]?.result);
 }
 // Borrador de la pregunta: si la sesión vence (401) se redirige a /login y se recupera al volver.
-const DRAFT_KEY = "cv.assistant.draft";
+const DRAFT_KEY = ASSISTANT_DRAFT_KEY;
 function saveDraft(text: string) {
   try {
     sessionStorage.setItem(DRAFT_KEY, text);

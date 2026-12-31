@@ -1,6 +1,6 @@
 // Navegación interna: destino posterior al login (?next=) validado como ruta interna.
 
-const NEXT_KEY = "cv_next";
+export const NEXT_KEY = "cv_next";
 
 // Caracteres de control (incluye tab y saltos de línea, que el navegador ignora dentro de una URL) y espacios.
 function hasControlOrSpace(text: string): boolean {
