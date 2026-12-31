@@ -20,6 +20,14 @@ describe("useEvaluatedMetrics: error de cálculo", () => {
     expect(result.current.values).toEqual({});
   });
 
+  it.each([401, 403, 500])("expone el estado HTTP %i del fallo", async (status) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status, json: async () => ({}) }));
+    const { result } = renderHook(() => useEvaluatedMetrics("c1", ["m1"], spec), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe(true);
+    expect(result.current.errorStatus).toBe(status);
+  });
+
   it("un 200 donde skipped es legítimo no es error", async () => {
     vi.stubGlobal(
       "fetch",

@@ -7,10 +7,12 @@ const evalState = vi.hoisted(() => ({
   values: {} as Record<string, Record<string, number | null>>,
   hasSourceData: undefined as Record<string, Record<string, boolean | null>> | undefined,
   error: false,
+  errorStatus: null as number | null,
+  loading: false,
   retry: vi.fn(),
 }));
 vi.mock("@/hooks/useEvaluatedMetrics", () => ({
-  useEvaluatedMetrics: () => ({ values: evalState.values, skipped: [], hasSourceData: evalState.hasSourceData ?? {}, loading: false, error: evalState.error, retry: evalState.retry }),
+  useEvaluatedMetrics: () => ({ values: evalState.values, skipped: [], hasSourceData: evalState.hasSourceData ?? {}, loading: evalState.loading, error: evalState.error, errorStatus: evalState.errorStatus, retry: evalState.retry }),
 }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -145,19 +147,67 @@ describe("CalculatedMetricsGrid: valor repetido por falta de dato del mes (has_s
 });
 
 describe("CalculatedMetricsGrid: fallo del cálculo en el servidor (AUD-354)", () => {
-  it("no dice 'Sin dato en este período': avisa y permite reintentar", () => {
-    evalState.error = true;
-    const q = def({ id: "m_q", name: "Margen", metric_type: "calculated", query: { type: "metric_ref", metric_id: "m_cac" }, unit: "%" });
+  const q = def({ id: "m_q", name: "Margen", metric_type: "calculated", query: { type: "metric_ref", metric_id: "m_cac" }, unit: "%" });
+  function renderQuery() {
     render(
       <CalculatedMetricsGrid
         metrics={[q]} currentInputs={{}} prevInputs={{}} historyInputs={[]} inputDefs={[]} calcDefs={[q]}
         companyId="c1" period={{ month: 10, year: 2026 }} onInfo={() => {}}
       />
     );
-    expect(screen.getByText("No pudimos calcular algunas métricas.")).toBeInTheDocument();
+  }
+  afterEach(() => {
+    evalState.error = false;
+    evalState.errorStatus = null;
+    evalState.loading = false;
+    evalState.values = {};
+    evalState.retry.mockClear();
+  });
+
+  it("500: avisa con Reintentar que relanza la consulta y no dice 'Sin dato'", () => {
+    evalState.error = true;
+    evalState.errorStatus = 500;
+    renderQuery();
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar algunas métricas calculadas.");
     expect(screen.queryByText("Sin dato en este período.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(evalState.retry).toHaveBeenCalledTimes(1);
-    evalState.error = false;
+  });
+
+  it("403: avisa sin Reintentar y la tarjeta no dice 'Sin dato'", () => {
+    evalState.error = true;
+    evalState.errorStatus = 403;
+    renderQuery();
+    expect(screen.getByText(/no tiene permiso/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin dato en este período.")).not.toBeInTheDocument();
+  });
+
+  it("401: manda a login con el destino y no pinta el aviso", () => {
+    const real = window.location;
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/metrics", search: "", assign } });
+    try {
+      evalState.error = true;
+      evalState.errorStatus = 401;
+      renderQuery();
+      expect(assign).toHaveBeenCalledWith("/login?next=%2Fmetrics");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: real });
+    }
+  });
+
+  it("lectura exitosa sin valor: sí dice 'Sin dato en este período'", () => {
+    renderQuery();
+    expect(screen.getByText("Sin dato en este período.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cargando: dice Calculando y no 'Sin dato'", () => {
+    evalState.loading = true;
+    renderQuery();
+    expect(screen.getByText("Calculando…")).toBeInTheDocument();
+    expect(screen.queryByText("Sin dato en este período.")).not.toBeInTheDocument();
   });
 });

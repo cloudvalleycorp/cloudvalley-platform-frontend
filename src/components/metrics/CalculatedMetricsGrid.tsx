@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { CardMessage } from "@/components/ds";
+import { LoadError } from "@/components/LoadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { PrivacyToggle } from "@/components/privacy/PrivacyToggle";
 import { type MetricDef, type InputsMap, type PeriodInputs } from "@/lib/metrics";
 import { evalFormula, evalFormulaDetailed, type CalcDefLike } from "@/lib/formulaEngine";
@@ -101,11 +102,13 @@ export function CalculatedMetricsGrid({
     () => metrics.filter((m) => m.query && !m.formula_expression).map((m) => m.id),
     [metrics]
   );
-  const { values: evaluatedValues, skipped: evaluatedSkipped, hasSourceData, loading: evaluating, error: evaluateFailed, retry: retryEvaluate } = useEvaluatedMetrics(
+  const { values: evaluatedValues, skipped: evaluatedSkipped, hasSourceData, loading: evaluating, error: evaluateFailed, errorStatus: evaluateStatus, retry: retryEvaluate } = useEvaluatedMetrics(
     companyId,
     queryMetricIds,
     queryMetricIds.length > 0 ? { period_from: evalRange.from, period_to: evalRange.to } : null
   );
+  // Sesión vencida: recarga completa a /login con ?next=. El aviso no se pinta mientras tanto.
+  useUnauthorizedRedirect(evaluateStatus);
   const skipReasonByMetricId = useMemo(
     () => Object.fromEntries(evaluatedSkipped.map((s) => [s.metric_id, s.reason])),
     [evaluatedSkipped]
@@ -122,7 +125,11 @@ export function CalculatedMetricsGrid({
               detailed: {
                 value: null,
                 // Un fallo del servidor no es "sin dato": la tarjeta lo dice.
-                error: evaluateFailed ? "No pudimos calcular esta métrica. Prueba de nuevo en unos segundos." : null,
+                error: evaluateFailed
+                  ? evaluateStatus === 403
+                    ? "No tienes permiso para ver esta métrica."
+                    : "No pudimos calcular esta métrica. Prueba de nuevo en unos segundos."
+                  : null,
                 missing: [evaluating ? QUERY_EVALUATING : QUERY_NO_DATA],
                 reason: skipReasonByMetricId[m.id],
               },
@@ -172,6 +179,7 @@ export function CalculatedMetricsGrid({
       evaluatedValues,
       evaluating,
       evaluateFailed,
+      evaluateStatus,
       skipReasonByMetricId,
       historyPeriodStrs,
       currentPeriodStr,
@@ -198,12 +206,14 @@ export function CalculatedMetricsGrid({
   return (
     <div>
       <h2 className="text-base font-medium mb-3">Métricas calculadas</h2>
-      {evaluateFailed && queryMetricIds.length > 0 && (
-        <div className="mb-3">
-          <CardMessage tone="error" onRetry={retryEvaluate}>
-            No pudimos calcular algunas métricas.
-          </CardMessage>
-        </div>
+      {evaluateFailed && evaluateStatus !== 401 && queryMetricIds.length > 0 && (
+        <LoadError
+          what="algunas métricas calculadas"
+          status={evaluateStatus}
+          onRetry={retryEvaluate}
+          forbiddenHint={readOnly ? "Si crees que es un error, pide acceso al dueño del fondo." : undefined}
+          className="mb-3 p-4"
+        />
       )}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         {resolved.map(({ metric: m, detailed, change, sparkData }) => {
