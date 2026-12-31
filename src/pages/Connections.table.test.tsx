@@ -54,12 +54,12 @@ describe("INV-25: conexiones del fondo en tabla", () => {
     expect(within(table).queryByRole("combobox")).not.toBeInTheDocument(); // sin batches creados se lee "Sin asignar", no un select de una opción
   });
 
-  it("el dueño elimina desde 'Más acciones', con la consecuencia en la confirmación", async () => {
+  it("el dueño desconecta desde 'Más acciones', con la consecuencia en la confirmación", async () => {
     renderIt();
-    expect(screen.queryByRole("button", { name: "Eliminar conexión" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desconectar" })).not.toBeInTheDocument();
     fireEvent.keyDown(await screen.findByRole("button", { name: "Más acciones de Acme" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar conexión" }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste cobertura Premium, se cierra.");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Desconectar" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Si le asignaste cobertura Premium, termina y tendrás que asignarla de nuevo si se vuelven a conectar.");
   });
 
   it("el miembro no tiene 'Más acciones' y lee el batch sin editarlo", async () => {

@@ -39,11 +39,12 @@ import { useCohortParam } from "@/hooks/useCohortFilter";
 import { useFundCohortsQuery, matchesCohortFilter } from "@/lib/fundCohorts";
 import { FundSeatsSection } from "@/components/seats/FundSeatsSection";
 import { redirectToLogin, originState } from "@/lib/navigation";
-import { errorStatus } from "@/lib/loadError";
+import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { LoadError } from "@/components/LoadError";
 import { AnchorBlock } from "@/components/AnchorBlock";
 import { useSectionAnchor } from "@/hooks/useSectionAnchor";
-import { LIST_FINANCIAL_REPORT_SHARES_URL, type ReportShare } from "@/lib/financialReports";
+import { fetchReportShares, reportSharesKey } from "@/hooks/useReportsList";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { FundTaskSummary } from "@/components/connections/FundProfilePanel";
@@ -169,24 +170,22 @@ export default function Connections() {
 
   // Reportes que YO (startup) compartí con cada conexión — solo aplica del
   // lado startup, un fondo no tiene reportes propios para compartir.
-  const [reportShares, setReportShares] = useState<ReportShare[]>([]);
+  // Una lectura fallida o en curso no se pinta como "sin reportes compartidos" (AUD-187).
+  const sharesEnabled = !isFundSide && !!is_owner && !!company_id;
+  const sharesQuery = useQuery({
+    queryKey: reportSharesKey(company_id ?? null),
+    queryFn: () => fetchReportShares(company_id!),
+    enabled: sharesEnabled,
+    retry: retryUnlessClientError,
+  });
+  const sharesStatus = sharesQuery.isError ? errorStatus(sharesQuery.error) : null;
   useEffect(() => {
-    if (isFundSide || !is_owner || !company_id) return;
-    (async () => {
-      try {
-        const res = await fetch(`${LIST_FINANCIAL_REPORT_SHARES_URL}?company_id=${encodeURIComponent(company_id)}`, {
-          credentials: "include",
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        setReportShares(Array.isArray(data?.shares) ? data.shares : []);
-      } catch {
-        // silencioso — es informativo, no bloquea nada
-      }
-    })();
-  }, [isFundSide, is_owner, company_id]);
+    if (sharesStatus === 401) redirectToLogin();
+  }, [sharesStatus]);
+  const sharesReady = sharesEnabled && sharesQuery.isSuccess;
+  const queryClient = useQueryClient();
 
-  const reportNamesByConnection = reportShares.reduce<Record<string, string[]>>((acc, s) => {
+  const reportNamesByConnection = (sharesQuery.data ?? []).reduce<Record<string, string[]>>((acc, s) => {
     (acc[s.connection_id] ??= []).push(s.report_name);
     return acc;
   }, {});
@@ -336,7 +335,73 @@ export default function Connections() {
   };
 
   const [disconnectTarget, setDisconnectTarget] = useState<Connection | null>(null);
+  // El diálogo conserva el nombre mientras se cierra (disconnectTarget ya es null en la animación de salida).
+  const disconnectName = useRef("");
+  if (disconnectTarget) disconnectName.current = disconnectTarget.counterpart_name;
+  // Error de red o 5xx: el diálogo sigue abierto con este aviso y la confirmación pasa a "Reintentar".
+  const [disconnectFailed, setDisconnectFailed] = useState(false);
+  // A 390 px el aviso queda bajo el borde del cuerpo con scroll: se lleva a la vista al aparecer.
+  const disconnectErrorRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (disconnectFailed) disconnectErrorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [disconnectFailed]);
+  const closeDisconnect = () => {
+    setDisconnectTarget(null);
+    setDisconnectFailed(false);
+  };
   const [approveTarget, setApproveTarget] = useState<Connection | null>(null);
+  // Solo si la lectura cargó bien y hay datos de esta conexión; si falla o carga, el diálogo no la espera ni la muestra.
+  const disconnectSharedNames = sharesReady && disconnectTarget ? reportNamesByConnection[disconnectTarget.connection_id] ?? [] : [];
+
+  const disconnect = async (target: Connection) => {
+    if (decidingRef.current) return;
+    decidingRef.current = true;
+    setBusyId(target.connection_id);
+    setDisconnectFailed(false);
+    try {
+      const res = await fetch(DECIDE_CONNECTION_URL, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connection_id: target.connection_id, decision: "disconnect" }),
+      });
+      if (res.ok) {
+        toast.success(`Te desconectaste de ${target.counterpart_name}`);
+        closeDisconnect();
+        loadConnections();
+        // Lo que depende de la conexión (cupo y plan, vistas del portfolio) se vuelve a pedir.
+        void queryClient.invalidateQueries({ queryKey: ["my-plan"] });
+        void queryClient.invalidateQueries({ queryKey: ["portfolio-metrics-dashboard"] });
+        void queryClient.invalidateQueries({ queryKey: ["portfolio-tasks"] });
+        void queryClient.invalidateQueries({ queryKey: ["financial-report-shares"] });
+        return;
+      }
+      if (res.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      if (res.status === 403) {
+        closeDisconnect();
+        toast.error("Solo quien administra la cuenta puede desconectar");
+        return;
+      }
+      const failure = await readConnectionFailure(res);
+      // Solo el mensaje exacto del servidor significa "ya no estaba activa"; cualquier otro 400 es un error común.
+      // El 409 connection_state_changed es la misma situación (otra pestaña o la otra parte actuó antes).
+      if ((res.status === 400 && failure.message === "Esta conexión no está activa") || failure.code === "connection_state_changed") {
+        closeDisconnect();
+        toast.info("Esta conexión ya no estaba activa");
+        loadConnections();
+        return;
+      }
+      setDisconnectFailed(true);
+    } catch {
+      setDisconnectFailed(true);
+    } finally {
+      decidingRef.current = false;
+      setBusyId(null);
+    }
+  };
 
   // Solicitar conexión
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -648,6 +713,9 @@ export default function Connections() {
               {isFundSide && fundCohorts.isError && (
                 <LoadError what="el filtro por batch" status={errorStatus(fundCohorts.error)} onRetry={() => void fundCohorts.refetch()} forbiddenHint="Si crees que es un error, pide acceso al dueño de tu fondo." className="mb-3 p-4" />
               )}
+              {!isFundSide && sharesQuery.isError && sharesStatus !== 401 && (
+                <LoadError what="los reportes compartidos" status={sharesStatus} onRetry={() => void sharesQuery.refetch()} forbiddenHint="Pide acceso al dueño de tu organización." className="mb-3 p-4" />
+              )}
               {active.length === 0 && activeAll.length > 0 ? (
                 <Card>
                   <CardMessage tone="empty" retryLabel="Ver todos los batches" onRetry={() => setCohortSelected(undefined)}>
@@ -752,7 +820,7 @@ export default function Connections() {
                                 <IconButton size="sm" variant="ghost" label={`Más acciones de ${c.counterpart_name}`} icon={<MoreVertical aria-hidden="true" />} />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setDisconnectTarget(c)}>Eliminar conexión</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setDisconnectTarget(c)}>Desconectar</DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
@@ -779,13 +847,13 @@ export default function Connections() {
                             {c.responded_at && <span>{new Date(c.responded_at).toLocaleDateString("es-AR")}</span>}
                           </div>
                           <ConnectionCohort connection={c} isFundSide={false} isOwner={!!is_owner} fundCohorts={fundCohorts.data} onChanged={loadConnections} onManage={() => setCohortsOpen(true)} />
-                          {is_owner && (
+                          {is_owner && sharesReady && (
                             <div className={`mt-2 flex items-center gap-1 ${META}`}>
                               <Share2 className={`shrink-0 ${styles.icon}`} aria-hidden="true" />
                               <span className="min-w-0">
                                 {reportNamesByConnection[c.connection_id]?.length
                                   ? `Reportes compartidos: ${reportNamesByConnection[c.connection_id].join(", ")}`
-                                  : "Sin reportes compartidos"}
+                                  : "Ningún reporte compartido con este fondo"}
                               </span>
                             </div>
                           )}
@@ -801,8 +869,8 @@ export default function Connections() {
                           {expandedFundId === c.counterpart_id ? "Ocultar perfil" : "Ver perfil"}
                         </Button>
                         {is_owner && (
-                          <Button size="sm" variant="danger" onClick={() => setDisconnectTarget(c)}>
-                            Eliminar conexión
+                          <Button size="sm" variant="danger" aria-label={`Desconectar a ${c.counterpart_name}`} onClick={() => setDisconnectTarget(c)}>
+                            Desconectar
                           </Button>
                         )}
                       </div>
@@ -1041,21 +1109,45 @@ export default function Connections() {
 
       <ConfirmationDialog
         open={!!disconnectTarget}
-        onOpenChange={(open) => !open && setDisconnectTarget(null)}
-        title="Eliminar conexión"
-        description={
-          <>
-            ¿Eliminar la conexión con{" "}
-            <span className="text-text font-medium">{disconnectTarget?.counterpart_name}</span>? Esta acción
-            no se puede deshacer. {isFundSide && "Se deja de compartir lo que te había compartido y no vuelve al reconectar. Si le asignaste cobertura Premium, se cierra. "}
-            Si quieren reconectar, alguna de las dos partes deberá enviar una nueva solicitud.
-          </>
-        }
-        confirmLabel="Eliminar conexión"
+        onOpenChange={(open) => !open && closeDisconnect()}
+        title={`Desconectar a ${disconnectName.current}`}
+        description="Revisa qué cambia antes de confirmar."
+        confirmLabel={disconnectFailed ? "Reintentar" : "Desconectar"}
         variant="destructive"
         busy={busyId === disconnectTarget?.connection_id}
-        onConfirm={() => disconnectTarget && decide(disconnectTarget.connection_id, "disconnect", "Conexión eliminada")}
-      />
+        busyLabel="Desconectando…"
+        onConfirm={() => disconnectTarget && void disconnect(disconnectTarget)}
+      >
+        <ul className="list-disc space-y-2 pl-5">
+          {isFundSide ? (
+            <>
+              <li>Dejas de ver lo que {disconnectName.current} te compartió: reportes, documentos y métricas. Lo que ya descargaste no se borra.</li>
+              <li>Si le asignaste cobertura Premium, termina y tendrás que asignarla de nuevo si se vuelven a conectar.</li>
+              <li>Se libera ese lugar en tu cupo de conexiones.</li>
+            </>
+          ) : (
+            <>
+              <li>Tus datos no se borran.</li>
+              <li>
+                {disconnectName.current} deja de ver lo que le compartiste: reportes, documentos y métricas. Lo que ya descargó no se puede borrar.
+              </li>
+              {disconnectSharedNames.length > 0 && <li>Reportes que le compartes hoy: {disconnectSharedNames.join(", ")}.</li>}
+              <li>Si esta conexión te daba el plan Premium, termina y no vuelve sola si se reconectan.</li>
+            </>
+          )}
+        </ul>
+        <p className="mt-3">
+          {isFundSide
+            ? `Para volver a conectarse, uno de los dos puede enviar una solicitud nueva y ${disconnectName.current} tendrá que compartir de nuevo.`
+            : "Para volver a conectarse, uno de los dos puede enviar una solicitud nueva y tendrás que compartir de nuevo."}
+        </p>
+        {disconnectFailed && (
+          <p ref={disconnectErrorRef} role="alert" className="mt-3 flex items-start gap-2 text-danger">
+            <AlertCircle className={`shrink-0 mt-1 ${styles.icon}`} aria-hidden="true" />
+            <span>No pudimos desconectar a {disconnectName.current}. Inténtalo de nuevo.</span>
+          </p>
+        )}
+      </ConfirmationDialog>
     </AppLayout>
   );
 }
