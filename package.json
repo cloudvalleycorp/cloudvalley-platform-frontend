@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prepare": "git config core.hooksPath .githooks || true",
-    "build": "vite build",
+    "build": "node scripts/app-map/check-guide.mjs && vite build",
     "app-map": "node scripts/app-map/public-map.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
