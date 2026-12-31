@@ -1,7 +1,5 @@
-import { TurnstileWidget } from "@/components/TurnstileWidget";
-import { Button } from "@/components/ds";
+import { TurnstileWithStatus } from "@/components/TurnstileWithStatus";
 import type { CaptchaChallenge as Challenge } from "@/hooks/useCaptchaChallenge";
-import { CAPTCHA_WIDGET_FAILED_MESSAGE } from "@/lib/captchaChallenge";
 
 /** Widget de Turnstile con sus estados (carga, falla con reintento, aviso del servidor). No renderiza nada si el servidor no lo exige. */
 export function CaptchaChallenge({ challenge, action, disabled }: { challenge: Challenge; action: string; disabled?: boolean }) {
@@ -14,24 +12,18 @@ export function CaptchaChallenge({ challenge, action, disabled }: { challenge: C
         </p>
       ) : null}
       {challenge.siteKey ? (
-        <div className={disabled ? "pointer-events-none opacity-60" : undefined}>
-          <TurnstileWidget
-            key={challenge.widgetKey}
-            siteKey={challenge.siteKey}
-            action={action}
-            onToken={challenge.onToken}
-            onExpire={challenge.onExpire}
-            onError={challenge.onWidgetError}
-          />
-        </div>
-      ) : null}
-      {challenge.widgetFailed ? (
-        <div className="space-y-2" role="alert">
-          <p className="text-xs text-danger">{CAPTCHA_WIDGET_FAILED_MESSAGE}</p>
-          <Button size="sm" onClick={challenge.renew}>
-            Reintentar verificación
-          </Button>
-        </div>
+        <TurnstileWithStatus
+          key={challenge.widgetKey}
+          siteKey={challenge.siteKey}
+          action={action}
+          hasToken={!!challenge.token}
+          failed={challenge.widgetFailed}
+          disabled={disabled}
+          onToken={challenge.onToken}
+          onExpire={challenge.onExpire}
+          onError={challenge.onWidgetError}
+          onRetry={challenge.renew}
+        />
       ) : null}
     </div>
   );

@@ -75,6 +75,7 @@ export const NAV_SHORTCUTS_ADMIN = [
   { label: "Planes y datos", to: "/admin/financial-data", icon: DollarSign },
   { label: "Ajustes de la plataforma", to: "/admin/plans", icon: DollarSign, keywords: ["planes y cobros", "registro", "altas", "enlaces", "invitaciones", "turnstile", "pendientes", "startups nuevas"] },
   { label: "Ajustes: planes y cobertura Premium", to: "/admin/plans?block=funds", icon: DollarSign, keywords: ["planes y cobros", "planes", "cobros", "cobertura", "premium", "piloto", "topes", "conexiones", "fondos", "cupos"] },
+  { label: "Límite total de conexiones", to: "/admin/plans?block=seats", icon: DollarSign, keywords: ["límite", "limite", "tope", "piloto"] },
   { label: "Ajustes: IA", to: "/admin/plans?block=settings", icon: DollarSign, keywords: ["ia", "inteligencia artificial", "créditos", "consultas", "asistente", "tope mensual"] },
   { label: "Ajustes: correos y legal", to: "/admin/plans?block=legal", icon: DollarSign, keywords: ["legal", "legales", "términos", "privacidad", "correos", "no enviar", "supresión", "no volver a escribir"] },
   { label: "Catálogo de tareas", to: "/admin/roadmap", icon: Map, keywords: ["roadmap", "catálogo roadmap"] },

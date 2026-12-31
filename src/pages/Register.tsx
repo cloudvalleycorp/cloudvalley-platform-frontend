@@ -6,7 +6,7 @@ import { AuthShell, AuthTitle, AuthLinks } from "@/components/brand/AuthShell";
 import { BrandHeader } from "@/components/brand/BrandHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadingState } from "@/components/LoadingState";
-import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { TurnstileWithStatus } from "@/components/TurnstileWithStatus";
 import { ActionLink, Button, TextField } from "@/components/ds";
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { planContactMailto } from "@/lib/plans";
@@ -24,7 +24,6 @@ export const REGISTER_UNAVAILABLE_HELP =
 export const REGISTER_SENT = "Si el correo y el enlace son válidos, recibirás un correo en breve. El enlace dura 15 minutos y puedes pedir otro.";
 const CAPTCHA_FAILED = "No pudimos verificar que eres una persona. Vuelve a intentarlo.";
 const VERIFICATION_UNAVAILABLE = "No pudimos completar la verificación ahora. Vuelve a intentarlo en unos minutos.";
-const WIDGET_FAILED = "No pudimos cargar la verificación. Revisa tu conexión o desactiva los bloqueadores y vuelve a intentarlo.";
 const TEMPORARY = "No pudimos completar la operación ahora. Vuelve a intentarlo.";
 const RATE_LIMITED = "Demasiados intentos. Espera un momento y prueba de nuevo.";
 const NETWORK = "No pudimos conectar con el servidor. Revisa tu conexión y prueba de nuevo.";
@@ -275,9 +274,11 @@ export default function Register() {
             />
           ) : null}
           <div className="space-y-2 flex flex-col items-center">
-            <TurnstileWidget
+            <TurnstileWithStatus
               key={widgetKey}
               siteKey={p.turnstile_site_key}
+              hasToken={!!captcha}
+              failed={widgetFailed}
               onToken={(t) => {
                 setCaptcha(t);
                 setWidgetFailed(false);
@@ -288,15 +289,8 @@ export default function Register() {
                 setCaptcha(null);
                 setWidgetFailed(true);
               }}
+              onRetry={resetWidget}
             />
-            {widgetFailed ? (
-              <div className="space-y-2 w-full" role="alert">
-                <p className="text-xs text-danger">{WIDGET_FAILED}</p>
-                <Button size="sm" onClick={resetWidget}>
-                  Reintentar verificación
-                </Button>
-              </div>
-            ) : null}
           </div>
           {formError ? (
             <p className="text-base text-danger" role="alert">

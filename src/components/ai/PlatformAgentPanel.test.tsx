@@ -401,3 +401,17 @@ describe("Asistente: Escape cierra primero lo que está encima (INV-36)", () => 
     unmount();
   });
 });
+
+describe("Asistente: respuesta de ubicación", () => {
+  it("conserva los pasos numerados en líneas separadas y ofrece abrir la pantalla", async () => {
+    const text = "Para crear un batch:\n1. Ve a Conexiones\n2. Toca Administrar batches";
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { ...answer(text), location_route: "/conexiones", location_screen: "Conexiones" })));
+    renderPanel();
+    type("¿Cómo creo un batch?");
+    enter();
+    const bubble = await screen.findByText(/Para crear un batch/);
+    expect(bubble).toHaveClass("whitespace-pre-line");
+    expect(bubble.textContent).toContain("\n2. Toca Administrar batches");
+    expect(screen.getByRole("button", { name: "Abrir Conexiones" })).toBeInTheDocument();
+  });
+});

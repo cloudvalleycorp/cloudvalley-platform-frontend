@@ -205,6 +205,9 @@ describe("AdminPlansPage: fondos y seats", () => {
     fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: "Ampliación acordada con el fondo" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("el límite del piloto es 20");
+    const link = screen.getByRole("link", { name: "Abrir el límite (pestaña nueva)" });
+    expect(link).toHaveAttribute("href", "/admin/plans?block=seats");
+    expect(link).toHaveAttribute("target", "_blank");
     expect(toast.success).not.toHaveBeenCalled();
   });
 

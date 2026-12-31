@@ -1,6 +1,6 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -19,6 +19,7 @@ import { Badge, Button, IconButton, Switch, TextField } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormDialog } from "@/components/FormDialog";
+import { withPilotLimitLink } from "@/components/admin/PilotLimitMessage";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   Select,
@@ -30,6 +31,9 @@ import {
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Mail, Unlink, Landmark, Building2 } from "lucide-react";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
+
+// Marca interna: el error ya se mostró (409 de tope de pilotos con enlace); onError no lo pisa.
+const PILOT_LIMIT_HANDLED = "pilot_limit_handled";
 import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
 import { OTHER_CHANGES_NOT_SAVED, orgAlreadyInactiveText, orgDeactivatedNotice, orgRemovedNotice } from "@/lib/orgDeactivation";
 import {
@@ -155,7 +159,8 @@ export default function AdminFunds() {
   const [newUntil, setNewUntil] = useState("");
   const [newReason, setNewReason] = useState("");
   const [createSubmitted, setCreateSubmitted] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<ReactNode>(null);
+  const [editError, setEditError] = useState<ReactNode>(null);
   const [editing, setEditing] = useState<Fund | null>(null);
   const [editName, setEditName] = useState("");
   const [editSubmitted, setEditSubmitted] = useState(false);
@@ -164,8 +169,7 @@ export default function AdminFunds() {
   const [connectCompanyId, setConnectCompanyId] = useState("");
   const [disconnectTarget, setDisconnectTarget] = useState<PortfolioEntry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Error de guardado dentro del formulario de edición y confirmación previa al desactivar (como en Startups).
-  const [editError, setEditError] = useState<string | null>(null);
+  // Confirmación previa al desactivar (como en Startups). editError (ReactNode) se declara arriba.
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
   // Reenviar acceso (Fase 6, backend confirmado 2026-09-21) — a TODOS los
@@ -211,7 +215,7 @@ export default function AdminFunds() {
           : typeof data?.error === "string" && /\s/.test(data.error)
             ? data.error
             : "No pudimos crear el fondo. Revisa los datos y prueba de nuevo.";
-      setCreateError(message);
+      setCreateError(withPilotLimitLink(message, data?.code));
       throw new Error("create failed");
     },
     onSuccess: () => {
@@ -231,12 +235,12 @@ export default function AdminFunds() {
   });
 
   const openEdit = (f: Fund) => {
+    setEditError(null);
     setEditing(f);
     setEditName(f.name);
     setEditSubmitted(false);
     setEditActive(f.is_active);
     setEditDemo(f.is_demo);
-    setEditError(null);
     setConnectCompanyId("");
   };
 
@@ -244,6 +248,7 @@ export default function AdminFunds() {
   const updateMutation = useMutation({
     mutationFn: async (opts?: { deactivateOnly?: boolean }) => {
       if (!editing) return;
+      setEditError(null);
       const deactivateOnly = !!opts?.deactivateOnly;
       const action = deactivateOnly ? "desactivar el fondo" : "guardar los cambios del fondo";
       const changesActive = deactivateOnly || editing.is_active !== editActive;
@@ -262,11 +267,20 @@ export default function AdminFunds() {
       } catch {
         throw new Error(GATEWAY_NETWORK_MESSAGE(action, { mayBePartial: changesActive }));
       }
+      if (res.status === 409) {
+        // Reactivar un fondo vuelve a sumar su tope: el rechazo queda en el diálogo, con el texto del servidor.
+        const data = await res.clone().json().catch(() => null);
+        if (data?.code === "pilot_cap_exceeded" && typeof data.error === "string") {
+          setEditError(withPilotLimitLink(data.error, data.code));
+          throw new Error(PILOT_LIMIT_HANDLED);
+        }
+      }
       const failure = await gatewayFailureMessage(res, action, { mayBePartial: changesActive });
       if (failure) throw new Error(failure);
     },
     onError: (e: Error) => {
-      setEditError(e.message);
+      // El 409 de tope de pilotos ya dejó su mensaje con enlace en editError.
+      if (e.message !== PILOT_LIMIT_HANDLED) setEditError(e.message);
       // Si el cambio pudo quedar a medias, la lista debe mostrar el estado real.
       invalidateFunds();
     },

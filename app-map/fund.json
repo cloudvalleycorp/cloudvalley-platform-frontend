@@ -1,0 +1,1030 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "fund_first_steps",
+   "task": "Completar el perfil del fondo y los primeros pasos",
+   "path": [
+    "Completar perfil",
+    "Guardar y seguir",
+    "Definir requisitos"
+   ],
+   "route": "/onboarding",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Aparece en tu primer ingreso",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Completar perfil",
+    "Toca Guardar y seguir",
+    "Toca Definir requisitos"
+   ],
+   "notes": [
+    "Aparece en tu primer ingreso"
+   ]
+  },
+  {
+   "id": "fund_view_summary",
+   "task": "Ver el resumen del portfolio",
+   "path": [
+    "Resumen"
+   ],
+   "route": "/overview",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Resumen"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_view_updates",
+   "task": "Ver los updates recientes",
+   "path": [
+    "Resumen",
+    "Updates recientes"
+   ],
+   "route": "/overview",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Resumen",
+    "Abre Updates recientes"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_view_portfolio",
+   "task": "Ver las startups del portfolio",
+   "path": [
+    "Portfolio",
+    "Catálogo"
+   ],
+   "route": "/portfolio",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Abre Catálogo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_compare_startups",
+   "task": "Comparar startups del portfolio",
+   "path": [
+    "Portfolio",
+    "Comparar"
+   ],
+   "route": "/portfolio?mode=compare",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Necesitas al menos 2 startups conectadas",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Abre Comparar"
+   ],
+   "notes": [
+    "Necesitas al menos 2 startups conectadas"
+   ]
+  },
+  {
+   "id": "fund_export_portfolio_csv",
+   "task": "Exportar el portfolio a CSV",
+   "path": [
+    "Portfolio",
+    "Exportar CSV"
+   ],
+   "route": "/portfolio",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Toca Exportar CSV"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_company_metrics",
+   "task": "Ver las métricas y updates de una startup",
+   "path": [
+    "Portfolio",
+    "Resumen",
+    "Métricas",
+    "Updates"
+   ],
+   "route": "/portfolio",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Toca la startup para abrir su ficha",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Abre Resumen",
+    "Abre Métricas",
+    "Abre Updates"
+   ],
+   "notes": [
+    "Toca la startup para abrir su ficha"
+   ]
+  },
+  {
+   "id": "fund_company_documents",
+   "task": "Ver documentos, tareas y actividad de una startup",
+   "path": [
+    "Portfolio",
+    "Data Room",
+    "Tareas",
+    "Actividad"
+   ],
+   "route": "/portfolio",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Toca la startup para abrir su ficha",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Abre Data Room",
+    "Abre Tareas",
+    "Abre Actividad"
+   ],
+   "notes": [
+    "Toca la startup para abrir su ficha"
+   ]
+  },
+  {
+   "id": "fund_export_update_pdf",
+   "task": "Descargar el update de una startup en PDF",
+   "path": [
+    "Portfolio",
+    "Updates",
+    "Exportar PDF"
+   ],
+   "route": "/portfolio",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Toca la startup para abrir su ficha",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Portfolio",
+    "Abre Updates",
+    "Toca Exportar PDF"
+   ],
+   "notes": [
+    "Toca la startup para abrir su ficha"
+   ]
+  },
+  {
+   "id": "fund_view_reporting",
+   "task": "Ver quién reportó y quién no",
+   "path": [
+    "Reporting",
+    "Quién reportó y quién no"
+   ],
+   "route": "/reporting",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Reporting",
+    "Abre Quién reportó y quién no"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_view_shared_documents",
+   "task": "Ver y buscar los documentos compartidos con el fondo",
+   "path": [
+    "Data Room",
+    "Buscar documento",
+    "Ordenar por"
+   ],
+   "route": "/data-room",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Data Room",
+    "Escribe Buscar documento",
+    "Elige Ordenar por"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_request_document",
+   "task": "Pedir un documento a una startup",
+   "path": [
+    "Data Room",
+    "Solicitar documento"
+   ],
+   "route": "/data-room",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Data Room",
+    "Toca Solicitar documento"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_view_tasks",
+   "task": "Ver las tareas pedidas a las startups",
+   "path": [
+    "Tareas"
+   ],
+   "route": "/tasks",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Tareas"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_request_task",
+   "task": "Pedir una tarea a una startup",
+   "path": [
+    "Tareas",
+    "Pedir una tarea",
+    "Título",
+    "Pedir tarea"
+   ],
+   "route": "/tasks",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Tareas",
+    "Toca Pedir una tarea",
+    "Escribe Título",
+    "Toca Pedir tarea"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_manage_task",
+   "task": "Editar, reabrir o cancelar una tarea pedida",
+   "path": [
+    "Tareas",
+    "Editar",
+    "Reabrir",
+    "Cancelar tarea"
+   ],
+   "route": "/tasks",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Tareas",
+    "Toca Editar",
+    "Toca Reabrir",
+    "Toca Cancelar tarea"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_request_metrics",
+   "task": "Pedir métricas a tus startups",
+   "path": [
+    "Requisitos",
+    "Nuevo requisito",
+    "Tipo de métrica",
+    "Nombre",
+    "Crear requisito"
+   ],
+   "route": "/requisitos",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Requisitos",
+    "Toca Nuevo requisito",
+    "Elige Tipo de métrica",
+    "Escribe Nombre",
+    "Toca Crear requisito"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_edit_requirement",
+   "task": "Editar, dejar de exigir o eliminar un requisito",
+   "path": [
+    "Requisitos",
+    "Más acciones",
+    "Dejar de exigir",
+    "Eliminar requisito"
+   ],
+   "route": "/requisitos",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Requisitos",
+    "Abre Más acciones",
+    "Toca Dejar de exigir",
+    "Toca Eliminar requisito"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_manage_segments",
+   "task": "Crear o eliminar un segmento",
+   "path": [
+    "Requisitos",
+    "Nuevo segmento",
+    "Nombre",
+    "Crear segmento",
+    "Eliminar segmento"
+   ],
+   "route": "/requisitos?tab=segments",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Requisitos",
+    "Toca Nuevo segmento",
+    "Escribe Nombre",
+    "Toca Crear segmento",
+    "Toca Eliminar segmento"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_invite_startups",
+   "task": "Invitar startups a CloudValley",
+   "path": [
+    "Conexiones",
+    "Invitar startups",
+    "Correos",
+    "Batch (opcional)",
+    "Enviar invitación"
+   ],
+   "route": "/conexiones",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Las invitaciones deben estar activadas",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Toca Invitar startups",
+    "Escribe Correos",
+    "Elige Batch (opcional)",
+    "Toca Enviar invitación"
+   ],
+   "notes": [
+    "Las invitaciones deben estar activadas"
+   ]
+  },
+  {
+   "id": "fund_resend_invitation",
+   "task": "Reenviar o revocar una invitación",
+   "path": [
+    "Conexiones",
+    "Invitaciones enviadas",
+    "Reenviar",
+    "Revocar"
+   ],
+   "route": "/conexiones",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Invitaciones enviadas",
+    "Toca Reenviar",
+    "Toca Revocar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_connect_startup",
+   "task": "Pedir la conexión con una startup",
+   "path": [
+    "Conexiones",
+    "Buscar en CloudValley",
+    "Solicitar",
+    "Enviar solicitud"
+   ],
+   "route": "/conexiones",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Toca Buscar en CloudValley",
+    "Toca Solicitar",
+    "Toca Enviar solicitud"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_approve_connection",
+   "task": "Aprobar o rechazar la conexión que pidió una startup",
+   "path": [
+    "Conexiones",
+    "Solicitudes recibidas",
+    "Aprobar",
+    "Rechazar"
+   ],
+   "route": "/conexiones?block=requests",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Solicitudes recibidas",
+    "Toca Aprobar",
+    "Toca Rechazar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_sent_requests",
+   "task": "Ver las solicitudes enviadas",
+   "path": [
+    "Conexiones",
+    "Solicitudes enviadas"
+   ],
+   "route": "/conexiones?block=sent",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Solicitudes enviadas"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_disconnect_startup",
+   "task": "Desconectar una startup",
+   "path": [
+    "Conexiones",
+    "Conexiones activas",
+    "Más acciones",
+    "Eliminar conexión"
+   ],
+   "route": "/conexiones?block=active",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Conexiones activas",
+    "Abre Más acciones",
+    "Toca Eliminar conexión"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_create_batch",
+   "task": "Crear un batch",
+   "path": [
+    "Conexiones",
+    "Administrar batches",
+    "Batch nuevo",
+    "Crear batch"
+   ],
+   "route": "/conexiones",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Solo el dueño del fondo",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Toca Administrar batches",
+    "Escribe Batch nuevo",
+    "Toca Crear batch"
+   ],
+   "notes": [
+    "Solo el dueño del fondo",
+    "Necesitas una startup conectada para ver el botón",
+    "Después asigna el batch en Conexiones activas"
+   ]
+  },
+  {
+   "id": "fund_assign_batch",
+   "task": "Asignar un batch a una startup",
+   "path": [
+    "Conexiones",
+    "Conexiones activas",
+    "Batch"
+   ],
+   "route": "/conexiones?block=active",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "La startup tiene que estar conectada",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Conexiones activas",
+    "Elige Batch"
+   ],
+   "notes": [
+    "La startup tiene que estar conectada",
+    "Solo el dueño del fondo",
+    "Si no hay batches, toca Crear batch en la fila"
+   ]
+  },
+  {
+   "id": "fund_manage_batches",
+   "task": "Renombrar, archivar o eliminar un batch",
+   "path": [
+    "Conexiones",
+    "Administrar batches",
+    "Renombrar",
+    "Archivar",
+    "Eliminar"
+   ],
+   "route": "/conexiones",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Solo se elimina un batch sin uso",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Toca Administrar batches",
+    "Toca Renombrar",
+    "Toca Archivar",
+    "Toca Eliminar"
+   ],
+   "notes": [
+    "Solo se elimina un batch sin uso"
+   ]
+  },
+  {
+   "id": "fund_assign_premium",
+   "task": "Dar o quitar la cobertura Premium a una startup",
+   "path": [
+    "Conexiones",
+    "Cobertura Premium",
+    "Asignar cobertura Premium",
+    "Quitar cobertura Premium"
+   ],
+   "route": "/conexiones?block=seats",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Hay un período mínimo antes de quitarla",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Cobertura Premium",
+    "Toca Asignar cobertura Premium",
+    "Toca Quitar cobertura Premium"
+   ],
+   "notes": [
+    "Hay un período mínimo antes de quitarla"
+   ]
+  },
+  {
+   "id": "fund_connection_history",
+   "task": "Ver el historial de conexiones",
+   "path": [
+    "Conexiones",
+    "Historial de conexiones"
+   ],
+   "route": "/conexiones?block=history",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Conexiones",
+    "Abre Historial de conexiones"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_edit_data",
+   "task": "Editar los datos del fondo",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Datos de la organización",
+    "Guardar cambios"
+   ],
+   "route": "/settings?block=organization",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Datos de la organización",
+    "Toca Guardar cambios"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_logo",
+   "task": "Subir o cambiar el logo del fondo",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Subir logo",
+    "Usar esta imagen"
+   ],
+   "route": "/settings?block=organization",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Toca Subir logo",
+    "Toca Usar esta imagen"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_invite_team",
+   "task": "Invitar a tu equipo del fondo",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Miembros y permisos",
+    "Correo de la persona a invitar",
+    "Invitar por correo"
+   ],
+   "route": "/settings?block=members",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Miembros y permisos",
+    "Escribe Correo de la persona a invitar",
+    "Toca Invitar por correo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_approve_member",
+   "task": "Aceptar solicitudes para unirse al fondo, o quitar a una persona",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Miembros y permisos",
+    "Aprobar",
+    "Rechazar",
+    "Quitar"
+   ],
+   "route": "/settings?block=members",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Miembros y permisos",
+    "Toca Aprobar",
+    "Toca Rechazar",
+    "Toca Quitar"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_leave",
+   "task": "Salir del fondo",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Miembros y permisos",
+    "Salir de"
+   ],
+   "route": "/settings?block=members",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Miembros y permisos",
+    "Toca Salir de"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_memory_view",
+   "task": "Ver la memoria que usa la IA conectada",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "La sección aparece cuando la memoria está activa o ya tiene entradas",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria"
+   ],
+   "notes": [
+    "La sección aparece cuando la memoria está activa o ya tiene entradas"
+   ]
+  },
+  {
+   "id": "fund_memory_write",
+   "task": "Crear una entrada en la memoria",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria",
+    "Crear",
+    "Crear entrada"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Si solo el dueño confirma, la entrada de un miembro queda por confirmar",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria",
+    "Toca Crear",
+    "Toca Crear entrada"
+   ],
+   "notes": [
+    "Si solo el dueño confirma, la entrada de un miembro queda por confirmar"
+   ]
+  },
+  {
+   "id": "fund_memory_edit",
+   "task": "Editar o archivar una entrada de la memoria",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria",
+    "Editar",
+    "Archivar"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Abre primero la entrada en la lista",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria",
+    "Toca Editar",
+    "Toca Archivar"
+   ],
+   "notes": [
+    "Abre primero la entrada en la lista",
+    "Las reglas de métrica las cambia tu IA conectada"
+   ]
+  },
+  {
+   "id": "fund_memory_confirm",
+   "task": "Confirmar o descartar lo que está por confirmar en la memoria",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria",
+    "Por confirmar",
+    "Confirmar",
+    "Descartar"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Si solo el dueño confirma, un miembro no puede confirmar",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria",
+    "Toca Confirmar",
+    "Toca Descartar"
+   ],
+   "notes": [
+    "Si solo el dueño confirma, un miembro no puede confirmar"
+   ]
+  },
+  {
+   "id": "fund_memory_revert",
+   "task": "Deshacer todo lo que anotó una IA en la memoria",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria",
+    "Deshacer todo lo que anotó esta IA"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Abre primero una entrada anotada por esa IA",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria",
+    "Toca Deshacer todo lo que anotó esta IA"
+   ],
+   "notes": [
+    "Abre primero una entrada anotada por esa IA",
+    "Solo quien puede confirmar; puede pedir que vuelvas a ingresar"
+   ]
+  },
+  {
+   "id": "fund_memory_who_confirms",
+   "task": "Decidir si solo el dueño confirma la memoria",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Memoria",
+    "Quién confirma",
+    "Solo el dueño confirma la memoria"
+   ],
+   "route": "/settings?block=memory",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": "Puede pedir que vuelvas a ingresar",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Memoria",
+    "Activa o desactiva Solo el dueño confirma la memoria"
+   ],
+   "notes": [
+    "Puede pedir que vuelvas a ingresar"
+   ]
+  },
+  {
+   "id": "fund_delete",
+   "task": "Eliminar el fondo",
+   "path": [
+    "Configuración",
+    "Mi organización",
+    "Zona de peligro",
+    "Eliminar el fondo"
+   ],
+   "route": "/settings?block=danger-zone",
+   "roles": [
+    "fund_owner"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi organización",
+    "Abre Zona de peligro",
+    "Toca Eliminar el fondo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "fund_join_with_code",
+   "task": "Unirte a un fondo con un código de acceso",
+   "path": [
+    "Unirme con un código",
+    "Código de acceso",
+    "Enviar solicitud"
+   ],
+   "route": "/overview",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Solo si tu cuenta todavía no tiene fondo",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Unirme con un código",
+    "Escribe Código de acceso",
+    "Toca Enviar solicitud"
+   ],
+   "notes": [
+    "Solo si tu cuenta todavía no tiene fondo",
+    "Un miembro del fondo aprueba la solicitud"
+   ]
+  },
+  {
+   "id": "fund_create_own",
+   "task": "Crear tu fondo",
+   "path": [
+    "Crear mi",
+    "Revisar y confirmar"
+   ],
+   "route": "/overview",
+   "roles": [
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Solo si tu cuenta todavía no tiene fondo",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Crear mi",
+    "Escribe Nombre",
+    "Toca Revisar y confirmar",
+    "Toca Crear"
+   ],
+   "notes": [
+    "Solo si tu cuenta todavía no tiene fondo",
+    "El botón es Crear mi fondo y solo aparece si el registro está abierto para tu cuenta",
+    "El fondo queda pendiente de plan hasta que el equipo lo active"
+   ]
+  }
+ ]
+}

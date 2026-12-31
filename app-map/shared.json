@@ -1,0 +1,333 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "account_edit_profile",
+   "task": "Cambiar tu nombre y los datos de tu perfil",
+   "path": [
+    "Configuración",
+    "Mi cuenta",
+    "Perfil",
+    "Guardar cambios"
+   ],
+   "route": "/settings?block=profile",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi cuenta",
+    "Abre Perfil",
+    "Toca Guardar cambios"
+   ],
+   "notes": []
+  },
+  {
+   "id": "account_change_email",
+   "task": "Cambiar tu correo",
+   "path": [
+    "Configuración",
+    "Mi cuenta",
+    "Cambiar correo",
+    "Nuevo correo",
+    "Enviar enlace"
+   ],
+   "route": "/settings?block=profile",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Confirmas el cambio desde el correo",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi cuenta",
+    "Toca Cambiar correo",
+    "Escribe Nuevo correo",
+    "Toca Enviar enlace"
+   ],
+   "notes": [
+    "Confirmas el cambio desde el correo"
+   ]
+  },
+  {
+   "id": "account_email_news",
+   "task": "Activar o desactivar las novedades por correo",
+   "path": [
+    "Configuración",
+    "Mi cuenta",
+    "Novedades por correo"
+   ],
+   "route": "/settings?block=news",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi cuenta",
+    "Abre Novedades por correo"
+   ],
+   "notes": []
+  },
+  {
+   "id": "account_delete",
+   "task": "Eliminar tu cuenta",
+   "path": [
+    "Configuración",
+    "Mi cuenta",
+    "Eliminar mi cuenta"
+   ],
+   "route": "/settings?block=your-account",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi cuenta",
+    "Toca Eliminar mi cuenta"
+   ],
+   "notes": []
+  },
+  {
+   "id": "account_ai_connections",
+   "task": "Conectar tu IA con CloudValley",
+   "path": [
+    "Configuración",
+    "Integraciones",
+    "Conexiones de IA"
+   ],
+   "route": "/settings/conexiones-ia",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Tu plan y tu organización deben tenerlo habilitado",
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Integraciones",
+    "Abre Conexiones de IA"
+   ],
+   "notes": [
+    "Tu plan y tu organización deben tenerlo habilitado"
+   ]
+  },
+  {
+   "id": "account_view_plan",
+   "task": "Ver tu plan",
+   "path": [
+    "Tu plan"
+   ],
+   "route": "/plan",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Tu plan"
+   ],
+   "notes": []
+  },
+  {
+   "id": "account_search",
+   "task": "Buscar pantallas y registros",
+   "path": [
+    "Buscar (Ctrl/Cmd K)"
+   ],
+   "route": "/plan",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Disponible en cualquier pantalla",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Buscar (Ctrl/Cmd K)"
+   ],
+   "notes": [
+    "Disponible en cualquier pantalla"
+   ]
+  },
+  {
+   "id": "assistant_history",
+   "task": "Ver, abrir, renombrar o eliminar conversaciones anteriores del Asistente",
+   "path": [
+    "Asistente",
+    "Historial de conversaciones",
+    "Chats recientes",
+    "Renombrar",
+    "Eliminar"
+   ],
+   "route": "/plan",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "El historial está arriba en el panel del Asistente",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Asistente",
+    "Toca Historial de conversaciones",
+    "Toca Renombrar",
+    "Toca Eliminar"
+   ],
+   "notes": [
+    "El historial está arriba en el panel del Asistente",
+    "Para abrir un chat, tócalo en Chats recientes"
+   ]
+  },
+  {
+   "id": "account_join_organization",
+   "task": "Aceptar o rechazar una invitación para unirte a una startup o fondo",
+   "path": [
+    "Aceptar invitación",
+    "Rechazar invitación"
+   ],
+   "route": "/invitations",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Abre el enlace del correo de invitación",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Aceptar invitación",
+    "Toca Rechazar invitación"
+   ],
+   "notes": [
+    "Abre el enlace del correo de invitación",
+    "Rechazar no te une; si fue un error, pide una invitación nueva"
+   ]
+  },
+  {
+   "id": "account_accept_terms",
+   "task": "Aceptar los términos y la política de privacidad",
+   "path": [
+    "Antes de continuar",
+    "Continuar"
+   ],
+   "route": "/account",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "La pantalla aparece sola al ingresar cuando hay documentos pendientes",
+   "requires_member_permission": null,
+   "steps": [
+    "Marca Acepto los",
+    "Toca Continuar"
+   ],
+   "notes": [
+    "La pantalla aparece sola al ingresar cuando hay documentos pendientes",
+    "Si la cuenta es nueva, el botón dice Crear mi cuenta"
+   ]
+  },
+  {
+   "id": "account_reject_legal_invitation",
+   "task": "No aceptar la invitación desde la pantalla de términos",
+   "path": [
+    "Antes de continuar",
+    "No acepto la invitación",
+    "Rechazar y salir"
+   ],
+   "route": "/account",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Solo para cuentas sin startup ni fondo que todavía no aceptaron los términos",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca No acepto la invitación",
+    "Toca Rechazar y salir"
+   ],
+   "notes": [
+    "Solo para cuentas sin startup ni fondo que todavía no aceptaron los términos",
+    "Se rechazan las invitaciones pendientes y se cierra la sesión"
+   ]
+  },
+  {
+   "id": "account_restore",
+   "task": "Recuperar una cuenta que pediste eliminar",
+   "path": [
+    "Restaurar mi cuenta"
+   ],
+   "route": "/account",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": "Vuelve a ingresar con tu correo: la pantalla aparece sola",
+   "requires_member_permission": null,
+   "steps": [
+    "Toca Restaurar mi cuenta"
+   ],
+   "notes": [
+    "Vuelve a ingresar con tu correo: la pantalla aparece sola",
+    "Solo dentro de los 30 días desde que pediste eliminarla"
+   ]
+  },
+  {
+   "id": "account_photo",
+   "task": "Subir o cambiar tu foto de perfil",
+   "path": [
+    "Configuración",
+    "Mi cuenta",
+    "Perfil",
+    "Subir foto de perfil",
+    "Usar esta imagen"
+   ],
+   "route": "/settings?block=profile",
+   "roles": [
+    "founder_owner",
+    "founder_member",
+    "fund_owner",
+    "fund_member"
+   ],
+   "condition": null,
+   "requires_member_permission": null,
+   "steps": [
+    "Ve a Configuración",
+    "Abre Mi cuenta",
+    "Toca Subir foto de perfil",
+    "Toca Usar esta imagen"
+   ],
+   "notes": []
+  }
+ ]
+}

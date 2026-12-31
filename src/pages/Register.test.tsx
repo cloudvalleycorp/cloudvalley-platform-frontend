@@ -14,6 +14,7 @@ type Opts = { sitekey: string; action?: string; callback: (t: string) => void };
 const turnstile = vi.hoisted(() => ({ opts: [] as Opts[], removed: 0, fail: false }));
 vi.mock("@/lib/turnstile", () => ({
   TURNSTILE_ACTION_REGISTER: "register",
+  resetTurnstileLoad: () => {},
   loadTurnstile: () =>
     turnstile.fail
       ? Promise.reject(new Error("x"))
@@ -253,6 +254,7 @@ describe("Register /r: envío", () => {
     turnstile.fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Reintentar verificación" }));
     await waitFor(() => expect(turnstile.opts.length).toBe(1));
+    expect(screen.getByText("Cargando verificación…")).toBeInTheDocument();
   });
 
   it("el texto no usa 'gratis', precios, exclamaciones ni guiones largos", async () => {

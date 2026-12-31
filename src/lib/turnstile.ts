@@ -15,6 +15,8 @@ export type TurnstileRenderOptions = {
   "expired-callback"?: () => void;
   "error-callback"?: (code?: string) => boolean | void;
   "timeout-callback"?: () => void;
+  /** Cloudflare va a mostrar la casilla y espera a la persona. */
+  "before-interactive-callback"?: () => void;
 };
 
 export type TurnstileApi = {
@@ -30,19 +32,30 @@ declare global {
 }
 
 let pending: Promise<TurnstileApi> | null = null;
+let generation = 0;
+
+/** Descarta una carga colgada (el script nunca respondió): el siguiente `loadTurnstile` crea un script nuevo. No toca uno ya cargado. */
+export function resetTurnstileLoad(): void {
+  if (window.turnstile) return;
+  generation += 1;
+  pending = null;
+  document.querySelector(`script[src="${TURNSTILE_SCRIPT_SRC}"]`)?.remove();
+}
 
 /** Carga el script una sola vez. Si falla (bloqueador, sin red), la promesa se rechaza y el siguiente intento vuelve a cargarlo. */
 export function loadTurnstile(): Promise<TurnstileApi> {
   if (typeof window === "undefined") return Promise.reject(new Error("turnstile_unavailable"));
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (pending) return pending;
+  const mine = ++generation;
   pending = new Promise<TurnstileApi>((resolve, reject) => {
+    const script = document.createElement("script");
     const fail = () => {
-      pending = null;
-      document.querySelector(`script[src="${TURNSTILE_SCRIPT_SRC}"]`)?.remove();
+      // Un script descartado que falla tarde no puede tirar abajo la carga nueva.
+      if (mine === generation) pending = null;
+      script.remove();
       reject(new Error("turnstile_unavailable"));
     };
-    const script = document.createElement("script");
     script.src = TURNSTILE_SCRIPT_SRC;
     script.async = true;
     script.defer = true;

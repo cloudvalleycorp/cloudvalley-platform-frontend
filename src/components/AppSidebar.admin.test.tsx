@@ -93,6 +93,7 @@ describe("Buscador del admin: paridad con el menú lateral", () => {
     const extras = NAV_SHORTCUTS_ADMIN.filter((i) => !MENU.some(([, to]) => to === i.to));
     expect(extras.map((i) => i.to)).toEqual([
       "/admin/plans?block=funds",
+      "/admin/plans?block=seats",
       "/admin/plans?block=settings",
       "/admin/plans?block=legal",
     ]);

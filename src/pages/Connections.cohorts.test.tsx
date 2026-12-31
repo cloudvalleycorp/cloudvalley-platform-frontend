@@ -83,14 +83,14 @@ describe("Conexiones: cohorte del fondo (lado fondo)", () => {
     expect(within(cell).getByText("Cambiado por la startup")).toBeInTheDocument();
   });
 
-  it("sin batches creados, el dueño ve 'Sin asignar' y la lista se abre desde la cabecera, sin botón repetido por fila", async () => {
+  it("sin batches creados, el dueño ve 'Sin asignar' y puede crear uno desde la fila o administrarlos desde la cabecera", async () => {
     connections = [conn({ fund_cohort: null })];
     asFund(true);
     renderIt();
     const cell = await screen.findByTestId("cohort-c1");
     expect(within(cell).queryByRole("combobox")).toBeNull();
     expect(cell).toHaveTextContent("Sin asignar");
-    expect(within(cell).queryByRole("button", { name: "Gestionar batches" })).toBeNull();
+    expect(within(cell).getByRole("button", { name: "Crear batch" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Administrar batches" }));
     expect(await screen.findByLabelText("Batch nuevo")).toBeInTheDocument();
   });
