@@ -189,6 +189,10 @@ export function AppLayout({
   const [assistantMetricFields, setAssistantMetricFields] = useState<PlatformAgentMetricFields | undefined>(undefined);
   // Métrica elegida en una ficha que no está en la URL: llega al agente por uiContext y se limpia al cerrar.
   const [assistantSelectedMetricId, setAssistantSelectedMetricId] = useState<string | undefined>(undefined);
+  // La métrica elegida pertenece a la pantalla donde se eligió: al cambiar de ruta se olvida (cambiar solo ?month= o ?category= no cuenta).
+  useEffect(() => {
+    setAssistantSelectedMetricId(undefined);
+  }, [location.pathname]);
   const companyDetailMatch = matchPath("/companies/:companyId", location.pathname);
   // Founder en /metrics/:metricId (Metrics.tsx, surface "metrics" desde
   // 2026-09-06) — mismo criterio que companyDetailMatch: resuelto por URL,

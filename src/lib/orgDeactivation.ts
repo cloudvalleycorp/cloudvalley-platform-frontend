@@ -29,5 +29,46 @@ export function orgDeactivatedNotice(kind: OrgKind): string {
     : "Fondo desactivado. Se borra definitivamente en 30 días; hasta entonces lo puedes reactivar desde Editar.";
 }
 
+/**
+ * Aviso de éxito tras eliminar una organización. Si ya estaba inactiva, el servidor conserva su fecha original de borrado:
+ * no se promete un plazo nuevo de 30 días.
+ */
+export function orgRemovedNotice(kind: OrgKind, wasActive: boolean): string {
+  if (wasActive) return orgDeactivatedNotice(kind);
+  return kind === "company" ? "Startup eliminada. Conserva su fecha de borrado." : "Fondo eliminado. Conserva su fecha de borrado.";
+}
+
+/** Texto del diálogo de eliminar una organización que ya está inactiva (reemplaza a la lista de consecuencias). */
+export function orgAlreadyInactiveText(kind: OrgKind): string {
+  return kind === "company"
+    ? "Ya está inactiva. Eliminarla no cambia su fecha de borrado. Hasta entonces la puedes reactivar desde Editar."
+    : "Ya está inactivo. Eliminarlo no cambia su fecha de borrado. Hasta entonces lo puedes reactivar desde Editar.";
+}
+
+/** Frase para el diálogo de eliminar en bloque cuando la selección incluye startups ya inactivas. */
+export const BULK_INACTIVE_KEEP_DATE = "Las que ya están inactivas conservan su fecha de borrado.";
+
+function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+
+/** Aviso de éxito de eliminar startups en bloque: el plazo de 30 días solo aplica a las que estaban activas. */
+export function bulkRemovedNotice(activeCount: number, inactiveCount: number): string {
+  const total = activeCount + inactiveCount;
+  const head = `${total} startup${plural(total, "", "s")} eliminada${plural(total, "", "s")}.`;
+  if (inactiveCount === 0) return `${head} ${plural(total, "Se borra", "Se borran")} definitivamente en 30 días.`;
+  if (activeCount === 0) return `${head} ${plural(total, "Conserva", "Conservan")} su fecha de borrado.`;
+  return `${head} Las que estaban activas se borran definitivamente en 30 días; las que ya estaban inactivas conservan su fecha de borrado.`;
+}
+
+/** Avisos de desactivar startups en bloque. */
+export function bulkDeactivatedNotice(count: number): string {
+  return `${count} startup${plural(count, "", "s")} desactivada${plural(count, "", "s")}. ${plural(count, "Se borra", "Se borran")} definitivamente en 30 días; hasta entonces ${plural(count, "la", "las")} puedes reactivar desde Editar.`;
+}
+
+export function bulkDeactivateFailedNotice(names: string[]): string {
+  return `No pudimos desactivar ${names.length} startup${plural(names.length, "", "s")}: ${names.join(", ")}. Vuelve a intentarlo.`;
+}
+
 /** Frase para el diálogo cuando el formulario de edición tenía otros cambios sin guardar. */
 export const OTHER_CHANGES_NOT_SAVED = "Los demás cambios de este formulario no se guardan.";

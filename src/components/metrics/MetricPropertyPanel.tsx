@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { ChevronDown, Link2, Sparkles, Trash2 } from "lucide-react";
@@ -49,6 +49,8 @@ type Props = {
   prefill?: Partial<Draft>;
   // Pedidos de fondos de la startup: con ellos se dice dónde se usa la métrica. Sin ellos esa parte se omite.
   fundRequired?: FundRequiredMetricRow[];
+  // El miembro en solo lectura puede ir a Valores a cargar sus números: quien monta el panel deja la pantalla en esa vista.
+  onGoToValues?: () => void;
 };
 
 // El panel lateral estilo AppSheet: secciones agrupadas en un Accordion.
@@ -80,11 +82,14 @@ export function MetricPropertyPanel({
   fulfillsRequirementId = null,
   prefill,
   fundRequired,
+  onGoToValues,
 }: Props) {
   // El Asistente vive solo en el header desde 2026-09-06 — esto abre ESE
   // panel con el draft actual (sin guardar) como contexto extra, en vez de
   // mantener un panel propio acá (ver AssistantContext.tsx).
   const openAssistant = useOpenAssistant();
+  // El panel es modal: al abrir el Asistente se cierra y el foco debe quedar en el Asistente, no volver al botón que abrió el panel.
+  const askedAssistant = useRef(false);
 
   const {
     draft,
@@ -232,7 +237,15 @@ export function MetricPropertyPanel({
   return (
     <>
       <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-        <SheetContent className="w-full sm:max-w-surface-xl p-0 flex flex-col gap-0">
+        <SheetContent
+          className="w-full sm:max-w-surface-xl p-0 flex flex-col gap-0"
+          onCloseAutoFocus={(e) => {
+            if (askedAssistant.current) {
+              askedAssistant.current = false;
+              e.preventDefault();
+            }
+          }}
+        >
           {/* pr-12 reserva el lugar de la X de cierre (absoluta, arriba a la derecha); en móvil las acciones pasan a una segunda fila. */}
           <SheetHeader className="pl-6 pr-12 pt-6 pb-4 border-b border-border shrink-0 text-left">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -241,7 +254,8 @@ export function MetricPropertyPanel({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
+                  onClick={() => {
+                    askedAssistant.current = true;
                     openAssistant({
                       metricFields: {
                         metric_id: metric?.id,
@@ -255,8 +269,9 @@ export function MetricPropertyPanel({
                         description: draft.description,
                         why_it_matters: draft.why_it_matters,
                       },
-                    })
-                  }
+                    });
+                    onClose();
+                  }}
                 >
                   <Sparkles size={13} aria-hidden="true" /> Asistente
                 </Button>
@@ -269,9 +284,20 @@ export function MetricPropertyPanel({
             </div>
             <SheetDescription>
               {readOnly
-                ? `Solo el dueño de la startup puede cambiar esta métrica. Si algo no está bien, pídeselo.${
-                    draft.metric_type === "input" && !syncedFrom ? " Tú puedes cargar sus valores desde Cargar mis números." : ""
-                  }`
+                ? (
+                    <>
+                      Solo el dueño de la startup puede cambiar esta métrica. Si algo no está bien, pídeselo.
+                      {draft.metric_type === "input" && !syncedFrom && (
+                        <>
+                          {" "}Tú puedes cargar sus valores desde{" "}
+                          <Link to="/metrics?tab=explorer" onClick={onGoToValues} className="text-text underline">
+                            Valores
+                          </Link>
+                          .
+                        </>
+                      )}
+                    </>
+                  )
                 : fulfillsRequirementId
                 ? "Al guardar, esta métrica queda vinculada automáticamente al pedido del fondo. El fondo solo va a ver el valor, nunca esta fórmula."
                 : creating

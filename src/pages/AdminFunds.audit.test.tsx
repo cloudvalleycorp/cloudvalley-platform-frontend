@@ -43,13 +43,16 @@ describe("AUD-437 y AUD-442: AdminFunds", () => {
     expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   });
 
-  it("desactivar con el interruptor avisa antes de Guardar", async () => {
+  it("apagar el interruptor ya no muestra el aviso viejo: Guardar abre la confirmación", async () => {
     mockApi();
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("switch", { name: "Fondo activo" }));
-    expect(within(dialog).getByRole("status")).toHaveTextContent("se desactiva al pulsar Guardar");
+    expect(within(dialog).queryByText(/se desactiva al pulsar Guardar/)).toBeNull();
+    expect(within(dialog).queryByRole("status")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("¿Desactivar");
   });
 
   it("si falla list-users no se muestra como 'sin miembros': hay aviso con reintento", async () => {

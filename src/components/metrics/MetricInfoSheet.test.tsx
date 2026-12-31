@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MetricInfoSheet } from "@/components/metrics/MetricInfoSheet";
 import type { MetricDef } from "@/lib/metrics";
 
+vi.mock("@/components/metrics/MetricLineagePanel", () => ({ MetricLineagePanel: () => <div>panel de origen</div> }));
+
 const metric = {
   id: "ltv-cac",
   name: "LTV/CAC",
@@ -75,5 +77,45 @@ describe("MetricInfoSheet: acciones según quien mira", () => {
     expect(screen.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Preguntar al Asistente" }));
     expect(onOpenAssistant).toHaveBeenCalledWith("ltv-cac");
+  });
+});
+
+describe("MetricInfoSheet: texto del historial según quién puede cargar valores (C1)", () => {
+  const one = [{ year: 2026, month: 4, value: 5 }];
+  const render1 = (props: { canLoadValues?: boolean; onEdit?: () => void }) =>
+    render(
+      <MemoryRouter>
+        <MetricInfoSheet metric={metric} onClose={() => {}} history={one} numberFormat="es" numberFormatLoading={false} {...props} />
+      </MemoryRouter>
+    );
+
+  it("un miembro que puede cargar (sin Editar) lee 'Carga más meses'", () => {
+    render1({ canLoadValues: true });
+    expect(screen.getByText(/Carga más meses para ver la evolución\./)).toBeInTheDocument();
+  });
+
+  it("quien no carga valores lee que la evolución aparece con más meses, aunque pueda editar", () => {
+    render1({ canLoadValues: false, onEdit: () => {} });
+    expect(screen.getByText(/La evolución aparece cuando haya más meses\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Carga más meses/)).not.toBeInTheDocument();
+  });
+});
+
+describe("MetricInfoSheet: el origen no se repite en una métrica de carga manual (C2)", () => {
+  const show = (m: MetricDef) =>
+    render(
+      <MemoryRouter>
+        <MetricInfoSheet metric={m} onClose={() => {}} allMetrics={[m]} rawFields={[]} numberFormat="es" numberFormatLoading={false} />
+      </MemoryRouter>
+    );
+
+  it("una métrica input no dibuja el panel de origen", () => {
+    show({ ...metric, metric_type: "input", input_key: "ltv" } as unknown as MetricDef);
+    expect(screen.queryByText("panel de origen")).not.toBeInTheDocument();
+  });
+
+  it("una métrica calculada sí lo dibuja", () => {
+    show(metric);
+    expect(screen.getByText("panel de origen")).toBeInTheDocument();
   });
 });

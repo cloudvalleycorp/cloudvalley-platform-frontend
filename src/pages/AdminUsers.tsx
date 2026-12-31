@@ -410,13 +410,25 @@ export default function AdminUsers() {
   const removeMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
-      const res = await fetch(MANAGE_USERS_URL, {
-        method: "DELETE",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: editing.user_id }),
-      });
-      if (await handleGatewayError(res)) throw new Error("delete failed");
+      const action = "eliminar al usuario";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_USERS_URL, {
+          method: "DELETE",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: editing.user_id }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action);
+      if (failure) throw new Error(failure);
+    },
+    // Igual que Desactivar: el error queda visible dentro del formulario.
+    onError: (e: Error) => {
+      setEditError(e.message);
+      setConfirmDelete(false);
     },
     onSuccess: () => {
       toast.success("Usuario eliminado");

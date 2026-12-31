@@ -14,9 +14,11 @@ const member = { user_id: "u1", email: "ana@acme.test", full_name: "Ana", role: 
 let patches: Record<string, unknown>[];
 let users: unknown[];
 let batchResponse: unknown;
+let deleteMode: "ok" | "server-error" | "network";
 
 beforeEach(() => {
   patches = [];
+  deleteMode = "ok";
   users = [member];
   batchResponse = { message: "ok", results: [{ id: "u1", success: true }] };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
@@ -24,6 +26,11 @@ beforeEach(() => {
     if (init?.method === "PATCH") {
       patches.push(JSON.parse(String(init.body)));
       return json(batchResponse);
+    }
+    if (init?.method === "DELETE") {
+      if (deleteMode === "network") throw new TypeError("network");
+      if (deleteMode === "server-error") return json({ error: "boom" }, 503);
+      return json({ message: "ok" });
     }
     if (url.includes("list-companies")) return json({ companies: [{ company_id: "c1", name: "Acme", is_active: true }] });
     if (url.includes("list-funds")) return json({ funds: [] });
@@ -146,5 +153,31 @@ describe("Desactivar en bloque: los que fallan quedan seleccionados y se dice po
     const confirm = await screen.findByRole("alertdialog");
     expect(confirm).toHaveTextContent("el rol de dueño pasa al miembro activo más antiguo");
     expect(confirm).toHaveTextContent("Al reactivarla, vuelve como miembro.");
+  });
+});
+
+describe("Eliminar un usuario: el fallo queda visible dentro del formulario (B3)", () => {
+  const openRemove = async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("button", { name: /Eliminar/ }));
+    return { form, confirm: await screen.findByRole("alertdialog") };
+  };
+
+  it("un fallo de red deja un error visible y no declara éxito", async () => {
+    deleteMode = "network";
+    const { form, confirm } = await openRemove();
+    fireEvent.click(within(confirm).getByRole("button", { name: /Eliminar/ }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar al usuario porque no hubo conexión con el servidor");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("un 503 deja el error visible con el texto de siempre para esta acción", async () => {
+    deleteMode = "server-error";
+    const { form, confirm } = await openRemove();
+    fireEvent.click(within(confirm).getByRole("button", { name: /Eliminar/ }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar al usuario porque el servidor falló (error 503)");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

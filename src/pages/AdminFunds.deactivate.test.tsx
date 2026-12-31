@@ -12,10 +12,16 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let patches: Record<string, unknown>[];
 let patchMode: "ok" | "server-error" | "network";
+let postMode: "ok" | "server-error" | "network";
+let fundActive = true;
+let listCalls: number;
 
 beforeEach(() => {
   patches = [];
   patchMode = "ok";
+  postMode = "ok";
+  fundActive = true;
+  listCalls = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     const url = String(u);
     if (init?.method === "PATCH") {
@@ -24,7 +30,13 @@ beforeEach(() => {
       if (patchMode === "server-error") return json({ error: "boom" }, 500);
       return json({ message: "ok" });
     }
-    if (url.includes("list-funds")) return json({ funds: [{ fund_id: "f1", name: "Fondo Test", is_active: true, is_demo: false, portfolio: [], members: [] }] });
+    if (init?.method === "POST") {
+      if (postMode === "network") throw new TypeError("network");
+      if (postMode === "server-error") return json({ error: "boom" }, 503);
+      return json({ message: "ok" });
+    }
+    if (url.includes("list-funds")) listCalls += 1;
+    if (url.includes("list-funds")) return json({ funds: [{ fund_id: "f1", name: "Fondo Test", is_active: fundActive, is_demo: false, portfolio: [], members: [] }] });
     if (url.includes("list-companies")) return json({ companies: [] });
     return json({ users: [], plans: [] });
   });
@@ -62,7 +74,7 @@ describe("Fondos: apagar 'Activo' y guardar pide confirmación con las consecuen
     fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(patches).toHaveLength(1));
-    expect(patches[0]).toMatchObject({ fund_id: "f1", is_active: false });
+    expect(patches[0]).toEqual({ fund_id: "f1", is_active: false });
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Fondo desactivado. Se borra definitivamente en 30 días; hasta entonces lo puedes reactivar desde Editar."),
     );
@@ -97,7 +109,9 @@ describe("Fondos: apagar 'Activo' y guardar pide confirmación con las consecuen
     const form = await openDeactivation();
     fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo guardar los cambios del fondo porque el servidor falló");
+    const alert = await within(form).findByRole("alert");
+    expect(alert).toHaveTextContent("No pudimos confirmar el cambio. Puede haber quedado a medias: revisa el estado en la lista y vuelve a intentarlo.");
+    expect(alert).not.toHaveTextContent("No se aplicó ningún cambio");
   });
 
   it("un fallo de red deja el error dentro del formulario", async () => {
@@ -107,5 +121,66 @@ describe("Fondos: apagar 'Activo' y guardar pide confirmación con las consecuen
     const form = await screen.findByRole("dialog");
     fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     expect(await within(form).findByRole("alert")).toHaveTextContent("no hubo conexión con el servidor");
+  });
+});
+
+describe("Fondos: desactivar envía solo lo confirmado y el diálogo ya no repite el aviso viejo", () => {
+  it("con otros cambios en el formulario solo viajan el id e is_active:false", async () => {
+    const form = await openDeactivation();
+    fireEvent.change(within(form).getByLabelText("Nombre"), { target: { value: "Otro nombre" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() => expect(patches).toEqual([{ fund_id: "f1", is_active: false }]));
+  });
+
+  it("el formulario no dice 'se desactiva al pulsar Guardar'", async () => {
+    const form = await openDeactivation();
+    expect(within(form).queryByText(/se desactiva al pulsar Guardar/)).toBeNull();
+  });
+
+  it("un 5xx vuelve a leer la lista", async () => {
+    patchMode = "server-error";
+    const form = await openDeactivation();
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    const before = listCalls;
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await within(form).findByRole("alert");
+    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+});
+
+describe("Eliminar un fondo: error visible y fecha de borrado (B2, B3)", () => {
+  const openRemove = async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("button", { name: "Eliminar" }));
+    return { form, confirm: await screen.findByRole("alertdialog") };
+  };
+
+  it("un fallo de red deja un error visible en el formulario", async () => {
+    postMode = "network";
+    const { form, confirm } = await openRemove();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar el fondo porque no hubo conexión con el servidor");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("un 503 dice que pudo quedar a medias y vuelve a leer la lista", async () => {
+    postMode = "server-error";
+    const { form, confirm } = await openRemove();
+    const before = listCalls;
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No pudimos confirmar el cambio. Puede haber quedado a medias");
+    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("ya inactivo: en vez de la lista dice que conserva su fecha y el aviso no promete 30 días", async () => {
+    fundActive = false;
+    const { confirm } = await openRemove();
+    expect(confirm).toHaveTextContent("Ya está inactivo. Eliminarlo no cambia su fecha de borrado. Hasta entonces lo puedes reactivar desde Editar.");
+    expect(within(confirm).queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Fondo eliminado. Conserva su fecha de borrado."));
   });
 });

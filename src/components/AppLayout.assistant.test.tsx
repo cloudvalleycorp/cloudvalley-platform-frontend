@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLayout } from "./AppLayout";
 import { useOpenAssistant } from "@/contexts/AssistantContext";
@@ -177,6 +177,40 @@ describe("AppLayout: la métrica elegida en una ficha llega al Asistente por uiC
     // Cierra con el botón del header y vuelve a abrir desde ahí: sin métrica pegada.
     fireEvent.click(headerAssistant()[0]);
     fireEvent.click(headerAssistant()[0]);
+    expect(lastContext().open).toBe(true);
+    expect(lastContext().uiContext.selectedMetricId).toBeNull();
+  });
+
+  function OpenAndNavigate() {
+    const open = useOpenAssistant();
+    const navigate = useNavigate();
+    return (
+      <>
+        <button onClick={() => open({ selectedMetricId: "m1" })}>abrir con métrica</button>
+        <button onClick={() => navigate("/metrics?tab=explorer&category=otra&month=2026-10")}>cambiar filtros</button>
+        <button onClick={() => navigate("/dashboard")}>cambiar de pantalla</button>
+      </>
+    );
+  }
+
+  it("A3: cambiar solo un filtro de la URL conserva la métrica; cambiar de pantalla la olvida aunque el panel siga abierto", () => {
+    auth.role = "user";
+    auth.company_id = "c1";
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/metrics?tab=explorer"]}>
+          <AppLayout>
+            <OpenAndNavigate />
+          </AppLayout>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "abrir con métrica" }));
+    expect(lastContext().uiContext.selectedMetricId).toBe("m1");
+    fireEvent.click(screen.getByRole("button", { name: "cambiar filtros" }));
+    expect(lastContext().open).toBe(true);
+    expect(lastContext().uiContext.selectedMetricId).toBe("m1");
+    fireEvent.click(screen.getByRole("button", { name: "cambiar de pantalla" }));
     expect(lastContext().open).toBe(true);
     expect(lastContext().uiContext.selectedMetricId).toBeNull();
   });

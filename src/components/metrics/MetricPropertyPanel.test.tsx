@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { MetricPropertyPanel } from "@/components/metrics/MetricPropertyPanel";
 import type { MetricDef } from "@/lib/metrics";
 
-vi.mock("@/contexts/AssistantContext", () => ({ useOpenAssistant: () => () => {} }));
+const assistant = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("@/contexts/AssistantContext", () => ({ useOpenAssistant: () => assistant.open }));
 
 const metric = {
   id: "m1",
@@ -132,7 +133,10 @@ describe("MetricPropertyPanel: miembro (no dueño) en solo lectura", () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Tú puedes cargar sus valores desde Cargar mis números\./)).toBeInTheDocument();
+    // El destino es un enlace real y se llama igual que la pantalla a la que lleva.
+    const link = screen.getByRole("link", { name: "Valores" });
+    expect(link).toHaveAttribute("href", "/metrics?tab=explorer");
+    expect(screen.queryByText(/Cargar mis números/)).not.toBeInTheDocument();
     expect(screen.getByText("Dato que cargas cada mes")).toBeInTheDocument();
     expect(screen.queryByText("Descripción")).not.toBeInTheDocument();
     expect(screen.getByText("Esta métrica está oculta para los fondos.")).toBeInTheDocument();
@@ -166,5 +170,36 @@ describe("MetricPropertyPanel: encabezado en pantalla angosta", () => {
   it("Opciones avanzadas tiene área táctil", () => {
     renderPanel(true);
     expect(screen.getByText("Opciones avanzadas").closest("button")).toHaveClass("hit-target");
+  });
+});
+
+describe("MetricPropertyPanel: al preguntar al Asistente el panel modal se cierra", () => {
+  it("abre el Asistente con el borrador y cierra el panel para que el Asistente sea usable", () => {
+    const onClose = vi.fn();
+    assistant.open.mockClear();
+    render(
+      <MemoryRouter>
+        <MetricPropertyPanel
+          metric={metric}
+          creating={false}
+          open
+          isOwner
+          companyId="c1"
+          allMetrics={[metric]}
+          categories={[{ id: "Finanzas", label: "Finanzas" }]}
+          inputKeySuggestions={[]}
+          defaultCategory="Finanzas"
+          privacy={{}}
+          onTogglePrivacy={vi.fn()}
+          onClose={onClose}
+          onSaved={vi.fn()}
+          onDeleted={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Asistente/ }));
+    expect(assistant.open).toHaveBeenCalledTimes(1);
+    expect(assistant.open.mock.calls[0][0].metricFields.metric_id).toBe("m1");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

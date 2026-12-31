@@ -81,7 +81,7 @@ function renderExplorer(url = "/metrics?tab=explorer") {
         isOwner
         navigate={vi.fn()}
         rawFields={[]}
-        onOpenAssistant={() => {}}
+       
         onDataChanged={() => {}}
       />
     </MemoryRouter>
@@ -239,7 +239,7 @@ function renderWithUrl(url: string) {
   render(
     <MemoryRouter initialEntries={[url]}>
       <Where />
-      <MetricsExplorerTab companyId="c1" isOwner navigate={vi.fn()} rawFields={[]} onOpenAssistant={() => {}} onDataChanged={() => {}} />
+      <MetricsExplorerTab companyId="c1" isOwner navigate={vi.fn()} rawFields={[]} onDataChanged={() => {}} />
     </MemoryRouter>
   );
 }
@@ -338,7 +338,7 @@ describe("Valores: lo que el miembro no puede hacer no se le ofrece", () => {
     render(
       <MemoryRouter initialEntries={[url]}>
         <Where />
-        <MetricsExplorerTab companyId="c1" isOwner={false} navigate={vi.fn()} rawFields={[]} onOpenAssistant={() => {}} onDataChanged={() => {}} />
+        <MetricsExplorerTab companyId="c1" isOwner={false} navigate={vi.fn()} rawFields={[]} onDataChanged={() => {}} />
       </MemoryRouter>
     );
 

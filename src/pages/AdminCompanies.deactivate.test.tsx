@@ -12,20 +12,40 @@ vi.mock("@/components/AppLayout", () => ({ AppLayout: ({ children }: { children:
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let patches: Record<string, unknown>[];
 let companies: unknown[];
-let patchMode: "ok" | "server-error" | "network";
+let patchMode: "ok" | "server-error" | "network" | "legible-503" | "partial";
+let postMode: "ok" | "server-error" | "network";
+let posts: Record<string, unknown>[];
+let listCalls: number;
 
 beforeEach(() => {
   patches = [];
+  posts = [];
+  listCalls = 0;
   patchMode = "ok";
+  postMode = "ok";
   companies = [{ company_id: "c1", name: "Acme Test", is_active: true, is_demo: false }];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u, init) => {
     if (init?.method === "PATCH") {
       patches.push(JSON.parse(String(init.body)));
       if (patchMode === "network") throw new TypeError("network");
       if (patchMode === "server-error") return json({ error: "boom" }, 500);
+      if (patchMode === "legible-503") return json({ error: "El servicio está ocupado. Espera un minuto." }, 503);
+      if (patchMode === "partial") {
+        const ids = JSON.parse(String(init.body)).company_ids ?? [];
+        return json({ results: ids.map((id: string, i: number) => ({ id, success: i > 0 })) });
+      }
       return json({ message: "ok", results: (JSON.parse(String(init.body)).company_ids ?? []).map((id: string) => ({ id, success: true })) });
     }
-    if (String(u).includes("list-companies")) return json({ companies });
+    if (init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      if (postMode === "network") throw new TypeError("network");
+      if (postMode === "server-error") return json({ error: "boom" }, 503);
+      return json({ message: "ok" });
+    }
+    if (String(u).includes("list-companies")) {
+      listCalls += 1;
+      return json({ companies });
+    }
     return json({ users: [] });
   });
 });
@@ -68,7 +88,8 @@ describe("AUD-059: apagar 'Activa' y guardar pide confirmación con las consecue
     fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(patches).toHaveLength(1));
-    expect(patches[0]).toMatchObject({ company_id: "c1", is_active: false });
+    // B5: solo el id y is_active:false; el nombre y la marca demo no viajan.
+    expect(patches[0]).toEqual({ company_id: "c1", is_active: false });
   });
 });
 
@@ -125,7 +146,10 @@ describe("Desactivar una startup: consecuencias, aviso y errores dentro del form
     fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo guardar los cambios de la startup porque el servidor falló");
+    const alert = await within(form).findByRole("alert");
+    // B4: un 5xx al desactivar no afirma que no se aplicó nada: pudo quedar a medias.
+    expect(alert).toHaveTextContent("No pudimos confirmar el cambio. Puede haber quedado a medias: revisa el estado en la lista y vuelve a intentarlo.");
+    expect(alert).not.toHaveTextContent("No se aplicó ningún cambio");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -152,5 +176,177 @@ describe("Desactivar una startup: consecuencias, aviso y errores dentro del form
     expect(confirm).toHaveTextContent("Las que ya están inactivas no cambian.");
     fireEvent.click(within(confirm).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(patches).toEqual([{ company_ids: ["c1"], is_active: false }]));
+  });
+});
+
+describe("Desactivar: el 5xx no promete que no pasó nada y la lista se vuelve a leer (B4, B5)", () => {
+  it("refresca la lista también cuando falla", async () => {
+    patchMode = "server-error";
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("switch", { name: "Startup activa" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    const before = listCalls;
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await within(form).findByRole("alert");
+    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("si el servidor manda un mensaje legible en el 503, se muestra ese", async () => {
+    patchMode = "legible-503";
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("switch", { name: "Startup activa" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("El servicio está ocupado. Espera un minuto.");
+  });
+
+  it("al desactivar desde el formulario con otros cambios, el nombre y la marca demo no viajan", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.change(within(form).getByLabelText("Nombre"), { target: { value: "Otro nombre" } });
+    fireEvent.click(within(form).getByRole("switch", { name: "Startup activa" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() => expect(patches).toEqual([{ company_id: "c1", is_active: false }]));
+  });
+
+  it("un 5xx al guardar otros cambios (sin tocar 'Activa') conserva el texto de siempre", async () => {
+    patchMode = "server-error";
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo guardar los cambios de la startup porque el servidor falló");
+  });
+});
+
+describe("Eliminar una startup: error visible, lista refrescada y fecha de borrado (B2, B3)", () => {
+  const openRemove = async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Editar/ }));
+    const form = await screen.findByRole("dialog");
+    fireEvent.click(within(form).getByRole("button", { name: "Eliminar" }));
+    return { form, confirm: await screen.findByRole("alertdialog") };
+  };
+
+  it("un fallo de red deja un error visible en el formulario y cierra la confirmación", async () => {
+    postMode = "network";
+    const { form, confirm } = await openRemove();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No se pudo eliminar la startup porque no hubo conexión con el servidor");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("un 503 dice que pudo quedar a medias y vuelve a leer la lista", async () => {
+    postMode = "server-error";
+    const { form, confirm } = await openRemove();
+    const before = listCalls;
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("No pudimos confirmar el cambio. Puede haber quedado a medias");
+    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("activa: lista las consecuencias y el aviso promete 30 días", async () => {
+    const { confirm } = await openRemove();
+    expect(confirm).toHaveTextContent("se borra definitivamente en 30 días");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Startup desactivada. Se borra definitivamente en 30 días; hasta entonces la puedes reactivar desde Editar."),
+    );
+  });
+
+  it("ya inactiva: en vez de la lista dice que conserva su fecha y el aviso no promete 30 días", async () => {
+    companies = [{ company_id: "c1", name: "Vieja Test", is_active: false, is_demo: false }];
+    const { confirm } = await openRemove();
+    expect(confirm).toHaveTextContent("Ya está inactiva. Eliminarla no cambia su fecha de borrado. Hasta entonces la puedes reactivar desde Editar.");
+    expect(within(confirm).queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Startup eliminada. Conserva su fecha de borrado."));
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringContaining("30 días"));
+  });
+});
+
+describe("Acciones en bloque: avisos, inactivas y selección sin activas (B2, B6)", () => {
+  const twoActive = [
+    { company_id: "c1", name: "Acme Test", is_active: true, is_demo: false },
+    { company_id: "c2", name: "Beta Test", is_active: true, is_demo: false },
+  ];
+  const bar = () => screen.getByRole("region", { name: "Acciones sobre la selección" });
+
+  it("éxito: dice cuántas, cuándo se borran y cómo reactivarlas", async () => {
+    companies = twoActive;
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Desactivar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("2 startups desactivadas. Se borran definitivamente en 30 días; hasta entonces las puedes reactivar desde Editar."),
+    );
+  });
+
+  it("fallo parcial: nombra las startups que no se pudieron desactivar", async () => {
+    companies = twoActive;
+    patchMode = "partial";
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Desactivar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos desactivar 1 startup: Acme Test. Vuelve a intentarlo."));
+  });
+
+  it("un 5xx del bloque no afirma que no se aplicó nada y vuelve a leer la lista", async () => {
+    companies = twoActive;
+    patchMode = "server-error";
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Desactivar" }));
+    const before = listCalls;
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("No pudimos confirmar el cambio. Puede haber quedado a medias: revisa el estado en la lista y vuelve a intentarlo."),
+    );
+    await waitFor(() => expect(listCalls).toBeGreaterThan(before));
+  });
+
+  it("sin ninguna activa en la selección avisa en vez de no hacer nada", async () => {
+    companies = [{ company_id: "c2", name: "Vieja Test", is_active: false, is_demo: false }];
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Desactivar" }));
+    expect(toast.info).toHaveBeenCalledWith("Ninguna de las seleccionadas está activa.");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(patches).toHaveLength(0);
+  });
+
+  it("eliminar con inactivas en la selección suma que conservan su fecha y el aviso separa los plazos", async () => {
+    companies = [
+      { company_id: "c1", name: "Acme Test", is_active: true, is_demo: false },
+      { company_id: "c2", name: "Vieja Test", is_active: false, is_demo: false },
+    ];
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Las que ya están inactivas conservan su fecha de borrado.");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "2 startups eliminadas. Las que estaban activas se borran definitivamente en 30 días; las que ya estaban inactivas conservan su fecha de borrado.",
+      ),
+    );
+  });
+
+  it("eliminar solo activas no menciona fechas conservadas", async () => {
+    companies = twoActive;
+    renderPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar todo" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Eliminar" }));
+    expect(await screen.findByRole("alertdialog")).not.toHaveTextContent("conservan su fecha");
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Pencil, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button, Skeleton } from "@/components/ds";
@@ -39,6 +39,8 @@ type Props = {
   entries?: Record<string, Record<string, number>>;
   // Pedidos de fondos: con ellos "Dónde se usa" dice qué pedido cumple la métrica. Sin ellos esa parte se omite.
   fundRequired?: FundRequiredMetricRow[];
+  // Quien mira puede cargar valores (dueño, o miembro con permiso): decide el texto del historial. Editar la definición es otra cosa (onEdit).
+  canLoadValues?: boolean;
   // Conectar una fuente es del dueño y de planes con planillas: sin esto no se ofrece el bloque.
   canConnectSource?: boolean;
   // Formato de numeración de la startup (ADR-0069); null = sin configurar, se lee como es.
@@ -47,7 +49,7 @@ type Props = {
   numberFormatLoading: boolean;
 };
 
-export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, allMetrics, rawFields, companyId, entries, fundRequired, canConnectSource = false, numberFormat, numberFormatLoading }: Props) {
+export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssistant, canLoadValues = false, allMetrics, rawFields, companyId, entries, fundRequired, canConnectSource = false, numberFormat, numberFormatLoading }: Props) {
   const sorted = useMemo(
     () =>
       (history ?? [])
@@ -56,9 +58,20 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
     [history]
   );
 
+  // Al preguntar al Asistente la ficha (modal) se cierra y el foco debe quedar en el panel del Asistente, no volver al botón que abrió la ficha.
+  const askedAssistant = useRef(false);
+
   return (
     <Sheet open={!!metric} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full sm:max-w-surface-lg overflow-y-auto">
+      <SheetContent
+        className="w-full sm:max-w-surface-lg overflow-y-auto"
+        onCloseAutoFocus={(e) => {
+          if (askedAssistant.current) {
+            askedAssistant.current = false;
+            e.preventDefault();
+          }
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{metric?.name}</SheetTitle>
           <SheetDescription className="sr-only">Detalle de la métrica {metric?.name}</SheetDescription>
@@ -71,7 +84,14 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
               </div>
               <div className="flex items-center gap-1">
                 {onOpenAssistant && (
-                  <Button size="sm" variant="ghost" onClick={() => onOpenAssistant(metric.id)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      askedAssistant.current = true;
+                      onOpenAssistant(metric.id);
+                    }}
+                  >
                     <Sparkles className={iconStyles.icon} aria-hidden="true" /> Preguntar al Asistente
                   </Button>
                 )}
@@ -105,7 +125,7 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 ) : (
                   <>
                     Hay un solo período cargado ({MONTH_LABELS[sorted[0].month - 1]} {sorted[0].year}:{" "}
-                    {notApplicable(metric, sorted[0].value) ? NOT_APPLICABLE_LABEL : formatCardValue(sorted[0].value, metric.unit, numberFormat)}). {onEdit ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
+                    {notApplicable(metric, sorted[0].value) ? NOT_APPLICABLE_LABEL : formatCardValue(sorted[0].value, metric.unit, numberFormat)}). {canLoadValues ? "Carga más meses para ver la evolución." : "La evolución aparece cuando haya más meses."}
                     {notApplicable(metric, sorted[0].value) && <span className="block mt-1">{NOT_APPLICABLE_HELP}</span>}
                   </>
                 )}
@@ -135,7 +155,8 @@ export function MetricInfoSheet({ metric, onClose, history, onEdit, onOpenAssist
                 </Button>
               </div>
             )}
-            {allMetrics && rawFields && (
+            {/* En una métrica de carga manual el origen ya lo dice el resumen de arriba: repetirlo aquí podía contradecirse. */}
+            {allMetrics && rawFields && metric.metric_type !== "input" && (
               <MetricLineagePanel
                 metric={metric}
                 allMetrics={allMetrics}

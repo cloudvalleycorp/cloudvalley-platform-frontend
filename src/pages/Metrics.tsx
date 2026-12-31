@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinancialMetrics } from "@/hooks/useFinancialMetrics";
 import { useSheetsSources } from "@/hooks/useSheetsSources";
-import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { parseMonthParam, periodRange, parsePeriodString } from "@/lib/metricPeriod";
 import { lastCompletePeriod } from "@/lib/variation";
 import { parseMetricsTab, isMetricsSectionUnavailable, CONNECT_SHEET_URL, type MetricsTab } from "@/lib/metricsNavigation";
@@ -38,10 +37,6 @@ export default function Metrics() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab: MetricsTab = metricId ? "explorer" : parseMetricsTab(searchParams);
-  // El Asistente vive solo en el header desde 2026-09-06 (ver AppLayout.tsx,
-  // ya resuelve surface="metrics" + selectedMetricId por URL solo) — esto
-  // abre ESE panel en vez de mantener uno propio acá.
-  const openAssistant = useOpenAssistant();
 
   // Rango compartido por Overview/Fuentes/Salud — no depende de navegación
   // de período como Explorador (que tiene su propio year/period, ver
@@ -197,7 +192,6 @@ export default function Metrics() {
             metricId={metricId}
             navigate={navigate}
             rawFields={rawFields}
-            onOpenAssistant={(metricId) => openAssistant({ selectedMetricId: metricId })}
             onDataChanged={() => {
               financial.reload();
               reloadSources();

@@ -31,7 +31,7 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Mail, Unlink, Landmark, Building2 } from "lucide-react";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
-import { OTHER_CHANGES_NOT_SAVED, orgDeactivatedNotice } from "@/lib/orgDeactivation";
+import { OTHER_CHANGES_NOT_SAVED, orgAlreadyInactiveText, orgDeactivatedNotice, orgRemovedNotice } from "@/lib/orgDeactivation";
 import {
   REQUEST_CONNECTION_URL,
   DECIDE_CONNECTION_URL,
@@ -240,33 +240,38 @@ export default function AdminFunds() {
     setConnectCompanyId("");
   };
 
+  // deactivateOnly: el diálogo de confirmación avisa que los demás cambios del formulario no se guardan, así que solo se envía el id y is_active:false.
   const updateMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (opts?: { deactivateOnly?: boolean }) => {
       if (!editing) return;
-      const action = "guardar los cambios del fondo";
+      const deactivateOnly = !!opts?.deactivateOnly;
+      const action = deactivateOnly ? "desactivar el fondo" : "guardar los cambios del fondo";
+      const changesActive = deactivateOnly || editing.is_active !== editActive;
       let res: Response;
       try {
         res = await fetch(MANAGE_FUNDS_URL, {
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fund_id: editing.fund_id,
-            name: editName.trim(),
-            is_active: editActive,
-            is_demo: editDemo,
-          }),
+          body: JSON.stringify(
+            deactivateOnly
+              ? { fund_id: editing.fund_id, is_active: false }
+              : { fund_id: editing.fund_id, name: editName.trim(), is_active: editActive, is_demo: editDemo },
+          ),
         });
       } catch {
         throw new Error(GATEWAY_NETWORK_MESSAGE(action));
       }
-      const failure = await gatewayFailureMessage(res, action);
+      const failure = await gatewayFailureMessage(res, action, { mayBePartial: changesActive });
       if (failure) throw new Error(failure);
     },
-    onError: (e: Error) => setEditError(e.message),
-    onSuccess: () => {
-      const deactivated = !!editing?.is_active && !editActive;
-      toast.success(deactivated ? orgDeactivatedNotice("fund") : "Fondo actualizado");
+    onError: (e: Error) => {
+      setEditError(e.message);
+      // Si el cambio pudo quedar a medias, la lista debe mostrar el estado real.
+      invalidateFunds();
+    },
+    onSuccess: (_data, opts) => {
+      toast.success(opts?.deactivateOnly ? orgDeactivatedNotice("fund") : "Fondo actualizado");
       setEditing(null);
       invalidateFunds();
     },
@@ -341,16 +346,29 @@ export default function AdminFunds() {
   const removeMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
-      const res = await fetch(MANAGE_FUNDS_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete_fund", fund_id: editing.fund_id }),
-      });
-      if (await handleGatewayError(res)) throw new Error("delete failed");
+      const action = "eliminar el fondo";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_FUNDS_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete_fund", fund_id: editing.fund_id }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action, { mayBePartial: true });
+      if (failure) throw new Error(failure);
+    },
+    // Igual que Desactivar: el error queda visible dentro del formulario y la lista se vuelve a leer.
+    onError: (e: Error) => {
+      setEditError(e.message);
+      setConfirmDelete(false);
+      invalidateFunds();
     },
     onSuccess: () => {
-      toast.success(orgDeactivatedNotice("fund"));
+      toast.success(orgRemovedNotice("fund", !!editing?.is_active));
       setConfirmDelete(false);
       setEditing(null);
       invalidateFunds();
@@ -385,7 +403,7 @@ export default function AdminFunds() {
       setConfirmDeactivate(true);
       return;
     }
-    updateMutation.mutate();
+    updateMutation.mutate({});
   };
   const remove = () => removeMutation.mutate();
   // Si además de apagar "Activo" se cambió el nombre o la marca demo, esos cambios no se envían al desactivar desde el formulario.
@@ -646,11 +664,6 @@ export default function AdminFunds() {
           onCheckedChange={setEditActive}
           aria-label={editing?.is_active ? "Fondo activo" : "Reactivar fondo"}
         />
-        {editing?.is_active && !editActive && (
-          <p role="status" className="text-xs text-text-secondary">
-            El fondo se desactiva al pulsar Guardar. Si no quieres desactivarlo, vuelve a activar el interruptor.
-          </p>
-        )}
         <Switch label="Cuenta demo" hint="Para pruebas y demos. Cuenta en los KPIs y la actividad. No sale en la exportación de contactos." checked={editDemo} onCheckedChange={setEditDemo} aria-label="Cuenta demo" />
         <div>
           <p className="text-base font-medium text-text">Startups en el portfolio</p>
@@ -752,7 +765,7 @@ export default function AdminFunds() {
         onConfirm={remove}
         busy={busy}
       >
-        <OrgConsequencesList kind="fund" />
+        {editing && !editing.is_active ? <p>{orgAlreadyInactiveText("fund")}</p> : <OrgConsequencesList kind="fund" />}
       </ConfirmationDialog>
 
       <ConfirmationDialog
@@ -763,7 +776,7 @@ export default function AdminFunds() {
         confirmLabel="Desactivar"
         busyLabel="Desactivando…"
         variant="destructive"
-        onConfirm={() => updateMutation.mutate(undefined, { onSettled: () => setConfirmDeactivate(false) })}
+        onConfirm={() => updateMutation.mutate({ deactivateOnly: true }, { onSettled: () => setConfirmDeactivate(false) })}
         busy={updateMutation.isPending}
       >
         <OrgConsequencesList kind="fund" extra={hasOtherEdits ? OTHER_CHANGES_NOT_SAVED : undefined} />

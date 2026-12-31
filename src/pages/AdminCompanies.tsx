@@ -31,7 +31,16 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Building2, Mail } from "lucide-react";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { OrgConsequencesList } from "@/components/admin/OrgConsequencesList";
-import { OTHER_CHANGES_NOT_SAVED, orgDeactivatedNotice } from "@/lib/orgDeactivation";
+import {
+  BULK_INACTIVE_KEEP_DATE,
+  OTHER_CHANGES_NOT_SAVED,
+  bulkDeactivateFailedNotice,
+  bulkDeactivatedNotice,
+  bulkRemovedNotice,
+  orgAlreadyInactiveText,
+  orgDeactivatedNotice,
+  orgRemovedNotice,
+} from "@/lib/orgDeactivation";
 import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
@@ -155,9 +164,11 @@ export default function AdminCompanies() {
   const [bulkBusy, setBulkBusy] = useState(false);
   // Las ya inactivas no cambian: no cuentan ni se envían al desactivar en bloque.
   const bulkDeactivateIds = Array.from(selected).filter((id) => companies.find((c) => c.company_id === id)?.is_active);
+  const selectedInactiveCount = Array.from(selected).filter((id) => companies.find((c) => c.company_id === id)?.is_active === false).length;
   const bulkDeactivate = async () => {
     if (bulkDeactivateIds.length === 0) {
       setConfirmBulkDeactivate(false);
+      toast.info("Ninguna de las seleccionadas está activa.");
       return;
     }
     setBulkBusy(true);
@@ -168,22 +179,27 @@ export default function AdminCompanies() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company_ids: bulkDeactivateIds, is_active: false }),
       });
-      if (await handleGatewayError(res)) {
+      if (await handleGatewayError(res, { mayBePartial: true })) {
         setConfirmBulkDeactivate(false);
+        // Pudo quedar a medias: la lista se vuelve a leer para mostrar el estado real.
+        invalidateCompanies();
         return;
       }
       const data = (await res.json()) as { results: { id: string; success: boolean; error?: string }[] };
       const failed = data.results.filter((r) => !r.success);
       const okCount = data.results.length - failed.length;
-      if (okCount > 0) toast.success(`${okCount} startup${okCount === 1 ? "" : "s"} desactivada${okCount === 1 ? "" : "s"}`);
-      if (failed.length > 0) toast.error(`${failed.length} no se pudo${failed.length === 1 ? "" : "n"} desactivar`);
+      if (okCount > 0) toast.success(bulkDeactivatedNotice(okCount));
+      if (failed.length > 0) {
+        toast.error(bulkDeactivateFailedNotice(failed.map((r) => companies.find((c) => c.company_id === r.id)?.name ?? r.id)));
+      }
       // Quedan seleccionadas solo las que fallaron, para poder reintentar.
       setSelected(new Set(failed.map((r) => r.id)));
       setConfirmBulkDeactivate(false);
       invalidateCompanies();
     } catch {
       setConfirmBulkDeactivate(false);
-      toast.error("No se pudo desactivar el bloque completo");
+      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar las startups"));
+      invalidateCompanies();
     } finally {
       setBulkBusy(false);
     }
@@ -199,7 +215,11 @@ export default function AdminCompanies() {
           body: JSON.stringify({ action: "delete_company", company_id }),
         }),
       );
-      if (ok.length > 0) toast.success(`${ok.length} startup${ok.length === 1 ? "" : "s"} eliminada${ok.length === 1 ? "" : "s"}. ${ok.length === 1 ? "Se borra" : "Se borran"} definitivamente en 30 días.`);
+      if (ok.length > 0) {
+        // El plazo de 30 días es solo de las que estaban activas: las inactivas conservan su fecha original.
+        const okActive = ok.filter((id) => companies.find((c) => c.company_id === id)?.is_active).length;
+        toast.success(bulkRemovedNotice(okActive, ok.length - okActive));
+      }
       if (failed.length > 0) {
         const names = failed.map((id) => companies.find((c) => c.company_id === id)?.name ?? id).join(", ");
         toast.error(`No pudimos eliminar ${failed.length} startup${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
@@ -267,33 +287,38 @@ export default function AdminCompanies() {
     setEditError(null);
   };
 
+  // deactivateOnly: el diálogo de confirmación avisa que los demás cambios del formulario no se guardan, así que solo se envía el id y is_active:false.
   const updateMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (opts?: { deactivateOnly?: boolean }) => {
       if (!editing) return;
-      const action = "guardar los cambios de la startup";
+      const deactivateOnly = !!opts?.deactivateOnly;
+      const action = deactivateOnly ? "desactivar la startup" : "guardar los cambios de la startup";
+      const changesActive = deactivateOnly || editing.is_active !== editActive;
       let res: Response;
       try {
         res = await fetch(MANAGE_COMPANIES_URL, {
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            company_id: editing.company_id,
-            name: editName.trim(),
-            is_active: editActive,
-            is_demo: editDemo,
-          }),
+          body: JSON.stringify(
+            deactivateOnly
+              ? { company_id: editing.company_id, is_active: false }
+              : { company_id: editing.company_id, name: editName.trim(), is_active: editActive, is_demo: editDemo },
+          ),
         });
       } catch {
         throw new Error(GATEWAY_NETWORK_MESSAGE(action));
       }
-      const failure = await gatewayFailureMessage(res, action);
+      const failure = await gatewayFailureMessage(res, action, { mayBePartial: changesActive });
       if (failure) throw new Error(failure);
     },
-    onError: (e: Error) => setEditError(e.message),
-    onSuccess: () => {
-      const deactivated = !!editing?.is_active && !editActive;
-      toast.success(deactivated ? orgDeactivatedNotice("company") : "Startup actualizada");
+    onError: (e: Error) => {
+      setEditError(e.message);
+      // Si el cambio pudo quedar a medias, la lista debe mostrar el estado real.
+      invalidateCompanies();
+    },
+    onSuccess: (_data, opts) => {
+      toast.success(opts?.deactivateOnly ? orgDeactivatedNotice("company") : "Startup actualizada");
       setEditing(null);
       invalidateCompanies();
     },
@@ -302,16 +327,29 @@ export default function AdminCompanies() {
   const removeMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
-      const res = await fetch(MANAGE_COMPANIES_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "delete_company", company_id: editing.company_id }),
-      });
-      if (await handleGatewayError(res)) throw new Error("delete failed");
+      const action = "eliminar la startup";
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_COMPANIES_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete_company", company_id: editing.company_id }),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE(action));
+      }
+      const failure = await gatewayFailureMessage(res, action, { mayBePartial: true });
+      if (failure) throw new Error(failure);
+    },
+    // Igual que Desactivar: el error queda visible dentro del formulario y la lista se vuelve a leer.
+    onError: (e: Error) => {
+      setEditError(e.message);
+      setConfirmDelete(false);
+      invalidateCompanies();
     },
     onSuccess: () => {
-      toast.success(orgDeactivatedNotice("company"));
+      toast.success(orgRemovedNotice("company", !!editing?.is_active));
       setConfirmDelete(false);
       setEditing(null);
       invalidateCompanies();
@@ -333,7 +371,7 @@ export default function AdminCompanies() {
       setConfirmDeactivate(true);
       return;
     }
-    updateMutation.mutate();
+    updateMutation.mutate({});
   };
   const remove = () => removeMutation.mutate();
   // Si además de apagar "Activa" se cambió el nombre o la marca demo, esos cambios no se envían al desactivar desde el formulario.
@@ -478,7 +516,16 @@ export default function AdminCompanies() {
 
         {selected.size > 0 && (
           <BulkSelectionBar label={`${selected.size} startup${selected.size === 1 ? "" : "s"} seleccionada${selected.size === 1 ? "" : "s"}`}>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmBulkDeactivate(true)} disabled={bulkBusy}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                // Sin activas no hay nada que desactivar: se dice, no se abre un diálogo de cero startups.
+                if (bulkDeactivateIds.length === 0) toast.info("Ninguna de las seleccionadas está activa.");
+                else setConfirmBulkDeactivate(true);
+              }}
+              disabled={bulkBusy}
+            >
               Desactivar
             </Button>
             <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}>
@@ -584,7 +631,7 @@ export default function AdminCompanies() {
         onConfirm={remove}
         busy={busy}
       >
-        <OrgConsequencesList kind="company" />
+        {editing && !editing.is_active ? <p>{orgAlreadyInactiveText("company")}</p> : <OrgConsequencesList kind="company" />}
       </ConfirmationDialog>
 
       <ConfirmationDialog
@@ -595,7 +642,7 @@ export default function AdminCompanies() {
         confirmLabel="Desactivar"
         busyLabel="Desactivando…"
         variant="destructive"
-        onConfirm={() => updateMutation.mutate(undefined, { onSettled: () => setConfirmDeactivate(false) })}
+        onConfirm={() => updateMutation.mutate({ deactivateOnly: true }, { onSettled: () => setConfirmDeactivate(false) })}
         busy={updateMutation.isPending}
       >
         <OrgConsequencesList kind="company" extra={hasOtherEdits ? OTHER_CHANGES_NOT_SAVED : undefined} />
@@ -619,7 +666,7 @@ export default function AdminCompanies() {
         open={confirmBulkDelete}
         onOpenChange={setConfirmBulkDelete}
         title={`¿Eliminar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))} Para cada una:`}
+        description={`${affectedSummary(companies.filter((c) => selected.has(c.company_id)).map((c) => c.name))}${selectedInactiveCount > 0 ? ` ${BULK_INACTIVE_KEEP_DATE}` : ""} Para cada una:`}
         confirmLabel="Eliminar"
         variant="destructive"
         onConfirm={bulkDelete}

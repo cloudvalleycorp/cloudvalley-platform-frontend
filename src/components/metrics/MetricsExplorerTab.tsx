@@ -34,6 +34,7 @@ import { useCompanySettings } from "@/hooks/useCompanySettings";
 import { useMemberNames } from "@/hooks/useMemberNames";
 import { useMemberPermissions } from "@/hooks/useMemberPermissions";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOpenAssistant } from "@/contexts/AssistantContext";
 import { cn } from "@/lib/utils";
 import { MANUAL_FORM_PAUSED_MESSAGE } from "@/lib/financialData";
 import { labelForCategory } from "@/lib/metricCategories";
@@ -57,7 +58,6 @@ type Props = {
   metricId?: string;
   navigate: NavigateFunction;
   rawFields: RawField[];
-  onOpenAssistant: (metricId: string) => void;
   onDataChanged: () => void;
 };
 
@@ -91,7 +91,10 @@ function showGridRejectionToast(message: string) {
   return id;
 }
 
-export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = false, metricId, navigate, rawFields, onOpenAssistant, onDataChanged }: Props) {
+export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = false, metricId, navigate, rawFields, onDataChanged }: Props) {
+  // El Asistente vive en el header (AppLayout). Este componente se dibuja bajo AppLayout, así que el contexto existe aquí;
+  // en Metrics (por encima de AppLayout) el hook recibiría null y no haría nada.
+  const openAssistant = useOpenAssistant();
   // D70: el dueño decide si los miembros corrigen valores. El servidor lo evalúa igual en cada corrección.
   const { user_id: currentUserId } = useAuth();
   const { permissions: memberPerms } = useMemberPermissions(companyId, !isOwner);
@@ -718,13 +721,18 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
               }
             : undefined
         }
-        onOpenAssistant={onOpenAssistant}
+        onOpenAssistant={(id) => {
+          // La ficha es modal: se cierra para que el Asistente quede usable y reciba el foco.
+          setOpenInfo(null);
+          openAssistant({ selectedMetricId: id });
+        }}
         allMetrics={financial.metrics}
         rawFields={rawFields}
         companyId={companyId}
         entries={financial.entries}
         fundRequired={financial.fundRequired}
         canConnectSource={canConnectSource}
+        canLoadValues={canEditValues}
       />
 
       {pageMode === "manage" && (
@@ -740,6 +748,10 @@ export function MetricsExplorerTab({ companyId, isOwner, canConnectSource = fals
           defaultCategory={activeCat}
           rawFields={rawFields}
           fundRequired={financial.fundRequired}
+          onGoToValues={() => {
+            setCreatingNew(false);
+            setPageMode("data");
+          }}
           privacy={financial.privacy}
           onTogglePrivacy={financial.togglePrivacy}
           onClose={() => {

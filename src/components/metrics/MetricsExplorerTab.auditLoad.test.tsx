@@ -75,7 +75,7 @@ function Where() {
 function renderExplorer() {
   render(
     <MemoryRouter initialEntries={["/metrics?tab=explorer&view=annual"]}>
-      <MetricsExplorerTab companyId="c1" isOwner navigate={vi.fn()} rawFields={[]} onOpenAssistant={() => {}} onDataChanged={() => {}} />
+      <MetricsExplorerTab companyId="c1" isOwner navigate={vi.fn()} rawFields={[]} onDataChanged={() => {}} />
       <Where />
     </MemoryRouter>
   );
