@@ -70,6 +70,18 @@ type CompanyUser = {
 };
 type StatusFilter = "all" | "active" | "inactive";
 
+/** Qué pasa al desactivar una startup (verificado en manage-companies `_deactivate_company` y shared/org_deactivation.py). */
+function DeactivationConsequences() {
+  return (
+    <ul className="list-disc space-y-2 pl-5">
+      <li>Se desactiva ahora y se borra definitivamente en 30 días. Hasta entonces la puedes reactivar desde Editar.</li>
+      <li>Sus miembros se desvinculan de la startup y se les cierra la sesión. Sus cuentas no se eliminan.</li>
+      <li>Sus conexiones con fondos se cierran y se cancelan las solicitudes e invitaciones pendientes.</li>
+      <li>Al reactivarla vuelven los miembros que sigan sin organización. Las conexiones no se restablecen: hay que conectarlas de nuevo.</li>
+    </ul>
+  );
+}
+
 export default function AdminCompanies() {
   const { isAdmin, loading } = useAuth();
   const queryClient = useQueryClient();
@@ -126,6 +138,8 @@ export default function AdminCompanies() {
   const [editActive, setEditActive] = useState(true);
   const [editDemo, setEditDemo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Apagar "Activa" y guardar desactiva la startup: antes de enviarlo se confirma con sus consecuencias (AUD-059).
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
 
   // Reenviar acceso (Fase 6, backend confirmado 2026-09-21) — a TODOS los
   // miembros activos de la empresa, no un usuario puntual (eso vive en
@@ -305,7 +319,13 @@ export default function AdminCompanies() {
     if (Object.keys(planErrors).length > 0) return;
     createMutation.mutate();
   };
-  const update = () => updateMutation.mutate();
+  const update = () => {
+    if (editing?.is_active && !editActive) {
+      setConfirmDeactivate(true);
+      return;
+    }
+    updateMutation.mutate();
+  };
   const remove = () => removeMutation.mutate();
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -554,15 +574,32 @@ export default function AdminCompanies() {
       />
 
       <ConfirmationDialog
+        open={confirmDeactivate}
+        onOpenChange={setConfirmDeactivate}
+        title={`¿Desactivar ${editing?.name ?? "esta startup"}?`}
+        description="Revisa qué cambia antes de confirmar."
+        confirmLabel="Desactivar"
+        busyLabel="Desactivando…"
+        variant="destructive"
+        onConfirm={() => updateMutation.mutate(undefined, { onSettled: () => setConfirmDeactivate(false) })}
+        busy={updateMutation.isPending}
+      >
+        <DeactivationConsequences />
+      </ConfirmationDialog>
+
+      <ConfirmationDialog
         open={confirmBulkDeactivate}
         onOpenChange={setConfirmBulkDeactivate}
         title={`¿Desactivar ${selected.size} startup${selected.size === 1 ? "" : "s"}?`}
-        description={`Se van a desactivar: ${companies.filter((c) => selected.has(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${selected.size > 10 ? ` y ${selected.size - 10} más` : ""}. Se desactivan ahora y las puedes reactivar desde Editar.`}
+        description={`Se van a desactivar: ${companies.filter((c) => selected.has(c.company_id)).map((c) => c.name).slice(0, 10).join(", ")}${selected.size > 10 ? ` y ${selected.size - 10} más` : ""}. Para cada una:`}
         confirmLabel="Desactivar"
+        busyLabel="Desactivando…"
         variant="destructive"
         onConfirm={bulkDeactivate}
         busy={bulkBusy}
-      />
+      >
+        <DeactivationConsequences />
+      </ConfirmationDialog>
 
       <ConfirmationDialog
         open={confirmBulkDelete}

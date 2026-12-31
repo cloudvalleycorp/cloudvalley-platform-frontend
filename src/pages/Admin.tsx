@@ -4,17 +4,19 @@ import { activityLinkTarget } from "@/lib/adminActivityLink";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
-import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
 import { LoadingState } from "@/components/LoadingState";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
+import { assertOk, errorStatus } from "@/lib/loadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
 import { normalizeReportStatusEntries } from "@/lib/reportStatus";
 import { LIST_FINANCIAL_REPORT_STATUS_URL, currentPeriod, type ReportStatusEntry } from "@/lib/financialData";
 import { formatPlanDate } from "@/lib/plans";
 import { lastCompletePeriod, periodName, variationDelta } from "@/lib/variation";
 import { Badge, Button, Card, CardMessage, CardRow, CardRows, InteractiveCard, StatTile } from "@/components/ds";
-import { AlertTriangle, Compass, Download, FileBarChart } from "lucide-react";
+import { AlertTriangle, Download, FileBarChart } from "lucide-react";
 import styles from "./Admin.module.css";
 
 // Reemplaza la tabla duplicada de empresas que tenía esta pantalla antes de
@@ -56,7 +58,7 @@ function deltaText(value: number | null, comparedToDate: string | null): string 
 /** Importaciones con errores de un período (el período es el mes de los datos, no el día en que se cargaron). */
 async function fetchImportErrors(period: string) {
   const res = await fetch(`${LIST_FINANCIAL_REPORT_STATUS_URL}?period=${period}`, { credentials: "include" });
-  if (!res.ok) throw new Error("No se pudo cargar el estado de los reportes");
+  assertOk(res);
   const data = await res.json();
   const list: ReportStatusEntry[] = Array.isArray(data?.statuses) ? normalizeReportStatusEntries<ReportStatusEntry>(data.statuses) : [];
   return list.filter((s) => s.status === "with_errors").map((s) => ({ ...s, period }));
@@ -69,21 +71,21 @@ export default function Admin() {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
 
-  const { data: kpis, isLoading: kpisLoading, refetch: refetchKpis } = useQuery({
+  const { data: kpis, isLoading: kpisLoading, error: kpisError, refetch: refetchKpis } = useQuery({
     queryKey: ["admin-platform-kpis"],
     queryFn: async () => {
       const res = await fetch(LIST_PLATFORM_KPIS_URL, { credentials: "include" });
-      if (!res.ok) return null;
+      assertOk(res);
       return (await res.json()) as PlatformKpis;
     },
     enabled: isAdmin,
   });
 
-  const { data: activity = [], isLoading: activityLoading, isError: activityError, refetch: refetchActivity } = useQuery({
+  const { data: activity = [], isLoading: activityLoading, isError: activityError, error: activityFailure, refetch: refetchActivity } = useQuery({
     queryKey: ["admin-global-activity"],
     queryFn: async () => {
       const res = await fetch(`${LIST_GLOBAL_ACTIVITY_URL}?page_size=8`, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudo cargar la actividad");
+      assertOk(res);
       const data = await res.json();
       return Array.isArray(data?.events) ? (data.events as GlobalActivityEvent[]) : [];
     },
@@ -112,11 +114,11 @@ export default function Admin() {
   const erroredError = closedErrors.isError || openErrors.isError;
   const monthName = (period: string) => periodName(period, new Date().getFullYear());
 
-  const { data: pendingConnections, isError: connectionsError, refetch: refetchConnections } = useQuery({
+  const { data: pendingConnections, isError: connectionsError, error: connectionsFailure, refetch: refetchConnections } = useQuery({
     queryKey: ["admin-all-connections-pending"],
     queryFn: async () => {
       const res = await fetch(`${LIST_ALL_CONNECTIONS_URL}?status=pending`, { credentials: "include" });
-      if (!res.ok) throw new Error("No se pudieron cargar las conexiones");
+      assertOk(res);
       const data = await res.json();
       return Array.isArray(data?.connections) ? (data.connections as AdminConnection[]) : [];
     },
@@ -126,6 +128,14 @@ export default function Admin() {
   const connections = pendingConnections ?? [];
   const pendingText = pendingConnections ? String(pendingConnections.length) : "Sin dato";
   const attentionError = erroredError || connectionsError;
+  // Sesión vencida en cualquiera de las lecturas: a /login conservando el destino (un "Reintentar" seguiría fallando).
+  useUnauthorizedRedirect(
+    errorStatus(kpisError) ??
+      errorStatus(activityFailure) ??
+      errorStatus(closedErrors.error) ??
+      errorStatus(openErrors.error) ??
+      errorStatus(connectionsFailure)
+  );
   // El aviso de error parcial dice qué quedó sin revisar, con su mes: lo demás de la tarjeta sí está al día.
   const failedMonths = [closedErrors.isError ? monthName(closedPeriod) : null, openErrors.isError ? monthName(openPeriod) : null].filter(Boolean);
   const unchecked = [
@@ -173,12 +183,7 @@ export default function Admin() {
         {kpisLoading ? (
           <LoadingState variant="centered" className="py-8" />
         ) : !kpis ? (
-          <EmptyState
-            icon={Compass}
-            title="No pudimos cargar los indicadores."
-            description="Puede ser un problema de conexión o del servidor."
-            action={{ label: "Reintentar carga", onClick: () => void refetchKpis() }}
-          />
+          <LoadError what="los indicadores" status={errorStatus(kpisError)} onRetry={() => void refetchKpis()} forbiddenHint="Solo un admin puede verlos." />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatTile

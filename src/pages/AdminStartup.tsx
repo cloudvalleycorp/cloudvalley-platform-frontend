@@ -1,5 +1,5 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { StageBadge } from "@/components/StageBadge";
 import { LoadingCard } from "@/components/LoadingCard";
-import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
 import { ActionLink, Badge, Button, Card, CardMessage, TextAreaField } from "@/components/ds";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,11 +17,13 @@ import { normalizeReportStatusEntries } from "@/lib/reportStatus";
 import { MANAGE_COMPANIES_URL } from "@/lib/membership";
 import { latestLoadedPeriod, type ReportStatusEntry } from "@/lib/financialData";
 import { LIST_ALL_CONNECTIONS_URL, type AdminConnection } from "@/lib/connections";
-import { errorStatus } from "@/lib/loadError";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { lastCompletePeriod, periodName } from "@/lib/variation";
-import { handleGatewayError } from "@/lib/adminGateway";
+import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 import { toast } from "sonner";
-import { Users as UsersIcon } from "lucide-react";
+import iconStyles from "@/styles/icon.module.css";
+import { AlertCircle } from "lucide-react";
 import { LoadingState } from "@/components/LoadingState";
 import { CompanyPlanPanel } from "@/components/admin/CompanyPlanPanel";
 import { BrandName } from "@/components/brand/BrandName";
@@ -60,30 +62,29 @@ export default function AdminStartup() {
   const back = adminBackLink(useLocation().state, { to: "/admin/companies", label: "Volver a Startups" });
   const [planLoaded, setPlanLoaded] = useState(false);
   const onPlanLoaded = useCallback(() => setPlanLoaded(true), []);
-  const [startup, setStartup] = useState<CompanyProfile | null>(null);
-  const [loadingStartup, setLoadingStartup] = useState(true);
-
-  const loadProfile = () => {
-    if (!id || !isAdmin) return;
-    setLoadingStartup(true);
-    fetch(`${GET_COMPANY_PROFILE_URL}?company_id=${encodeURIComponent(id)}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) =>
-        setStartup(
-          data
-            ? {
-                name: data.name,
-                stage: data.stage ?? null,
-                business_model: data.business_model ?? null,
-                industry: data.industry ?? null,
-                internal_notes: data.internal_notes ?? null,
-              }
-            : null
-        )
-      )
-      .finally(() => setLoadingStartup(false));
-  };
-  useEffect(loadProfile, [id, isAdmin]);
+  // Una sola carga con TanStack Query: guardar vuelve a pedir el perfil en silencio (refetch) sin desmontar la ficha,
+  // así CompanyPlanPanel y sus diálogos conservan su estado (AUD-099).
+  const profileQuery = useQuery({
+    queryKey: ["admin-company-profile", id],
+    queryFn: async (): Promise<CompanyProfile> => {
+      const res = await fetch(`${GET_COMPANY_PROFILE_URL}?company_id=${encodeURIComponent(id ?? "")}`, { credentials: "include" });
+      assertOk(res);
+      const data = await res.json();
+      return {
+        name: data.name,
+        stage: data.stage ?? null,
+        business_model: data.business_model ?? null,
+        industry: data.industry ?? null,
+        internal_notes: data.internal_notes ?? null,
+      };
+    },
+    enabled: !!id && isAdmin,
+    retry: retryUnlessClientError,
+  });
+  const startup = profileQuery.data ?? null;
+  const loadingStartup = profileQuery.isLoading;
+  // Sesión vencida: a /login conservando el destino (un "Reintentar" seguiría fallando).
+  useUnauthorizedRedirect(errorStatus(profileQuery.error));
 
   // Sin `period`, list-report-status devuelve todos los estados de la startup (verificado en el backend,
   // growth_tracker/list-report-status/main.py). El último mes con datos se calcula acá.
@@ -160,6 +161,12 @@ export default function AdminStartup() {
   const [editModel, setEditModel] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [savingDetails, setSavingDetails] = useState(false);
+  // Error de guardado en línea: lo escrito se conserva y se puede reintentar.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const saveErrorRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    if (saveError) saveErrorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [saveError]);
   useEffect(() => {
     if (!startup) return;
     setEditStage(startup.stage ?? "");
@@ -168,8 +175,9 @@ export default function AdminStartup() {
   }, [startup]);
 
   const saveDetails = async () => {
-    if (!id) return;
+    if (!id || savingDetails) return;
     setSavingDetails(true);
+    setSaveError(null);
     try {
       const res = await fetch(MANAGE_COMPANIES_URL, {
         method: "PATCH",
@@ -183,11 +191,15 @@ export default function AdminStartup() {
           internal_notes: editNotes.trim() || null,
         }),
       });
-      if (await handleGatewayError(res)) return;
+      const failure = await gatewayFailureMessage(res, "guardar los detalles");
+      if (failure) {
+        setSaveError(failure);
+        return;
+      }
       toast.success("Detalles actualizados");
-      loadProfile();
+      await profileQuery.refetch();
     } catch {
-      toast.error("No se pudo guardar");
+      setSaveError(GATEWAY_NETWORK_MESSAGE("guardar los detalles"));
     } finally {
       setSavingDetails(false);
     }
@@ -207,10 +219,11 @@ export default function AdminStartup() {
         {loadingStartup ? (
           <LoadingCard lines={4} />
         ) : !startup ? (
-          <EmptyState
-            icon={UsersIcon}
-            title="No se pudo cargar esta startup."
-            description="Puede que ya no exista o que el enlace esté mal escrito. Vuelve a Startups y ábrela desde la lista."
+          <LoadError
+            what="esta startup"
+            status={errorStatus(profileQuery.error)}
+            onRetry={() => void profileQuery.refetch()}
+            forbiddenHint="Solo un admin puede verla."
           />
         ) : (
           <>
@@ -364,6 +377,12 @@ export default function AdminStartup() {
                     rows={4}
                     placeholder="Contexto interno sobre esta cuenta…"
                   />
+                  {saveError && (
+                    <p ref={saveErrorRef} role="alert" className="flex items-start gap-2 text-base text-danger">
+                      <AlertCircle className={`mt-1 ${iconStyles.icon}`} aria-hidden="true" />
+                      <span>{saveError}</span>
+                    </p>
+                  )}
                   <div className="flex justify-end">
                     <Button variant="primary" onClick={saveDetails} disabled={savingDetails}>
                       {savingDetails ? "Guardando…" : "Guardar"}

@@ -1,3 +1,4 @@
+import { validatePillarNumbers } from "@/lib/pillarValidation";
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { useMemo, useState } from "react";
@@ -179,16 +180,24 @@ export default function AdminRoadmap() {
   const [taskDialog, setTaskDialog] = useState<{ editing: CatalogTask | null; draft: TaskDraft } | null>(null);
   const [deletingTask, setDeletingTask] = useState<CatalogTask | null>(null);
   const [busy, setBusy] = useState(false);
+  // Los errores de campo del pilar aparecen al intentar guardar y se corrigen en línea.
+  const [pillarSubmitted, setPillarSubmitted] = useState(false);
+  const pillarErrors = pillarDialog && pillarSubmitted ? validatePillarNumbers(pillarDialog.draft) : {};
 
   if (loading) return <LoadingState variant="fullScreen" />;
   if (!isAdmin) return <WrongRoleScreen area="admin" />;
 
-  const openNewPillar = () => setPillarDialog({ editing: null, draft: emptyPillarDraft(pillars.length) });
-  const openEditPillar = (p: CatalogPillar) =>
+  const openNewPillar = () => {
+    setPillarSubmitted(false);
+    setPillarDialog({ editing: null, draft: emptyPillarDraft(pillars.length) });
+  };
+  const openEditPillar = (p: CatalogPillar) => {
+    setPillarSubmitted(false);
     setPillarDialog({
       editing: p,
       draft: { name: p.name, weight: String(p.weight), order_index: String(p.order_index), targetIds: p.target_startup_ids ?? [] },
     });
+  };
 
   const savePillar = async () => {
     if (!pillarDialog) return;
@@ -197,12 +206,15 @@ export default function AdminRoadmap() {
       toast.error("El nombre es obligatorio");
       return;
     }
+    setPillarSubmitted(true);
+    const numberErrors = validatePillarNumbers(draft);
+    if (numberErrors.weight || numberErrors.order_index) return;
     setBusy(true);
     const ok = await upsertPillar({
       pillar_id: editing?.id,
       name: draft.name.trim(),
-      weight: Number(draft.weight) || 0,
-      order_index: Number(draft.order_index) || 0,
+      weight: Number(draft.weight),
+      order_index: Number(draft.order_index),
       target_startup_ids: draft.targetIds.length > 0 ? draft.targetIds : undefined,
     });
     setBusy(false);
@@ -452,18 +464,34 @@ export default function AdminRoadmap() {
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, name: e.target.value } })}
               />
             </FormField>
-            <FormField label="Peso" htmlFor="catalog-pillar-weight">
+            <FormField
+              label="Peso"
+              htmlFor="catalog-pillar-weight"
+              error={pillarErrors.weight}
+              helpText={
+                pillarDialog.draft.weight.trim() !== "" && Number(pillarDialog.draft.weight) === 0
+                  ? "Con peso 0 el pilar queda fuera del readiness score."
+                  : undefined
+              }
+            >
               <Input
                 id="catalog-pillar-weight"
                 type="number"
+                min={0}
+                aria-invalid={pillarErrors.weight ? true : undefined}
+                aria-describedby={pillarErrors.weight ? "catalog-pillar-weight-error" : undefined}
                 value={pillarDialog.draft.weight}
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, weight: e.target.value } })}
               />
             </FormField>
-            <FormField label="Orden" htmlFor="catalog-pillar-order">
+            <FormField label="Orden" htmlFor="catalog-pillar-order" error={pillarErrors.order_index}>
               <Input
                 id="catalog-pillar-order"
                 type="number"
+                min={0}
+                step={1}
+                aria-invalid={pillarErrors.order_index ? true : undefined}
+                aria-describedby={pillarErrors.order_index ? "catalog-pillar-order-error" : undefined}
                 value={pillarDialog.draft.order_index}
                 onChange={(e) => setPillarDialog({ ...pillarDialog, draft: { ...pillarDialog.draft, order_index: e.target.value } })}
               />

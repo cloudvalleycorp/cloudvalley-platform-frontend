@@ -70,6 +70,19 @@ type Fund = { fund_id: string; name: string; is_demo?: boolean };
 // Celdas compactas (--space-2 de margen lateral) para que Usuarios entre en el contenedor sin scroll horizontal a 1440.
 const COMPACT = { cellClassName: "px-2", headerClassName: "px-2" };
 
+/** Qué pasa al desactivar una cuenta (verificado en manage-users `_update_user`, shared/auth_helpers.py y shared/owner_succession.py). */
+function UserDeactivationConsequences({ includesOwner }: { includesOwner: boolean }) {
+  return (
+    <ul className="list-disc space-y-2 pl-5">
+      <li>Se cierra su sesión y no puede entrar a la plataforma mientras la cuenta esté desactivada.</li>
+      <li>No se elimina nada: la cuenta, su organización y sus datos se conservan. La puedes reactivar desde Editar.</li>
+      {includesOwner && (
+        <li>Si es la única persona dueña activa de su startup o fondo y quedan otros miembros activos, el rol de dueño pasa al miembro activo más antiguo.</li>
+      )}
+    </ul>
+  );
+}
+
 export default function AdminUsers() {
   const { isAdmin, loading, email: currentEmail } = useAuth();
   const queryClient = useQueryClient();
@@ -183,6 +196,9 @@ export default function AdminUsers() {
   const [editReactivate, setEditReactivate] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Desactivar pide confirmación con sus consecuencias, individual y en bloque (AUD-059).
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
+  const [confirmBulkDeactivate, setConfirmBulkDeactivate] = useState(false);
 
   // Acciones en bloque (Fase 8 del plan de Admin). Desactivar usa el batch
   // real confirmado 2026-09-21 (Bloque 8: PATCH manage-users con user_ids +
@@ -218,6 +234,7 @@ export default function AdminUsers() {
     } catch {
       toast.error("No se pudo desactivar el bloque completo");
     } finally {
+      setConfirmBulkDeactivate(false);
       setBulkBusy(false);
     }
   };
@@ -448,10 +465,6 @@ export default function AdminUsers() {
     }
     updateMutation.mutate();
   };
-  const deactivate = (u: User) => {
-    setEditError(null);
-    deactivateMutation.mutate(u);
-  };
   const remove = () => removeMutation.mutate();
 
   if (loading) return <LoadingState variant="fullScreen" />;
@@ -627,7 +640,7 @@ export default function AdminUsers() {
 
         {selected.size > 0 && (
           <BulkSelectionBar label={`${selected.size} usuario${selected.size === 1 ? "" : "s"} seleccionado${selected.size === 1 ? "" : "s"}${bulkTargetIds.length < selected.size ? ". Tu cuenta queda fuera." : ""}`}>
-            <Button size="sm" variant="secondary" onClick={bulkDeactivate} disabled={bulkBusy || bulkTargetIds.length === 0}>
+            <Button size="sm" variant="secondary" onClick={() => setConfirmBulkDeactivate(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
               Desactivar
             </Button>
             <Button size="sm" variant="danger" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy || bulkTargetIds.length === 0}>
@@ -816,7 +829,7 @@ export default function AdminUsers() {
             <h3 id="edit-user-danger" className="text-base font-medium text-text">Zona de peligro</h3>
             <div className="flex flex-wrap gap-3">
               {editing.is_active && (
-                <Button variant="secondary" onClick={() => deactivate(editing)} disabled={busy}>
+                <Button variant="secondary" onClick={() => setConfirmDeactivate(true)} disabled={busy}>
                   Desactivar
                 </Button>
               )}
@@ -827,6 +840,36 @@ export default function AdminUsers() {
           </section>
         )}
       </FormDialog>
+
+      <ConfirmationDialog
+        open={confirmDeactivate}
+        onOpenChange={setConfirmDeactivate}
+        title={`¿Desactivar a ${editing?.full_name || editing?.email || "este usuario"}?`}
+        description="Revisa qué cambia antes de confirmar."
+        confirmLabel="Desactivar"
+        busyLabel="Desactivando…"
+        onConfirm={() => {
+          if (!editing) return;
+          setEditError(null);
+          deactivateMutation.mutate(editing, { onSettled: () => setConfirmDeactivate(false) });
+        }}
+        busy={deactivateMutation.isPending}
+      >
+        <UserDeactivationConsequences includesOwner={!!editing?.is_owner} />
+      </ConfirmationDialog>
+
+      <ConfirmationDialog
+        open={confirmBulkDeactivate}
+        onOpenChange={setConfirmBulkDeactivate}
+        title={`¿Desactivar ${bulkTargetIds.length} usuario${bulkTargetIds.length === 1 ? "" : "s"}?`}
+        description={`Se van a desactivar: ${users.filter((u) => bulkTargetIds.includes(u.user_id)).map((u) => u.full_name || u.email).slice(0, 10).join(", ")}${bulkTargetIds.length > 10 ? ` y ${bulkTargetIds.length - 10} más` : ""}. Para cada persona:`}
+        confirmLabel="Desactivar"
+        busyLabel="Desactivando…"
+        onConfirm={bulkDeactivate}
+        busy={bulkBusy}
+      >
+        <UserDeactivationConsequences includesOwner={users.some((u) => bulkTargetIds.includes(u.user_id) && u.is_owner)} />
+      </ConfirmationDialog>
 
       <ConfirmationDialog
         open={confirmDelete}

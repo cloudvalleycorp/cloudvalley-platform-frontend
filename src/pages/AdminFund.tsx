@@ -1,12 +1,16 @@
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
 import { Badge, Button, Card, CardMessage, CardRow, CardRows } from "@/components/ds";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/PageHeader";
 import { LoadingCard } from "@/components/LoadingCard";
 import { EmptyState } from "@/components/EmptyState";
+import { LoadError } from "@/components/LoadError";
+import { assertOk, errorStatus, retryUnlessClientError } from "@/lib/loadError";
+import { useUnauthorizedRedirect } from "@/hooks/useUnauthorizedRedirect";
 import { useAuth } from "@/contexts/AuthContext";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { Building2 } from "lucide-react";
@@ -40,39 +44,37 @@ export default function AdminFund() {
   const { id } = useParams();
   const { isAdmin, loading } = useAuth();
 
-  const [fund, setFund] = useState<Fund | null>(null);
-  const [loadingFund, setLoadingFund] = useState(true);
-  useEffect(() => {
-    if (!id || !isAdmin) return;
-    setLoadingFund(true);
-    fetch(LIST_FUNDS_URL, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { funds: [] }))
-      .then((data) => {
-        const funds = Array.isArray(data?.funds) ? (data.funds as Fund[]) : [];
-        setFund(funds.find((f) => f.fund_id === id) ?? null);
-      })
-      .finally(() => setLoadingFund(false));
-  }, [id, isAdmin]);
+  // Misma clave de caché que AdminFunds: la lista es la misma respuesta (AUD-003 sigue abierta: no hay lectura por id).
+  const fundsQuery = useQuery({
+    queryKey: ["admin-funds"],
+    queryFn: async () => {
+      const res = await fetch(LIST_FUNDS_URL, { credentials: "include" });
+      assertOk(res);
+      const data = await res.json();
+      return Array.isArray(data?.funds) ? (data.funds as Fund[]) : [];
+    },
+    enabled: !!id && isAdmin,
+    retry: retryUnlessClientError,
+  });
+  const fund = fundsQuery.data?.find((f) => f.fund_id === id) ?? null;
+  const loadingFund = fundsQuery.isLoading;
 
-  // null = no cargó: no se muestra como cero.
-  const [loadedConnections, setConnections] = useState<PendingConnection[] | null>(null);
-  const [connectionsFailed, setConnectionsFailed] = useState(false);
-  useEffect(() => {
-    if (!id || !isAdmin) return;
-    fetch(`${LIST_ALL_CONNECTIONS_URL}?fund_id=${encodeURIComponent(id)}`, { credentials: "include" })
-      .then((res) => {
-        if (!res.ok) throw new Error("connections");
-        return res.json();
-      })
-      .then((data) => {
-        setConnectionsFailed(false);
-        setConnections(Array.isArray(data?.connections) ? data.connections : []);
-      })
-      .catch(() => {
-        setConnections(null);
-        setConnectionsFailed(true);
-      });
-  }, [id, isAdmin]);
+  // undefined = no cargó: no se muestra como cero.
+  const connectionsQuery = useQuery({
+    queryKey: ["admin-fund-connections", id],
+    queryFn: async () => {
+      const res = await fetch(`${LIST_ALL_CONNECTIONS_URL}?fund_id=${encodeURIComponent(id ?? "")}`, { credentials: "include" });
+      assertOk(res);
+      const data = await res.json();
+      return Array.isArray(data?.connections) ? (data.connections as PendingConnection[]) : [];
+    },
+    enabled: !!id && isAdmin,
+    retry: retryUnlessClientError,
+  });
+  const loadedConnections = connectionsQuery.data ?? null;
+  const connectionsFailed = connectionsQuery.isError && !connectionsQuery.data;
+  // Sesión vencida: a /login conservando el destino (un "Reintentar" seguiría fallando).
+  useUnauthorizedRedirect(errorStatus(fundsQuery.error) ?? errorStatus(connectionsQuery.error));
   const connections = loadedConnections ?? [];
   const activePortfolio = connections.filter((c) => c.status === "connected");
   const pendingCount = connections.filter((c) => c.status === "pending").length;
@@ -91,10 +93,12 @@ export default function AdminFund() {
 
         {loadingFund ? (
           <LoadingCard lines={4} />
+        ) : fundsQuery.isError ? (
+          <LoadError what="este fondo" status={errorStatus(fundsQuery.error)} onRetry={() => void fundsQuery.refetch()} forbiddenHint="Solo un admin puede verlo." />
         ) : !fund ? (
           <EmptyState
             icon={Building2}
-            title="No se pudo cargar este fondo."
+            title="No encontramos este fondo."
             description="Puede que ya no exista o que el enlace esté mal escrito. Vuelve a Fondos y ábrelo desde la lista."
           />
         ) : (
@@ -140,7 +144,9 @@ export default function AdminFund() {
 
                 <Card title={loadedConnections ? `Portfolio (${activePortfolio.length})` : "Portfolio"}>
                   {connectionsFailed ? (
-                    <CardMessage tone="error">No pudimos cargar las conexiones de este fondo. Recarga la página.</CardMessage>
+                    <CardMessage tone="error" onRetry={() => void connectionsQuery.refetch()}>
+                      No pudimos cargar las conexiones de este fondo.
+                    </CardMessage>
                   ) : !loadedConnections ? (
                     <LoadingState variant="inline" />
                   ) : activePortfolio.length === 0 ? (
