@@ -42,11 +42,13 @@
     column-gap: var(--space-4);
   }
 
-  /* Lista de enlaces de texto en filas: cada fila mide el área táctil, así las áreas no se pisan. */
+  /* Lista de enlaces de texto en filas. El área de 44px de un enlace de 1 renglón (24px) sobresale 10px por lado:
+     contenido arriba y relleno vertical de --space-3 (12px) en cada fila, así las áreas vecinas no se pisan
+     con texto de uno o de dos renglones. */
   .touch-link-list > li {
     display: flex;
-    align-items: center;
-    min-height: var(--hit-target);
+    align-items: flex-start;
+    padding-block: var(--space-3);
   }
 
   .auth-links {

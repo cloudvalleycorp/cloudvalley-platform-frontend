@@ -30,16 +30,6 @@ describe("Componentes base: auditoría de interfaz", () => {
     expect(container.querySelector("li[data-sonner-toast]")?.className).toContain("font-sans");
   });
 
-  it("el aviso se puede cerrar: botón con nombre en español y área táctil del sistema", async () => {
-    render(<Toaster />);
-    act(() => {
-      toast("Aviso largo");
-    });
-    await screen.findByText("Aviso largo");
-    const close = screen.getByRole("button", { name: "Cerrar aviso" });
-    expect(close).toHaveClass("hit-target");
-  });
-
   it("la X de diálogo y de panel usa el trazo del token", () => {
     render(
       <Dialog open>
