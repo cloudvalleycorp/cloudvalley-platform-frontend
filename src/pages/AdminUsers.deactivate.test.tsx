@@ -140,7 +140,7 @@ describe("Desactivar en bloque: los que fallan quedan seleccionados y se dice po
     expect(confirm).toHaveTextContent("Se cierra su sesión");
     fireEvent.click(within(confirm).getByRole("button", { name: "Desactivar" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("No pudimos desactivar a Bea: No puedes desactivar a la única persona dueña."),
+      expect(toast.error).toHaveBeenCalledWith("No pudimos desactivar a Bea: No puedes desactivar a la única persona dueña.", { duration: 12000 }),
     );
     await waitFor(() => expect(screen.getByRole("region", { name: "Acciones sobre la selección" })).toHaveTextContent("1 usuario seleccionado"));
   });

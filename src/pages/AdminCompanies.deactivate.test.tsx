@@ -309,7 +309,7 @@ describe("Acciones en bloque: avisos, inactivas y selección sin activas (B2, B6
     const before = listCalls;
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("No pudimos confirmar el cambio. Puede haber quedado a medias: revisa el estado en la lista y vuelve a intentarlo."),
+      expect(toast.error).toHaveBeenCalledWith("No pudimos confirmar el cambio. Puede haber quedado a medias: revisa el estado en la lista y vuelve a intentarlo.", { duration: 12000 }),
     );
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
   });

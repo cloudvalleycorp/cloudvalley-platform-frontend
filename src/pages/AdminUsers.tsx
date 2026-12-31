@@ -31,7 +31,7 @@ import { Plus, Pencil, Trash2, Mail, Users as UsersIcon, Download } from "lucide
 import { EMAIL_FORMAT_MESSAGE, isValidEmailFormat } from "@/lib/email";
 import { ownerDeactivationNote } from "@/lib/ownerSuccession";
 import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
-import { affectedSummary, runBulkRequests } from "@/lib/bulkDelete";
+import { affectedSummary, BULK_ERROR_TOAST, namesList, runBulkRequests } from "@/lib/bulkDelete";
 import { redirectToLogin } from "@/lib/navigation";
 import { API_BASE_URL } from "@/lib/apiConfig";
 import { useResendAccess } from "@/hooks/useResendAccess";
@@ -228,7 +228,11 @@ export default function AdminUsers() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ user_ids: bulkTargetIds, is_active: false }),
       });
-      if (await handleGatewayError(res)) return;
+      if (await handleGatewayError(res, { mayBePartial: true })) {
+        // Pudo quedar a medias: la lista se vuelve a leer para mostrar el estado real.
+        invalidateUsers();
+        return;
+      }
       const data = (await res.json()) as { results: { id: string; success: boolean; error?: string }[] };
       const failed = data.results.filter((r) => !r.success);
       const okCount = data.results.length - failed.length;
@@ -242,13 +246,15 @@ export default function AdminUsers() {
           failed
             .map((r) => `No pudimos desactivar a ${nameOf(r.id)}: ${(r.error ?? "vuelve a intentarlo").trim().replace(/[.\s]+$/, "")}.`)
             .join(" "),
+          BULK_ERROR_TOAST,
         );
       }
       // Quedan seleccionados solo los que fallaron, para poder reintentar.
       setSelected(new Set(failed.map((r) => r.id)));
       invalidateUsers();
     } catch {
-      toast.error("No se pudo desactivar el bloque completo");
+      toast.error(GATEWAY_NETWORK_MESSAGE("desactivar a las personas seleccionadas", { mayBePartial: true }), BULK_ERROR_TOAST);
+      invalidateUsers();
     } finally {
       setConfirmBulkDeactivate(false);
       setBulkBusy(false);
@@ -267,8 +273,8 @@ export default function AdminUsers() {
       );
       if (ok.length > 0) toast.success(`${ok.length} usuario${ok.length === 1 ? "" : "s"} eliminado${ok.length === 1 ? "" : "s"}`);
       if (failed.length > 0) {
-        const names = failed.map((id) => users.find((u) => u.user_id === id)?.email ?? id).join(", ");
-        toast.error(`No pudimos eliminar ${failed.length} usuario${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`);
+        const names = namesList(failed.map((id) => { const u = users.find((x) => x.user_id === id); return u ? u.full_name || u.email : "un usuario"; }));
+        toast.error(`No pudimos eliminar ${failed.length} usuario${failed.length === 1 ? "" : "s"}: ${names}. Vuelve a intentarlo.`, BULK_ERROR_TOAST);
       }
       // Quedan seleccionados solo los que fallaron, para poder reintentar.
       setSelected(new Set(failed));
@@ -890,7 +896,7 @@ export default function AdminUsers() {
         open={confirmBulkDeactivate}
         onOpenChange={setConfirmBulkDeactivate}
         title={`¿Desactivar ${bulkTargetIds.length} usuario${bulkTargetIds.length === 1 ? "" : "s"}?`}
-        description={`Se van a desactivar: ${users.filter((u) => bulkTargetIds.includes(u.user_id)).map((u) => u.full_name || u.email).slice(0, 10).join(", ")}${bulkTargetIds.length > 10 ? ` y ${bulkTargetIds.length - 10} más` : ""}. Para cada persona:`}
+        description={`${affectedSummary(users.filter((u) => bulkTargetIds.includes(u.user_id)).map((u) => u.full_name || u.email), "desactivar")} Para cada persona:`}
         confirmLabel="Desactivar"
         busyLabel="Desactivando…"
         onConfirm={bulkDeactivate}

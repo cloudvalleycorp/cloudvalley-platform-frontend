@@ -24,3 +24,10 @@ describe("AUD-429: handleGatewayError", () => {
     expect(await handleGatewayError(new Response("{}", { status: 200 }))).toBe(false);
   });
 });
+
+describe("handleGatewayError: 5xx que pudo quedar a medias", () => {
+  it("dura lo suficiente para leer que hay que revisar la lista", async () => {
+    await handleGatewayError(new Response("{}", { status: 500 }), { mayBePartial: true });
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("Puede haber quedado a medias"), { duration: 12000 });
+  });
+});

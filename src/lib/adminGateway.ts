@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { redirectToLogin } from "@/lib/navigation";
+import { BULK_ERROR_TOAST } from "@/lib/bulkDelete";
 
 /**
  * Texto para un 5xx en acciones que cambian varias cosas a la vez (desactivar, eliminar o reactivar una organización):
@@ -41,7 +42,8 @@ export async function handleGatewayError(res: Response, opts?: FailureOptions): 
     return true;
   }
   if (!res.ok && opts?.mayBePartial && res.status >= 500) {
-    toast.error((await readableServerMessage(res)) ?? UNCONFIRMED_CHANGE_MESSAGE);
+    // Pide revisar la lista: dura lo mismo que los avisos de acciones en bloque.
+    toast.error((await readableServerMessage(res)) ?? UNCONFIRMED_CHANGE_MESSAGE, BULK_ERROR_TOAST);
     return true;
   }
   if (!res.ok) {

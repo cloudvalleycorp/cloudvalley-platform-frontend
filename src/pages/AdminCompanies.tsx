@@ -226,11 +226,14 @@ export default function AdminCompanies() {
         const nameOf = (id: string) => companies.find((c) => c.company_id === id)?.name ?? id;
         const sure = failed.filter((id) => !unconfirmed.includes(id));
         const plural = (n: number) => `startup${n === 1 ? "" : "s"}`;
-        if (sure.length > 0) toast.error(`No pudimos eliminar ${sure.length} ${plural(sure.length)}: ${sure.map(nameOf).join(", ")}. Vuelve a intentarlo.`, BULK_ERROR_TOAST);
+        // Un solo aviso con ambos grupos: varios apilados dejan leer solo el último.
         // Un 5xx o la falta de respuesta no prueba que no se eliminó: se pide revisar la lista.
+        const parts: string[] = [];
+        if (sure.length > 0) parts.push(`No pudimos eliminar ${sure.length} ${plural(sure.length)}: ${sure.map(nameOf).join(", ")}. Vuelve a intentarlo.`);
         if (unconfirmed.length > 0) {
-          toast.error(`No pudimos confirmar la eliminación de ${unconfirmed.length} ${plural(unconfirmed.length)}: ${unconfirmed.map(nameOf).join(", ")}. Revisa su estado en la lista y vuelve a intentarlo.`, BULK_ERROR_TOAST);
+          parts.push(`No pudimos confirmar la eliminación de ${unconfirmed.length} ${plural(unconfirmed.length)}: ${unconfirmed.map(nameOf).join(", ")}. Revisa su estado en la lista y vuelve a intentarlo.`);
         }
+        toast.error(parts.join(" "), BULK_ERROR_TOAST);
       }
       // Quedan seleccionadas solo las que fallaron, para poder reintentar.
       setSelected(new Set(failed));

@@ -323,13 +323,15 @@ function ConnectStep({ fundName, onExit, onBack }: { fundName: string; onExit: (
       {plan}
       <div>
         <h2 className="text-base font-semibold text-text mb-2">Dónde encontrar cada cosa</h2>
-        <ul className="space-y-1 text-base">
+        <ul className="touch-link-list space-y-1 text-base">
           {SECTIONS.map((s) => (
             <li key={s.to}>
-              <ActionLink asChild>
-                <Link to={s.to}>{s.label}</Link>
-              </ActionLink>
-              <span className="text-text-secondary">: {s.text}.</span>
+              <span>
+                <ActionLink asChild>
+                  <Link to={s.to}>{s.label}</Link>
+                </ActionLink>
+                <span className="text-text-secondary">: {s.text}.</span>
+              </span>
             </li>
           ))}
         </ul>

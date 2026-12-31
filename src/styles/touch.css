@@ -42,6 +42,13 @@
     column-gap: var(--space-4);
   }
 
+  /* Lista de enlaces de texto en filas: cada fila mide el área táctil, así las áreas no se pisan. */
+  .touch-link-list > li {
+    display: flex;
+    align-items: center;
+    min-height: var(--hit-target);
+  }
+
   .auth-links {
     row-gap: var(--space-8);
   }
