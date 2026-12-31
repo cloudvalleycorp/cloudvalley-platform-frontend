@@ -135,9 +135,25 @@ describe("OrganizationSection", () => {
     renderIt();
     await screen.findByText("Ana");
     fireEvent.click(screen.getByRole("button", { name: "Hacer dueño" }));
-    expect(screen.getByText("¿Hacer dueño a Ana? Va a poder publicar, compartir y cambiar la privacidad.")).toBeInTheDocument();
+    expect(screen.getByText("¿Hacer dueño de la startup a Ana? Va a poder aprobar solicitudes, invitar por correo, quitar miembros, publicar, compartir y cambiar la privacidad de tu startup.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")).toBe(false);
+  });
+
+  it("en un fondo el traspaso habla del fondo y no de publicar ni de la startup propia", async () => {
+    auth.value = { ...auth.value, role: "investor", company_id: null };
+    renderIt();
+    await screen.findByText("Ana");
+    fireEvent.click(screen.getByRole("button", { name: "Hacer dueño" }));
+    const text = within(screen.getByRole("alertdialog")).getByText(/¿Hacer dueño del fondo a Ana\?/).textContent ?? "";
+    expect(text).toContain("tu fondo");
+    expect(text).toContain("decidir las conexiones con startups");
+    expect(text).not.toMatch(/publicar|privacidad|tu startup/);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar dueño" }));
+    const remove = within(screen.getByRole("alertdialog")).getByText(/como dueño del fondo\?/).textContent ?? "";
+    expect(remove).not.toMatch(/publicar|privacidad|la startup/);
+    auth.value = { ...auth.value, role: "user", company_id: "c1" };
   });
 
   it("confirmar Hacer dueño envía el cambio", async () => {
@@ -153,7 +169,7 @@ describe("OrganizationSection", () => {
     renderIt();
     await screen.findByText("Mario");
     fireEvent.click(screen.getByRole("button", { name: "Quitar dueño" }));
-    expect(screen.getByText(/¿Quitar a Mario como dueño\?/)).toBeInTheDocument();
+    expect(screen.getByText(/¿Quitar a Mario como dueño de la startup\?/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")).toBe(false);
   });
 });

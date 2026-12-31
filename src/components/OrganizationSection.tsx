@@ -16,6 +16,7 @@ import {
   REMOVE_MEMBER_URL,
   handleMembershipError,
   type MembershipRequest,
+  entityWords,
 } from "@/lib/membership";
 import { TeamPermissionsPanel } from "@/components/TeamPermissionsPanel";
 import { DeletedMembersSection } from "@/components/team/DeletedMembersSection";
@@ -44,6 +45,21 @@ const roleLabel = (r: string) => {
   if (r === "investor" || r === "user") return "Miembro";
   return r;
 };
+
+// Texto del traspaso de dueño por rol. Las consecuencias salen del servidor: decide-membership, invite-member-by-email y
+// remove-member exigen dueño en ambos roles; manage-funds (nombre del fondo) y decide-connection (fondo y startup);
+// update-metric-privacy exige dueño de la startup; publicar y compartir también lo hace un miembro con permiso.
+function ownerDialogText(isFund: boolean, name: string, makeOwner: boolean): string {
+  const w = entityWords(isFund);
+  if (makeOwner) {
+    return isFund
+      ? `¿Hacer dueño ${w.ofThe} ${w.noun} a ${name}? Va a poder aprobar solicitudes, invitar por correo, quitar miembros, cambiar el nombre de tu ${w.noun} y decidir las conexiones con startups.`
+      : `¿Hacer dueño ${w.ofThe} ${w.noun} a ${name}? Va a poder aprobar solicitudes, invitar por correo, quitar miembros, publicar, compartir y cambiar la privacidad de tu ${w.noun}.`;
+  }
+  return isFund
+    ? `¿Quitar a ${name} como dueño ${w.ofThe} ${w.noun}? Ya no va a poder aprobar solicitudes, invitar por correo, quitar miembros, cambiar el nombre de tu ${w.noun} ni decidir las conexiones con startups.`
+    : `¿Quitar a ${name} como dueño ${w.ofThe} ${w.noun}? Ya no va a poder aprobar solicitudes, invitar por correo, quitar miembros ni cambiar la privacidad. Publicar y compartir dependerá de los permisos del equipo.`;
+}
 
 export function OrganizationSection() {
   const { user_id, role, is_owner, company_id, refreshSession } = useAuth();
@@ -383,9 +399,9 @@ export function OrganizationSection() {
         onOpenChange={(open) => !open && setOwnerTarget(null)}
         title={ownerTarget?.next ? "Hacer dueño" : "Quitar dueño"}
         description={
-          ownerTarget?.next
-            ? `¿Hacer dueño a ${ownerTarget.member.full_name || ownerTarget.member.email}? Va a poder publicar, compartir y cambiar la privacidad.`
-            : `¿Quitar a ${ownerTarget?.member.full_name || ownerTarget?.member.email} como dueño? Ya no va a poder publicar, compartir ni cambiar la privacidad.`
+          ownerTarget
+            ? ownerDialogText(role === "investor", ownerTarget.member.full_name || ownerTarget.member.email, ownerTarget.next)
+            : ""
         }
         confirmLabel={ownerTarget?.next ? "Hacer dueño" : "Quitar dueño"}
         busy={ownerBusyId !== null}
