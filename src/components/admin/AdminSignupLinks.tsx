@@ -11,6 +11,7 @@ import { FormField } from "@/components/FormField";
 import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { ReasonDialog } from "@/components/ReasonDialog";
+import { withPilotLimitLink } from "@/components/admin/PilotLimitMessage";
 import { SectionCard } from "@/components/SectionCard";
 import {
   KIND_LABEL,
@@ -211,7 +212,7 @@ function CreateLinkDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         const payload = buildCreateLinkPayload(f, reason);
         if (isPayloadError(payload)) return payload.error;
         const r = await postSignup(payload);
-        if (!r.ok) return r.message;
+        if (!r.ok) return withPilotLimitLink(r.message, r.code);
         const link = (r.body.link ?? {}) as AdminLink & { url?: string; sent?: boolean };
         await onCreated({ url: typeof link.url === "string" ? link.url : null, sent: typeof link.sent === "boolean" ? link.sent : null, link });
         return null;

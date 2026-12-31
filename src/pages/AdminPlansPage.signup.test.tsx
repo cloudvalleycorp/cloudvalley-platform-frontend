@@ -193,6 +193,21 @@ describe("/admin/plans: enlaces del admin", () => {
     await waitFor(() => expect(screen.queryByDisplayValue(/SECRETO/)).toBeNull());
   });
 
+  it("409 pilot_cap_exceeded al crear el enlace muestra el texto del servidor y el enlace al límite", async () => {
+    post = () => json({ error: "La suma de topes pasaría a 30 y el límite total es 20.", code: "pilot_cap_exceeded" }, 409);
+    wrap();
+    fireEvent.click(await screen.findByRole("button", { name: "Crear enlace" }));
+    fireEvent.click(screen.getByLabelText("Con plan acordado"));
+    fireEvent.change(screen.getByLabelText("Referencia del pago"), { target: { value: "Transferencia 123" } });
+    typeReason();
+    fireEvent.click(screen.getAllByRole("button", { name: "Crear enlace" }).at(-1)!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("el límite total es 20");
+    const limit = screen.getByRole("link", { name: "Abrir el límite (pestaña nueva)" });
+    expect(limit).toHaveAttribute("href", "/admin/plans?block=seats");
+    expect(limit).toHaveAttribute("target", "_blank");
+    expect(screen.queryByLabelText("Enlace")).toBeNull();
+  });
+
   it("con envío por correo no hay URL y se avisa si el correo no salió", async () => {
     post = () => json({ link: { sent: false, delivery: "failed_to_send" } }, 201);
     wrap();

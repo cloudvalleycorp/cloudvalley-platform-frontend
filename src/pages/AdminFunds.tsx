@@ -1,6 +1,6 @@
 import { useUrlState } from "@/hooks/useUrlState";
 import { WrongRoleScreen } from "@/components/WrongRoleScreen";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
@@ -19,6 +19,7 @@ import { Badge, Button, IconButton, Switch, TextField } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormDialog } from "@/components/FormDialog";
+import { withPilotLimitLink } from "@/components/admin/PilotLimitMessage";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   Select,
@@ -147,7 +148,8 @@ export default function AdminFunds() {
   const [newUntil, setNewUntil] = useState("");
   const [newReason, setNewReason] = useState("");
   const [createSubmitted, setCreateSubmitted] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<ReactNode>(null);
+  const [editError, setEditError] = useState<ReactNode>(null);
   const [editing, setEditing] = useState<Fund | null>(null);
   const [editName, setEditName] = useState("");
   const [editActive, setEditActive] = useState(true);
@@ -199,7 +201,7 @@ export default function AdminFunds() {
           : typeof data?.error === "string" && /\s/.test(data.error)
             ? data.error
             : "No pudimos crear el fondo. Revisa los datos y prueba de nuevo.";
-      setCreateError(message);
+      setCreateError(withPilotLimitLink(message, data?.code));
       throw new Error("create failed");
     },
     onSuccess: () => {
@@ -219,6 +221,7 @@ export default function AdminFunds() {
   });
 
   const openEdit = (f: Fund) => {
+    setEditError(null);
     setEditing(f);
     setEditName(f.name);
     setEditActive(f.is_active);
@@ -229,6 +232,7 @@ export default function AdminFunds() {
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!editing) return;
+      setEditError(null);
       const res = await fetch(MANAGE_FUNDS_URL, {
         method: "PATCH",
         credentials: "include",
@@ -240,6 +244,14 @@ export default function AdminFunds() {
           is_demo: editDemo,
         }),
       });
+      if (res.status === 409) {
+        // Reactivar un fondo vuelve a sumar su tope: el rechazo queda en el diálogo, con el texto del servidor.
+        const data = await res.clone().json().catch(() => null);
+        if (data?.code === "pilot_cap_exceeded" && typeof data.error === "string") {
+          setEditError(withPilotLimitLink(data.error, data.code));
+          throw new Error("update failed");
+        }
+      }
       if (await handleGatewayError(res)) throw new Error("update failed");
     },
     onSuccess: () => {
@@ -592,6 +604,11 @@ export default function AdminFunds() {
           </>
         }
       >
+        {editError && (
+          <p role="alert" className="text-base text-danger">
+            {editError}
+          </p>
+        )}
         <TextField label="Nombre" value={editName} onChange={(e) => setEditName(e.target.value)} />
         <Switch
           label={editing?.is_active ? "Activo" : "Reactivar"}

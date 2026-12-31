@@ -30,7 +30,7 @@ export function ConnectionCohort({
   onChanged: () => void;
   /** Abre la lista de batches del fondo (crear y gestionar). */
   onManage: () => void;
-  /** En la tabla del fondo la columna ya dice "Batch" y la cabecera trae "Administrar batches": el rótulo queda solo para el lector de pantalla y no se repite el botón por fila. */
+  /** En la tabla del fondo la columna ya dice "Batch": el rótulo queda solo para el lector de pantalla. */
   inTable?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -61,10 +61,10 @@ export function ConnectionCohort({
   };
 
   const changedByStartup = isFundSide && !!connection.fund_cohort?.changed_by;
-  // Sin batches creados un select de una sola opción no sirve: se lee "Sin asignar" y la lista se abre desde "Administrar batches" (o, fuera de la tabla, desde el botón).
+  // Sin batches creados un select de una sola opción no sirve: se lee "Sin asignar" y el dueño del fondo tiene en la misma fila la salida "Crear batch".
   const noCohortsYet = !!fundCohorts && options.length === 0 && !current;
   const editable = isFundSide && isOwner && !noCohortsYet;
-  const canManageHere = isFundSide && isOwner && noCohortsYet && !inTable;
+  const canManageHere = isFundSide && isOwner && noCohortsYet;
 
   return (
     <div className={`text-xs text-text-secondary flex flex-wrap gap-3 ${inTable ? "items-center" : "mt-2 items-end"}`} data-testid={`cohort-${connection.counterpart_id}`}>
@@ -100,7 +100,7 @@ export function ConnectionCohort({
       )}
       {canManageHere && (
         <Button size="sm" variant="ghost" icon={<Tags aria-hidden="true" />} onClick={onManage}>
-          Gestionar batches
+          Crear batch
         </Button>
       )}
       {changedByStartup && <Badge>{CHANGED_BY_STARTUP_LABEL}</Badge>}

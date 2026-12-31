@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ConnectionCohort } from "@/components/connections/ConnectionCohort";
 import type { Connection } from "@/lib/connections";
 import type { FundCohort } from "@/lib/fundCohorts";
@@ -34,5 +34,27 @@ describe("ConnectionCohort en la tabla de Conexiones", () => {
   it("fuera de la tabla no cambia nada: el campo no lleva la clase de ancho ni la de ancla", () => {
     const { container } = renderCohort(false);
     expect(container.querySelector(".w-field-md")).toBeNull();
+  });
+});
+
+describe("ConnectionCohort sin batches creados", () => {
+  const renderEmpty = (props: { isFundSide: boolean; isOwner: boolean; inTable?: boolean }, onManage = vi.fn()) => {
+    render(<ConnectionCohort connection={connection} fundCohorts={[]} onChanged={vi.fn()} onManage={onManage} {...props} />);
+    return onManage;
+  };
+
+  it("el dueño del fondo puede crear uno desde la misma fila", () => {
+    const onManage = renderEmpty({ isFundSide: true, isOwner: true, inTable: true });
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText("Sin asignar")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Crear batch" }));
+    expect(onManage).toHaveBeenCalledTimes(1);
+  });
+
+  it("el miembro del fondo y la startup siguen en solo lectura", () => {
+    renderEmpty({ isFundSide: true, isOwner: false, inTable: true });
+    renderEmpty({ isFundSide: false, isOwner: true });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 });

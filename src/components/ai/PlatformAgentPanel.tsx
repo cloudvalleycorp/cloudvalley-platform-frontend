@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Sparkles, Send, RotateCcw, History, Pencil, Trash2, MessageSquare, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { assistantLocation } from "@/lib/assistantLocation";
 import { Button as DsButton } from "@/components/ds";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -965,6 +966,7 @@ export function PlatformAgentPanel({
             const previews = formulaPreviews(trace);
             const queries = queryPreviews(trace);
             const duplicates = duplicateSuggestions(trace).filter((d) => !ex.resolvedTraceIndices.has(d.index));
+            const location = assistantLocation(ex.response.location_route, ex.response.location_screen);
             return (
               <div key={exchangeIdx} className="space-y-2">
                 <div className="flex justify-end">
@@ -973,7 +975,7 @@ export function PlatformAgentPanel({
                   </p>
                 </div>
                 <div className="flex flex-col items-start gap-2">
-                  <div className="max-w-bubble rounded-btn rounded-bl-btn bg-surface-sidebar border border-border px-4 py-2 text-base text-text">
+                  <div className="max-w-bubble rounded-btn rounded-bl-btn bg-surface-sidebar border border-border px-4 py-2 whitespace-pre-line text-base text-text">
                     {ex.response.answer}
                   </div>
 
@@ -1145,6 +1147,12 @@ export function PlatformAgentPanel({
                         </Button>
                       ))}
                     </div>
+                  )}
+
+                  {location && (
+                    <Button size="sm" variant="outline" onClick={() => navigate(location.to)}>
+                      Abrir {location.name}
+                    </Button>
                   )}
 
                   {ex.response.action_requests.length > 0 && (

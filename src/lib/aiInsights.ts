@@ -267,6 +267,10 @@ export type PlatformAgentResponse = {
   // Renderizado en PlatformAgentPanel.tsx (antes se ignoraba por completo).
   pending_clarifications: string[];
   action_requests: string[];
+  /** Ruta interna donde se hace lo que se preguntó (respuesta de ubicación). Se valida antes de ofrecer el botón. */
+  location_route?: string | null;
+  /** Nombre de esa pantalla, para el botón "Abrir {nombre}". */
+  location_screen?: string | null;
   observability_trace: ObservabilityTraceEntry[];
   registry: { agent: string; domain: string; tool_count: number; tools: string[] };
 };

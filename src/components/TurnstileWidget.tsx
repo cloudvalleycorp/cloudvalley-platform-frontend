@@ -12,6 +12,8 @@ export function TurnstileWidget({
   onToken,
   onExpire,
   onError,
+  onRendered,
+  onInteractive,
 }: {
   siteKey: string;
   /** Acción que el servidor exige al verificar el token: `register` (/r), `login` o `accept_invite`. */
@@ -19,11 +21,15 @@ export function TurnstileWidget({
   onToken: (token: string) => void;
   onExpire: () => void;
   onError: () => void;
+  /** El widget ya está en pantalla. */
+  onRendered?: () => void;
+  /** La casilla espera a la persona. */
+  onInteractive?: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   // Las funciones van por ref: el widget se crea una sola vez y no depende de la identidad de los callbacks.
-  const handlers = useRef({ onToken, onExpire, onError });
-  handlers.current = { onToken, onExpire, onError };
+  const handlers = useRef({ onToken, onExpire, onError, onRendered, onInteractive });
+  handlers.current = { onToken, onExpire, onError, onRendered, onInteractive };
 
   useEffect(() => {
     let cancelled = false;
@@ -40,11 +46,13 @@ export function TurnstileWidget({
           callback: (token) => handlers.current.onToken(token),
           "expired-callback": () => handlers.current.onExpire(),
           "timeout-callback": () => handlers.current.onExpire(),
+          "before-interactive-callback": () => handlers.current.onInteractive?.(),
           "error-callback": () => {
             handlers.current.onError();
             return true;
           },
         });
+        handlers.current.onRendered?.();
       })
       .catch(() => {
         if (!cancelled) handlers.current.onError();

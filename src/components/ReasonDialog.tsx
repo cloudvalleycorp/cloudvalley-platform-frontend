@@ -26,7 +26,7 @@ export function ReasonDialog({
   submitLabel: string;
   submitVariant?: "default" | "destructive";
   busyLabel?: string;
-  onSubmit: (reason: string) => Promise<string | null>;
+  onSubmit: (reason: string) => Promise<ReactNode>;
   onClose: () => void;
   idPrefix?: string;
   children?: ReactNode;
@@ -38,7 +38,7 @@ export function ReasonDialog({
   const [reason, setReason] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<ReactNode>(null);
   const inflight = useRef(false); // guarda síncrona contra el doble clic
   const invalid = !isValidReason(reason);
 

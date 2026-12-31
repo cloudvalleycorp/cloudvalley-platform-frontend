@@ -12,6 +12,7 @@ import { LoadError } from "@/components/LoadError";
 import { LoadingCard } from "@/components/LoadingCard";
 import { errorStatus, retryUnlessClientError } from "@/lib/loadError";
 import { PLATFORM_SETTINGS_NAME, REASON_MAX, fetchFundPlans, formatPlanDate, planExpiryAlert, postManagePlans, todayIso, type AdminFundPlan, type AdminFundPlanData } from "@/lib/plans";
+import { withPilotLimitLink } from "@/components/admin/PilotLimitMessage";
 import { FundInvitationsAdmin } from "@/components/admin/FundInvitationsAdmin";
 import { REASON_HELP, buildFundPlanPayload, parseSeatQuota, validateFundPlanForm, type FundPlanFormState } from "@/lib/planForms";
 
@@ -180,6 +181,7 @@ export function FundPlanDialog({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [serverCode, setServerCode] = useState<string | null>(null);
   // La salida a Ajustes de la plataforma depende de la causa estructurada del servidor, no del texto del error.
   const [showPlansLink, setShowPlansLink] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -191,6 +193,7 @@ export function FundPlanDialog({
     setSubmitted(true);
     setServerError(null);
     setShowPlansLink(false);
+    setServerCode(null);
     if (Object.keys(errors).length > 0) return;
     if (affectedSeatsWarning(plan, form) && !confirmed) {
       setMustConfirm(true);
@@ -206,6 +209,7 @@ export function FundPlanDialog({
     setBusy(false);
     if (!result.ok) {
       setShowPlansLink(result.code === "covered_required");
+      setServerCode(result.code);
       setServerError(result.code === "covered_required" ? `Para pasar el fondo a Premium primero hay que cargar el tope de consultas de IA de las startups cubiertas (en ${PLATFORM_SETTINGS_NAME}, tope mensual de IA por plan).` : result.message);
       return;
     }
@@ -270,7 +274,7 @@ export function FundPlanDialog({
       )}
       {serverError && (
         <p role="alert" className="text-base text-danger">
-          {serverError}
+          {withPilotLimitLink(serverError, serverCode)}
           {showPlansLink && (
             <>
               {" "}
