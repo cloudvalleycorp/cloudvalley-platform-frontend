@@ -148,8 +148,8 @@ export function undoFailureText(err: unknown): string {
   }
 }
 
-/** Por qué una conexión de IA no funciona hoy. Una sola causa, la primera que se cumple. `null`: nada indica una pausa. */
-export type PauseCause = "global" | "org" | "plan" | "owners" | null;
+/** Por qué Claude no funciona hoy. Una sola causa, la primera que se cumple. `plan_unknown`: la lectura del plan falló (startup). `null`: nada indica una pausa. */
+export type PauseCause = "global" | "org" | "plan" | "plan_unknown" | "owners" | null;
 
 export function pauseCause(
   d: { switch: boolean | null; org_enabled: boolean | null; entitlement: boolean | null; owners_only: boolean | null },
@@ -158,7 +158,63 @@ export function pauseCause(
 ): PauseCause {
   if (d.switch === false) return "global";
   if (d.org_enabled === false) return "org";
-  if (d.entitlement === false && role === "user") return "plan";
+  // El fondo no tiene plan (D178): el plan solo se evalúa para la startup.
+  if (role === "user" && d.entitlement !== true) return d.entitlement === false ? "plan" : "plan_unknown";
   if (d.owners_only === true && !isOwner) return "owners";
   return null;
+}
+
+/** Clave de agrupación: mismo nombre sin importar mayúsculas, espacios repetidos ni formas Unicode equivalentes. */
+export const clientKey = (name: string): string => name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Un cliente listo para dibujar: nombre legible y algo que hacer (pasos o destino https). */
+export type ClientView = { name: string; steps: string[]; url: string | null };
+
+/** Varios registros del mismo cliente (nombre sin espacios sobrantes y en minúsculas) se dibujan como uno. */
+export type ClientGroup = { name: string; url: string | null; steps: string[]; otherWays: string[][] };
+
+/**
+ * Agrupa por nombre normalizado. Principal del grupo: el cliente con `url`; ante varios, el que lleva parámetros en la dirección
+ * (más específico) y si empatan, el primero. Los pasos de los otros registros no se descartan: van en `otherWays` (salvo que repitan los mismos pasos).
+ */
+export function groupClients(views: ClientView[]): ClientGroup[] {
+  const order: string[] = [];
+  const byKey = new Map<string, ClientView[]>();
+  for (const v of views) {
+    const key = clientKey(v.name);
+    if (!byKey.has(key)) {
+      byKey.set(key, []);
+      order.push(key);
+    }
+    byKey.get(key)!.push(v);
+  }
+  return order.map((key) => {
+    const items = byKey.get(key)!;
+    const withUrl = items.filter((c) => c.url);
+    const hasParams = (c: ClientView) => {
+      try {
+        return new URL(c.url as string).search.length > 1;
+      } catch {
+        return false;
+      }
+    };
+    const main = withUrl.find(hasParams) ?? withUrl[0] ?? items[0];
+    const seen = new Set<string>([main.steps.join("\n")]);
+    const otherWays: string[][] = [];
+    for (const c of items) {
+      const sig = c.steps.join("\n");
+      if (c === main || c.steps.length === 0 || seen.has(sig)) continue;
+      seen.add(sig);
+      otherWays.push(c.steps);
+    }
+    return { name: main.name, url: main.url, steps: main.steps, otherWays };
+  });
+}
+
+/**
+ * Los pasos del servidor pueden cerrar con una frase de prueba ("Para probar, pregúntale: ..."), con un ejemplo que no sirve a todos los roles.
+ * La pantalla pone la suya desde el catálogo y aquí se quita solo en la vista. Deuda de datos: corregir los pasos guardados.
+ */
+export function stripTestExample(step: string): string {
+  return step.replace(/\s*Para probar,.*$/is, "").trim();
 }

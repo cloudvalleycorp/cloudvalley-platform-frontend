@@ -15,7 +15,10 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => null }));
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => null }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => null }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => null }));
-vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => null }));
+vi.mock("@/components/settings/memory/MemorySection", async () => {
+  const { useEffect } = await import("react");
+  return { MemorySection: ({ onReadyChange, onSettledChange }: { onReadyChange?: (r: boolean) => void; onSettledChange?: (r: boolean) => void }) => { useEffect(() => { onReadyChange?.(true); onSettledChange?.(true); }, [onReadyChange, onSettledChange]); return <div>memoria</div>; } };
+});
 vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => null }));
 
 const answer = (to_confirm: number | null, can_confirm = true) =>
@@ -36,7 +39,7 @@ describe("Insignia en la pestaña de la organización", () => {
   it("con 3 pendientes el nombre de la pestaña incluye el número", async () => {
     answer(3);
     page();
-    expect(await screen.findByRole("tab", { name: "Mi startup 3 por confirmar" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Memoria 3 por confirmar" })).toBeInTheDocument();
   });
 
   it("con 0 pendientes la pestaña queda sin insignia", async () => {
@@ -56,7 +59,7 @@ describe("Insignia en la pestaña de la organización", () => {
   it("con 10 pendientes dice 9+", async () => {
     answer(10);
     page();
-    const tab = await screen.findByRole("tab", { name: "Mi startup 10 por confirmar" });
+    const tab = await screen.findByRole("tab", { name: "Memoria 10 por confirmar" });
     expect(tab).toHaveTextContent("9+");
   });
 });

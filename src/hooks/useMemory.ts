@@ -46,7 +46,8 @@ export function useMemoryEntries(enabled = true) {
 }
 
 export function useMcpConnections(enabled = true) {
-  return useQuery({ queryKey: memoryKeys.connections, queryFn: ({ signal }) => fetchConnections(signal), enabled, ...readOptions });
+  // Solo este hook relee al volver a la pestaña: tras pagar o conectar en otra ventana, el plan y la lista deben ponerse al día.
+  return useQuery({ queryKey: memoryKeys.connections, queryFn: ({ signal }) => fetchConnections(signal), enabled, ...readOptions, refetchOnWindowFocus: "always" });
 }
 
 /** Tras cualquier escritura se vuelve a leer el estado real, incluso si falló (un 403 o un 409 cambian lo que se ve). */

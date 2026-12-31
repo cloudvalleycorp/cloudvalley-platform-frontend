@@ -12,7 +12,10 @@ vi.mock("@/components/MyOrganization", () => ({ MyOrganization: () => <div>mi st
 vi.mock("@/components/OrganizationSection", () => ({ OrganizationSection: () => <div>miembros</div> }));
 vi.mock("@/components/ProfileSection", () => ({ ProfileSection: () => <div>perfil</div> }));
 vi.mock("@/components/settings/RegionalSettingsSection", () => ({ RegionalSettingsSection: () => <div>regional</div> }));
-vi.mock("@/components/settings/memory/MemorySection", () => ({ MemorySection: () => <div>memoria</div> }));
+vi.mock("@/components/settings/memory/MemorySection", async () => {
+  const { useEffect } = await import("react");
+  return { MemorySection: ({ onReadyChange, onSettledChange }: { onReadyChange?: (r: boolean) => void; onSettledChange?: (r: boolean) => void }) => { useEffect(() => { onReadyChange?.(true); onSettledChange?.(true); }, [onReadyChange, onSettledChange]); return <div>memoria</div>; } };
+});
 vi.mock("@/components/settings/memory/AiConnectionsSection", () => ({ AiConnectionsSection: () => <div>conexiones de ia</div> }));
 
 let nav: ReturnType<typeof useNavigate>;
@@ -39,9 +42,27 @@ const selected = (name: string) => screen.getByRole("tab", { name }).getAttribut
 const go = (to: string | number) => act(() => void (nav as (t: string | number) => void)(to));
 
 describe("Settings: pestaña derivada de la ruta (N1)", () => {
-  it("entrar por /settings/memoria abre la pestaña de la organización", () => {
+  it("entrar por /settings/memoria abre la pestaña Memoria", async () => {
     setup("/settings/memoria");
-    expect(selected("Mi startup")).toBe(true);
+    expect(await screen.findByRole("tab", { name: "Memoria" })).toBeInTheDocument();
+    expect(selected("Memoria")).toBe(true);
+    expect(screen.getByText("memoria")).toBeVisible();
+  });
+
+  it("el contenido de Memoria no se ve fuera de su pestaña", async () => {
+    for (const url of ["/settings", "/settings/conexiones-ia"]) {
+      const { unmount } = setup(url);
+      await screen.findByRole("tab", { name: "Memoria" });
+      expect(screen.getByText("memoria")).not.toBeVisible();
+      unmount();
+    }
+  });
+
+  it("?block=memory también abre la pestaña Memoria, al final", async () => {
+    setup("/settings?block=memory");
+    await screen.findByRole("tab", { name: "Memoria" });
+    expect(selected("Memoria")).toBe(true);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Mi cuenta", "Mi startup", "Integraciones", "Memoria"]);
   });
 
   it("entrar por /settings/conexiones-ia abre la pestaña Integraciones y el bloque está presente", () => {
@@ -54,12 +75,12 @@ describe("Settings: pestaña derivada de la ruta (N1)", () => {
     setup("/settings");
     expect(selected("Mi cuenta")).toBe(true);
     go("/settings/memoria");
-    expect(selected("Mi startup")).toBe(true);
-    // Regla vigente de Settings (main): una entrada sin bloque no cambia la pestaña, así que atrás deja "Mi startup".
+    expect(selected("Memoria")).toBe(true);
+    // Regla vigente de Settings (main): una entrada sin bloque no cambia la pestaña, así que atrás deja "Memoria".
     go(-1);
-    expect(selected("Mi startup")).toBe(true);
+    expect(selected("Memoria")).toBe(true);
     go(1);
-    expect(selected("Mi startup")).toBe(true);
+    expect(selected("Memoria")).toBe(true);
   });
 
   it("un clic en la pestaña solo cambia el estado local y no toca la URL", () => {

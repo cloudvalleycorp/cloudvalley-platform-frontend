@@ -18,8 +18,8 @@ const KEEPS_READING = SHEETS_VISIBLE
   : "Si no se renueva, tu startup pasa a Basic y conservas todo lo cargado y tus reportes.";
 
 export const PREMIUM_CONTACT_CTA = "Hablar sobre Premium";
-/** Enlace a lo que puede hacer una IA conectada: lo usan Tu plan de la startup y del fondo. */
-export const AI_CAN_DO_LINK = "Ver qué puede hacer una IA conectada";
+/** Enlace a lo que puedes hacer con Claude: lo usan Tu plan de la startup y del fondo. */
+export const AI_CAN_DO_LINK = "Ver qué puedes hacer con Claude";
 
 const MAX_MB = Math.round(DEFAULT_MAX_UPLOAD_BYTES / (1024 * 1024));
 
@@ -30,7 +30,7 @@ export const ASSISTANT_FEATURE = "Asistente para consultar tus datos y generar f
 export const ASSISTANT_FEATURE_OWNER = "Asistente para consultar tus datos, generar fórmulas y crear métricas y reportes que tú confirmas";
 export const PREMIUM_FEATURES: readonly string[] = SHEETS_VISIBLE
   ? ["Subir planillas .xlsx, .xls y .csv, y conectar Google Sheets", "Propuesta de a qué métrica va cada dato"]
-  : ["Conexión con tu IA (por ejemplo, Claude) para consultar y cargar tus métricas"];
+  : ["Conexión con Claude para consultar y cargar tus métricas"];
 export const ASSISTANT_UNAVAILABLE = "El Asistente no está disponible en tu cuenta por ahora.";
 export const ASSISTANT_UNAVAILABLE_FUND = "El Asistente no está disponible para tu fondo por ahora.";
 export const ASSISTANT_UNVERIFIED = "No pudimos verificar tus consultas de IA en este momento.";
@@ -55,9 +55,9 @@ export const PREMIUM_OFFER: { title: string; lead: string; listTitle: string; it
   ? PREMIUM_OFFER_SHEETS
   : {
       ...PREMIUM_OFFER_SHEETS,
-      lead: "Con Premium conectas tu IA, por ejemplo Claude, con los datos de tu startup.",
+      lead: "Con Premium conectas Claude con los datos de tu startup.",
       listTitle: "Además de lo que ya tienes:",
-      items: ["Consultas tus métricas desde tu IA.", "Cargas valores desde tu IA. Cada uno queda marcado como cargado desde una IA y puedes deshacer una carga reciente desde tu IA."],
+      items: ["Consultas tus métricas desde Claude.", "Cargas valores desde Claude. Cada uno queda marcado como cargado desde una IA y puedes deshacer una carga reciente desde Claude."],
       moreAi: "Tienes más consultas del Asistente al mes.",
     };
 

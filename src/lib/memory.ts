@@ -187,9 +187,9 @@ export type McpConnectionsList = {
   org_enabled: boolean | null;
   switch: boolean | null;
   /** Clientes de IA habilitados (backend `mcp_oauth_clients.list_enabled_clients`, verificado en código). Texto del admin de CloudValley, no de un tercero, pero se muestra como texto plano. */
-  clients: McpPublicClient[];
-  /** URL a pegar en la IA. `null` si falta o no es https: nunca se inventa. */
-  direction: string | null;
+  clients?: McpPublicClient[] | null;
+  /** URL a pegar en Claude. Puede faltar o ser `null` (sin plan el servidor dejará de enviarla): nunca se inventa. */
+  direction?: string | null;
   /** Valor efectivo de la regla de dueños. `null` si no se pudo leer. */
   owners_only: boolean | null;
   has_active_owner: boolean | null;

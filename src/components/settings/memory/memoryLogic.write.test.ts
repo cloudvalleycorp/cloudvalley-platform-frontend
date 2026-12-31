@@ -47,11 +47,11 @@ describe("undoFailureText", () => {
 describe("revertToastText con los contadores nuevos", () => {
   const base = { reverted: 3, discarded: 0, skipped: 0, skipped_no_permission: 0, truncated: false, brain_version: 1, pending: 0 };
   it("sin contadores nuevos (backend viejo) queda igual", () => {
-    expect(revertToastText(base, "startup", false)).toBe("Se archivaron 3 entradas de esta IA.");
+    expect(revertToastText(base, "startup", false)).toBe("Se archivaron 3 entradas de esta conexión.");
   });
   it("omitidas por persona y no reinstaladas: texto agregado, sin lista por fila", () => {
     const msg = revertToastText({ ...base, skipped_by_person: 2, not_reinstated: 1 }, "startup", false);
-    expect(msg).toContain("Se archivaron 3 entradas de esta IA.");
+    expect(msg).toContain("Se archivaron 3 entradas de esta conexión.");
     expect(msg).toContain("1 entrada que escribió una persona de tu equipo");
     expect(msg).toContain("2 entradas que editó una persona de tu equipo se quedaron en uso");
   });
@@ -68,7 +68,7 @@ describe("nombreConexion", () => {
     const list = [e({ ai_session: "c1" }), e({ ai_session: "c1", connection: { client: "Claude", date: null, person_name: "Ana" } })];
     expect(connectionName(list, "c1")).toBe("Ana");
   });
-  it("sin persona no cae a author_name: null (los textos dicen 'esta IA')", () => {
+  it("sin persona no cae a author_name: null (los textos dicen 'esta conexión')", () => {
     expect(connectionName([e({ ai_session: "c1", connection: { client: "Claude", date: null } })], "c1")).toBeNull();
     expect(connectionName([e({ ai_session: "c1" })], "c1")).toBeNull();
     expect(connectionName([e({ ai_session: "c1" })], undefined)).toBeNull();

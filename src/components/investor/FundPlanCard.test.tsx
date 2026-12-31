@@ -38,14 +38,14 @@ describe("FundPlanCard (trato de tú)", () => {
 
   it("ofrece ver qué puede hacer una IA conectada y lleva a Conexiones de IA", async () => {
     renderIt();
-    expect(await screen.findByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
+    expect(await screen.findByRole("link", { name: "Ver qué puedes hacer con Claude" })).toHaveAttribute("href", "/settings/conexiones-ia");
   });
 
   it("con causa: el enlace de la IA conectada va después de la causa", async () => {
     response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
     renderIt();
     const cause = await screen.findByTestId("fund-plan-cause");
-    const link = screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" });
+    const link = screen.getByRole("link", { name: "Ver qué puedes hacer con Claude" });
     expect(cause.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -180,6 +180,6 @@ describe("FundPlanCard: enlace a lo que puede hacer una IA con cupo lleno", () =
     response = () => json({ fund_plan: fp({ available: 0, occupied: 10, connected_count: 8, reserved_invites_count: 2 }) });
     renderIt();
     expect(await screen.findByTestId("fund-plan-cause")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
+    expect(screen.getByRole("link", { name: "Ver qué puedes hacer con Claude" })).toHaveAttribute("href", "/settings/conexiones-ia");
   });
 });

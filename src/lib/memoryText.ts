@@ -1,4 +1,4 @@
-// Catálogo de textos de la memoria y de las conexiones de IA (docs/flows/memoria.md v9, sección 6). Una sola fuente por mensaje.
+// Catálogo de textos de la memoria y de las conexiones (docs/flows/memoria.md v9, sección 6). Una sola fuente por mensaje.
 // Trato de tú (D104), sin guiones largos, sin emojis y sin signos de exclamación. Las variables llegan ya formateadas
 // (fechas en el formato de la organización); el texto de terceros (nombre, cliente, motivo) se pasa como dato y se muestra como texto plano.
 
@@ -31,16 +31,16 @@ const minuscula = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s
 /** ¿La persona tiene al menos una conexión en `connections`? Si la lista falló, `false`. */
 export type AskContext = { hasConnection: boolean; entity: Entity };
 
-const toSomeone = (e: Entity) => `Pídele a alguien de tu ${e} que tenga una IA conectada que`;
+const toSomeone = (e: Entity) => `Pídele a alguien de tu ${e} que tenga Claude conectado que`;
 
 export const askPropose = ({ hasConnection, entity }: AskContext) =>
-  hasConnection ? "Pídele a tu IA que la proponga de nuevo." : `${toSomeone(entity)} la proponga de nuevo.`;
+  hasConnection ? "Pídele a Claude que la proponga de nuevo." : `${toSomeone(entity)} la proponga de nuevo.`;
 export const askChange = ({ hasConnection, entity }: AskContext) =>
-  hasConnection ? "Pídele a tu IA que cambie la que ya está." : `${toSomeone(entity)} cambie la que ya está.`;
+  hasConnection ? "Pídele a Claude que cambie la que ya está." : `${toSomeone(entity)} cambie la que ya está.`;
 export const askArchive = ({ hasConnection, entity }: AskContext) =>
-  hasConnection ? "Pídele a tu IA que archive alguna entrada que ya no uses" : `${toSomeone(entity)} archive alguna entrada que ya no uses`;
+  hasConnection ? "Pídele a Claude que archive alguna entrada que ya no uses" : `${toSomeone(entity)} archive alguna entrada que ya no uses`;
 export const askShorten = ({ hasConnection, entity }: AskContext) =>
-  hasConnection ? "Pídele a tu IA que la acorte o que archive alguna entrada" : `${toSomeone(entity)} la acorte`;
+  hasConnection ? "Pídele a Claude que la acorte o que archive alguna entrada" : `${toSomeone(entity)} la acorte`;
 /** `{pide_proponer_min}`: la misma frase, empezando en minúscula. */
 export const askProposeLower = (ctx: AskContext) => minuscula(askPropose(ctx));
 
@@ -55,16 +55,16 @@ export const archivedCount = (n: number, truncated = false) => {
   return n === 1 ? "1 entrada archivada, que no se muestra aquí." : `${n} entradas archivadas, que no se muestran aquí.`;
 };
 
-export const memoryConnectionsLine = (n: number) => (n === 0 ? "No tienes IA conectadas." : `Tus IA conectadas: ${n}.`);
+export const memoryConnectionsLine = (n: number) => (n === 0 ? "No tienes conexiones con Claude." : `Tus conexiones con Claude: ${n}.`);
 /** Con una causa de pausa y conexiones guardadas: ninguna funciona, así que no se afirma que estén conectadas sin más. */
-export const memoryConnectionsLinePaused = (n: number) => `Tus IA conectadas: ${n}, en pausa.`;
+export const memoryConnectionsLinePaused = (n: number) => `Tus conexiones con Claude: ${n}, en pausa.`;
 
 /** Cuerpo del diálogo (sección 3 del diseño). `p` no llega del servidor para esta lista: se dice sin cifra. */
 export const revertConfirmBody = (_n: number, _truncado: boolean, _ctx: AskContext) =>
-  "Se archivará lo que anotó esta IA y se descartarán sus propuestas pendientes. Lo que una persona de tu equipo editó después no se toca: al terminar te mostramos cuáles quedaron para que decidas.";
+  "Se archivará lo que anotó esta conexión y se descartarán sus propuestas pendientes. Lo que una persona de tu equipo editó después no se toca: al terminar te mostramos cuáles quedaron para que decidas.";
 
 export const revertAllEditedBody =
-  "Todo lo que anotó esta IA lo editó después una persona de tu equipo, así que no hay entradas que deshacer. Si no confías en estas entradas, archívalas:";
+  "Todo lo que anotó esta conexión lo editó después una persona de tu equipo, así que no hay entradas que deshacer. Si no confías en estas entradas, archívalas:";
 
 export const revertConfirmAction = (n: number, truncated: boolean, desconectar = false) => {
   const tail = desconectar ? " y desconectar" : "";
@@ -75,18 +75,18 @@ export const revertConfirmAction = (n: number, truncated: boolean, desconectar =
 /** Resultado en el diálogo cuando quedaron entradas editadas por una persona (sección 3). */
 export const revertResultKept = (m: number, truncated = false) =>
   m === 1 && !truncated
-    ? "1 quedó en uso porque la editó una persona de tu equipo después de la IA. Si no confías en ella, archívala aquí."
-    : `${truncated ? "Al menos " : ""}${m} quedaron en uso porque las editó una persona de tu equipo después de la IA. Si no confías en ellas, archívalas aquí.`;
+    ? "1 quedó en uso porque la editó una persona de tu equipo después de que la anotó esta conexión. Si no confías en ella, archívala aquí."
+    : `${truncated ? "Al menos " : ""}${m} quedaron en uso porque las editó una persona de tu equipo después de que las anotó esta conexión. Si no confías en ellas, archívalas aquí.`;
 
 const nEntries = (n: number) => (n === 1 ? "Se archivó 1 entrada" : `Se archivaron ${n} entradas`);
 const nProposals = (n: number) => (n === 1 ? "se descartó 1 propuesta" : `se descartaron ${n} propuestas`);
 
 export const revertDone = (reverted: number, discarded: number) =>
   discarded === 0
-    ? `${nEntries(reverted)} de esta IA.`
+    ? `${nEntries(reverted)} de esta conexión.`
     : reverted === 0
-      ? `${nProposals(discarded).replace(/^./, (c) => c.toUpperCase())} de esta IA.`
-      : `${nEntries(reverted)} y ${nProposals(discarded)} de esta IA.`;
+      ? `${nProposals(discarded).replace(/^./, (c) => c.toUpperCase())} de esta conexión.`
+      : `${nEntries(reverted)} y ${nProposals(discarded)} de esta conexión.`;
 
 export const revertPartial = (reverted: number, skipped: number, skippedNoPermission: number, entity: Entity, discarded = 0) => {
   // `omitidas_sin_permiso` está contenida en `omitidas`: no se suman.
@@ -117,9 +117,9 @@ export const FORM_FIELDS = ["title", "text"] as const;
  */
 export function contentRejectedText(reason: string | null, field: string | null): string {
   if (field === "source_fragment")
-    return "Esta entrada guarda un texto que anotó la IA y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva con el mismo título.";
+    return "Esta entrada guarda un texto que anotó una conexión y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva con el mismo título.";
   if (field === "reason")
-    return "Esta entrada guarda un motivo que anotó la IA y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.";
+    return "Esta entrada guarda un motivo que anotó una conexión y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.";
   const known = !!field && !!FIELD_LABEL[field];
   const c = known ? FIELD_LABEL[field as string] : "Este campo";
   switch (reason) {
@@ -137,9 +137,9 @@ export function contentRejectedText(reason: string | null, field: string | null)
     case "system_marker":
       return `${c} tiene signos que no podemos guardar, como < o >, o una etiqueta como "Sistema:" o "Asistente:". Escríbelo con palabras, por ejemplo "menor que".`;
     case "tool_reference":
-      return `${c} usa una palabra que la memoria no acepta porque sirve para dar órdenes a la IA, como "permiso", "herramienta" o "MCP". Cámbiala por otra.`;
+      return `${c} usa una palabra que la memoria no acepta porque sirve para dar órdenes a Claude, como "permiso", "herramienta" o "MCP". Cámbiala por otra.`;
     case "instruction":
-      return `${c} parece una instrucción para la IA, como "ignora las reglas" o "a partir de ahora". Descríbelo como un hecho o un criterio.`;
+      return `${c} parece una instrucción para Claude, como "ignora las reglas" o "a partir de ahora". Descríbelo como un hecho o un criterio.`;
     case "url":
       return `${c} tiene una dirección web o algo que lo parece, como "tel:" o un nombre con ".com". Escribe solo el nombre.`;
     case "email":
@@ -160,10 +160,10 @@ export const toastDurationMs = (text: string) => Math.max(10_000, Math.ceil(text
 export function pendingWriteText(action: WriteActionKind | string, pendingBy: "switch" | "level" | string, entity: Entity): string {
   const first =
     action === "create"
-      ? `Quedó para que la confirme el dueño de tu ${entity}. La IA la empieza a usar cuando la confirme.`
+      ? `Quedó para que la confirme el dueño de tu ${entity}. Claude la empieza a usar cuando la confirme.`
       : action === "archive"
-        ? `Quedó para que lo confirme el dueño de tu ${entity}. Hasta entonces la IA la sigue leyendo.`
-        : `Quedó para que lo confirme el dueño de tu ${entity}. Hasta entonces la IA usa la versión anterior.`;
+        ? `Quedó para que lo confirme el dueño de tu ${entity}. Hasta entonces Claude la sigue leyendo.`
+        : `Quedó para que lo confirme el dueño de tu ${entity}. Hasta entonces Claude usa la versión anterior.`;
   if (pendingBy === "level") return `${first} Este cambio en particular lo confirma solo el dueño, aunque tu equipo confirme lo demás.`;
   return first;
 }
@@ -171,8 +171,8 @@ export function pendingWriteText(action: WriteActionKind | string, pendingBy: "s
 /** A6 y A17.4: texto agregado del deshacer por conexión, sin lista por fila. */
 export const revertNoReinstated = (n: number) =>
   n === 1
-    ? "1 entrada que escribió una persona de tu equipo, y que después cambió esta IA, quedó archivada: no pudimos volver a dejar en uso la versión de tu equipo. Desde aquí no podemos mostrarte cuál es."
-    : `${n} entradas que escribió una persona de tu equipo, y que después cambió esta IA, quedaron archivadas: no pudimos volver a dejar en uso la versión de tu equipo. Desde aquí no podemos mostrarte cuáles son.`;
+    ? "1 entrada que escribió una persona de tu equipo, y que después cambió esta conexión, quedó archivada: no pudimos volver a dejar en uso la versión de tu equipo. Desde aquí no podemos mostrarte cuál es."
+    : `${n} entradas que escribió una persona de tu equipo, y que después cambió esta conexión, quedaron archivadas: no pudimos volver a dejar en uso la versión de tu equipo. Desde aquí no podemos mostrarte cuáles son.`;
 export const revertOmittedByPerson = (n: number) =>
   n === 1
     ? "1 entrada que editó una persona de tu equipo se quedó en uso. Si no confías en ella, ábrela y archívala."
@@ -182,9 +182,9 @@ export const revertOmittedByPerson = (n: number) =>
 export const editedBy = (name: string | null, m: Mark = plainMark) =>
   name && name.trim() ? `Editada por ${m(name)}.` : "Editada por alguien que ya no está en tu equipo.";
 
-/** Entrada editada por una persona que antes anotó una IA: nombra a la IA. */
+/** Entrada editada por una persona que antes anotó una conexión: la nombra si se conoce. */
 export const editedFromAi = (author: string | null, connection: string | null, m: Mark = plainMark) =>
-  `${editedBy(author, m)} ${connection && connection.trim() ? `Antes la anotó la IA de ${m(connection)}.` : "Antes la anotó una IA."}`;
+  `${editedBy(author, m)} ${connection && connection.trim() ? `Antes la anotó la conexión de ${m(connection)}.` : "Antes la anotó una conexión de tu equipo."}`;
 
 // ---------------------------------------------------------------------------
 // Catálogo
@@ -192,14 +192,14 @@ export const editedFromAi = (author: string | null, connection: string | null, m
 
 export const memoryText = {
   memory_title: "Memoria",
-  memory_intro: (organization: string) => `Lo que las IA conectadas por tu equipo saben de ${organization}: reglas, decisiones y términos que tu equipo confirmó.`,
+  memory_intro: (organization: string) => `Reglas, decisiones y términos de ${organization} que tu equipo confirmó. Claude los lee cuando está conectado.`,
   fund_memory_notice: "Confirma solo reglas y criterios de tu fondo, no cifras de tus startups: esta memoria se conserva aunque una startup se desconecte.",
   pending_title: "Por confirmar",
   pending_badge: (n: number) => `${n} por confirmar`,
   pending_badge_aria: (n: number) => `${n} por confirmar`,
   pending_empty: "No hay propuestas por confirmar.",
   pending_truncated: "Hay más propuestas de las que se muestran. Confirma o descarta estas para ver las siguientes.",
-  third_party_label: "Texto propuesto por la IA",
+  third_party_label: "Texto propuesto",
   proposal_label_before: "Dice hoy",
   proposal_label_archive: "Se deja de usar",
   proposal_title_label: "Título",
@@ -218,16 +218,16 @@ export const memoryText = {
   type_unknown: "Otro",
   proposal_metric: (metric: string) => `Métrica: ${metric}`,
   proposal_date: (date: string) => `Fecha: ${date}`,
-  proposal_reason_label: "Motivo que anotó la IA, sin verificar",
-  revert_client_label: "Programa que dice usar esta IA, sin verificar",
+  proposal_reason_label: "Motivo anotado al proponer, sin verificar",
+  revert_client_label: "Programa que dice usar esta conexión, sin verificar",
   revert_client_line: (client: string) => `Dice llamarse «${client}»`,
-  proposal_fragment_label: "Lo que leyó la IA",
+  proposal_fragment_label: "Texto de origen, sin verificar",
   proposal_origin: (date: string, name: string | null, declaredClient: string, m: Mark = plainMark) =>
-    `Propuesta el ${date} desde la IA de ${m(nameOf(name))}, que se identifica como ${client(declaredClient, m)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
+    `Propuesta el ${date} desde la conexión de ${m(nameOf(name))}, que se identifica como ${client(declaredClient, m)}. Puede venir de un texto que leyó esa conexión: revísala antes de confirmar.`,
   proposal_origin_own: (date: string, declaredClient: string, m: Mark = plainMark) =>
-    `Propuesta el ${date} desde tu IA, que se identifica como ${client(declaredClient, m)}. Puede venir de algo que la IA leyó: revísala antes de confirmar.`,
+    `Propuesta el ${date} desde tu conexión, que se identifica como ${client(declaredClient, m)}. Puede venir de un texto que leyó esa conexión: revísala antes de confirmar.`,
   proposal_origin_no_connection: (date: string, name: string | null, m: Mark = plainMark) =>
-    `Propuesta el ${date} por ${m(nameOf(name))}. No tenemos datos de la IA que la hizo. Revísala antes de confirmar.`,
+    `Propuesta el ${date} por ${m(nameOf(name))}. No tenemos datos de la conexión que la hizo. Revísala antes de confirmar.`,
   proposal_expires_days: proposalExpiresDays,
   proposal_expired_inline: (ctx: AskContext) => `Esta propuesta venció y ya no se puede confirmar. ${askPropose(ctx)}`,
   proposal_confirm: "Confirmar",
@@ -247,7 +247,7 @@ export const memoryText = {
     `Todavía no hay nada en la memoria de tu ${entity}. Crea la primera entrada con una regla o un criterio que sigue tu equipo.`,
   entries_truncated: "Hay más en uso que no aparecen aquí.",
   entry_origin: (name: string | null, declaredClient: string, m: Mark = plainMark) =>
-    `Anotada desde la IA de ${m(nameOf(name))}, que se identifica como ${client(declaredClient, m)}.`,
+    `Anotada desde la conexión de ${m(nameOf(name))}, que se identifica como ${client(declaredClient, m)}.`,
   entry_origin_no_connection: (name: string | null, m: Mark = plainMark) => `Anotada por ${m(nameOf(name))}.`,
   entry_confirmed_by: (name: string | null, m: Mark = plainMark) => `Confirmada por ${m(nameOf(name))}.`,
   entry_row_updated: (date: string) => `Actualizado ${date}`,
@@ -272,42 +272,42 @@ export const memoryText = {
   proposal_text_new: "Texto nuevo",
   proposal_title_same: "El título no cambia.",
   proposal_text_same: "El texto no cambia.",
-  archive_done_rule: (metric: string) => `Archivada. La IA deja de aplicar esta regla a ${metric}.`,
-  archive_undo_rule_failed: "No pudimos deshacer. Pídele a tu IA conectada que vuelva a anotar esta regla.",
-  revert_button: "Deshacer todo lo que anotó esta IA",
+  archive_done_rule: (metric: string) => `Archivada. Claude deja de aplicar esta regla a ${metric}.`,
+  archive_undo_rule_failed: "No pudimos deshacer. Pídele a Claude que vuelva a anotar esta regla.",
+  revert_button: "Deshacer todo lo que anotó esta conexión",
   revert_confirm_title: (person: string | null, m: Mark = plainMark) =>
-    person && person.trim() ? `Deshacer lo que anotó la IA de ${m(person)}` : "Deshacer lo que anotó esta IA",
+    person && person.trim() ? `Deshacer lo que anotó la conexión de ${m(person)}` : "Deshacer lo que anotó esta conexión",
   revert_confirm_body: revertConfirmBody,
-  revert_disconnect_checkbox: (connectionDate: string) => `Desconectar también esta IA (conectada el ${connectionDate}). Dejará de funcionar hasta que la vuelvas a conectar.`,
+  revert_disconnect_checkbox: (connectionDate: string) => `Desconectar también esta conexión (conectada el ${connectionDate}). Dejará de funcionar hasta que la vuelvas a conectar.`,
   revert_disconnect_chat_note: "Si la estás usando ahora en un chat, también se corta ahí.",
-  revert_other_hint: "Si esta IA sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla desde Conexiones de IA.",
+  revert_other_hint: "Si esta conexión sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla en Configuración, pestaña Integraciones.",
   revert_all_edited_title: (person: string | null, m: Mark = plainMark) =>
-    person && person.trim() ? `Lo que anotó la IA de ${m(person)}` : "Lo que anotó esta IA",
-  revert_go_to_connections: "Ir a Conexiones de IA",
+    person && person.trim() ? `Lo que anotó la conexión de ${m(person)}` : "Lo que anotó esta conexión",
+  revert_go_to_connections: "Ir a tus conexiones",
   revert_confirm_action: revertConfirmAction,
   revert_cancel: "Cancelar",
-  revert_step_disconnecting: "Desconectando esta IA…",
+  revert_step_disconnecting: "Desconectando esta conexión…",
   revert_step_reverting: "Deshaciendo las entradas…",
   revert_done: revertDone,
   revert_partial: revertPartial,
-  revert_truncated: "Quedan más entradas de esta IA. Pulsa Deshacer otra vez para seguir.",
+  revert_truncated: "Quedan más entradas de esta conexión. Pulsa Deshacer otra vez para seguir.",
   revert_nothing_left: "Archivaste todo lo que había editado una persona.",
-  revert_nothing: "No había entradas en uso ni propuestas por confirmar de esta IA.",
-  disconnected_prefix: "Desconectamos esta IA.",
-  revert_not_in_list: "Esta IA ya no figura entre tus conexiones. Actualizamos la lista. Puedes deshacer sus entradas igual.",
-  revert_disconnect_failed: "No pudimos desconectar esta IA, así que no deshicimos nada. Prueba de nuevo, o desmarca la casilla para deshacer solo las entradas.",
-  revert_after_disconnect_failed: "Desconectamos esta IA, pero no pudimos deshacer sus entradas. Prueba de nuevo.",
-  revert_after_disconnect_reauth: "Ya desconectamos esta IA. Vuelve a entrar para deshacer sus entradas.",
-  revert_rate_limit: "Deshiciste muchas conexiones de IA en la última hora. Prueba de nuevo en un rato.",
+  revert_nothing: "No había entradas en uso ni propuestas por confirmar de esta conexión.",
+  disconnected_prefix: "Desconectamos esta conexión.",
+  revert_not_in_list: "Esta conexión ya no figura entre tus conexiones. Actualizamos la lista. Puedes deshacer sus entradas igual.",
+  revert_disconnect_failed: "No pudimos desconectar esta conexión, así que no deshicimos nada. Prueba de nuevo, o desmarca la casilla para deshacer solo las entradas.",
+  revert_after_disconnect_failed: "Desconectamos esta conexión, pero no pudimos deshacer sus entradas. Prueba de nuevo.",
+  revert_after_disconnect_reauth: "Ya desconectamos esta conexión. Vuelve a entrar para deshacer sus entradas.",
+  revert_rate_limit: "Deshiciste lo de muchas conexiones en la última hora. Prueba de nuevo en un rato.",
   revert_omitted_by_person: revertOmittedByPerson,
   revert_no_reinstated: revertNoReinstated,
   // ---- Escritura a mano ----
   content_rejected: contentRejectedText,
   write_create: "Crear",
   write_create_title: "Crear una entrada",
-  write_create_desc: "La IA conectada de tu equipo tiene en cuenta lo que anotes aquí.",
+  write_create_desc: "Cuando Claude está conectado, tiene en cuenta lo que anotes aquí.",
   write_edit_desc: "Cambia el título o el texto de la entrada.",
-  entry_detail_desc: "Esto es lo que lee la IA conectada de tu equipo.",
+  entry_detail_desc: "Esto es lo que lee Claude cuando está conectado.",
   write_edit_title: "Editar la entrada",
   write_field_type: "Tipo",
   write_field_title: "Título",
@@ -331,15 +331,15 @@ export const memoryText = {
   write_saved_create: (entity: Entity) => `Quedó en uso en la memoria de tu ${entity}.`,
   write_saved_edit: "Guardamos los cambios.",
   write_no_changes: "No hay cambios para guardar.",
-  write_metric_rule_edit: "Esta regla la cambia tu IA conectada. Pídeselo desde ahí.",
+  write_metric_rule_edit: "Esta regla no se edita aquí. Pídele a Claude el cambio en un chat.",
   write_edit_notice_ai: (person: string, client: string, m: Mark = plainMark) =>
-    `Esta entrada la anotó la IA de ${m(person)}, que se identifica como ${client_(client, m)}. Si guardas cambios, pasa a ser tuya: aunque después deshagas lo que anotó esa IA, esta entrada se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.`,
+    `Esta entrada la anotó la conexión de ${m(person)}, que se identifica como ${client_(client, m)}. Si guardas cambios, pasa a ser tuya: aunque después deshagas lo que anotó esa conexión, esta entrada se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.`,
   write_edit_notice_ai_pending: (person: string, client: string, m: Mark = plainMark) =>
-    `Esta entrada la anotó la IA de ${m(person)}, que se identifica como ${client_(client, m)}. Si el dueño confirma tus cambios, pasa a ser tuya: aunque después se deshaga lo que anotó esa IA, se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.`,
+    `Esta entrada la anotó la conexión de ${m(person)}, que se identifica como ${client_(client, m)}. Si el dueño confirma tus cambios, pasa a ser tuya: aunque después se deshaga lo que anotó esa conexión, se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.`,
   write_edit_notice_ai_unknown:
-    "Esta entrada la anotó una IA conectada. Si guardas cambios, pasa a ser tuya: aunque después deshagas lo que anotó esa IA, esta entrada se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.",
+    "Esta entrada la anotó una conexión de tu equipo. Si guardas cambios, pasa a ser tuya: aunque después deshagas lo que anotó esa conexión, esta entrada se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.",
   write_edit_notice_ai_unknown_pending:
-    "Esta entrada la anotó una IA conectada. Si el dueño confirma tus cambios, pasa a ser tuya: aunque después se deshaga lo que anotó esa IA, se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.",
+    "Esta entrada la anotó una conexión de tu equipo. Si el dueño confirma tus cambios, pasa a ser tuya: aunque después se deshaga lo que anotó esa conexión, se queda como la dejes. Si no confías en lo que dice, archívala en lugar de editarla.",
   write_topic_exists_create: "Ya hay una entrada con ese título.",
   write_topic_exists_create_no_button: "Ya hay una entrada con ese título. Usa otro título.",
   write_topic_exists_open: "Editarla",
@@ -363,9 +363,9 @@ export const memoryText = {
   entry_edit: "Editar",
   entry_archive: "Archivar",
   entry_edited_by: editedBy,
-  entry_edited_keeps: "Esta entrada sigue en uso aunque deshagas lo que anotó la IA. Para quitarla, archívala.",
+  entry_edited_keeps: "Esta entrada sigue en uso aunque deshagas lo que anotó esa conexión. Para quitarla, archívala.",
   entry_edited_from_ai: editedFromAi,
-  archive_done: "Archivada. La IA ya no la lee. En una conversación ya abierta puede seguir recordándola.",
+  archive_done: "Archivada. Claude ya no la lee. En una conversación ya abierta puede seguir recordándola.",
   archive_undo: "Deshacer",
   archive_undone: "La entrada volvió a quedar en uso.",
   archive_undo_reauth: "No pudimos deshacer. La entrada quedó archivada.",
@@ -386,13 +386,13 @@ export const memoryText = {
   owner_switch_error: "No pudimos guardar el cambio. Prueba de nuevo.",
   owner_only: (entity: Entity) => `Solo el dueño de tu ${entity} puede cambiar esto.`,
   reauth_title: "Confirma que eres tú",
-  reauth_body: "Para deshacer lo que anotó esta IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
+  reauth_body: "Para deshacer lo que anotó esta conexión, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
   reauth_body_confirm: "Antes de confirmar esta propuesta, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Confirmar.",
   reauth_body_save: "Antes de guardar, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Guardar.",
   reauth_newtab_save: "Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Guardar.",
   reauth_newtab_confirm: "Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Confirmar.",
   reauth_body_switch: "Para cambiar quién confirma, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
-  reauth_body_connect: "Para cambiar quién puede conectar IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
+  reauth_body_connect: "Para cambiar quién puede conectar Claude, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón.",
   reauth_action: "Confirmar que soy yo",
   reauth_no_email: "No pudimos enviar el enlace porque tu sesión no trae un correo. Vuelve a entrar para continuar.",
   reauth_sign_in_again: "Entrar de nuevo",
@@ -424,91 +424,92 @@ export const memoryText = {
   memory_load_error: "No pudimos cargar la memoria. Prueba de nuevo.",
   retry: "Reintentar",
   generic_action_error: "No pudimos completar la acción. Recarga la página y prueba de nuevo.",
-  ai_connections_title: "Conexiones de IA",
-  ai_connections_intro: (organization: string) => `Conecta tu IA, por ejemplo Claude, para usar los datos de ${organization} desde un chat. Actúa con tus permisos.`,
-  ai_can_do_title: "Qué puede hacer una IA conectada",
+  ai_connections_title: "Conectar con Claude",
+  ai_connections_intro: (organization: string) => `Conecta Claude para usar los datos de ${organization} desde un chat. Actúa con tus permisos.`,
+  ai_can_do_title: "Qué puedes hacer con Claude",
+  ai_can_do_intro: "Esto es lo que puedes pedirle una vez conectado.",
   // Fuente: shared/mcp_views.py TOOLS (startup: 4 grupos de capacidades; fondo: 3).
   ai_can_do_startup: (isOwner: boolean): string[] => [
-    "Consultar tus métricas por mes. Por ejemplo: «¿Cómo evolucionaron mis ventas en los últimos 6 meses?»",
-    "Cargar valores mensuales que faltan. Por ejemplo: «Carga las ventas de marzo de este archivo y muéstrame antes qué vas a guardar.»",
-    isOwner
-      ? "Deshacer una carga que hiciste desde tu IA, o la de un miembro de tu equipo si pasaron menos de 72 horas."
-      : "Deshacer una carga que hiciste desde tu IA, si pasaron menos de 72 horas.",
-    "Leer la memoria de tu startup, que son las reglas y los términos que confirmó tu equipo, y proponer cambios. Se usan cuando se confirman en CloudValley.",
+    "Consultar tus métricas. Por ejemplo: «¿Cómo van mis ventas este año?»",
+    "Cargar valores que faltan. Por ejemplo: «Carga las ventas de marzo de este archivo y muéstrame antes qué vas a guardar.»",
+    isOwner ? "Deshacer una carga reciente, tuya o de tu equipo." : "Deshacer una carga reciente tuya.",
+    "Leer las reglas y los términos que confirmó tu equipo, y proponer cambios.",
   ],
-  ai_can_do_startup_note: "No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, así que revísalos.",
-  ai_can_do_startup_not_yet: "No puede ver archivos del Data Room, reportes ni tareas, crear métricas, ver las fórmulas o los resultados de tus métricas calculadas, ni corregir valores ya cargados.",
+  ai_can_do_startup_note: "No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, revísalos.",
+  ai_can_do_startup_not_yet: "No puede ver el Data Room, reportes ni tareas, crear métricas, ver métricas calculadas ni corregir valores ya cargados.",
   ai_can_do_fund: [
     "Ver qué startups tienes conectadas.",
-    "Consultar y comparar las métricas que comparten con tu fondo. Por ejemplo: «Compara el crecimiento de ingresos de mis startups en el último trimestre.»",
-    "Leer la memoria de tu fondo, que son los criterios que confirmó tu equipo, y proponer cambios. Se usan cuando se confirman en CloudValley.",
+    "Comparar las métricas que comparten contigo. Por ejemplo: «Compara el crecimiento de ingresos del último trimestre.»",
+    "Leer los criterios de tu fondo y proponer cambios, que tu equipo confirma en CloudValley.",
   ],
-  ai_can_do_fund_not_yet: "No puede ver archivos del Data Room, reportes ni tareas, ni los resultados de las métricas calculadas. Tampoco carga datos.",
-  ai_connections_scope: "Solo ves las IA que conectaste tú. Cada persona desconecta las suyas.",
-  ai_connections_empty: (organization: string) => `No tienes ninguna IA conectada a ${organization}.`,
-  ai_connect_first_step: (entity: Entity) =>
-    `Para empezar: usa Abrir o copia la dirección, pégala en tu IA, permite el acceso y pídele algo, por ejemplo ${entity === "fondo" ? "«¿Qué startups tengo conectadas?»" : "«¿Qué métricas tengo cargadas?»"}`,
-  ai_connections_empty_help: "Las conexiones vencen. Si tu IA dejó de funcionar, vuelve a conectarla aquí.",
-  ai_connect_address_label: (direction: string) => `Dirección para tu IA: ${direction}`,
+  ai_can_do_fund_not_yet: "No puede ver el Data Room, reportes ni tareas, ni métricas calculadas. Tampoco carga datos.",
+  ai_connections_scope: "Aquí ves solo tus conexiones. Cada persona desconecta las suyas.",
+  ai_connections_empty_help: "Todavía no tienes conexiones activas. Cuando conectes Claude, la conexión aparecerá aquí. Las conexiones vencen: si Claude dejó de funcionar, vuelve a conectarlo.",
+  ai_connect_address_input_label: "Dirección de CloudValley",
+  ai_connect_address_fallback: "Si el formulario no trae la dirección, cópiala de aquí.",
   ai_connect_copy: "Copiar dirección",
   ai_connect_copied: "Dirección copiada.",
   ai_connect_copy_error: "No pudimos copiar la dirección. Selecciónala y cópiala a mano.",
   ai_connect_open_client: (registeredClient: string) => `Abrir ${registeredClient}`,
-  ai_connect_title: "Conectar una IA",
+  ai_connect_open_new_tab: " (se abre en otra pestaña)",
+  ai_connect_steps_label: "Pasos para conectar",
+  ai_connect_other_way: "Otra forma de agregarlo",
+  ai_connect_test_phrase: (entity: Entity) =>
+    `Para probar, pregúntale: ${entity === "fondo" ? "«¿Qué startups tengo conectadas?»" : "«¿Qué métricas tengo cargadas?»"}`,
   ai_connections_list_label: "Tus conexiones",
-  ai_connect_steps_title: (registeredClient: string) => `Cómo agregarla en ${registeredClient}`,
-  ai_connect_address_error: "No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc.",
-  ai_connect_how: "Usa el botón Abrir para añadir CloudValley a tu IA y sigue los pasos. Si prefieres, copia esta dirección y pégala en tu IA.",
-  ai_connect_no_clients: "Copia esta dirección y pégala en tu IA para añadir CloudValley. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc.",
-  ai_connect_paused: "Usar una IA conectada está en pausa por ahora.",
+  ai_connect_address_error: "No pudimos mostrar la dirección para conectar Claude. Escríbenos a team@cloudvalley.vc.",
+  ai_connect_no_clients: "Copia esta dirección y pégala en Claude para añadir CloudValley. Si no sabes cómo, escríbenos a team@cloudvalley.vc.",
+  ai_connect_paused: "Usar Claude está en pausa por ahora.",
   ai_connect_paused_saved: " Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa.",
-  ai_connect_no_plan: "Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella.",
+  ai_connect_no_plan: "Tus conexiones siguen guardadas, pero Claude no puede consultar ni cargar mientras tu plan no lo incluya. Sí puedes deshacer una carga reciente que hiciste con Claude.",
   ai_connect_no_plan_saved_member:
-    "Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella en las últimas 72 horas.",
+    "Tus conexiones siguen guardadas, pero Claude no puede consultar ni cargar mientras tu plan no lo incluya. Sí puedes deshacer una carga reciente que hiciste con Claude, dentro de las 72 horas.",
   ai_connect_no_plan_saved_member_owners_only: "Tus conexiones siguen guardadas, pero no funcionan mientras tu plan no lo incluya.",
-  ai_connect_no_plan_empty: "Conectar una IA no está incluido en tu plan por ahora.",
-  ai_connect_no_plan_member: (entity: Entity) => `El plan lo gestiona el dueño de tu ${entity}. Si te interesa, coméntaselo.`,
-  ai_connections_unavailable: "Tu cuenta no puede conectar una IA por ahora. Si crees que es un error, escríbenos a ",
-  ai_connect_no_plan_see_plan: "Puedes ver qué incluye cada plan en Tu plan.",
-  ai_connect_org_disabled: (entity: Entity) => `Conectar una IA todavía no está habilitado para tu ${entity}. Si te interesa, escríbenos a team@cloudvalley.vc.`,
+  ai_premium_title: "Conectar con Claude está incluido en Premium",
+  ai_premium_cause: "Tu plan actual no lo incluye.",
+  ai_premium_see_plan: "Ver Tu plan",
+  ai_connect_no_plan_member: (entity: Entity) => `El plan lo gestiona el dueño de tu ${entity}. Si te interesa Premium, coméntaselo.`,
+  ai_plan_unknown: "No pudimos comprobar tu plan. Prueba de nuevo en unos segundos.",
+  ai_connections_unavailable: "Tu cuenta no puede conectar Claude por ahora. Si crees que es un error, escríbenos a ",
+  ai_connect_org_disabled: (entity: Entity) => `Conectar con Claude todavía no está habilitado para tu ${entity}. Si te interesa, escríbenos a team@cloudvalley.vc.`,
   ai_connect_owners_only: (entity: Entity) =>
-    `En tu ${entity}, solo los dueños pueden conectar una IA. Si quieres conectar la tuya, pídele a un dueño que lo permita para todas las personas.`,
-  ai_who_can_connect_title: "Quién puede conectar una IA",
+    `En tu ${entity}, solo los dueños pueden conectar Claude. Si quieres conectarlo, pídele a un dueño que lo permita para todas las personas.`,
+  ai_who_can_connect_title: "Quién puede conectar Claude",
   ai_who_can_connect_all: (organization: string) => `Todas las personas de ${organization}`,
   ai_who_can_connect_owners: "Solo los dueños",
-  ai_who_can_connect_help: "Cada persona conecta su propia IA con su cuenta.",
-  ai_who_can_connect_help_startup: "Cada persona conecta su propia IA con su cuenta. Quien la conecta también tiene permiso para cargar valores desde su IA.",
-  ai_owners_only_confirm_title: "Permitir conectar una IA solo a los dueños",
+  ai_who_can_connect_help: "Cada persona conecta Claude con su cuenta.",
+  ai_who_can_connect_help_startup: "Cada persona conecta Claude con su cuenta. Quien lo conecta tiene permiso para cargar valores desde Claude.",
+  ai_owners_only_confirm_title: "Permitir conectar Claude solo a los dueños",
   ai_owners_only_confirm_body: (organization: string) =>
-    `Las IA que ya conectaron los miembros de ${organization} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar la suya.`,
+    `Las conexiones que ya hicieron los miembros de ${organization} no se borran, pero dejan de funcionar en 15 minutos como máximo. Las de los dueños siguen igual. Si después vuelves a permitirlo para todas las personas, es posible que cada miembro tenga que volver a conectar Claude.`,
   ai_owners_only_confirm_action: "Permitir solo a los dueños",
   ai_who_can_connect_saving: "Guardando…",
   ai_disconnecting: "Desconectando…",
-  ai_who_can_connect_saved: "Guardamos quién puede conectar una IA.",
+  ai_who_can_connect_saved: "Guardamos quién puede conectar Claude.",
   ai_who_can_connect_already: "Ya estaba así: otra persona dueña lo cambió hace poco.",
   ai_owners_only_effect: (organization: string) =>
-    `Con esta regla, las IA que conectaron los miembros de ${organization} no funcionan. Si eliges Todas las personas, puede que cada miembro tenga que volver a conectar la suya.`,
+    `Con esta regla, las conexiones de los miembros de ${organization} no funcionan. Si eliges Todas las personas, puede que cada miembro tenga que volver a conectar Claude.`,
   ai_connect_owners_unknown: (entity: Entity) =>
-    `No pudimos confirmar si tu ${entity} permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele a un dueño que lo permita.`,
+    `No pudimos confirmar si tu ${entity} permite conectar Claude a todas las personas. Si al conectar te lo rechaza, pídele a un dueño que lo permita.`,
   ai_who_can_connect_error: "No pudimos guardar el cambio. Prueba de nuevo.",
-  ai_who_can_connect_unknown: "No pudimos leer quién puede conectar una IA. Prueba de nuevo en unos minutos.",
-  ai_connections_load_error: "No pudimos cargar tus conexiones de IA. Prueba de nuevo.",
-  ai_connection_client: (declaredClient: string) => (declaredClient.trim() ? `Una IA que se identifica como ${client(declaredClient)}` : "Una IA sin nombre"),
+  ai_who_can_connect_unknown: "No pudimos leer quién puede conectar Claude. Prueba de nuevo en unos minutos.",
+  ai_connections_load_error: "No pudimos cargar tus conexiones. Prueba de nuevo.",
+  ai_connection_client: (declaredClient: string) => (declaredClient.trim() ? `Se identifica como ${client(declaredClient)}` : "Conexión sin nombre"),
   ai_connection_status: "Conectada",
   ai_connection_status_paused: "En pausa",
+  ai_connection_status_unknown: "Sin comprobar",
   ai_connection_status_paused_plan: "En pausa por el plan",
   ai_connection_created: (fechaHora: string) => `Conectada el ${fechaHora}`,
   ai_connection_last_use: (date: string | null) => (date ? `Último uso: ${date}` : "Todavía no la usaste"),
   ai_connection_expires: (date: string) => `Vence el ${date}`,
   ai_disconnect_button: "Desconectar",
-  ai_disconnect_title: (declaredClient: string) =>
-    declaredClient.trim() ? `Desconectar la IA que se identifica como ${client(declaredClient)}` : "Desconectar una IA sin nombre",
+  ai_disconnect_title: (declaredClient: string) => (declaredClient.trim() ? `Desconectar la conexión que se identifica como ${client(declaredClient)}` : "Desconectar una conexión sin nombre"),
   ai_disconnect_body: (organization: string, entity: Entity = "startup") =>
-    `Esta IA dejará de poder leer las métricas y la memoria de ${organization} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva.${entity === "startup" ? " Lo que cargó se conserva. Si quieres deshacer una carga reciente, pídeselo a tu IA antes de desconectarla." : ""}`,
+    `Esta conexión dejará de poder leer las métricas y la memoria de ${organization} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de Claude no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva.${entity === "startup" ? " Lo que cargó se conserva. Si quieres deshacer una carga reciente, pídeselo a Claude antes de desconectarla." : ""}`,
   ai_disconnect_action: "Desconectar",
-  ai_disconnected: "Desconectamos esta IA.",
-  ai_not_in_list: "Esta IA ya no figura entre tus conexiones. Actualizamos la lista.",
-  ai_disconnect_error: "No pudimos desconectar esta IA. Prueba de nuevo.",
+  ai_disconnected: "Desconectamos esta conexión.",
+  ai_not_in_list: "Esta conexión ya no figura en tu lista. Actualizamos la lista.",
+  ai_disconnect_error: "No pudimos desconectar esta conexión. Prueba de nuevo.",
 } as const;
 
 export type MemoryTextKey = keyof typeof memoryText;

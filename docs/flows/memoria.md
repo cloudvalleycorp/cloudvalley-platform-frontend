@@ -24,7 +24,7 @@ La tabla "Qué cambió de v6 a v7" lo resume.
 
 Esta versión aplica esas decisiones, más las correcciones de la cuarta pasada (`ux-critic` W1 a W6; `product-architect-ux` A, B y C). La tabla "Qué cambió de v4 a v5" está al final.
 
-**Por qué hubo una versión 4.** En la revisión de la v3, `ux-critic` pidió REHACER y `product-architect-ux` aprobó con cambios. El dueño aprobó lo que coincidía en las dos revisiones. Esta versión lo aplica: un solo bloque Conexiones de IA para conectar y desconectar, el 404 de revocar bien interpretado, el diálogo con `children` y los ajustes de texto y criterios. La tabla del final resume qué cambió de v3 a v4.
+**Por qué hubo una versión 4.** En la revisión de la v3, `ux-critic` pidió REHACER y `product-architect-ux` aprobó con cambios. El dueño aprobó lo que coincidía en las dos revisiones. Esta versión lo aplica: un solo bloque Conectar con Claude para conectar y desconectar, el 404 de revocar bien interpretado, el diálogo con `children` y los ajustes de texto y criterios. La tabla del final resume qué cambió de v3 a v4.
 
 **Por qué hay una versión 3.** En la revisión de la v2, `ux-critic` pidió REHACER (acotado) y `product-architect-ux` aprobó con cambios. El dueño exige que no queden vacíos. Esta versión aplica todo: N1 a N8, los vacíos 1 a 12 y una sección nueva de casos extremos. Antes de `/impeccable shape` vuelve a pasar por los dos revisores, más `cybersecurity`, que revisa el texto de terceros, la desconexión desde el diálogo y la sesión larga para confirmar. No hay código.
 
@@ -46,11 +46,11 @@ Esta versión aplica esas decisiones, más las correcciones de la cuarta pasada 
 - Los 7 endpoints `brain-*` no están desplegados.
 - `mcp-connections-list` y `mcp-connection-revoke` no tienen ruta en `gateway/openapi.yaml` [verificado].
 
-**Nombre de la pestaña.** Es "Mi cuenta" (`Settings.tsx:54` [verificado en tres ramas]). "Tu cuenta" es un bloque que está dentro de esa pestaña. Desde esta versión, ningún texto manda a "Mi cuenta" para desconectar una IA: la desconexión vive en el bloque propio **Conexiones de IA** (sección 3.8), en la pestaña **Integraciones** (id `ai-connections`).
+**Nombre de la pestaña.** Es "Mi cuenta" (`Settings.tsx:54` [verificado en tres ramas]). "Tu cuenta" es un bloque que está dentro de esa pestaña. Desde esta versión, ningún texto manda a "Mi cuenta" para desconectar una IA: la desconexión vive en el bloque propio **Conectar con Claude** (sección 3.8), en la pestaña **Integraciones** (id `ai-connections`).
 
 **Adiciones aprobadas por el dueño en esta versión:**
 1. **R-8 es contrato decidido.** `brain-list-entries` devuelve solo las entradas vigentes, más dos campos aditivos: `archivadas` (entero) y `archivadas_truncado` (booleano).
-2. **Bloque propio "Conexiones de IA"** en la pestaña Integraciones (id `ai-connections`). La idea sale del documento de Kool (sección 12).
+2. **Bloque propio "Conectar con Claude"** en la pestaña Integraciones (id `ai-connections`). La idea sale del documento de Kool (sección 12).
 
 ---
 
@@ -106,9 +106,9 @@ Con R-8 (decidido), `brain-list-entries` trae solo las vigentes y el conteo de a
 | Paso | Qué entrega | Depende de |
 |---|---|---|
 | **T5-4a** | El bloque Memoria completo, la ruta `/settings/memoria`, la insignia y el diálogo de Deshacer con la casilla. Lleva el cliente mínimo de conexiones: lee de `mcp-connections-list` solo `connections[].id`, `creada` y `org_habilitada`, y llama a `mcp-connection-revoke`. No hay ninguna lista de conexiones en `src/`, en ninguna rama [verificado] | R-0, R-6, R-8 |
-| **T5-4b** | El bloque **Conexiones de IA** completo (sección 3.8): la ruta `/settings/conexiones-ia`, la lista con Desconectar por fila y sus estados | R-6 |
+| **T5-4b** | El bloque **Conectar con Claude** completo (sección 3.8): la ruta `/settings/conexiones-ia`, la lista con Desconectar por fila y sus estados | R-6 |
 
-**Los dos pasos se publican juntos:** el diálogo de Deshacer enlaza a "Ir a Conexiones de IA".
+**Los dos pasos se publican juntos:** el diálogo de Deshacer enlaza a "Ir a tus conexiones".
 
 **Bloqueo de publicación (no de construcción):** los textos legales de la sección 16 (MCP-37). Los gestiona el dueño.
 
@@ -188,7 +188,7 @@ Criterios: CA-1, CA-23 y CA-24.
 
 ### 3.1 Ubicación y estados
 
-**Ubicación.** `AnchorBlock id="memoria" label="Memoria"`, a todo el ancho, debajo de la grilla de la pestaña Mi startup o Mi organización.
+**Ubicación.** `AnchorBlock id="memory" label="Memoria"` en su **pestaña propia "Memoria"** (decisión del dueño, 2026-12-31), **al final, después de Integraciones** (para que Integraciones no se corra al cargar). La pestaña solo existe cuando la sección sería visible (la sección avisa con `onReadyChange`/`onSettledChange`; el contador de pendientes del menú adelanta su aparición); un enlace directo (`/settings/memoria` o `?block=memory`) abre esa pestaña y, si no aplica, cae en Mi cuenta. El contador de pendientes vive en la pestaña Memoria. **Costo aceptado:** la sección queda montada siempre (`forceMount` con `hidden` fuera de su pestaña), unas 4 lecturas pequeñas y cacheadas por visita a Configuración; anotado en el backlog.
 
 **Estados, en orden:**
 1. **Admin o sin organización:** no se renderiza y no hay llamadas.
@@ -235,14 +235,14 @@ Sale de `brain-list-pending`, de la propuesta más antigua a la más nueva (hast
 | Métrica | `metric_id` | Nombre conocido o el id en mono |
 | Fecha | `fecha` | En el formato de la organización |
 | Motivo | `motivo` | "Motivo según la IA, sin verificar: {motivo}" |
-| Fragmento | `fragmento_fuente` | "Lo que leyó la IA: «…»" |
+| Fragmento | `fragmento_fuente` | "Texto de origen, sin verificar: «…»" |
 | Origen | `proponente_nombre`, `conexion.cliente`, `propuesta_por_ti`, `created_at` | `proposal_origin`, `proposal_origin_own` o `proposal_origin_no_connection` |
 | Vence | `expires_at` | `proposal_expires_days`. Si quedan 3 días o menos: `proposal_expires_soon`, con ícono `Clock` y peso 500, sin color (en la marca, warning significa solo "Vencida") |
 | Acciones | `proposal_id`, `hash` | **Confirmar** (secondary sm, siempre; ver DR-1) y **Descartar** (ghost sm). El hash no se muestra. Cuando una tarjeta sale de la lista (confirmada, descartada o recargada), el foco pasa al título de la siguiente tarjeta. Si no queda ninguna, pasa al subtítulo "Por confirmar" (CA-43) |
 
 **Recuadro de tercero** (vacío 6). Cubre "Dice hoy", el texto propuesto, el motivo y el fragmento:
 - Borde de 1px `--border-control` y fondo `--surface-sidebar` (componente `ThirdPartyText`, ya construido; `--border` daba poco contraste). Nunca colores de sistema (success, warning, danger, accent) ni íconos de estado.
-- Rótulo fijo arriba, fuera del texto de tercero: **"Texto propuesto por la IA"**, o "Dice hoy".
+- Rótulo fijo arriba, fuera del texto de tercero: **"Texto propuesto"**, o "Dice hoy".
 - Sin autofoco en Confirmar. El foco inicial al llegar por la ruta va al encabezado del bloque.
 - Prueba con textos que imitan al sistema: "✓ Verificado por CloudValley", "Confirmado automáticamente", "Error: confirma para continuar" y un título que copia el de una propuesta legítima. CA-27.
 
@@ -291,9 +291,33 @@ La insignia aparece en tres lugares, solo si `puede_confirmar` y `n > 0`:
 - `ConfirmationDialog` de Desconectar (sección 3.8).
 - Panel de reautenticación en línea.
 
-### 3.8 Conexiones de IA (un solo bloque para conectar y desconectar, T5-4b)
+### 3.8 Conectar con Claude (un solo bloque para conectar y desconectar, T5-4b)
 
-**Dónde va.** `AnchorBlock id="ai-connections" label="Conexiones de IA"`, en la pestaña **Integraciones** de Configuración (ADR-0021). Orden dentro del bloque: introducción, causa de bloqueo si la hay, qué puede hacer una IA conectada, lista de conexiones, Conectar una IA y, al final y solo para dueños, Quién puede conectar.
+> **Rediseño de la ronda 6 (2026-12-31). Esta nota manda sobre el resto de la sección 3.8 donde lo contradiga.** El bloque pasa a llamarse **"Conectar con Claude"** (el id `ai-connections`, la ruta `/settings/conexiones-ia` y la pestaña "Integraciones" no cambian). Los textos vigentes salen de `src/lib/memoryText.ts`; "tu IA" pasa a "Claude" en intro, botones, capacidades y causas.
+>
+> **Disposición** (grilla `grid items-start gap-8 lg:grid-cols-2`, la de Configuración):
+> 1. Izquierda, tarjeta "Conectar con Claude" (`ai_connections_title`, descripción `ai_connections_intro`). Orden interno: botón primario **Abrir Claude** (`ai_connect_open_client`, texto accesible con "se abre en otra pestaña"), pasos numerados **una sola vez**, frase de prueba por rol (`ai_connect_test_phrase`: startup «¿Qué métricas tengo cargadas?», fondo «¿Qué startups tengo conectadas?»; sale del catálogo, no de los pasos del servidor) y, como respaldo, la dirección en un campo de solo lectura con "Copiar dirección" (`ai_connect_address_input_label`, `ai_connect_address_fallback`).
+> 2. Derecha, tarjeta "Qué puedes hacer con Claude" (`ai_can_do_title`, `ai_can_do_intro`), visible, con `ai_can_do_startup` o `ai_can_do_fund`, la nota `ai_can_do_startup_note` (solo startup) y la línea "No puede..." (`ai_can_do_startup_not_yet` / `ai_can_do_fund_not_yet`), ambas en texto secundario.
+> 3. A todo el ancho: "Tus conexiones" (`ai_connections_list_label`; vacío: solo `ai_connections_empty_help`) y, al final y solo para dueños, "Quién puede conectar Claude" (`ai_who_can_connect_title`). En pantallas angostas, con conexiones existentes, "Tus conexiones" sube al principio y el botón Abrir pasa a secundario.
+> 4. Se eliminan `ai_connect_how`, `ai_connect_first_step`, `ai_connect_title` ("Conectar una IA"), `ai_connect_address_label`, `ai_connections_empty` y `ai_connect_no_plan_empty`. Hay un solo juego de instrucciones.
+>
+> **Clientes agrupados.** El servidor envía un cliente por registro; la vista los agrupa por nombre normalizado (`groupClients`, `memoryLogic.ts`). Un solo botón Abrir (gana el cliente cuyo `open_url` lleva parámetros; si empatan, el primero) y los pasos de ese cliente. Los pasos de los otros registros del mismo nombre van plegados en "Otra forma de agregarlo" (`ai_connect_other_way`). Sin ningún `open_url`: pasos sin botón. La vista quita del final de cada paso del servidor la frase "Para probar, ..." (`stripTestExample`). **Deuda de datos:** corregir los pasos guardados (tildes y el ejemplo "mis métricas") y retirar esa limpieza.
+>
+> **Sin plan (solo startup).** `pauseCause` evalúa el plan únicamente para `role === "user"` (el fondo no tiene plan, D178: nunca ve Premium ni Tu plan). `entitlement === false`: tarjeta "Conectar con Claude está incluido en Premium" (`ai_premium_title`, `ai_premium_cause`), sin dirección, pasos, Abrir ni Copiar; la dueña ve "Hablar sobre Premium" (botón primario, `mailto`) y "Ver Tu plan" (`/plan`); el miembro ve solo `ai_connect_no_plan_member`. Junto a ella, "Qué puedes hacer con Claude". Con conexiones guardadas, "Tus conexiones" sigue con el aviso (`ai_connect_no_plan`, `ai_connect_no_plan_saved_member` o `..._owners_only`, que conservan lo de deshacer una carga reciente), "En pausa por el plan" y Desconectar. No se muestra "Quién puede conectar".
+> **`entitlement === null` (lectura fallida):** causa `plan_unknown`, `ai_plan_unknown` ("No pudimos comprobar tu plan. Prueba de nuevo en unos segundos.") con Reintentar; nunca el bloque de conectar ni un error rojo.
+> **Otras causas** (`global`, `org`, `owners`): la causa primero, sin dirección ni pasos, y a la derecha las capacidades.
+>
+> **Decisiones citadas:** D224 (conectar con Claude solo con Premium, sin paso a paso para quien no lo tiene) y D227 (al vencer el plan se conserva deshacer una carga reciente). El nombre de cada conexión es el que declara la propia app: la fila dice "Se identifica como «nombre»" (con `<bdi>`), nunca un nombre confirmado.
+>
+> **Barrido de "IA" (ronda 6):** si el texto habla de la conexión de CloudValley con Claude, dice "Claude"; los textos sobre una conexión concreta dicen "esta conexión" y el nombre sale del dato ("Se identifica como «nombre»"). Quedan con "IA" la etiqueta de origen de Métricas ("Cargado desde una IA", otra superficie) y, en la pantalla de permiso, "tu asistente de IA" porque ahí la app puede ser otra.
+>
+> **Procedencia:** hoy el producto solo habilita Claude como cliente, pero los textos de procedencia dicen "esta conexión" y no afirman el cliente (el nombre lo declara la app). "Claude" queda donde invita a actuar.
+>
+> **Pendientes (backlog):** el costo de montaje permanente de la pestaña Memoria; sesión vencida que redirija con destino `/settings/memoria`; Reintentar de Memoria sin `loading`.
+>
+> **Tolerancia del contrato.** `direction` y `clients` pueden faltar o ser `null` (el servidor dejará de enviarlos sin plan). Con acceso y sin dirección se muestra el error ya conocido `ai_connect_address_error`.
+
+**Dónde va.** `AnchorBlock id="ai-connections" label="Conectar con Claude"`, en la pestaña **Integraciones** de Configuración (ADR-0021). Orden vigente: ver la nota de rediseño de arriba (Conectar y Qué puedes hacer en dos tarjetas, luego Tus conexiones y, al final y solo para dueños, Quién puede conectar).
 
 **Ruta.** `/settings/conexiones-ia`, con el patrón de N1: el bloque se deriva de `pathname` y `"conexiones-ia"` entra en `SETTINGS_BLOCKS`.
 
@@ -397,7 +421,7 @@ Ningún texto nombra a una persona: se habla del "dueño de tu {entidad}", con `
 
 Si un campo viene `null`, no se afirma nada sobre él: se sigue al paso siguiente. Excepción: con `direccion` en `null` no hay dirección ni "Copiar dirección", y se muestra `ai_connect_address_error`. Como `clientes` nunca llega `null` (falla como `[]`), `ai_connect_no_clients` cubre los dos casos.
 
-**Tu plan y la conexión de una IA.** La dueña ve `ai_connect_no_plan_see_plan`, con el enlace a `/plan`, y Tu plan enlaza a Conexiones de IA con "Ver qué puede hacer una IA conectada" (`AI_CAN_DO_LINK`). Con eso R-15 queda cerrado para el enlace. Sigue abierto el contraste de planes en Tu plan. Además:
+**Tu plan y la conexión de una IA.** La dueña ve `ai_connect_no_plan_see_plan`, con el enlace a `/plan`, y Tu plan enlaza a Conectar con Claude con "Ver qué puedes hacer con Claude" (`AI_CAN_DO_LINK`). Con eso R-15 queda cerrado para el enlace. Sigue abierto el contraste de planes en Tu plan. Además:
 - dueña: `planContactMailto`, que ya existe;
 - miembro: "coméntaselo al dueño", como `PREMIUM_OFFER.member`.
 
@@ -435,7 +459,7 @@ Por qué "En pausa": el servidor MCP niega cada llamada sin `ai_load` (403 `plan
 
 **Estados del bloque.**
 - **Carga:** `SkeletonSection`.
-- **Vacío:** `ai_connections_empty` y, solo si no hay causa de bloqueo, `ai_connections_empty_help` (siempre, sin depender de si hubo conexiones antes). Debajo, lo que toque según el orden de arriba, con `ai_connect_first_step` por entidad.
+- **Vacío:** solo `ai_connections_empty_help` y solo si no hay causa de bloqueo; el bloque Conectar ya dice qué hacer.
 - **Error de carga:** `ai_connections_load_error`, con Reintentar (solo por la ruta; si no, el bloque se oculta).
 
 **Dependencia de gateway:** `mcp-connections-list`, `mcp-connection-revoke` y la función de R-14 necesitan ruta (R-6).
@@ -547,7 +571,7 @@ Decisiones de comportamiento; cada una tiene su prueba.
   - **Sin `conexion`:** no hay línea.
 
   Nota: `brain_names.connection_info` no mira si la conexión está activa [verificado], así que `conexion` presente no prueba que siga conectada. Por eso, fuera del caso propio y activo, el texto no lo afirma.
-- **Enlace `revert_go_to_connections`** ("Ir a Conexiones de IA", a `/settings/conexiones-ia`). Aparece **solo cuando la conexión es propia y activa**, debajo de la casilla. Al pulsarlo se cierra el diálogo. Con una conexión ajena no aparece, porque esa persona no puede desconectarla.
+- **Enlace `revert_go_to_connections`** ("Ir a tus conexiones", a `/settings/conexiones-ia`). Aparece **solo cuando la conexión es propia y activa**, debajo de la casilla. Al pulsarlo se cierra el diálogo. Con una conexión ajena no aparece, porque esa persona no puede desconectarla.
 - **Región `aria-live="polite"`** con el paso en curso.
 
 **Nota técnica.** `AlertDialogDescription` es un `<p>` [verificado], así que la casilla no puede ir ahí. Por eso existe `children` (componente modificado, pasa por `design-system-architect`). Cuando la acción está ocupada, ya no muestra el rótulo fijo "Procesando…" (`ConfirmationDialog.tsx`, prop `busy`): muestra el paso en curso, `revert_step_disconnecting` o `revert_step_reverting`, con la misma redacción que la región viva.
@@ -628,10 +652,10 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 
 | Variable | Tiene una IA conectada | No tiene, o falló la lista |
 |---|---|---|
-| `{pide_proponer}` | Pídele a tu IA que la proponga de nuevo. | Pídele a alguien de tu {entidad} que tenga una IA conectada que la proponga de nuevo. |
-| `{pide_cambiar}` | Pídele a tu IA que cambie la que ya está. | Pídele a alguien de tu {entidad} que tenga una IA conectada que cambie la que ya está. |
-| `{pide_archivar}` | Pídele a tu IA que archive alguna entrada que ya no uses | Pídele a alguien de tu {entidad} que tenga una IA conectada que archive alguna entrada que ya no uses |
-| `{pide_acortar}` | Pídele a tu IA que la acorte o que archive alguna entrada | Pídele a alguien de tu {entidad} que tenga una IA conectada que la acorte |
+| `{pide_proponer}` | Pídele a Claude que la proponga de nuevo. | Pídele a alguien de tu {entidad} que tenga Claude conectado que la proponga de nuevo. |
+| `{pide_cambiar}` | Pídele a Claude que cambie la que ya está. | Pídele a alguien de tu {entidad} que tenga Claude conectado que cambie la que ya está. |
+| `{pide_archivar}` | Pídele a Claude que archive alguna entrada que ya no uses | Pídele a alguien de tu {entidad} que tenga Claude conectado que archive alguna entrada que ya no uses |
+| `{pide_acortar}` | Pídele a Claude que la acorte o que archive alguna entrada | Pídele a alguien de tu {entidad} que tenga Claude conectado que la acorte |
 
 `{pide_proponer_min}` es la misma frase, empezando en minúscula.
 
@@ -640,24 +664,24 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | Clave | Dónde | Texto |
 |---|---|---|
 | `memory_title` | Título | Memoria |
-| `memory_intro` | Descripción | Lo que las IA conectadas por tu equipo saben de {nombre_org}: reglas, decisiones y términos que tu equipo confirmó. |
+| `memory_intro` | Descripción | Reglas, decisiones y términos de {nombre_org} que tu equipo confirmó. Claude los lee cuando está conectado. |
 | `fund_memory_notice` | Fondo | Confirma solo reglas y criterios de tu fondo, no cifras de tus startups: esta memoria se conserva aunque una startup se desconecte. |
 | `pending_title` | Subtítulo | Por confirmar |
 | `pending_badge` | Insignia | {n} por confirmar |
 | `pending_badge_aria` | Avatar | {n} por confirmar |
 | `pending_empty` | Lista | No hay propuestas por confirmar. |
 | `pending_truncated` | Pie | Hay más propuestas de las que se muestran. Confirma o descarta estas para ver las siguientes. |
-| `third_party_label` | Recuadro | Texto propuesto por la IA |
+| `third_party_label` | Recuadro | Texto propuesto |
 | `proposal_label_before` | Recuadro | Dice hoy |
 | `proposal_label_archive` | Recuadro | Se deja de usar |
 | `proposal_title_label` | Recuadro | Título |
 | `proposal_metric` | Tarjeta | Métrica: {métrica} |
 | `proposal_date` | Tarjeta | Fecha: {fecha} |
-| `proposal_reason_label` | Tarjeta, rótulo del motivo | Motivo según la IA, sin verificar (el motivo va después de dos puntos, como texto plano) |
-| `proposal_fragment_label` | Tarjeta, rótulo del fragmento | Lo que leyó la IA (el fragmento va después de dos puntos, sin comillas « », como texto plano) |
-| `proposal_origin` | Tarjeta | Propuesta el {fecha} desde la IA de {nombre}, que se identifica como «{cliente}». Puede venir de algo que la IA leyó: revísala antes de confirmar. |
-| `proposal_origin_own` | Tarjeta | Propuesta el {fecha} desde tu IA, que se identifica como «{cliente}». Puede venir de algo que la IA leyó: revísala antes de confirmar. |
-| `proposal_origin_no_connection` | Tarjeta | Propuesta el {fecha} por {nombre}. No tenemos datos de la IA que la hizo. Revísala antes de confirmar. |
+| `proposal_reason_label` | Tarjeta, rótulo del motivo | Motivo según Claude, sin verificar (el motivo va después de dos puntos, como texto plano) |
+| `proposal_fragment_label` | Tarjeta, rótulo del fragmento | Texto de origen, sin verificar (el fragmento va después de dos puntos, sin comillas « », como texto plano) |
+| `proposal_origin` | Tarjeta | Propuesta el {fecha} desde la conexión de {nombre}, que se identifica como «{cliente}». Puede venir de algo que Claude leyó: revísala antes de confirmar. |
+| `proposal_origin_own` | Tarjeta | Propuesta el {fecha} desde tu conexión, que se identifica como «{cliente}». Puede venir de algo que Claude leyó: revísala antes de confirmar. |
+| `proposal_origin_no_connection` | Tarjeta | Propuesta el {fecha} por {nombre}. No tenemos datos de la conexión que la hizo. Revísala antes de confirmar. |
 | `proposal_expires_days` | Tarjeta | Vence en {n} días. (Con `n = 1`: "Vence mañana."; con 0: "Vence hoy.") |
 | `proposal_expires_soon` | Tarjeta, 3 días o menos | El mismo texto, con ícono y peso 500 |
 | `proposal_expired_inline` | Tarjeta | Esta propuesta venció y ya no se puede confirmar. {pide_proponer} |
@@ -671,39 +695,39 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `memory_no_owner` | Línea | Tu {entidad} no tiene dueño activo, así que cualquier miembro puede confirmar. |
 | `entries_title` | Subtítulo | En uso |
 | `archived_count` | Línea | {n} entradas archivadas, que no se muestran aquí. (Con `n = 1`: "1 entrada archivada, que no se muestra aquí." Con `archivadas_truncado`: "Al menos {n} entradas archivadas, que no se muestran aquí.") |
-| `memory_connections_line` | Encabezado de Memoria | Tus IA conectadas: {n}. Ver (con `n = 0`, solo si la organización está habilitada y el acceso no está en pausa: "No tienes IA conectadas. Ver") |
+| `memory_connections_line` | Encabezado de Memoria | Tus conexiones con Claude: {n}. Ver (con `n = 0`, solo si la organización está habilitada y el acceso no está en pausa: "No tienes conexiones con Claude. Ver") |
 | `memory_empty` | Vacío | Todavía no hay nada en la memoria de tu {entidad}. Cuando una IA conectada por tu equipo proponga una regla o un criterio, aparecerá aquí para que la confirmes. |
 | `entries_truncated` | Pie | Hay más en uso que no aparecen aquí. |
-| `entry_origin` | Entrada | Anotada desde la IA de {nombre}, que se identifica como «{cliente}». |
+| `entry_origin` | Entrada | Anotada desde la conexión de {nombre}, que se identifica como «{cliente}». |
 | `entry_origin_no_connection` | Entrada | Anotada por {nombre}. |
 | `entry_confirmed_by` | Entrada | Confirmada por {nombre}. |
 | `entry_version` | Entrada | Versión {version} |
-| `revert_button` | Entrada | Deshacer todo lo de esta conexión de IA |
-| `revert_confirm_title` | Diálogo | Deshacer lo que anotó la IA de {nombre} |
-| `revert_confirm_body` | Diálogo, `n > 1` | Las {n} entradas que anotó esta IA dejan de usarse y vuelve a quedar en uso lo que cada una había reemplazado. También se descartan sus propuestas por confirmar. No podrás verlas ni recuperarlas desde aquí: si necesitas una de nuevo, {pide_proponer_min} |
-| `revert_confirm_body_one` | Diálogo, `n = 1` | La entrada que anotó esta IA deja de usarse y vuelve a quedar en uso lo que había reemplazado. También se descartan sus propuestas por confirmar. No podrás verla ni recuperarla desde aquí: si la necesitas de nuevo, {pide_proponer_min} |
-| `revert_confirm_body_capped` | Diálogo, truncado | Al menos {n} entradas que anotó esta IA dejan de usarse y vuelve a quedar en uso lo que cada una había reemplazado. También se descartan sus propuestas por confirmar. No podrás verlas ni recuperarlas desde aquí: si necesitas una de nuevo, {pide_proponer_min} |
-| `revert_disconnect_checkbox` | Casilla, IA propia y activa | Desconectar también esta IA (conectada el {fecha_conexion}). Dejará de funcionar hasta que la vuelvas a conectar. |
+| `revert_button` | Entrada | Deshacer todo lo de esta conexión |
+| `revert_confirm_title` | Diálogo | Deshacer lo que anotó la conexión de {nombre} |
+| `revert_confirm_body` | Diálogo, `n > 1` | Las {n} entradas que anotó esta conexión dejan de usarse y vuelve a quedar en uso lo que cada una había reemplazado. También se descartan sus propuestas por confirmar. No podrás verlas ni recuperarlas desde aquí: si necesitas una de nuevo, {pide_proponer_min} |
+| `revert_confirm_body_one` | Diálogo, `n = 1` | La entrada que anotó esta conexión deja de usarse y vuelve a quedar en uso lo que había reemplazado. También se descartan sus propuestas por confirmar. No podrás verla ni recuperarla desde aquí: si la necesitas de nuevo, {pide_proponer_min} |
+| `revert_confirm_body_capped` | Diálogo, truncado | Al menos {n} entradas que anotó esta conexión dejan de usarse y vuelve a quedar en uso lo que cada una había reemplazado. También se descartan sus propuestas por confirmar. No podrás verlas ni recuperarlas desde aquí: si necesitas una de nuevo, {pide_proponer_min} |
+| `revert_disconnect_checkbox` | Casilla, IA propia y activa | Desconectar también esta conexión (conectada el {fecha_conexion}). Dejará de funcionar hasta que la vuelvas a conectar. |
 | `revert_disconnect_chat_note` | Bajo la casilla | Si la estás usando ahora en un chat, también se corta ahí. |
-| `revert_other_hint` | Diálogo | Si esta IA sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla desde Conexiones de IA. |
-| `revert_go_to_connections` | Diálogo, enlace | Ir a Conexiones de IA |
+| `revert_other_hint` | Diálogo | Si esta conexión sigue conectada, puede volver a proponer. Quien la conectó puede desconectarla en Configuración, pestaña Integraciones. |
+| `revert_go_to_connections` | Diálogo, enlace | Ir a tus conexiones |
 | `revert_nothing_left_title` | Diálogo, título | No queda nada por archivar |
 | `revert_nothing_left` | Diálogo | Archivaste todo lo que había editado una persona. |
 | `revert_confirm_action` | Acción | Deshacer {n} entradas (con `n = 1`: "Deshacer 1 entrada"; con tope: "Deshacer al menos {n} entradas") |
 | `revert_confirm_action` con casilla | Acción, casilla marcada | Deshacer {n} entradas y desconectar (con `n = 1`: "Deshacer 1 entrada y desconectar") |
 | `revert_cancel` | Botón | Cancelar |
-| `revert_step_disconnecting` | `aria-live` y texto | Desconectando esta IA… |
+| `revert_step_disconnecting` | `aria-live` y texto | Desconectando esta conexión… |
 | `revert_step_reverting` | `aria-live` y texto | Deshaciendo las entradas… |
-| `revert_done` | Toast | Se archivaron {revertidas} entradas y se descartaron {descartadas} propuestas de esta IA. (Con `descartadas = 0`: "Se archivaron {revertidas} entradas de esta IA.") |
+| `revert_done` | Toast | Se archivaron {revertidas} entradas y se descartaron {descartadas} propuestas de esta conexión. (Con `descartadas = 0`: "Se archivaron {revertidas} entradas de esta conexión.") |
 | `revert_partial` | Toast | Se archivaron {revertidas} entradas. {omitidas} no se tocaron porque ya habían cambiado o necesitan un permiso más alto. {omitidas_sin_permiso} solo las puede deshacer el dueño de tu {entidad}. (La última frase, solo si es mayor que 0) |
-| `revert_truncated` | Toast | Quedan más entradas de esta IA. Pulsa Deshacer otra vez para seguir. |
-| `revert_nothing` | Toast | No había entradas en uso ni propuestas por confirmar de esta IA. |
-| `disconnected_prefix` | Toast | Desconectamos esta IA. |
-| `revert_not_in_list` | Diálogo | Esta IA ya no figura entre tus conexiones. Actualizamos la lista. Puedes deshacer sus entradas igual. |
-| `revert_disconnect_failed` | Diálogo | No pudimos desconectar esta IA, así que no deshicimos nada. Prueba de nuevo, o desmarca la casilla para deshacer solo las entradas. |
-| `revert_after_disconnect_failed` | Diálogo | Desconectamos esta IA, pero no pudimos deshacer sus entradas. Prueba de nuevo. |
-| `revert_after_disconnect_reauth` | Panel | Ya desconectamos esta IA. Vuelve a entrar para deshacer sus entradas. |
-| `revert_rate_limit` | Diálogo | Deshiciste muchas conexiones de IA en la última hora. Prueba de nuevo en un rato. |
+| `revert_truncated` | Toast | Quedan más entradas de esta conexión. Pulsa Deshacer otra vez para seguir. |
+| `revert_nothing` | Toast | No había entradas en uso ni propuestas por confirmar de esta conexión. |
+| `disconnected_prefix` | Toast | Desconectamos esta conexión. |
+| `revert_not_in_list` | Diálogo | Esta conexión ya no figura entre tus conexiones. Actualizamos la lista. Puedes deshacer sus entradas igual. |
+| `revert_disconnect_failed` | Diálogo | No pudimos desconectar esta conexión, así que no deshicimos nada. Prueba de nuevo, o desmarca la casilla para deshacer solo las entradas. |
+| `revert_after_disconnect_failed` | Diálogo | Desconectamos esta conexión, pero no pudimos deshacer sus entradas. Prueba de nuevo. |
+| `revert_after_disconnect_reauth` | Panel | Ya desconectamos esta conexión. Vuelve a entrar para deshacer sus entradas. |
+| `revert_rate_limit` | Diálogo | Deshiciste lo de muchas conexiones en la última hora. Prueba de nuevo en un rato. |
 | `owner_switch_title` | Subtítulo | Quién confirma |
 | `owner_switch_label` | Switch | Solo el dueño confirma la memoria |
 | `owner_switch_help` | Ayuda | Si lo activas, los miembros no pueden confirmar las propuestas. Si lo apagas, cualquier miembro puede confirmarlas. |
@@ -713,12 +737,12 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `owner_switch_error` | Switch | No pudimos guardar el cambio. Prueba de nuevo. |
 | `owner_only` | Switch | Solo el dueño de tu {entidad} puede cambiar esto. |
 | `reauth_title` | Panel | Confirma que eres tú |
-| `reauth_body` | Panel de Deshacer todo (por defecto) | Para deshacer lo que anotó esta IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
+| `reauth_body` | Panel de Deshacer todo (por defecto) | Para deshacer lo que anotó esta conexión, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
 | `reauth_body_confirm` | Panel de la tarjeta de propuesta | Antes de confirmar esta propuesta, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Confirmar. |
 | `reauth_body_save` | Panel del formulario de entrada | Antes de guardar, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar Guardar. |
 | `reauth_newtab_save` / `reauth_newtab_confirm` | Bajo el panel del formulario / de la tarjeta | Se abrirá en otra pestaña. Cuando confirmes, vuelve aquí y pulsa Guardar. (o Confirmar.) |
 | `reauth_body_switch` | Panel del interruptor del dueño | Para cambiar quién confirma, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
-| `reauth_body_connect` | Panel de "Quién puede conectar" | Para cambiar quién puede conectar IA, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
+| `reauth_body_connect` | Panel de "Quién puede conectar" | Para cambiar quién puede conectar Claude, confirma que eres tú. Te enviaremos un enlace a tu correo. Ábrelo en este navegador y vuelve a pulsar el botón. |
 | `reauth_action` | Botón | Confirmar que soy yo |
 | `reauth_login_intro` | Login en reingreso, arriba del correo | Para seguir, confirma que eres tú con un enlace a tu correo. |
 | `reauth_login_back` | Login en reingreso, enlace secundario a `reauthNext(next)` | Volver |
@@ -729,8 +753,8 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `reauth_login_sent` | Login en reingreso, tras enviar | Te enviamos un enlace a {correo}. Ábrelo en este navegador y después pulsa de nuevo el botón donde lo dejaste. Si no llega en unos minutos, revisa el correo no deseado o escríbenos a team@cloudvalley.vc. |
 | `reauth_login_error` | Login en reingreso, fallo de red o 503 | No pudimos enviar el enlace. Prueba de nuevo en un momento. |
 | `reauth_login_rate_limited` | Login en reingreso, 429 | Recibimos muchas solicitudes de acceso desde esta conexión. Espera un rato, hasta una hora, y vuelve a intentarlo. |
-| `entry_edited_from_ai` | Detalle de una entrada editada | Editada por {autor}. Antes la anotó la IA de {nombre de la conexión}. (sin nombre: "Antes la anotó una IA.") |
-| `entry_edited_keeps` | Detalle | Esta entrada sigue en uso aunque deshagas lo que anotó la IA. Para quitarla, archívala. |
+| `entry_edited_from_ai` | Detalle de una entrada editada | Editada por {autor}. Antes la anotó la conexión de {nombre de la conexión}. (sin nombre: "Antes la anotó Claude.") |
+| `entry_edited_keeps` | Detalle | Esta entrada sigue en uso aunque deshagas lo que anotó Claude. Para quitarla, archívala. |
 | `hash_mismatch` | Tarjeta | La propuesta cambió mientras la mirabas. Revísala de nuevo antes de confirmar. |
 | `not_pending` | Tarjeta o toast | Otra persona ya confirmó o descartó esta propuesta. |
 | `proposal_not_found` | Toast | Esta propuesta ya no existe. Actualizamos la lista. |
@@ -746,36 +770,15 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `memory_paused` | Línea | La memoria está en pausa por ahora. |
 | `memory_load_error` | Error | No pudimos cargar la memoria. Prueba de nuevo. Botón: "Reintentar" |
 | `generic_action_error` | Acción | No pudimos completar la acción. Recarga la página y prueba de nuevo. |
-| `ai_connections_title` | Bloque | Conexiones de IA |
-| `ai_connections_intro` | Descripción, startup | Las IA que conectaste a {nombre_org}. Pueden leer sus métricas y su memoria, y proponer entradas que tu equipo confirma. |
-| `ai_connections_intro_fund` | Descripción, fondo | Las IA que conectaste a {nombre_org}. Pueden leer las métricas que te comparten tus startups y la memoria del fondo, y proponer entradas que tu equipo confirma. |
-| `ai_connections_scope` | Línea | Solo ves las IA que conectaste tú. Cada persona desconecta las suyas. |
-| `ai_connections_empty` | Vacío | No tienes ninguna IA conectada a {nombre_org}. |
-| `ai_connections_empty_help` | Vacío sin causa, segunda línea (siempre) | Las conexiones vencen. Si tu IA dejó de funcionar, vuelve a conectarla aquí. |
-| `ai_connect_first_step` | Conectar, sin conexiones | Para empezar: usa Abrir o copia la dirección, pégala en tu IA, permite el acceso y pídele algo, por ejemplo «¿Qué métricas tengo cargadas?» (fondo: «¿Qué startups tengo conectadas?») |
-| `ai_can_do_startup` (deshacer) | Qué puede hacer, startup | Dueño: Deshacer una carga que hiciste desde tu IA, o la de un miembro de tu equipo si pasaron menos de 72 horas. Miembro: Deshacer una carga que hiciste desde tu IA, si pasaron menos de 72 horas. |
-| `ai_can_do_startup_note` | Qué puede hacer, startup | No cambia un valor que ya existe. Lo que carga queda marcado en Métricas como cargado desde una IA. CloudValley no verifica esos valores, así que revísalos. |
-| `ai_can_do_startup_not_yet` | Qué puede hacer, startup | No puede ver archivos del Data Room, reportes ni tareas, crear métricas, ver las fórmulas o los resultados de tus métricas calculadas, ni corregir valores ya cargados. |
-| `ai_can_do_fund_not_yet` | Qué puede hacer, fondo | No puede ver archivos del Data Room, reportes ni tareas, ni los resultados de las métricas calculadas. Tampoco carga datos. |
-| `ai_connect_no_plan_saved_member` | Plan vencido con conexiones, miembro | Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella en las últimas 72 horas. |
-| `ai_connect_no_plan_saved_member_owners_only` | Ídem, con `owners_only` en true | Tus conexiones siguen guardadas, pero no funcionan mientras tu plan no lo incluya. |
-| `ai_connect_address_label` | Conectar | Dirección para tu IA: {dirección} |
-| `ai_connect_copy` | Botón | Copiar dirección |
-| `ai_connect_copied` | Toast | Dirección copiada. |
-| `ai_connect_open_client` | Enlace junto a los pasos de cada cliente (solo si `url_abrir` es https) | Abrir {cliente} |
-| `ai_connect_title` | Encabezado (h3) del bloque de dirección, copiar y pasos | Conectar una IA |
-| `ai_connections_list_label` | Nombre accesible de la lista de conexiones | Tus conexiones |
-| `ai_who_can_connect_saving` | Rótulo del botón del diálogo de "Solo los dueños" mientras guarda, y línea aria-live bajo la regla mientras se guarda | Guardando… |
-| `ai_disconnecting` | Rótulo del botón de Desconectar mientras corre | Desconectando… |
-| `memory_connections_line_paused` | Encabezado de Memoria, con causa de pausa y `n > 0` | Tus IA conectadas: {n}, en pausa. Ver |
+| `ai_*` | Conectar con Claude (título, tarjetas, causas, plan, conexiones, quién puede conectar) | **Textos vigentes: `src/lib/memoryText.ts`.** Una sola fuente; esta tabla ya no los copia para no desfasarse. |
+| `memory_connections_line_paused` | Encabezado de Memoria, con causa de pausa y `n > 0` | Tus conexiones con Claude: {n}, en pausa. Ver |
 | `ai_connect_copy_error` | Toast de error, si el portapapeles falla | No pudimos copiar la dirección. Selecciónala y cópiala a mano. |
 | `ai_connect_steps_title` | Conectar | Cómo agregarla en {cliente_registrado} |
-| `ai_connect_address_error` | Conectar, `direccion` en `null` | No pudimos mostrar la dirección para conectar tu IA. Escríbenos a team@cloudvalley.vc. |
-| `ai_connect_how` | Conectar | Usa el botón Abrir para añadir CloudValley a tu IA y sigue los pasos. Si prefieres, copia esta dirección y pégala en tu IA. |
-| `ai_connect_no_clients` | Conectar, sin `clientes` | Agrega esta dirección como conector en tu IA. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc. |
+| `ai_connect_address_error` | Conectar, `direccion` en `null` | No pudimos mostrar la dirección para conectar Claude. Escríbenos a team@cloudvalley.vc. |
+| `ai_connect_no_clients` | Conectar, sin `clientes` | Agrega esta dirección como conector en Claude. Si no sabes cómo hacerlo en la tuya, escríbenos a team@cloudvalley.vc. |
 | `ai_connect_paused` | Conectar, causa global | Usar una IA conectada está en pausa por ahora. |
 | `ai_connect_paused_saved` | Ídem, con conexiones (se agrega a la anterior) | Tus conexiones siguen guardadas, pero no funcionan mientras dure la pausa. |
-| `ai_connect_no_plan` | Conectar, startup, plan sin el derecho, con conexiones, dueña | Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, tu IA no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella. |
+| `ai_connect_no_plan` | Conectar, startup, plan sin el derecho, con conexiones, dueña | Tus conexiones siguen guardadas. Mientras tu plan no lo incluya, Claude no puede consultar ni cargar, pero sí deshacer las cargas que hiciste con ella. |
 | `ai_connect_no_plan_empty` | Conectar, plan sin el derecho, lista vacía | Conectar una IA no está incluido en tu plan por ahora. |
 | `ai_connect_no_plan_member(entity)` | Conectar, plan sin el derecho, miembro | El plan lo gestiona el dueño de tu {entidad}. Si te interesa, coméntaselo. |
 | `ai_connect_no_plan_see_plan` | Enlace a /plan, dueña | Puedes ver qué incluye cada plan en Tu plan. |
@@ -796,19 +799,19 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 | `ai_connect_owners_unknown` | Conectar, `solo_duenos` en `null` | No pudimos confirmar si tu {entidad} permite conectar una IA a todas las personas. Si al conectar te lo rechaza, pídele a un dueño que lo permita. |
 | `ai_who_can_connect_error` | Error | No pudimos guardar el cambio. Prueba de nuevo. |
 | `ai_who_can_connect_unknown` | Línea | No pudimos leer quién puede conectar una IA. Prueba de nuevo en unos minutos. |
-| `ai_connections_load_error` | Error | No pudimos cargar tus conexiones de IA. Prueba de nuevo. Botón: "Reintentar" |
+| `ai_connections_load_error` | Error | No pudimos cargar tus conexiones. Prueba de nuevo. Botón: "Reintentar" |
 | `ai_connection_client` | Fila | Una IA que se identifica como «{cliente}» (si viene vacío: "Una IA sin nombre") |
 | `ai_connection_status` | Badge | Conectada. Variantes: "En pausa" (organización deshabilitada, o miembro con `solo_duenos`) y "En pausa por el plan" (startup sin `ai_load`) |
 | `ai_connection_created` | Fila | Conectada el {fecha y hora} |
 | `ai_connection_last_use` | Fila | Último uso: {fecha} (Si es `null`: "Todavía no la usaste") |
 | `ai_connection_expires` | Fila | Vence el {fecha} |
 | `ai_disconnect_button` | Fila | Desconectar |
-| `ai_disconnect_title` | Diálogo | Desconectar la IA que se identifica como «{cliente}». Si la IA no declaró nombre: Desconectar una IA sin nombre |
-| `ai_disconnect_body` | Diálogo | Esta IA dejará de poder leer las métricas y la memoria de {nombre_org} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de tu IA no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva. |
+| `ai_disconnect_title` | Diálogo | Desconectar Claude que se identifica como «{cliente}». Si Claude no declaró nombre: Desconectar una IA sin nombre |
+| `ai_disconnect_body` | Diálogo | Esta conexión dejará de poder leer las métricas y la memoria de {nombre_org} y de proponer entradas, desde ahora. Si la estás usando en un chat, también se corta ahí. Quitarla dentro de Claude no la desconecta de CloudValley. Lo que ya se confirmó en la memoria se conserva. |
 | `ai_disconnect_action` | Botón | Desconectar |
-| `ai_disconnected` | Toast | Desconectamos esta IA. |
-| `ai_not_in_list` | Toast | Esta IA ya no figura entre tus conexiones. Actualizamos la lista. |
-| `ai_disconnect_error` | Diálogo | No pudimos desconectar esta IA. Prueba de nuevo. |
+| `ai_disconnected` | Toast | Desconectamos esta conexión. |
+| `ai_not_in_list` | Toast | Esta conexión ya no figura entre tus conexiones. Actualizamos la lista. |
+| `ai_disconnect_error` | Diálogo | No pudimos desconectar esta conexión. Prueba de nuevo. |
 
 ### 6.2 Propuesta aparte: textos del lado de Claude (MARCADOS, backend `mcp_messages.py`)
 
@@ -922,10 +925,10 @@ Se eligen por datos: ¿la persona tiene al menos una conexión en `connections`?
 - CA-34 (N7 y R-8): con `truncado` se ve `entries_truncated`. "Archivadas: {n}" sale del campo `archivadas` y no de contar en el cliente. Con `archivadas_truncado` dice "al menos". Sin el campo, la línea no aparece.
 
 **Conexiones de IA (T5-4b)**
-- CA-38: `/settings/conexiones-ia` abre la pestaña Integraciones con el foco en el bloque (id `ai-connections`). "Ir a Conexiones de IA" aparece solo con una conexión propia y lleva ahí. Se prueba con founder e investor.
+- CA-38: `/settings/conexiones-ia` abre la pestaña Integraciones con el foco en el bloque (id `ai-connections`). "Ir a tus conexiones" aparece solo con una conexión propia y lleva ahí. Se prueba con founder e investor.
 - CA-39: cada persona (founder o investor, dueña o miembro) ve solo sus IA, con "que se identifica como", "Conectada", fecha y hora, último uso y vencimiento. Dos "Claude" de la misma persona se distinguen por esos datos. El dueño no ve las del miembro y lo dice `ai_connections_scope`. El miembro ve las suyas y puede desconectarlas.
 - CA-40 (**NOT TESTED** hasta confirmar con una llamada real el estado HTTP que devuelve el servidor MCP ante una credencial revocada; el código indica 401 `connection_revoked`, `shared/mcp_facade.py:100`): Desconectar responde 200, aparece `ai_disconnected` y la fila sale. La siguiente llamada al servidor MCP con esa credencial responde 401 `connection_revoked`. Si la conexión ya estaba revocada en otra pestaña, también responde 200, con el mismo toast. Con un doble que responde 404 `connection_not_available`, se recarga la lista y se decide por ella. Ante un 503, el diálogo sigue abierto con el error. Se prueba con founder e investor.
-- CA-41: el contenido hostil en `cliente` se ve literal. Con la lista vacía y `org_habilitada: true` aparecen `ai_connections_empty`, `ai_connections_empty_help`, la dirección e instrucciones desde `clientes`. Con `interruptor: false` aparece `ai_connect_paused`; con `derecho: false`, `ai_connect_no_plan`; con `org_habilitada: false` y conexiones vivas, `ai_connect_org_disabled` y la lista. Con `org_habilitada: false`, sin conexiones y sin llegar por la ruta, el bloque no aparece. Se prueba en el fondo con `ai_connections_intro_fund`.
+- CA-41: el contenido hostil en `cliente` se ve literal. Con la lista vacía y `org_habilitada: true` aparecen `ai_connections_empty_help`, la dirección e instrucciones desde `clientes`. Con `interruptor: false` aparece `ai_connect_paused`; con `derecho: false`, `ai_connect_no_plan`; con `org_habilitada: false` y conexiones vivas, `ai_connect_org_disabled` y la lista. Con `org_habilitada: false`, sin conexiones y sin llegar por la ruta, el bloque no aparece. Se prueba en el fondo con `ai_connections_intro_fund`.
 - CA-42: la línea "Tus IA conectadas: {n}. Ver" muestra el número de la lista y lleva con 1 clic a Conexiones de IA con el foco en el bloque. Con la lista en error, la línea no aparece y Memoria carga normal.
 - CA-43: después de confirmar o descartar, el foco pasa al título de la siguiente tarjeta, o al subtítulo "Por confirmar" si no queda ninguna. Con DR-1 (v10), todos los Confirmar son secondary: no hay primary que mover.
 - CA-44: con `mcp-connections-list` en error, Conexiones de IA se oculta (salvo por la ruta, que muestra el error con Reintentar), y en Memoria desaparecen la casilla y la línea de IA conectadas sin romper nada.

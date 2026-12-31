@@ -195,7 +195,7 @@ describe("Tu plan: enlace a lo que puede hacer una IA conectada", () => {
   it("con Premium se ofrece el enlace hacia /settings/conexiones-ia", async () => {
     mockPlan({ tier: "premium", payer: "startup" });
     renderPlan();
-    const link = await screen.findByRole("link", { name: "Ver qué puede hacer una IA conectada" });
+    const link = await screen.findByRole("link", { name: "Ver qué puedes hacer con Claude" });
     expect(link).toHaveAttribute("href", "/settings/conexiones-ia");
   });
 
@@ -203,7 +203,7 @@ describe("Tu plan: enlace a lo que puede hacer una IA conectada", () => {
     mockPlan({});
     renderPlan();
     await screen.findByText("Incluye");
-    expect(screen.getByRole("link", { name: "Ver qué puede hacer una IA conectada" })).toHaveAttribute("href", "/settings/conexiones-ia");
+    expect(screen.getByRole("link", { name: "Ver qué puedes hacer con Claude" })).toHaveAttribute("href", "/settings/conexiones-ia");
   });
 });
 

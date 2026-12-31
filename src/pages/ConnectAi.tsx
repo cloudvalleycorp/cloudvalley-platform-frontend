@@ -328,7 +328,7 @@ function ConsentFlow() {
     case "reject": {
       const r = view.reason;
       const settings = goTo("/settings/conexiones-ia", t.go_settings);
-      if (r === "limit") return panel(is_owner ? t.limit_owner(client) : t.limit_member(client, kind), <>{settings}{back}</>);
+      if (r === "limit") return panel(is_owner ? t.limit_owner(client) : t.limit_member(client), <>{settings}{back}</>);
       if (r === "plan_no_ai")
         return panel(is_owner ? t.plan_no_ai_owner(client) : t.plan_no_ai_member(client), <>{is_owner ? goTo("/plan", t.go_plan) : null}{back}</>);
       if (r === "admin") return panel(t.admin_role(client), <>{back}{goHome}</>);

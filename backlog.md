@@ -182,3 +182,13 @@ Pendiente:
 - Tests de cero real, celda vacía y período sin filas (`tests/test_smoke.py` en el
   commit `6235d73`): no corrieron en esta máquina porque falta `pytest`. Confirmar que
   pasan en el commit desplegado.
+
+---
+
+## Conectar con Claude y Memoria (2026-12-31)
+
+- Barrido de "tu IA" en el resto de Memoria y en el diálogo de Deshacer (fuera de la ronda 6).
+- Costo aceptado: la sección Memoria queda montada siempre (`forceMount` + `hidden`), unas 4 lecturas pequeñas cacheadas por visita a Configuración. Revisar si crece.
+- Deuda de datos: pasos guardados de los clientes con tildes y ejemplo "mis métricas"; al corregirlos, retirar `stripTestExample`.
+- Sesión vencida en Memoria: redirigir con destino `/settings/memoria`.
+- Reintentar de Memoria: agregar `loading`.

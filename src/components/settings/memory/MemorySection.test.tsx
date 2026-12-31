@@ -170,7 +170,7 @@ describe("estados del bloque Memoria", () => {
     routes["brain-list-entries"] = () => ({ body: { entries: [], truncated: false, ...stamp } });
     setup(false);
     expect(await screen.findByText(/Todavía no hay nada en la memoria de tu startup/)).toBeInTheDocument();
-    expect(screen.getByText(/saben de Acme SA/)).toBeInTheDocument();
+    expect(screen.getByText(/términos de Acme SA que tu equipo confirmó/)).toBeInTheDocument();
     expect(screen.getByText("No hay propuestas por confirmar.")).toBeInTheDocument();
   });
 
@@ -189,16 +189,16 @@ describe("encabezado, pendientes y en uso", () => {
   it("línea de conexiones: con una causa de pausa y conexiones dice en pausa, igual que la fila del otro bloque", async () => {
     routes["mcp-connections-list"] = () => ({ body: conns({ switch: false }) });
     setup();
-    expect(await screen.findByText("Tus IA conectadas: 1, en pausa.")).toBeInTheDocument();
+    expect(await screen.findByText("Tus conexiones con Claude: 1, en pausa.")).toBeInTheDocument();
   });
 
   it("encabezado: insignia, línea de conexiones y aviso del fondo; la línea de archivadas queda oculta hasta MCP-50", async () => {
     h.auth = { role: "investor", company_id: null, fund_id: "f1", company_name: null, fund_name: "Fondo Norte" };
     setup();
     expect(await screen.findByText("2 por confirmar")).toBeInTheDocument();
-    expect(screen.getByText(/saben de Fondo Norte/)).toBeInTheDocument();
+    expect(screen.getByText(/términos de Fondo Norte que tu equipo confirmó/)).toBeInTheDocument();
     expect(screen.getByText(/Confirma solo reglas y criterios de tu fondo/)).toBeInTheDocument();
-    expect(screen.getByText("Tus IA conectadas: 1.")).toBeInTheDocument();
+    expect(screen.getByText("Tus conexiones con Claude: 1.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver" })).toHaveAttribute("href", "/settings/conexiones-ia");
     expect(screen.queryByText(/entradas archivadas/)).toBeNull();
   });
@@ -231,8 +231,8 @@ describe("encabezado, pendientes y en uso", () => {
   it("motivo y fragmento: el motivo va en el recuadro de tercero con su rótulo; el fragmento, como línea con rótulo propio", async () => {
     routes["brain-list-pending"] = () => ({ body: { proposals: [proposal("p1", { reason: "Porque sí", source_fragment: "una frase" })], total_proposals: 1, truncated: false, ...stamp } });
     const { container } = setup();
-    expect(await screen.findByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
-    expect(screen.getByText("Lo que leyó la IA:")).toBeInTheDocument();
+    expect(await screen.findByText("Motivo anotado al proponer, sin verificar")).toBeInTheDocument();
+    expect(screen.getByText("Texto de origen, sin verificar:")).toBeInTheDocument();
     const card = container.querySelector('[data-proposal-id="p1"]') as HTMLElement;
     expect(card).toHaveTextContent("una frase");
     expect(card.textContent).not.toContain("«una frase»");
@@ -336,11 +336,11 @@ describe("confirmar y descartar", () => {
     expect(h.toast.success).not.toHaveBeenCalled();
   });
 
-  it("confirmar con un conflicto que bloquea: la tarjeta pierde Confirmar y explica qué pedirle a la IA", async () => {
+  it("confirmar con un conflicto que bloquea: la tarjeta pierde Confirmar y explica qué pedirle a Claude", async () => {
     routes["brain-confirm"] = () => ({ status: 409, body: { code: "stale" } });
     setup();
     await userEvent.click((await screen.findAllByRole("button", { name: "Confirmar" }))[0]);
-    expect(await screen.findByText(/La entrada cambió después de esta propuesta\. Descártala\. Pídele a tu IA que la proponga de nuevo\./)).toBeInTheDocument();
+    expect(await screen.findByText(/La entrada cambió después de esta propuesta\. Descártala\. Pídele a Claude que la proponga de nuevo\./)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Confirmar" })).toHaveLength(1);
   });
 
@@ -427,8 +427,8 @@ describe("quién confirma (interruptor)", () => {
   });
 });
 
-describe("deshacer lo de una conexión de IA", () => {
-  // "Deshacer todo lo que anotó esta IA" vive en el detalle de la entrada: fila, detalle y diálogo.
+describe("deshacer lo de una conexión", () => {
+  // "Deshacer todo lo que anotó esta conexión" vive en el detalle de la entrada: fila, detalle y diálogo.
   const openDetail = async () => {
     await userEvent.click(await screen.findByRole("button", { name: "Entrada e1" }));
     return screen.findByRole("dialog", { name: "Entrada e1" });
@@ -436,7 +436,7 @@ describe("deshacer lo de una conexión de IA", () => {
   const open = async () => {
     setup();
     const detail = await openDetail();
-    await userEvent.click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await userEvent.click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     return screen.findByRole("alertdialog");
   };
 
@@ -447,10 +447,10 @@ describe("deshacer lo de una conexión de IA", () => {
     const box = within(dialog).getByRole("checkbox");
     expect(box).not.toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Deshacer 1 entrada" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "Ir a Conexiones de IA" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Ir a tus conexiones" })).toBeInTheDocument();
     await userEvent.click(box);
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Desconectamos esta IA. Se archivó 1 entrada de esta IA."));
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Desconectamos esta conexión. Se archivó 1 entrada de esta conexión."));
     const writes = posts();
     expect(writes).toEqual(['POST mcp-connection-revoke {"connection_id":"conn_1"}', 'POST brain-revert-connection {"ai_session":"conn_1"}']);
     // Antes de escribir se volvió a leer la sesión.
@@ -459,7 +459,7 @@ describe("deshacer lo de una conexión de IA", () => {
 
   it("al cerrar el diálogo sin deshacer, el foco vuelve al botón que lo abrió (no queda en body)", async () => {
     setup();
-    const trigger = within(await openDetail()).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
+    const trigger = within(await openDetail()).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" });
     act(() => trigger.focus());
     await userEvent.click(trigger);
     // El botón usa aria-disabled (no disabled) mientras comprueba la sesión: un botón disabled pierde el foco y Radix devolvería el foco a body.
@@ -476,9 +476,9 @@ describe("deshacer lo de una conexión de IA", () => {
     const dialog = await open();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(within(dialog).queryByRole("link")).toBeNull();
-    expect(within(dialog).getByText((_, el) => el?.tagName === "P" && /Si esta IA sigue conectada, puede volver a proponer\. Quien la conectó puede desconectarla desde Conexiones de IA\./.test(el.textContent ?? ""))).toBeInTheDocument();
+    expect(within(dialog).getByText((_, el) => el?.tagName === "P" && /Si esta conexión sigue conectada, puede volver a proponer\. Quien la conectó puede desconectarla en Configuración, pestaña Integraciones\./.test(el.textContent ?? ""))).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada" }));
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Se archivó 1 entrada y se descartaron 2 propuestas de esta IA."));
+    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith("Se archivó 1 entrada y se descartaron 2 propuestas de esta conexión."));
     expect(posts()).toEqual(['POST brain-revert-connection {"ai_session":"conn_1"}']);
   });
 
@@ -487,7 +487,7 @@ describe("deshacer lo de una conexión de IA", () => {
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole("checkbox"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
-    expect(await within(dialog).findByText(/No pudimos desconectar esta IA, así que no deshicimos nada/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/No pudimos desconectar esta conexión, así que no deshicimos nada/)).toBeInTheDocument();
     expect(posts()).toEqual(['POST mcp-connection-revoke {"connection_id":"conn_1"}']);
     expect(h.toast.success).not.toHaveBeenCalled();
   });
@@ -498,7 +498,7 @@ describe("deshacer lo de una conexión de IA", () => {
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole("checkbox"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
-    expect(await within(dialog).findByText("Desconectamos esta IA, pero no pudimos deshacer sus entradas. Prueba de nuevo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Desconectamos esta conexión, pero no pudimos deshacer sus entradas. Prueba de nuevo.")).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).queryByRole("checkbox")).toBeNull());
   });
 
@@ -508,7 +508,7 @@ describe("deshacer lo de una conexión de IA", () => {
     await userEvent.click(within(dialog).getByRole("checkbox"));
     routes["mcp-connections-list"] = () => ({ body: conns({ connections: [] }) });
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer 1 entrada y desconectar" }));
-    expect(await within(dialog).findByText(/Esta IA ya no figura entre tus conexiones/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Esta conexión ya no figura entre tus conexiones/)).toBeInTheDocument();
     expect(posts()).toEqual(['POST mcp-connection-revoke {"connection_id":"conn_1"}']);
     expect(await within(dialog).findByRole("button", { name: "Deshacer 1 entrada" })).toBeInTheDocument();
   });
@@ -517,10 +517,10 @@ describe("deshacer lo de una conexión de IA", () => {
     routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     setup();
     const detail = await openDetail();
-    await userEvent.click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await userEvent.click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const panel = await within(detail).findByTestId("memory-reauth");
     expect(panel).toHaveTextContent("Confirma que eres tú");
-    expect(panel).toHaveTextContent("Para deshacer lo que anotó esta IA, confirma que eres tú.");
+    expect(panel).toHaveTextContent("Para deshacer lo que anotó esta conexión, confirma que eres tú.");
     expect(within(panel).getByRole("button", { name: "Confirmar que soy yo" })).toBeInTheDocument();
     expect(screen.getAllByTestId("memory-reauth")).toHaveLength(1);
     expect(screen.getByRole("dialog", { name: "Entrada e1" })).toBe(detail);
@@ -565,7 +565,7 @@ describe("deshacer lo de una conexión de IA", () => {
     routes["brain-count-pending"] = () => ({ body: count({ recent_session: false }) });
     setup();
     const detail = await openDetail();
-    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
+    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" });
     await userEvent.click(btn);
     await within(detail).findByTestId("memory-reauth");
     routes["brain-count-pending"] = () => ({ body: count() });
@@ -579,7 +579,7 @@ describe("deshacer lo de una conexión de IA", () => {
     routes["brain-revert-connection"] = () => ({ body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, truncated: false, ...stamp } });
     setup();
     const detail = await openDetail();
-    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
+    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" });
     await userEvent.click(btn);
     await within(detail).findByTestId("memory-reauth");
     routes["brain-count-pending"] = () => ({ body: count() });
@@ -603,7 +603,7 @@ describe("deshacer lo de una conexión de IA", () => {
     const dialog = await open();
     await userEvent.click(within(dialog).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
-    expect(h.toast.success.mock.calls[0][0]).toBe("No había entradas en uso ni propuestas por confirmar de esta IA.");
+    expect(h.toast.success.mock.calls[0][0]).toBe("No había entradas en uso ni propuestas por confirmar de esta conexión.");
   });
 
   it("la sesión vence con el diálogo abierto: se relee antes de escribir, no hay ninguna escritura y aparece el panel", async () => {

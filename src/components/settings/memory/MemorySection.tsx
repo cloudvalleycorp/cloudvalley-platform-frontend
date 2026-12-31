@@ -58,7 +58,7 @@ type Panel = { kind: "create"; initial?: Draft } | { kind: "edit"; entry: Memory
 /** El archivado se puede deshacer 120 s en el servidor; el aviso con "Deshacer" dura lo que el diseño registra (10 s, con pausa por foco o puntero). */
 const UNDO_TOAST_MS = 10_000;
 
-export function MemorySection({ requested = false, onReadyChange }: { requested?: boolean; onReadyChange?: (ready: boolean) => void }) {
+export function MemorySection({ requested = false, onReadyChange, onSettledChange }: { requested?: boolean; onReadyChange?: (ready: boolean) => void; onSettledChange?: (settled: boolean) => void }) {
   const { role, company_id, fund_id, company_name, fund_name, is_owner } = useAuth();
   const navigate = useNavigate();
   const applicable = (role === "user" && !!company_id) || (role === "investor" && !!fund_id);
@@ -140,6 +140,12 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
     onReadyChange?.(shown);
     return () => onReadyChange?.(false);
   }, [shown, onReadyChange]);
+  // Ya decidió si se ve o no (deja de cargar): la pantalla usa esto para no mostrar una pestaña vacía ni saltar de pestaña mientras carga.
+  const settled = view !== "loading";
+  useEffect(() => {
+    onSettledChange?.(settled);
+    return () => onSettledChange?.(false);
+  }, [settled, onSettledChange]);
 
   if (view === "hidden") return null;
   if (view === "login") return <Navigate to={loginUrlFor("/settings/memoria")} replace />;
@@ -408,7 +414,7 @@ export function MemorySection({ requested = false, onReadyChange }: { requested?
 
             {showConnLine && (
               <div className="flex flex-wrap items-center gap-2 text-base text-text-secondary">
-                <span>{connCause !== null && nConns > 0 ? memoryText.memory_connections_line_paused(nConns) : memoryText.memory_connections_line(nConns)}</span>
+                <span>{connCause !== null && connCause !== "plan_unknown" && nConns > 0 ? memoryText.memory_connections_line_paused(nConns) : memoryText.memory_connections_line(nConns)}</span>
                 <ActionLink asChild>
                   <Link to="/settings/conexiones-ia">{memoryText.memory_connections_link}</Link>
                 </ActionLink>

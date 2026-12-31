@@ -105,7 +105,7 @@ describe("Permitir: sesión y orden de llamadas", () => {
 
   it("orden fijo: check con cookie, consent-info con X-CV-Bind y recién después se pinta Permitir", async () => {
     mount();
-    expect(screen.getByRole("status")).toHaveTextContent("Verificando el pedido de conexión de IA…");
+    expect(screen.getByRole("status")).toHaveTextContent("Verificando el pedido de conexión…");
     expect(allowButton()).toBeNull();
     await settle();
     expect(calls.map((_, i) => path(i))).toEqual(["GET /authorize/check", "GET /mcp-consent-info"]);
@@ -280,7 +280,7 @@ describe("Permitir: decidir", () => {
     await settle();
     await click(allowButton()!);
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Llegaste al máximo de conexiones de IA activas/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Llegaste al máximo de conexiones activas/);
     expect(calls.some((c) => c.path === "/authorize/complete")).toBe(false);
     cleanup();
     routes["POST /mcp-consent-decide"] = () => ({ status: 409, body: { code: "org_changed" } });
@@ -343,7 +343,7 @@ describe("Permitir: decidir", () => {
     await settle();
     await click(allowButton()!);
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar la conexión de IA. Prueba de nuevo en unos minutos.");
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar la conexión. Prueba de nuevo en unos minutos.");
     expect(calls.some((c) => c.path === "/authorize/complete")).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -420,7 +420,7 @@ describe("Permitir: renovación de sesión durante Permitir", () => {
 
 describe("Permitir: tabla de estados", () => {
   const linkText =
-    /Este pedido de conexión de IA venció, ya se usó o se abrió en otro navegador\. Vuelve a la app de IA, pulsa Conectar otra vez y abre el correo en este mismo navegador\./;
+    /Este pedido de conexión venció, ya se usó o se abrió en otro navegador\. Vuelve a tu asistente de IA, pulsa Conectar otra vez y abre el correo en este mismo navegador\./;
 
   it("Enlace por check no ok (incluido tx_other_browser): no llama a consent-info ni a deny y solo ofrece Ir a CloudValley", async () => {
     routes["GET /authorize/check"] = () => ({ body: { result: "tx_other_browser" } });
@@ -459,7 +459,7 @@ describe("Permitir: tabla de estados", () => {
     setup();
     mount();
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar la conexión de IA. Prueba de nuevo en unos minutos.");
+    expect(screen.getByRole("alert")).toHaveTextContent("No pudimos verificar la conexión. Prueba de nuevo en unos minutos.");
     expect(screen.getByRole("button", { name: "Probar de nuevo" })).toBeInTheDocument();
     expect(actionLabels().some((l) => l?.startsWith("Volver a "))).toBe(true);
     expect(allowButton()).toBeNull();
@@ -490,8 +490,8 @@ describe("Permitir: tabla de estados", () => {
     ["account_not_ok", "investor", /Tu fondo todavía no tiene esta función activada/, ["Volver a Claude"]],
     ["mcp_disabled", "user", /Conectar Claude no está disponible por ahora\. Inténtalo más tarde\./, ["Volver a Claude"]],
     ["config_invalid", "user", /Conectar Claude no está disponible por ahora/, ["Volver a Claude"]],
-    ["client_unavailable", "user", /No se puede continuar con esta conexión de IA\. Vuelve a Claude y pulsa Conectar otra vez\./, ["Volver a Claude"]],
-    ["id_not_supported", "user", /No se puede continuar con esta conexión de IA/, ["Volver a Claude"]],
+    ["client_unavailable", "user", /No se puede continuar con esta conexión\. Vuelve a Claude y pulsa Conectar otra vez\./, ["Volver a Claude"]],
+    ["id_not_supported", "user", /No se puede continuar con esta conexión/, ["Volver a Claude"]],
     ["plan_no_ai", "user", /Tu plan actual no incluye usar CloudValley desde Claude\. Mira qué incluye cada plan en Tu plan\./, ["Ir a Tu plan", "Volver a Claude"]],
   ])("rechazo %s (rol %s): texto, sin Permitir y con su salida", async (code, role, text, labels) => {
     h.auth = { ...h.auth, role };
@@ -524,7 +524,7 @@ describe("Permitir: tabla de estados", () => {
     h.auth = { ...h.auth, is_owner: false, role: "investor" };
     mount();
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("Si no, pídele a el dueño de tu fondo que revise las conexiones de IA.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Si no, escríbenos a team@cloudvalley.vc.");
   });
 
   it("código desconocido: se trata como Otros rechazos, con Volver, sin pintar el código y registrándolo sin tx_id", async () => {
@@ -532,7 +532,7 @@ describe("Permitir: tabla de estados", () => {
     reject("codigo_nuevo_del_backend");
     mount();
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("No se puede continuar con esta conexión de IA.");
+    expect(screen.getByRole("alert")).toHaveTextContent("No se puede continuar con esta conexión.");
     expect(document.body.textContent).not.toContain("codigo_nuevo_del_backend");
     expect(screen.getByRole("button", { name: "Volver a Claude" })).toBeInTheDocument();
     expect(warn).toHaveBeenCalledWith("mcp_consent_unknown_code", "codigo_nuevo_del_backend");
@@ -543,7 +543,7 @@ describe("Permitir: tabla de estados", () => {
     routes["GET /mcp-consent-info"] = () => ({ status: 403, body: { code: "member_not_allowed" } });
     mount();
     await settle();
-    expect(screen.getByRole("button", { name: "Volver a tu app de IA" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Volver a tu asistente de IA" })).toBeInTheDocument();
   });
 
   it("todo estado de rechazo con Volver llama a deny y navega", async () => {
@@ -580,7 +580,7 @@ describe("Permitir: tabla de estados", () => {
     vi.stubEnv("VITE_MCP_ACCESS_ORIGIN", "");
     mount();
     await settle();
-    expect(screen.getByRole("alert")).toHaveTextContent("Conectar una app de IA no está disponible por ahora. Inténtalo más tarde.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Conectar con CloudValley no está disponible por ahora. Inténtalo más tarde.");
     expect(calls).toHaveLength(0);
     expect(allowButton()).toBeNull();
   });

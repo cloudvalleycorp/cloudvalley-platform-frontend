@@ -59,14 +59,14 @@ describe("textos de la escritura a mano", () => {
     expect(contentRejectedText("url", "source_fragment")).toContain("archívala y crea una entrada nueva con el mismo título");
     // Motivo heredado rechazado: texto propio, sin "El motivo ..." ni control en el formulario.
     expect(contentRejectedText("tool_reference", "reason")).toBe(
-      "Esta entrada guarda un motivo que anotó la IA y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.",
+      "Esta entrada guarda un motivo que anotó una conexión y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.",
     );
   });
 
   it("A3: interruptor sin segunda oración; nivel con una oración neutra siempre", () => {
-    expect(pendingWriteText("create", "switch", "startup")).toBe("Quedó para que la confirme el dueño de tu startup. La IA la empieza a usar cuando la confirme.");
-    expect(pendingWriteText("replace", "switch", "fondo")).toBe("Quedó para que lo confirme el dueño de tu fondo. Hasta entonces la IA usa la versión anterior.");
-    expect(pendingWriteText("archive", "switch", "startup")).toContain("Hasta entonces la IA la sigue leyendo.");
+    expect(pendingWriteText("create", "switch", "startup")).toBe("Quedó para que la confirme el dueño de tu startup. Claude la empieza a usar cuando la confirme.");
+    expect(pendingWriteText("replace", "switch", "fondo")).toBe("Quedó para que lo confirme el dueño de tu fondo. Hasta entonces Claude usa la versión anterior.");
+    expect(pendingWriteText("archive", "switch", "startup")).toContain("Hasta entonces Claude la sigue leyendo.");
     for (const a of ["create", "replace", "archive"]) expect(pendingWriteText(a, "level", "startup")).toMatch(/Este cambio en particular lo confirma solo el dueño, aunque tu equipo confirme lo demás\.$/);
     for (const s of [pendingWriteText("create", "level", "startup"), pendingWriteText("archive", "switch", "startup")]) {
       expect(s).not.toContain("Guardado");
@@ -81,8 +81,8 @@ describe("textos de la escritura a mano", () => {
     expect(contentRejectedText("invalid_field", "text")).toBe(t.write_error_generic);
     expect(contentRejectedText("invalid_type", null)).toBe(t.write_error_generic);
     expect(contentRejectedText(null, null)).toBe("No pudimos guardar el cambio así. Revisa el título y el texto y prueba de nuevo.");
-    expect(t.write_create_desc).toBe("La IA conectada de tu equipo tiene en cuenta lo que anotes aquí.");
-    expect(t.entry_detail_desc).toBe("Esto es lo que lee la IA conectada de tu equipo.");
+    expect(t.write_create_desc).toBe("Cuando Claude está conectado, tiene en cuenta lo que anotes aquí.");
+    expect(t.entry_detail_desc).toBe("Esto es lo que lee Claude cuando está conectado.");
     expect(t.archive_undone).toBe("La entrada volvió a quedar en uso.");
     expect(t.write_type_help.context).toBe("Qué hace tu startup y cómo funciona el negocio.");
     expect(t.write_personal_data_line).toBe("No anotes datos personales ni claves.");

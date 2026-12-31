@@ -176,7 +176,7 @@ describe("crear una entrada", () => {
     await click(within(dlg).getByRole("button", { name: "Crear entrada" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     const [text, opts] = h.toast.success.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }];
-    expect(text).toBe("Quedó para que la confirme el dueño de tu startup. La IA la empieza a usar cuando la confirme.");
+    expect(text).toBe("Quedó para que la confirme el dueño de tu startup. Claude la empieza a usar cuando la confirme.");
     expect(opts.action.label).toBe("Cancelar");
     await act(async () => opts.action.onClick());
     await waitFor(() => expect(calls).toContain('POST brain-discard {"proposal_id":"pr_1"}'));
@@ -292,7 +292,7 @@ describe("detalle, edición y archivo", () => {
     expect(writes()[0]).toMatchObject({ action: "replace", entry_id: "en_uno00001", type: "criterion", title: "Otro título", reason: null, local_date: null });
   });
 
-  it("editar una entrada de la IA avisa antes de guardar; una ya editada por una persona no", async () => {
+  it("editar una entrada de Claude avisa antes de guardar; una ya editada por una persona no", async () => {
     entries = [
       entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1" }),
       entry("en_dos00002", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true }),
@@ -313,7 +313,7 @@ describe("detalle, edición y archivo", () => {
     expect(dlg).not.toHaveTextContent("Si guardas cambios, pasa a ser tuya");
   });
 
-  it("P3-4: el detalle de una entrada editada nombra la IA que la anotó, con o sin nombre de conexión", async () => {
+  it("P3-4: el detalle de una entrada editada nombra la conexión que la anotó, con o sin nombre de conexión", async () => {
     entries = [
       entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1", edited_by_person: true, author_name: "Ana" }),
       entry("en_dos00002", { connection: { client: "Claude", date: null }, ai_session: "conn_2", edited_by_person: true, author_name: "Ana" }),
@@ -321,12 +321,12 @@ describe("detalle, edición y archivo", () => {
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     let detail = await screen.findByRole("dialog", { name: "Entrada en_uno00001" });
-    expect(detail.textContent).toContain("Editada por Ana. Antes la anotó la IA de Carla.");
+    expect(detail.textContent).toContain("Editada por Ana. Antes la anotó la conexión de Carla.");
     await click(within(detail).getByRole("button", { name: "Cerrar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await click(screen.getByRole("button", { name: "Entrada en_dos00002" }));
     detail = await screen.findByRole("dialog", { name: "Entrada en_dos00002" });
-    expect(detail.textContent).toContain("Editada por Ana. Antes la anotó una IA.");
+    expect(detail.textContent).toContain("Editada por Ana. Antes la anotó una conexión de tu equipo.");
   });
 
   it("el detalle de una entrada escrita a mano (sin conexión) nombra a su autor y no dice 'una persona que ya no está'", async () => {
@@ -347,13 +347,13 @@ describe("detalle, edición y archivo", () => {
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     expect(screen.getAllByText(/Editada por/).length).toBeGreaterThan(0);
     const detail = await screen.findByRole("dialog", { name: "Entrada en_uno00001" });
-    expect(within(detail).getByText("Esta entrada sigue en uso aunque deshagas lo que anotó la IA. Para quitarla, archívala.")).toBeInTheDocument();
+    expect(within(detail).getByText("Esta entrada sigue en uso aunque deshagas lo que anotó esa conexión. Para quitarla, archívala.")).toBeInTheDocument();
     // "Editada por" aparece una sola vez en el detalle (no se repite en la nota).
     expect(within(detail).getAllByText(/Editada por/)).toHaveLength(1);
     expect(within(detail).queryByText(/La editó/)).toBeNull();
-    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
-    expect(dlg).toHaveTextContent("Se archivará lo que anotó esta IA");
+    expect(dlg).toHaveTextContent("Se archivará lo que anotó esta conexión");
     expect(dlg).toHaveTextContent("Lo que una persona de tu equipo editó después no se toca");
     expect(dlg).not.toHaveTextContent("vuelve a quedar en uso lo que cada una había reemplazado");
   });
@@ -372,9 +372,9 @@ describe("detalle, edición y archivo", () => {
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("dialog", { name: /^Lo que anotó/ });
-    expect(dlg).toHaveTextContent("Todo lo que anotó esta IA lo editó después una persona de tu equipo");
+    expect(dlg).toHaveTextContent("Todo lo que anotó esta conexión lo editó después una persona de tu equipo");
     expect(within(dlg).getAllByRole("button", { name: "Cerrar" }).length).toBeGreaterThan(0);
     expect(within(dlg).getByRole("button", { name: /^Archivar/ })).toBeInTheDocument();
     // Sin botón destructivo: nada de "Deshacer ..." ni "Descartar propuestas".
@@ -382,14 +382,14 @@ describe("detalle, edición y archivo", () => {
     expect(dlg).not.toHaveTextContent(/Deshacer 0/);
   });
 
-  it("H1/H7: todo editado con conexión propia muestra 'Ir a Conexiones de IA' sin casilla y el título no habla de deshacer", async () => {
+  it("H1/H7: todo editado con conexión propia muestra 'Ir a tus conexiones' sin casilla y el título no habla de deshacer", async () => {
     routes["mcp-connections-list"] = () => ({ body: { connections: [{ id: "conn_1", client: "Claude", created: "2026-12-01T10:00:00Z" }], entitlement: true, org_enabled: true, switch: true, clients: [], direction: null, owners_only: false, has_active_owner: true } });
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1", edited_by_person: true })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
-    const dlg = await screen.findByRole("dialog", { name: "Lo que anotó la IA de Carla" });
-    expect(await within(dlg).findByRole("link", { name: "Ir a Conexiones de IA" })).toBeInTheDocument();
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
+    const dlg = await screen.findByRole("dialog", { name: "Lo que anotó la conexión de Carla" });
+    expect(await within(dlg).findByRole("link", { name: "Ir a tus conexiones" })).toBeInTheDocument();
     expect(within(dlg).queryByRole("checkbox")).toBeNull();
     expect(dlg).not.toHaveTextContent("Quien la conectó puede desconectarla");
   });
@@ -399,7 +399,7 @@ describe("detalle, edición y archivo", () => {
     routes["brain-write-entry"] = () => ({ status: 401, body: { error: "x", code: "reauth_required" } });
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("dialog", { name: /^Lo que anotó/ });
     await click(within(dlg).getByRole("button", { name: /^Archivar/ }));
     const panel = await within(dlg).findByTestId("memory-reauth");
@@ -412,21 +412,21 @@ describe("detalle, edición y archivo", () => {
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
     expect(dlg).not.toHaveTextContent("Quien la conectó puede desconectarla");
   });
 
-  it("H9: el origen del detalle y el aviso de Editar usan quien conectó la IA, no quien editó", async () => {
+  it("H9: el origen del detalle y el aviso de Editar usan quien conectó Claude, no quien editó", async () => {
     entries = [entry("en_uno00001", { author_name: "Beto", connection: { client: "Claude", date: null, person_name: "Carla" }, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     const detail = await screen.findByRole("dialog", { name: "Entrada en_uno00001" });
-    expect(detail).toHaveTextContent("la IA de Carla");
-    expect(detail).not.toHaveTextContent("la IA de Beto");
+    expect(detail).toHaveTextContent("la conexión de Carla");
+    expect(detail).not.toHaveTextContent("la conexión de Beto");
     await click(within(detail).getByRole("button", { name: "Editar" }));
     const form = await screen.findByRole("dialog", { name: "Editar la entrada" });
-    expect(form).toHaveTextContent("la IA de Carla");
+    expect(form).toHaveTextContent("la conexión de Carla");
   });
 
   it("H5: el diálogo toma la conexión de otra entrada de la misma IA si la pulsada no la trae", async () => {
@@ -434,9 +434,9 @@ describe("detalle, edición y archivo", () => {
     entries = [entry("en_uno00001", { ai_session: "conn_1" }), entry("en_dos00002", { connection: conn, ai_session: "conn_1" })];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
-    expect(dlg).toHaveTextContent("Deshacer lo que anotó la IA de Carla");
+    expect(dlg).toHaveTextContent("Deshacer lo que anotó la conexión de Carla");
     expect(dlg).toHaveTextContent("Dice llamarse «Claude»");
   });
 
@@ -446,14 +446,14 @@ describe("detalle, edición y archivo", () => {
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
     const before = calls.filter((c) => c === "GET brain-count-pending").length;
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("dialog", { name: /^Lo que anotó/ });
-    expect(dlg).toHaveTextContent("Todo lo que anotó esta IA lo editó");
+    expect(dlg).toHaveTextContent("Todo lo que anotó esta conexión lo editó");
     expect(screen.queryByTestId("memory-reauth")).toBeNull();
     expect(calls.filter((c) => c === "GET brain-count-pending").length).toBe(before);
   });
 
-  it("el diálogo nombra a quien conectó la IA, no a quien editó la entrada", async () => {
+  it("el diálogo nombra a quien conectó Claude, no a quien editó la entrada", async () => {
     const conn = { client: "Claude", date: null, person_name: "Carla" };
     entries = [
       entry("en_uno00001", { author_name: "Beto", confirmed_by_name: "Dana", connection: conn, ai_session: "conn_1", edited_by_person: true }),
@@ -461,13 +461,13 @@ describe("detalle, edición y archivo", () => {
     ];
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
-    expect(dlg).toHaveTextContent("Deshacer lo que anotó la IA de Carla");
+    expect(dlg).toHaveTextContent("Deshacer lo que anotó la conexión de Carla");
     expect(dlg).not.toHaveTextContent("Beto");
     expect(within(dlg).getByText("Dice llamarse «Claude»")).toBeInTheDocument();
     expect(within(dlg).getByText("Dice llamarse «Claude»").closest("[data-third-party]")).not.toBeNull();
-    expect(dlg).toHaveTextContent("Quien la conectó puede desconectarla desde Conexiones de IA.");
+    expect(dlg).toHaveTextContent("Quien la conectó puede desconectarla en Configuración, pestaña Integraciones.");
     expect(dlg).not.toHaveTextContent("Solo Carla");
   });
 
@@ -476,11 +476,11 @@ describe("detalle, edición y archivo", () => {
       entries = [entry("en_uno00001", { author_name: "Beto", connection: conn, ai_session: "conn_1" })];
       const { unmount } = setup();
       await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-      await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+      await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
       const dlg = await screen.findByRole("alertdialog");
-      expect(dlg).toHaveTextContent("Deshacer lo que anotó esta IA");
+      expect(dlg).toHaveTextContent("Deshacer lo que anotó esta conexión");
       expect(dlg).not.toHaveTextContent("Beto");
-      expect(dlg).toHaveTextContent("Quien la conectó puede desconectarla desde Conexiones de IA.");
+      expect(dlg).toHaveTextContent("Quien la conectó puede desconectarla en Configuración, pestaña Integraciones.");
       unmount();
     }
   });
@@ -491,7 +491,7 @@ describe("detalle, edición y archivo", () => {
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
     renderAt("/settings/memoria");
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     await click(within(await screen.findByTestId("memory-reauth")).getByRole("button"));
     const sent = calls.find((c) => c.startsWith("POST request-magic-link"));
     expect(JSON.parse(sent!.replace("POST request-magic-link ", ""))).toEqual({ email: "ana@example.com", next: "/settings/memoria" });
@@ -514,7 +514,7 @@ describe("detalle, edición y archivo", () => {
     };
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_dos00002" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_dos00002" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_dos00002" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("dialog", { name: /Lo que anotó/ });
     await click(within(dlg).getByRole("button", { name: /^Archivar/ }));
     await waitFor(() => expect(writes()[0]).toMatchObject({ action: "archive" }));
@@ -530,12 +530,12 @@ describe("detalle, edición y archivo", () => {
     routes["brain-revert-connection"] = () => ({ status: 500, body: { code: "x" } });
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
     await click(within(dlg).getByRole("checkbox"));
     await click(within(dlg).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     await within(dlg).findByRole("alert");
-    expect(dlg).not.toHaveTextContent("Si esta IA sigue conectada");
+    expect(dlg).not.toHaveTextContent("Si esta conexión sigue conectada");
   });
 
   it("deshacer por conexión: el resultado se muestra en el mismo diálogo con Archivar por fila (mismo camino que archivar)", async () => {
@@ -551,10 +551,10 @@ describe("detalle, edición y archivo", () => {
     routes["brain-write-entry"] = () => applied({ action: "archive", entry_id: "en_dos00002", restore_version: 2 });
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     await click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     const result = await screen.findByRole("dialog", { name: "Listo" });
-    expect(result).toHaveTextContent("1 quedó en uso porque la editó una persona de tu equipo después de la IA. Si no confías en ella, archívala aquí.");
+    expect(result).toHaveTextContent("1 quedó en uso porque la editó una persona de tu equipo después de que la anotó esta conexión. Si no confías en ella, archívala aquí.");
     expect(h.toast.success).not.toHaveBeenCalled();
     await click(within(result).getByRole("button", { name: /^Archivar/ }));
     await waitFor(() => expect(writes()[0]).toMatchObject({ action: "archive", entry_id: "en_dos00002" }));
@@ -574,7 +574,7 @@ describe("detalle, edición y archivo", () => {
     };
     setup();
     await click(await screen.findByRole("button", { name: "Entrada en_uno00001" }));
-    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(await screen.findByRole("dialog", { name: "Entrada en_uno00001" })).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     await click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     const result = await screen.findByRole("dialog", { name: "Listo" });
     await waitFor(() => expect(document.activeElement).toHaveTextContent("Listo"));
@@ -672,24 +672,24 @@ describe("detalle, edición y archivo", () => {
     expect(dlg).toBeInTheDocument();
   });
 
-  it("regla de métrica: el toast de archivar nombra la métrica y un Deshacer fallido pide a la IA y no ofrece Crear de nuevo", async () => {
+  it("regla de métrica: el toast de archivar nombra la métrica y un Deshacer fallido pide a Claude y no ofrece Crear de nuevo", async () => {
     entries = [entry("en_uno00001", { type: "metric_rule", metric_id: "mrr" })];
     routes["brain-write-entry"] = (init) =>
       JSON.parse(String(init?.body)).action === "archive" ? applied({ action: "archive", restore_version: 2 }) : { status: 409, body: { error: "x", code: "restore_window_closed" } };
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
-    expect(h.toast.success.mock.calls[0][0]).toBe("Archivada. La IA deja de aplicar esta regla a mrr.");
+    expect(h.toast.success.mock.calls[0][0]).toBe("Archivada. Claude deja de aplicar esta regla a mrr.");
     await act(async () => (h.toast.success.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick());
     await waitFor(() => expect(h.toast.error).toHaveBeenCalled());
-    expect(h.toast.error.mock.calls[0][0]).toBe("No pudimos deshacer. Pídele a tu IA conectada que vuelva a anotar esta regla.");
+    expect(h.toast.error.mock.calls[0][0]).toBe("No pudimos deshacer. Pídele a Claude que vuelva a anotar esta regla.");
     expect((h.toast.error.mock.calls[0][1] as { action?: unknown }).action).toBeUndefined();
   });
 
   it("el motivo solo se muestra si existe, dentro del recuadro de tercero y con un solo rótulo, venga de una persona o de una IA", async () => {
     entries = [entry("en_uno00001", { type: "decision", reason: "Menos cobranza" })];
     const dlg = await openDetail();
-    expect(within(dlg).getByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
+    expect(within(dlg).getByText("Motivo anotado al proponer, sin verificar")).toBeInTheDocument();
     expect(within(dlg).queryByText("Por qué lo decidieron")).toBeNull();
     expect(dlg.querySelectorAll("[data-third-party]").length).toBe(2);
     expect(within(dlg).queryByRole("textbox")).toBeNull();
@@ -697,9 +697,9 @@ describe("detalle, edición y archivo", () => {
   });
 
   it("un motivo que viene de una IA lleva la etiqueta 'sin verificar'", async () => {
-    entries = [entry("en_uno00001", { type: "decision", reason: "Lo dijo la IA", connection: { client: "Claude", date: null }, ai_session: "conn_1" })];
+    entries = [entry("en_uno00001", { type: "decision", reason: "Lo dijo Claude", connection: { client: "Claude", date: null }, ai_session: "conn_1" })];
     const dlg = await openDetail();
-    expect(within(dlg).getByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
+    expect(within(dlg).getByText("Motivo anotado al proponer, sin verificar")).toBeInTheDocument();
     expect(within(dlg).queryByText("Por qué lo decidieron")).toBeNull();
   });
 
@@ -714,7 +714,7 @@ describe("detalle, edición y archivo", () => {
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(writes()[0]).toMatchObject({ action: "archive", entry_id: "en_uno00001", restore_version: null });
     const [text, opts] = h.toast.success.mock.calls[0] as [string, { duration: number; action: { label: string; onClick: () => void } }];
-    expect(text).toBe("Archivada. La IA ya no la lee. En una conversación ya abierta puede seguir recordándola.");
+    expect(text).toBe("Archivada. Claude ya no la lee. En una conversación ya abierta puede seguir recordándola.");
     expect(opts.duration).toBe(10_000);
     expect(opts.action.label).toBe("Deshacer");
     await act(async () => opts.action.onClick());
@@ -736,13 +736,13 @@ describe("detalle, edición y archivo", () => {
     expect((h.toast.error.mock.calls[0][1] as { action: { label: string } }).action.label).toBe("Crear de nuevo");
   });
 
-  it("archivar con 202 no ofrece Deshacer: ofrece Cancelar y dice que la IA la sigue leyendo", async () => {
+  it("archivar con 202 no ofrece Deshacer: ofrece Cancelar y dice que Claude la sigue leyendo", async () => {
     routes["brain-write-entry"] = () => pending({ action: "archive" });
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Archivar" }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     const [text, opts] = h.toast.success.mock.calls[0] as [string, { action: { label: string } }];
-    expect(text).toContain("Hasta entonces la IA la sigue leyendo.");
+    expect(text).toContain("Hasta entonces Claude la sigue leyendo.");
     expect(opts.action.label).toBe("Cancelar");
   });
 
@@ -804,11 +804,11 @@ describe("detalle, edición y archivo", () => {
     await waitFor(() => expect(rowFocus).toHaveBeenCalled());
   });
 
-  it("P-07: el foco inicial del detalle va al título, no a 'Deshacer todo lo que anotó esta IA'", async () => {
+  it("P-07: el foco inicial del detalle va al título, no a 'Deshacer todo lo que anotó esta conexión'", async () => {
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null, person_name: "Ana" }, ai_session: "conn_1" })];
     const detail = await openDetail();
     await waitFor(() => expect(within(detail).getByText("Entrada en_uno00001")).toHaveFocus());
-    expect(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" })).not.toHaveFocus();
+    expect(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" })).not.toHaveFocus();
   });
 });
 
@@ -856,7 +856,7 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Editar" }));
     const form = await screen.findByRole("dialog", { name: "Editar la entrada" });
-    expect(form).toHaveTextContent("la IA de Ana Prueba, que se identifica como «Claude»");
+    expect(form).toHaveTextContent("la conexión de Ana Prueba, que se identifica como «Claude»");
     expect(form).not.toHaveTextContent("una IA conectada");
     const bold = Array.from(form.querySelectorAll("bdi.font-medium")).map((n) => n.textContent);
     expect(bold).toEqual(["Ana Prueba", "Claude"]);
@@ -865,7 +865,7 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
   it("P-04: el título de la confirmación de Deshacer lleva el nombre completo en una sola pieza y con corte balanceado", async () => {
     entries = [entry("en_uno00001", { connection: conn, ai_session: "conn_1" })];
     const detail = await openDetail();
-    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
     const name = within(dlg).getAllByText("Ana Prueba")[0];
     expect(name.tagName).toBe("BDI");
@@ -879,10 +879,10 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
       return { body: { reverted: 1, discarded: 0, skipped: 0, skipped_no_permission: 0, skipped_by_person: 1, truncated: false, ...stamp } };
     };
     const detail = await openDetail();
-    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     // Durante la confirmación el detalle sigue abierto (el reingreso vuelve a él).
     // Radix oculta (aria-hidden) lo que queda debajo del alertdialog: se busca por contenido.
-    const detailOpen = () => screen.queryAllByRole("dialog", { hidden: true }).some((d) => d.textContent?.includes("Deshacer todo lo que anotó esta IA"));
+    const detailOpen = () => screen.queryAllByRole("dialog", { hidden: true }).some((d) => d.textContent?.includes("Deshacer todo lo que anotó esta conexión"));
     expect(detailOpen()).toBe(true);
     await click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Deshacer 1 entrada/ }));
     const result = await screen.findByRole("dialog", { name: "Listo" });
@@ -893,10 +893,10 @@ describe("ronda 10: correcciones tras la medición en navegador", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "En uso" })).toHaveFocus());
   });
 
-  it("P-06: 'Deshacer todo lo que anotó esta IA' es un ActionLink (alineado al contenido) y no se activa mientras hay una escritura en curso", async () => {
+  it("P-06: 'Deshacer todo lo que anotó esta conexión' es un ActionLink (alineado al contenido) y no se activa mientras hay una escritura en curso", async () => {
     entries = [entry("en_uno00001", { connection: conn, ai_session: "conn_1" })];
     const detail = await openDetail();
-    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" });
+    const btn = within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" });
     expect(btn).toHaveAttribute("type", "button");
     expect(btn.className).toMatch(/link/);
     expect(btn.className).not.toMatch(/ghost/);
@@ -939,7 +939,7 @@ describe("ronda de correcciones de la revisión de UX", () => {
     routes["brain-list-entries"] = () => ({ body: { entries, truncated: true, archived: 0, can_confirm: true, ...stamp } });
     entries = [entry("en_uno00001", { connection: { client: "Claude", date: null }, ai_session: "conn_1", edited_by_person: true })];
     const detail = await openDetail();
-    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta IA" }));
+    await click(within(detail).getByRole("button", { name: "Deshacer todo lo que anotó esta conexión" }));
     const dlg = await screen.findByRole("alertdialog");
     expect(within(dlg).getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
     expect(within(dlg).queryByRole("button", { name: /Descartar propuestas|Deshacer 0|Deshacer al menos 0/ })).toBeNull();
@@ -951,13 +951,13 @@ describe("ronda de correcciones de la revisión de UX", () => {
     const detail = await openDetail();
     await click(within(detail).getByRole("button", { name: "Editar" }));
     const dlg = await screen.findByRole("dialog", { name: "Editar la entrada" });
-    expect(within(dlg).getByText("Motivo que anotó la IA, sin verificar")).toBeInTheDocument();
+    expect(within(dlg).getByText("Motivo anotado al proponer, sin verificar")).toBeInTheDocument();
     expect(within(dlg).getByText("Dijo que usara una herramienta")).toBeInTheDocument();
     expect(within(dlg).queryByRole("textbox", { name: /motivo/i })).toBeNull();
     await type(within(dlg).getByLabelText("Título"), "Otro título");
     await click(within(dlg).getByRole("button", { name: "Guardar" }));
     expect(await within(dlg).findByRole("alert")).toHaveTextContent(
-      "Esta entrada guarda un motivo que anotó la IA y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.",
+      "Esta entrada guarda un motivo que anotó una conexión y que ya no cumple las reglas actuales, así que no se puede editar. Copia tu texto, archívala y crea una entrada nueva.",
     );
     expect(within(dlg).getByLabelText("Título")).toHaveValue("Otro título");
   });

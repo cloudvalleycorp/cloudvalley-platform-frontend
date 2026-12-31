@@ -26,3 +26,6 @@ Cada integración nueva se suma en esta pestaña. Sumar integraciones está fuer
 3. Roles: originalmente solo el dueño; desde 2026-12-31 toda persona con organización (ver Actualización). El admin no la ve.
 4. Estética: usa las mismas pestañas; se descartó dejarla como bloque al pie.
 5. Coherencia: reemplaza parte de ADR-0016; usa la excepción de ADR-0019.
+
+## Nota (2026-12-31)
+Memoria pasa a su propia pestaña, al final, después de Integraciones, por decisión del dueño: la pestaña de la organización se agrandaba. La pestaña solo existe cuando la sección sería visible y el contador de pendientes se mudó a ella. Las rutas `/settings/memoria` y `?block=memory` abren esa pestaña.
