@@ -132,7 +132,7 @@ describe("MyOrganization: fallos (AUD-537, AUD-538)", () => {
   it("AUD-537: si la carga inicial falla muestra el error con reintento, no un esqueleto eterno", async () => {
     const f = vi.fn().mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) }).mockResolvedValue({ ok: true, status: 200, json: async () => org });
     vi.stubGlobal("fetch", f);
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", { name: /Reintentar/ }));
     expect(await screen.findByText("Maritos")).toBeInTheDocument();
   });
@@ -144,7 +144,7 @@ describe("MyOrganization: fallos (AUD-537, AUD-538)", () => {
     });
     vi.stubGlobal("fetch", f);
     const { toast } = await import("sonner");
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     fireEvent.click(screen.getByRole("button", { name: /Regenerar/ }));
     const confirm = screen.getAllByRole("button", { name: /Regenerar/ }).pop()!;
@@ -168,7 +168,7 @@ describe("AUD-091: invitar por correo no muestra el error crudo del servidor", (
         ? { ok: false, status: 500, json: async () => ({ error: "INTERNAL_TRACE_xyz" }), clone() { return this; } }
         : { ok: true, status: 200, json: async () => org },
     );
-    render(<MyOrganization />);
+    render(<QueryClientProvider client={new QueryClient()}><MyOrganization /></QueryClientProvider>);
     await screen.findByText("Maritos");
     const input = screen.getByLabelText(/correo/i);
     fireEvent.change(input, { target: { value: "persona@example.test" } });
