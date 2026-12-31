@@ -18,7 +18,7 @@ Excepción al alcance de docs/brain/scope-lanzamiento.md: el Asistente responde 
 - El mapa debe cubrir toda la plataforma; al 2026-12-31 tiene 166 tareas (13 compartidas, 61 de startup, 43 de fondo y 49 de admin) y faltan pantallas (ver Pendiente) y cada entrada trae `steps` (verbo y rótulo real) y `notes`. El panel respeta los saltos de línea.
 - El texto de la respuesta lo arma el servidor según el rol; el frontend solo agrega el botón "Abrir {pantalla}" si `location_route` es una ruta interna conocida.
 - Solo tareas con rótulos verificados en el código. Nada de planillas ni integraciones de planillas.
-- Una prueba del frontend falla si cambia una ruta o un rótulo sin actualizar el mapa.
+- Una prueba del frontend falla si cambia una ruta o un rótulo sin actualizar el mapa. Corre en el build y la guía se mantiene sola: [ADR-0117](ADR-0117-la-guia-del-asistente-se-mantiene-al-dia-sola.md).
 
 ## Análisis de cambio
 

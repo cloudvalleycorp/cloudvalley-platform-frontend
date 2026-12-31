@@ -52,5 +52,6 @@ Los IDs D1 a D131 (negocio, backend, roles) viven en `docs/decisiones/registro-d
 | [ADR-0091](ADR-0091-overview-elige-el-mes-y-compara-como-el-dashboard.md) | El Overview de Métricas elige el mes y compara como el Dashboard | 2026-12-15 | vigente |
 | [ADR-0115](ADR-0115-el-asistente-responde-donde-se-hace-cada-cosa.md) | El Asistente responde dónde se hace cada cosa (excepción al alcance) | 2026-12-31 | vigente |
 | [ADR-0116](ADR-0116-invitaciones-activas-al-crear-el-plan-del-fondo.md) | El plan de un fondo nace con las invitaciones de startups activas | 2026-12-31 | vigente |
+| [ADR-0117](ADR-0117-la-guia-del-asistente-se-mantiene-al-dia-sola.md) | La guía del Asistente se mantiene al día sola (build, hook y agente) | 2026-12-31 | vigente |
 | [ADR-0092](ADR-0092-guia-de-documentos-del-data-room.md) | El Data Room trae una guía de los documentos que pide un fondo; el fondo solo ve documentos subidos o verificados | 2026-12-15, actualizada 2026-12-18 | vigente |
 | [ADR-0093](ADR-0093-fondo-nuevo-pasa-por-el-onboarding-al-primer-ingreso.md) | El dueño de un fondo nuevo pasa una vez por el onboarding al primer ingreso | 2026-12-31 | vigente |
