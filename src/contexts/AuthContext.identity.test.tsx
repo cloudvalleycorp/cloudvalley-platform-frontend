@@ -581,6 +581,20 @@ describe("R2-a navegación diferida de la rama anti-bucle", () => {
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
+  it("signOut cancela el temporizador diferido: no manda a / a quien está en /login", async () => {
+    const { result } = await mount();
+    fakeTimers();
+    seedMark(now);
+    getSession = () => json({ ...personA, user_id: "uB" });
+    await focus();
+    await act(async () => {
+      await result.current.signOut();
+    });
+    assign.mockClear();
+    await advance(30_000);
+    expect(assign).not.toHaveBeenCalledWith("/");
+  });
+
   it("no dispara tras desmontar", async () => {
     const { unmount } = await mount();
     fakeTimers();
@@ -613,11 +627,38 @@ describe("R2-a navegación diferida de la rama anti-bucle", () => {
 
 describe("R3-a identidad nula en memoria", () => {
   it("get-session inicial sin user_id: refreshSession adopta la identidad entrante sin navegar", async () => {
+    const { user_id: _omit, email: _e, company_id: _c, ...withoutPerson } = personA;
+    getSession = () => json(withoutPerson);
+    const { result } = await mount();
+    expect(result.current.user_id).toBeNull();
+    expect(result.current.email).toBeNull();
+    getSession = () => json(personA);
+    await act(async () => {
+      expect(await result.current.refreshSession()).toBe(true);
+    });
+    expect(assign).not.toHaveBeenCalled();
+    expect(result.current.user_id).toBe("uA");
+  });
+
+  it("con email visible y sin user_id, otra persona entrante: cambia de identidad y vacía el caché", async () => {
+    const { user_id: _omit, ...withoutUserId } = personA;
+    getSession = () => json(withoutUserId);
+    const { result, client } = await mount();
+    seedPersonData(client);
+    getSession = () => json({ ...personA, user_id: "uB", email: "b@x.co" });
+    await act(async () => {
+      expect(await result.current.refreshSession()).toBe(false);
+    });
+    expect(assign).toHaveBeenCalledWith("/");
+    expect(client.getQueryData(["dashboard", "cA"])).toBeUndefined();
+    expect(sessionStorage.getItem(ASSISTANT_DRAFT_KEY)).toBeNull();
+  });
+
+  it("con el mismo email (otra capitalización) y user_id nuevo no navega", async () => {
     const { user_id: _omit, ...withoutUserId } = personA;
     getSession = () => json(withoutUserId);
     const { result } = await mount();
-    expect(result.current.user_id).toBeNull();
-    getSession = () => json(personA);
+    getSession = () => json({ ...personA, email: "A@X.co" });
     await act(async () => {
       expect(await result.current.refreshSession()).toBe(true);
     });

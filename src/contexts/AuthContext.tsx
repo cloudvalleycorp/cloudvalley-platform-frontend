@@ -194,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       deferredHomeTimerRef.current = setTimeout(() => {
         deferredHomeTimerRef.current = null;
         if (!mountedRef.current) return;
+        if (identityRef.current !== null) return; // ya hay una persona en sesión: no se la manda a "/"
         const remaining = identityWindowRemainingMs();
         if (remaining > 0 && !deferredOnce) {
           deferredOnce = true;
@@ -450,6 +451,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Credenciales de invitación y de unión, borrador del Asistente y destino pendiente: no sobreviven al cierre de sesión.
     clearPersonStorage();
     checkRunRef.current += 1;
+    if (deferredHomeTimerRef.current !== null) {
+      clearTimeout(deferredHomeTimerRef.current);
+      deferredHomeTimerRef.current = null;
+    }
     announceAuthChange();
     // Nada de lo cacheado (perfiles de la otra organización incluidos) sobrevive al cierre de sesión.
     queryClient?.clear();
@@ -474,8 +479,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Otra persona en la cookie: no se aplica a medias, se cambia de identidad. (Un cambio de organización o de rol de la misma
       // persona es efecto de sus propias acciones y se aplica; la guardia al foco sí lo trata como cambio.)
       const mine = identityRef.current;
-      // Con user_id nulo en memoria no hay persona confirmada: se adopta la entrante sin navegar.
+      // Con user_id nulo en memoria no hay persona confirmada por id: si la pestaña ya muestra a alguien (email o company_id),
+      // se compara con esos datos; sin persona visible se adopta la entrante sin navegar.
       const confirmed = mine && mine.user_id !== null;
+      if (!confirmed && (email || companyId)) {
+        const incoming = (view ?? refreshed) as { email?: unknown; company_id?: unknown } | null;
+        const inEmail = typeof incoming?.email === "string" ? incoming.email.trim().toLowerCase() : null;
+        const inCompany = typeof incoming?.company_id === "string" ? incoming.company_id : null;
+        const emailDiffers = !!email && inEmail !== null && inEmail !== email.trim().toLowerCase();
+        const companyDiffers = !!companyId && inCompany !== null && inCompany !== companyId;
+        if (emailDiffers || companyDiffers) {
+          handleIdentityChange("home");
+          return false;
+        }
+      }
       // Sin la vista completa y sin user_id en la corta no se puede confirmar la persona: no se aplica nada (falla cerrada).
       if (mine && !view && (typeof refreshed?.user_id !== "string" || !refreshed.user_id)) return false;
       if (confirmed && (view ? personChanged(mine, view) : personChanged(mine, refreshed, true))) {
