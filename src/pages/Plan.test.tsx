@@ -335,6 +335,14 @@ describe("Tu plan de la startup: contenido actual", () => {
     expect(screen.getByRole("link", { name: /Hablar sobre Premium/ })).toBeInTheDocument();
   });
 
+  it("vencido: no muestra el pagador ni la vigencia del Premium que terminó", async () => {
+    mockPlan({ tier: "basic", payer: "startup", valid_until: "2026-10-31", state: "expired" });
+    renderPlan();
+    await screen.findByText(/Tu Premium venció el 31 de octubre de 2026/);
+    expect(screen.queryByText("Cubierto por")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vigencia")).not.toBeInTheDocument();
+  });
+
   it("Premium cubierto por el fondo: 'Tu conexión' sin nombrarlo y sin ofrecer contacto", async () => {
     mockPlan({ tier: "premium", sheets_ai: true, payer: "fund", payer_fund_name: "Fondo Norte", valid_until: "2027-03-31" });
     renderPlan();
@@ -342,6 +350,17 @@ describe("Tu plan de la startup: contenido actual", () => {
     expect(screen.getByText(/Tu conexión con un fondo cubre tu Premium mientras tu startup siga conectada\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("Fondo Norte");
     expect(screen.queryByRole("link", { name: /Hablar/ })).not.toBeInTheDocument();
+  });
+
+  it("Premium sin oferta: una sola columna y el contacto dentro de la tarjeta, no suelto en una segunda columna", async () => {
+    mockPlan({ tier: "premium", sheets_ai: true, payer: "granted", valid_until: null });
+    renderPlan();
+    const heading = await screen.findByText("Plan Premium (acceso liberado)");
+    const link = screen.getByRole("link", { name: /Hablar con el equipo/ });
+    const card = heading.closest("section, div[class*='card'], article") ?? heading.parentElement;
+    expect(card).toContainElement(link);
+    // Sin bloque de Premium no hay grilla de dos columnas con un hueco a la derecha.
+    expect(link.closest("[class*='lg:grid-cols-2']")).toBeNull();
   });
 
   it("Basic cubierto por un fondo que vence pronto no dice 'Por vencer'", async () => {

@@ -113,14 +113,14 @@ export function describeStartupPlan(plan: MyPlan): StartupPlanView {
   if (plan.state === "expired") {
     // El servidor devuelve `expired` mientras haya un Premium vencido y gane Basic: Basic en sí no está vencido.
     const premiumEnded = until ? `Tu Premium venció el ${until}.` : "Tu Premium venció.";
-    const byFund = plan.payer === "fund";
+    // El Basic no tiene pagador ni vigencia: no se muestran los del Premium que terminó.
     return {
       title: "Plan Basic",
       body: `${premiumEnded} Conservas todo lo cargado y tus reportes.`,
       notice: null,
       stateLabel: "Vigente",
-      coveredBy,
-      validity: byFund ? "Sin dato" : "Sin vencimiento",
+      coveredBy: "",
+      validity: "Sin dato",
       showPremiumBlock: true,
       showRetry: false,
       offerContact: true,

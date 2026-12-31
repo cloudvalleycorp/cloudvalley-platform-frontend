@@ -131,7 +131,8 @@ function StartupPlanContent() {
     const assistant = assistantState(query.data.ai_credits);
     const premium = plan.tier === "premium" && plan.state !== "expired";
     content = (
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      // Dos columnas solo cuando hay oferta de Premium; sin ella, una sola con ancho de lectura (el contacto va dentro de la tarjeta).
+      <div className={showOffer ? "grid items-start gap-6 lg:grid-cols-2" : "max-w-surface-xl"}>
         <SectionCard title={view.title}>
           {view.body && <p className="max-w-prose text-base text-text">{view.body}</p>}
           {/* Lo principal va a la vista, no plegado: hasta cuándo y, si hay, quién lo cubre. */}
@@ -161,6 +162,22 @@ function StartupPlanContent() {
               </Button>
             </>
           )}
+          {/* Un solo contacto en la pantalla: si ya está el bloque de Premium, no se repite. */}
+          {!showOffer && !view.showRetry && (
+            isOwner ? (
+              view.offerContact && (
+                <div className="mt-5">
+                  <Button asChild variant="outline">
+                    <a href={planContactMailto(startupPlanSubject(company_name))}>
+                      <Mail aria-hidden="true" /> Hablar con el equipo
+                    </a>
+                  </Button>
+                </div>
+              )
+            ) : (
+              <p className="mt-5 text-base text-text">{MEMBER_MANAGED_BY_OWNER}</p>
+            )
+          )}
         </SectionCard>
 
         {showOffer && (
@@ -171,28 +188,13 @@ function StartupPlanContent() {
                   href={planContactMailto(premiumInterestSubject(company_name))}
                   onClick={() => trackPlanInterest(view.analyticsState, originFromNavState(location.state))}
                 >
-                  <Mail size={14} aria-hidden="true" /> {PREMIUM_CONTACT_CTA}
+                  <Mail aria-hidden="true" /> {PREMIUM_CONTACT_CTA}
                 </a>
               </Button>
             ) : (
               <p className="text-base text-text">{PREMIUM_OFFER.member}</p>
             )}
           </PremiumOffer>
-        )}
-
-        {/* Un solo contacto en la pantalla: si ya está el bloque de Premium, no se repite. */}
-        {!showOffer && !view.showRetry && (
-          isOwner ? (
-            view.offerContact && (
-              <Button asChild variant="outline">
-                <a href={planContactMailto(startupPlanSubject(company_name))}>
-                  <Mail size={14} aria-hidden="true" /> Hablar con el equipo
-                </a>
-              </Button>
-            )
-          ) : (
-            <p className="text-base text-text">{MEMBER_MANAGED_BY_OWNER}</p>
-          )
         )}
       </div>
     );
