@@ -234,7 +234,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     };
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Editar/ }));
     choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     const dialog = await screen.findByRole("dialog", { name: "Conectar igual" });
@@ -255,7 +255,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     routes = (url, method) => (method === "POST" && url.includes("request-connection") ? json({ error: "x", code: "plan_expired" }, 403) : undefined);
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Editar/ }));
     choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El plan del fondo está vencido: no puede conectar nuevas startups hasta renovarlo."));
@@ -266,7 +266,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
     routes = (url, method) => (method === "POST" && url.includes("request-connection") ? json({ error: "x", code: "temporarily_unavailable" }, 503) : undefined);
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Editar/ }));
     choose("Startup para conectar", "Acme");
     fireEvent.click(screen.getByRole("button", { name: /^Conectar$/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El servicio no está disponible por un momento. Prueba de nuevo en unos segundos."));
@@ -275,7 +275,7 @@ describe("AdminFunds: plan, tope y cupos", () => {
   it("el texto de Eliminar dice que el fondo queda inactivo y se puede reactivar", async () => {
     wrap(<AdminFunds />);
     const row = (await screen.findByText("Fondo Norte")).closest("tr")!;
-    fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Editar/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Eliminar/ }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("Se desactiva ahora y se borra definitivamente en 30 días.");

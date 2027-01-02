@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Link2, Mail, Unlink, Landmark, Building2 } from "lucide-react";
-import { GATEWAY_NETWORK_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
+import { GATEWAY_NETWORK_MESSAGE, UNCONFIRMED_CHANGE_MESSAGE, gatewayFailureMessage, handleGatewayError } from "@/lib/adminGateway";
 
 // Marca interna: el error ya se mostró (409 de tope de pilotos con enlace); onError no lo pisa.
 const PILOT_LIMIT_HANDLED = "pilot_limit_handled";
@@ -197,18 +197,29 @@ export default function AdminFunds() {
         if (newUntil) body.plan_valid_until = newUntil;
         body.reason = newReason.trim();
       }
-      const res = await fetch(MANAGE_FUNDS_URL, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      setCreateError(null);
+      let res: Response;
+      try {
+        res = await fetch(MANAGE_FUNDS_URL, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch {
+        throw new Error(GATEWAY_NETWORK_MESSAGE("crear el fondo", { mayBePartial: true }));
+      }
       if (res.ok) return;
-      const data = await res.json().catch(() => null);
       if (res.status === 401) {
         redirectToLogin();
         throw new Error("unauthorized");
       }
+      if (res.status >= 500) {
+        // Falla del servidor: el alta pudo quedar aplicada, no se pide "revisar los datos".
+        const failure = await gatewayFailureMessage(res, "crear el fondo", { mayBePartial: true });
+        throw new Error(failure ?? UNCONFIRMED_CHANGE_MESSAGE);
+      }
+      const data = await res.json().catch(() => null);
       const message =
         res.status === 403
           ? "Solo un admin puede crear fondos."
@@ -216,7 +227,7 @@ export default function AdminFunds() {
             ? data.error
             : "No pudimos crear el fondo. Revisa los datos y prueba de nuevo.";
       setCreateError(withPilotLimitLink(message, data?.code));
-      throw new Error("create failed");
+      throw new Error(PILOT_LIMIT_HANDLED);
     },
     onSuccess: () => {
       toast.success("Fondo creado");
@@ -229,8 +240,11 @@ export default function AdminFunds() {
       setCreateOpen(false);
       invalidateFunds();
     },
-    onError: () => {
-      // El mensaje ya quedó en el diálogo; no se declara éxito.
+    onError: (e: Error) => {
+      // Un rechazo del servidor ya dejó su mensaje en el diálogo (PILOT_LIMIT_HANDLED); el resto es red o 5xx.
+      if (e.message !== PILOT_LIMIT_HANDLED && e.message !== "unauthorized") setCreateError(e.message);
+      // El alta pudo quedar aplicada: la lista debe mostrar el estado real.
+      invalidateFunds();
     },
   });
 
@@ -561,7 +575,7 @@ export default function AdminFunds() {
                           Plan y cobertura Premium
                         </Link>
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(f)}>
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(f)} aria-label={`Editar ${f.name}`}>
                         <Pencil aria-hidden="true" /> Editar
                       </Button>
                     </div>
@@ -610,6 +624,7 @@ export default function AdminFunds() {
         onSubmit={create}
         submitLabel={createMutation.isPending ? "Creando…" : "Crear"}
         busy={busy}
+        error={createError}
       >
         <FormField label="Nombre" htmlFor="new-fund-name" error={createSubmitted && !newName.trim() ? "Escribe el nombre del fondo." : undefined}>
           <Input id="new-fund-name" aria-invalid={createSubmitted && !newName.trim() ? true : undefined} aria-describedby={createSubmitted && !newName.trim() ? "new-fund-name-error" : undefined} value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -643,11 +658,6 @@ export default function AdminFunds() {
           >
             <Textarea id="new-fund-reason" ref={newReasonRef} aria-invalid={createSubmitted && reasonInvalid ? true : undefined} aria-describedby={createSubmitted && reasonInvalid ? "new-fund-reason-error" : undefined} rows={3} value={newReason} onChange={(e) => setNewReason(e.target.value)} />
           </FormField>
-        )}
-        {createError && (
-          <p role="alert" className="text-base text-danger">
-            {createError}
-          </p>
         )}
       </FormDialog>
 
