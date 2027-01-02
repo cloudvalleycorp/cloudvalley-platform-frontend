@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileStateMessage } from "@/lib/uploadValidation";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -213,6 +213,14 @@ describe("DocumentRow: badge de estado y Eliminar discreto", () => {
 });
 
 describe("DocumentRow: Revisado (D204)", () => {
+  // El año se omite solo si la fecha es del año en curso: se fija el reloj para que la prueba no dependa del día en que corre.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
   const reviewed = { ...withFile, status: "verified", verified_at: "2026-11-05T12:00:00Z" } as DataRoomDocument;
   const line = (re: RegExp) => screen.queryByText(re);
 
